@@ -1,12 +1,35 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Input;
-using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
 
 namespace Hakata.ViewModels;
+
+/// <summary>UI-framework-agnostic key identifiers for main-window shortcuts.</summary>
+public enum ShortcutKey
+{
+    None,
+    Enter,
+    K,
+    N,
+    V,
+    C,
+    S,
+    B,
+    Comma,
+    P,
+    Escape,
+    Digit1,
+    Digit2,
+    Digit3,
+    Digit4,
+    Digit5,
+    Digit6,
+    Digit7,
+    Digit8,
+    Digit9,
+}
 
 /// <summary>Keyboard shortcuts and the clipboard actions behind them, split out of
 /// <see cref="TranslateViewModel"/>. The window forwards its tunnelled KeyDown here; the three
@@ -20,112 +43,95 @@ public partial class TranslateViewModel
     {
         void FocusInput();
         Task OpenSettingsAsync();
-        IClipboard? GetClipboard();
+        Task<string?> GetClipboardTextAsync();
+        Task SetClipboardTextAsync(string text);
     }
 
-    [RelayCommand]
-    public async Task HandleKeyAsync(KeyEventArgs e)
+    public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift)
     {
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-
-        if (ctrl && e.Key == Key.Enter)
+        if (ctrl && key == ShortcutKey.Enter)
         {
-            e.Handled = true;
             // Route through the command so its re-entry guard applies: a second Ctrl+Enter must not start
             // a run that cancels the one already streaming.
             if (TranslateCommand.CanExecute(null)) TranslateCommand.Execute(null);
-            return;
+            return true;
         }
 
-        if (ctrl && e.Key == Key.K)
+        if (ctrl && key == ShortcutKey.K)
         {
             KeyboardHost?.FocusInput();
-            e.Handled = true;
-            return;
+            return true;
         }
 
-        if (ctrl && e.Key == Key.N)
+        if (ctrl && key == ShortcutKey.N)
         {
             ClearAllCommand.Execute(null);
             KeyboardHost?.FocusInput();
-            e.Handled = true;
-            return;
+            return true;
         }
 
-        if (ctrl && shift && e.Key == Key.V)
+        if (ctrl && shift && key == ShortcutKey.V)
         {
-            e.Handled = true;
             await PasteAsync();
-            return;
+            return true;
         }
 
-        if (ctrl && shift && e.Key == Key.C)
+        if (ctrl && shift && key == ShortcutKey.C)
         {
-            e.Handled = true;
             await CopyOutputAsync();
-            return;
+            return true;
         }
 
-        if (ctrl && shift && e.Key == Key.S)
+        if (ctrl && shift && key == ShortcutKey.S)
         {
-            e.Handled = true;
             if (SwapCommand.CanExecute(null)) SwapCommand.Execute(null);
-            return;
+            return true;
         }
 
-        if (ctrl && e.Key == Key.B)
+        if (ctrl && key == ShortcutKey.B)
         {
-            e.Handled = true;
             Chrome.ToggleSidebarCommand.Execute(null);
-            return;
+            return true;
         }
 
-        if (ctrl && e.Key == Key.OemComma)
+        if (ctrl && key == ShortcutKey.Comma)
         {
-            e.Handled = true;
             if (KeyboardHost is { } host) await host.OpenSettingsAsync();
-            return;
+            return true;
         }
 
         // quick preset switch: the options panel can be hidden, so the picker is not always reachable
-        if (ctrl && e.Key is >= Key.D1 and <= Key.D9)
+        if (ctrl && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
         {
-            e.Handled = true;
-            Presets.SelectIndex(e.Key - Key.D1);
-            return;
+            Presets.SelectIndex(key - ShortcutKey.Digit1);
+            return true;
         }
-        if (ctrl && e.Key is >= Key.NumPad1 and <= Key.NumPad9)
+        if (ctrl && key == ShortcutKey.P)
         {
-            e.Handled = true;
-            Presets.SelectIndex(e.Key - Key.NumPad1);
-            return;
-        }
-        if (ctrl && e.Key == Key.P)
-        {
-            e.Handled = true;
             Presets.CycleNext();
-            return;
+            return true;
         }
 
-        if (e.Key == Key.Escape)
+        if (key == ShortcutKey.Escape)
         {
             if (IsBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking)
             {
                 Cancel();
-                e.Handled = true;
+                return true;
             }
         }
+
+        return false;
     }
 
     /// <summary>Ctrl+Shift+V and the paste button: the clipboard's text into the source box.</summary>
     public async Task PasteAsync()
     {
-        if (KeyboardHost?.GetClipboard() is not { } cb) return;
-        if (await cb.TryGetTextAsync() is { Length: > 0 } text)
+        if (KeyboardHost is not { } host) return;
+        if (await host.GetClipboardTextAsync() is { Length: > 0 } text)
         {
             InputText = text;
-            KeyboardHost.FocusInput();
+            host.FocusInput();
         }
         else
         {
@@ -145,7 +151,7 @@ public partial class TranslateViewModel
     /// run's own status line, which comes back when the acknowledgement ends.</summary>
     public async Task CopyTextAsync(string text)
     {
-        if (KeyboardHost?.GetClipboard() is { } cb) await cb.SetTextAsync(text);
+        if (KeyboardHost is { } host) await host.SetClipboardTextAsync(text);
         if (Status != "Copied")
         {
             statusBeforeCopy = Status;

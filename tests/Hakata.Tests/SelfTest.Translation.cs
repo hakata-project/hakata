@@ -1714,10 +1714,9 @@ public partial class SelfTest
                 new TranslationCoordinator(provider, settings, history), provider,
                 new FakeRecorder(), new FakePlayer());
 
-            var args = new KeyEventArgs { Key = Key.Escape };
-            await vm.HandleKeyAsync(args);
+            var handled = await vm.HandleShortcutAsync(ShortcutKey.Escape, ctrl: false, shift: false);
 
-            Assert.False(args.Handled);
+            Assert.False(handled);
         }
         finally
         {

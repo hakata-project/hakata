@@ -15,6 +15,7 @@ public sealed partial class ChromeViewModel : Observable
     readonly SettingsService settingsService;
     readonly Action<string> setStatus;
     readonly Action refreshProvider;
+    readonly IThemeApplier? themeApplier;
 
     AppSettings settings => settingsService.Settings;
 
@@ -24,16 +25,19 @@ public sealed partial class ChromeViewModel : Observable
 
     QualityTier tier;
 
-    public ChromeViewModel(SettingsService settingsService, Action<string> setStatus, Action refreshProviderLabel)
+    public ChromeViewModel(SettingsService settingsService, Action<string> setStatus, Action refreshProviderLabel,
+        IThemeApplier? themeApplier = null)
     {
         this.settingsService = settingsService;
         this.setStatus = setStatus;
         this.refreshProvider = refreshProviderLabel;
+        this.themeApplier = themeApplier;
         tier = settings.Tier;
         optionsVisible = settings.OptionsVisible;
         sidebarVisible = settings.SidebarVisible;
         sidebarWidth = settings.SidebarWidth;
-        themeIcon = ThemeUi.Apply(settings.Theme);
+        themeApplier?.Apply(settings.Theme);
+        themeIcon = ThemeIconFor(settings.Theme);
     }
 
     public QualityTier Tier
@@ -83,7 +87,7 @@ public sealed partial class ChromeViewModel : Observable
     [RelayCommand]
     void ToggleTheme()
     {
-        var next = ThemeUi.Next(settings.Theme);
+        var next = NextTheme(settings.Theme);
         Persist(s => s.Theme = next);
         SyncTheme();
     }
@@ -91,9 +95,24 @@ public sealed partial class ChromeViewModel : Observable
     /// <summary>Re-applies the stored theme and refreshes the header icon (e.g. after Settings → Display changed it).</summary>
     public void SyncTheme()
     {
-        ThemeIcon = ThemeUi.Apply(settings.Theme);
+        themeApplier?.Apply(settings.Theme);
+        ThemeIcon = ThemeIconFor(settings.Theme);
         OnPropertyChanged(nameof(Theme));
     }
+
+    static ThemeMode NextTheme(ThemeMode theme) => theme switch
+    {
+        ThemeMode.Light => ThemeMode.Dark,
+        ThemeMode.Dark => ThemeMode.System,
+        _ => ThemeMode.Light,
+    };
+
+    static MaterialIconKind ThemeIconFor(ThemeMode theme) => theme switch
+    {
+        ThemeMode.Dark => MaterialIconKind.WhiteBalanceSunny,
+        ThemeMode.System => MaterialIconKind.BrightnessAuto,
+        _ => MaterialIconKind.WeatherNight,
+    };
 
     // Options persist as they change: the index in the combo box is the enum value. A no-op write
     // raises nothing, so re-setting the current value cannot mark the selected preset modified.

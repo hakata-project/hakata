@@ -2,7 +2,7 @@ using System;
 using System.Buffers;
 using Avalonia.Controls;
 
-namespace Hakata.Infrastructure;
+namespace Hakata.Controls;
 
 /// <summary>
 /// Loose matching for the pickers: ignores case and separators, and tolerates gaps, so

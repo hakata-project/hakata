@@ -10,10 +10,12 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
+using Hakata.Views;
 using Material.Icons;
 using Xunit;
 

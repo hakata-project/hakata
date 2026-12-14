@@ -77,7 +77,7 @@ public sealed partial class SettingsViewModel
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
         settings.Theme = SelectedTheme.Value;
-        ThemeUi.Apply(settings.Theme);
+        themeApplier?.Apply(settings.Theme);
         settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
         settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
         // the catalog price lands only at save time: Cancel leaves the live prices untouched.

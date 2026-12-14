@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
-             xmlns:infra="using:Hakata.Infrastructure"
+             xmlns:views="using:Hakata.Views"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
@@ -116,15 +116,15 @@
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <RadioButton Classes="seg" Content="Default"
                              AutomationProperties.Name="Formality: default"
-                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=0}"
+                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                              Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="0"/>
                 <RadioButton Classes="seg" Content="Formal"
                              AutomationProperties.Name="Formality: formal"
-                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=1}"
+                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                              Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="1"/>
                 <RadioButton Classes="seg" Content="Informal"
                              AutomationProperties.Name="Formality: informal"
-                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=2}"
+                             IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                              Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="2"/>
               </StackPanel>
             </Border>
@@ -136,15 +136,15 @@
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <RadioButton Classes="seg" Content="Simple"
                              AutomationProperties.Name="Complexity: simple"
-                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=0}"
+                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                              Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="0"/>
                 <RadioButton Classes="seg" Content="Standard"
                              AutomationProperties.Name="Complexity: standard"
-                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=1}"
+                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                              Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="1"/>
                 <RadioButton Classes="seg" Content="Complex"
                              AutomationProperties.Name="Complexity: complex"
-                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=2}"
+                             IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                              Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="2"/>
               </StackPanel>
             </Border>
@@ -156,15 +156,15 @@
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <RadioButton Classes="seg" Content="Natural"
                              AutomationProperties.Name="Style: natural"
-                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=0}"
+                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                              Command="{Binding Chrome.SetStyleCommand}" CommandParameter="0"/>
                 <RadioButton Classes="seg" Content="Literal"
                              AutomationProperties.Name="Style: literal"
-                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=1}"
+                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                              Command="{Binding Chrome.SetStyleCommand}" CommandParameter="1"/>
                 <RadioButton Classes="seg" Content="Creative"
                              AutomationProperties.Name="Style: creative"
-                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static infra:IndexMatchConverter.Instance}, ConverterParameter=2}"
+                             IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                              Command="{Binding Chrome.SetStyleCommand}" CommandParameter="2"/>
               </StackPanel>
             </Border>

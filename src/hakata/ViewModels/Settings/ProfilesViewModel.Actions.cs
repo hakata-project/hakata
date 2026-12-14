@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -14,7 +13,7 @@ public sealed partial class ProfilesViewModel
     bool Switching()
     {
         // mid-swap the outgoing profile's guard is still this process's: act on nothing until it settles
-        if (Application.Current is App { IsSwitching: true })
+        if (profileSwitcher?.IsSwitching == true)
         {
             Say("A profile switch is in progress — try again in a moment", error: true);
             return true;
@@ -168,11 +167,11 @@ public sealed partial class ProfilesViewModel
         // switching to it is how the previous default becomes deletable
         if (row is null) return;
         if (row.IsRunning) { Say($"This window is already using '{row.Name}'", error: true); return; }
-        if (Application.Current is App app)
+        if (profileSwitcher is { } switcher)
         {
-            if (app.IsSwitching) return; // a double-tap lands here while the first switch runs: no false error
+            if (switcher.IsSwitching) return; // a double-tap lands here while the first switch runs: no false error
             Say(""); // a previous refusal must not linger under a switch that is running now
-            var ok = await app.SwitchProfileAsync(row.Name);
+            var ok = await switcher.SwitchProfileAsync(row.Name);
             if (!ok) Say("Could not switch — the profile may be open in another window, or the unlock was cancelled", error: true);
         }
         Refresh();

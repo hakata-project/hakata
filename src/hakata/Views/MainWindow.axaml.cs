@@ -26,7 +26,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
     Task TranslateViewModel.IKeyboardHost.OpenSettingsAsync() => OpenSettingsAsync();
-    IClipboard? TranslateViewModel.IKeyboardHost.GetClipboard() => Clipboard;
+    async Task<string?> TranslateViewModel.IKeyboardHost.GetClipboardTextAsync() =>
+        Clipboard is { } cb ? await cb.TryGetTextAsync() : null;
+    Task TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text) =>
+        Clipboard is { } cb ? cb.SetTextAsync(text) : Task.CompletedTask;
 
     readonly DispatcherTimer agoTimer;
     readonly DispatcherTimer disarmTimer;
@@ -208,13 +211,35 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         try
         {
-            await ViewModel.HandleKeyAsync(e);
+            var shortcut = MapShortcutKey(e.Key);
+            if (shortcut == ShortcutKey.None) return;
+            var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift))
+                e.Handled = true;
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
         }
     }
+
+    static ShortcutKey MapShortcutKey(Key key) => key switch
+    {
+        Key.Enter => ShortcutKey.Enter,
+        Key.K => ShortcutKey.K,
+        Key.N => ShortcutKey.N,
+        Key.V => ShortcutKey.V,
+        Key.C => ShortcutKey.C,
+        Key.S => ShortcutKey.S,
+        Key.B => ShortcutKey.B,
+        Key.OemComma => ShortcutKey.Comma,
+        Key.P => ShortcutKey.P,
+        Key.Escape => ShortcutKey.Escape,
+        >= Key.D1 and <= Key.D9 => ShortcutKey.Digit1 + (key - Key.D1),
+        >= Key.NumPad1 and <= Key.NumPad9 => ShortcutKey.Digit1 + (key - Key.NumPad1),
+        _ => ShortcutKey.None,
+    };
 
     // ---- settings & drag/drop --------------------------------------------
 

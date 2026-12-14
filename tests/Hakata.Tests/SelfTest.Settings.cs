@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;

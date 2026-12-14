@@ -16,7 +16,7 @@ using Hakata.Views;
 
 namespace Hakata;
 
-public partial class App : Application
+public partial class App : Application, IProfileSwitcher
 {
     ServiceProvider? services;
     bool switching;

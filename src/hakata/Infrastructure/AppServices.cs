@@ -52,6 +52,9 @@ public static class AppServices
         services.AddSingleton<ITranslationProvider>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
         services.AddSingleton<ISpeechProvider>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
         services.AddSingleton<IModelCatalog>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
+        services.AddSingleton<IThemeApplier, AvaloniaThemeApplier>();
+        services.AddSingleton<IProfileSwitcher>(_ =>
+            Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
         services.AddSingleton(sp => new TranslationCoordinator(sp.GetRequiredService<ITranslationProvider>(), settings, history));
 
         services.AddTransient(sp => new TranslateViewModel(
@@ -61,11 +64,15 @@ public static class AppServices
             sp.GetRequiredService<ISpeechProvider>(),
             sp.GetRequiredService<IModelCatalog>(),
             sp.GetRequiredService<IAudioRecorder>(),
-            sp.GetRequiredService<ISpeechPlayer>()));
+            sp.GetRequiredService<ISpeechPlayer>(),
+            sp.GetRequiredService<IThemeApplier>()));
         // History stays the singleton above: resolving it must not build a second TranslateViewModel
         // graph (theme re-apply, auto-price probe, history.Changed leak) on every settings open
         services.AddTransient(sp => new SettingsViewModel(
-            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<HttpClient>()));
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<HttpClient>(),
+            sp.GetRequiredService<IThemeApplier>(),
+            sp.GetRequiredService<IProfileSwitcher>()));
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
@@ -134,4 +141,11 @@ internal sealed class ConfiguredProxy(AppSettings settings) : IWebProxy
 
     public bool IsBypassed(Uri host) =>
         !ProviderHttp.TryParseProxyUri(settings.ProxyUrl, out _);
+}
+
+sealed class NullProfileSwitcher : IProfileSwitcher
+{
+    public static readonly NullProfileSwitcher Instance = new();
+    public bool IsSwitching => false;
+    public Task<bool> SwitchProfileAsync(string name) => Task.FromResult(false);
 }

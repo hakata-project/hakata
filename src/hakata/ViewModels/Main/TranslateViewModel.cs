@@ -107,7 +107,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private string translitTarget = "";
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
-        ISpeechProvider speechProvider, IModelCatalog modelCatalog, IAudioRecorder recorder, ISpeechPlayer player)
+        ISpeechProvider speechProvider, IModelCatalog modelCatalog, IAudioRecorder recorder, ISpeechPlayer player,
+        IThemeApplier? themeApplier = null)
     {
         this.settingsService = settingsService;
         this.coordinator = coordinator;
@@ -123,7 +124,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
         sourceText = LanguageNames.Label(settings.SourceLang);
         targetText = LanguageNames.Label(settings.TargetLang);
-        Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel);
+        Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel, themeApplier);
         charCount = CountLabel(0);
         Presets = new(settingsService,
             () => { Chrome.RefreshOptions(); MarkOptionsChanged(); },

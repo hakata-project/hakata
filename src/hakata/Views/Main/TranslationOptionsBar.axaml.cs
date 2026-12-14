@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Hakata.Infrastructure;
+using Hakata.Controls;
 using Hakata.ViewModels;
 
 namespace Hakata.Views.Main;

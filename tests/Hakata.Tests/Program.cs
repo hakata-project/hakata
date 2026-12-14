@@ -426,7 +426,10 @@ public class UiTests : SelfTestBase
         public int FocusCalls { get; private set; }
         public void FocusInput() => FocusCalls++;
         public System.Threading.Tasks.Task OpenSettingsAsync() => System.Threading.Tasks.Task.CompletedTask;
-        public Avalonia.Input.Platform.IClipboard? GetClipboard() => clipboard;
+        public async System.Threading.Tasks.Task<string?> GetClipboardTextAsync() =>
+            clipboard is { } cb ? await cb.TryGetTextAsync() : null;
+        public System.Threading.Tasks.Task SetClipboardTextAsync(string text) =>
+            clipboard is { } cb ? cb.SetTextAsync(text) : System.Threading.Tasks.Task.CompletedTask;
     }
 
     [AvaloniaFact]

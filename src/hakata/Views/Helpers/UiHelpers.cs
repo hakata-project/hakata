@@ -10,10 +10,11 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Hakata.Controls;
+using Hakata.Infrastructure;
 using Material.Icons;
 using Hakata.Models;
 
-namespace Hakata.Infrastructure;
+namespace Hakata.Views;
 
 /// <summary>
 /// A language or model picker opens its list on a click or a Down arrow, not on focus: tabbing
@@ -80,12 +81,18 @@ public static class ThemeUi
     };
 
     /// <summary>The icon shows what the next click does, so dark mode offers a sun.</summary>
-    static MaterialIconKind Icon(ThemeMode theme) => theme switch
+    public static MaterialIconKind Icon(ThemeMode theme) => theme switch
     {
         ThemeMode.Dark => MaterialIconKind.WhiteBalanceSunny,
         ThemeMode.System => MaterialIconKind.BrightnessAuto,
         _ => MaterialIconKind.WeatherNight,
     };
+}
+
+/// <summary>Avalonia implementation of <see cref="IThemeApplier"/>.</summary>
+internal sealed class AvaloniaThemeApplier : IThemeApplier
+{
+    public void Apply(ThemeMode theme) => ThemeUi.Apply(theme);
 }
 
 /// <summary>

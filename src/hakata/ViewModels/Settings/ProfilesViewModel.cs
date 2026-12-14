@@ -86,10 +86,13 @@ public sealed partial class ProfilesViewModel : Observable
 
     public string ProfileCountText => Rows.Count == 1 ? "1 profile" : $"{Rows.Count} profiles";
 
-    public ProfilesViewModel() : this(refresh: true) { }
+    readonly IProfileSwitcher? profileSwitcher;
 
-    internal ProfilesViewModel(bool refresh)
+    public ProfilesViewModel(IProfileSwitcher? profileSwitcher = null) : this(refresh: true, profileSwitcher) { }
+
+    internal ProfilesViewModel(bool refresh, IProfileSwitcher? profileSwitcher = null)
     {
+        this.profileSwitcher = profileSwitcher;
         if (refresh) Refresh();
     }
 

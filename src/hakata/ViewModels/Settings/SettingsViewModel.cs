@@ -21,6 +21,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly SettingsService settingsService;
     readonly HttpClient http;
     readonly bool ownsHttp;
+    readonly IThemeApplier? themeApplier;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -206,17 +207,21 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public event Action? LabelRefreshRequested;
 
     public SettingsViewModel(SettingsService settingsService)
-        : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true) { }
+        : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
+            themeApplier: null, profileSwitcher: null) { }
 
-    public SettingsViewModel(SettingsService settingsService, HttpClient http)
-        : this(settingsService, http, ownsHttp: false) { }
+    public SettingsViewModel(SettingsService settingsService, HttpClient http,
+        IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null)
+        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher) { }
 
-    SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp)
+    SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
+        IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher)
     {
         loading = true;
         this.settingsService = settingsService;
         this.http = http;
         this.ownsHttp = ownsHttp;
+        this.themeApplier = themeApplier;
         var settings = settingsService.Settings;
         speechUrl = settings.SpeechUrl;
         soundVoice = settings.SoundVoice;
@@ -243,7 +248,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         selectedTheme = ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme) ?? ThemeChoices[0];
         Providers = new ProvidersViewModel(this, http, settings);
         Slots = new SlotsViewModel(this, settings);
-        Profiles = new ProfilesViewModel(refresh: false);
+        Profiles = new ProfilesViewModel(refresh: false, profileSwitcher);
         Presets = new PresetsViewModel(settingsService, null, m => Say(m), manageOnly: true);
         Glossary = new GlossaryViewModel(settingsService, m => Say(m));
         var metadata = new AppMetadata();

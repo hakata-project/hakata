@@ -2,7 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Hakata.Models;
+namespace Hakata.Infrastructure;
 
 /// <summary>
 /// The API key as it sits in settings.json. On Windows it is encrypted with DPAPI for the current
