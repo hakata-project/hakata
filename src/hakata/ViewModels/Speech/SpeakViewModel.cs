@@ -26,16 +26,12 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     readonly History history;
     readonly Func<HistoryEntry?> currentEntry;
     readonly Func<string> textToSpeak;
-    readonly Action<string> status;
-    readonly Action<bool> setError;
+    readonly StatusSink status;
     readonly Action<HistoryEntry?, double> addCost;
-    readonly Action<string?>? statusDetail;
-    readonly Action<int?>? settingsTab;
 
     public SpeakViewModel(ISpeechProvider provider, AppSettings settings, ISpeechPlayer player, History history,
-        Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, Action<string> status, Action<bool> setError,
-        Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null,
-        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, StatusSink status,
+        Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null)
     {
         this.provider = provider;
         this.settings = settings;
@@ -46,12 +42,18 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         this.cache = cache ?? new SoundCache(Path.Combine(AppSettings.Dir, "sound-cache"));
         this.textToSpeak = textToSpeak;
         this.status = status;
-        this.setError = setError;
         this.addCost = addCost;
-        this.statusDetail = statusDetail;
-        this.settingsTab = settingsTab;
         // deleting, starring or clearing an entry changes which clips are allowed to stay
         history.Changed += Prune;
+    }
+
+    public SpeakViewModel(ISpeechProvider provider, AppSettings settings, ISpeechPlayer player, History history,
+        Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, Action<string> status, Action<bool> setError,
+        Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null,
+        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        : this(provider, settings, player, history, currentEntry, textToSpeak,
+            new StatusSink(status, setError, statusDetail, settingsTab), addCost, coordinator, cache)
+    {
     }
 
     // the history outlives a profile swap's view model; an undisposed subscription would leak it
@@ -110,7 +112,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
-            status("Translate first, then export the audio");
+            status.Info("Translate first, then export the audio");
             return null;
         }
         var (entry, key) = CacheKeyFor(text);
@@ -120,7 +122,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         try
         {
             var (audio, mimeType) = await RenderAsync(text, entry, key, token);
-            status("Audio ready to save");
+            status.Info("Audio ready to save");
             return (audio, mimeType);
         }
         catch (OperationCanceledException)
@@ -139,7 +141,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     async Task<(byte[] Audio, string MimeType)> RenderAsync(string text, HistoryEntry? entry, string key, CancellationToken ct)
     {
         var model = settings.EffectiveSoundModel;
-        status(model.Length > 0 ? $"Rendering speech with {model}…" : "Rendering speech…");
+        status.Info(model.Length > 0 ? $"Rendering speech with {model}…" : "Rendering speech…");
         var (audio, mimeType, cost) = await coordinator.TrackAsync(() => provider.SpeakAsync(text, ct));
         addCost(entry, cost); // billed to the entry that was current when the render started
         // no entry means nothing owns this clip, so it is played and not stored
@@ -164,14 +166,9 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SoundUrl, ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
 
-    void ReportError(Exception ex)
-    {
-        // a status line that names the fix; the raw provider detail stays on the tooltip
-        status(ProviderErrors.StatusMessage(ex, "Sound", RequestUrl()));
-        setError(true);
-        statusDetail?.Invoke(ex.Message);
-        settingsTab?.Invoke(ProviderErrors.SettingsTabFor(ex));
-    }
+    // a status line that names the fix; the raw provider detail stays on the tooltip
+    void ReportError(Exception ex) =>
+        status.ReportProviderError(ProviderErrors.StatusMessage(ex, "Sound", RequestUrl()), ex);
 
     async Task Run(bool force)
     {
@@ -185,13 +182,13 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
-            status("Translate first, then listen");
+            status.Info("Translate first, then listen");
             return;
         }
 
         var ct = Cts.Replace(ref cts).Token;
         IsSpeaking = true;
-        setError(false);
+        status.ClearError();
         Prune(); // a lowered limit or a fresh favorite applies before the lookup
         var (entry, key) = CacheKeyFor(text);
         try
@@ -201,7 +198,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             if (cached is { } hit)
             {
                 ct.ThrowIfCancellationRequested();
-                status("Speaking cached audio…");
+                status.Info("Speaking cached audio…");
                 await coordinator.TrackAsync(() => Task.Run(() =>
                 {
                     if (!ct.IsCancellationRequested) player.Play(hit.Audio, hit.MimeType);
@@ -211,17 +208,17 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             {
                 var (audio, mimeType) = await RenderAsync(text, entry, key, ct);
                 ct.ThrowIfCancellationRequested();
-                status("Speaking…");
+                status.Info("Speaking…");
                 await coordinator.TrackAsync(() => Task.Run(() =>
                 {
                     if (!ct.IsCancellationRequested) player.Play(audio, mimeType);
                 }));
             }
-            status(ct.IsCancellationRequested ? "Playback stopped" : fromCache ? "Played from cache" : "Playback finished");
+            status.Info(ct.IsCancellationRequested ? "Playback stopped" : fromCache ? "Played from cache" : "Playback finished");
         }
         catch (OperationCanceledException)
         {
-            status("Playback stopped");
+            status.Info("Playback stopped");
         }
         catch (Exception ex)
         {

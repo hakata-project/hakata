@@ -1,7 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
@@ -280,43 +279,19 @@ public sealed partial class PresetsViewModel : Observable
         TrySave();
     }
 
-    public string ToJson() => JsonSerializer.Serialize(Items, AppJson.Options);
-
-    const int MaxImportEntries = 500;
+    public string ToJson() => PresetTransfer.Serialize(Items);
 
     /// <summary>Adds entries whose id is unknown and whose name is free (ignore case); returns how many landed.</summary>
     public int MergeJson(string json)
     {
-        TranslationPreset[] entries;
-        try { entries = JsonSerializer.Deserialize<TranslationPreset[]>(json, AppJson.Options) ?? []; }
-        catch (JsonException) { return 0; } // garbage in, nothing merged
-        var existingIds = settings.Options.Presets
-            .Where(p => !string.IsNullOrEmpty(p.Id))
-            .Select(p => p.Id)
-            .ToHashSet(StringComparer.Ordinal);
-        var existingNames = settings.Options.Presets
-            .Where(p => !string.IsNullOrWhiteSpace(p.Name))
-            .Select(p => p.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var added = 0;
+        var entries = PresetTransfer.ParseNewEntries(json, settings.Options.Presets);
         foreach (var entry in entries)
         {
-            if (added >= MaxImportEntries) break;
-            if (entry is null) continue;
-            // a nameless entry cannot be shown in the picker and Normalize drops it on the next load, so it is not merged at all
-            if (string.IsNullOrWhiteSpace(entry.Name)) continue;
-            var id = entry.Id ?? "";
-            if (id.Length > 0 && existingIds.Contains(id)) continue;
-            if (!existingNames.Add(entry.Name)) continue;
-            if (id.Length == 0) id = Guid.NewGuid().ToString("n");
-            entry.Id = id;
-            existingIds.Add(id);
             settings.Options.Presets.Add(entry);
             Items.Add(entry);
-            added++;
         }
-        if (added > 0) TrySave();
-        return added;
+        if (entries.Count > 0) TrySave();
+        return entries.Count;
     }
 
     /// <summary>The one write path for a settings-owned value: apply and save in the same step, so a

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
@@ -184,43 +183,20 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         TrySave();
     }
 
-    public string ToJson() => JsonSerializer.Serialize(Items, AppJson.Options);
-
-    const int MaxImportEntries = 5000;
+    public string ToJson() => GlossaryTransfer.Serialize(Items);
 
     /// <summary>Merges glossary rules from JSON, skipping invalid or duplicate-id entries. Returns how many were added.</summary>
     public int MergeJson(string json)
     {
-        GlossaryEntry[] entries;
-        try { entries = JsonSerializer.Deserialize<GlossaryEntry[]>(json, AppJson.Options) ?? []; }
-        catch (JsonException) { return 0; }
-        var existingIds = settings.Options.Glossary
-            .Where(g => !string.IsNullOrEmpty(g.Id))
-            .Select(g => g.Id)
-            .ToHashSet(StringComparer.Ordinal);
-        var added = 0;
+        var entries = GlossaryTransfer.ParseNewEntries(json, settings.Options.Glossary);
         foreach (var entry in entries)
         {
-            if (added >= MaxImportEntries) break;
-            if (entry is null || string.IsNullOrWhiteSpace(entry.Source)) continue;
-            if (!Enum.IsDefined(entry.Kind)) entry.Kind = GlossaryRuleKind.TranslateAs;
-            if (entry.Kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(entry.Target)) continue;
-            var id = entry.Id ?? "";
-            if (id.Length > 0 && existingIds.Contains(id)) continue;
-            if (id.Length == 0) id = Guid.NewGuid().ToString("n");
-            entry.Id = id;
-            existingIds.Add(id);
-            entry.Source = entry.Source.Trim();
-            entry.Target = entry.Kind == GlossaryRuleKind.DoNotTranslate ? "" : entry.Target.Trim();
-            entry.From = entry.From?.Trim() is "auto" or "*" or null ? "" : entry.From.Trim();
-            entry.To = entry.To?.Trim() is "auto" or "*" or null ? "" : entry.To.Trim();
             entry.PropertyChanged += OnEntryPropertyChanged;
             settings.Options.Glossary.Add(entry);
             Items.Add(entry);
-            added++;
         }
-        if (added > 0) TrySave();
-        return added;
+        if (entries.Count > 0) TrySave();
+        return entries.Count;
     }
 
     void OnEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)

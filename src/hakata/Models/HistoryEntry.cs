@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Hakata.Models;
+
+public sealed record HistoryEntry : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Bumps the relative timestamp so an open sidebar does not keep saying "just now".</summary>
+    public void RaiseAgoChanged() => Notify(nameof(Ago), nameof(AgoShort));
+
+    // a record may only derive from another record, so the set idiom lives in ModelNotify, not a base
+    bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null) =>
+        ModelNotify.Set(this, PropertyChanged, ref field, value, name);
+
+    void Notify(params string[] names) => ModelNotify.Notify(this, PropertyChanged, names);
+
+    public string Id { get; init; } = Guid.NewGuid().ToString("n");
+    public string From { get; init; } = "auto";
+    public string To { get; init; } = "en";
+    public string Source { get; init; } = "";
+    string output = "";
+    string originalOutput = "";
+    public string Output
+    {
+        get => output;
+        set => Set(ref output, value);
+    }
+    public string OriginalOutput
+    {
+        get => originalOutput;
+        set => Set(ref originalOutput, value);
+    }
+    public DateTime At { get; init; } = DateTime.UtcNow;
+    bool favorite;
+
+    /// <summary>Starred. Notifies, because the sidebar row swaps its star glyph, colour and visibility on the
+    /// same control: Refresh syncs rows in place (CollectionSync), so nothing rebuilds the bindings.</summary>
+    public bool Favorite
+    {
+        get => favorite;
+        set => Set(ref favorite, value);
+    }
+
+    // the romanised sides, stored once the extra request answered: a restored entry shows them again
+    // instead of paying for the same call twice
+    public string TranslitSource { get; set; } = "";
+    public string TranslitTarget { get; set; } = "";
+
+    // alternatives and word insights likewise arrive after the run, so they ride the row as JSON text;
+    // a row written before they existed (or a corrupt blob) reads back as empty
+    public string AlternativesDescription { get; set; } = "";
+    public string AlternativesJson { get; set; } = "";
+    public string InsightsJson { get; set; } = "";
+
+    [NotMapped, JsonIgnore]
+    public List<Alternative> Alternatives
+    {
+        get => ReadList<Alternative>(AlternativesJson);
+        set => AlternativesJson = JsonSerializer.Serialize(value);
+    }
+
+    [NotMapped, JsonIgnore]
+    public List<WordInsight> Insights
+    {
+        get => ReadList<WordInsight>(InsightsJson);
+        set => InsightsJson = JsonSerializer.Serialize(value);
+    }
+
+    static List<T> ReadList<T>(string json)
+    {
+        if (json.Length == 0) return [];
+        try { return JsonSerializer.Deserialize<List<T>>(json) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    // what this pass cost, frozen at run time so later price edits do not rewrite the past;
+    // the sound button adds its own render cost to the same number, the extras add their tokens
+    public int PromptTokens { get; set; }
+    public int CompletionTokens { get; set; }
+    double cost;
+
+    /// <summary>The row's chip binds its computed values (CostShort/HasCost) off Cost and rows are synced in place, so the setter notifies them itself.</summary>
+    public double Cost
+    {
+        get => cost;
+        set
+        {
+            if (Set(ref cost, value)) Notify(nameof(CostShort), nameof(HasCost));
+        }
+    }
+
+    // the prices in effect when the pass ran, frozen with the cost so the footer can re-render
+    // the same number after a restore
+    public double InputPricePerMTok { get; set; }
+    public double OutputPricePerMTok { get; set; }
+    public bool UsageEstimated { get; set; }
+
+    [JsonIgnore] public TokenUsage Usage => new(PromptTokens, CompletionTokens, UsageEstimated);
+    // the stored Cost is authoritative: it includes speech cost and any reported usage.cost,
+    // which a tokens×prices recomputation could never reproduce
+    [JsonIgnore] public string UsageLabel
+    {
+        get
+        {
+            var tokens = TokenUsage.TokensText(PromptTokens, CompletionTokens, UsageEstimated);
+            return Cost > 0 ? tokens + " · " + Pricing.CostLabel(Cost) : tokens;
+        }
+    }
+
+    [JsonIgnore] public bool HasCost => Cost > 0;
+
+    /// <summary>Money for this entry, or empty when the run happened before any price was configured.</summary>
+    [JsonIgnore]
+    public string CostLabel => Cost > 0 ? Pricing.CostLabel(Cost) : "";
+
+    /// <summary>The same money without the estimate tilde: a sidebar row has no space to explain it.</summary>
+    [JsonIgnore]
+    public string CostShort => Cost > 0 ? "$" + Cost.ToString("0.0000", CultureInfo.InvariantCulture) : "";
+
+    public string Ago
+    {
+        get
+        {
+            var d = DateTime.UtcNow - At;
+            if (d < TimeSpan.FromMinutes(1)) return "just now";
+            if (d < TimeSpan.FromHours(1)) return AgoText((int)d.TotalMinutes, "minute");
+            if (d < TimeSpan.FromDays(1)) return AgoText((int)d.TotalHours, "hour");
+            return AgoText((int)d.TotalDays, "day");
+        }
+    }
+
+    static string AgoText(int count, string unit) => $"{count} {unit}{(count == 1 ? "" : "s")} ago";
+
+    /// <summary>The same age in a form that fits a 210px sidebar next to the target language and the cost.</summary>
+    public string AgoShort
+    {
+        get
+        {
+            var d = DateTime.UtcNow - At;
+            if (d < TimeSpan.FromMinutes(1)) return "now";
+            if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes} min";
+            if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours} h";
+            return $"{(int)d.TotalDays} d";
+        }
+    }
+
+    public string Preview => Source.Length <= 90 ? Source : Source[..CutIndex(Source, 90)] + "…";
+
+    /// <summary>The index to slice at: one back from the limit when it would split a surrogate pair.</summary>
+    static int CutIndex(string text, int limit) => char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit;
+    public string Route => $"{LanguageNames.Label(From)} → {LanguageNames.Label(To)}";
+
+    /// <summary>The target language alone: the sidebar row already shows the source as its preview.</summary>
+    [JsonIgnore] public string Target => LanguageNames.Label(To);
+}

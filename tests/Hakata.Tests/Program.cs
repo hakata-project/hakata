@@ -506,80 +506,89 @@ public class UiTests : SelfTestBase
     [AvaloniaFact]
     public void PresetFlyoutEnterSavesAndCloses()
     {
-        using var services = AppServices.Create();
-        var window = services.GetRequiredService<MainWindow>();
-        window.Show();
-        Pump(10);
-
-        var saveBtn = OpenPresetFlyout(window);
-
-        window.ViewModel.Presets.NewPresetName = "Gaming";
-        Pump(5);
-        window.NewPresetBox.RaiseEvent(new Avalonia.Input.KeyEventArgs
+        WithTempHome(_ =>
         {
-            RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent,
-            Key = Avalonia.Input.Key.Enter,
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<MainWindow>();
+            window.Show();
+            Pump(10);
+
+            var saveBtn = OpenPresetFlyout(window);
+
+            window.ViewModel.Presets.NewPresetName = "Gaming";
+            Pump(5);
+            window.NewPresetBox.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent,
+                Key = Avalonia.Input.Key.Enter,
+            });
+            Pump(10);
+
+            Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
+            Assert.Equal("", window.ViewModel.Presets.NewPresetName);
+            Assert.False(saveBtn.Flyout!.IsOpen);
+
+            window.Close();
         });
-        Pump(10);
-
-        Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
-        Assert.Equal("", window.ViewModel.Presets.NewPresetName);
-        Assert.False(saveBtn.Flyout!.IsOpen);
-
-        window.Close();
     }
 
     [AvaloniaFact]
     public void PresetFlyoutSaveButtonSavesAndCloses()
     {
-        using var services = AppServices.Create();
-        var window = services.GetRequiredService<MainWindow>();
-        window.Show();
-        Pump(10);
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<MainWindow>();
+            window.Show();
+            Pump(10);
 
-        var saveBtn = OpenPresetFlyout(window);
+            var saveBtn = OpenPresetFlyout(window);
 
-        window.ViewModel.Presets.NewPresetName = "Gaming";
-        Pump(5);
-        ClickFlyoutButton(saveBtn, "Save as preset");
+            window.ViewModel.Presets.NewPresetName = "Gaming";
+            Pump(5);
+            ClickFlyoutButton(saveBtn, "Save as preset");
 
-        Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
-        Assert.Equal("", window.ViewModel.Presets.NewPresetName);
-        Assert.False(saveBtn.Flyout!.IsOpen);
+            Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
+            Assert.Equal("", window.ViewModel.Presets.NewPresetName);
+            Assert.False(saveBtn.Flyout!.IsOpen);
 
-        window.Close();
+            window.Close();
+        });
     }
 
     [AvaloniaFact]
     public void PresetFlyoutRenameButtonClosesOnlyOnSuccess()
     {
-        using var services = AppServices.Create();
-        var window = services.GetRequiredService<MainWindow>();
-        window.Show();
-        Pump(10);
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<MainWindow>();
+            window.Show();
+            Pump(10);
 
-        var presets = window.ViewModel.Presets;
-        presets.SelectedPreset = presets.Items[0];
-        var existingOtherName = presets.Items[1].Name;
+            var presets = window.ViewModel.Presets;
+            presets.SelectedPreset = presets.Items[0];
+            var existingOtherName = presets.Items[1].Name;
 
-        var saveBtn = OpenPresetFlyout(window);
+            var saveBtn = OpenPresetFlyout(window);
 
-        // Duplicate name fails and keeps the flyout open.
-        presets.NewPresetName = existingOtherName;
-        Pump(5);
-        ClickFlyoutButton(saveBtn, "Rename");
-        Assert.True(saveBtn.Flyout!.IsOpen);
-        Assert.NotEqual(existingOtherName, presets.SelectedPreset.Name);
+            // Duplicate name fails and keeps the flyout open.
+            presets.NewPresetName = existingOtherName;
+            Pump(5);
+            ClickFlyoutButton(saveBtn, "Rename");
+            Assert.True(saveBtn.Flyout!.IsOpen);
+            Assert.NotEqual(existingOtherName, presets.SelectedPreset.Name);
 
-        // Unique name succeeds and closes the flyout.
-        presets.NewPresetName = "Renamed preset";
-        Pump(5);
-        ClickFlyoutButton(saveBtn, "Rename");
-        Assert.Equal("Renamed preset", presets.SelectedPreset.Name);
-        Assert.Equal("", presets.NewPresetName);
-        Assert.False(saveBtn.Flyout.IsOpen);
+            // Unique name succeeds and closes the flyout.
+            presets.NewPresetName = "Renamed preset";
+            Pump(5);
+            ClickFlyoutButton(saveBtn, "Rename");
+            Assert.Equal("Renamed preset", presets.SelectedPreset.Name);
+            Assert.Equal("", presets.NewPresetName);
+            Assert.False(saveBtn.Flyout.IsOpen);
 
-        window.Close();
+            window.Close();
+        });
     }
 
     [AvaloniaFact]

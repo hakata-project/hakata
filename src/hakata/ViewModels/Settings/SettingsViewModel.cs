@@ -19,6 +19,8 @@ namespace Hakata.ViewModels;
 public sealed partial class SettingsViewModel : Observable, IDisposable
 {
     readonly SettingsService settingsService;
+    readonly HttpClient http;
+    readonly bool ownsHttp;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -203,12 +205,18 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// model label is stale until republished the way RefreshProviderLabel does after a successful write.</summary>
     public event Action? LabelRefreshRequested;
 
-    public SettingsViewModel(SettingsService settingsService) : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }) { }
+    public SettingsViewModel(SettingsService settingsService)
+        : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http)
+        : this(settingsService, http, ownsHttp: false) { }
+
+    SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp)
     {
         loading = true;
         this.settingsService = settingsService;
+        this.http = http;
+        this.ownsHttp = ownsHttp;
         var settings = settingsService.Settings;
         speechUrl = settings.SpeechUrl;
         soundVoice = settings.SoundVoice;
@@ -308,255 +316,6 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Say("");
     }
 
-    // ---- voices -----------------------------------------------------------
-
-    /// <summary>
-    /// Offers the voices the sound provider publishes for the selected speech model, fills an empty voice
-    /// from its published default, and selects the new model's default (or first) voice when the TTS
-    /// model or provider is changed.
-    /// </summary>
-    internal void RefreshSoundVoices()
-    {
-        var provider = Slots.SoundProvider?.Trim() ?? "";
-        var catalog = Providers.Row(provider)?.SoundCatalog ?? Array.Empty<ModelListing>();
-        var id = Slots.SoundModel?.Trim() ?? "";
-        var modelChanged = lastSoundModel is not null &&
-                           (!string.Equals(id, lastSoundModel, StringComparison.OrdinalIgnoreCase) ||
-                            !ProviderConfig.SameName(provider, lastSoundProvider));
-        lastSoundModel = id;
-        lastSoundProvider = provider;
-
-        var listing = id.Length > 0
-            ? catalog.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))
-            : null;
-
-        var declared = listing?.Voices is { Count: > 0 } v ? v : null;
-        var detected = listing?.DefaultVoice?.Trim();
-        if (declared is not null && detected is { Length: > 0 } &&
-            !declared.Contains(detected, StringComparer.OrdinalIgnoreCase))
-            detected = null;
-        // Only fall back to OpenAI voices when the provider has no TTS catalog.
-        var useOpenAiFallback = catalog.Count == 0;
-        var wanted = declared is not null ? declared.ToList()
-            : detected is { Length: > 0 } ? [detected]
-            : useOpenAiFallback ? FallbackVoices.ToList()
-            : [];
-
-        CollectionSync.ReplaceIfChanged(SoundVoices, wanted);
-
-        var fallback = detected is { Length: > 0 } ? detected : wanted.FirstOrDefault() ?? "";
-
-        if (modelChanged && !loading)
-        {
-            SoundVoice = fallback;
-            return;
-        }
-
-        // Initial load / catalog answer: fill an empty voice from the published default, or replace one
-        // that is invalid for the loaded model.
-        var current = SoundVoice?.Trim() ?? "";
-        if (current.Length == 0 && detected is { Length: > 0 })
-            SetAutoSoundVoice(detected);
-        else if (current.Length > 0 && !wanted.Contains(current, StringComparer.OrdinalIgnoreCase))
-            SetAutoSoundVoice(detected is { Length: > 0 } ? detected : declared is { Count: > 0 } ? declared[0] : "");
-    }
-
-    void SetAutoSoundVoice(string value)
-    {
-        var wasLoading = loading;
-        loading = true; // an auto-detected voice on load is not a user edit
-        try { SoundVoice = value; }
-        finally { loading = wasLoading; }
-    }
-
-    // ---- speech URL hints -------------------------------------------------
-
-    /// <summary>Names the endpoint the mic button will actually post to, so the derived guess is never invisible.</summary>
-    public string SpeechUrlHint => AudioUrlHint(SpeechUrl, Slots.SpeechProvider, ProviderUrls.AudioUrl, "/audio/transcriptions");
-
-    partial void OnSpeechUrlChanged(string? value) => OnPropertyChanged(nameof(SpeechUrlHint));
-
-    /// <summary>Same service for the sound button: names the endpoint the speech request will hit.</summary>
-    public string SoundUrlHint => AudioUrlHint(SoundUrl, Slots.SoundProvider, ProviderUrls.SpeakUrl, "/audio/speech");
-
-    partial void OnSoundUrlChanged(string? value) => OnPropertyChanged(nameof(SoundUrlHint));
-
-    string AudioUrlHint(string? overrideUrl, string? providerName, Func<string, string> derive, string defaultPath)
-    {
-        var typed = overrideUrl?.Trim() ?? "";
-        if (typed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            return "Plain HTTP — the API key travels unencrypted to this endpoint.";
-        var baseUrl = ProvidersViewModel.Url(Providers.Row(providerName));
-        var derived = baseUrl.Length == 0 ? null : ProviderErrors.SafeUrl(() => derive(baseUrl));
-        return derived is null
-            ? $"Empty posts to {defaultPath} on the provider's base URL."
-            : "Empty posts to " + derived +
-              ". Set this when the chat URL has no transcription route (OpenRouter, Ollama, gateway compat paths).";
-    }
-
-    // ---- save ------------------------------------------------------------
-
-    static bool IsHttp(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https");
-
-    /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
-    string? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl)
-    {
-        var providers = new List<ProviderConfig>();
-        foreach (var row in rows)
-        {
-            var provider = row.ToConfig();
-            if (provider.BaseUrl.Length == 0)
-            {
-                // nothing to connect to: an untouched row is dropped, a half-typed one is an error
-                if (provider.ApiKey.Length > 0 || provider.Model.Length > 0)
-                    return "Every provider needs an http(s) base URL.";
-                continue;
-            }
-            if (provider.Name.Length == 0)
-                return "Every provider needs a name.";
-            if (!IsHttp(provider.BaseUrl))
-                return $"Provider \"{provider.Name}\" needs an http(s) base URL.";
-            if (providers.Any(p => ProviderConfig.SameName(p.Name, provider.Name)))
-                return $"Two providers are named \"{provider.Name}\".";
-            providers.Add(provider);
-        }
-
-        if (providers.Count == 0)
-            return "Add a provider first: paste its API link.";
-
-        // the two speech overrides are pasted by hand, so they need the same check the base URLs get
-        foreach (var (label, url) in new[]
-                 {
-                     ("Speech to text", speechUrl?.Trim() ?? ""),
-                     ("Text to speech", soundUrl?.Trim() ?? ""),
-                 })
-        {
-            if (url.Length == 0 || IsHttp(url)) continue;
-            return $"{label} needs an http(s) URL, or leave it empty.";
-        }
-
-        // a slot naming a provider but no model inherits that provider's default model; a name no
-        // row carries has nothing to inherit, so it is always a validation error
-        foreach (var (slot, providerName, model) in new[]
-                 {
-                     ("Basic", Slots.BasicProvider, Slots.BasicModel),
-                     ("Standard", Slots.StandardProvider, Slots.StandardModel),
-                     ("Best", Slots.BestProvider, Slots.BestModel),
-                 })
-        {
-            // an unnamed slot routes to the first provider at runtime, so it is never this error
-            if (string.IsNullOrWhiteSpace(providerName) || !string.IsNullOrWhiteSpace(model)) continue;
-            var connection = providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
-            if (connection?.Model?.Trim() is { Length: > 0 }) continue;
-            return $"Pick a model for the {slot} tier.";
-        }
-
-        if (!string.IsNullOrWhiteSpace(ProxyUrl) && !ProviderHttp.TryParseProxyUri(ProxyUrl, out _))
-            return "HTTP proxy must be a valid http(s) or socks5 URL, or leave it empty.";
-
-        foreach (var header in CustomHeaders)
-        {
-            var name = header.Name?.Trim() ?? "";
-            var value = header.Value ?? "";
-            if (name.Length == 0)
-            {
-                if (value.Length > 0) return "Every custom header needs a name.";
-                continue;
-            }
-            if (!ProviderHttp.IsValidCustomHeader(name, value))
-                return $"Invalid custom header \"{name}\".";
-        }
-
-        return null;
-    }
-
-    /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
-    internal void IgnoreUpdate(string tag) =>
-        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
-
-    [RelayCommand]
-    void Save()
-    {
-        var error = Validate(Providers.Rows, SpeechUrl, SoundUrl);
-        if (error != null)
-        {
-            Say(error);
-            return;
-        }
-
-        // validation passed, so every empty-base-url row is an untouched row: drop it like Save did
-        var providers = Providers.Rows.Select(r => r.ToConfig()).Where(p => p.BaseUrl.Length > 0).ToList();
-
-        var settings = settingsService.Settings;
-        settings.Providers = providers;
-        settings.BasicModel = Slots.BasicModel?.Trim() ?? "";
-        settings.StandardModel = Slots.StandardModel?.Trim() ?? "";
-        settings.BestModel = Slots.BestModel?.Trim() ?? "";
-        settings.BasicProvider = Known(Slots.BasicProvider, providers);
-        settings.StandardProvider = Known(Slots.StandardProvider, providers);
-        settings.BestProvider = Known(Slots.BestProvider, providers);
-        settings.SpeechProvider = Known(Slots.SpeechProvider, providers);
-        settings.SoundProvider = Known(Slots.SoundProvider, providers);
-        settings.SpeechModel = Slots.SpeechModel?.Trim() ?? "";
-        settings.SpeechUrl = SpeechUrl?.Trim() ?? "";
-        settings.SoundModel = Slots.SoundModel?.Trim() ?? "";
-        settings.SoundVoice = SoundVoice?.Trim() ?? "";
-        settings.SoundUrl = SoundUrl?.Trim() ?? "";
-        settings.SpeechPricePerMinute = (double)SpeechPricePerMinute;
-        settings.SoundPricePerMChars = (double)SoundPricePerMChars;
-        settings.CacheSound = CacheSound;
-        settings.SoundCacheEntries = (int)SoundCacheEntries;
-        settings.ReasoningEffort = Slots.ReasoningEffort?.Trim() ?? "";
-        settings.BasicEffort = Slots.BasicEffort?.Trim() ?? "";
-        settings.StandardEffort = Slots.StandardEffort?.Trim() ?? "";
-        settings.BestEffort = Slots.BestEffort?.Trim() ?? "";
-        settings.Transliteration = Transliteration;
-        settings.TransliterationMaxChars = (int)TransliterationMaxChars;
-        settings.TransliterationOnSource = TransliterationOnSource;
-        settings.SaveExtras = SaveExtras;
-        settings.Options.AlternativesCount = (int)AlternativesCount;
-        settings.Temperature = Math.Clamp((double)Temperature, 0.0, 2.0);
-        settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)MaxTokens) : 0;
-        settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
-        settings.CustomHeaders = BuildCustomHeaders();
-        settings.CheckUpdatesOnLaunch = About.AutoCheck;
-        settings.Theme = SelectedTheme.Value;
-        ThemeUi.Apply(settings.Theme);
-        settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
-        settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
-        // the catalog price lands only at save time: Cancel leaves the live prices untouched.
-        // SetPrices applies, saves and raises PricesChanged, which is what wakes the footer; the Save
-        // below is then a second atomic write of the same file, cheaper than a second write path.
-        try
-        {
-            if (Slots.HasPublishedPrices) settingsService.SetPrices(Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true);
-            settingsService.Save();
-        }
-        catch (Exception ex)
-        {
-            // the fields above already mutated the live settings, so the app runs on the new config
-            // while the disk keeps the old file: say so, and republish the header model label the
-            // way a successful write does (RefreshProviderLabel after PickModel or a closed dialog)
-            Say("Running on the new settings, but saving failed: " + ex.Message);
-            LabelRefreshRequested?.Invoke();
-            return;
-        }
-        IsDirty = false;
-        CloseRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>A slot naming a provider that is no longer on the list falls back to the first one.</summary>
-    static string Known(string? name, List<ProviderConfig> providers)
-    {
-        var wanted = name?.Trim() ?? "";
-        if (wanted.Length == 0) return "";
-        return providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, wanted))?.Name ?? "";
-    }
-
-    [RelayCommand]
-    void Cancel() => CloseRequested?.Invoke(this, EventArgs.Empty);
-
     // bounds for the sidebar width input; the main window's splitter clamps to the same consts
     public decimal SidebarWidthMin => (decimal)AppSettings.MinSidebarWidth;
     public decimal SidebarWidthMax => (decimal)AppSettings.MaxSidebarWidth;
@@ -574,14 +333,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     internal void RemoveCustomHeader(CustomHeaderRow row) => CustomHeaders.Remove(row);
 
-    internal List<CustomHeader> BuildCustomHeaders() => CustomHeaders
-        .Select(h => new CustomHeader { Name = h.Name?.Trim() ?? "", Value = h.Value ?? "" })
-        .Where(h => h.Name.Length > 0)
-        .ToList();
-
     public void Dispose()
     {
         Providers.CancelPending();
         Glossary.Dispose();
+        if (ownsHttp) http.Dispose();
     }
 }

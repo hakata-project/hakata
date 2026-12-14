@@ -21,7 +21,7 @@ namespace Hakata.Views;
 public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 {
     readonly SettingsService settingsService;
-    readonly IServiceProvider services;
+    readonly Func<SettingsWindow> createSettingsWindow;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
@@ -41,11 +41,16 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     /// <summary>XAML designer entry point; the app resolves the real graph in <see cref="AppServices"/>.</summary>
     public MainWindow() : this(AppServices.Create()) { }
 
-    public MainWindow(IServiceProvider services)
+    MainWindow(IServiceProvider services) : this(
+        services.GetRequiredService<SettingsService>(),
+        services.GetRequiredService<TranslateViewModel>(),
+        services.GetRequiredService<Func<SettingsWindow>>()) { }
+
+    public MainWindow(SettingsService settingsService, TranslateViewModel viewModel, Func<SettingsWindow> createSettingsWindow)
     {
-        this.services = services;
-        settingsService = services.GetRequiredService<SettingsService>();
-        ViewModel = services.GetRequiredService<TranslateViewModel>();
+        this.settingsService = settingsService;
+        this.createSettingsWindow = createSettingsWindow;
+        ViewModel = viewModel;
         ViewModel.KeyboardHost = this;
 
         InitializeComponent();
@@ -219,7 +224,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         settingsOpen = true;
         try
         {
-            var window = services.GetRequiredService<SettingsWindow>();
+            var window = createSettingsWindow();
             if (tab is { } t && window.DataContext is SettingsViewModel vm) vm.SettingsTab = t;
             await window.ShowDialog(this);
             // A hot profile swap closes this window while Settings is open; never re-apply the old

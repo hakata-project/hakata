@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+
+namespace Hakata.Models;
+
+/// <summary>A named bundle of translation options the user can switch to, e.g. "Legal contract".
+/// The <see cref="Id"/> is what settings.json references; the name is only for display.</summary>
+public sealed class TranslationPreset : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    string id = Guid.NewGuid().ToString("n");
+    string name = "";
+    string context = "";
+    Formality formality = Formality.Default;
+    Complexity complexity = Complexity.Standard;
+    Style style = Style.Natural;
+    Gender speakerGender = Gender.Unknown;
+    Gender addresseeGender = Gender.Unknown;
+
+    public string Id { get => id; set => Set(ref id, value ?? ""); }
+    public string Name { get => name; set => Set(ref name, value ?? ""); }
+    public string Context { get => context; set => Set(ref context, value ?? ""); }
+    public Formality Formality { get => formality; set => Set(ref formality, value); }
+    public Complexity Complexity { get => complexity; set => Set(ref complexity, value); }
+    public Style Style { get => style; set => Set(ref style, value); }
+    public Gender SpeakerGender { get => speakerGender; set => Set(ref speakerGender, value); }
+    public Gender AddresseeGender { get => addresseeGender; set => Set(ref addresseeGender, value); }
+
+    public override string ToString() => Name;
+
+    bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>
+        ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
+}
+
+/// <summary>The one INPC set idiom for the model classes: HistoryEntry is a record and cannot share a
+/// base class, so both it and TranslationPreset delegate here instead of keeping two copies.</summary>
+internal static class ModelNotify
+{
+    public static bool Set<T>(INotifyPropertyChanged sender, PropertyChangedEventHandler? handler,
+        ref T field, T value, string? name)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        handler?.Invoke(sender, new PropertyChangedEventArgs(name!));
+        return true;
+    }
+
+    public static void Notify(INotifyPropertyChanged sender, PropertyChangedEventHandler? handler,
+        params string[] names)
+    {
+        foreach (var name in names) handler?.Invoke(sender, new PropertyChangedEventArgs(name));
+    }
+}
+
+/// <summary>A terminology rule: either translate a term as a fixed target or keep it untranslated,
+/// optionally scoped to a source/target language pair. Stored per-profile inside <see cref="TranslationOptions.Glossary"/>.</summary>
+public sealed class GlossaryEntry : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    string id = Guid.NewGuid().ToString("n");
+    string source = "";
+    string target = "";
+    GlossaryRuleKind kind = GlossaryRuleKind.TranslateAs;
+    string from = "";
+    string to = "";
+    bool enabled = true;
+    bool caseSensitive;
+
+    public string Id { get => id; set => Set(ref id, value ?? ""); }
+    public string Source { get => source; set => Set(ref source, value ?? ""); }
+    public string Target { get => target; set { if (Set(ref target, value ?? "")) Notify(nameof(RuleSummary)); } }
+
+    public GlossaryRuleKind Kind
+    {
+        get => kind;
+        set
+        {
+            if (Set(ref kind, value))
+                Notify(nameof(IsTranslateAs), nameof(RuleSummary));
+        }
+    }
+
+    /// <summary>ISO-639 source language code, or empty for any source language.</summary>
+    public string From
+    {
+        get => from;
+        set { if (Set(ref from, value ?? "")) Notify(nameof(PairLabel)); }
+    }
+
+    /// <summary>ISO-639 target language code, or empty for any target language.</summary>
+    public string To
+    {
+        get => to;
+        set { if (Set(ref to, value ?? "")) Notify(nameof(PairLabel)); }
+    }
+
+    public bool Enabled { get => enabled; set => Set(ref enabled, value); }
+    public bool CaseSensitive { get => caseSensitive; set => Set(ref caseSensitive, value); }
+
+    [JsonIgnore]
+    public bool IsTranslateAs => kind == GlossaryRuleKind.TranslateAs;
+
+    [JsonIgnore]
+    public string RuleSummary => kind == GlossaryRuleKind.DoNotTranslate ? "Do not translate" : target;
+
+    [JsonIgnore]
+    public string PairLabel =>
+        $"{(string.IsNullOrWhiteSpace(from) ? "Any" : Languages.NameOf(from))} \u2192 {(string.IsNullOrWhiteSpace(to) ? "Any" : Languages.NameOf(to))}";
+
+    /// <summary>True when this rule is enabled, valid, and applies to the given source/target language pair.</summary>
+    public bool Matches(string sourceLang, string targetLang)
+    {
+        if (!enabled || string.IsNullOrWhiteSpace(source)) return false;
+        if (kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(target)) return false;
+        var ruleFrom = from.Trim();
+        var ruleTo = to.Trim();
+        if (ruleTo.Length > 0 && !string.Equals(ruleTo, targetLang, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (ruleFrom.Length > 0 && !string.Equals(sourceLang, "auto", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(ruleFrom, sourceLang, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return true;
+    }
+
+    bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>
+        ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
+
+    void Notify(params string[] names) => ModelNotify.Notify(this, PropertyChanged, names);
+}
+
+/// <summary>Per-request translation options.</summary>
+public sealed class TranslationOptions
+{
+    List<TranslationPreset> presets = [];
+    List<GlossaryEntry> glossary = [];
+
+    public Formality Formality { get; set; } = Formality.Default;
+    public Complexity Complexity { get; set; } = Complexity.Standard;
+    public Style Style { get; set; } = Style.Natural;
+    public Gender SpeakerGender { get; set; } = Gender.Unknown;
+    public Gender AddresseeGender { get; set; } = Gender.Unknown;
+    public string Context { get; set; } = "";
+
+    int alternativesCount = 3;
+
+    /// <summary>How many alternative translations the Alternatives panel asks for, clamped to 1..5.</summary>
+    public int AlternativesCount { get => alternativesCount; set => alternativesCount = Math.Clamp(value, 1, 5); }
+
+    /// <summary>Id of the selected preset; empty means the plain <see cref="Context"/> is used.</summary>
+    public string Preset { get; set; } = "";
+    public List<TranslationPreset> Presets { get => presets; set => presets = value ?? []; }
+    public List<GlossaryEntry> Glossary { get => glossary; set => glossary = value ?? []; }
+
+    /// <summary>The selected preset, matched by id; null when none is selected.</summary>
+    [JsonIgnore]
+    public TranslationPreset? ActivePreset
+    {
+        get
+        {
+            if (Preset.Length == 0) return null;
+            return presets.FirstOrDefault(p => p.Id == Preset);
+        }
+    }
+
+    /// <summary>The context a prompt gets: the selected preset's own context, else the plain one.</summary>
+    [JsonIgnore]
+    public string ActiveContext => ActivePreset?.Context ?? Context;
+}

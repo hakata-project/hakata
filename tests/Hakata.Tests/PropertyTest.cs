@@ -123,7 +123,22 @@ public class PropertyTests
     /// a bound type must raise PropertyChanged.
     /// </summary>
     [Fact]
-    public void SettablePropertiesOfBoundTypesNotify() => Run(strict: true);
+    public void SettablePropertiesOfBoundTypesNotify()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-propertytest-" + Guid.NewGuid().ToString("n"));
+        var savedOverride = AppSettings.DirOverride;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            AppSettings.DirOverride = dir;
+            Run(strict: true);
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 
     static void Run(bool strict)
     {

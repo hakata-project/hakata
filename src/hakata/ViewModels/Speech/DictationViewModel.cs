@@ -22,27 +22,28 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     readonly ISpeechProvider provider;
     readonly TranslationCoordinator coordinator;
     readonly AppSettings settings;
-    readonly Action<string> status;
-    readonly Action<bool> setError;
+    readonly StatusSink status;
     readonly Action<string> appendToInput;
     readonly Action<double> addCost;
-    readonly Action<string?>? statusDetail;
-    readonly Action<int?>? settingsTab;
 
     public DictationViewModel(IAudioRecorder recorder, ISpeechProvider provider, TranslationCoordinator coordinator,
-        AppSettings settings, Action<string> status, Action<bool> setError, Action<string> appendToInput, Action<double> addCost,
-        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        AppSettings settings, StatusSink status, Action<string> appendToInput, Action<double> addCost)
     {
         this.recorder = recorder;
         this.provider = provider;
         this.coordinator = coordinator;
         this.settings = settings;
         this.status = status;
-        this.setError = setError;
         this.appendToInput = appendToInput;
         this.addCost = addCost;
-        this.statusDetail = statusDetail;
-        this.settingsTab = settingsTab;
+    }
+
+    public DictationViewModel(IAudioRecorder recorder, ISpeechProvider provider, TranslationCoordinator coordinator,
+        AppSettings settings, Action<string> status, Action<bool> setError, Action<string> appendToInput, Action<double> addCost,
+        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        : this(recorder, provider, coordinator, settings,
+            new StatusSink(status, setError, statusDetail, settingsTab), appendToInput, addCost)
+    {
     }
 
     [ObservableProperty] private bool isRecording;
@@ -67,11 +68,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     partial void OnIsTranscribingChanged(bool value) =>
         Notify(nameof(MicIcon), nameof(MicLabel), nameof(MicTip), nameof(MicEnabled));
 
-    void MicUnavailable(Exception ex)
-    {
-        status("Microphone unavailable: " + ex.Message);
-        setError(true);
-    }
+    void MicUnavailable(Exception ex) => status.Error("Microphone unavailable: " + ex.Message);
 
     [RelayCommand]
     async Task ToggleMic()
@@ -85,10 +82,10 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         try
         {
             recorder.Start();
-            setError(false);
+            status.ClearError();
             recordingStarted = DateTimeOffset.UtcNow;
             IsRecording = true;
-            status("Recording — press Stop to transcribe");
+            status.Info("Recording — press Stop to transcribe");
         }
         catch (Exception ex)
         {
@@ -117,7 +114,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
 
         if (wav.Length <= Wav.HeaderBytes)
         {
-            status("Nothing recorded");
+            status.Info("Nothing recorded");
             return;
         }
 
@@ -126,32 +123,31 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         {
             IsTranscribing = true;
             var model = settings.EffectiveSpeechModel;
-            status(model.Length > 0 ? $"Transcribing with {model}…" : "Transcribing…");
+            status.Info(model.Length > 0 ? $"Transcribing with {model}…" : "Transcribing…");
             var text = await coordinator.TrackAsync(() => provider.TranscribeAsync(wav, ct, addCost));
             if (text.Length == 0)
             {
-                status("No speech recognised");
+                status.Info("No speech recognised");
                 return;
             }
             // dictation extends what is already typed instead of throwing it away
             appendToInput(text);
-            status("Transcribed");
+            status.Info("Transcribed");
         }
         catch (OperationCanceledException)
         {
-            status(ct.IsCancellationRequested ? "Transcription cancelled" : "Transcription timed out");
+            status.Info(ct.IsCancellationRequested ? "Transcription cancelled" : "Transcription timed out");
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             // the provider answered: it just has no transcription route there, so name it and point at the fix
-            ReportError($"No transcription endpoint at {RequestUrl()} — set one under Settings → Speech to text.",
-                ex, ProviderErrors.SpeechTab);
+            status.Error($"No transcription endpoint at {RequestUrl()} — set one under Settings → Speech to text.",
+                ex.Message, ProviderErrors.SpeechTab);
         }
         catch (Exception ex)
         {
             // a status line that names the fix; the raw provider detail stays on the tooltip
-            ReportError(ProviderErrors.StatusMessage(ex, "Transcription", RequestUrl()),
-                ex, ProviderErrors.SettingsTabFor(ex));
+            status.ReportProviderError(ProviderErrors.StatusMessage(ex, "Transcription", RequestUrl()), ex);
         }
         finally
         {
@@ -164,7 +160,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         if (!IsRecording) return;
         var elapsed = DateTimeOffset.UtcNow - recordingStarted;
-        status($"Recording — {elapsed:m\\:ss} — press Stop to transcribe");
+        status.Info($"Recording — {elapsed:m\\:ss} — press Stop to transcribe");
     }
 
     /// <summary>Esc while recording drops the take: the user asked to stop, not to upload.</summary>
@@ -172,15 +168,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         IsRecording = false;
         try { recorder.Stop(); } catch (Exception) { /* the device is gone either way */ }
-        status("Recording discarded");
-    }
-
-    void ReportError(string message, Exception ex, int? tab)
-    {
-        status(message);
-        setError(true);
-        statusDetail?.Invoke(ex.Message);
-        settingsTab?.Invoke(tab);
+        status.Info("Recording discarded");
     }
 
     /// <summary>Drops an upload already in flight, so its transcript cannot land after the box was cleared.</summary>

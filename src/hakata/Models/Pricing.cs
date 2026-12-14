@@ -1,0 +1,72 @@
+using System.Globalization;
+
+namespace Hakata.Models;
+
+/// <summary>Token counts for one request, as reported by the provider or estimated when it stays quiet.</summary>
+public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Estimated, double? ReportedCost = null)
+{
+    /// <summary>Rough count for providers that do not report usage: about four characters per token.</summary>
+    public static int Estimate(string text) => text.Length == 0 ? 0 : (text.Length + 3) / 4;
+
+    /// <summary>Usage for providers that never reported one: character estimates for both sides.</summary>
+    public static TokenUsage EstimatedFor(string source, string output) =>
+        new(Estimate(source), Estimate(output), Estimated: true);
+
+    public TokenUsage AddTokens(TokenUsage other) => this with
+    {
+        PromptTokens = PromptTokens + other.PromptTokens,
+        CompletionTokens = CompletionTokens + other.CompletionTokens,
+        Estimated = Estimated || other.Estimated,
+    };
+
+    public TokenUsage Add(TokenUsage other) => new(
+        PromptTokens + other.PromptTokens,
+        CompletionTokens + other.CompletionTokens,
+        Estimated || other.Estimated,
+        ReportedCost is { } a && other.ReportedCost is { } b ? a + b : ReportedCost ?? other.ReportedCost);
+
+    /// <summary>
+    /// "↑123 ↓456 tokens · ~$0.0042" — the price part appears when a price is configured or the provider reported one.
+    /// </summary>
+    public string Label(AppSettings settings) => Label(settings.InputPricePerMTok, settings.OutputPricePerMTok);
+
+    public string Label(double inputPricePerMTok, double outputPricePerMTok)
+    {
+        var tokens = TokensText(PromptTokens, CompletionTokens, Estimated);
+        var cost = Pricing.Cost(this, inputPricePerMTok, outputPricePerMTok);
+        return cost is > 0 ? tokens + " · " + Pricing.CostLabel(cost.Value) : tokens;
+    }
+
+    /// <summary>"↑123 ↓456 tokens" with the approx marker — the one format the footer and the sidebar share.</summary>
+    public static string TokensText(int promptTokens, int completionTokens, bool estimated) =>
+        $"↑{promptTokens} ↓{completionTokens} tokens" + (estimated ? " (approx.)" : "");
+}
+
+/// <summary>What the request and the response cost: the cost the provider reported when it gave one, else the prices the user entered.</summary>
+public static class Pricing
+{
+    /// <summary>Null when no price is configured, so the UI can stay quiet instead of showing $0.0000.</summary>
+    public static double? Cost(TokenUsage usage, AppSettings settings) =>
+        Cost(usage, settings.InputPricePerMTok, settings.OutputPricePerMTok);
+
+    public static double? Cost(TokenUsage usage, double inputPricePerMTok, double outputPricePerMTok)
+    {
+        // a reported 0 means the run was free — distinct from null (not reported), which falls through to token×price
+        if (usage.ReportedCost is { } reported) return reported;
+        if (inputPricePerMTok <= 0 && outputPricePerMTok <= 0) return null;
+        return usage.PromptTokens / 1_000_000d * inputPricePerMTok +
+               usage.CompletionTokens / 1_000_000d * outputPricePerMTok;
+    }
+
+    /// <summary>Characters at a price per 1M of them (speech synthesis); null when no price is known.</summary>
+    public static double? PerChars(int characters, double? perMillion) =>
+        perMillion is > 0 ? characters / 1_000_000d * perMillion.Value : null;
+
+    /// <summary>Seconds at a price per minute (speech recognition); null when no price is known.</summary>
+    public static double? PerMinutes(double seconds, double? perMinute) =>
+        perMinute is > 0 ? seconds / 60d * perMinute.Value : null;
+
+    /// <summary>Money for the UI, culture-stable so the decimal point never moves.</summary>
+    public static string CostLabel(double cost) =>
+        "~$" + cost.ToString("0.0000", CultureInfo.InvariantCulture);
+}

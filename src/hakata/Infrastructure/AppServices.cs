@@ -54,7 +54,14 @@ public static class AppServices
         services.AddSingleton<IModelCatalog>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
         services.AddSingleton(sp => new TranslationCoordinator(sp.GetRequiredService<ITranslationProvider>(), settings, history));
 
-        services.AddTransient<TranslateViewModel>();
+        services.AddTransient(sp => new TranslateViewModel(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<History>(),
+            sp.GetRequiredService<TranslationCoordinator>(),
+            sp.GetRequiredService<ISpeechProvider>(),
+            sp.GetRequiredService<IModelCatalog>(),
+            sp.GetRequiredService<IAudioRecorder>(),
+            sp.GetRequiredService<ISpeechPlayer>()));
         // History stays the singleton above: resolving it must not build a second TranslateViewModel
         // graph (theme re-apply, auto-price probe, history.Changed leak) on every settings open
         services.AddTransient(sp => new SettingsViewModel(
@@ -62,6 +69,7 @@ public static class AppServices
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
+        services.AddSingleton<Func<SettingsWindow>>(sp => () => sp.GetRequiredService<SettingsWindow>());
         return services;
     }
 

@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CommunityToolkit.Mvvm.Input;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+
+namespace Hakata.ViewModels;
+
+public sealed partial class SettingsViewModel
+{
+    // ---- save ------------------------------------------------------------
+
+    /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
+    string? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl) =>
+        SettingsValidator.Validate(
+            rows.Select(r => r.ToConfig()).ToList(),
+            [
+                ("Basic", Slots.BasicProvider, Slots.BasicModel),
+                ("Standard", Slots.StandardProvider, Slots.StandardModel),
+                ("Best", Slots.BestProvider, Slots.BestModel),
+            ],
+            speechUrl,
+            soundUrl,
+            ProxyUrl,
+            CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList());
+
+    /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
+    internal void IgnoreUpdate(string tag) =>
+        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
+
+    [RelayCommand]
+    void Save()
+    {
+        var error = Validate(Providers.Rows, SpeechUrl, SoundUrl);
+        if (error != null)
+        {
+            Say(error);
+            return;
+        }
+
+        // validation passed, so every empty-base-url row is an untouched row: drop it like Save did
+        var providers = Providers.Rows.Select(r => r.ToConfig()).Where(p => p.BaseUrl.Length > 0).ToList();
+
+        var settings = settingsService.Settings;
+        settings.Providers = providers;
+        settings.BasicModel = Slots.BasicModel?.Trim() ?? "";
+        settings.StandardModel = Slots.StandardModel?.Trim() ?? "";
+        settings.BestModel = Slots.BestModel?.Trim() ?? "";
+        settings.BasicProvider = Known(Slots.BasicProvider, providers);
+        settings.StandardProvider = Known(Slots.StandardProvider, providers);
+        settings.BestProvider = Known(Slots.BestProvider, providers);
+        settings.SpeechProvider = Known(Slots.SpeechProvider, providers);
+        settings.SoundProvider = Known(Slots.SoundProvider, providers);
+        settings.SpeechModel = Slots.SpeechModel?.Trim() ?? "";
+        settings.SpeechUrl = SpeechUrl?.Trim() ?? "";
+        settings.SoundModel = Slots.SoundModel?.Trim() ?? "";
+        settings.SoundVoice = SoundVoice?.Trim() ?? "";
+        settings.SoundUrl = SoundUrl?.Trim() ?? "";
+        settings.SpeechPricePerMinute = (double)SpeechPricePerMinute;
+        settings.SoundPricePerMChars = (double)SoundPricePerMChars;
+        settings.CacheSound = CacheSound;
+        settings.SoundCacheEntries = (int)SoundCacheEntries;
+        settings.ReasoningEffort = Slots.ReasoningEffort?.Trim() ?? "";
+        settings.BasicEffort = Slots.BasicEffort?.Trim() ?? "";
+        settings.StandardEffort = Slots.StandardEffort?.Trim() ?? "";
+        settings.BestEffort = Slots.BestEffort?.Trim() ?? "";
+        settings.Transliteration = Transliteration;
+        settings.TransliterationMaxChars = (int)TransliterationMaxChars;
+        settings.TransliterationOnSource = TransliterationOnSource;
+        settings.SaveExtras = SaveExtras;
+        settings.Options.AlternativesCount = (int)AlternativesCount;
+        settings.Temperature = Math.Clamp((double)Temperature, 0.0, 2.0);
+        settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)MaxTokens) : 0;
+        settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
+        settings.CustomHeaders = BuildCustomHeaders();
+        settings.CheckUpdatesOnLaunch = About.AutoCheck;
+        settings.Theme = SelectedTheme.Value;
+        ThemeUi.Apply(settings.Theme);
+        settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
+        settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+        // the catalog price lands only at save time: Cancel leaves the live prices untouched.
+        // SetPrices applies and raises PricesChanged, which is what wakes the footer; the Save
+        // below then performs a single atomic write of the same file.
+        try
+        {
+            if (Slots.HasPublishedPrices) settingsService.SetPrices(Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
+            settingsService.Save();
+        }
+        catch (Exception ex)
+        {
+            // the fields above already mutated the live settings, so the app runs on the new config
+            // while the disk keeps the old file: say so, and republish the header model label the
+            // way a successful write does (RefreshProviderLabel after PickModel or a closed dialog)
+            Say("Running on the new settings, but saving failed: " + ex.Message);
+            LabelRefreshRequested?.Invoke();
+            return;
+        }
+        IsDirty = false;
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A slot naming a provider that is no longer on the list falls back to the first one.</summary>
+    static string Known(string? name, List<ProviderConfig> providers)
+    {
+        var wanted = name?.Trim() ?? "";
+        if (wanted.Length == 0) return "";
+        return providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, wanted))?.Name ?? "";
+    }
+
+    [RelayCommand]
+    void Cancel() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+    internal List<CustomHeader> BuildCustomHeaders() => CustomHeaders
+        .Select(h => new CustomHeader { Name = h.Name?.Trim() ?? "", Value = h.Value ?? "" })
+        .Where(h => h.Name.Length > 0)
+        .ToList();
+}
