@@ -212,10 +212,10 @@
                              PlaceholderText="Minecraft Gaming" KeyDown="OnNewPresetKeyDown"/>
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="Save as preset"
-                                    Command="{Binding Presets.AddPresetCommand}" Click="OnSavePresetSubmit"
+                                    Command="{Binding Presets.AddPresetCommand}"
                                     AutomationProperties.Name="Save the context as a preset"/>
                       <c:IconButton Classes="settings" Icon="PencilOutline" Label="Rename"
-                                    Command="{Binding Presets.RenamePresetCommand}" Click="OnRenamePresetSubmit"
+                                    Command="{Binding Presets.RenamePresetCommand}"
                                     AutomationProperties.Name="Rename the selected preset"/>
                     </StackPanel>
                     <TextBlock Classes="hint" Text="Saving under an existing name overwrites it. Rename keeps its identity. The context box edits the selected preset."

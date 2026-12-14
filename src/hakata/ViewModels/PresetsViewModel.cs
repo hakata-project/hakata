@@ -34,6 +34,9 @@ public sealed partial class PresetsViewModel : Observable
         selectedPreset = settings.Options.ActivePreset;
     }
 
+    /// <summary>Raised after a preset is added or renamed, so a flyout host can close.</summary>
+    public event Action? PresetCommitted;
+
     /// <summary>Every preset in stored order — the same objects <see cref="TranslationOptions.Presets"/> holds.</summary>
     public ObservableCollection<TranslationPreset> Items { get; }
 
@@ -196,6 +199,7 @@ public sealed partial class PresetsViewModel : Observable
         DeleteArmed = false;
         SelectedPreset = preset;
         TrySave();
+        PresetCommitted?.Invoke();
     }
 
     /// <summary>Renames in place: the id (what settings.json references) and the selection survive.</summary>
@@ -213,6 +217,7 @@ public sealed partial class PresetsViewModel : Observable
         NewPresetName = "";
         OnPropertyChanged(nameof(ContextLabel));
         TrySave();
+        PresetCommitted?.Invoke();
     }
 
     /// <summary>Deleting is not undoable, so the first click only arms the button.</summary>

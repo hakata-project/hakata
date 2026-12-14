@@ -477,6 +477,32 @@ public class UiTests : SelfTestBase
         window.Close();
     }
 
+    static IconButton OpenPresetFlyout(MainWindow window)
+    {
+        var saveBtn = window.FindControl<Hakata.Views.Main.TranslationOptionsBar>("OptionsBarView")?
+            .FindControl<IconButton>("SavePresetButton");
+        Assert.NotNull(saveBtn);
+        Assert.NotNull(saveBtn!.Flyout);
+        saveBtn.Flyout!.ShowAt(saveBtn);
+        Pump(10);
+        Assert.True(saveBtn.Flyout.IsOpen);
+        return saveBtn;
+    }
+
+    static void ClickFlyoutButton(IconButton flyoutOwner, string label)
+    {
+        var button = Avalonia.VisualTree.VisualExtensions
+            .GetVisualDescendants(((Avalonia.Controls.Flyout)flyoutOwner.Flyout!).Content as Avalonia.Visual
+                ?? throw new InvalidOperationException("Flyout content is not a Visual"))
+            .OfType<IconButton>()
+            .FirstOrDefault(b => b.Label == label);
+        Assert.NotNull(button);
+        typeof(Avalonia.Controls.Button)
+            .GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(button, null);
+        Pump(10);
+    }
+
     [AvaloniaFact]
     public void PresetFlyoutEnterSavesAndCloses()
     {
@@ -485,13 +511,7 @@ public class UiTests : SelfTestBase
         window.Show();
         Pump(10);
 
-        var saveBtn = window.FindControl<Hakata.Views.Main.TranslationOptionsBar>("OptionsBarView")?
-            .FindControl<IconButton>("SavePresetButton");
-        Assert.NotNull(saveBtn);
-        Assert.NotNull(saveBtn!.Flyout);
-        saveBtn.Flyout!.ShowAt(saveBtn);
-        Pump(10);
-        Assert.True(saveBtn.Flyout.IsOpen);
+        var saveBtn = OpenPresetFlyout(window);
 
         window.ViewModel.Presets.NewPresetName = "Gaming";
         Pump(5);
@@ -504,6 +524,59 @@ public class UiTests : SelfTestBase
 
         Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
         Assert.Equal("", window.ViewModel.Presets.NewPresetName);
+        Assert.False(saveBtn.Flyout!.IsOpen);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void PresetFlyoutSaveButtonSavesAndCloses()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        window.Show();
+        Pump(10);
+
+        var saveBtn = OpenPresetFlyout(window);
+
+        window.ViewModel.Presets.NewPresetName = "Gaming";
+        Pump(5);
+        ClickFlyoutButton(saveBtn, "Save as preset");
+
+        Assert.Contains(window.ViewModel.Presets.Items, p => p.Name == "Gaming");
+        Assert.Equal("", window.ViewModel.Presets.NewPresetName);
+        Assert.False(saveBtn.Flyout!.IsOpen);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void PresetFlyoutRenameButtonClosesOnlyOnSuccess()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        window.Show();
+        Pump(10);
+
+        var presets = window.ViewModel.Presets;
+        presets.SelectedPreset = presets.Items[0];
+        var existingOtherName = presets.Items[1].Name;
+
+        var saveBtn = OpenPresetFlyout(window);
+
+        // Duplicate name fails and keeps the flyout open.
+        presets.NewPresetName = existingOtherName;
+        Pump(5);
+        ClickFlyoutButton(saveBtn, "Rename");
+        Assert.True(saveBtn.Flyout!.IsOpen);
+        Assert.NotEqual(existingOtherName, presets.SelectedPreset.Name);
+
+        // Unique name succeeds and closes the flyout.
+        presets.NewPresetName = "Renamed preset";
+        Pump(5);
+        ClickFlyoutButton(saveBtn, "Rename");
+        Assert.Equal("Renamed preset", presets.SelectedPreset.Name);
+        Assert.Equal("", presets.NewPresetName);
         Assert.False(saveBtn.Flyout.IsOpen);
 
         window.Close();
