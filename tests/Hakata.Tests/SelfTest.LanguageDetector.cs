@@ -1,0 +1,111 @@
+using Hakata.Infrastructure;
+using Xunit;
+
+namespace Hakata;
+
+public partial class SelfTest
+{
+    [Theory]
+    // Latin with and without diacritics
+    [InlineData("How are you doing today, my friend?", "en")]
+    [InlineData("Hello, thank you for your help with this project.", "en")]
+    [InlineData("Wie geht es dir heute? Ich bin sehr gut.", "de")]
+    [InlineData("Das ist nicht möglich, aber wir können es versuchen.", "de")]
+    [InlineData("Bonjour, comment allez-vous aujourd'hui ? Merci beaucoup.", "fr")]
+    [InlineData("C'est une très bonne idée pour le projet.", "fr")]
+    [InlineData("Buenos días, ¿cómo estás hoy? Muchas gracias amigo.", "es")]
+    [InlineData("Para hacer esto con más cuidado, tengo que pensar.", "es")]
+    [InlineData("Olá, tudo bem? Muito obrigado pela sua ajuda hoje.", "pt")]
+    [InlineData("Não posso fazer isso agora, mas vou tentar amanhã.", "pt")]
+    [InlineData("Ciao, come stai oggi? Grazie mille per il tuo aiuto.", "it")]
+    [InlineData("Questo è molto importante per tutti noi.", "it")]
+    [InlineData("Hoe gaat het met jou vandaag? Bedankt voor je hulp.", "nl")]
+    [InlineData("Dit is niet wat ik had verwacht voor het project.", "nl")]
+    [InlineData("Cześć, jak się masz? Dziękuję bardzo za pomoc.", "pl")]
+    [InlineData("To jest bardzo dobre rozwiązanie dla nas wszystkich.", "pl")]
+    [InlineData("Ahoj, jak se máš? Děkuji moc za pomoc.", "cs")]
+    [InlineData("Ahoj, ako sa máš? Ďakujem veľmi pekne za pomoc.", "sk")]
+    [InlineData("Merhaba, nasılsın? Yardımın için çok teşekkür ederim.", "tr")]
+    [InlineData("Bună ziua, ce mai faci? Mulțumesc foarte mult pentru ajutor.", "ro")]
+    [InlineData("Szia, hogy vagy? Köszönöm szépen a segítséget.", "hu")]
+    [InlineData("Hei, mitä kuuluu? Kiitos paljon avusta tänään.", "fi")]
+    [InlineData("Hej, hur mår du idag? Tack så mycket för hjälpen.", "sv")]
+    [InlineData("Hej, hvordan har du det? Mange tak for hjælpen.", "da")]
+    [InlineData("Hei, hvordan har du det i dag? Tusen takk for hjelpen.", "no")]
+    [InlineData("Halo, apa kabar? Terima kasih banyak untuk bantuan anda.", "id")]
+    [InlineData("Xin chào, bạn có khỏe không? Cảm ơn bạn rất nhiều.", "vi")]
+    // Cyrillic (including phrases WITHOUT exclusive letters like ы/э/ё/ї)
+    [InlineData("Привет, как дела? Спасибо за помощь!", "ru")]
+    [InlineData("Это очень хорошо, что вы можете сделать это сегодня.", "ru")]
+    [InlineData("Привіт, як справи? Дуже дякую за допомогу!", "uk")]
+    [InlineData("Прывітанне, як справы? Вялікі дзякуй за дапамогу!", "be")]
+    [InlineData("Здравей, как си днес? Благодаря много за помощта!", "bg")]
+    [InlineData("Здраво, како си данас? Хвала пуно на помоћи!", "sr")]
+    // Arabic script
+    [InlineData("مرحبا، كيف حالك اليوم؟ شكرا جزيلا على المساعدة.", "ar")]
+    [InlineData("سلام، حال شما چطور است؟ خیلی ممنون از کمک شما.", "fa")]
+    [InlineData("سلام، آپ کیسے ہیں؟ آپ کی مدد کا بہت شکریہ۔", "ur")]
+    // Unique scripts
+    [InlineData("こんにちは、元気ですか？", "ja")]
+    [InlineData("TypeScriptのUIを少し直してからGitHubにPull Requestを出したい", "ja")]
+    [InlineData("Проверил API и SDK в VS Code на Windows 11 через PowerShell", "ru")]
+    [InlineData("안녕하세요, 오늘 기분이 어때요?", "ko")]
+    [InlineData("你好，你今天怎么样？", "zh")]
+    [InlineData("Γεια σου, τι κάνεις σήμερα;", "el")]
+    [InlineData("שלום, מה שלומך היום?", "he")]
+    [InlineData("สวัสดีครับ วันนี้เป็นอย่างไรบ้าง", "th")]
+    [InlineData("नमस्ते, आज आप कैसे हैं?", "hi")]
+    [InlineData("გამარჯობა, როგორ ხარ დღეს?", "ka")]
+    [InlineData("Բարև ձեզ, ինչպես եք այսօր:", "hy")]
+    // Short phrases without special diacritics / exclusive letters
+    [InlineData("wie geht es", "de")]
+    [InlineData("comment allez vous", "fr")]
+    [InlineData("muchas gracias amigo", "es")]
+    [InlineData("muito obrigado amigo", "pt")]
+    [InlineData("grazie mille amico", "it")]
+    [InlineData("dank je wel", "nl")]
+    [InlineData("terima kasih banyak", "id")]
+    [InlineData("привет как дела", "ru")]
+    [InlineData("дякую за допомогу", "uk")]
+    [InlineData("благодаря много", "bg")]
+    [InlineData("хвала пуно", "sr")]
+    public void LocalLanguageDetectorIdentifiesMajorLanguagesWithoutTokens(string text, string expectedIso)
+    {
+        var result = LocalLanguageDetector.Detect(text);
+
+        Assert.NotNull(result);
+        Assert.Equal(expectedIso, result.Iso);
+        Assert.InRange(result.Confidence, 0.55, 1.0);
+    }
+
+    [Fact]
+    public void LocalLanguageDetectorIgnoresUrlsAndReturnsNullWhenAmbiguous()
+    {
+        Assert.Null(LocalLanguageDetector.Detect(""));
+        Assert.Null(LocalLanguageDetector.Detect("   "));
+        Assert.Null(LocalLanguageDetector.Detect("1234567890"));
+        Assert.Null(LocalLanguageDetector.Detect("https://example.com/docs/english/path"));
+        Assert.Null(LocalLanguageDetector.Detect("ok"));
+        Assert.Null(LocalLanguageDetector.Detect("bank"));
+        Assert.Null(LocalLanguageDetector.Detect("TypeScript GitHub Pull Request Docker"));
+
+        var withUrl = LocalLanguageDetector.Detect("https://example.com/en/docs Привет, как дела? Спасибо!");
+        Assert.NotNull(withUrl);
+        Assert.Equal("ru", withUrl.Iso);
+    }
+
+    [Fact]
+    public void LocalLanguageDetectorFlagsIncompatibleScripts()
+    {
+        Assert.True(LocalLanguageDetector.IsScriptIncompatible("Привет, как дела", "ja"));
+        Assert.True(LocalLanguageDetector.IsScriptIncompatible("Привет, как дела", "en"));
+        Assert.True(LocalLanguageDetector.IsScriptIncompatible("Hello world", "ru"));
+        Assert.True(LocalLanguageDetector.IsScriptIncompatible("Hello world", "ja"));
+        Assert.True(LocalLanguageDetector.IsScriptIncompatible("こんにちは", "en"));
+
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Привет, как дела", "ru"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("こんにちは", "ja"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Hello world", "en_us"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Привет, как дела", "auto"));
+    }
+}

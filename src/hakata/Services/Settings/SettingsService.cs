@@ -311,6 +311,7 @@ public sealed class SettingsService
         // write beside the file and rename, so a crash mid-save cannot truncate settings.json
         WriteEncrypted(filePath, dek, Settings);
         catalogCache.SaveIfMissing();
+        Saved?.Invoke();
     }
 
     internal static void WriteEncryptedSettings(string path, byte[] key, AppSettings settings) =>
@@ -325,6 +326,9 @@ public sealed class SettingsService
 
     /// <summary>Raised after a price write lands, so the cost label and the price flyout re-read it.</summary>
     public event Action? PricesChanged;
+
+    /// <summary>Raised after Save() writes settings.json, so live listeners (such as global hotkeys) can re-read.</summary>
+    public event Action? Saved;
 
     /// <summary>
     /// The only way a price changes outside the settings dialog: apply both, save (unless

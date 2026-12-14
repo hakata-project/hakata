@@ -83,11 +83,13 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
     /// <summary>Streams the translation: <paramref name="onText"/> gets the whole text so far.</summary>
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
-        Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress));
+        Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null,
+        Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride));
 
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
-        Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress)
+        Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress,
+        Func<string, string>? resolveTarget, TranslationOptions? optionsOverride)
     {
         using var runCts = Begin();
         try
@@ -109,6 +111,10 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 }
             }
 
+            if (resolveTarget is not null && resolvedFrom != "auto")
+                to = resolveTarget(resolvedFrom);
+
+            var effectiveOptions = optionsOverride ?? settings.Options;
             var threshold = ChunkThreshold ?? settings.ChunkThreshold;
             var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
             var chunks = threshold > 0 && text.Length > threshold
@@ -121,7 +127,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 TokenUsage? reported = null;
                 var truncated = false;
                 await StreamSingleAsync(
-                    provider.TranslateAsync(text, from, to, settings.Options, tier, ct, u => reported = u, cut => truncated = cut),
+                    provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, u => reported = u, cut => truncated = cut),
                     buffer,
                     () => onText(buffer.ToString()));
 
@@ -151,7 +157,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 TokenUsage? chunkReported = null;
                 var chunkTruncated = false;
                 await StreamSingleAsync(
-                    provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, settings.Options, tier, context, ct,
+                    provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct,
                         u => chunkReported = u, cut => chunkTruncated = cut),
                     chunkBuffer,
                     () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));

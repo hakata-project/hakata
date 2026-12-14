@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.DisplayPage"
              x:DataType="vm:SettingsViewModel"
@@ -93,6 +94,111 @@
             <ToggleSwitch x:Name="SaveExtrasToggle" IsChecked="{Binding SaveExtras, Mode=TwoWay}"
                           AutomationProperties.Name="Keep alternatives and insights with history entries"
                           ToolTip.Tip="Store alternative translations and word insights with each history entry, so restoring one shows them again without a new request"/>
+          </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Header="Quick translate &amp; hotkeys">
+          <StackPanel Spacing="10">
+          <c:SettingsRow Title="Global hotkey"
+                         Description="Capture selected text from any app and translate it (Windows)">
+            <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="Enable global hotkey"
+                          ToolTip.Tip="Register a system-wide shortcut to translate selected text from any application"/>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Shortcut"
+                         Description="Modifier + key combination, e.g. Ctrl+Alt+T or Ctrl+Shift+Q"
+                         IsEnabled="{Binding GlobalHotkeyEnabled}"
+                         ShowDivider="True">
+            <TextBox x:Name="GlobalHotkeyBox"
+                     MinWidth="180"
+                     Text="{Binding GlobalHotkey, Mode=TwoWay}"
+                     PlaceholderText="Ctrl+Alt+T"
+                     AutomationProperties.Name="Global hotkey shortcut"/>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Double Ctrl+C"
+                         Description="Trigger quick translate when copying the same text twice in a row (Windows)"
+                         ShowDivider="True">
+            <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="Enable double Ctrl+C quick translate"
+                          ToolTip.Tip="Pressing Ctrl+C twice quickly on selected text opens quick translate"/>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="On trigger"
+                         Description="Show the compact popup or translate and paste directly over the selection"
+                         ShowDivider="True">
+            <ComboBox x:Name="QuickTranslateActionBox" MinWidth="220"
+                      ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
+                      SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
+                      AutomationProperties.Name="Quick translate trigger action">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
+                  <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Default target language"
+                         Description="Target language the quick popup starts with (independent from the main window)"
+                         ShowDivider="True">
+            <ComboBox x:Name="QuickTargetLangBox" MinWidth="220"
+                      ItemsSource="{Binding QuickTargetLangChoices}"
+                      SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
+                      AutomationProperties.Name="Quick translate default target language">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:LangItem">
+                  <TextBlock Text="{Binding Name}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Fallback language"
+                         Description="Used when the selected text is already in your default target language"
+                         ShowDivider="True">
+            <ComboBox x:Name="QuickFallbackLangBox" MinWidth="220"
+                      ItemsSource="{Binding QuickFallbackLangChoices}"
+                      SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
+                      AutomationProperties.Name="Quick translate fallback language">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:LangItem">
+                  <TextBlock Text="{Binding Name}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Default preset"
+                         Description="Style or preset bundle used by Quick Translate"
+                         ShowDivider="True">
+            <ComboBox x:Name="QuickPresetBox" MinWidth="220"
+                      ItemsSource="{Binding QuickPresetChoices}"
+                      SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
+                      AutomationProperties.Name="Quick translate default preset">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:QuickPresetChoice">
+                  <TextBlock Text="{Binding Name}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="Quality tier"
+                         Description="Model tier used by Quick Translate"
+                         ShowDivider="True">
+            <ComboBox x:Name="QuickTierBox" MinWidth="220"
+                      ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
+                      SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
+                      AutomationProperties.Name="Quick translate quality tier">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
+                  <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>

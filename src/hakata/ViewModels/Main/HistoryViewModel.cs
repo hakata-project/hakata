@@ -11,18 +11,49 @@ using Hakata.Models;
 namespace Hakata.ViewModels;
 
 /// <summary>The history sidebar: the visible entries, the favorites filter, search and the star / delete / clear actions.</summary>
-public sealed partial class HistoryViewModel : Observable
+public sealed partial class HistoryViewModel : Observable, IDisposable
 {
     readonly History history;
     readonly Action<string> report;
     readonly Action<HistoryEntry> restore;
+    bool selfMutating;
+    bool disposed;
 
     public HistoryViewModel(History history, Action<string> report, Action<HistoryEntry> restore)
     {
         this.history = history;
         this.report = report;
         this.restore = restore;
+        history.Changed += OnHistoryChanged;
         Refresh();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        history.Changed -= OnHistoryChanged;
+    }
+
+    void OnHistoryChanged()
+    {
+        if (disposed || selfMutating) return;
+        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!disposed) Refresh();
+            });
+            return;
+        }
+        Refresh();
+    }
+
+    void RunMutation(Action action)
+    {
+        selfMutating = true;
+        try { action(); }
+        finally { selfMutating = false; }
     }
 
     public ObservableCollection<HistoryEntry> Entries { get; } = [];
@@ -191,7 +222,7 @@ public sealed partial class HistoryViewModel : Observable
             return;
         }
 
-        history.Clear();
+        RunMutation(history.Clear);
         Current = null;
         SetSelection([]); // ghost rows must not stay actionable after the clear
         Refresh();
@@ -240,7 +271,7 @@ public sealed partial class HistoryViewModel : Observable
     bool CommitCost(HistoryEntry entry, double cost)
     {
         entry.Cost += cost; // the setter raises Cost/CostShort/HasCost for the row's chip
-        history.Save();
+        RunMutation(history.Save);
         Refresh(); // the spend label follows; the chip follows through the setter's raise
         return true;
     }
@@ -264,7 +295,7 @@ public sealed partial class HistoryViewModel : Observable
     {
         entry.TranslitSource = source;
         entry.TranslitTarget = target;
-        history.Save();
+        RunMutation(history.Save);
     }
 
     /// <summary>Alternatives arrive after the entry is stored, so the row is written again with them;
@@ -275,7 +306,7 @@ public sealed partial class HistoryViewModel : Observable
         if (entry is null || !history.Entries.Contains(entry)) return;
         entry.AlternativesDescription = description;
         entry.Alternatives = items;
-        history.Save();
+        RunMutation(history.Save);
     }
 
     /// <summary>Word insights likewise ride the entry they were read from.</summary>
@@ -283,7 +314,7 @@ public sealed partial class HistoryViewModel : Observable
     {
         if (entry is null || !history.Entries.Contains(entry)) return;
         entry.Insights = insights;
-        history.Save();
+        RunMutation(history.Save);
     }
 
     /// <summary>Persists a post-edited or variant-substituted translation onto the entry.</summary>
@@ -293,7 +324,7 @@ public sealed partial class HistoryViewModel : Observable
         if (entry.OriginalOutput.Length == 0 && entry.Output.Length > 0)
             entry.OriginalOutput = entry.Output;
         entry.Output = output;
-        history.Save();
+        RunMutation(history.Save);
     }
 
     void Toggle(HistoryEntry entry)
@@ -305,7 +336,7 @@ public sealed partial class HistoryViewModel : Observable
 
     void AfterFavoriteChange()
     {
-        history.Save();
+        RunMutation(history.Save);
         Refresh();
         RaiseActionState();
     }
@@ -341,7 +372,7 @@ public sealed partial class HistoryViewModel : Observable
 
         foreach (var entry in entries) history.Entries.Remove(entry);
         if (current is not null && entries.Contains(current)) Current = null;
-        history.Save();
+        RunMutation(history.Save);
         SelectedEntry = null;
         SetSelection([]); // notify: CanAct must not stay true on the deleted rows
         Refresh();

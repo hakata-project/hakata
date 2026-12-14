@@ -344,5 +344,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Speak.Dispose();
         Dictation.Dispose();
         Usage.Dispose();
+        History.Dispose();
     }
 }

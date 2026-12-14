@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hakata.Infrastructure;
 using Hakata.Models;
 
 namespace Hakata.Services;
@@ -19,7 +20,9 @@ internal static class SettingsValidator
         string? speechUrl,
         string? soundUrl,
         string? proxyUrl,
-        IReadOnlyList<(string Name, string Value)> customHeaders)
+        IReadOnlyList<(string Name, string Value)> customHeaders,
+        bool globalHotkeyEnabled = false,
+        string? globalHotkey = null)
     {
         var providers = new List<ProviderConfig>();
         foreach (var provider in rawProviders)
@@ -84,6 +87,9 @@ internal static class SettingsValidator
             if (!ProviderHttp.IsValidCustomHeader(name, value))
                 return $"Invalid custom header \"{name}\".";
         }
+
+        if (globalHotkeyEnabled && !GlobalHotkeyParser.TryParse(globalHotkey, out _, out var hotkeyError))
+            return hotkeyError;
 
         return null;
     }

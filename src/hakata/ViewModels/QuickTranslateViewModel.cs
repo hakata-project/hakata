@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Material.Icons;
+
+namespace Hakata.ViewModels;
+
+/// <summary>
+/// Compact popup translator triggered by a global hotkey or double-copy.
+/// Keeps its own default target language, fallback pair, preset ("заготовка"), and quality tier
+/// independent from MainWindow, while streaming via <see cref="TranslationCoordinator"/>.
+/// </summary>
+public sealed partial class QuickTranslateViewModel : Observable, IDisposable
+{
+    readonly SettingsService settingsService;
+    readonly TranslationCoordinator coordinator;
+    readonly History? history;
+    int run;
+    bool disposed;
+    bool suppressAutoRetranslate;
+    bool skipMismatchOnce;
+    HistoryEntry? lastEntry;
+    string? targetAppName;
+
+    sealed class SameLanguageException(string iso) : Exception
+    {
+        public string Iso { get; } = iso;
+    }
+
+    AppSettings settings => settingsService.Settings;
+
+    public List<LangItem> SourceLanguages { get; }
+    public List<LangItem> TargetLanguages { get; }
+    public IReadOnlyList<QuickPresetChoice> PresetChoices { get; }
+
+    [ObservableProperty] private LangItem? sourceSelected;
+    [ObservableProperty] private LangItem? targetSelected;
+    [ObservableProperty] private QuickPresetChoice selectedPreset;
+    [ObservableProperty] private QualityTier tier;
+    [ObservableProperty] private string sourceText = "";
+    [ObservableProperty] private string outputText = "";
+    [ObservableProperty] private string detected = "";
+    [ObservableProperty] private string status = "";
+    [ObservableProperty] private bool isError;
+    [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private IntPtr targetWindow;
+
+    public bool HasOutput => !string.IsNullOrWhiteSpace(OutputText);
+    public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
+    public bool CanInsert => HasOutput && TargetWindow != IntPtr.Zero;
+    public string PasteTip => !string.IsNullOrWhiteSpace(targetAppName)
+        ? $"Paste translation into {targetAppName} (Enter)"
+        : "Paste translation into the active app (Enter)";
+    public bool CanSwap => SourceSelected is { Iso: not "auto" };
+    public string LanguageSummary => $"{SourceSelected?.Name ?? "Detect Language"} → {TargetSelected?.Name ?? "English"}";
+    public bool IsBasicTier => Tier == QualityTier.Basic;
+    public bool IsStandardTier => Tier == QualityTier.Standard;
+    public bool IsBestTier => Tier == QualityTier.Best;
+    public bool IsTargetPinned =>
+        TargetSelected is not null &&
+        string.Equals(settings.QuickTranslateTargetLang, TargetSelected.Iso, StringComparison.OrdinalIgnoreCase);
+    public MaterialIconKind PinTargetIcon => IsTargetPinned ? MaterialIconKind.Pin : MaterialIconKind.PinOutline;
+    public string PinTargetTip => IsTargetPinned
+        ? $"Pinned as default target ({TargetSelected?.Name}); click to unpin"
+        : $"Pin {TargetSelected?.Name ?? "language"} as default Quick Translate target";
+    public string ModelLabel => settings.HasProvider
+        ? (settings.Route(Tier).Model is { Length: > 0 } m ? m : "no model")
+        : "no provider";
+
+    public event EventHandler? CloseRequested;
+    public event Action<string>? CopyRequested;
+    public event Action<IntPtr, string>? InsertRequested;
+    public event Action<string, string, string, HistoryEntry?>? OpenInMainRequested;
+
+    public QuickTranslateViewModel(SettingsService settingsService, TranslationCoordinator coordinator, History? history = null)
+    {
+        this.settingsService = settingsService;
+        this.coordinator = coordinator;
+        this.history = history;
+        SourceLanguages = LanguageCatalog.Build([], includeAuto: true);
+        TargetLanguages = LanguageCatalog.Build([], includeAuto: false);
+        PresetChoices = QuickTranslatePresets.BuildChoices(settings);
+
+        sourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
+        targetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
+        selectedPreset = QuickTranslatePresets.ResolveChoice(PresetChoices, settings.QuickTranslatePresetId);
+        tier = settings.QuickTranslateTier;
+    }
+
+    static LangItem? FindByIso(List<LangItem> items, string iso) =>
+        items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
+
+    partial void OnOutputTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasOutput));
+        OnPropertyChanged(nameof(CanOpenInMain));
+        OnPropertyChanged(nameof(CanInsert));
+    }
+
+    partial void OnTargetWindowChanged(IntPtr value)
+    {
+        targetAppName = OperatingSystem.IsWindows() ? Win32Input.TryGetWindowAppName(value) : null;
+        OnPropertyChanged(nameof(CanInsert));
+        OnPropertyChanged(nameof(PasteTip));
+    }
+
+    partial void OnSourceTextChanged(string value)
+    {
+        lastEntry = null;
+        OnPropertyChanged(nameof(CanOpenInMain));
+    }
+
+    partial void OnSourceSelectedChanged(LangItem? value)
+    {
+        lastEntry = null;
+        OnPropertyChanged(nameof(CanSwap));
+        OnPropertyChanged(nameof(LanguageSummary));
+        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
+            _ = TranslateAsync();
+    }
+
+    partial void OnTargetSelectedChanged(LangItem? value)
+    {
+        lastEntry = null;
+        OnPropertyChanged(nameof(LanguageSummary));
+        OnPropertyChanged(nameof(IsTargetPinned));
+        OnPropertyChanged(nameof(PinTargetIcon));
+        OnPropertyChanged(nameof(PinTargetTip));
+        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
+            _ = TranslateAsync();
+    }
+
+    partial void OnSelectedPresetChanged(QuickPresetChoice value)
+    {
+        lastEntry = null;
+        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
+            _ = TranslateAsync();
+    }
+
+    partial void OnTierChanged(QualityTier value)
+    {
+        lastEntry = null;
+        OnPropertyChanged(nameof(IsBasicTier));
+        OnPropertyChanged(nameof(IsStandardTier));
+        OnPropertyChanged(nameof(IsBestTier));
+        OnPropertyChanged(nameof(ModelLabel));
+        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
+            _ = TranslateAsync();
+    }
+
+    public void LoadTrigger(string text, IntPtr targetWindow)
+    {
+        TargetWindow = targetWindow;
+        lastEntry = null;
+        suppressAutoRetranslate = true;
+        try
+        {
+            SourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
+            TargetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
+            SelectedPreset = QuickTranslatePresets.ResolveChoice(PresetChoices, settings.QuickTranslatePresetId);
+            Tier = settings.QuickTranslateTier;
+            SourceText = text ?? "";
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+        OutputText = "";
+        Detected = "";
+        Status = "";
+        IsError = false;
+        OnPropertyChanged(nameof(ModelLabel));
+
+        if (!string.IsNullOrWhiteSpace(SourceText))
+            _ = TranslateAsync();
+        else
+            Status = "Enter text to translate (Ctrl+Enter).";
+    }
+
+    [RelayCommand]
+    void SelectPreset(QuickPresetChoice? choice)
+    {
+        if (choice is not null)
+            SelectedPreset = choice;
+    }
+
+    [RelayCommand] void SelectBasicTier() => Tier = QualityTier.Basic;
+    [RelayCommand] void SelectStandardTier() => Tier = QualityTier.Standard;
+    [RelayCommand] void SelectBestTier() => Tier = QualityTier.Best;
+
+    [RelayCommand]
+    void TogglePinTarget()
+    {
+        if (TargetSelected is null) return;
+        var next = IsTargetPinned ? "" : TargetSelected.Iso;
+        var failed = false;
+        settingsService.TryMutate(s => s.QuickTranslateTargetLang = next, "Could not save default target: ", msg =>
+        {
+            if (!string.IsNullOrEmpty(msg))
+            {
+                failed = true;
+                Status = msg;
+                IsError = true;
+            }
+        });
+        OnPropertyChanged(nameof(IsTargetPinned));
+        OnPropertyChanged(nameof(PinTargetIcon));
+        OnPropertyChanged(nameof(PinTargetTip));
+        if (failed) return;
+
+        Status = IsTargetPinned
+            ? $"Pinned {TargetSelected.Name} as default target"
+            : "Unpinned default target (follows main window)";
+        IsError = false;
+    }
+
+    [RelayCommand]
+    public async Task<bool> TranslateAsync()
+    {
+        if (disposed) return false;
+        var text = SourceText?.Trim() ?? "";
+        if (text.Length == 0)
+        {
+            Status = "Nothing to translate.";
+            IsError = false;
+            return false;
+        }
+        if (!settings.HasProvider)
+        {
+            Status = "No provider configured. Open Settings first.";
+            IsError = true;
+            return false;
+        }
+
+        var myRun = ++run;
+        lastEntry = null;
+        IsBusy = true;
+        IsError = false;
+        Status = "Translating…";
+        OutputText = "";
+        Detected = "";
+
+        var from = SourceSelected?.Iso ?? "auto";
+        var to = TargetSelected?.Iso ?? "en";
+        var skipMismatch = skipMismatchOnce;
+        skipMismatchOnce = false;
+        string? mismatchedFrom = null;
+
+        // If the user left a fixed source language whose script cannot represent the input
+        // (e.g. Russian selected while Japanese text is entered), auto-detect instead of failing.
+        if (!skipMismatch && from != "auto" && LocalLanguageDetector.IsScriptIncompatible(text, from))
+        {
+            mismatchedFrom = from;
+            from = "auto";
+            suppressAutoRetranslate = true;
+            try
+            {
+                if (FindByIso(SourceLanguages, "auto") is { } autoItem)
+                    SourceSelected = autoItem;
+            }
+            finally
+            {
+                suppressAutoRetranslate = false;
+            }
+            Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} — auto-detecting…";
+        }
+
+        // Skip the extra LLM detect call completely when the Unicode script or statistical profile
+        // identifies the language locally with high confidence.
+        if (from == "auto" && LocalLanguageDetector.DetectUnambiguous(text) is { } localIso)
+        {
+            from = localIso;
+            Detected = LanguageNames.Label(localIso);
+            if (string.Equals(localIso, to, StringComparison.OrdinalIgnoreCase))
+            {
+                var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, localIso, StringComparison.OrdinalIgnoreCase)
+                    ? mismatchedFrom
+                    : QuickTranslatePresets.ResolveFallbackTargetIso(localIso, to, settings, history?.Entries);
+                if (smartTarget is null)
+                {
+                    Status = $"Already in {LanguageNames.Label(localIso)} — choose a target language.";
+                    IsError = false;
+                    IsBusy = false;
+                    return false;
+                }
+                to = smartTarget;
+                SetTargetSelection(smartTarget);
+            }
+        }
+
+        try
+        {
+            var outcome = await coordinator.TranslateAsync(
+                text,
+                from,
+                to,
+                Tier,
+                partial =>
+                {
+                    if (myRun != run || disposed) return;
+                    OutputText = partial;
+                },
+                lang =>
+                {
+                    if (myRun != run || disposed) return;
+                    Detected = LanguageNames.Label(lang);
+                },
+                resolveTarget: detectedIso =>
+                {
+                    if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
+                        return to;
+                    var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase)
+                        ? mismatchedFrom
+                        : QuickTranslatePresets.ResolveFallbackTargetIso(detectedIso, to, settings, history?.Entries);
+                    if (smartTarget is null)
+                        throw new SameLanguageException(detectedIso);
+                    to = smartTarget;
+                    SetTargetSelection(smartTarget);
+                    return smartTarget;
+                },
+                optionsOverride: SelectedPreset.Options);
+
+            if (myRun != run || disposed) return false;
+            lastEntry = outcome.Entry;
+            OutputText = outcome.Entry.Output;
+            Status = outcome.Truncated
+                ? $"Truncated ({outcome.Elapsed.TotalSeconds:0.1}s)"
+                : $"{outcome.Elapsed.TotalSeconds:0.1}s";
+            IsError = false;
+            return !string.IsNullOrWhiteSpace(OutputText);
+        }
+        catch (SameLanguageException ex)
+        {
+            if (myRun == run && !disposed)
+            {
+                Status = $"Already in {LanguageNames.Label(ex.Iso)} — choose a target language.";
+                IsError = false;
+            }
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            if (myRun == run && !disposed)
+            {
+                Status = "Cancelled";
+                IsError = false;
+            }
+            return false;
+        }
+        catch (Exception ex)
+        {
+            if (myRun == run && !disposed)
+            {
+                Status = ProviderErrors.StatusMessage(ex, "Translation failed",
+                    ProviderErrors.SafeUrl(() => settings.Route(Tier).BaseUrl));
+                IsError = true;
+            }
+            return false;
+        }
+        finally
+        {
+            if (myRun == run && !disposed)
+                IsBusy = false;
+        }
+    }
+
+    void SetTargetSelection(string targetIso)
+    {
+        suppressAutoRetranslate = true;
+        try
+        {
+            if (FindByIso(TargetLanguages, targetIso) is { } tgt)
+                TargetSelected = tgt;
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+    }
+
+    [RelayCommand]
+    void Swap()
+    {
+        if (SourceSelected is not { Iso: not "auto" } src || TargetSelected is null) return;
+        var newTarget = FindByIso(TargetLanguages, src.Iso);
+        var newSource = FindByIso(SourceLanguages, TargetSelected.Iso);
+        if (newSource is null || newTarget is null) return;
+
+        suppressAutoRetranslate = true;
+        try
+        {
+            SourceSelected = newSource;
+            TargetSelected = newTarget;
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(SourceText))
+        {
+            skipMismatchOnce = true;
+            _ = TranslateAsync();
+        }
+    }
+
+    [RelayCommand]
+    void Cancel()
+    {
+        if (IsBusy) coordinator.Cancel();
+        else CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    void Copy()
+    {
+        if (!HasOutput) return;
+        CopyRequested?.Invoke(OutputText);
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    void Insert()
+    {
+        if (!HasOutput) return;
+        var hwnd = TargetWindow;
+        var text = OutputText;
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+        InsertRequested?.Invoke(hwnd, text);
+    }
+
+    [RelayCommand]
+    void OpenInMain()
+    {
+        var matchingEntry = lastEntry is not null &&
+                            string.Equals(lastEntry.Source, SourceText?.Trim(), StringComparison.Ordinal) &&
+                            string.Equals(lastEntry.Output, OutputText, StringComparison.Ordinal)
+            ? lastEntry
+            : null;
+        OpenInMainRequested?.Invoke(
+            SourceText ?? "",
+            SourceSelected?.Iso ?? "auto",
+            TargetSelected?.Iso ?? "en",
+            matchingEntry);
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        coordinator.Cancel();
+    }
+}

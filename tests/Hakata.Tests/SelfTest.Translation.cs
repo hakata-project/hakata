@@ -879,13 +879,14 @@ public partial class SelfTest
             // VM level: detect + run + all three extras land on the same entry's bill
             var vm = new TranslateViewModel(new SettingsService(settings), history,
                 new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
-            vm.InputText = "こんにちは";
+            // Use an ambiguous 2-letter non-Latin input so DetectAsync runs (local detector defers) and transliteration still applies.
+            vm.InputText = "йц";
             await vm.TranslateAsync();
             var entry = vm.History.Current;
             Assert.True(!vm.IsStale, "stale: a finished run is fresh");
-            vm.InputText = "こんにちは!";
+            vm.InputText = "йц!";
             Assert.True(vm.IsStale && !vm.ExtrasEnabled, "stale: adding a letter marks the output stale");
-            vm.InputText = "こんにちは";
+            vm.InputText = "йц";
             Assert.True(!vm.IsStale && vm.ExtrasEnabled && vm.StatusDisplay.Contains("Done"),
                 "stale: deleting the letter back to the translated source clears the flag");
             // detect 10/2 (0.00006) rides the entry that also carries the run's 1000/500 (0.0105)

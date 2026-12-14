@@ -22,6 +22,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 {
     readonly SettingsService settingsService;
     readonly Func<SettingsWindow> createSettingsWindow;
+    readonly GlobalHotkeyService? hotkeyService;
+    readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
+    QuickTranslateWindow? quickPopup;
+    int quickTriggerGen;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
@@ -47,12 +51,21 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     MainWindow(IServiceProvider services) : this(
         services.GetRequiredService<SettingsService>(),
         services.GetRequiredService<TranslateViewModel>(),
-        services.GetRequiredService<Func<SettingsWindow>>()) { }
+        services.GetRequiredService<Func<SettingsWindow>>(),
+        services.GetRequiredService<GlobalHotkeyService>(),
+        services.GetRequiredService<Func<QuickTranslateWindow>>()) { }
 
-    public MainWindow(SettingsService settingsService, TranslateViewModel viewModel, Func<SettingsWindow> createSettingsWindow)
+    public MainWindow(
+        SettingsService settingsService,
+        TranslateViewModel viewModel,
+        Func<SettingsWindow> createSettingsWindow,
+        GlobalHotkeyService? hotkeyService = null,
+        Func<QuickTranslateWindow>? createQuickTranslateWindow = null)
     {
         this.settingsService = settingsService;
         this.createSettingsWindow = createSettingsWindow;
+        this.hotkeyService = hotkeyService;
+        this.createQuickTranslateWindow = createQuickTranslateWindow;
         ViewModel = viewModel;
         ViewModel.KeyboardHost = this;
 
@@ -91,6 +104,17 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         {
             RestorePosition();
             WorkspaceView.FocusInput();
+            if (hotkeyService is not null)
+            {
+                hotkeyService.QuickTranslateRequested += OnQuickTranslateRequested;
+                hotkeyService.RegistrationStatusChanged += OnHotkeyRegistrationStatusChanged;
+                hotkeyService.Attach(this);
+                if (hotkeyService.RegistrationError is { Length: > 0 } regError)
+                {
+                    ViewModel.Status = regError;
+                    ViewModel.IsError = true;
+                }
+            }
             if (!settingsService.Settings.HasProvider)
                 Dispatcher.UIThread.Post(() => _ = SafeUi.Guard(() => OpenSettingsAsync()), DispatcherPriority.Background);
         };
@@ -138,7 +162,21 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 RestartDisarmTimer();
         };
 
-        Closed += (_, _) => { closed = true; agoTimer.Stop(); disarmTimer.Stop(); recordingTimer.Stop(); };
+        Closed += (_, _) =>
+        {
+            closed = true;
+            agoTimer.Stop();
+            disarmTimer.Stop();
+            recordingTimer.Stop();
+            if (hotkeyService is not null)
+            {
+                hotkeyService.QuickTranslateRequested -= OnQuickTranslateRequested;
+                hotkeyService.RegistrationStatusChanged -= OnHotkeyRegistrationStatusChanged;
+                hotkeyService.Detach();
+            }
+            quickPopup?.Close();
+            quickPopup = null;
+        };
     }
 
     void RestartDisarmTimer()
@@ -359,5 +397,97 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         if (e.PropertyName == nameof(TranslateViewModel.OutputText) && ViewModel.IsBusy)
             WorkspaceView.ScrollOutputToEndIfPinned();
+    }
+
+    // ---- global quick translate ------------------------------------------
+
+    void OnHotkeyRegistrationStatusChanged(string? error)
+    {
+        if (closed || string.IsNullOrEmpty(error)) return;
+        ViewModel.Status = error;
+        ViewModel.IsError = true;
+    }
+
+    void OnQuickTranslateRequested(QuickTranslateTrigger trigger)
+    {
+        if (closed || createQuickTranslateWindow is null) return;
+        _ = SafeUi.Guard(() => HandleQuickTranslateAsync(trigger));
+    }
+
+    async Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger)
+    {
+        if (closed || createQuickTranslateWindow is null) return;
+
+        var gen = ++quickTriggerGen;
+        quickPopup?.Close();
+        var popup = createQuickTranslateWindow();
+        if (popup.DataContext is not QuickTranslateViewModel vm)
+        {
+            popup.Close();
+            return;
+        }
+
+        if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
+            !string.IsNullOrWhiteSpace(trigger.Text) &&
+            trigger.TargetWindow != IntPtr.Zero &&
+            settingsService.Settings.HasProvider &&
+            hotkeyService is not null)
+        {
+            vm.SourceText = trigger.Text;
+            vm.TargetWindow = trigger.TargetWindow;
+            var ok = await vm.TranslateAsync();
+            if (gen != quickTriggerGen || closed)
+            {
+                vm.Dispose();
+                popup.Close();
+                return;
+            }
+            if (ok)
+            {
+                await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard);
+                vm.Dispose();
+                popup.Close();
+                return;
+            }
+            // Fall back to showing the popup if translation failed.
+            ShowQuickPopup(popup, vm, trigger, startTranslation: false);
+            return;
+        }
+
+        ShowQuickPopup(popup, vm, trigger, startTranslation: true);
+    }
+
+    void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger, bool startTranslation)
+    {
+        vm.CopyRequested += text =>
+        {
+            hotkeyService?.SuppressClipboardMonitoring();
+            if (Clipboard is { } cb) _ = cb.SetTextAsync(text);
+        };
+        vm.InsertRequested += (hwnd, text) =>
+        {
+            if (hotkeyService is not null)
+                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard));
+        };
+        vm.OpenInMainRequested += (src, from, to, entry) =>
+        {
+            ViewModel.LoadFromQuickTranslate(src, from, to, entry);
+            Show();
+            WindowState = WindowState.Normal;
+            Activate();
+            WorkspaceView.FocusInput();
+        };
+        popup.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(quickPopup, popup))
+                quickPopup = null;
+        };
+
+        quickPopup = popup;
+        popup.PositionNearCursor(trigger.CursorPosition);
+        popup.Show();
+        popup.Activate();
+        if (startTranslation)
+            vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
     }
 }

@@ -1,0 +1,353 @@
+using System;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Threading;
+using Hakata.Infrastructure;
+using Hakata.Models;
+
+namespace Hakata.Services;
+
+public sealed record QuickTranslateTrigger(
+    string Text,
+    IntPtr TargetWindow,
+    PixelPoint CursorPosition,
+    bool FromDoubleCopy);
+
+/// <summary>
+/// Registers the configured global hotkey and double-copy listener on Windows and captures
+/// selected text from the foreground window. No-ops gracefully on non-Windows platforms.
+/// </summary>
+public sealed class GlobalHotkeyService : IDisposable
+{
+    const int HotkeyId = 0x484B; // "HK"
+
+    readonly SettingsService settingsService;
+    readonly DoubleCopyDetector doubleCopy = new();
+    readonly DoubleCtrlCTracker ctrlCTracker = new();
+    Window? hostWindow;
+    IntPtr hostHandle;
+    bool hotkeyRegistered;
+    bool clipboardListenerAttached;
+    bool rawInputRegistered;
+    bool hookAttached;
+    bool cKeyDown;
+    bool disposed;
+
+    public GlobalHotkeyService(SettingsService settingsService)
+    {
+        this.settingsService = settingsService;
+        this.settingsService.Saved += OnSettingsSaved;
+    }
+
+    public string? RegistrationError { get; private set; }
+
+    public event Action<QuickTranslateTrigger>? QuickTranslateRequested;
+    public event Action<string?>? RegistrationStatusChanged;
+
+    public void Attach(Window window)
+    {
+        if (disposed || !OperatingSystem.IsWindows()) return;
+        Detach();
+
+        hostWindow = window;
+        var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        if (handle == IntPtr.Zero) return;
+
+        hostHandle = handle;
+        Win32Properties.AddWndProcHookCallback(window, WndProc);
+        hookAttached = true;
+
+        clipboardListenerAttached = Win32Input.AddClipboardFormatListener(hostHandle);
+        ApplySettings();
+    }
+
+    public void Detach()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        UnregisterCurrentHotkey();
+        if (rawInputRegistered && hostHandle != IntPtr.Zero)
+        {
+            Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
+            rawInputRegistered = false;
+        }
+        if (clipboardListenerAttached && hostHandle != IntPtr.Zero)
+        {
+            Win32Input.RemoveClipboardFormatListener(hostHandle);
+            clipboardListenerAttached = false;
+        }
+        if (hookAttached && hostWindow is not null)
+        {
+            Win32Properties.RemoveWndProcHookCallback(hostWindow, WndProc);
+            hookAttached = false;
+        }
+        hostWindow = null;
+        hostHandle = IntPtr.Zero;
+    }
+
+    public void ApplySettings()
+    {
+        if (disposed || !OperatingSystem.IsWindows() || hostHandle == IntPtr.Zero) return;
+
+        UnregisterCurrentHotkey();
+        RegistrationError = null;
+        cKeyDown = false;
+        ctrlCTracker.Reset();
+        doubleCopy.Reset();
+
+        var settings = settingsService.Settings;
+        if (settings.DoubleCopyEnabled)
+        {
+            if (!rawInputRegistered)
+                rawInputRegistered = Win32Input.RegisterRawInputKeyboard(hostHandle, enable: true);
+        }
+        else if (rawInputRegistered)
+        {
+            Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
+            rawInputRegistered = false;
+        }
+
+        if (!settings.GlobalHotkeyEnabled)
+        {
+            RegistrationStatusChanged?.Invoke(null);
+            return;
+        }
+
+        if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
+        {
+            RegistrationError = parseError;
+            RegistrationStatusChanged?.Invoke(RegistrationError);
+            return;
+        }
+
+        var mods = (uint)binding.Modifiers | Win32Input.MOD_NOREPEAT;
+        if (!Win32Input.RegisterHotKey(hostHandle, HotkeyId, mods, binding.VirtualKey))
+            RegistrationError = $"Could not register global hotkey {binding.Canonical} (it may already be in use).";
+        else
+            hotkeyRegistered = true;
+
+        RegistrationStatusChanged?.Invoke(RegistrationError);
+    }
+
+    public void SuppressClipboardMonitoring(TimeSpan? duration = null)
+    {
+        var span = duration ?? TimeSpan.FromMilliseconds(450);
+        var now = DateTimeOffset.UtcNow;
+        doubleCopy.SuppressFor(span, now);
+        ctrlCTracker.SuppressFor(span, now);
+    }
+
+    public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+
+        var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
+        if (clipboard is null) return false;
+
+        SuppressClipboardMonitoring();
+        await clipboard.SetTextAsync(text);
+
+        if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow) || !Win32Input.IsWindow(targetWindow))
+            return true;
+
+        await Task.Delay(40);
+        _ = Win32Input.SetForegroundWindow(targetWindow);
+        await Task.Delay(60);
+        Win32Input.SendPasteShortcut();
+        return true;
+    }
+
+    void OnSettingsSaved()
+    {
+        if (hostWindow is null) return;
+        Dispatcher.UIThread.Post(ApplySettings);
+    }
+
+    void UnregisterCurrentHotkey()
+    {
+        if (OperatingSystem.IsWindows() && hotkeyRegistered && hostHandle != IntPtr.Zero)
+        {
+            Win32Input.UnregisterHotKey(hostHandle, HotkeyId);
+            hotkeyRegistered = false;
+        }
+    }
+
+    IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (!OperatingSystem.IsWindows()) return IntPtr.Zero;
+
+        if (msg == Win32Input.WM_HOTKEY && wParam.ToInt32() == HotkeyId)
+        {
+            handled = true;
+            _ = RunGuardedAsync(HandleGlobalHotkeyAsync);
+        }
+        else if (msg == Win32Input.WM_INPUT)
+        {
+            HandleRawInput(lParam);
+        }
+        else if (msg == Win32Input.WM_CLIPBOARDUPDATE)
+        {
+            _ = RunGuardedAsync(HandleClipboardUpdateAsync);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    static async Task RunGuardedAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+        }
+    }
+
+    async Task HandleGlobalHotkeyAsync()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var foreground = Win32Input.GetForegroundWindow();
+        var ownWindow = IsOwnProcessWindow(foreground);
+        var cursor = Win32Input.GetCursorPosition();
+        var clipboard = hostWindow?.Clipboard;
+        string? captured = null;
+
+        if (foreground != IntPtr.Zero && !ownWindow && clipboard is not null)
+        {
+            var seqBefore = Win32Input.GetClipboardSequenceNumber();
+            SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+            Win32Input.SendCopyShortcut();
+
+            for (var i = 0; i < 8; i++)
+            {
+                await Task.Delay(25);
+                if (Win32Input.GetClipboardSequenceNumber() != seqBefore)
+                    break;
+            }
+
+            captured = await TryReadClipboardTextAsync(clipboard);
+        }
+        else if (clipboard is not null)
+        {
+            captured = await TryReadClipboardTextAsync(clipboard);
+        }
+
+        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+            captured?.Trim() ?? "",
+            ownWindow ? IntPtr.Zero : foreground,
+            cursor,
+            FromDoubleCopy: false));
+    }
+
+    void HandleRawInput(IntPtr lParam)
+    {
+        if (!OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
+        if (!Win32Input.TryGetRawKeyboard(lParam, out var device, out var vKey, out var flags)) return;
+        if (device == IntPtr.Zero || vKey != Win32Input.VK_C) return;
+
+        if ((flags & Win32Input.RI_KEY_BREAK) != 0)
+        {
+            cKeyDown = false;
+            return;
+        }
+
+        if (cKeyDown) return; // ignore key auto-repeat while holding Ctrl+C
+        cKeyDown = true;
+
+        var foreground = Win32Input.GetForegroundWindow();
+        if (IsOwnProcessWindow(foreground) || !Win32Input.IsCleanCtrlDown()) return;
+
+        var seq = Win32Input.GetClipboardSequenceNumber();
+        if (!ctrlCTracker.OnPress(seq, DateTimeOffset.UtcNow, out var seqBeforeFirst)) return;
+
+        doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), DateTimeOffset.UtcNow);
+        var cursor = Win32Input.GetCursorPosition();
+        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, foreground, cursor));
+    }
+
+    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, IntPtr foreground, PixelPoint cursor)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var clipboard = hostWindow?.Clipboard;
+        if (clipboard is null) return;
+
+        for (var i = 0; i < 6; i++)
+        {
+            if (Win32Input.GetClipboardSequenceNumber() != seqBeforeFirst)
+                break;
+            await Task.Delay(20);
+        }
+
+        if (Win32Input.GetClipboardSequenceNumber() == seqBeforeFirst)
+            return;
+
+        var text = await TryReadClipboardTextAsync(clipboard);
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+            text.Trim(),
+            foreground,
+            cursor,
+            FromDoubleCopy: true));
+    }
+
+    async Task HandleClipboardUpdateAsync()
+    {
+        if (!OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
+
+        var foreground = Win32Input.GetForegroundWindow();
+        if (IsOwnProcessWindow(foreground)) return;
+
+        var clipboard = hostWindow?.Clipboard;
+        if (clipboard is null) return;
+
+        var now = DateTimeOffset.UtcNow;
+        var text = await TryReadClipboardTextAsync(clipboard);
+        if (!doubleCopy.OnClipboardText(text, now)) return;
+
+        ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
+        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+            text!.Trim(),
+            foreground,
+            Win32Input.GetCursorPosition(),
+            FromDoubleCopy: true));
+    }
+
+    static bool IsOwnProcessWindow(IntPtr hwnd)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero) return false;
+        _ = Win32Input.GetWindowThreadProcessId(hwnd, out var pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    static async Task<string?> TryReadClipboardTextAsync(IClipboard clipboard)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                var text = await clipboard.TryGetTextAsync();
+                if (!string.IsNullOrEmpty(text)) return text;
+            }
+            catch
+            {
+                // The copying app or clipboard history may briefly hold OpenClipboard; retry shortly.
+            }
+            if (attempt < 2) await Task.Delay(20);
+        }
+        return null;
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        settingsService.Saved -= OnSettingsSaved;
+        Detach();
+    }
+}

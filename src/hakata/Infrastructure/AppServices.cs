@@ -56,6 +56,7 @@ public static class AppServices
         services.AddSingleton<IProfileSwitcher>(_ =>
             Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
         services.AddSingleton(sp => new TranslationCoordinator(sp.GetRequiredService<ITranslationProvider>(), settings, history));
+        services.AddSingleton<GlobalHotkeyService>();
 
         services.AddTransient(sp => new TranslateViewModel(
             sp.GetRequiredService<SettingsService>(),
@@ -76,7 +77,10 @@ public static class AppServices
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
+        services.AddTransient<QuickTranslateViewModel>();
+        services.AddTransient<QuickTranslateWindow>();
         services.AddSingleton<Func<SettingsWindow>>(sp => () => sp.GetRequiredService<SettingsWindow>());
+        services.AddSingleton<Func<QuickTranslateWindow>>(sp => () => sp.GetRequiredService<QuickTranslateWindow>());
         return services;
     }
 

@@ -1,0 +1,626 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Hakata.Views;
+using Xunit;
+
+namespace Hakata;
+
+public partial class SelfTest
+{
+    sealed class EchoTranslationStub : StubTranslationProvider
+    {
+        public int DetectCalls;
+        public int TranslateCalls;
+        public string? LastFrom;
+        public string? LastTo;
+        public QualityTier? LastTier;
+        public TranslationOptions? LastOptions;
+        public string DetectResult = "en";
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            Interlocked.Increment(ref DetectCalls);
+            return Task.FromResult(DetectResult);
+        }
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            LastFrom = from;
+            LastTo = to;
+            LastTier = tier;
+            LastOptions = options;
+            Interlocked.Increment(ref TranslateCalls);
+            await Task.Yield();
+            yield return $"[{from}->{to}] ";
+            yield return text;
+        }
+    }
+
+    sealed class PartialThenCancelStub : StubTranslationProvider
+    {
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            yield return "partial";
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+    }
+
+    [Theory]
+    [InlineData("Ctrl+Alt+T", HotkeyModifiers.Control | HotkeyModifiers.Alt, 0x54u, "Ctrl+Alt+T")]
+    [InlineData("alt + control + q", HotkeyModifiers.Control | HotkeyModifiers.Alt, 0x51u, "Ctrl+Alt+Q")]
+    [InlineData("Ctrl+Shift+Space", HotkeyModifiers.Control | HotkeyModifiers.Shift, 0x20u, "Ctrl+Shift+Space")]
+    [InlineData("Win+F9", HotkeyModifiers.Win, 0x78u, "Win+F9")]
+    [InlineData("Ctrl+Period", HotkeyModifiers.Control, 0xBEu, "Ctrl+.")]
+    public void GlobalHotkeyParserAcceptsValidCombos(string input, HotkeyModifiers expectedMods, uint expectedVk, string expectedCanonical)
+    {
+        var ok = GlobalHotkeyParser.TryParse(input, out var binding, out var error);
+
+        Assert.True(ok, error);
+        Assert.NotNull(binding);
+        Assert.Equal(expectedMods, binding.Modifiers);
+        Assert.Equal(expectedVk, binding.VirtualKey);
+        Assert.Equal(expectedCanonical, binding.Canonical);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("T")]
+    [InlineData("Ctrl+Alt")]
+    [InlineData("Ctrl+A+B")]
+    [InlineData("Ctrl+UnknownKey")]
+    public void GlobalHotkeyParserRejectsInvalidCombos(string input)
+    {
+        var ok = GlobalHotkeyParser.TryParse(input, out var binding, out var error);
+
+        Assert.False(ok);
+        Assert.Null(binding);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    [Fact]
+    public void DoubleCopyDetectorTriggersOnlyOnMatchingCopyWithinWindow()
+    {
+        var detector = new DoubleCopyDetector();
+        var t0 = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        // First copy
+        Assert.False(detector.OnClipboardText("hello", t0));
+        // Duplicate OS notification within < 80ms must not trigger
+        Assert.False(detector.OnClipboardText("hello", t0 + TimeSpan.FromMilliseconds(30)));
+        // Transient EmptyClipboard null between copies must not wipe the first copy
+        Assert.False(detector.OnClipboardText(null, t0 + TimeSpan.FromMilliseconds(150)));
+        // Second real copy at 600ms (within 800ms window) triggers
+        Assert.True(detector.OnClipboardText("hello", t0 + TimeSpan.FromMilliseconds(600)));
+        // State reset after trigger: a third copy does not immediately trigger
+        Assert.False(detector.OnClipboardText("hello", t0 + TimeSpan.FromMilliseconds(750)));
+
+        // Different text does not trigger
+        Assert.False(detector.OnClipboardText("world", t0 + TimeSpan.FromMilliseconds(1000)));
+
+        // Too late (> 800ms) does not trigger
+        Assert.False(detector.OnClipboardText("world", t0 + TimeSpan.FromMilliseconds(2000)));
+
+        // SuppressFor blocks internal clipboard writes
+        var tSuppress = t0 + TimeSpan.FromSeconds(5);
+        detector.SuppressFor(TimeSpan.FromMilliseconds(400), tSuppress);
+        Assert.False(detector.OnClipboardText("abc", tSuppress + TimeSpan.FromMilliseconds(100)));
+        Assert.False(detector.OnClipboardText("abc", tSuppress + TimeSpan.FromMilliseconds(300)));
+    }
+
+    [Fact]
+    public void DoubleCtrlCTrackerCapturesPreCopySequenceAndHonorsWindow()
+    {
+        var tracker = new DoubleCtrlCTracker();
+        var t0 = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        Assert.False(tracker.OnPress(10, t0, out _));
+        // Within < 40ms (bounce) ignored
+        Assert.False(tracker.OnPress(11, t0 + TimeSpan.FromMilliseconds(20), out _));
+        // Second Ctrl+C within window triggers and reports sequence before the first press
+        Assert.True(tracker.OnPress(11, t0 + TimeSpan.FromMilliseconds(350), out var seqBeforeFirst));
+        Assert.Equal(10u, seqBeforeFirst);
+
+        // Resets after trigger
+        Assert.False(tracker.OnPress(12, t0 + TimeSpan.FromMilliseconds(500), out _));
+        // Expired (> 800ms) does not trigger
+        Assert.False(tracker.OnPress(12, t0 + TimeSpan.FromMilliseconds(1500), out _));
+    }
+
+    [Fact]
+    public async Task QuickTranslateViewModelTranslatesSwapsAndEmitsActions()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator);
+
+        Assert.False(vm.CanOpenInMain);
+
+        var hwnd = new IntPtr(0x1234);
+        vm.SourceText = "hello";
+        Assert.True(vm.CanOpenInMain);
+        vm.TargetWindow = hwnd;
+        var ok = await vm.TranslateAsync();
+
+        Assert.True(ok);
+        Assert.Equal("[en->ru] hello", vm.OutputText);
+        Assert.True(vm.HasOutput);
+        Assert.True(vm.CanInsert);
+        Assert.Equal("Paste translation into the active app (Enter)", vm.PasteTip);
+        Assert.False(vm.IsError);
+
+        string? copied = null;
+        IntPtr insertedHwnd = IntPtr.Zero;
+        string? insertedText = null;
+        string? openedSrc = null;
+        HistoryEntry? openedEntry = null;
+        var closeCount = 0;
+
+        vm.CopyRequested += text => copied = text;
+        vm.InsertRequested += (h, text) => { insertedHwnd = h; insertedText = text; };
+        vm.OpenInMainRequested += (src, _, _, entry) => { openedSrc = src; openedEntry = entry; };
+        vm.CloseRequested += (_, _) => closeCount++;
+
+        vm.CopyCommand.Execute(null);
+        Assert.Equal("[en->ru] hello", copied);
+
+        vm.InsertCommand.Execute(null);
+        Assert.Equal(hwnd, insertedHwnd);
+        Assert.Equal("[en->ru] hello", insertedText);
+
+        vm.OpenInMainCommand.Execute(null);
+        Assert.Equal("hello", openedSrc);
+        Assert.NotNull(openedEntry);
+        Assert.Equal(3, closeCount);
+
+        var ct = TestContext.Current.CancellationToken;
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+        await Task.Delay(50, ct);
+        var callsBeforeSwap = stub.TranslateCalls;
+        vm.SwapCommand.Execute(null);
+        await Task.Delay(50, ct);
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+        Assert.Equal(callsBeforeSwap + 1, stub.TranslateCalls);
+    }
+
+    [Fact]
+    public async Task QuickTranslateDefaultsToAutoDetectAndFlipsTargetWhenSourceMatchesTarget()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var stub = new EchoTranslationStub { DetectResult = "ru" };
+        using var coordinator = new TranslationCoordinator(stub, settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+
+        // Even though settings.SourceLang is "en", Quick Translate must start in "auto".
+        Assert.Equal("auto", vm.SourceSelected?.Iso);
+
+        // Unambiguous Russian text ("ы") skips DetectAsync and flips target ru -> en before translating once.
+        vm.SourceText = "Привет, мы дома";
+        var ok = await vm.TranslateAsync();
+
+        Assert.True(ok);
+        Assert.Equal(0, stub.DetectCalls);
+        Assert.Equal(1, stub.TranslateCalls);
+        Assert.Equal("ru", stub.LastFrom);
+        Assert.Equal("en", stub.LastTo);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+        Assert.Equal("[ru->en] Привет, мы дома", vm.OutputText);
+
+        // Local detector recognizes "Hello world" as English with 0 DetectAsync tokens and flips target ru -> en? -> wait:
+        // when settings.SourceLang is "ru" and settings.TargetLang is "en", "Hello world" detects "en" (0 DetectAsync tokens)
+        // and flips target to "ru".
+        var settingsEn = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "ru",
+            TargetLang = "en",
+        };
+        var stub2 = new EchoTranslationStub { DetectResult = "en" };
+        using var coord2 = new TranslationCoordinator(stub2, settingsEn, new History());
+        using var vm2 = new QuickTranslateViewModel(new SettingsService(settingsEn), coord2);
+        vm2.SourceText = "Hello world";
+        Assert.True(await vm2.TranslateAsync());
+        Assert.Equal(0, stub2.DetectCalls);
+        Assert.Equal(1, stub2.TranslateCalls);
+        Assert.Equal("en", stub2.LastFrom);
+        Assert.Equal("ru", stub2.LastTo);
+        Assert.Equal("ru", vm2.TargetSelected?.Iso);
+
+        // Truly ambiguous short token falls back to DetectAsync and still flips target before translating.
+        vm2.SourceText = "";
+        vm2.TargetSelected = vm2.TargetLanguages.Find(l => l.Iso == "en");
+        vm2.SourceText = "ok";
+        Assert.True(await vm2.TranslateAsync());
+        Assert.Equal(1, stub2.DetectCalls);
+        Assert.Equal(2, stub2.TranslateCalls);
+        Assert.Equal("en", stub2.LastFrom);
+        Assert.Equal("ru", stub2.LastTo);
+    }
+
+    [Fact]
+    public async Task QuickTranslateLoadTriggerResetsToAutoAndSkipsSameLanguageWithoutPair()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "auto",
+            TargetLang = "en",
+        };
+        var stub = new EchoTranslationStub { DetectResult = "en" };
+        using var coordinator = new TranslationCoordinator(stub, settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+
+        // Even if source was previously set to English, a new trigger resets to Auto-detect.
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+        vm.LoadTrigger("こんにちは", IntPtr.Zero);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal("auto", vm.SourceSelected?.Iso);
+        Assert.Equal("ja", stub.LastFrom);
+        Assert.Equal("en", stub.LastTo);
+        Assert.Equal(0, stub.DetectCalls);
+
+        // When detected is "en", target is "en", and no paired language exists, do not waste translation tokens.
+        var callsBefore = stub.TranslateCalls;
+        vm.SourceText = "Hello there";
+        var okSame = await vm.TranslateAsync();
+        Assert.False(okSame);
+        Assert.Equal(callsBefore, stub.TranslateCalls);
+        Assert.Contains("English", vm.Status);
+    }
+
+    [Fact]
+    public async Task QuickTranslateUsesIndependentDefaultsPresetsTierAndPin()
+    {
+        var customPreset = new TranslationPreset
+        {
+            Id = "legal-1",
+            Name = "Legal",
+            Formality = Formality.Formal,
+            Complexity = Complexity.Complex,
+            Context = "Use strict legal terms.",
+        };
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            // Main window state that Quick Translate must NOT blindly copy once pinned/configured:
+            SourceLang = "fr",
+            TargetLang = "de",
+            Tier = QualityTier.Best,
+            Options = new TranslationOptions
+            {
+                Formality = Formality.Informal,
+                Context = "Main window casual context",
+                Presets = [customPreset],
+            },
+            QuickTranslateTargetLang = "ru",
+            QuickTranslateFallbackLang = "en",
+            QuickTranslatePresetId = QuickTranslatePresets.FormalId,
+            QuickTranslateTier = QualityTier.Basic,
+        };
+        var stub = new EchoTranslationStub();
+        var settingsService = new SettingsService(settings);
+        using var coordinator = new TranslationCoordinator(stub, settings, new History());
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator);
+
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+        Assert.True(vm.IsTargetPinned);
+        Assert.Equal(QuickTranslatePresets.FormalId, vm.SelectedPreset.Id);
+        Assert.Equal(QualityTier.Basic, vm.Tier);
+
+        // Translates using Quick Translate's own Formal preset + Basic tier, not MainWindow's Informal/Best.
+        vm.LoadTrigger("Hello world", IntPtr.Zero);
+        await Task.Delay(60, TestContext.Current.CancellationToken);
+        Assert.Equal("en", stub.LastFrom);
+        Assert.Equal("ru", stub.LastTo);
+        Assert.Equal(QualityTier.Basic, stub.LastTier);
+        Assert.Equal(Formality.Formal, stub.LastOptions?.Formality);
+        Assert.Equal("", stub.LastOptions?.Context);
+
+        // Switching to a saved user preset in the popup applies it immediately without mutating MainWindow options.
+        var legalChoice = vm.PresetChoices.First(p => p.Id == "legal-1");
+        vm.SelectedPreset = legalChoice;
+        vm.SelectBestTierCommand.Execute(null);
+        await Task.Delay(60, TestContext.Current.CancellationToken);
+        Assert.Equal("Use strict legal terms.", stub.LastOptions?.Context);
+        Assert.Equal(QualityTier.Best, stub.LastTier);
+        Assert.Equal("Main window casual context", settings.Options.Context);
+
+        // Pin/unpin toggles QuickTranslateTargetLang cleanly.
+        vm.TogglePinTargetCommand.Execute(null);
+        Assert.Equal("", settings.QuickTranslateTargetLang);
+        Assert.False(vm.IsTargetPinned);
+
+        vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "ja");
+        vm.TogglePinTargetCommand.Execute(null);
+        Assert.Equal("ja", settings.QuickTranslateTargetLang);
+        Assert.True(vm.IsTargetPinned);
+    }
+
+    [Fact]
+    public async Task QuickTranslateViewModelReturnsFalseWhenCancelledAfterPartialStream()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new PartialThenCancelStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        vm.SourceText = "hello";
+
+        var task = vm.TranslateAsync();
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        coordinator.Cancel();
+        var ok = await task;
+
+        Assert.False(ok);
+        Assert.Equal("Cancelled", vm.Status);
+    }
+
+    [Fact]
+    public void SettingsValidatorAndViewModelValidateAndNormalizeGlobalHotkey()
+    {
+        var providers = new List<ProviderConfig>
+        {
+            new() { Name = "p1", BaseUrl = "https://example.com/v1", Model = "m1" },
+        };
+
+        var invalid = SettingsValidator.Validate(
+            providers, [], "", "", "", [],
+            globalHotkeyEnabled: true, globalHotkey: "T");
+        Assert.NotNull(invalid);
+
+        var disabledInvalid = SettingsValidator.Validate(
+            providers, [], "", "", "", [],
+            globalHotkeyEnabled: false, globalHotkey: "T");
+        Assert.Null(disabledInvalid);
+
+        var settings = new AppSettings { Providers = providers };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        Assert.False(vm.IsDirty);
+
+        vm.GlobalHotkey = "alt + ctrl + k";
+        vm.DoubleCopyEnabled = false;
+        Assert.True(vm.IsDirty);
+
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+        Assert.Equal("Ctrl+Alt+K", settings.GlobalHotkey);
+        Assert.False(settings.DoubleCopyEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowAllowsLanguageSelectionWithoutTitleBarDragHijack()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator);
+        var window = new QuickTranslateWindow(vm);
+        try
+        {
+            window.Show();
+            Assert.False(QuickTranslateWindow.ShouldStartWindowDrag(window.SourceLangCombo));
+            Assert.False(QuickTranslateWindow.ShouldStartWindowDrag(window.TargetLangCombo));
+            Assert.True(QuickTranslateWindow.ShouldStartWindowDrag(window.TitleBar));
+            Assert.Equal("Paste to app", window.PasteButton.Content);
+            Assert.Equal("Paste in Hakata", window.PasteInHakataButton.Content);
+
+            vm.LoadTrigger("hello", IntPtr.Zero);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            var german = vm.TargetLanguages.Find(l => l.Iso == "de");
+            Assert.NotNull(german);
+            window.TargetLangCombo.SelectedItem = german;
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            Assert.Equal("de", vm.TargetSelected?.Iso);
+            Assert.Equal("[en->de] hello", vm.OutputText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public async Task ScriptMismatchAutoDetectsInBothQuickAndMainTranslate()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "ja",
+            TargetLang = "en",
+        };
+        var stub = new EchoTranslationStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+
+        // 1. Quick Translate: user manually picked Japanese, then translates Russian text -> auto-detects "ru" with 0 detect calls.
+        using var quickVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history);
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "ja");
+        quickVm.SourceText = "Привет, мы дома";
+        Assert.True(await quickVm.TranslateAsync());
+
+        Assert.Equal("auto", quickVm.SourceSelected?.Iso);
+        Assert.Equal("ru", stub.LastFrom);
+        Assert.Equal("en", stub.LastTo);
+        Assert.Equal(0, stub.DetectCalls);
+        Assert.Equal("[ru->en] Привет, мы дома", quickVm.OutputText);
+
+        // 2. Main Window: user had Japanese selected as source and translates Russian text -> switches to Detect Language and translates.
+        using var mainVm = new TranslateViewModel(
+            new SettingsService(settings),
+            history,
+            coordinator,
+            new StubSpeech(),
+            new StubCatalog(),
+            new FakeRecorder(),
+            new FakePlayer());
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ja");
+        mainVm.SourceText = "Japanese";
+        mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "en");
+        mainVm.TargetText = "English";
+        mainVm.InputText = "Привет, мы дома";
+
+        await mainVm.TranslateAsync();
+
+        Assert.Equal("auto", mainVm.SourceSelected?.Iso);
+        Assert.Equal("auto", settings.SourceLang);
+        Assert.Equal("ru", stub.LastFrom);
+        Assert.Equal("en", stub.LastTo);
+        Assert.Equal(0, stub.DetectCalls);
+        Assert.Equal("Detected (Russian)", mainVm.Detected);
+        Assert.Contains("Japanese", mainVm.LanguageHint);
+        Assert.Equal("[ru->en] Привет, мы дома", mainVm.OutputText);
+
+        // 3. Exact reverse-pair paste: Russian -> Japanese selected, user accidentally pastes Japanese -> flips to ja -> ru (never ja -> ja).
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ru");
+        mainVm.SourceText = "Russian";
+        mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "ja");
+        mainVm.TargetText = "Japanese";
+        mainVm.InputText = "こんにちは";
+
+        await mainVm.TranslateAsync();
+
+        Assert.Equal("auto", mainVm.SourceSelected?.Iso);
+        Assert.Equal("ru", mainVm.TargetSelected?.Iso);
+        Assert.Equal("ja", stub.LastFrom);
+        Assert.Equal("ru", stub.LastTo);
+        Assert.Equal("[ja->ru] こんにちは", mainVm.OutputText);
+
+        // Same in Quick Translate: Russian -> Japanese selected, Japanese text pasted -> flips to ja -> ru.
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "ru");
+        quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "ja");
+        quickVm.SourceText = "こんにちは";
+        Assert.True(await quickVm.TranslateAsync());
+
+        Assert.Equal("auto", quickVm.SourceSelected?.Iso);
+        Assert.Equal("ru", quickVm.TargetSelected?.Iso);
+        Assert.Equal("ja", stub.LastFrom);
+        Assert.Equal("ru", stub.LastTo);
+        Assert.Equal("[ja->ru] こんにちは", quickVm.OutputText);
+    }
+
+    [Fact]
+    public async Task QuickTranslateUpdatesMainHistoryAndSpendLabelImmediately()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+                SourceLang = "en",
+                TargetLang = "ru",
+                InputPricePerMTok = 10.0,
+                OutputPricePerMTok = 20.0,
+            };
+            using var history = new History(dir);
+            var stub = new PaidTranslationStub(0.0125);
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            var settingsService = new SettingsService(settings);
+
+            var mainVm = new TranslateViewModel(
+                settingsService,
+                history,
+                coordinator,
+                new StubSpeech(),
+                new StubCatalog(),
+                new FakeRecorder(),
+                new FakePlayer());
+
+            Assert.Empty(mainVm.History.Entries);
+            Assert.False(mainVm.History.HasSpend);
+
+            using var quickVm = new QuickTranslateViewModel(settingsService, coordinator, history);
+            quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "en");
+            quickVm.SourceText = "hello";
+            Assert.True(await quickVm.TranslateAsync());
+
+            Assert.Single(mainVm.History.Entries);
+            Assert.True(mainVm.History.HasSpend);
+            Assert.Equal("~$0.0125 spent", mainVm.History.SpendLabel);
+
+            // Disposing TranslateViewModel unsubscribes HistoryViewModel from History.Changed cleanly.
+            mainVm.Dispose();
+            quickVm.SourceText = "world";
+            Assert.True(await quickVm.TranslateAsync());
+            Assert.Single(mainVm.History.Entries);
+            Assert.Equal("~$0.0125 spent", mainVm.History.SpendLabel);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    sealed class PaidTranslationStub(double reportedCost) : StubTranslationProvider
+    {
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return $"[{from}->{to}] {text}";
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false, ReportedCost: reportedCost));
+        }
+    }
+
+    sealed class StubSpeech : ISpeechProvider
+    {
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) => Task.FromResult("");
+        public Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct) =>
+            Task.FromResult((Array.Empty<byte>(), "audio/mpeg", 0.0));
+    }
+
+    sealed class StubCatalog : IModelCatalog
+    {
+        public Task<List<ModelListing>> ListModelCatalogAsync(ProviderRoute route, CancellationToken ct = default) =>
+            Task.FromResult(new List<ModelListing>());
+    }
+}

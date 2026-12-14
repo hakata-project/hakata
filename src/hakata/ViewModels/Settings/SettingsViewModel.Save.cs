@@ -24,7 +24,9 @@ public sealed partial class SettingsViewModel
             speechUrl,
             soundUrl,
             ProxyUrl,
-            CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList());
+            CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList(),
+            GlobalHotkeyEnabled,
+            GlobalHotkey);
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
     internal void IgnoreUpdate(string tag) =>
@@ -81,6 +83,16 @@ public sealed partial class SettingsViewModel
         themeApplier?.Apply(settings.Theme);
         settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
         settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+        settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
+        settings.GlobalHotkey = GlobalHotkeyParser.TryParse(GlobalHotkey, out var parsedHotkey, out _)
+            ? parsedHotkey!.Canonical
+            : (string.IsNullOrWhiteSpace(GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : GlobalHotkey.Trim());
+        settings.DoubleCopyEnabled = DoubleCopyEnabled;
+        settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
+        settings.QuickTranslateTargetLang = SelectedQuickTargetLang.Iso;
+        settings.QuickTranslateFallbackLang = SelectedQuickFallbackLang.Iso;
+        settings.QuickTranslatePresetId = SelectedQuickPreset.Id;
+        settings.QuickTranslateTier = SelectedQuickTier.Value;
         // the catalog price lands only at save time: Cancel leaves the live prices untouched.
         // SetPrices applies and raises PricesChanged, which is what wakes the footer; the Save
         // below then performs a single atomic write of the same file.

@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 
@@ -88,6 +89,29 @@ public sealed partial class TranslateViewModel
         Status = "Restored from history";
     }
 
+    internal void LoadFromQuickTranslate(string source, string fromIso, string toIso, HistoryEntry? entry)
+    {
+        if (entry is not null)
+        {
+            Restore(entry);
+            return;
+        }
+
+        CommitOutputEdit();
+        if (Dictation.IsRecording) Dictation.DiscardRecording();
+        Dictation.Cancel();
+        shown++;
+        History.Current = null;
+        shownSource = "";
+        SetOutputSystem("");
+        outputDirty = false;
+        SetLanguages(fromIso, toIso);
+        InputText = source;
+        ResetResult();
+        IsStale = false;
+        Status = "";
+    }
+
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>
     void ResetResult()
     {
@@ -132,14 +156,45 @@ public sealed partial class TranslateViewModel
         shown = myRun; // ...and the panes
         var from = ResolveSource("auto");
         var to = ResolveTarget(settings.TargetLang);
-        settings.SourceLang = from;
+        string? mismatchedFrom = null;
+        string? mismatchHint = null;
+        if (from != "auto" && LocalLanguageDetector.IsScriptIncompatible(text, from))
+        {
+            mismatchedFrom = from;
+            mismatchHint = $"Input doesn\u2019t match {LanguageNames.Label(from)} \u2014 switched to Detect Language.";
+            from = "auto";
+            SetLanguages("auto", to);
+        }
+
+        string? localDetectedIso = null;
+        if (from == "auto" && LocalLanguageDetector.Detect(text) is { Confidence: >= 0.80 } localDet)
+        {
+            from = localDet.Iso;
+            localDetectedIso = localDet.Iso;
+            if (mismatchedFrom is not null && string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
+            {
+                to = mismatchedFrom;
+                SetLanguages("auto", to);
+                mismatchHint = $"Input is {LanguageNames.Label(localDet.Iso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+            }
+        }
+
+        settings.SourceLang = mismatchedFrom is not null || localDetectedIso is not null ? "auto" : from;
         settings.TargetLang = to;
-        LanguageHint = LanguageHintFor();
+        var hint = LanguageHintFor();
+        LanguageHint = mismatchHint is not null
+            ? (hint.Length > 0 ? $"{mismatchHint} {hint}" : mismatchHint)
+            : hint;
 
         CommitOutputEdit();
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
+        if (localDetectedIso is not null)
+        {
+            detectedLang = localDetectedIso;
+            Detected = $"Detected ({LanguageNames.Label(localDetectedIso)})";
+        }
         IsStale = false;
         shownSource = text; // the run's source: edits away from it go stale, edits back clear it
         // the run's own partial text: the pane may have changed hands while streaming
@@ -151,7 +206,17 @@ public sealed partial class TranslateViewModel
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
                 iso => { if (myRun == shown) { detectedLang = iso; Detected = $"Detected ({LanguageNames.Label(iso)})"; } },
-                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating ({current}/{total})…"; });
+                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating ({current}/{total})…"; },
+                resolveTarget: detectedIso =>
+                {
+                    if (mismatchedFrom is null || !string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
+                        return to;
+                    to = mismatchedFrom;
+                    SetLanguages("auto", to);
+                    settings.TargetLang = to;
+                    LanguageHint = $"Input is {LanguageNames.Label(detectedIso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                    return to;
+                });
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown) return; // the panes show another entry now — leave them alone

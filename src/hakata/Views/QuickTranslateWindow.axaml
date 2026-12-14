@@ -1,0 +1,218 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="using:Material.Icons.Avalonia"
+        xmlns:c="using:Hakata.Controls"
+        xmlns:models="using:Hakata.Models"
+        xmlns:vm="using:Hakata.ViewModels"
+        x:Class="Hakata.Views.QuickTranslateWindow"
+        x:DataType="vm:QuickTranslateViewModel"
+        Title="Quick Translate"
+        Icon="/Assets/app.png"
+        Width="560"
+        MinWidth="480" MaxWidth="700"
+        SizeToContent="Height"
+        MaxHeight="580"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        x:CompileBindings="True">
+
+  <Border Background="{DynamicResource PageBg}"
+          BorderBrush="{DynamicResource Line}"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+      <!-- Draggable compact header -->
+      <Border x:Name="TitleBar" Grid.Row="0"
+              Background="{DynamicResource PanelBg}"
+              BorderBrush="{DynamicResource Line}"
+              BorderThickness="0,0,0,1"
+              Padding="12,8"
+              PointerPressed="OnTitleBarPointerPressed">
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid Grid.Column="0" ColumnDefinitions="*,Auto,*,Auto" Margin="0,0,8,0" VerticalAlignment="Center">
+            <ComboBox x:Name="SourceLangCombo"
+                      Grid.Column="0"
+                      ItemsSource="{Binding SourceLanguages}"
+                      SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch"
+                      MinWidth="110" FontSize="12"
+                      AutomationProperties.Name="Source language">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:LangItem">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <c:IconButton Grid.Column="1"
+                          Margin="6,0"
+                          Icon="SwapHorizontal"
+                          Command="{Binding SwapCommand}"
+                          IsEnabled="{Binding CanSwap}"
+                          ToolTip.Tip="Swap languages"/>
+
+            <ComboBox x:Name="TargetLangCombo"
+                      Grid.Column="2"
+                      ItemsSource="{Binding TargetLanguages}"
+                      SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch"
+                      MinWidth="110" FontSize="12"
+                      AutomationProperties.Name="Target language">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:LangItem">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <c:IconButton x:Name="PinTargetButton"
+                          Grid.Column="3"
+                          Margin="4,0,0,0"
+                          Icon="{Binding PinTargetIcon}"
+                          Command="{Binding TogglePinTargetCommand}"
+                          ToolTip.Tip="{Binding PinTargetTip}"
+                          AutomationProperties.Name="Pin target language as default"/>
+          </Grid>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <c:IconButton Icon="Close"
+                          Command="{Binding CancelCommand}"
+                          ToolTip.Tip="Close (Esc)"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Compact presets ("заготовки") and quality tier bar -->
+      <Border Grid.Row="1"
+              Background="{DynamicResource PaneBg}"
+              BorderBrush="{DynamicResource LineSoft}"
+              BorderThickness="0,0,0,1"
+              Padding="12,6">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <TextBlock Grid.Column="0" Text="Preset" FontSize="11"
+                     Foreground="{DynamicResource TextMuted}"
+                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+          <ComboBox x:Name="PresetCombo"
+                    Grid.Column="1"
+                    ItemsSource="{Binding PresetChoices}"
+                    SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                    HorizontalAlignment="Left"
+                    MinWidth="140" MaxWidth="230" MinHeight="26" Padding="8,2" FontSize="12"
+                    AutomationProperties.Name="Quick translate preset">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:QuickPresetChoice">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <Border Grid.Column="2" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton Classes="seg" Content="Basic" FontSize="11" Padding="7,3"
+                            Command="{Binding SelectBasicTierCommand}"
+                            IsChecked="{Binding IsBasicTier, Mode=OneWay}"
+                            AutomationProperties.Name="Quick quality: Basic"/>
+              <ToggleButton Classes="seg" Content="Std" FontSize="11" Padding="7,3"
+                            Command="{Binding SelectStandardTierCommand}"
+                            IsChecked="{Binding IsStandardTier, Mode=OneWay}"
+                            AutomationProperties.Name="Quick quality: Standard"/>
+              <ToggleButton Classes="seg" Content="Best" FontSize="11" Padding="7,3"
+                            Command="{Binding SelectBestTierCommand}"
+                            IsChecked="{Binding IsBestTier, Mode=OneWay}"
+                            AutomationProperties.Name="Quick quality: Best"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- Compact editable source -->
+      <Border Grid.Row="2"
+              BorderBrush="{DynamicResource LineSoft}"
+              BorderThickness="0,0,0,1"
+              Padding="12,8">
+        <Grid RowDefinitions="Auto,Auto">
+          <TextBox x:Name="SourceBox"
+                   Text="{Binding SourceText, Mode=TwoWay}"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   MinHeight="46" MaxHeight="120"
+                   FontSize="13"
+                   BorderThickness="0"
+                   Background="Transparent"
+                   PlaceholderText="Text to translate (Ctrl+Enter to run)..."
+                   AutomationProperties.Name="Source text"/>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
+                      IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding Detected, StringFormat='Detected: {0}'}"
+                       FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Translation output -->
+      <ScrollViewer Grid.Row="3" MaxHeight="240" Padding="12,10">
+        <SelectableTextBlock x:Name="OutputBlock"
+                             Text="{Binding OutputText}"
+                             TextWrapping="Wrap"
+                             FontSize="14"
+                             Foreground="{DynamicResource TextMain}"
+                             MinHeight="44"/>
+      </ScrollViewer>
+
+      <!-- Footer -->
+      <Border Grid.Row="4"
+              Background="{DynamicResource PanelBg}"
+              BorderBrush="{DynamicResource Line}"
+              BorderThickness="0,1,0,0"
+              Padding="12,8">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding Status}"
+                     FontSize="11"
+                     Margin="0,0,8,0"
+                     Foreground="{DynamicResource TextMuted}"
+                     Classes.error="{Binding IsError}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center"/>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <Button Content="Translate"
+                    Command="{Binding TranslateCommand}"
+                    IsVisible="{Binding !IsBusy}"
+                    Padding="10,4" FontSize="12"
+                    ToolTip.Tip="Re-translate (Ctrl+Enter)"/>
+            <Button Content="Stop"
+                    Command="{Binding CancelCommand}"
+                    IsVisible="{Binding IsBusy}"
+                    Padding="10,4" FontSize="12"/>
+            <Button Content="Copy"
+                    Command="{Binding CopyCommand}"
+                    IsEnabled="{Binding HasOutput}"
+                    Padding="10,4" FontSize="12"
+                    ToolTip.Tip="Copy translation and close"/>
+            <Button x:Name="PasteInHakataButton"
+                    Content="Paste in Hakata"
+                    Command="{Binding OpenInMainCommand}"
+                    IsEnabled="{Binding CanOpenInMain}"
+                    Padding="10,4" FontSize="12"
+                    ToolTip.Tip="Paste text and translation into Hakata main window"/>
+            <Button x:Name="PasteButton"
+                    Content="Paste to app"
+                    Classes="primary"
+                    Command="{Binding InsertCommand}"
+                    IsVisible="{Binding CanInsert}"
+                    Padding="12,4" FontSize="12"
+                    ToolTip.Tip="{Binding PasteTip}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

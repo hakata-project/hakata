@@ -44,6 +44,14 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private bool chunkLongInput;
     [ObservableProperty] private decimal chunkThreshold;
     [ObservableProperty] private string? proxyUrl;
+    [ObservableProperty] private bool globalHotkeyEnabled;
+    [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
+    [ObservableProperty] private bool doubleCopyEnabled;
+    [ObservableProperty] private QuickTranslateActionChoice selectedQuickTranslateAction;
+    [ObservableProperty] private LangItem selectedQuickTargetLang;
+    [ObservableProperty] private LangItem selectedQuickFallbackLang;
+    [ObservableProperty] private QuickPresetChoice selectedQuickPreset;
+    [ObservableProperty] private QualityTierChoice selectedQuickTier;
     [ObservableProperty] private bool modelsAdvancedExpanded;
     [ObservableProperty] private bool networkAdvancedExpanded;
     [ObservableProperty] private int settingsTab;
@@ -71,6 +79,27 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         new(ThemeMode.Light, "Light"),
         new(ThemeMode.Dark, "Dark"),
     ];
+
+    public sealed record QuickTranslateActionChoice(QuickTranslateAction Value, string Label);
+
+    public static IReadOnlyList<QuickTranslateActionChoice> QuickTranslateActionChoices { get; } =
+    [
+        new(QuickTranslateAction.ShowPopup, "Show quick translate popup"),
+        new(QuickTranslateAction.PasteResult, "Translate and paste result"),
+    ];
+
+    public sealed record QualityTierChoice(QualityTier Value, string Label);
+
+    public static IReadOnlyList<QualityTierChoice> QuickTierChoices { get; } =
+    [
+        new(QualityTier.Basic, "Basic"),
+        new(QualityTier.Standard, "Standard"),
+        new(QualityTier.Best, "Best"),
+    ];
+
+    public IReadOnlyList<LangItem> QuickTargetLangChoices { get; }
+    public IReadOnlyList<LangItem> QuickFallbackLangChoices { get; }
+    public IReadOnlyList<QuickPresetChoice> QuickPresetChoices { get; }
 
     public bool IsExactFidelity => Temperature == 0.0m;
     public bool IsBalancedFidelity => Temperature == 0.2m;
@@ -119,6 +148,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(TransliterationOnSource),
         nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
+        nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(SelectedQuickTranslateAction),
+        nameof(SelectedQuickTargetLang), nameof(SelectedQuickFallbackLang), nameof(SelectedQuickPreset), nameof(SelectedQuickTier),
     };
 
     // the persisted slot pickers on the Models tab (EffortHint and friends are computed, not edits)
@@ -257,6 +288,20 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         networkAdvancedExpanded = !string.IsNullOrWhiteSpace(proxyUrl) || CustomHeaders.Count > 0;
         sidebarWidth = (decimal)settings.SidebarWidth;
         selectedTheme = ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme) ?? ThemeChoices[0];
+        globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
+        globalHotkey = string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : settings.GlobalHotkey;
+        doubleCopyEnabled = settings.DoubleCopyEnabled;
+        selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
+        var langs = LanguageCatalog.Build([], includeAuto: false);
+        QuickTargetLangChoices = [new LangItem("", "Follow main window"), .. langs];
+        QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)"), .. langs];
+        QuickPresetChoices = QuickTranslatePresets.BuildChoices(settings);
+        selectedQuickTargetLang = QuickTargetLangChoices.FirstOrDefault(l => string.Equals(l.Iso, settings.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
+            ?? QuickTargetLangChoices[0];
+        selectedQuickFallbackLang = QuickFallbackLangChoices.FirstOrDefault(l => string.Equals(l.Iso, settings.QuickTranslateFallbackLang, StringComparison.OrdinalIgnoreCase))
+            ?? QuickFallbackLangChoices[0];
+        selectedQuickPreset = QuickTranslatePresets.ResolveChoice(QuickPresetChoices, settings.QuickTranslatePresetId);
+        selectedQuickTier = QuickTierChoices.FirstOrDefault(t => t.Value == settings.QuickTranslateTier) ?? QuickTierChoices[1];
         Providers = new ProvidersViewModel(this, http, settings);
         Slots = new SlotsViewModel(this, settings);
         Profiles = new ProfilesViewModel(refresh: false, profileSwitcher);

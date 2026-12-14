@@ -70,6 +70,12 @@ public sealed class CustomHeader
 }
 
 /// <summary>Where one request goes: the connection it is sent to, the model and the reasoning effort.</summary>
+public enum QuickTranslateAction
+{
+    ShowPopup,
+    PasteResult,
+}
+
 public sealed record ProviderRoute(string Provider, string BaseUrl, string ApiKey, string Model, string Effort);
 
 /// <summary>User's own providers plus app state that outlives a run.</summary>
@@ -169,6 +175,17 @@ public sealed class AppSettings
 
     // the release the user chose to ignore: the launch check stays quiet until a different one appears
     public string IgnoredUpdateTag { get; set; } = "";
+
+    // global hotkeys and quick-translate popup
+    public const string DefaultGlobalHotkey = "Ctrl+Alt+T";
+    public bool GlobalHotkeyEnabled { get; set; } = true;
+    public string GlobalHotkey { get; set; } = DefaultGlobalHotkey;
+    public bool DoubleCopyEnabled { get; set; } = true;
+    public QuickTranslateAction QuickTranslateAction { get; set; } = QuickTranslateAction.ShowPopup;
+    public string QuickTranslateTargetLang { get; set; } = "";
+    public string QuickTranslateFallbackLang { get; set; } = "";
+    public string QuickTranslatePresetId { get; set; } = "";
+    public QualityTier QuickTranslateTier { get; set; } = QualityTier.Standard;
 
     // window geometry, restored on the next run
     public const double DefaultWindowWidth = 1040;
