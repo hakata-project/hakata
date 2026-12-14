@@ -150,7 +150,8 @@ public sealed partial class TranslateViewModel
             Status = "Translating…";
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
-                iso => { if (myRun == shown) { detectedLang = iso; Detected = $"Detected ({LanguageNames.Label(iso)})"; } });
+                iso => { if (myRun == shown) { detectedLang = iso; Detected = $"Detected ({LanguageNames.Label(iso)})"; } },
+                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating ({current}/{total})…"; });
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown) return; // the panes show another entry now — leave them alone

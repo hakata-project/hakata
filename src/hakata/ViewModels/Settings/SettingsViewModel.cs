@@ -41,6 +41,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private decimal temperature;
     [ObservableProperty] private bool limitMaxTokens;
     [ObservableProperty] private decimal maxTokens;
+    [ObservableProperty] private bool chunkLongInput;
+    [ObservableProperty] private decimal chunkThreshold;
     [ObservableProperty] private string? proxyUrl;
     [ObservableProperty] private bool modelsAdvancedExpanded;
     [ObservableProperty] private bool networkAdvancedExpanded;
@@ -103,13 +105,20 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             MaxTokens = 4096;
     }
 
+    partial void OnChunkLongInputChanged(bool value)
+    {
+        if (!loading && value && ChunkThreshold < 500)
+            ChunkThreshold = TextChunker.LongInputThreshold;
+    }
+
     // the persisted fields of this VM; Error/IsError/IsDirty/SettingsTab and the URL hints are not edits
     static readonly HashSet<string> EditableProperties = new(StringComparer.Ordinal)
     {
         nameof(SpeechUrl), nameof(SoundVoice), nameof(SoundUrl), nameof(SpeechPricePerMinute),
         nameof(SoundPricePerMChars), nameof(CacheSound), nameof(SoundCacheEntries), nameof(Transliteration),
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(TransliterationOnSource),
-        nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens), nameof(ProxyUrl),
+        nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
+        nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
     };
 
     // the persisted slot pickers on the Models tab (EffortHint and friends are computed, not edits)
@@ -238,11 +247,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         temperature = Math.Round((decimal)Math.Clamp(settings.Temperature, 0.0, 2.0), 2);
         limitMaxTokens = settings.MaxTokens > 0;
         maxTokens = Math.Max(0, settings.MaxTokens);
+        chunkLongInput = settings.ChunkThreshold > 0;
+        chunkThreshold = settings.ChunkThreshold > 0 ? Math.Max(500, settings.ChunkThreshold) : TextChunker.LongInputThreshold;
         proxyUrl = settings.ProxyUrl;
         foreach (var header in settings.CustomHeaders ?? [])
             CustomHeaders.Add(new CustomHeaderRow(this, header.Name, header.Value));
         CustomHeaders.CollectionChanged += (_, _) => MarkDirty();
-        modelsAdvancedExpanded = limitMaxTokens || (temperature is not (0.0m or 0.2m or 0.6m or 1.0m));
+        modelsAdvancedExpanded = limitMaxTokens || settings.ChunkThreshold != TextChunker.LongInputThreshold || (temperature is not (0.0m or 0.2m or 0.6m or 1.0m));
         networkAdvancedExpanded = !string.IsNullOrWhiteSpace(proxyUrl) || CustomHeaders.Count > 0;
         sidebarWidth = (decimal)settings.SidebarWidth;
         selectedTheme = ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme) ?? ThemeChoices[0];

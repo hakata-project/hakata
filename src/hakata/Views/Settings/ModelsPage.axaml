@@ -229,6 +229,25 @@
                                Value="{Binding MaxTokens, Mode=TwoWay}"
                                AutomationProperties.Name="Maximum output tokens"/>
               </c:SettingsRow>
+
+              <c:SettingsRow Title="Auto-split long texts"
+                             Description="Split long inputs by paragraphs or sentences with context carried across parts"
+                             HelpExplanation="Prevents providers and local models from truncating or rejecting long inputs. Turn off to always send the entire text in one request."
+                             ShowDivider="True">
+                <ToggleSwitch x:Name="ChunkLongInputToggle"
+                              IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
+                              AutomationProperties.Name="Auto-split long texts"/>
+              </c:SettingsRow>
+
+              <c:SettingsRow Title="Split threshold"
+                             Description="Characters above which auto-splitting starts (lower for small local context windows)"
+                             IsVisible="{Binding ChunkLongInput}"
+                             ShowDivider="False">
+                <NumericUpDown x:Name="ChunkThresholdBox"
+                               Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
+                               Value="{Binding ChunkThreshold, Mode=TwoWay}"
+                               AutomationProperties.Name="Split threshold in characters"/>
+              </c:SettingsRow>
             </StackPanel>
           </StackPanel>
           </StackPanel>

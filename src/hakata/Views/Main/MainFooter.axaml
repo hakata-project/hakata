@@ -53,7 +53,7 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <TextBlock Grid.Column="2" Text="Long input — the provider may reject it" Classes="field"
+          <TextBlock Grid.Column="2" Text="Long input — will translate in chunks" Classes="field"
                      Foreground="{DynamicResource Warn}" Margin="0,0,12,0" VerticalAlignment="Center"
                      IsVisible="{Binding IsLongInput}"/>
           <SelectableTextBlock x:Name="Status" Grid.Column="3" Text="{Binding StatusDisplay}"

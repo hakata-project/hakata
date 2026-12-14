@@ -128,6 +128,7 @@ public sealed class AppSettings
     public static double ClampTemperature(double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0.0, 2.0) : DefaultTemperature;
     public int MaxTokens { get; set; }
+    public int ChunkThreshold { get; set; } = Services.TextChunker.LongInputThreshold;
     public string ProxyUrl { get; set; } = "";
     public List<CustomHeader> CustomHeaders { get; set; } = [];
 

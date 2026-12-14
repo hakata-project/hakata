@@ -18,6 +18,11 @@ public interface ITranslationProvider
         TranslationOptions options, QualityTier tier, CancellationToken ct, Action<TokenUsage>? onUsage = null,
         Action<bool>? onCut = null);
 
+    IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateAsync(text, from, to, options, tier, ct, onUsage, onCut);
+
     Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -61,8 +66,18 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     /// caps a drip-fed stream that keeps resetting the per-read idle timer. Settable so tests can shorten it.</summary>
     internal TimeSpan StreamDeadline { get; set; } = ProviderHttp.StreamDeadline;
 
-    public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
-        TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+    public IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateCoreAsync(text, from, to, options, tier, context: null, ct, onUsage, onCut);
+
+    public IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateCoreAsync(text, from, to, options, tier, context, ct, onUsage, onCut);
+
+    async IAsyncEnumerable<string> TranslateCoreAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ChunkContext? context, [EnumeratorCancellation] CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
     {
         // the tier decides which provider and model answer; the fence is a per-run nonce so a source
@@ -80,7 +95,9 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 var before = soFar.Length;
                 cut = false;
                 var user = attempt == 0
-                    ? Prompts.SourceRecord(text, to, fence)
+                    ? (context is null
+                        ? Prompts.SourceRecord(text, to, fence)
+                        : Prompts.ChunkUser(text, to, context, fence))
                     : Prompts.ContinuationUser(text, soFar.ToString(), to, fence);
                 await foreach (var delta in StreamAsync(route, system, user, ConfiguredTemperature, ct, usage, c => cut = c))
                 {

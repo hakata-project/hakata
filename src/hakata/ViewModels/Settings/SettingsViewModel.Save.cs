@@ -73,6 +73,7 @@ public sealed partial class SettingsViewModel
         settings.Options.AlternativesCount = (int)AlternativesCount;
         settings.Temperature = Math.Clamp((double)Temperature, 0.0, 2.0);
         settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)MaxTokens) : 0;
+        settings.ChunkThreshold = ChunkLongInput ? Math.Clamp((int)ChunkThreshold, 500, 1_000_000) : 0;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;

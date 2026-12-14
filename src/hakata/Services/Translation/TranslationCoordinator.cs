@@ -78,13 +78,16 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
     public void Dispose() => Cancel();
 
+    internal int? ChunkThreshold { get; set; }
+    internal int? MaxChunkChars { get; set; }
+
     /// <summary>Streams the translation: <paramref name="onText"/> gets the whole text so far.</summary>
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
-        Action<string> onText, Action<string>? onDetected = null) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected));
+        Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress));
 
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
-        Action<string> onText, Action<string>? onDetected)
+        Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress)
     {
         using var runCts = Begin();
         try
@@ -95,9 +98,10 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             if (from == "auto")
             {
                 TokenUsage? detected = null;
-                var iso = await provider.DetectAsync(text, ct, u => detected = u);
+                var detectSample = text.Length > 4000 ? text[..4000] : text;
+                var iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
                 // the detect request is paid even when it answers nothing: it rides the run's entry
-                AddPendingUsage(detected ?? TokenUsage.EstimatedFor(text, ""));
+                AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""));
                 if (iso != "auto")
                 {
                     resolvedFrom = iso;
@@ -105,35 +109,92 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 }
             }
 
-            var buffer = new StringBuilder();
-            TokenUsage? reported = null;
-            var truncated = false;
-            var lastFlushMs = Environment.TickCount64;
-            var flushedLen = 0;
-            await foreach (var chunk in provider.TranslateAsync(text, from, to, settings.Options, tier, ct,
-                u => reported = u, cut => truncated = cut))
-            {
-                // the strip is per character, so nothing hidden survives even in a one-token chunk
-                buffer.Append(TextRules.StripHidden(chunk));
-                // Coalesce model deltas: one callback per ~60ms instead of per token.
-                var nowMs = Environment.TickCount64;
-                if (nowMs - lastFlushMs < 60) continue;
-                onText(buffer.ToString());
-                flushedLen = buffer.Length;
-                lastFlushMs = nowMs;
-            }
-            if (flushedLen == 0 || buffer.Length != flushedLen)
-                onText(buffer.ToString());
+            var threshold = ChunkThreshold ?? settings.ChunkThreshold;
+            var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
+            var chunks = threshold > 0 && text.Length > threshold
+                ? TextChunker.Split(text, maxChunkChars)
+                : [new TextChunk(text, "")];
 
-            // providers that never send a usage chunk still get an honest, labelled estimate
-            var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
-            var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage);
-            return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
+            if (chunks.Count <= 1)
+            {
+                var buffer = new StringBuilder();
+                TokenUsage? reported = null;
+                var truncated = false;
+                await StreamSingleAsync(
+                    provider.TranslateAsync(text, from, to, settings.Options, tier, ct, u => reported = u, cut => truncated = cut),
+                    buffer,
+                    () => onText(buffer.ToString()));
+
+                // providers that never send a usage chunk still get an honest, labelled estimate
+                var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
+                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage);
+                return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
+            }
+
+            var glued = new StringBuilder();
+            var completedPrefix = "";
+            TokenUsage? totalUsage = null;
+            var anyTruncated = false;
+            string? prevSourceTail = null;
+            string? prevTranslationTail = null;
+
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                onProgress?.Invoke(i + 1, chunks.Count);
+
+                var chunk = chunks[i];
+                var sepBefore = i > 0 ? chunks[i - 1].SeparatorAfter : "";
+                var context = new ChunkContext(i, chunks.Count, prevSourceTail, prevTranslationTail);
+
+                var chunkBuffer = new StringBuilder();
+                TokenUsage? chunkReported = null;
+                var chunkTruncated = false;
+                await StreamSingleAsync(
+                    provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, settings.Options, tier, context, ct,
+                        u => chunkReported = u, cut => chunkTruncated = cut),
+                    chunkBuffer,
+                    () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
+
+                var chunkText = chunkBuffer.ToString();
+                var chunkUsage = chunkReported ?? TokenUsage.EstimatedFor(chunk.Text, chunkText);
+                totalUsage = totalUsage is null ? chunkUsage : totalUsage.Add(chunkUsage);
+                anyTruncated |= chunkTruncated;
+
+                prevSourceTail = TextChunker.Tail(chunk.Text);
+                prevTranslationTail = TextChunker.Tail(chunkText);
+                TextChunker.AppendChunk(glued, chunkText, sepBefore);
+                completedPrefix = glued.ToString();
+            }
+
+            onText(completedPrefix);
+            var finalUsage = totalUsage ?? TokenUsage.EstimatedFor(text, completedPrefix);
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage);
+            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, finalUsage, anyTruncated);
         }
         finally
         {
             EndSlot(mainSlot, runCts);
         }
+    }
+
+    static async Task StreamSingleAsync(IAsyncEnumerable<string> stream, StringBuilder buffer, Action flush)
+    {
+        var lastFlushMs = Environment.TickCount64;
+        var flushedLen = 0;
+        await foreach (var delta in stream)
+        {
+            // the strip is per character, so nothing hidden survives even in a one-token chunk
+            buffer.Append(TextRules.StripHidden(delta));
+            // Coalesce model deltas: one callback per ~60ms instead of per token.
+            var nowMs = Environment.TickCount64;
+            if (nowMs - lastFlushMs < 60) continue;
+            flush();
+            flushedLen = buffer.Length;
+            lastFlushMs = nowMs;
+        }
+        if (flushedLen == 0 || buffer.Length != flushedLen)
+            flush();
     }
 
     Task<T> RunExtraAsync<T>(CtsSlot slot, Func<CancellationToken, Task<T>> work) =>

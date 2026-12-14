@@ -220,6 +220,11 @@ namespace Hakata
                 Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
                 throw new NotSupportedException();
 
+            public virtual IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+                TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
+                Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+                TranslateAsync(text, from, to, options, tier, ct, onUsage, onCut);
+
             public virtual Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
                 throw new NotSupportedException();
 

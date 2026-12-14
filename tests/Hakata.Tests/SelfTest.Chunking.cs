@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Xunit;
+
+namespace Hakata;
+
+public partial class SelfTest
+{
+    [Fact]
+    public void TextChunker_SplitsAndReconstructsHierarchically()
+    {
+        // Short text stays a single chunk.
+        var shortChunks = TextChunker.Split("Hello world.", 50);
+        Assert.Single(shortChunks);
+        Assert.Equal("Hello world.", shortChunks[0].Text);
+        Assert.Equal("", shortChunks[0].SeparatorAfter);
+
+        // Paragraph boundaries are preferred and packed greedily.
+        var paras = "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.";
+        var paraChunks = TextChunker.Split(paras, 36);
+        Assert.Equal(2, paraChunks.Count);
+        Assert.Equal("First paragraph.\n\nSecond paragraph.", paraChunks[0].Text);
+        Assert.Equal("\n\n", paraChunks[0].SeparatorAfter);
+        Assert.Equal("Third paragraph.", paraChunks[1].Text);
+        Assert.Equal(paras, string.Concat(paraChunks.Select(c => c.Text + c.SeparatorAfter)));
+
+        // A single long paragraph falls back to sentence boundaries.
+        var sentences = "First sentence is here. Second sentence follows. Third sentence ends it.";
+        var sentChunks = TextChunker.Split(sentences, 48);
+        Assert.Equal(2, sentChunks.Count);
+        Assert.Equal("First sentence is here. Second sentence follows.", sentChunks[0].Text);
+        Assert.Equal(" ", sentChunks[0].SeparatorAfter);
+        Assert.Equal("Third sentence ends it.", sentChunks[1].Text);
+        Assert.Equal(sentences, string.Concat(sentChunks.Select(c => c.Text + c.SeparatorAfter)));
+
+        // An unbroken token falls back to hard splits.
+        var unbroken = new string('x', 25);
+        var hardChunks = TextChunker.Split(unbroken, 10);
+        Assert.Equal(3, hardChunks.Count);
+        Assert.All(hardChunks, c => Assert.True(c.Text.Length <= 10));
+        Assert.Equal(unbroken, string.Concat(hardChunks.Select(c => c.Text + c.SeparatorAfter)));
+    }
+
+    [Fact]
+    public void TextChunker_JoinsWithoutDuplicateWhitespace()
+    {
+        var sourceChunks = new List<TextChunk>
+        {
+            new("Para one.", "\n\n"),
+            new("Sentence one.", " "),
+            new("Sentence two.", "")
+        };
+        var translated = new[]
+        {
+            "Абзац один.\n\n",
+            "\nПредложение один.  ",
+            "  Предложение два."
+        };
+
+        var joined = TextChunker.Join(translated, sourceChunks);
+        Assert.Equal("Абзац один.\n\nПредложение один. Предложение два.", joined);
+    }
+
+    [Fact]
+    public void Prompts_ChunkUser_IncludesPrecedingContext()
+    {
+        var first = Prompts.ChunkUser("Hello", "de", new ChunkContext(0, 3, null, null), "f1");
+        Assert.DoesNotContain("PRECEDING CONTEXT", first);
+        Assert.Contains("part 1 of 3", first);
+        Assert.Contains("<f1>\nHello\n</f1>", first);
+
+        var second = Prompts.ChunkUser("World", "de", new ChunkContext(1, 3, "Hello.", "Hallo."), "f2");
+        Assert.Contains("PRECEDING CONTEXT", second);
+        Assert.Contains("Previous source tail: Hello.", second);
+        Assert.Contains("Previous translation tail: Hallo.", second);
+        Assert.Contains("part 2 of 3", second);
+        Assert.Contains("<f2>\nWorld\n</f2>", second);
+    }
+
+    sealed class ChunkCapturingProvider : StubTranslationProvider
+    {
+        public List<(string Text, string From, ChunkContext Context)> Calls { get; } = [];
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
+            return Task.FromResult("en");
+        }
+
+        public override async IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context,
+            [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Calls.Add((text, from, context));
+            await Task.Yield();
+            var output = $"[{context.Index + 1}:{text.ToUpperInvariant()}]";
+            yield return output;
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false));
+            onCut?.Invoke(false);
+        }
+    }
+
+    [Fact]
+    public async Task Coordinator_ChunksLongInputWithContextProgressAndUsage()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-chunk-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example/v1", ApiKey = "k", Model = "m" }],
+            StandardProvider = "p",
+            StandardModel = "m",
+        };
+            var history = new History(Path.Combine(dir, "history.db"));
+            var provider = new ChunkCapturingProvider();
+            using var coordinator = new TranslationCoordinator(provider, settings, history)
+            {
+                ChunkThreshold = 30,
+                MaxChunkChars = 25,
+            };
+
+            var source = "First paragraph here.\n\nSecond paragraph here.\n\nThird paragraph.";
+            var streamed = new List<string>();
+            var progress = new List<(int Current, int Total)>();
+            string? detected = null;
+
+            var outcome = await coordinator.TranslateAsync(
+                source, "auto", "de", QualityTier.Standard,
+                text => streamed.Add(text),
+                iso => detected = iso,
+                (cur, tot) => progress.Add((cur, tot)));
+
+            Assert.Equal("en", detected);
+            Assert.Equal(3, provider.Calls.Count);
+            Assert.Equal([(1, 3), (2, 3), (3, 3)], progress);
+
+            // Language detected once and passed to every chunk; context flows from chunk N-1 to N.
+            Assert.All(provider.Calls, c => Assert.Equal("en", c.From));
+            Assert.Null(provider.Calls[0].Context.PreviousSourceTail);
+            Assert.Null(provider.Calls[0].Context.PreviousTranslationTail);
+            Assert.Equal("First paragraph here.", provider.Calls[1].Context.PreviousSourceTail);
+            Assert.Equal("[1:FIRST PARAGRAPH HERE.]", provider.Calls[1].Context.PreviousTranslationTail);
+            Assert.Equal("Second paragraph here.", provider.Calls[2].Context.PreviousSourceTail);
+            Assert.Equal("[2:SECOND PARAGRAPH HERE.]", provider.Calls[2].Context.PreviousTranslationTail);
+
+            var expected = "[1:FIRST PARAGRAPH HERE.]\n\n[2:SECOND PARAGRAPH HERE.]\n\n[3:THIRD PARAGRAPH.]";
+            Assert.Equal(expected, outcome.Entry.Output);
+            Assert.Equal(source, outcome.Entry.Source);
+            Assert.Equal(expected, streamed[^1]);
+
+            // Usage aggregates all 3 chunks (3 * 100 = 300, 3 * 50 = 150) plus pending detect (10, 5).
+            Assert.Equal(310, outcome.Entry.PromptTokens);
+            Assert.Equal(155, outcome.Entry.CompletionTokens);
+            Assert.False(outcome.Truncated);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task OpenAiProvider_ChunkedTranslationOverHttpIncludesContext()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-chunk-http-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        var prefix = LocalPrefix();
+        var bodies = new List<string>();
+        var callIndex = 0;
+        var listener = StartMock(prefix, async ctx =>
+        {
+            using (var sr = new StreamReader(ctx.Request.InputStream)) bodies.Add(await sr.ReadToEndAsync());
+            var text = Interlocked.Increment(ref callIndex) == 1 ? "Teil eins." : "Teil zwei.";
+            await WriteSse(ctx,
+                $"data: {{\"choices\":[{{\"delta\":{{\"content\":\"{text}\"}},\"finish_reason\":\"stop\"}}]}}\n\n",
+                "data: [DONE]\n\n");
+        });
+        var baseUrl = prefix + "v1";
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = baseUrl, ApiKey = "k", Model = "m" }],
+                StandardProvider = "p",
+                StandardModel = "m",
+            };
+            using var http = new HttpClient();
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            var history = new History(Path.Combine(dir, "history.db"));
+            using var coordinator = new TranslationCoordinator(provider, settings, history)
+            {
+                ChunkThreshold = 20,
+                MaxChunkChars = 20,
+            };
+
+            var source = "Part one here.\n\nPart two here.";
+            var outcome = await coordinator.TranslateAsync(source, "en", "de", QualityTier.Standard, _ => { });
+
+            Assert.Equal(2, bodies.Count);
+            Assert.DoesNotContain("PRECEDING CONTEXT", bodies[0]);
+            Assert.Contains("PRECEDING CONTEXT", bodies[1]);
+            Assert.Contains("Part one here.", bodies[1]);
+            Assert.Contains("Teil eins.", bodies[1]);
+            Assert.Equal("Teil eins.\n\nTeil zwei.", outcome.Entry.Output);
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void SettingsViewModel_ChunkThresholdRoundtripAndSanitize()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example/v1", ApiKey = "k", Model = "m" }],
+            StandardProvider = "p",
+            StandardModel = "m",
+        };
+        Assert.Equal(TextChunker.LongInputThreshold, settings.ChunkThreshold);
+
+        var vm = new SettingsViewModel(new SettingsService(settings));
+        Assert.True(vm.ChunkLongInput);
+        Assert.Equal(TextChunker.LongInputThreshold, vm.ChunkThreshold);
+
+        // Lower threshold for local models
+        vm.ChunkThreshold = 4000;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(4000, settings.ChunkThreshold);
+
+        // Turn off auto-splitting
+        vm.ChunkLongInput = false;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(0, settings.ChunkThreshold);
+
+        // Reloading keeps it disabled, and re-enabling restores default threshold
+        var vm2 = new SettingsViewModel(new SettingsService(settings));
+        Assert.False(vm2.ChunkLongInput);
+        vm2.ChunkLongInput = true;
+        Assert.Equal(TextChunker.LongInputThreshold, vm2.ChunkThreshold);
+        vm2.SaveCommand.Execute(null);
+        Assert.Equal(TextChunker.LongInputThreshold, settings.ChunkThreshold);
+    }
+
+    [Fact]
+    public async Task Coordinator_RespectsDisabledChunkThresholdFromSettings()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-chunk-off-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings { ChunkThreshold = 0 };
+            var history = new History(Path.Combine(dir, "history.db"));
+            var provider = new SingleChunkOnlyProvider();
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+
+            var longText = new string('a', 25_000);
+            var outcome = await coordinator.TranslateAsync(longText, "en", "de", QualityTier.Standard, _ => { });
+            Assert.Equal(1, provider.SingleCalls);
+            Assert.Equal(0, provider.ChunkCalls);
+            Assert.Equal("single", outcome.Entry.Output);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    sealed class SingleChunkOnlyProvider : StubTranslationProvider
+    {
+        public int SingleCalls { get; private set; }
+        public int ChunkCalls { get; private set; }
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            SingleCalls++;
+            await Task.Yield();
+            yield return "single";
+            onCut?.Invoke(false);
+        }
+
+        public override async IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context,
+            [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            ChunkCalls++;
+            await Task.Yield();
+            yield return "chunk";
+            onCut?.Invoke(false);
+        }
+    }
+}

@@ -159,6 +159,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(HasProvider)); // a provider added in Settings unblocks the run button
         OnPropertyChanged(nameof(ModelName));
+        OnPropertyChanged(nameof(IsLongInput));
     }
 
     /// <summary>Rebuilds the model menu for the current tier (see <see cref="ModelMenu"/>).</summary>
@@ -203,8 +204,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// even if the user started editing the source in the meantime.</summary>
     public bool CanSpeak => ExtrasEnabled || Speak.IsSpeaking;
 
-    /// <summary>Providers reject very long prompts; warn before the user waits for a 400.</summary>
-    public bool IsLongInput => (InputText?.Length ?? 0) > 20000;
+    /// <summary>Long inputs are automatically split into chunks with context preserved across parts.</summary>
+    public bool IsLongInput => settings.ChunkThreshold > 0 && (InputText?.Length ?? 0) > settings.ChunkThreshold;
 
     partial void OnInputTextChanged(string? value)
     {
