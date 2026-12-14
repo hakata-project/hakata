@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Views;
+
+namespace Hakata.Services;
+
+/// <summary>
+/// Manages the application's system tray icon, notification-area quick menu, and live
+/// visibility sync with <see cref="SettingsService"/> across profile switches.
+/// </summary>
+public sealed class TrayController : IDisposable
+{
+    static readonly string[] TrayLaunchFlags = ["--tray", "--minimized", "--hidden"];
+
+    readonly Application app;
+    readonly Action onExitRequested;
+    readonly bool forceShowForSession;
+    readonly NativeMenu menu;
+    readonly NativeMenuItem toggleWindowItem;
+
+    TrayIcon? trayIcon;
+    MainWindow? currentWindow;
+    SettingsService? currentSettings;
+    string currentProfileName = Profiles.DefaultName;
+    bool disposed;
+
+    public TrayController(Application app, bool forceShowForSession, Action onExitRequested)
+    {
+        this.app = app;
+        this.forceShowForSession = forceShowForSession;
+        this.onExitRequested = onExitRequested;
+
+        toggleWindowItem = new NativeMenuItem("Show Hakata");
+        toggleWindowItem.Click += (_, _) => OnToggleWindow();
+
+        var quickTranslateItem = new NativeMenuItem("Quick Translate");
+        quickTranslateItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: false);
+
+        var translateClipboardItem = new NativeMenuItem("Translate Clipboard");
+        translateClipboardItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: true);
+
+        var settingsItem = new NativeMenuItem("Settings...");
+        settingsItem.Click += (_, _) => currentWindow?.OpenSettingsFromTray();
+
+        var exitItem = new NativeMenuItem("Exit");
+        exitItem.Click += (_, _) => this.onExitRequested();
+
+        menu = new NativeMenu();
+        menu.Items.Add(toggleWindowItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(quickTranslateItem);
+        menu.Items.Add(translateClipboardItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(exitItem);
+        menu.Opening += (_, _) => RefreshMenuState();
+    }
+
+    public bool IsActive => !disposed && trayIcon is { IsVisible: true };
+
+    public void Attach(MainWindow window, SettingsService settingsService, string profileName)
+    {
+        if (disposed) return;
+
+        DetachCurrent();
+
+        currentWindow = window;
+        currentSettings = settingsService;
+        currentProfileName = profileName;
+
+        window.CanMinimizeToTrayHost = () => IsActive;
+        window.TrayStateChanged += OnWindowTrayStateChanged;
+        window.PropertyChanged += OnWindowPropertyChanged;
+        settingsService.Saved += OnSettingsSaved;
+
+        SyncIcon();
+        RefreshMenuState();
+    }
+
+    internal static bool HasStartInTrayArg(IReadOnlyList<string>? args)
+    {
+        if (args is null || args.Count == 0) return false;
+        foreach (var arg in args)
+        {
+            foreach (var flag in TrayLaunchFlags)
+            {
+                if (string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    internal static bool ShouldStartInTray(AppSettings settings, IReadOnlyList<string>? args)
+    {
+        if (!settings.HasProvider) return false;
+        if (HasStartInTrayArg(args)) return true;
+        return settings.ShowTrayIcon && settings.StartInTray;
+    }
+
+    internal static string FormatToolTip(string? profileName)
+    {
+        if (string.IsNullOrWhiteSpace(profileName) || Profiles.NameEquals(profileName, Profiles.DefaultName))
+            return "Hakata";
+        return $"Hakata — {profileName.Trim()}";
+    }
+
+    internal static string FormatToggleLabel(bool isWindowShown) =>
+        isWindowShown ? "Hide to tray" : "Show Hakata";
+
+    internal static bool IsWindowShown(Window? window) =>
+        window is { IsVisible: true } && window.WindowState != WindowState.Minimized;
+
+    void OnToggleWindow()
+    {
+        if (currentWindow is not { } window || window.IsClosed) return;
+        if (IsWindowShown(window) && !window.IsSettingsOpen)
+            window.HideToTray();
+        else
+            window.ShowFromTray();
+    }
+
+    void OnSettingsSaved()
+    {
+        if (disposed) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (disposed) return;
+            SyncIcon();
+            RefreshMenuState();
+        });
+    }
+
+    void OnWindowTrayStateChanged() => RefreshMenuState();
+
+    void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
+            RefreshMenuState();
+    }
+
+    void RefreshMenuState()
+    {
+        toggleWindowItem.Header = FormatToggleLabel(IsWindowShown(currentWindow));
+    }
+
+    void SyncIcon()
+    {
+        if (disposed || currentSettings is null) return;
+
+        var shouldShow = currentSettings.Settings.ShowTrayIcon || forceShowForSession;
+        var tooltip = FormatToolTip(currentProfileName);
+
+        if (shouldShow)
+        {
+            if (trayIcon is null)
+            {
+                trayIcon = new TrayIcon
+                {
+                    Icon = LoadAppIcon(currentWindow),
+                    ToolTipText = tooltip,
+                    Menu = menu,
+                    IsVisible = true,
+                };
+                trayIcon.Clicked += (_, _) => currentWindow?.ShowFromTray();
+                TrayIcon.SetIcons(app, [trayIcon]);
+            }
+            else
+            {
+                trayIcon.ToolTipText = tooltip;
+                trayIcon.IsVisible = true;
+            }
+        }
+        else if (trayIcon is not null)
+        {
+            RemoveTrayIcon();
+        }
+    }
+
+    static WindowIcon? LoadAppIcon(Window? fallbackWindow)
+    {
+        try
+        {
+            using var stream = AssetLoader.Open(new Uri("avares://hakata/Assets/app.png"));
+            return new WindowIcon(stream);
+        }
+        catch (Exception)
+        {
+            return fallbackWindow?.Icon;
+        }
+    }
+
+    void RemoveTrayIcon()
+    {
+        if (trayIcon is null) return;
+        try
+        {
+            trayIcon.IsVisible = false;
+            TrayIcon.SetIcons(app, []);
+            trayIcon.Dispose();
+        }
+        catch (Exception)
+        {
+            // Best-effort cleanup on shutdown.
+        }
+        finally
+        {
+            trayIcon = null;
+        }
+    }
+
+    void DetachCurrent()
+    {
+        if (currentWindow is not null)
+        {
+            currentWindow.CanMinimizeToTrayHost = null;
+            currentWindow.TrayStateChanged -= OnWindowTrayStateChanged;
+            currentWindow.PropertyChanged -= OnWindowPropertyChanged;
+            currentWindow = null;
+        }
+        if (currentSettings is not null)
+        {
+            currentSettings.Saved -= OnSettingsSaved;
+            currentSettings = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        DetachCurrent();
+        RemoveTrayIcon();
+    }
+}

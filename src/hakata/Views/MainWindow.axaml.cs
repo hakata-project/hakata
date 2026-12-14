@@ -41,7 +41,14 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly double sidebarMinWidth;
     readonly double sidebarMaxWidth;
     bool closed;
+    bool allowClose;
+    bool hotkeysAttached;
+    bool hasOpened;
     bool settingsOpen;
+    internal bool IsClosed => closed;
+    internal bool IsSettingsOpen => settingsOpen;
+    internal Func<bool>? CanMinimizeToTrayHost { get; set; }
+    internal event Action? TrayStateChanged;
     internal TranslateViewModel ViewModel { get; }
     internal TextBox NewPresetBox => OptionsBarView.PresetNameInput;
 
@@ -102,26 +109,25 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         Opened += (_, _) =>
         {
+            hasOpened = true;
             RestorePosition();
             WorkspaceView.FocusInput();
-            if (hotkeyService is not null)
-            {
-                hotkeyService.QuickTranslateRequested += OnQuickTranslateRequested;
-                hotkeyService.RegistrationStatusChanged += OnHotkeyRegistrationStatusChanged;
-                hotkeyService.Attach(this);
-                if (hotkeyService.RegistrationError is { Length: > 0 } regError)
-                {
-                    ViewModel.Status = regError;
-                    ViewModel.IsError = true;
-                }
-            }
+            AttachHotkeys();
+            TrayStateChanged?.Invoke();
             if (!settingsService.Settings.HasProvider)
                 Dispatcher.UIThread.Post(() => _ = SafeUi.Guard(() => OpenSettingsAsync()), DispatcherPriority.Background);
         };
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            if (ShouldHideToTrayOnClose(e.CloseReason))
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
+
             ViewModel.CommitOutputEdit();
-            SaveGeometry();
+            if (hasOpened && IsVisible) SaveGeometry();
             try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
         };
 
@@ -399,7 +405,114 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             WorkspaceView.ScrollOutputToEndIfPinned();
     }
 
-    // ---- global quick translate ------------------------------------------
+    // ---- global quick translate & tray -----------------------------------
+
+    internal void AttachHotkeys()
+    {
+        if (hotkeysAttached || closed || hotkeyService is null) return;
+        if (OperatingSystem.IsWindows() && (TryGetPlatformHandle()?.Handle ?? IntPtr.Zero) == IntPtr.Zero)
+            return;
+        hotkeysAttached = true;
+        hotkeyService.QuickTranslateRequested += OnQuickTranslateRequested;
+        hotkeyService.RegistrationStatusChanged += OnHotkeyRegistrationStatusChanged;
+        hotkeyService.Attach(this);
+        if (hotkeyService.RegistrationError is { Length: > 0 } regError)
+        {
+            ViewModel.Status = regError;
+            ViewModel.IsError = true;
+        }
+    }
+
+    internal bool ShouldHideToTrayOnClose(WindowCloseReason reason)
+    {
+        if (allowClose || closed) return false;
+        if (Application.Current is App { IsSwitching: true } or App { IsUpdating: true } or App { IsExiting: true })
+            return false;
+        if (reason is not (WindowCloseReason.WindowClosing or WindowCloseReason.Undefined))
+            return false;
+        if (!settingsService.Settings.MinimizeToTray) return false;
+        return CanMinimizeToTrayHost?.Invoke() ?? false;
+    }
+
+    internal void AllowClose() => allowClose = true;
+
+    internal void ForceClose()
+    {
+        allowClose = true;
+        if (!closed) Close();
+    }
+
+    internal void HideToTray()
+    {
+        if (closed || settingsOpen) return;
+        ViewModel.CommitOutputEdit();
+        if (hasOpened && IsVisible) SaveGeometry();
+        try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
+        Hide();
+        TrayStateChanged?.Invoke();
+    }
+
+    internal void ShowFromTray()
+    {
+        if (closed) return;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
+        Activate();
+        WorkspaceView.FocusInput();
+        TrayStateChanged?.Invoke();
+    }
+
+    internal void OpenSettingsFromTray()
+    {
+        if (closed) return;
+        ShowFromTray();
+        _ = SafeUi.Guard(() => OpenSettingsAsync());
+    }
+
+    internal void OpenQuickTranslateFromTray(bool fromClipboard)
+    {
+        if (closed || createQuickTranslateWindow is null) return;
+        _ = SafeUi.Guard(() => HandleTrayQuickTranslateAsync(fromClipboard));
+    }
+
+    async Task HandleTrayQuickTranslateAsync(bool fromClipboard)
+    {
+        if (closed || createQuickTranslateWindow is null) return;
+
+        var gen = ++quickTriggerGen;
+        quickPopup?.Close();
+        var popup = createQuickTranslateWindow();
+        if (popup.DataContext is not QuickTranslateViewModel vm)
+        {
+            popup.Close();
+            return;
+        }
+
+        var text = "";
+        if (fromClipboard && Clipboard is { } cb)
+        {
+            try
+            {
+                text = (await cb.TryGetTextAsync())?.Trim() ?? "";
+            }
+            catch (Exception)
+            {
+                text = "";
+            }
+        }
+
+        if (gen != quickTriggerGen || closed)
+        {
+            vm.Dispose();
+            popup.Close();
+            return;
+        }
+
+        var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
+        var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
+        ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
+    }
 
     void OnHotkeyRegistrationStatusChanged(string? error)
     {
@@ -457,7 +570,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ShowQuickPopup(popup, vm, trigger, startTranslation: true);
     }
 
-    void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger, bool startTranslation)
+    void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
+        bool startTranslation, bool centerWhenNoCursor = false)
     {
         vm.CopyRequested += text =>
         {
@@ -472,10 +586,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         vm.OpenInMainRequested += (src, from, to, entry) =>
         {
             ViewModel.LoadFromQuickTranslate(src, from, to, entry);
-            Show();
-            WindowState = WindowState.Normal;
-            Activate();
-            WorkspaceView.FocusInput();
+            ShowFromTray();
         };
         popup.Closed += (_, _) =>
         {
@@ -484,7 +595,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         };
 
         quickPopup = popup;
-        popup.PositionNearCursor(trigger.CursorPosition);
+        if (centerWhenNoCursor)
+            popup.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        else
+            popup.PositionNearCursor(trigger.CursorPosition);
         popup.Show();
         popup.Activate();
         if (startTranslation)

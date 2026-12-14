@@ -37,7 +37,8 @@ public partial class SettingsWindow : Window
         Closing += (_, e) =>
         {
             if (closeConfirmed || !viewModel.IsDirty) return;
-            if (Application.Current is App { IsSwitching: true } or App { IsUpdating: true }) return;
+            if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
+            if (Application.Current is App { IsSwitching: true } or App { IsUpdating: true } or App { IsExiting: true }) return;
             e.Cancel = true;
             _ = SafeUi.Guard(ConfirmDiscardAsync);
         };

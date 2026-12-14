@@ -93,6 +93,9 @@ public sealed partial class SettingsViewModel
         settings.QuickTranslateFallbackLang = SelectedQuickFallbackLang.Iso;
         settings.QuickTranslatePresetId = SelectedQuickPreset.Id;
         settings.QuickTranslateTier = SelectedQuickTier.Value;
+        settings.ShowTrayIcon = ShowTrayIcon;
+        settings.MinimizeToTray = MinimizeToTray;
+        settings.StartInTray = StartInTray;
         // the catalog price lands only at save time: Cancel leaves the live prices untouched.
         // SetPrices applies and raises PricesChanged, which is what wakes the footer; the Save
         // below then performs a single atomic write of the same file.

@@ -19,8 +19,10 @@ namespace Hakata;
 public partial class App : Application, IProfileSwitcher
 {
     ServiceProvider? services;
+    TrayController? trayController;
     bool switching;
     bool updating;
+    bool exiting;
 
     /// <summary>A raise signal that arrived before a MainWindow existed; drained once one does.</summary>
     static volatile bool pendingRaise;
@@ -36,6 +38,8 @@ public partial class App : Application, IProfileSwitcher
         get => updating;
         internal set => updating = value;
     }
+
+    public bool IsExiting => exiting;
 
     public override void Initialize()
     {
@@ -149,11 +153,46 @@ public partial class App : Application, IProfileSwitcher
                 return;
             }
             var mainWindow = services.GetRequiredService<MainWindow>();
-            desktop.MainWindow = mainWindow;
-            // assigned after an awaited unlock, the lifetime's one-time ShowMainWindow() already ran — show it here
-            if (!mainWindow.IsVisible) mainWindow.Show();
-            if (pendingRaise) { pendingRaise = false; RaiseMainWindow(desktop); } // a raise that arrived during startup
-            desktop.Exit += (_, _) => services?.Dispose();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            var profileName = Profiles.ActiveNameForDir(Profiles.BaseDir, AppSettings.Dir);
+            var startInTray = TrayController.ShouldStartInTray(settingsService.Settings, desktop.Args);
+            var forceTray = TrayController.HasStartInTrayArg(desktop.Args);
+
+            mainWindow.AttachHotkeys();
+            trayController = new TrayController(this, forceTray, () => ExitApplication(desktop));
+            trayController.Attach(mainWindow, settingsService, profileName);
+
+            if (startInTray)
+            {
+                // Defer assigning MainWindow until the message loop starts so Avalonia's
+                // post-initialization ShowMainWindow() does not flash the window on startup.
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (exiting || desktop.MainWindow is not null) return;
+                    desktop.MainWindow = mainWindow;
+                    desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                    if (pendingRaise)
+                    {
+                        pendingRaise = false;
+                        RaiseMainWindow(desktop);
+                    }
+                }, DispatcherPriority.Send);
+            }
+            else
+            {
+                desktop.MainWindow = mainWindow;
+                // assigned after an awaited unlock, the lifetime's one-time ShowMainWindow() already ran — show it here
+                if (!mainWindow.IsVisible) mainWindow.Show();
+                if (pendingRaise) { pendingRaise = false; RaiseMainWindow(desktop); } // a raise that arrived during startup
+            }
+            desktop.Exit += (_, _) =>
+            {
+                exiting = true;
+                trayController?.Dispose();
+                trayController = null;
+                services?.Dispose();
+            };
                 ListenForSecondInstance(desktop);
                 CheckForUpdatesInBackground(mainWindow, services);
             }
@@ -188,8 +227,9 @@ public partial class App : Application, IProfileSwitcher
             if (settingsService.Settings.IgnoredUpdateTag == update.Tag) return;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (!window.IsVisible || Application.Current is App { IsSwitching: true } or App { IsUpdating: true }) return;
+                if (window.IsClosed || Application.Current is App { IsSwitching: true } or App { IsUpdating: true } or App { IsExiting: true }) return;
                 window.ViewModel.Chrome.ShowUpdate(update.Tag);
+                if (!window.IsVisible) return;
                 UpdaterWindow.ShowFor(window, update, metadata, tag =>
                 {
                     settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
@@ -255,6 +295,7 @@ public partial class App : Application, IProfileSwitcher
                 // line may roll the swap back (a rollback would revive disposed services)
                 services = newServices;
                 committed = true;
+                trayController?.Attach(newWindow, newServices.GetRequiredService<SettingsService>(), name);
             }
             catch (Exception)
             {
@@ -286,6 +327,7 @@ public partial class App : Application, IProfileSwitcher
                 if (oldWindow is not null) oldWindow.IsEnabled = true;
                 return false;
             }
+            if (oldWindow is MainWindow oldMainWindow) oldMainWindow.AllowClose();
             try { oldWindow?.Close(); } catch (Exception) { /* the swap stands even if the old window resists */ }
             if (oldServices is not null)
             {
@@ -356,6 +398,17 @@ public partial class App : Application, IProfileSwitcher
         }
     }
 
+    void ExitApplication(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (exiting) return;
+        exiting = true;
+        trayController?.Dispose();
+        trayController = null;
+        if (desktop.MainWindow is MainWindow main)
+            main.ForceClose();
+        desktop.Shutdown();
+    }
+
     /// <summary>Brings the running window to the front. Before the window exists (startup, mid-swap)
     /// the raise is parked in <see cref="pendingRaise"/> and drained once a window is shown; a raise
     /// on a closed window is best-effort and swallowed.</summary>
@@ -364,6 +417,11 @@ public partial class App : Application, IProfileSwitcher
         if (desktop.MainWindow is not { } window) { pendingRaise = true; return; } // startup: not built yet
         try
         {
+            if (window is MainWindow main)
+            {
+                main.ShowFromTray();
+                return;
+            }
             window.Show();
             window.WindowState = WindowState.Normal;
             window.Activate();

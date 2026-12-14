@@ -52,6 +52,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private LangItem selectedQuickFallbackLang;
     [ObservableProperty] private QuickPresetChoice selectedQuickPreset;
     [ObservableProperty] private QualityTierChoice selectedQuickTier;
+    [ObservableProperty] private bool showTrayIcon;
+    [ObservableProperty] private bool minimizeToTray;
+    [ObservableProperty] private bool startInTray;
     [ObservableProperty] private bool modelsAdvancedExpanded;
     [ObservableProperty] private bool networkAdvancedExpanded;
     [ObservableProperty] private int settingsTab;
@@ -150,6 +153,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(SelectedQuickTranslateAction),
         nameof(SelectedQuickTargetLang), nameof(SelectedQuickFallbackLang), nameof(SelectedQuickPreset), nameof(SelectedQuickTier),
+        nameof(ShowTrayIcon), nameof(MinimizeToTray), nameof(StartInTray),
     };
 
     // the persisted slot pickers on the Models tab (EffortHint and friends are computed, not edits)
@@ -302,6 +306,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             ?? QuickFallbackLangChoices[0];
         selectedQuickPreset = QuickTranslatePresets.ResolveChoice(QuickPresetChoices, settings.QuickTranslatePresetId);
         selectedQuickTier = QuickTierChoices.FirstOrDefault(t => t.Value == settings.QuickTranslateTier) ?? QuickTierChoices[1];
+        showTrayIcon = settings.ShowTrayIcon;
+        minimizeToTray = settings.MinimizeToTray;
+        startInTray = settings.StartInTray;
         Providers = new ProvidersViewModel(this, http, settings);
         Slots = new SlotsViewModel(this, settings);
         Profiles = new ProfilesViewModel(refresh: false, profileSwitcher);

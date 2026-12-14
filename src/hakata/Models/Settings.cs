@@ -187,6 +187,11 @@ public sealed class AppSettings
     public string QuickTranslatePresetId { get; set; } = "";
     public QualityTier QuickTranslateTier { get; set; } = QualityTier.Standard;
 
+    // system tray and background launch
+    public bool ShowTrayIcon { get; set; } = true;
+    public bool MinimizeToTray { get; set; } = true;
+    public bool StartInTray { get; set; }
+
     // window geometry, restored on the next run
     public const double DefaultWindowWidth = 1040;
     public const double DefaultWindowHeight = 700;
