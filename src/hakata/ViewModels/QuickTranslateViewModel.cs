@@ -253,27 +253,35 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         string? mismatchedFrom = null;
 
         // If the user left a fixed source language whose script cannot represent the input
-        // (e.g. Russian selected while Japanese text is entered), auto-detect instead of failing.
-        if (!skipMismatch && from != "auto" && LocalLanguageDetector.IsScriptIncompatible(text, from))
+        // (e.g. Russian selected while Japanese text is entered), auto-detect in the same pass.
+        // Skip the extra LLM detect call completely when local detection identifies the language.
+        string? localIso = null;
+        if (!skipMismatch && from != "auto")
         {
-            mismatchedFrom = from;
-            from = "auto";
-            suppressAutoRetranslate = true;
-            try
+            if (LocalLanguageDetector.CheckScriptAndDetect(text, from, out var mismatchDet))
             {
-                if (FindByIso(SourceLanguages, "auto") is { } autoItem)
-                    SourceSelected = autoItem;
+                mismatchedFrom = from;
+                from = "auto";
+                suppressAutoRetranslate = true;
+                try
+                {
+                    if (FindByIso(SourceLanguages, "auto") is { } autoItem)
+                        SourceSelected = autoItem;
+                }
+                finally
+                {
+                    suppressAutoRetranslate = false;
+                }
+                Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} — auto-detecting…";
+                localIso = mismatchDet?.Iso;
             }
-            finally
-            {
-                suppressAutoRetranslate = false;
-            }
-            Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} — auto-detecting…";
+        }
+        else if (from == "auto")
+        {
+            localIso = LocalLanguageDetector.DetectUnambiguous(text);
         }
 
-        // Skip the extra LLM detect call completely when the Unicode script or statistical profile
-        // identifies the language locally with high confidence.
-        if (from == "auto" && LocalLanguageDetector.DetectUnambiguous(text) is { } localIso)
+        if (from == "auto" && localIso is not null)
         {
             from = localIso;
             Detected = LanguageNames.Label(localIso);

@@ -158,16 +158,24 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         string? mismatchedFrom = null;
         string? mismatchHint = null;
-        if (from != "auto" && LocalLanguageDetector.IsScriptIncompatible(text, from))
+        LanguageDetectionResult? localDet = null;
+        if (from != "auto")
         {
-            mismatchedFrom = from;
-            mismatchHint = $"Input doesn\u2019t match {LanguageNames.Label(from)} \u2014 switched to Detect Language.";
-            from = "auto";
-            SetLanguages("auto", to);
+            if (LocalLanguageDetector.CheckScriptAndDetect(text, from, out localDet))
+            {
+                mismatchedFrom = from;
+                mismatchHint = $"Input doesn\u2019t match {LanguageNames.Label(from)} \u2014 switched to Detect Language.";
+                from = "auto";
+                SetLanguages("auto", to);
+            }
+        }
+        else
+        {
+            localDet = LocalLanguageDetector.Detect(text);
         }
 
         string? localDetectedIso = null;
-        if (from == "auto" && LocalLanguageDetector.Detect(text) is { Confidence: >= 0.80 } localDet)
+        if (from == "auto" && localDet is { Confidence: >= 0.80 })
         {
             from = localDet.Iso;
             localDetectedIso = localDet.Iso;

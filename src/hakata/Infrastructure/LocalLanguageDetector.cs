@@ -1,6 +1,8 @@
 using System;
+using System.Buffers;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text;
 using Hakata.Models;
 
@@ -45,30 +47,97 @@ public static class LocalLanguageDetector
         Ethiopic,
     }
 
-    static readonly HashSet<string> LatinLanguages = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "en", "es", "fr", "de", "it", "pt", "nl", "pl", "cs", "sk", "sl", "hr",
-        "ro", "hu", "fi", "sv", "da", "no", "nb", "nn", "is", "et", "lv", "lt",
-        "tr", "az", "id", "ms", "vi", "tl", "sw", "af", "ca", "gl", "eu", "ga",
-        "cy", "mt", "sq", "bs", "la", "eo", "fil", "ceb", "haw", "ht", "jv",
-        "mg", "mi", "sm", "sn", "so", "su", "xh", "yo", "zu",
-    };
+    const int ScriptCount = (int)ScriptFamily.Ethiopic + 1;
+    const int MaxScanLetters = 8192;
+    const int MaxScoreLetters = 4096;
+    const int StackWordBufLen = 128;
+    const int CharFastTableSize = 0x0700;
 
-    static readonly HashSet<string> CyrillicLanguages = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "tg", "mn", "uz",
-        "ab", "av", "ba", "bua", "ce", "cu", "cv", "os", "sah", "tt", "tyv",
-    };
+    static readonly string?[] UniqueScriptIsoByFamily = CreateUniqueScriptIsos();
 
-    static readonly HashSet<string> ArabicLanguages = new(StringComparer.OrdinalIgnoreCase)
+    static string?[] CreateUniqueScriptIsos()
     {
-        "ar", "fa", "ur", "ps", "sd", "ug", "ckb", "ku", "bal", "dv",
-    };
+        var map = new string?[ScriptCount];
+        map[(int)ScriptFamily.Greek] = "el";
+        map[(int)ScriptFamily.Hebrew] = "he";
+        map[(int)ScriptFamily.Thai] = "th";
+        map[(int)ScriptFamily.Georgian] = "ka";
+        map[(int)ScriptFamily.Armenian] = "hy";
+        map[(int)ScriptFamily.Devanagari] = "hi";
+        map[(int)ScriptFamily.Bengali] = "bn";
+        map[(int)ScriptFamily.Tamil] = "ta";
+        map[(int)ScriptFamily.Telugu] = "te";
+        map[(int)ScriptFamily.Kannada] = "kn";
+        map[(int)ScriptFamily.Malayalam] = "ml";
+        map[(int)ScriptFamily.Gujarati] = "gu";
+        map[(int)ScriptFamily.Gurmukhi] = "pa";
+        map[(int)ScriptFamily.Oriya] = "or";
+        map[(int)ScriptFamily.Burmese] = "my";
+        map[(int)ScriptFamily.Khmer] = "km";
+        map[(int)ScriptFamily.Lao] = "lo";
+        map[(int)ScriptFamily.Sinhala] = "si";
+        map[(int)ScriptFamily.Ethiopic] = "am";
+        return map;
+    }
 
-    static readonly HashSet<string> DevanagariLanguages = new(StringComparer.OrdinalIgnoreCase)
+    static readonly FrozenDictionary<string, ScriptFamily> IsoToScript = BuildIsoToScript();
+    static readonly FrozenDictionary<string, ScriptFamily>.AlternateLookup<ReadOnlySpan<char>> IsoToScriptLookup =
+        IsoToScript.GetAlternateLookup<ReadOnlySpan<char>>();
+
+    static FrozenDictionary<string, ScriptFamily> BuildIsoToScript()
     {
-        "hi", "mr", "ne", "sa", "bho", "bh", "mai", "doi", "kok", "ava",
-    };
+        var map = new Dictionary<string, ScriptFamily>(StringComparer.OrdinalIgnoreCase);
+
+        static void AddGroup(Dictionary<string, ScriptFamily> dict, ScriptFamily script, params ReadOnlySpan<string> isos)
+        {
+            foreach (var iso in isos) dict[iso] = script;
+        }
+
+        AddGroup(map, ScriptFamily.Latin,
+            "en", "es", "fr", "de", "it", "pt", "nl", "pl", "cs", "sk", "sl", "hr",
+            "ro", "hu", "fi", "sv", "da", "no", "nb", "nn", "is", "et", "lv", "lt",
+            "tr", "az", "id", "ms", "vi", "tl", "sw", "af", "ca", "gl", "eu", "ga",
+            "cy", "mt", "sq", "bs", "la", "eo", "fil", "ceb", "haw", "ht", "jv",
+            "mg", "mi", "sm", "sn", "so", "su", "xh", "yo", "zu");
+
+        AddGroup(map, ScriptFamily.Cyrillic,
+            "ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "tg", "mn", "uz",
+            "ab", "av", "ba", "bua", "ce", "cu", "cv", "os", "sah", "tt", "tyv");
+
+        AddGroup(map, ScriptFamily.Arabic,
+            "ar", "fa", "ur", "ps", "sd", "ug", "ckb", "ku", "bal", "dv");
+
+        AddGroup(map, ScriptFamily.Devanagari,
+            "hi", "mr", "ne", "sa", "bho", "bh", "mai", "doi", "kok", "ava");
+
+        map["ja"] = ScriptFamily.Kana;
+        map["ko"] = ScriptFamily.Hangul;
+        map["zh"] = ScriptFamily.Han;
+        map["yue"] = ScriptFamily.Han;
+        map["el"] = ScriptFamily.Greek;
+        map["he"] = ScriptFamily.Hebrew;
+        map["yi"] = ScriptFamily.Hebrew;
+        map["th"] = ScriptFamily.Thai;
+        map["lo"] = ScriptFamily.Lao;
+        map["bn"] = ScriptFamily.Bengali;
+        map["as"] = ScriptFamily.Bengali;
+        map["pa"] = ScriptFamily.Gurmukhi;
+        map["gu"] = ScriptFamily.Gujarati;
+        map["or"] = ScriptFamily.Oriya;
+        map["ta"] = ScriptFamily.Tamil;
+        map["te"] = ScriptFamily.Telugu;
+        map["kn"] = ScriptFamily.Kannada;
+        map["ml"] = ScriptFamily.Malayalam;
+        map["si"] = ScriptFamily.Sinhala;
+        map["my"] = ScriptFamily.Burmese;
+        map["km"] = ScriptFamily.Khmer;
+        map["am"] = ScriptFamily.Ethiopic;
+        map["ti"] = ScriptFamily.Ethiopic;
+        map["ka"] = ScriptFamily.Georgian;
+        map["hy"] = ScriptFamily.Armenian;
+
+        return map.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
 
     sealed record LanguageProfile(
         string Iso,
@@ -117,8 +186,8 @@ public static class LocalLanguageDetector
             ],
             Ngrams:
             [
-                "ng_", "_ng", "nh_", "như", "chà", "ào_", "cảm", "ảm_", "ơn_", "không",
-                "ông", "đượ", "ược", "ười", "ườ", "chú", "úng", "nhữ", "ững", "này",
+                "ng_", "_ng", "nh_", "như", "chà", "ào_", "cảm", "ảm_", "ơn_", "khôn",
+                "hông", "ông", "đượ", "ược", "ười", "ườ", "chú", "úng", "nhữ", "ững", "này",
                 "ày_", "với", "ới_", "tôi", "ôi_", "bạn", "ạn_", "xin", "in_", "rất",
             ],
             UniqueChars: "ơưđ",
@@ -140,7 +209,7 @@ public static class LocalLanguageDetector
             [
                 "_de", "der", "er_", "die", "ie_", "_di", "das", "und", "nd_", "ein",
                 "ine", "ich", "ch_", "sch", "cht", "ung", "ng_", "gen", "en_", "ber",
-                "ver", "mit", "it_", "ist", "st_", "auf", "für", "nicht", "sic", "che",
+                "ver", "mit", "it_", "ist", "st_", "auf", "für", "nich", "icht", "sic", "che",
                 "hen", "ten", "ren", "den", "ge_", "_ge", "_be", "_ve", "ehr", "ehr_",
                 "wie", "wir", "sind", "hab", "ben", "war", "aus", "zei", "eit", "keit",
             ],
@@ -180,7 +249,7 @@ public static class LocalLanguageDetector
                 "cuando", "donde", "quien", "este", "esta", "estos", "estas", "ese", "esa", "muy",
                 "todo", "todos", "toda", "todas", "son", "soy", "está", "están", "estoy", "hay",
                 "hacer", "puede", "puedo", "tengo", "tiene", "tienen", "hola", "gracias", "buenos", "buenas",
-                "días", "dias", "noches", "tardes", "amigo", "por favor", "qué", "cómo", "estás", "estas",
+                "días", "dias", "noches", "tardes", "amigo", "qué", "cómo", "estás", "estas",
             ],
             Ngrams:
             [
@@ -259,24 +328,6 @@ public static class LocalLanguageDetector
             ],
             UsesDiacritics: false),
 
-        new("vi", ScriptFamily.Latin,
-            Stopwords:
-            [
-                "của", "và", "là", "có", "trong", "cho", "không", "được", "này", "với",
-                "một", "các", "những", "người", "tôi", "bạn", "chúng", "anh", "em", "họ",
-                "khi", "đã", "sẽ", "đang", "rất", "nhiều", "cũng", "như", "vì", "nhưng",
-                "nếu", "thì", "mà", "ở", "từ", "đến", "về", "xin", "chào", "cảm",
-                "ơn", "vui", "lòng", "khỏe", "tốt", "hôm", "nay", "ngày", "mai", "gì",
-            ],
-            Ngrams:
-            [
-                "ng_", "_ng", "nh_", "như", "chà", "ào_", "cảm", "ảm_", "ơn_", "không",
-                "ông", "đượ", "ược", "ười", "ườ", "chú", "úng", "nhữ", "ững", "này",
-                "ày_", "với", "ới_", "tôi", "ôi_", "bạn", "ạn_", "xin", "in_", "rất",
-            ],
-            UniqueChars: "ơưđ",
-            PreferredChars: "ăâêô"),
-
         new("pl", ScriptFamily.Latin,
             Stopwords:
             [
@@ -326,7 +377,7 @@ public static class LocalLanguageDetector
             [
                 "a", "v", "sa", "na", "je", "to", "že", "s", "z", "do",
                 "o", "k", "u", "i", "ale", "ako", "čo", "co", "pre", "za",
-                "od", "po", "nie", "nie je", "sú", "su", "som", "si", "sme", "ste",
+                "od", "po", "nie", "sú", "su", "som", "si", "sme", "ste",
                 "bol", "bola", "bolo", "byť", "byt", "má", "mám", "máš", "máme", "majú",
                 "ten", "tá", "tento", "táto", "toto", "keď", "ked", "kde", "kto", "prečo",
                 "preco", "veľmi", "velmi", "dobre", "ahoj", "ďakujem", "dakujem", "prosím", "prosim", "dobrý",
@@ -376,9 +427,9 @@ public static class LocalLanguageDetector
             ],
             Ngrams:
             [
-                "pent", "tru", "entru", "est", "ste", "te_", "sun", "unt", "care", "are_",
+                "pent", "tru", "entr", "ntru", "est", "ste", "te_", "sun", "unt", "care", "are_",
                 "mul", "ulț", "țum", "ume", "esc", "sc_", "bun", "ună", "ziu", "iua",
-                "foa", "oar", "art", "rte", "din", "in_", "în_", "și_", "că_", "pentru",
+                "foa", "oar", "art", "rte", "din", "in_", "în_", "și_", "că_",
                 "ție", "rea", "lor", "or_", "lui", "ui_", "ele", "le_", "ace", "ces",
             ],
             UniqueChars: "ăășțţ",
@@ -412,14 +463,14 @@ public static class LocalLanguageDetector
                 "niin", "jos", "kuin", "tämä", "tama", "tuo", "hän", "han", "he", "me",
                 "te", "minä", "mina", "sinä", "sina", "ovat", "olen", "olet", "olemme", "olette",
                 "mitä", "mita", "mikä", "mika", "kuka", "missä", "missa", "milloin", "miksi", "kuinka",
-                "hyvä", "hyva", "hyvää", "kiitos", "ole hyvä", "moi", "hei", "terve", "kyllä", "kylla",
+                "hyvä", "hyva", "hyvää", "kiitos", "moi", "hei", "terve", "kyllä", "kylla",
                 "paljon", "todella", "hyvin", "nyt", "tänään", "tanaan", "huomenna", "kaikki", "vain", "myös",
             ],
             Ngrams:
             [
                 "ttä", "tta", "on_", "_on", "ei_", "_ei", "ole", "le_", "mut", "utt",
                 "tta_", "niin", "iin", "iin_", "hän", "min", "inä", "sin", "hyv", "yvä",
-                "kii", "iit", "ito", "tos", "os_", "lloin", "oin", "ssä", "ssa", "sta",
+                "kii", "iit", "ito", "tos", "os_", "lloi", "loin", "oin", "ssä", "ssa", "sta",
                 "stä", "lla", "llä", "lle", "ksi", "si_", "nen", "en_", "iset", "set",
                 "aa_", "ee_", "ii_", "uu_", "ää_", "öö_", "kk", "pp", "tt", "mm",
             ],
@@ -506,24 +557,6 @@ public static class LocalLanguageDetector
             ],
             UsesDiacritics: false),
 
-        new("vi", ScriptFamily.Latin,
-            Stopwords:
-            [
-                "của", "và", "là", "có", "trong", "cho", "không", "được", "này", "với",
-                "một", "các", "những", "người", "tôi", "bạn", "chúng", "anh", "em", "họ",
-                "khi", "đã", "sẽ", "đang", "rất", "nhiều", "cũng", "như", "vì", "nhưng",
-                "nếu", "thì", "mà", "ở", "từ", "đến", "về", "xin", "chào", "cảm",
-                "ơn", "vui", "lòng", "khỏe", "tốt", "hôm", "nay", "ngày", "mai", "gì",
-            ],
-            Ngrams:
-            [
-                "ng_", "_ng", "nh_", "như", "chà", "ào_", "cảm", "ảm_", "ơn_", "không",
-                "ông", "đượ", "ược", "ười", "ườ", "chú", "úng", "nhữ", "ững", "này",
-                "ày_", "với", "ới_", "tôi", "ôi_", "bạn", "ạn_", "xin", "in_", "rất",
-            ],
-            UniqueChars: "ơưđ",
-            PreferredChars: "ăâêô"),
-
         // ---- Cyrillic script ---------------------------------------------
         new("ru", ScriptFamily.Cyrillic,
             Stopwords:
@@ -579,7 +612,7 @@ public static class LocalLanguageDetector
                 "за", "ад", "для", "але", "ён", "яна", "яны", "мы", "вы", "ты",
                 "я", "яго", "яе", "іх", "мяне", "цябе", "нас", "вас", "было", "была",
                 "былі", "будзе", "быць", "ёсць", "няма", "так", "не", "ці", "або", "калі",
-                "дзе", "чаму", "хто", "вельмі", "добра", "можна", "трэба", "прывітанне", "дзякуй", "калі ласка",
+                "дзе", "чаму", "хто", "вельмі", "добра", "можна", "трэба", "прывітанне", "дзякуй", "ласка",
                 "добры", "дзень", "справы", "сёння", "заўтра", "яшчэ", "ужо", "таксама", "пра", "пры",
             ],
             Ngrams:
@@ -676,58 +709,83 @@ public static class LocalLanguageDetector
             UniqueChars: "ٹڈڑںےھہ"),
     ];
 
-    static readonly Dictionary<ScriptFamily, List<int>> ProfilesByScript = [];
-    static readonly Dictionary<string, List<(int LangIndex, int Sharing)>> StopwordIndex = new(StringComparer.Ordinal);
-    static readonly Dictionary<string, List<(int LangIndex, int Sharing)>> NgramIndex = new(StringComparer.Ordinal);
-    static readonly Dictionary<char, List<int>> UniqueCharIndex = [];
-    static readonly Dictionary<char, List<int>> PreferredCharIndex = [];
+    readonly record struct WeightedHit(uint LangMask, double Weight);
+    readonly record struct CharSignalMask(uint UniqueMask, uint PreferredMask);
+
+    static readonly uint[] ScriptCandidateMasks = new uint[ScriptCount];
+    static readonly uint DiacriticFreeLatinMask;
+    static readonly string[] ProfileIsos = new string[Profiles.Length];
+    static readonly FrozenDictionary<string, WeightedHit> StopwordIndex;
+    static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> StopwordLookup;
+    static readonly FrozenDictionary<string, WeightedHit> NgramIndex;
+    static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> NgramLookup;
+    static readonly CharSignalMask[] CharFastTable = new CharSignalMask[CharFastTableSize];
+    static readonly FrozenDictionary<char, CharSignalMask> CharFallbackIndex;
 
     static LocalLanguageDetector()
     {
-        var tempStopwords = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-        var tempNgrams = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        if (Profiles.Length > 32)
+            throw new InvalidOperationException("Profiles count exceeds 32-bit candidate mask capacity.");
+
+        var tempStopwords = new Dictionary<string, uint>(StringComparer.Ordinal);
+        var tempNgrams = new Dictionary<string, uint>(StringComparer.Ordinal);
+        var tempUniqueChars = new Dictionary<char, uint>();
+        var tempPreferredChars = new Dictionary<char, uint>();
+        uint diacriticFreeLatin = 0;
 
         for (var i = 0; i < Profiles.Length; i++)
         {
             var p = Profiles[i];
-            if (!ProfilesByScript.TryGetValue(p.Script, out var list))
-                ProfilesByScript[p.Script] = list = [];
-            list.Add(i);
+            var bit = 1u << i;
+            ProfileIsos[i] = p.Iso;
+            ScriptCandidateMasks[(int)p.Script] |= bit;
+            if (p.Script == ScriptFamily.Latin && !p.UsesDiacritics)
+                diacriticFreeLatin |= bit;
 
             foreach (var ch in p.UniqueChars)
-            {
-                if (!UniqueCharIndex.TryGetValue(ch, out var uList))
-                    UniqueCharIndex[ch] = uList = [];
-                if (!uList.Contains(i)) uList.Add(i);
-            }
+                tempUniqueChars[ch] = tempUniqueChars.GetValueOrDefault(ch) | bit;
 
             foreach (var ch in p.PreferredChars)
-            {
-                if (!PreferredCharIndex.TryGetValue(ch, out var prefList))
-                    PreferredCharIndex[ch] = prefList = [];
-                if (!prefList.Contains(i)) prefList.Add(i);
-            }
+                tempPreferredChars[ch] = tempPreferredChars.GetValueOrDefault(ch) | bit;
 
             foreach (var sw in p.Stopwords)
-            {
-                if (!tempStopwords.TryGetValue(sw, out var swList))
-                    tempStopwords[sw] = swList = [];
-                if (!swList.Contains(i)) swList.Add(i);
-            }
+                tempStopwords[sw] = tempStopwords.GetValueOrDefault(sw) | bit;
 
             foreach (var ng in p.Ngrams)
-            {
-                if (!tempNgrams.TryGetValue(ng, out var ngList))
-                    tempNgrams[ng] = ngList = [];
-                if (!ngList.Contains(i)) ngList.Add(i);
-            }
+                tempNgrams[ng] = tempNgrams.GetValueOrDefault(ng) | bit;
         }
 
-        foreach (var (word, langs) in tempStopwords)
-            StopwordIndex[word] = langs.ConvertAll(idx => (idx, langs.Count));
+        DiacriticFreeLatinMask = diacriticFreeLatin;
 
-        foreach (var (ng, langs) in tempNgrams)
-            NgramIndex[ng] = langs.ConvertAll(idx => (idx, langs.Count));
+        var swDict = new Dictionary<string, WeightedHit>(tempStopwords.Count, StringComparer.Ordinal);
+        foreach (var (word, mask) in tempStopwords)
+            swDict[word] = new WeightedHit(mask, 6.0 / BitOperations.PopCount(mask));
+        StopwordIndex = swDict.ToFrozenDictionary(StringComparer.Ordinal);
+        StopwordLookup = StopwordIndex.GetAlternateLookup<ReadOnlySpan<char>>();
+
+        var ngDict = new Dictionary<string, WeightedHit>(tempNgrams.Count, StringComparer.Ordinal);
+        foreach (var (ng, mask) in tempNgrams)
+        {
+            var baseWeight = ng.Length switch { 2 => 1.2, 3 => 2.2, _ => 2.8 };
+            ngDict[ng] = new WeightedHit(mask, baseWeight / BitOperations.PopCount(mask));
+        }
+        NgramIndex = ngDict.ToFrozenDictionary(StringComparer.Ordinal);
+        NgramLookup = NgramIndex.GetAlternateLookup<ReadOnlySpan<char>>();
+
+        var fallbackChars = new Dictionary<char, CharSignalMask>();
+        var allChars = new HashSet<char>(tempUniqueChars.Keys);
+        allChars.UnionWith(tempPreferredChars.Keys);
+        foreach (var ch in allChars)
+        {
+            var signal = new CharSignalMask(
+                tempUniqueChars.GetValueOrDefault(ch),
+                tempPreferredChars.GetValueOrDefault(ch));
+            if (ch < CharFastTableSize)
+                CharFastTable[ch] = signal;
+            else
+                fallbackChars[ch] = signal;
+        }
+        CharFallbackIndex = fallbackChars.ToFrozenDictionary();
     }
 
     /// <summary>
@@ -735,57 +793,111 @@ public static class LocalLanguageDetector
     /// Returns null when the input is too ambiguous (e.g. a single shared word or unsupported script).
     /// </summary>
     public static string? DetectUnambiguous(string? text) =>
-        Detect(text)?.Iso;
+        TryDetectCore(text.AsSpan(), out var iso, out _) ? iso : null;
 
     /// <summary>
     /// Detects the language and returns a confidence score in [0, 1], or null when ambiguous.
     /// </summary>
-    public static LanguageDetectionResult? Detect(string? text)
+    public static LanguageDetectionResult? Detect(string? text) =>
+        TryDetectCore(text.AsSpan(), out var iso, out var confidence)
+            ? new LanguageDetectionResult(iso, confidence)
+            : null;
+
+    /// <summary>
+    /// Checks script compatibility with <paramref name="sourceIso"/> and, when incompatible,
+    /// performs local language detection in the same pass without rescanning <paramref name="text"/>.
+    /// </summary>
+    public static bool CheckScriptAndDetect(string? text, string? sourceIso, out LanguageDetectionResult? detected)
     {
-        if (string.IsNullOrWhiteSpace(text)) return null;
+        detected = null;
+        if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(sourceIso) ||
+            string.Equals(sourceIso, "auto", StringComparison.OrdinalIgnoreCase))
+            return false;
 
-        var cleaned = StripUrlsAndEmails(text);
-        if (string.IsNullOrWhiteSpace(cleaned)) return null;
+        var expected = ExpectedScriptFor(sourceIso.AsSpan());
+        if (expected is null) return false;
 
-        var totalLetters = 0;
-        var scriptCounts = new Dictionary<ScriptFamily, int>();
-        var rawChars = new List<char>(cleaned.Length);
+        var span = text.AsSpan();
+        Span<int> scriptCounts = stackalloc int[ScriptCount];
+        ScanScripts(span, scriptCounts, out var totalLetters, out var hasVietnameseChar, out var hasUrlOrEmail);
+        if (totalLetters == 0) return false;
 
-        foreach (var rune in cleaned.EnumerateRunes())
-        {
-            if (Rune.IsLetter(rune))
-            {
-                totalLetters++;
-                var script = Classify(rune);
-                scriptCounts[script] = scriptCounts.GetValueOrDefault(script) + 1;
-            }
-            if (rune.IsBmp)
-                rawChars.Add(char.ToLowerInvariant((char)rune.Value));
-        }
+        var matching = expected.Value == ScriptFamily.Kana
+            ? scriptCounts[(int)ScriptFamily.Kana] + scriptCounts[(int)ScriptFamily.Han]
+            : scriptCounts[(int)expected.Value];
+        if (matching * 10 >= totalLetters * 2) return false;
 
-        if (totalLetters == 0) return null;
+        if (TryDetectFromScanned(span, scriptCounts, totalLetters, hasVietnameseChar, hasUrlOrEmail, out var iso, out var confidence))
+            detected = new LanguageDetectionResult(iso, confidence);
+        return true;
+    }
 
+    static bool TryDetectCore(ReadOnlySpan<char> text, out string iso, out double confidence)
+    {
+        iso = string.Empty;
+        confidence = 0;
+        if (text.IsWhiteSpace()) return false;
+
+        Span<int> scriptCounts = stackalloc int[ScriptCount];
+        ScanScripts(text, scriptCounts, out var totalLetters, out var hasVietnameseChar, out var hasUrlOrEmail);
+        if (totalLetters == 0) return false;
+
+        return TryDetectFromScanned(text, scriptCounts, totalLetters, hasVietnameseChar, hasUrlOrEmail, out iso, out confidence);
+    }
+
+    static bool TryDetectFromScanned(
+        ReadOnlySpan<char> text,
+        ReadOnlySpan<int> scriptCounts,
+        int totalLetters,
+        bool hasVietnameseChar,
+        bool hasUrlOrEmail,
+        out string iso,
+        out double confidence)
+    {
         // 1. Unique scripts (instant 100% identification, 0 tokens).
         // Even a single Kana or >=2 Hangul/Han characters mixed with English product names
         // (e.g. "TypeScriptのUIを改善してGitHubに公開したい") identifies the language.
-        var kana = scriptCounts.GetValueOrDefault(ScriptFamily.Kana);
-        var han = scriptCounts.GetValueOrDefault(ScriptFamily.Han);
-        var hangul = scriptCounts.GetValueOrDefault(ScriptFamily.Hangul);
+        var kana = scriptCounts[(int)ScriptFamily.Kana];
+        var han = scriptCounts[(int)ScriptFamily.Han];
+        var hangul = scriptCounts[(int)ScriptFamily.Hangul];
         if (kana >= 2 || (kana == 1 && (totalLetters <= 16 || (kana + han) * 10 >= totalLetters * 2)))
-            return new("ja", 1.0);
+        {
+            iso = "ja";
+            confidence = 1.0;
+            return true;
+        }
 
-        if (hangul >= 2 && hangul * 10 >= totalLetters * 2) return new("ko", 1.0);
-        if (han >= 2 && han * 10 >= totalLetters * 3) return new("zh", 1.0);
+        if (hangul >= 2 && hangul * 10 >= totalLetters * 2)
+        {
+            iso = "ko";
+            confidence = 1.0;
+            return true;
+        }
 
-        if (TryUniqueScript(scriptCounts, totalLetters) is { } uniqueIso)
-            return new(uniqueIso, 1.0);
+        if (han >= 2 && han * 10 >= totalLetters * 3)
+        {
+            iso = "zh";
+            confidence = 1.0;
+            return true;
+        }
+
+        var cyrillic = scriptCounts[(int)ScriptFamily.Cyrillic];
+        var arabic = scriptCounts[(int)ScriptFamily.Arabic];
+        var latin = scriptCounts[(int)ScriptFamily.Latin];
+
+        // A unique script can only reach >= 60% if none of the shared scripts exceed 40%.
+        if (latin * 10 <= totalLetters * 4 &&
+            cyrillic * 10 <= totalLetters * 4 &&
+            arabic * 10 <= totalLetters * 4 &&
+            TryUniqueScript(scriptCounts, totalLetters) is { } uniqueIso)
+        {
+            iso = uniqueIso;
+            confidence = 1.0;
+            return true;
+        }
 
         // 2. Shared-script statistical + diacritic classification.
         // Prefer Cyrillic / Arabic over Latin when Latin is likely embedded tech terms/names (>=25% non-Latin).
-        var cyrillic = scriptCounts.GetValueOrDefault(ScriptFamily.Cyrillic);
-        var arabic = scriptCounts.GetValueOrDefault(ScriptFamily.Arabic);
-        var latin = scriptCounts.GetValueOrDefault(ScriptFamily.Latin);
-
         ScriptFamily dominantScript;
         if (cyrillic >= 3 && cyrillic * 10 >= totalLetters * 2.5 && cyrillic >= arabic)
             dominantScript = ScriptFamily.Cyrillic;
@@ -794,64 +906,56 @@ public static class LocalLanguageDetector
         else if (latin * 10 >= totalLetters * 5)
             dominantScript = ScriptFamily.Latin;
         else
-            return null;
-
-        // Vietnamese tone-marked Latin letters are practically 100% unique.
-        if (dominantScript == ScriptFamily.Latin && HasVietnameseCharacters(cleaned))
-            return new("vi", 0.99);
-
-        return ScoreSharedScript(cleaned, dominantScript, totalLetters);
-    }
-
-    static LanguageDetectionResult? ScoreSharedScript(string text, ScriptFamily script, int totalLetters)
-    {
-        if (!ProfilesByScript.TryGetValue(script, out var candidates) || candidates.Count == 0)
-            return null;
-
-        var scores = new Dictionary<int, double>(candidates.Count);
-        var hits = new Dictionary<int, int>(candidates.Count);
-        var strongHits = new Dictionary<int, int>(candidates.Count);
-        foreach (var idx in candidates)
         {
-            scores[idx] = 0.0;
-            hits[idx] = 0;
-            strongHits[idx] = 0;
+            iso = string.Empty;
+            confidence = 0;
+            return false;
         }
 
-        // Extract words and character signals.
-        var words = ExtractWords(text);
-        var hasNonAsciiLetters = false;
-        var uniqueCharHits = new Dictionary<int, int>();
-
-        foreach (var rune in text.EnumerateRunes())
+        // Vietnamese tone-marked Latin letters are practically 100% unique.
+        if (dominantScript == ScriptFamily.Latin && hasVietnameseChar)
         {
-            if (!Rune.IsLetter(rune) || !rune.IsBmp) continue;
-            var ch = char.ToLowerInvariant((char)rune.Value);
-            if (ch > 127) hasNonAsciiLetters = true;
+            iso = "vi";
+            confidence = 0.99;
+            return true;
+        }
 
-            if (UniqueCharIndex.TryGetValue(ch, out var uLangs))
-            {
-                foreach (var idx in uLangs)
-                {
-                    if (!scores.ContainsKey(idx)) continue;
-                    var seen = uniqueCharHits.GetValueOrDefault(idx) + 1;
-                    uniqueCharHits[idx] = seen;
-                    // Strong reward for exclusive letters, diminishing after first few to resist loanwords.
-                    scores[idx] += seen <= 2 ? 7.0 : 2.0;
-                    hits[idx]++;
-                    strongHits[idx]++;
-                }
-            }
+        return ScoreSharedScript(text, dominantScript, totalLetters, hasUrlOrEmail, out iso, out confidence);
+    }
 
-            if (PreferredCharIndex.TryGetValue(ch, out var pLangs))
+    static bool ScoreSharedScript(
+        ReadOnlySpan<char> text,
+        ScriptFamily script,
+        int totalLetters,
+        bool hasUrlOrEmail,
+        out string iso,
+        out double confidence)
+    {
+        iso = string.Empty;
+        confidence = 0;
+
+        var candidateMask = ScriptCandidateMasks[(int)script];
+        if (candidateMask == 0) return false;
+
+        Span<double> scores = stackalloc double[Profiles.Length];
+        Span<int> hits = stackalloc int[Profiles.Length];
+        Span<int> strongHits = stackalloc int[Profiles.Length];
+        Span<int> uniqueCharHits = stackalloc int[Profiles.Length];
+
+        var hasNonAsciiLetters = false;
+        var scoredLetters = 0;
+
+        if (!hasUrlOrEmail)
+        {
+            ScoreSegment(text, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasNonAsciiLetters, ref scoredLetters);
+        }
+        else
+        {
+            var pos = 0;
+            while (TryNextToken(text, ref pos, out var token) && scoredLetters < MaxScoreLetters)
             {
-                foreach (var idx in pLangs)
-                {
-                    if (!scores.ContainsKey(idx)) continue;
-                    scores[idx] += 2.8;
-                    hits[idx]++;
-                    strongHits[idx]++;
-                }
+                if (IsUrlOrEmail(token)) continue;
+                ScoreSegment(token, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasNonAsciiLetters, ref scoredLetters);
             }
         }
 
@@ -859,48 +963,12 @@ public static class LocalLanguageDetector
         // contains Latin diacritics.
         if (script == ScriptFamily.Latin && hasNonAsciiLetters)
         {
-            foreach (var idx in candidates)
+            var penMask = DiacriticFreeLatinMask & candidateMask;
+            while (penMask != 0)
             {
-                if (!Profiles[idx].UsesDiacritics)
-                    scores[idx] -= 2.2;
-            }
-        }
-
-        // Stopword scoring with automatic IDF weighting.
-        foreach (var word in words)
-        {
-            if (!StopwordIndex.TryGetValue(word, out var matches)) continue;
-            foreach (var (idx, sharing) in matches)
-            {
-                if (!scores.ContainsKey(idx)) continue;
-                var weight = 6.0 / sharing;
-                scores[idx] += weight;
-                hits[idx]++;
-                strongHits[idx]++;
-            }
-        }
-
-        // Padded character n-gram scoring with automatic IDF weighting.
-        var ngramCount = 0;
-        foreach (var word in words)
-        {
-            var padded = $"_{word}_";
-            for (var n = 2; n <= 4; n++)
-            {
-                if (padded.Length < n) continue;
-                for (var i = 0; i <= padded.Length - n; i++)
-                {
-                    var ng = padded.Substring(i, n);
-                    ngramCount++;
-                    if (!NgramIndex.TryGetValue(ng, out var matches)) continue;
-                    foreach (var (idx, sharing) in matches)
-                    {
-                        if (!scores.ContainsKey(idx)) continue;
-                        var baseWeight = n switch { 2 => 1.2, 3 => 2.2, _ => 2.8 };
-                        scores[idx] += baseWeight / sharing;
-                        hits[idx]++;
-                    }
-                }
+                var idx = BitOperations.TrailingZeroCount(penMask);
+                penMask &= penMask - 1;
+                scores[idx] -= 2.2;
             }
         }
 
@@ -908,8 +976,11 @@ public static class LocalLanguageDetector
         var bestIdx = -1;
         var bestScore = double.NegativeInfinity;
         var secondScore = double.NegativeInfinity;
-        foreach (var idx in candidates)
+        var cand = candidateMask;
+        while (cand != 0)
         {
+            var idx = BitOperations.TrailingZeroCount(cand);
+            cand &= cand - 1;
             var s = scores[idx];
             if (s > bestScore)
             {
@@ -923,7 +994,7 @@ public static class LocalLanguageDetector
             }
         }
 
-        if (bestIdx < 0 || bestScore <= 0) return null;
+        if (bestIdx < 0 || bestScore <= 0) return false;
 
         // Require clear margin over the runner-up and a minimum evidence threshold.
         var clampedSecond = Math.Max(0.0, secondScore);
@@ -933,22 +1004,237 @@ public static class LocalLanguageDetector
 
         // Short single words or proper nouns with no stopwords/diacritics and low n-gram evidence stay ambiguous.
         if (bestScore < 3.2 && bestHits < 2)
-            return null;
+            return false;
 
         if (strongHits[bestIdx] == 0 && (bestScore < 8.0 || bestHits < 5))
-            return null;
+            return false;
 
         // If exclusive character(s) match cleanly and no other candidate shares them, accept even short text.
         var hasStrongMargin = margin >= 2.2 || relativeMargin >= 0.22;
         if (!hasStrongMargin)
-            return null;
+            return false;
 
         // Normalize confidence into (0.5, 0.99].
-        var confidence = Math.Clamp(0.55 + relativeMargin * 0.44, 0.55, 0.99);
-        if (totalLetters < 5 && uniqueCharHits.GetValueOrDefault(bestIdx) == 0 && bestScore < 6.0)
-            return null;
+        confidence = Math.Clamp(0.55 + relativeMargin * 0.44, 0.55, 0.99);
+        if (totalLetters < 5 && uniqueCharHits[bestIdx] == 0 && bestScore < 6.0)
+            return false;
 
-        return new LanguageDetectionResult(Profiles[bestIdx].Iso, confidence);
+        iso = ProfileIsos[bestIdx];
+        return true;
+    }
+
+    static void ScoreSegment(
+        ReadOnlySpan<char> segment,
+        uint candidateMask,
+        Span<double> scores,
+        Span<int> hits,
+        Span<int> strongHits,
+        Span<int> uniqueCharHits,
+        ref bool hasNonAsciiLetters,
+        ref int scoredLetters)
+    {
+        Span<char> stackBuf = stackalloc char[StackWordBufLen];
+        char[]? rentedBuf = null;
+        var wordBuf = stackBuf;
+        var wordLen = 0;
+
+        try
+        {
+            for (var i = 0; i < segment.Length && scoredLetters < MaxScoreLetters;)
+            {
+                var c = segment[i];
+                if (c <= 127)
+                {
+                    if ((uint)(c - 'a') <= ('z' - 'a'))
+                    {
+                        EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 3);
+                        wordBuf[1 + wordLen++] = c;
+                        scoredLetters++;
+                        i++;
+                        continue;
+                    }
+                    if ((uint)(c - 'A') <= ('Z' - 'A'))
+                    {
+                        EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 3);
+                        wordBuf[1 + wordLen++] = (char)(c | 0x20);
+                        scoredLetters++;
+                        i++;
+                        continue;
+                    }
+                    if (c == '\'' && wordLen > 0 && IsNextRuneLetter(segment[(i + 1)..]))
+                    {
+                        EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 3);
+                        wordBuf[1 + wordLen++] = '\'';
+                        i++;
+                        continue;
+                    }
+                    if (wordLen > 0)
+                    {
+                        ScoreWord(wordBuf, wordLen, candidateMask, scores, hits, strongHits);
+                        wordLen = 0;
+                    }
+                    i++;
+                    continue;
+                }
+
+                Rune.DecodeFromUtf16(segment[i..], out var rune, out var consumed);
+                i += consumed;
+
+                if (Rune.IsLetter(rune))
+                {
+                    hasNonAsciiLetters = true;
+                    scoredLetters++;
+                    var lower = Rune.ToLowerInvariant(rune);
+
+                    if (lower.IsBmp)
+                    {
+                        var ch = (char)lower.Value;
+                        if (ch > 127 && TryGetCharSignal(ch, out var sig))
+                            ApplyCharSignal(sig, candidateMask, scores, hits, strongHits, uniqueCharHits, includePreferred: true);
+                    }
+
+                    EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 4);
+                    wordLen += lower.EncodeToUtf16(wordBuf[(1 + wordLen)..]);
+                }
+                else if (rune.Value == '\u2019' && wordLen > 0 && IsNextRuneLetter(segment[i..]))
+                {
+                    EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 3);
+                    wordBuf[1 + wordLen++] = '\'';
+                }
+                else
+                {
+                    if (wordLen > 0)
+                    {
+                        ScoreWord(wordBuf, wordLen, candidateMask, scores, hits, strongHits);
+                        wordLen = 0;
+                    }
+
+                    if (rune.IsBmp)
+                    {
+                        var ch = (char)rune.Value;
+                        if (ch > 127 && TryGetCharSignal(ch, out var sig) && sig.UniqueMask != 0)
+                            ApplyCharSignal(sig, candidateMask, scores, hits, strongHits, uniqueCharHits, includePreferred: false);
+                    }
+                }
+            }
+
+            if (wordLen > 0)
+                ScoreWord(wordBuf, wordLen, candidateMask, scores, hits, strongHits);
+        }
+        finally
+        {
+            if (rentedBuf is not null)
+                ArrayPool<char>.Shared.Return(rentedBuf);
+        }
+    }
+
+    static void EnsureWordCapacity(ref Span<char> wordBuf, ref char[]? rentedBuf, int required)
+    {
+        if (required <= wordBuf.Length) return;
+        var nextSize = Math.Max(required, wordBuf.Length * 2);
+        var next = ArrayPool<char>.Shared.Rent(nextSize);
+        wordBuf.CopyTo(next);
+        if (rentedBuf is not null)
+            ArrayPool<char>.Shared.Return(rentedBuf);
+        rentedBuf = next;
+        wordBuf = next;
+    }
+
+    static bool IsNextRuneLetter(ReadOnlySpan<char> rest)
+    {
+        if (rest.IsEmpty) return false;
+        var c = rest[0];
+        if (c <= 127)
+            return (uint)((c | 0x20) - 'a') <= ('z' - 'a');
+        Rune.DecodeFromUtf16(rest, out var nextRune, out _);
+        return Rune.IsLetter(nextRune);
+    }
+
+    static bool TryGetCharSignal(char ch, out CharSignalMask signal)
+    {
+        if (ch < CharFastTableSize)
+        {
+            signal = CharFastTable[ch];
+            return (signal.UniqueMask | signal.PreferredMask) != 0;
+        }
+        return CharFallbackIndex.TryGetValue(ch, out signal);
+    }
+
+    static void ApplyCharSignal(
+        CharSignalMask signal,
+        uint candidateMask,
+        Span<double> scores,
+        Span<int> hits,
+        Span<int> strongHits,
+        Span<int> uniqueCharHits,
+        bool includePreferred)
+    {
+        var uMask = signal.UniqueMask & candidateMask;
+        while (uMask != 0)
+        {
+            var idx = BitOperations.TrailingZeroCount(uMask);
+            uMask &= uMask - 1;
+            var seen = ++uniqueCharHits[idx];
+            // Strong reward for exclusive letters, diminishing after first few to resist loanwords.
+            scores[idx] += seen <= 2 ? 7.0 : 2.0;
+            hits[idx]++;
+            strongHits[idx]++;
+        }
+
+        if (!includePreferred) return;
+
+        var pMask = signal.PreferredMask & candidateMask;
+        while (pMask != 0)
+        {
+            var idx = BitOperations.TrailingZeroCount(pMask);
+            pMask &= pMask - 1;
+            scores[idx] += 2.8;
+            hits[idx]++;
+            strongHits[idx]++;
+        }
+    }
+
+    static void ScoreWord(
+        Span<char> wordBuf,
+        int wordLen,
+        uint candidateMask,
+        Span<double> scores,
+        Span<int> hits,
+        Span<int> strongHits)
+    {
+        wordBuf[0] = '_';
+        wordBuf[wordLen + 1] = '_';
+
+        if (StopwordLookup.TryGetValue(wordBuf.Slice(1, wordLen), out var swHit))
+        {
+            var mask = swHit.LangMask & candidateMask;
+            while (mask != 0)
+            {
+                var idx = BitOperations.TrailingZeroCount(mask);
+                mask &= mask - 1;
+                scores[idx] += swHit.Weight;
+                hits[idx]++;
+                strongHits[idx]++;
+            }
+        }
+
+        var padded = wordBuf.Slice(0, wordLen + 2);
+        var paddedLen = padded.Length;
+        for (var i = 0; i <= paddedLen - 2; i++)
+        {
+            for (var n = 2; n <= 4 && i + n <= paddedLen; n++)
+            {
+                if (!NgramLookup.TryGetValue(padded.Slice(i, n), out var ngHit)) continue;
+                var mask = ngHit.LangMask & candidateMask;
+                while (mask != 0)
+                {
+                    var idx = BitOperations.TrailingZeroCount(mask);
+                    mask &= mask - 1;
+                    scores[idx] += ngHit.Weight;
+                    hits[idx]++;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -961,63 +1247,24 @@ public static class LocalLanguageDetector
             string.Equals(sourceIso, "auto", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var expected = ExpectedScriptFor(sourceIso);
+        var expected = ExpectedScriptFor(sourceIso.AsSpan());
         if (expected is null) return false;
 
-        var cleaned = StripUrlsAndEmails(text);
-        if (string.IsNullOrWhiteSpace(cleaned)) return false;
-
-        var totalLetters = 0;
-        var matching = 0;
-        foreach (var rune in cleaned.EnumerateRunes())
-        {
-            if (!Rune.IsLetter(rune)) continue;
-            totalLetters++;
-            var script = Classify(rune);
-            var matches = expected.Value switch
-            {
-                ScriptFamily.Kana => script is ScriptFamily.Kana or ScriptFamily.Han,
-                _ => script == expected.Value,
-            };
-            if (matches) matching++;
-        }
-
+        Span<int> scriptCounts = stackalloc int[ScriptCount];
+        ScanScripts(text.AsSpan(), scriptCounts, out var totalLetters, out _, out _);
         if (totalLetters == 0) return false;
+
+        var matching = expected.Value == ScriptFamily.Kana
+            ? scriptCounts[(int)ScriptFamily.Kana] + scriptCounts[(int)ScriptFamily.Han]
+            : scriptCounts[(int)expected.Value];
         return matching * 10 < totalLetters * 2;
     }
 
-    static ScriptFamily? ExpectedScriptFor(string iso)
+    static ScriptFamily? ExpectedScriptFor(ReadOnlySpan<char> iso)
     {
-        var baseIso = iso.Split('_')[0];
-        if (LatinLanguages.Contains(baseIso)) return ScriptFamily.Latin;
-        if (CyrillicLanguages.Contains(baseIso)) return ScriptFamily.Cyrillic;
-        if (ArabicLanguages.Contains(baseIso)) return ScriptFamily.Arabic;
-        if (DevanagariLanguages.Contains(baseIso)) return ScriptFamily.Devanagari;
-        return baseIso.ToLowerInvariant() switch
-        {
-            "ja" => ScriptFamily.Kana,
-            "ko" => ScriptFamily.Hangul,
-            "zh" or "yue" => ScriptFamily.Han,
-            "el" => ScriptFamily.Greek,
-            "he" or "yi" => ScriptFamily.Hebrew,
-            "th" => ScriptFamily.Thai,
-            "lo" => ScriptFamily.Lao,
-            "bn" or "as" => ScriptFamily.Bengali,
-            "pa" => ScriptFamily.Gurmukhi,
-            "gu" => ScriptFamily.Gujarati,
-            "or" => ScriptFamily.Oriya,
-            "ta" => ScriptFamily.Tamil,
-            "te" => ScriptFamily.Telugu,
-            "kn" => ScriptFamily.Kannada,
-            "ml" => ScriptFamily.Malayalam,
-            "si" => ScriptFamily.Sinhala,
-            "my" => ScriptFamily.Burmese,
-            "km" => ScriptFamily.Khmer,
-            "am" or "ti" => ScriptFamily.Ethiopic,
-            "ka" => ScriptFamily.Georgian,
-            "hy" => ScriptFamily.Armenian,
-            _ => null,
-        };
+        var sep = iso.IndexOf('_');
+        if (sep >= 0) iso = iso[..sep];
+        return IsoToScriptLookup.TryGetValue(iso, out var script) ? script : null;
     }
 
     /// <summary>
@@ -1057,105 +1304,123 @@ public static class LocalLanguageDetector
         return string.Equals(detectedIso, "en", StringComparison.OrdinalIgnoreCase) ? null : "en";
     }
 
-    static string? TryUniqueScript(Dictionary<ScriptFamily, int> counts, int total)
+    static string? TryUniqueScript(ReadOnlySpan<int> counts, int total)
     {
-        if (HasShare(counts, ScriptFamily.Greek, total, 0.6)) return "el";
-        if (HasShare(counts, ScriptFamily.Hebrew, total, 0.6)) return "he";
-        if (HasShare(counts, ScriptFamily.Thai, total, 0.6)) return "th";
-        if (HasShare(counts, ScriptFamily.Georgian, total, 0.6)) return "ka";
-        if (HasShare(counts, ScriptFamily.Armenian, total, 0.6)) return "hy";
-        if (HasShare(counts, ScriptFamily.Devanagari, total, 0.6)) return "hi";
-        if (HasShare(counts, ScriptFamily.Bengali, total, 0.6)) return "bn";
-        if (HasShare(counts, ScriptFamily.Tamil, total, 0.6)) return "ta";
-        if (HasShare(counts, ScriptFamily.Telugu, total, 0.6)) return "te";
-        if (HasShare(counts, ScriptFamily.Kannada, total, 0.6)) return "kn";
-        if (HasShare(counts, ScriptFamily.Malayalam, total, 0.6)) return "ml";
-        if (HasShare(counts, ScriptFamily.Gujarati, total, 0.6)) return "gu";
-        if (HasShare(counts, ScriptFamily.Gurmukhi, total, 0.6)) return "pa";
-        if (HasShare(counts, ScriptFamily.Oriya, total, 0.6)) return "or";
-        if (HasShare(counts, ScriptFamily.Burmese, total, 0.6)) return "my";
-        if (HasShare(counts, ScriptFamily.Khmer, total, 0.6)) return "km";
-        if (HasShare(counts, ScriptFamily.Lao, total, 0.6)) return "lo";
-        if (HasShare(counts, ScriptFamily.Sinhala, total, 0.6)) return "si";
-        if (HasShare(counts, ScriptFamily.Ethiopic, total, 0.6)) return "am";
+        var threshold = total * 0.6;
+        for (var i = 0; i < UniqueScriptIsoByFamily.Length; i++)
+        {
+            var iso = UniqueScriptIsoByFamily[i];
+            if (iso is not null && counts[i] >= threshold)
+                return iso;
+        }
         return null;
     }
 
-    static bool HasVietnameseCharacters(string text)
+    static void ScanScripts(
+        ReadOnlySpan<char> text,
+        Span<int> scriptCounts,
+        out int totalLetters,
+        out bool hasVietnameseChar,
+        out bool hasUrlOrEmail)
     {
-        foreach (var rune in text.EnumerateRunes())
+        totalLetters = 0;
+        hasVietnameseChar = false;
+        hasUrlOrEmail = false;
+        var pos = 0;
+        while (TryNextToken(text, ref pos, out var token))
         {
-            if (!rune.IsBmp) continue;
-            var cp = rune.Value;
-            // Exclude ă (0102/0103, shared with Romanian) and đ (0110/0111, shared with Croatian/Serbian);
-            // ơ/ư and precomposed Vietnamese tone+vowel code points (1EA0..1EF9) are uniquely Vietnamese.
-            if (cp is 0x01A0 or 0x01A1 or 0x01AF or 0x01B0 or (>= 0x1EA0 and <= 0x1EF9))
-                return true;
-        }
-        return false;
-    }
-
-    static List<string> ExtractWords(string text)
-    {
-        var words = new List<string>();
-        var sb = new StringBuilder();
-        var runes = text.EnumerateRunes();
-        using var e = runes.GetEnumerator();
-        var list = new List<Rune>();
-        while (e.MoveNext()) list.Add(e.Current);
-
-        for (var i = 0; i < list.Count; i++)
-        {
-            var r = list[i];
-            if (Rune.IsLetter(r))
+            if (IsUrlOrEmail(token))
             {
-                sb.Append(Rune.ToLowerInvariant(r).ToString());
-            }
-            else if (r.Value is '\'' or '\u2019' &&
-                     sb.Length > 0 &&
-                     i + 1 < list.Count &&
-                     Rune.IsLetter(list[i + 1]))
-            {
-                sb.Append('\'');
-            }
-            else if (sb.Length > 0)
-            {
-                words.Add(sb.ToString());
-                sb.Clear();
-            }
-        }
-        if (sb.Length > 0) words.Add(sb.ToString());
-        return words;
-    }
-
-    static string StripUrlsAndEmails(string text)
-    {
-        var parts = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var kept = new List<string>(parts.Length);
-        foreach (var part in parts)
-        {
-            if (part.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                part.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                part.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ||
-                (part.Contains('@') && part.Contains('.')))
+                hasUrlOrEmail = true;
                 continue;
-            kept.Add(part);
+            }
+
+            for (var i = 0; i < token.Length;)
+            {
+                var c = token[i];
+                if (c <= 127)
+                {
+                    i++;
+                    if ((uint)((c | 0x20) - 'a') <= ('z' - 'a'))
+                    {
+                        scriptCounts[(int)ScriptFamily.Latin]++;
+                        if (++totalLetters >= MaxScanLetters) return;
+                    }
+                    continue;
+                }
+
+                Rune.DecodeFromUtf16(token[i..], out var rune, out var consumed);
+                i += consumed;
+                if (!Rune.IsLetter(rune)) continue;
+
+                var cp = rune.Value;
+                if (cp is 0x01A0 or 0x01A1 or 0x01AF or 0x01B0 or (>= 0x1EA0 and <= 0x1EF9))
+                    hasVietnameseChar = true;
+
+                var script = Classify(rune);
+                scriptCounts[(int)script]++;
+                if (++totalLetters >= MaxScanLetters) return;
+            }
         }
-        return string.Join(' ', kept);
     }
 
-    static bool HasShare(Dictionary<ScriptFamily, int> counts, ScriptFamily script, int total, double threshold) =>
-        counts.GetValueOrDefault(script) >= total * threshold;
+    static bool TryNextToken(ReadOnlySpan<char> text, ref int pos, out ReadOnlySpan<char> token)
+    {
+        while (pos < text.Length && char.IsWhiteSpace(text[pos]))
+            pos++;
+        if (pos >= text.Length)
+        {
+            token = default;
+            return false;
+        }
+
+        var start = pos;
+        while (pos < text.Length && !char.IsWhiteSpace(text[pos]))
+            pos++;
+        token = text[start..pos];
+        return true;
+    }
+
+    static bool IsUrlOrEmail(ReadOnlySpan<char> token)
+    {
+        if (token.Length >= 4)
+        {
+            var c0 = (char)(token[0] | 0x20);
+            if (c0 == 'h')
+            {
+                if (token.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    token.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            else if (c0 == 'w' && token.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return token.Contains('@') && token.Contains('.');
+    }
 
     static ScriptFamily Classify(Rune rune)
     {
         var cp = rune.Value;
-        if (cp is (>= 0x0041 and <= 0x007A) or (>= 0x00C0 and <= 0x024F) or (>= 0x1E00 and <= 0x1EFF))
-            return ScriptFamily.Latin;
-        if (cp is >= 0x0400 and <= 0x052F) return ScriptFamily.Cyrillic;
-        if (cp is (>= 0x0370 and <= 0x03FF) or (>= 0x1F00 and <= 0x1FFF)) return ScriptFamily.Greek;
-        if (cp is >= 0x0590 and <= 0x05FF) return ScriptFamily.Hebrew;
-        if (cp is (>= 0x0600 and <= 0x06FF) or (>= 0x0750 and <= 0x077F) or (>= 0x08A0 and <= 0x08FF)) return ScriptFamily.Arabic;
+        if (cp < 0x0700)
+        {
+            if (cp is (>= 0x0041 and <= 0x007A) or (>= 0x00C0 and <= 0x024F)) return ScriptFamily.Latin;
+            if (cp is >= 0x0400 and <= 0x052F) return ScriptFamily.Cyrillic;
+            if (cp is >= 0x0600 and <= 0x06FF) return ScriptFamily.Arabic;
+            if (cp is >= 0x0370 and <= 0x03FF) return ScriptFamily.Greek;
+            if (cp is >= 0x0590 and <= 0x05FF) return ScriptFamily.Hebrew;
+            if (cp is >= 0x0530 and <= 0x058F) return ScriptFamily.Armenian;
+            return ScriptFamily.Other;
+        }
+
+        if (cp is (>= 0x4E00 and <= 0x9FFF) or (>= 0x3400 and <= 0x4DBF)) return ScriptFamily.Han;
+        if (cp is (>= 0x3040 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF)) return ScriptFamily.Kana;
+        if (cp is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F)) return ScriptFamily.Hangul;
+        if (cp is >= 0x1E00 and <= 0x1EFF) return ScriptFamily.Latin;
+        if (cp is >= 0x1F00 and <= 0x1FFF) return ScriptFamily.Greek;
+        if (cp is (>= 0x0750 and <= 0x077F) or (>= 0x08A0 and <= 0x08FF)) return ScriptFamily.Arabic;
         if (cp is >= 0x0E00 and <= 0x0E7F) return ScriptFamily.Thai;
         if (cp is >= 0x0E80 and <= 0x0EFF) return ScriptFamily.Lao;
         if (cp is >= 0x0900 and <= 0x097F) return ScriptFamily.Devanagari;
@@ -1171,11 +1436,7 @@ public static class LocalLanguageDetector
         if (cp is >= 0x1000 and <= 0x109F) return ScriptFamily.Burmese;
         if (cp is >= 0x1780 and <= 0x17FF) return ScriptFamily.Khmer;
         if (cp is >= 0x1200 and <= 0x137F) return ScriptFamily.Ethiopic;
-        if (cp is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F)) return ScriptFamily.Hangul;
-        if (cp is (>= 0x3040 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF)) return ScriptFamily.Kana;
-        if (cp is (>= 0x4E00 and <= 0x9FFF) or (>= 0x3400 and <= 0x4DBF)) return ScriptFamily.Han;
         if (cp is (>= 0x10A0 and <= 0x10FF) or (>= 0x1C90 and <= 0x1CBF)) return ScriptFamily.Georgian;
-        if (cp is >= 0x0530 and <= 0x058F) return ScriptFamily.Armenian;
         return ScriptFamily.Other;
     }
 }

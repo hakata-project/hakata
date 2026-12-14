@@ -1,3 +1,4 @@
+using System;
 using Hakata.Infrastructure;
 using Xunit;
 
@@ -69,6 +70,9 @@ public partial class SelfTest
     [InlineData("дякую за допомогу", "uk")]
     [InlineData("благодаря много", "bg")]
     [InlineData("хвала пуно", "sr")]
+    [InlineData("Xin chào, tôi là sinh viên", "vi")]
+    [InlineData("¿Qué?", "es")]
+    [InlineData("İstanbul çok güzel", "tr")]
     public void LocalLanguageDetectorIdentifiesMajorLanguagesWithoutTokens(string text, string expectedIso)
     {
         var result = LocalLanguageDetector.Detect(text);
@@ -107,5 +111,47 @@ public partial class SelfTest
         Assert.False(LocalLanguageDetector.IsScriptIncompatible("こんにちは", "ja"));
         Assert.False(LocalLanguageDetector.IsScriptIncompatible("Hello world", "en_us"));
         Assert.False(LocalLanguageDetector.IsScriptIncompatible("Привет, как дела", "auto"));
+    }
+
+    [Fact]
+    public void LocalLanguageDetectorCheckScriptAndDetectCombinesMismatchAndDetection()
+    {
+        Assert.False(LocalLanguageDetector.CheckScriptAndDetect("Hello world today", "en", out var compatibleDet));
+        Assert.Null(compatibleDet);
+
+        Assert.True(LocalLanguageDetector.CheckScriptAndDetect("Привет, как дела? Спасибо!", "en", out var ruDet));
+        Assert.NotNull(ruDet);
+        Assert.Equal("ru", ruDet.Iso);
+
+        Assert.True(LocalLanguageDetector.CheckScriptAndDetect("How are you doing today, my friend?", "ru", out var enDet));
+        Assert.NotNull(enDet);
+        Assert.Equal("en", enDet.Iso);
+    }
+
+    [Fact]
+    public void LocalLanguageDetectorAllocatesZeroBytesOnHotPaths()
+    {
+        const string enSample = "How are you doing today, my friend? Thank you for your help with this project.";
+        const string urlSample = "https://example.com/docs/path Привет, как дела? Спасибо большое за помощь!";
+        const string jaSample = "こんにちは、元気ですか？今日はいい天気ですね。";
+
+        // Warm up static ctor and JIT.
+        Assert.Equal("en", LocalLanguageDetector.DetectUnambiguous(enSample));
+        Assert.Equal("ru", LocalLanguageDetector.DetectUnambiguous(urlSample));
+        Assert.Equal("ja", LocalLanguageDetector.DetectUnambiguous(jaSample));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible(enSample, "en"));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var r1 = LocalLanguageDetector.DetectUnambiguous(enSample);
+        var r2 = LocalLanguageDetector.DetectUnambiguous(urlSample);
+        var r3 = LocalLanguageDetector.DetectUnambiguous(jaSample);
+        var incompatible = LocalLanguageDetector.IsScriptIncompatible(enSample, "en");
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal("en", r1);
+        Assert.Equal("ru", r2);
+        Assert.Equal("ja", r3);
+        Assert.False(incompatible);
+        Assert.Equal(0, after - before);
     }
 }
