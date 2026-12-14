@@ -23,17 +23,35 @@ public partial class QuickTranslateWindow : Window
         Closed += (_, _) => viewModel.Dispose();
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
+        SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
+        TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
+        PresetCombo.DropDownClosed += OnComboDropDownClosed;
+
         Opened += (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(viewModel.SourceText))
+            ApplyInitialFocus();
+            // Re-apply after activation/layout and handle callers that invoke LoadTrigger right after Show().
+            Dispatcher.UIThread.Post(() =>
             {
-                SourceBox.Focus();
-            }
-            else
-            {
-                Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Background);
-            }
+                if (!string.IsNullOrWhiteSpace(viewModel.SourceText))
+                    Focus();
+            }, DispatcherPriority.Background);
         };
+    }
+
+    void ApplyInitialFocus()
+    {
+        if (DataContext is not QuickTranslateViewModel vm) return;
+        if (string.IsNullOrWhiteSpace(vm.SourceText))
+            SourceBox.Focus();
+        else
+            Focus();
+    }
+
+    void OnComboDropDownClosed(object? sender, EventArgs e)
+    {
+        if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
+            Focus();
     }
 
     public void PositionNearCursor(PixelPoint cursor)
@@ -101,10 +119,10 @@ public partial class QuickTranslateWindow : Window
         if (e.Key == Key.Enter &&
             e.KeyModifiers == KeyModifiers.None &&
             vm.CanInsert &&
-            !SourceBox.IsFocused &&
-            e.Source is Visual v &&
-            v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
-            v.FindAncestorOfType<Button>(includeSelf: true) is null)
+            !SourceBox.IsKeyboardFocusWithin &&
+            (e.Source is not Visual v ||
+             (v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+              v.FindAncestorOfType<Button>(includeSelf: true) is null)))
         {
             vm.InsertCommand.Execute(null);
             e.Handled = true;

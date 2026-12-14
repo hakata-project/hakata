@@ -599,9 +599,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             popup.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         else
             popup.PositionNearCursor(trigger.CursorPosition);
-        popup.Show();
-        popup.Activate();
         if (startTranslation)
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
+        popup.Show();
+        popup.Activate();
     }
 }

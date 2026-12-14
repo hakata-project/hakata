@@ -7,7 +7,9 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -457,6 +459,132 @@ public partial class SelfTest
 
             Assert.Equal("de", vm.TargetSelected?.Iso);
             Assert.Equal("[en->de] hello", vm.OutputText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowEnterPastesToTargetAppWhenOpenedWithText()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        var window = new QuickTranslateWindow(vm);
+        var targetHwnd = new IntPtr(0x1234);
+        IntPtr insertedHwnd = IntPtr.Zero;
+        string? insertedText = null;
+        var closed = false;
+        vm.InsertRequested += (h, text) => { insertedHwnd = h; insertedText = text; };
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            // MainWindow.ShowQuickPopup populates the trigger before showing so Opened sees SourceText.
+            vm.LoadTrigger("hello", targetHwnd);
+            window.Show();
+            window.Activate();
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Pump(5);
+
+            Assert.True(vm.CanInsert);
+            Assert.False(window.SourceBox.IsKeyboardFocusWithin);
+            Assert.True(window.IsFocused);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump(5);
+
+            Assert.Equal(targetHwnd, insertedHwnd);
+            Assert.Equal("[en->ru] hello", insertedText);
+            Assert.Equal("hello", vm.SourceText);
+            Assert.True(closed);
+        }
+        finally
+        {
+            if (!closed) window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowEnterPastesEvenWhenLoadTriggerRunsAfterShow()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        var window = new QuickTranslateWindow(vm);
+        var targetHwnd = new IntPtr(0x5678);
+        IntPtr insertedHwnd = IntPtr.Zero;
+        string? insertedText = null;
+        var closed = false;
+        vm.InsertRequested += (h, text) => { insertedHwnd = h; insertedText = text; };
+        window.Closed += (_, _) => closed = true;
+        try
+        {
+            window.Show();
+            window.Activate();
+            vm.LoadTrigger("hello", targetHwnd);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Pump(5);
+
+            Assert.True(vm.CanInsert);
+            Assert.False(window.SourceBox.IsKeyboardFocusWithin);
+            Assert.True(window.IsFocused);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump(5);
+
+            Assert.Equal(targetHwnd, insertedHwnd);
+            Assert.Equal("[en->ru] hello", insertedText);
+            Assert.Equal("hello", vm.SourceText);
+            Assert.True(closed);
+        }
+        finally
+        {
+            if (!closed) window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowKeepsSourceBoxFocusWhenOpenedEmpty()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        var window = new QuickTranslateWindow(vm);
+        var targetHwnd = new IntPtr(0x9ABC);
+        var inserted = false;
+        vm.InsertRequested += (_, _) => inserted = true;
+        try
+        {
+            vm.LoadTrigger("", targetHwnd);
+            window.Show();
+            window.Activate();
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Pump(5);
+
+            Assert.True(window.SourceBox.IsKeyboardFocusWithin);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump(5);
+
+            Assert.False(inserted);
+            Assert.Contains("\n", vm.SourceText);
         }
         finally
         {

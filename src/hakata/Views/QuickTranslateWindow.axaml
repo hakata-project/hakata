@@ -17,6 +17,8 @@
         ShowInTaskbar="False"
         WindowDecorations="None"
         ExtendClientAreaToDecorationsHint="True"
+        Focusable="True"
+        FocusAdorner="{x:Null}"
         Background="Transparent"
         TransparencyLevelHint="Transparent"
         x:CompileBindings="True">
