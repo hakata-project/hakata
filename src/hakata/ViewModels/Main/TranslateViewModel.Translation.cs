@@ -11,6 +11,11 @@ namespace Hakata.ViewModels;
 /// split out of <see cref="TranslateViewModel"/>.</summary>
 public sealed partial class TranslateViewModel
 {
+    sealed class SameLanguageException(string iso) : Exception
+    {
+        public string Iso { get; } = iso;
+    }
+
     /// <summary>
     /// The provider bills speech too. The amount joins the entry the panel is showing; a dictation made
     /// before any translation rides on the next entry instead of vanishing.
@@ -125,8 +130,7 @@ public sealed partial class TranslateViewModel
         InsightsDescription = "";
         ClearBackTranslationState();
         ShowVersionDiff = false;
-        Detected = "";
-        detectedLang = "";
+        SetDetectedLang("");
         TranslitSource = "";
         TranslitTarget = "";
         IsError = false;
@@ -157,14 +161,13 @@ public sealed partial class TranslateViewModel
         var from = ResolveSource("auto");
         var to = ResolveTarget(settings.TargetLang);
         string? mismatchedFrom = null;
-        string? mismatchHint = null;
+        string? flipHint = null;
         LanguageDetectionResult? localDet = null;
         if (from != "auto")
         {
             if (LocalLanguageDetector.CheckScriptAndDetect(text, from, out localDet))
             {
                 mismatchedFrom = from;
-                mismatchHint = $"Input doesn\u2019t match {LanguageNames.Label(from)} \u2014 switched to Detect Language.";
                 from = "auto";
                 SetLanguages("auto", to);
             }
@@ -179,30 +182,48 @@ public sealed partial class TranslateViewModel
         {
             from = localDet.Iso;
             localDetectedIso = localDet.Iso;
-            if (mismatchedFrom is not null && string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
             {
-                to = mismatchedFrom;
-                SetLanguages("auto", to);
-                mismatchHint = $"Input is {LanguageNames.Label(localDet.Iso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                if (mismatchedFrom is not null && !string.Equals(mismatchedFrom, localDet.Iso, StringComparison.OrdinalIgnoreCase))
+                {
+                    to = mismatchedFrom;
+                    SetLanguages("auto", to);
+                    flipHint = $"Input is {LanguageNames.Label(localDet.Iso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                }
+                else
+                {
+                    SetDetectedLang(localDet.Iso);
+                    LanguageHint = $"Already in {LanguageNames.Label(localDet.Iso)} \u2014 choose a different target language.";
+                    LanguageHintIsWarn = false;
+                    IsError = false;
+                    Status = $"Already in {LanguageNames.Label(localDet.Iso)} \u2014 choose a target language.";
+                    return;
+                }
             }
+        }
+        else if (from is not ("auto" or "url") && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        {
+            LanguageHint = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+            LanguageHintIsWarn = false;
+            IsError = false;
+            Status = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+            return;
         }
 
         settings.SourceLang = mismatchedFrom is not null || localDetectedIso is not null ? "auto" : from;
         settings.TargetLang = to;
         var hint = LanguageHintFor();
-        LanguageHint = mismatchHint is not null
-            ? (hint.Length > 0 ? $"{mismatchHint} {hint}" : mismatchHint)
+        LanguageHint = flipHint is not null
+            ? (hint.Length > 0 ? $"{flipHint} {hint}" : flipHint)
             : hint;
+        LanguageHintIsWarn = hint.Length > 0;
 
         CommitOutputEdit();
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
         if (localDetectedIso is not null)
-        {
-            detectedLang = localDetectedIso;
-            Detected = $"Detected ({LanguageNames.Label(localDetectedIso)})";
-        }
+            SetDetectedLang(localDetectedIso);
         IsStale = false;
         shownSource = text; // the run's source: edits away from it go stale, edits back clear it
         // the run's own partial text: the pane may have changed hands while streaming
@@ -213,16 +234,19 @@ public sealed partial class TranslateViewModel
             Status = "Translating…";
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
-                iso => { if (myRun == shown) { detectedLang = iso; Detected = $"Detected ({LanguageNames.Label(iso)})"; } },
+                iso => { if (myRun == shown) SetDetectedLang(iso); },
                 (current, total) => { if (myRun == shown && total > 1) Status = $"Translating ({current}/{total})…"; },
                 resolveTarget: detectedIso =>
                 {
-                    if (mismatchedFrom is null || !string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
                         return to;
+                    if (mismatchedFrom is null || string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase))
+                        throw new SameLanguageException(detectedIso);
                     to = mismatchedFrom;
                     SetLanguages("auto", to);
                     settings.TargetLang = to;
                     LanguageHint = $"Input is {LanguageNames.Label(detectedIso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                    LanguageHintIsWarn = false;
                     return to;
                 });
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
@@ -239,6 +263,12 @@ public sealed partial class TranslateViewModel
             Usage.SetUsage(outcome.Entry); // the entry is authoritative: it already includes detect usage
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun);
+        }
+        catch (SameLanguageException ex)
+        {
+            if (disposed || myRun != run || myRun != shown) return;
+            IsError = false;
+            Status = $"Already in {LanguageNames.Label(ex.Iso)} \u2014 choose a target language.";
         }
         catch (OperationCanceledException)
         {
@@ -278,6 +308,14 @@ public sealed partial class TranslateViewModel
         }
     }
 
+    void SetDetectedLang(string iso)
+    {
+        detectedLang = iso;
+        Detected = iso.Length > 0 ? $"Detected ({LanguageNames.Label(iso)})" : "";
+        SwapCommand.NotifyCanExecuteChanged();
+        LockDetectedCommand.NotifyCanExecuteChanged();
+    }
+
     /// <summary>Romanises both sides of a finished translation and stores them on its entry; a failure
     /// leaves the panes as they are.</summary>
     async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun)
@@ -286,7 +324,8 @@ public sealed partial class TranslateViewModel
         try
         {
             TokenUsage? usage = null;
-            var (translitSource, translitTarget) = await coordinator.TransliterationAsync(source, output, from, to, u => usage = u);
+            var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
+            var (translitSource, translitTarget) = await coordinator.TransliterationAsync(source, output, effectiveFrom, to, u => usage = u);
             if (disposed) return;
             // the request was paid even when a newer run has superseded this one
             AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output));

@@ -21,6 +21,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     bool disposed;
     bool suppressOutputEdit;
     bool outputDirty;
+    bool syncingLanguages;
+    string lastSourceIso = "auto";
+    string lastTargetIso = "en";
     /// <summary>The run whose result the panes currently show. History restore bumps it, so an in-flight
     /// run keeps going but stops repainting the panes; its result still lands in the history list.</summary>
     int shown;
@@ -103,6 +106,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnStatusSettingsTabChanged(int? value) => OnPropertyChanged(nameof(HasStatusSettingsTab));
     [ObservableProperty] private bool isStale;
     [ObservableProperty] private string languageHint = "";
+    [ObservableProperty] private bool languageHintIsWarn;
     [ObservableProperty] private string translitSource = "";
     [ObservableProperty] private string translitTarget = "";
 
@@ -124,6 +128,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
         sourceText = LanguageNames.Label(settings.SourceLang);
         targetText = LanguageNames.Label(settings.TargetLang);
+        lastSourceIso = settings.SourceLang;
+        lastTargetIso = settings.TargetLang;
         Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel, themeApplier);
         charCount = CountLabel(0);
         Presets = new(settingsService,
@@ -213,8 +219,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(InputHintVisible));
         OnPropertyChanged(nameof(IsLongInput));
         LanguageHint = ""; // the previous run's hint no longer describes this text
-        detectedLang = "";
-        if (Detected.Length > 0) Detected = "";
+        LanguageHintIsWarn = false;
+        SetDetectedLang("");
         // an edit leaves the shown result stale until the next run replaces it — unless the edit
         // returns the input to the text the shown output was produced from
         staleReason = "Source edited";
@@ -317,7 +323,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnTranslitSourceChanged(string value) => OnPropertyChanged(nameof(HasTranslitSource));
     partial void OnTranslitTargetChanged(string value) => OnPropertyChanged(nameof(HasTranslitTarget));
 
-    partial void OnDetectedChanged(string value) => OnPropertyChanged(nameof(HasDetected));
+    partial void OnDetectedChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasDetected));
+        SwapCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnLanguageHintChanged(string value) => OnPropertyChanged(nameof(HasLanguageHint));
 

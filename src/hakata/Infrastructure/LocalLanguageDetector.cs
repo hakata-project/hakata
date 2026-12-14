@@ -822,10 +822,8 @@ public static class LocalLanguageDetector
         ScanScripts(span, scriptCounts, out var totalLetters, out var hasVietnameseChar, out var hasUrlOrEmail);
         if (totalLetters == 0) return false;
 
-        var matching = expected.Value == ScriptFamily.Kana
-            ? scriptCounts[(int)ScriptFamily.Kana] + scriptCounts[(int)ScriptFamily.Han]
-            : scriptCounts[(int)expected.Value];
-        if (matching * 10 >= totalLetters * 2) return false;
+        if (!IsExpectedScriptMismatch(scriptCounts, totalLetters, expected.Value))
+            return false;
 
         if (TryDetectFromScanned(span, scriptCounts, totalLetters, hasVietnameseChar, hasUrlOrEmail, out var iso, out var confidence))
             detected = new LanguageDetectionResult(iso, confidence);
@@ -860,30 +858,44 @@ public static class LocalLanguageDetector
         var kana = scriptCounts[(int)ScriptFamily.Kana];
         var han = scriptCounts[(int)ScriptFamily.Han];
         var hangul = scriptCounts[(int)ScriptFamily.Hangul];
-        if (kana >= 2 || (kana == 1 && (totalLetters <= 16 || (kana + han) * 10 >= totalLetters * 2)))
+        var cyrillic = scriptCounts[(int)ScriptFamily.Cyrillic];
+        var arabic = scriptCounts[(int)ScriptFamily.Arabic];
+        var latin = scriptCounts[(int)ScriptFamily.Latin];
+
+        var jaCount = kana + han;
+        if (kana >= 1 &&
+            cyrillic * 2 <= jaCount &&
+            arabic * 2 <= jaCount &&
+            hangul * 2 <= jaCount &&
+            (jaCount * 10 >= totalLetters * 3 || (totalLetters <= 16 && cyrillic == 0 && arabic == 0 && hangul == 0)))
         {
             iso = "ja";
             confidence = 1.0;
             return true;
         }
 
-        if (hangul >= 2 && hangul * 10 >= totalLetters * 2)
+        if (hangul >= 2 &&
+            cyrillic * 2 <= hangul &&
+            arabic * 2 <= hangul &&
+            jaCount * 2 <= hangul &&
+            hangul * 10 >= totalLetters * 2)
         {
             iso = "ko";
             confidence = 1.0;
             return true;
         }
 
-        if (han >= 2 && han * 10 >= totalLetters * 3)
+        if (han >= 2 &&
+            kana == 0 &&
+            cyrillic * 2 <= han &&
+            arabic * 2 <= han &&
+            hangul * 2 <= han &&
+            han * 10 >= totalLetters * 3)
         {
             iso = "zh";
             confidence = 1.0;
             return true;
         }
-
-        var cyrillic = scriptCounts[(int)ScriptFamily.Cyrillic];
-        var arabic = scriptCounts[(int)ScriptFamily.Arabic];
-        var latin = scriptCounts[(int)ScriptFamily.Latin];
 
         // A unique script can only reach >= 60% if none of the shared scripts exceed 40%.
         if (latin * 10 <= totalLetters * 4 &&
@@ -898,12 +910,13 @@ public static class LocalLanguageDetector
 
         // 2. Shared-script statistical + diacritic classification.
         // Prefer Cyrillic / Arabic over Latin when Latin is likely embedded tech terms/names (>=25% non-Latin).
+        var cjk = jaCount + hangul;
         ScriptFamily dominantScript;
-        if (cyrillic >= 3 && cyrillic * 10 >= totalLetters * 2.5 && cyrillic >= arabic)
+        if (cyrillic >= 3 && cyrillic * 10 >= totalLetters * 2.5 && cyrillic >= arabic && cyrillic > cjk)
             dominantScript = ScriptFamily.Cyrillic;
-        else if (arabic >= 3 && arabic * 10 >= totalLetters * 2.5)
+        else if (arabic >= 3 && arabic * 10 >= totalLetters * 2.5 && arabic > cjk)
             dominantScript = ScriptFamily.Arabic;
-        else if (latin * 10 >= totalLetters * 5)
+        else if (latin * 10 >= totalLetters * 5 && latin > cjk * 2)
             dominantScript = ScriptFamily.Latin;
         else
         {
@@ -942,12 +955,12 @@ public static class LocalLanguageDetector
         Span<int> strongHits = stackalloc int[Profiles.Length];
         Span<int> uniqueCharHits = stackalloc int[Profiles.Length];
 
-        var hasNonAsciiLetters = false;
+        var hasLatinDiacritics = false;
         var scoredLetters = 0;
 
         if (!hasUrlOrEmail)
         {
-            ScoreSegment(text, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasNonAsciiLetters, ref scoredLetters);
+            ScoreSegment(text, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasLatinDiacritics, ref scoredLetters);
         }
         else
         {
@@ -955,13 +968,13 @@ public static class LocalLanguageDetector
             while (TryNextToken(text, ref pos, out var token) && scoredLetters < MaxScoreLetters)
             {
                 if (IsUrlOrEmail(token)) continue;
-                ScoreSegment(token, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasNonAsciiLetters, ref scoredLetters);
+                ScoreSegment(token, candidateMask, scores, hits, strongHits, uniqueCharHits, ref hasLatinDiacritics, ref scoredLetters);
             }
         }
 
         // Mild penalty for diacritic-free languages (e.g. English/Dutch/Indonesian) when the text
         // contains Latin diacritics.
-        if (script == ScriptFamily.Latin && hasNonAsciiLetters)
+        if (script == ScriptFamily.Latin && hasLatinDiacritics)
         {
             var penMask = DiacriticFreeLatinMask & candidateMask;
             while (penMask != 0)
@@ -1030,7 +1043,7 @@ public static class LocalLanguageDetector
         Span<int> hits,
         Span<int> strongHits,
         Span<int> uniqueCharHits,
-        ref bool hasNonAsciiLetters,
+        ref bool hasLatinDiacritics,
         ref int scoredLetters)
     {
         Span<char> stackBuf = stackalloc char[StackWordBufLen];
@@ -1082,7 +1095,8 @@ public static class LocalLanguageDetector
 
                 if (Rune.IsLetter(rune))
                 {
-                    hasNonAsciiLetters = true;
+                    if (Classify(rune) == ScriptFamily.Latin)
+                        hasLatinDiacritics = true;
                     scoredLetters++;
                     var lower = Rune.ToLowerInvariant(rune);
 
@@ -1254,9 +1268,20 @@ public static class LocalLanguageDetector
         ScanScripts(text.AsSpan(), scriptCounts, out var totalLetters, out _, out _);
         if (totalLetters == 0) return false;
 
-        var matching = expected.Value == ScriptFamily.Kana
+        return IsExpectedScriptMismatch(scriptCounts, totalLetters, expected.Value);
+    }
+
+    static bool IsExpectedScriptMismatch(ReadOnlySpan<int> scriptCounts, int totalLetters, ScriptFamily expected)
+    {
+        if (expected == ScriptFamily.Han)
+        {
+            var kana = scriptCounts[(int)ScriptFamily.Kana];
+            if (kana >= 2 && kana * 10 >= totalLetters)
+                return true;
+        }
+        var matching = expected == ScriptFamily.Kana
             ? scriptCounts[(int)ScriptFamily.Kana] + scriptCounts[(int)ScriptFamily.Han]
-            : scriptCounts[(int)expected.Value];
+            : scriptCounts[(int)expected];
         return matching * 10 < totalLetters * 2;
     }
 
@@ -1383,6 +1408,7 @@ public static class LocalLanguageDetector
 
     static bool IsUrlOrEmail(ReadOnlySpan<char> token)
     {
+        token = token.Trim("(<[\"'");
         if (token.Length >= 4)
         {
             var c0 = (char)(token[0] | 0x20);

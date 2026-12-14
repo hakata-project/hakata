@@ -141,8 +141,22 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     public async Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
         var raw = await CompleteFencedAsync(QualityTier.Basic, Prompts.DetectSystem, Prompts.UserText(text), 0, ct, onUsage);
-        if (Jsons.TryGet(raw, "iso") is { Length: > 0 } iso) return iso;
+        if (Jsons.TryGet(raw, "iso") is { Length: > 0 } iso) return NormalizeDetectedIso(iso);
         return "auto";
+    }
+
+    internal static string NormalizeDetectedIso(string rawIso)
+    {
+        var code = rawIso.Trim().ToLowerInvariant().Replace('-', '_');
+        if (code is "" or "auto" or "unknown" or "und" or "none" or "n/a")
+            return "auto";
+        if (code is "zh_hans" or "zh_chs") return "zh_cn";
+        if (code is "zh_hant" or "zh_cht") return "zh_tw";
+        if (Languages.NameOf(code) != code) return code;
+        var sep = code.IndexOf('_');
+        if (sep > 0 && Languages.NameOf(code[..sep]) != code[..sep])
+            return code[..sep];
+        return code;
     }
 
     /// <summary>Alternatives for the translation on screen, so they come from the tier that produced it.</summary>
@@ -171,7 +185,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     {
         var raw = await CompleteFencedAsync(settings.Tier,
             fence => Prompts.InsightsSystem(from, to, fence),
-            Prompts.UserText(text, translation), 0.6, ct, onUsage);
+            Prompts.UserText(text, translation), 0.35, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root) return [];
         var list = new List<WordInsight>();
         foreach (var el in Jsons.Elements(root, "insights"))
@@ -214,7 +228,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedAsync(settings.Tier,
             fence => Prompts.BackTranslateSystem(from, to, fence),
             Prompts.UserText(source, translation),
-            ConfiguredTemperature, ct, onUsage);
+            Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);
         var parsed = Jsons.TryGet(raw, "back_translation");
         return TextRules.StripHidden(parsed ?? "");
     }

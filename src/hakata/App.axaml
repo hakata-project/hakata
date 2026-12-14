@@ -760,6 +760,9 @@
         <Style Selector="TextBlock.error">
             <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
         </Style>
+        <Style Selector="TextBlock.warn">
+            <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
+        </Style>
         <!-- the faint footer action that opens a price flyout: still a button, so it must read as one -->
         <Style Selector="TextBlock.link">
             <Setter Property="FontSize" Value="11"/>
@@ -779,6 +782,12 @@
             <Setter Property="Background" Value="Transparent"/>
         </Style>
         <Style Selector=":is(Button).linkButton:pointerover TextBlock.link">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+        <Style Selector=":is(Button).linkButton:pointerover Border.pill">
+            <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        </Style>
+        <Style Selector=":is(Button).linkButton:pointerover TextBlock.chip">
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
         <!-- the bordered panel the result cards and the settings pages build on -->

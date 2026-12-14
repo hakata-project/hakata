@@ -32,7 +32,7 @@ public static class QuickTranslatePresets
             {
                 Complexity = Complexity.Simple,
                 Style = Style.Natural,
-                Context = "Keep the translation concise, direct, and natural.",
+                Context = "Concise, direct phrasing without filler or wordiness, preserving full meaning.",
                 Glossary = glossary,
             }),
             new(FormalId, "Formal", new TranslationOptions

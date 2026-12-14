@@ -152,8 +152,14 @@
                    AutomationProperties.Name="Source text"/>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
                       IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Text="{Binding Detected, StringFormat='Detected: {0}'}"
-                       FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+            <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
+                    ToolTip.Tip="Click to lock this as the source language"
+                    AutomationProperties.Name="Lock detected source language">
+              <Border Classes="pill" Background="{DynamicResource ChipBg}">
+                <TextBlock Classes="chip" Text="{Binding Detected, StringFormat='Detected: {0}'}"
+                           Foreground="{DynamicResource TextFaint}"/>
+              </Border>
+            </Button>
           </StackPanel>
         </Grid>
       </Border>

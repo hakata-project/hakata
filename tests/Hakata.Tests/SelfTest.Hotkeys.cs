@@ -640,8 +640,33 @@ public partial class SelfTest
         Assert.Equal("en", stub.LastTo);
         Assert.Equal(0, stub.DetectCalls);
         Assert.Equal("Detected (Russian)", mainVm.Detected);
-        Assert.Contains("Japanese", mainVm.LanguageHint);
+        Assert.Equal("", mainVm.LanguageHint);
+        Assert.False(mainVm.LanguageHintIsWarn);
+        Assert.True(mainVm.SwapCommand.CanExecute(null));
+        Assert.True(mainVm.LockDetectedCommand.CanExecute(null));
         Assert.Equal("[ru->en] Привет, мы дома", mainVm.OutputText);
+
+        // Clicking the Detected chip locks Russian as the explicit source language and hides the chip.
+        mainVm.LockDetectedCommand.Execute(null);
+        Assert.Equal("ru", mainVm.SourceSelected?.Iso);
+        Assert.Equal("ru", settings.SourceLang);
+        Assert.Equal("", mainVm.Detected);
+        Assert.False(mainVm.LockDetectedCommand.CanExecute(null));
+
+        // Reset back to auto-detect via mismatch and verify Swap moves detected Russian into Target.
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ja");
+        mainVm.SourceText = "Japanese";
+        await mainVm.TranslateAsync();
+        Assert.True(mainVm.SwapCommand.CanExecute(null));
+        mainVm.SwapCommand.Execute(null);
+        Assert.Equal("en", mainVm.SourceSelected?.Iso);
+        Assert.Equal("ru", mainVm.TargetSelected?.Iso);
+        Assert.Equal("", mainVm.Detected);
+
+        // Source-only Website URL cannot be swapped into Target.
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "url");
+        mainVm.SourceText = "Website URL";
+        Assert.False(mainVm.SwapCommand.CanExecute(null));
 
         // 3. Exact reverse-pair paste: Russian -> Japanese selected, user accidentally pastes Japanese -> flips to ja -> ru (never ja -> ja).
         mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ru");
@@ -656,9 +681,17 @@ public partial class SelfTest
         Assert.Equal("ru", mainVm.TargetSelected?.Iso);
         Assert.Equal("ja", stub.LastFrom);
         Assert.Equal("ru", stub.LastTo);
+        Assert.Contains("flipped target to Russian", mainVm.LanguageHint);
+        Assert.False(mainVm.LanguageHintIsWarn);
         Assert.Equal("[ja->ru] こんにちは", mainVm.OutputText);
 
-        // Same in Quick Translate: Russian -> Japanese selected, Japanese text pasted -> flips to ja -> ru.
+        // Unknown typed language keeps warn styling on LanguageHint.
+        mainVm.SourceSelected = null;
+        mainVm.SourceText = "notalanguage";
+        await mainVm.TranslateAsync();
+        Assert.True(mainVm.LanguageHintIsWarn);
+
+        // Same in Quick Translate: Russian -> Japanese selected, Japanese text pasted -> flips to ja -> ru, and Swap uses detected language.
         quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "ru");
         quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "ja");
         quickVm.SourceText = "こんにちは";
@@ -669,6 +702,14 @@ public partial class SelfTest
         Assert.Equal("ja", stub.LastFrom);
         Assert.Equal("ru", stub.LastTo);
         Assert.Equal("[ja->ru] こんにちは", quickVm.OutputText);
+        Assert.True(quickVm.LockDetectedCommand.CanExecute(null));
+        quickVm.LockDetectedCommand.Execute(null);
+        Assert.Equal("ja", quickVm.SourceSelected?.Iso);
+        Assert.Equal("", quickVm.Detected);
+        Assert.True(quickVm.CanSwap);
+        quickVm.SwapCommand.Execute(null);
+        Assert.Equal("ru", quickVm.SourceSelected?.Iso);
+        Assert.Equal("ja", quickVm.TargetSelected?.Iso);
     }
 
     [Fact]
@@ -722,6 +763,82 @@ public partial class SelfTest
         {
             try { Directory.Delete(dir, true); } catch (Exception) { }
         }
+    }
+
+    [Fact]
+    public async Task SameLanguageSelectionAutoSwapsAndAutoDetectNeverTranslatesToItself()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var mainVm = new TranslateViewModel(
+            new SettingsService(settings),
+            history,
+            coordinator,
+            new StubSpeech(),
+            new StubCatalog(),
+            new FakeRecorder(),
+            new FakePlayer());
+
+        // 1. MainWindow: picking Target's language as Source auto-swaps Target to previous Source.
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "en");
+        mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "ru");
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("ru", mainVm.SourceSelected?.Iso);
+        Assert.Equal("en", mainVm.TargetSelected?.Iso);
+
+        // Picking Source's language as Target auto-swaps Source back to previous Target.
+        mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("en", mainVm.SourceSelected?.Iso);
+        Assert.Equal("ru", mainVm.TargetSelected?.Iso);
+
+        // 2. MainWindow: starting from auto -> ru does NOT silently jump Target; picking ru -> ru also stays put and refuses to translate same-to-same.
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "auto");
+        mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "ru");
+        var callsBefore = stub.TranslateCalls;
+        mainVm.InputText = "Привет, мы дома";
+        await mainVm.TranslateAsync();
+        Assert.Equal(callsBefore, stub.TranslateCalls);
+        Assert.Equal("ru", mainVm.TargetSelected?.Iso);
+        Assert.Equal("Detected (Russian)", mainVm.Detected);
+        Assert.Contains("Russian", mainVm.LanguageHint);
+        Assert.False(mainVm.LanguageHintIsWarn);
+
+        // Picking Target's language from Detect Language does not hijack Target from history; Translate refuses same-to-same calmly.
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("ru", mainVm.SourceSelected?.Iso);
+        Assert.Equal("ru", mainVm.TargetSelected?.Iso);
+        await mainVm.TranslateAsync();
+        Assert.Equal(callsBefore, stub.TranslateCalls);
+        Assert.Contains("Russian", mainVm.LanguageHint);
+        Assert.False(mainVm.LanguageHintIsWarn);
+
+        // 3. QuickTranslate: 1-to-1 swap for explicit pair; from auto it does NOT hijack Target on manual pick and blocks explicit same-to-same.
+        using var quickVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "en");
+        quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "ru");
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("ru", quickVm.SourceSelected?.Iso);
+        Assert.Equal("en", quickVm.TargetSelected?.Iso);
+        quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("en", quickVm.SourceSelected?.Iso);
+        Assert.Equal("ru", quickVm.TargetSelected?.Iso);
+
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "auto");
+        quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "ru");
+        Assert.Equal("ru", quickVm.SourceSelected?.Iso);
+        Assert.Equal("ru", quickVm.TargetSelected?.Iso);
+        quickVm.SourceText = "Привет";
+        var quickCallsBefore = stub.TranslateCalls;
+        Assert.False(await quickVm.TranslateAsync());
+        Assert.Equal(quickCallsBefore, stub.TranslateCalls);
+        Assert.Contains("Russian", quickVm.Status);
     }
 
     sealed class PaidTranslationStub(double reportedCost) : StubTranslationProvider

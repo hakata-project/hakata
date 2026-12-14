@@ -126,6 +126,34 @@ public partial class SelfTest
         Assert.True(LocalLanguageDetector.CheckScriptAndDetect("How are you doing today, my friend?", "ru", out var enDet));
         Assert.NotNull(enDet);
         Assert.Equal("en", enDet.Iso);
+
+        // Chat log with Japanese usernames and predominantly Russian body must detect Russian, not Japanese.
+        const string chatLog =
+            "[10:15 AM] ユーザー太郎: Привет, как дела? Сегодня отличная погода и всё работает как надо.\n" +
+            "[10:18 AM] 青空花子 [MOD]: Да, всё в порядке — уже проверили сборку и все тесты прошли успешно.";
+        var chatDet = LocalLanguageDetector.Detect(chatLog);
+        Assert.NotNull(chatDet);
+        Assert.Equal("ru", chatDet.Iso);
+        Assert.True(LocalLanguageDetector.CheckScriptAndDetect(chatLog, "ja", out var mismatchChatDet));
+        Assert.NotNull(mismatchChatDet);
+        Assert.Equal("ru", mismatchChatDet.Iso);
+
+        // Minority Japanese/Korean username inside English or Russian prose must not hijack detection,
+        // and non-Latin usernames must not trigger the Latin-diacritics penalty against English.
+        Assert.Equal("en", LocalLanguageDetector.Detect("[10:15 AM] ユーザー太郎: The build succeeded and all tests passed without any errors.")?.Iso);
+        Assert.Equal("en", LocalLanguageDetector.Detect("ユーザー: Hello, how are you?")?.Iso);
+        Assert.Equal("ru", LocalLanguageDetector.Detect("[10:15 AM] 김철수: Привет, как дела сегодня? Надеюсь, всё хорошо!")?.Iso);
+
+        // Parenthesized/quoted URLs do not leak English path segments into detection.
+        Assert.Equal("ru", LocalLanguageDetector.Detect("(https://example.com/english/documentation/reference/guide) Привет, как дела?")?.Iso);
+
+        // Japanese text containing kanji + kana is incompatible with Chinese ("zh").
+        Assert.True(LocalLanguageDetector.CheckScriptAndDetect("今日は東京へ行きます。天気はとてもいいですね。", "zh", out var jaOverZh));
+        Assert.NotNull(jaOverZh);
+        Assert.Equal("ja", jaOverZh.Iso);
+
+        // Balanced mixed-script text defers to LLM detection instead of guessing.
+        Assert.Null(LocalLanguageDetector.Detect("[10:18 AM] ユーザー青空花子です: Привет мир"));
     }
 
     [Fact]

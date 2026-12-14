@@ -25,7 +25,7 @@
         </AutoCompleteBox>
         <c:IconButton Grid.Column="1" Icon="ArrowLeftRight" IconSize="18" Margin="6,0" Padding="11,0"
                       Classes="fieldRow" VerticalAlignment="Stretch"
-                      Command="{Binding SwapCommand}" ToolTip.Tip="Switch languages (needs a source other than detect)"
+                      Command="{Binding SwapCommand}" ToolTip.Tip="Switch languages (uses detected language when available)"
                       AutomationProperties.Name="Switch languages"/>
         <AutoCompleteBox x:Name="TargetBox" Grid.Column="2" HorizontalAlignment="Stretch"
                          MinWidth="140" MinimumPrefixLength="0" PlaceholderText="Target language"
@@ -39,7 +39,7 @@
           </AutoCompleteBox.InnerRightContent>
         </AutoCompleteBox>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding LanguageHint}" IsVisible="{Binding HasLanguageHint}"
-                   Classes="hint" Foreground="{DynamicResource Warn}" Margin="0,4,0,0"/>
+                   Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="0,4,0,0"/>
       </Grid>
 
       <!-- quality tiers + options disclosure -->
@@ -63,11 +63,6 @@
                           AutomationProperties.Name="Quality: Best"
                           ToolTip.Tip="Professional-grade accuracy, but slower and pricier on your provider."/>
           </StackPanel>
-        </Border>
-
-        <Border Classes="pill" Background="{DynamicResource ChipBg}" VerticalAlignment="Center"
-                IsVisible="{Binding HasDetected}">
-          <TextBlock Classes="chip" x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
         </Border>
 
         <ToggleButton x:Name="OptionsToggle" Classes="disclosure"

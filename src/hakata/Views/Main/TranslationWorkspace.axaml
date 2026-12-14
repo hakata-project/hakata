@@ -12,10 +12,19 @@
     <Border Grid.Column="0" MinWidth="170" Classes="paneCard" Margin="12,10,0,12">
       <Grid RowDefinitions="Auto,*">
         <Border Classes="paneHead">
-          <Grid ColumnDefinitions="Auto,*">
+          <Grid ColumnDefinitions="Auto,Auto,*">
             <TextBlock Classes="paneTitle" Text="Source" VerticalAlignment="Center"
                        ToolTip.Tip="Type here to translate. Ctrl+K puts the caret in the source box from anywhere"/>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button Grid.Column="1" Classes="linkButton" Command="{Binding LockDetectedCommand}"
+                    VerticalAlignment="Center" Margin="8,0,0,0"
+                    IsVisible="{Binding HasDetected}"
+                    ToolTip.Tip="Click to lock this as the source language"
+                    AutomationProperties.Name="Lock detected source language">
+              <Border Classes="pill" Background="{DynamicResource ChipBg}">
+                <TextBlock Classes="chip" x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
+              </Border>
+            </Button>
+            <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
               <c:IconButton x:Name="PasteButton" Icon="ContentPaste" Classes="paneAction"
                             Click="OnPaste" ToolTip.Tip="Paste from clipboard (Ctrl+Shift+V)"
                             AutomationProperties.Name="Paste from the clipboard"/>

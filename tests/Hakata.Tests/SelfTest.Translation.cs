@@ -456,7 +456,7 @@ public partial class SelfTest
             await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("{\"error\":{\"message\":\"Incorrect API key provided\"}}"));
             ctx.Response.Close();
         });
-        var settings = new AppSettings { Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", ApiKey = "bad", Model = "mock" }] };
+        var settings = new AppSettings { TargetLang = "de", Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", ApiKey = "bad", Model = "mock" }] };
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         using var http = new HttpClient();
         var vm = NewTranslateVm(settings, dir, http);
@@ -476,7 +476,7 @@ public partial class SelfTest
                 $"errors: sound maps 401 the same way ('{vm.Status}' / '{vm.StatusTip}')");
 
             // a host that never answers is a reachability hint, not a socket message
-            var dead = new AppSettings { Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://127.0.0.1:1/", Model = "mock" }] };
+            var dead = new AppSettings { TargetLang = "de", Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://127.0.0.1:1/", Model = "mock" }] };
             var vm2 = NewTranslateVm(dead, dir, http);
             vm2.InputText = "hello";
             await vm2.TranslateAsync();
@@ -1677,6 +1677,7 @@ public partial class SelfTest
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         var settings = new AppSettings
         {
+            TargetLang = "de",
             Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "test-key", Model = "mock" }],
         };
         var history = new History(dir);

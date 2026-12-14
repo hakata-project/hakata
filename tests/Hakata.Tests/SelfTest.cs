@@ -363,6 +363,91 @@ public partial class SelfTest : SelfTestBase
     }
 
     [Fact]
+    public void PromptOptimizationContracts()
+    {
+        var o = new TranslationOptions();
+
+        // Source-only "url" must trigger detection instead of claiming "from url"
+        var urlPrompt = Prompts.TranslateSystem("url", "de", o, QualityTier.Standard);
+        Assert.Contains("Detect the language", urlPrompt);
+        Assert.DoesNotContain("from url", urlPrompt);
+
+        // InsightsSystem with "auto" must not assume English
+        var autoInsights = Prompts.InsightsSystem("auto", "de", "f-ins");
+        Assert.DoesNotContain("English words", autoInsights);
+        Assert.Contains("German", autoInsights);
+        Assert.Contains("exact contiguous substring", autoInsights);
+        Assert.Contains("plain English", autoInsights);
+        Assert.Contains("no markdown fences", autoInsights);
+        Assert.Contains("<f-ins>", autoInsights);
+
+        var jaInsights = Prompts.InsightsSystem("ja", "de");
+        Assert.Contains("Japanese words/phrases", jaInsights);
+        Assert.DoesNotContain("<source_text>", jaInsights);
+
+        // Alternatives, ApplyInsight, Transliteration, BackTranslate, Detect enforce raw JSON & fencing
+        var alts = Prompts.AlternativesSystem("en", "fr", 3, "f-alt");
+        Assert.Contains("exactly 3", alts);
+        Assert.Contains("French", alts);
+        Assert.Contains("plain English", alts);
+        Assert.Contains("no markdown fences", alts);
+        Assert.Contains("<f-alt>", alts);
+
+        var apply = Prompts.ApplyInsightSystem("en", "ru", "f-app");
+        Assert.Contains("Russian", apply);
+        Assert.Contains("no markdown fences", apply);
+        Assert.Contains("<f-app>", apply);
+
+        var translit = Prompts.TransliterationSystem("ja", "en", "f-tr");
+        Assert.Contains("Never translate meaning", translit);
+        Assert.Contains("no markdown fences", translit);
+        Assert.Contains("<f-tr>", translit);
+
+        var back = Prompts.BackTranslateSystem("en", "ja", "f-bt");
+        Assert.Contains("English", back);
+        Assert.Contains("Japanese", back);
+        Assert.Contains("never copy, borrow, or infer", back);
+        Assert.Contains("no markdown fences", back);
+        Assert.Contains("<f-bt>", back);
+
+        var detect = Prompts.DetectSystem("f-det");
+        Assert.Contains("ISO-639-3", detect);
+        Assert.Contains("dominant language", detect);
+        Assert.Contains("no markdown fences", detect);
+        Assert.Contains("<f-det>", detect);
+
+        // Token budget & prefix caching: default TranslateSystem stays under 800 chars with nonce at the tail
+        var sysA = Prompts.TranslateSystem("en", "de", o, QualityTier.Standard, "source_text-aaaaaa");
+        var sysB = Prompts.TranslateSystem("en", "de", o, QualityTier.Standard, "source_text-bbbbbb");
+        Assert.True(sysA.Length < 800, $"prompt: expected compact TranslateSystem (<800 chars), got {sysA.Length}");
+        Assert.True(sysA.IndexOf("source_text-aaaaaa", StringComparison.Ordinal) > sysA.Length / 2,
+            "prompt: per-run nonce belongs near the end so the static prefix stays cacheable");
+        Assert.Equal(sysA[..sysA.IndexOf("source_text-", StringComparison.Ordinal)],
+                     sysB[..sysB.IndexOf("source_text-", StringComparison.Ordinal)]);
+
+        // ContinuationUser fences partial output and instructs exact-character continuation
+        var cont = Prompts.ContinuationUser("hello world", "bonjour ", "fr", "f-cont");
+        Assert.Contains("<f-cont>\nhello world\n</f-cont>", cont);
+        Assert.Contains("<partial_translation>\nbonjour \n</partial_translation>", cont);
+        Assert.Contains("exact character", cont);
+
+        // ChunkUser fences preceding context
+        var chunk = Prompts.ChunkUser("Part two.", "de", new ChunkContext(1, 2, "Part one.", "Teil eins."), "f-ch");
+        Assert.Contains("<preceding_context>", chunk);
+        Assert.Contains("</preceding_context>", chunk);
+        Assert.Contains("<f-ch>\nPart two.\n</f-ch>", chunk);
+
+        // Detect ISO normalization handles casing, hyphens, Chinese scripts, and unknown markers
+        Assert.Equal("en", OpenAiCompatibleProvider.NormalizeDetectedIso(" EN "));
+        Assert.Equal("en_us", OpenAiCompatibleProvider.NormalizeDetectedIso("en-US"));
+        Assert.Equal("ja", OpenAiCompatibleProvider.NormalizeDetectedIso("ja-JP"));
+        Assert.Equal("zh_cn", OpenAiCompatibleProvider.NormalizeDetectedIso("zh-Hans"));
+        Assert.Equal("zh_tw", OpenAiCompatibleProvider.NormalizeDetectedIso("zh-Hant"));
+        Assert.Equal("auto", OpenAiCompatibleProvider.NormalizeDetectedIso("und"));
+        Assert.Equal("auto", OpenAiCompatibleProvider.NormalizeDetectedIso("unknown"));
+    }
+
+    [Fact]
     public void JsonSlice()
     {
         Assert.True(Jsons.Slice("```json\n{\"a\":1}\n```") == "{\"a\":1}", "json: strips fences");

@@ -25,6 +25,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     bool disposed;
     bool suppressAutoRetranslate;
     bool skipMismatchOnce;
+    string detectedIso = "";
+    string lastSourceIso = "auto";
+    string lastTargetIso = "en";
     HistoryEntry? lastEntry;
     string? targetAppName;
 
@@ -57,7 +60,14 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string PasteTip => !string.IsNullOrWhiteSpace(targetAppName)
         ? $"Paste translation into {targetAppName} (Enter)"
         : "Paste translation into the active app (Enter)";
-    public bool CanSwap => SourceSelected is { Iso: not "auto" };
+    public bool CanSwap
+    {
+        get
+        {
+            var from = EffectiveSwapSource();
+            return from.Length > 0 && from != "auto" && FindByIso(TargetLanguages, from) is not null;
+        }
+    }
     public string LanguageSummary => $"{SourceSelected?.Name ?? "Detect Language"} → {TargetSelected?.Name ?? "English"}";
     public bool IsBasicTier => Tier == QualityTier.Basic;
     public bool IsStandardTier => Tier == QualityTier.Standard;
@@ -89,6 +99,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
         sourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
         targetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
+        lastSourceIso = sourceSelected.Iso;
+        lastTargetIso = targetSelected.Iso;
         selectedPreset = QuickTranslatePresets.ResolveChoice(PresetChoices, settings.QuickTranslatePresetId);
         tier = settings.QuickTranslateTier;
     }
@@ -113,12 +125,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnSourceTextChanged(string value)
     {
         lastEntry = null;
+        SetDetectedIso("");
         OnPropertyChanged(nameof(CanOpenInMain));
     }
 
     partial void OnSourceSelectedChanged(LangItem? value)
     {
         lastEntry = null;
+        if (!suppressAutoRetranslate && value is { Iso: not "auto" and not "url" } &&
+            TargetSelected is { } tgt &&
+            string.Equals(value.Iso, tgt.Iso, StringComparison.OrdinalIgnoreCase) &&
+            lastSourceIso is not ("auto" or "url") &&
+            !string.Equals(lastSourceIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
+            FindByIso(TargetLanguages, lastSourceIso) is not null)
+        {
+            SetTargetSelection(lastSourceIso);
+        }
+        if (value is not null)
+            lastSourceIso = value.Iso;
         OnPropertyChanged(nameof(CanSwap));
         OnPropertyChanged(nameof(LanguageSummary));
         if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
@@ -128,6 +152,26 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnTargetSelectedChanged(LangItem? value)
     {
         lastEntry = null;
+        if (!suppressAutoRetranslate && value is not null &&
+            SourceSelected is { Iso: not "auto" and not "url" } src &&
+            string.Equals(value.Iso, src.Iso, StringComparison.OrdinalIgnoreCase) &&
+            lastTargetIso is not ("auto" or "url") &&
+            !string.Equals(lastTargetIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
+            FindByIso(SourceLanguages, lastTargetIso) is { } nextSrc)
+        {
+            suppressAutoRetranslate = true;
+            try
+            {
+                SourceSelected = nextSrc;
+                lastSourceIso = nextSrc.Iso;
+            }
+            finally
+            {
+                suppressAutoRetranslate = false;
+            }
+        }
+        if (value is not null)
+            lastTargetIso = value.Iso;
         OnPropertyChanged(nameof(LanguageSummary));
         OnPropertyChanged(nameof(IsTargetPinned));
         OnPropertyChanged(nameof(PinTargetIcon));
@@ -163,6 +207,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             SourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
             TargetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
+            lastSourceIso = SourceSelected.Iso;
+            lastTargetIso = TargetSelected.Iso;
             SelectedPreset = QuickTranslatePresets.ResolveChoice(PresetChoices, settings.QuickTranslatePresetId);
             Tier = settings.QuickTranslateTier;
             SourceText = text ?? "";
@@ -172,7 +218,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             suppressAutoRetranslate = false;
         }
         OutputText = "";
-        Detected = "";
+        SetDetectedIso("");
         Status = "";
         IsError = false;
         OnPropertyChanged(nameof(ModelLabel));
@@ -244,10 +290,17 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         IsError = false;
         Status = "Translating…";
         OutputText = "";
-        Detected = "";
+        SetDetectedIso("");
 
         var from = SourceSelected?.Iso ?? "auto";
         var to = TargetSelected?.Iso ?? "en";
+        if (from is not ("auto" or "url") && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        {
+            Status = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+            IsError = false;
+            IsBusy = false;
+            return false;
+        }
         var skipMismatch = skipMismatchOnce;
         skipMismatchOnce = false;
         string? mismatchedFrom = null;
@@ -284,7 +337,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (from == "auto" && localIso is not null)
         {
             from = localIso;
-            Detected = LanguageNames.Label(localIso);
+            SetDetectedIso(localIso);
             if (string.Equals(localIso, to, StringComparison.OrdinalIgnoreCase))
             {
                 var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, localIso, StringComparison.OrdinalIgnoreCase)
@@ -317,7 +370,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 lang =>
                 {
                     if (myRun != run || disposed) return;
-                    Detected = LanguageNames.Label(lang);
+                    SetDetectedIso(lang);
                 },
                 resolveTarget: detectedIso =>
                 {
@@ -384,7 +437,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         try
         {
             if (FindByIso(TargetLanguages, targetIso) is { } tgt)
+            {
                 TargetSelected = tgt;
+                lastTargetIso = tgt.Iso;
+            }
         }
         finally
         {
@@ -392,19 +448,60 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
+    public bool CanLockDetected =>
+        detectedIso.Length > 0 &&
+        detectedIso != "auto" &&
+        SourceSelected?.Iso == "auto" &&
+        FindByIso(SourceLanguages, detectedIso) is not null;
+
+    [RelayCommand(CanExecute = nameof(CanLockDetected))]
+    void LockDetected()
+    {
+        if (!CanLockDetected) return;
+        var iso = detectedIso;
+        var src = FindByIso(SourceLanguages, iso);
+        if (src is null) return;
+        SetDetectedIso("");
+        suppressAutoRetranslate = true;
+        try
+        {
+            SourceSelected = src;
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+        Status = $"Source set to {src.Name}";
+    }
+
+    string EffectiveSwapSource() =>
+        SourceSelected is { Iso: not "auto" } src ? src.Iso : detectedIso;
+
+    void SetDetectedIso(string iso)
+    {
+        detectedIso = iso;
+        Detected = iso.Length > 0 ? LanguageNames.Label(iso) : "";
+        OnPropertyChanged(nameof(CanSwap));
+        LockDetectedCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand]
     void Swap()
     {
-        if (SourceSelected is not { Iso: not "auto" } src || TargetSelected is null) return;
-        var newTarget = FindByIso(TargetLanguages, src.Iso);
+        var from = EffectiveSwapSource();
+        if (from.Length == 0 || from == "auto" || TargetSelected is null) return;
+        var newTarget = FindByIso(TargetLanguages, from);
         var newSource = FindByIso(SourceLanguages, TargetSelected.Iso);
         if (newSource is null || newTarget is null) return;
 
+        SetDetectedIso("");
         suppressAutoRetranslate = true;
         try
         {
             SourceSelected = newSource;
             TargetSelected = newTarget;
+            lastSourceIso = newSource.Iso;
+            lastTargetIso = newTarget.Iso;
         }
         finally
         {

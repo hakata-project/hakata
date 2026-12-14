@@ -42,9 +42,10 @@ public partial class TranslateViewModel
         AlternativesFailed = false;
         Alternatives = [];
         AlternativesDescription = $"Asking for {settings.Options.AlternativesCount} alternatives…";
+        var effectiveFrom = EffectiveFrom(from);
         await RunExtraAsync(entry, async () =>
         {
-            var (description, items) = await BilledAsync(entry, source, output, u => coordinator.AlternativesAsync(source, output, from, to, u));
+            var (description, items) = await BilledAsync(entry, source, output, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             if (settings.SaveExtras) History.SaveAlternatives(entry, description, items);
             if (!ReferenceEquals(entry, History.Current)) return; // the panes show another entry now
@@ -73,9 +74,10 @@ public partial class TranslateViewModel
         Insights = [];
         InsightsDescription = "Asking for word insights…";
         Status = "Reading the nuance…";
+        var effectiveFrom = EffectiveFrom(from);
         await RunExtraAsync(entry, async () =>
         {
-            var insights = await BilledAsync(entry, source, output, u => coordinator.InsightsAsync(source, output, from, to, u));
+            var insights = await BilledAsync(entry, source, output, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             if (settings.SaveExtras) History.SaveInsights(entry, insights);
             if (!ReferenceEquals(entry, History.Current)) return; // the panes show another entry now
@@ -102,7 +104,7 @@ public partial class TranslateViewModel
     public async Task BackTranslateAsync()
     {
         if (!NeedTranslation("back-translation", out var source, out var output, out var from, out var to)) return;
-        var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
+        var effectiveFrom = EffectiveFrom(from);
         var entry = History.Current;
         BackTranslationVisible = true;
         BackTranslationFailed = false;
@@ -187,7 +189,7 @@ public partial class TranslateViewModel
         var entry = History.Current;
         var source = InputText?.Trim() ?? "";
         var existing = OutputText;
-        var from = ResolveSource("auto");
+        var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
         Status = "Applying variant…";
@@ -211,6 +213,9 @@ public partial class TranslateViewModel
         ex => ReportProviderError(ProviderErrorMessage("Apply variant", ex), ex));
         return applied;
     }
+
+    string EffectiveFrom(string from) =>
+        from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
 
     bool NeedTranslation(string what, out string source, out string output, out string from, out string to)
     {
