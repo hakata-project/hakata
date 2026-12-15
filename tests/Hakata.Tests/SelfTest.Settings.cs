@@ -2375,7 +2375,8 @@ public partial class SelfTest
           "SpeechPricePerMinute": 1e30,
           "SoundPricePerMChars": -1,
           "SoundCacheEntries": -10,
-          "TransliterationMaxChars": -20
+          "TransliterationMaxChars": -20,
+          "FavoriteLanguages": [null, "  JA ", "auto", "url", "klingon", "ja", "EN_US"]
         }
         """;
         var settings = JsonSerializer.Deserialize<AppSettings>(json, AppJson.Options)!;
@@ -2383,6 +2384,11 @@ public partial class SelfTest
 
         Assert.Equal("auto", settings.SourceLang);
         Assert.Equal("en", settings.TargetLang);
+        Assert.Equal(["ja", "en_us"], settings.FavoriteLanguages);
+
+        var legacyUrl = new AppSettings { SourceLang = "url" };
+        SettingsService.Normalize(legacyUrl);
+        Assert.Equal("auto", legacyUrl.SourceLang);
         Assert.Equal("", settings.BasicModel);
         Assert.Equal(0, settings.InputPricePerMTok);
         Assert.True(settings.OutputPricePerMTok <= 1_000_000_000d);

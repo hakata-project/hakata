@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
+using Material.Icons;
 
 namespace Hakata.ViewModels;
 
@@ -118,11 +119,17 @@ public sealed partial class TranslateViewModel
     partial void OnSourceSelectedChanged(LangItem? value)
     {
         if (syncingLanguages) return;
-        if (value is { Iso: not "auto" and not "url" })
+        if (value is not null)
+        {
+            syncingLanguages = true;
+            try { SourceText = value.Name; }
+            finally { syncingLanguages = false; }
+        }
+        if (value is { Iso: not "auto" })
         {
             var currentTarget = ResolveTarget(settings.TargetLang);
             if (string.Equals(value.Iso, currentTarget, StringComparison.OrdinalIgnoreCase) &&
-                lastSourceIso is not ("auto" or "url") &&
+                lastSourceIso != "auto" &&
                 !string.Equals(lastSourceIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
                 TargetLanguages.Any(l => string.Equals(l.Iso, lastSourceIso, StringComparison.OrdinalIgnoreCase)))
             {
@@ -147,10 +154,14 @@ public sealed partial class TranslateViewModel
         if (syncingLanguages) return;
         if (value is not null)
         {
+            syncingLanguages = true;
+            try { TargetText = value.Name; }
+            finally { syncingLanguages = false; }
+
             var currentSource = ResolveSource(settings.SourceLang);
-            if (currentSource is not ("auto" or "url") &&
+            if (currentSource != "auto" &&
                 string.Equals(value.Iso, currentSource, StringComparison.OrdinalIgnoreCase) &&
-                lastTargetIso is not ("auto" or "url") &&
+                lastTargetIso != "auto" &&
                 !string.Equals(lastTargetIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
                 SourceLanguages.Any(l => string.Equals(l.Iso, lastTargetIso, StringComparison.OrdinalIgnoreCase)))
             {
@@ -194,6 +205,122 @@ public sealed partial class TranslateViewModel
         }
     }
 
+    string? ConcreteSourceIso() => ConcreteIso(SourceSelected, SourceText, SourceLanguages);
+
+    string? ConcreteTargetIso() => ConcreteIso(TargetSelected, TargetText, TargetLanguages);
+
+    static string? ConcreteIso(LangItem? selected, string? text, IReadOnlyList<LangItem> items)
+    {
+        if (selected is not null) return Languages.CanonicalIso(selected.Iso);
+        return LanguageCatalog.Find(items, text) is { } match
+            ? Languages.CanonicalIso(match.Iso)
+            : null;
+    }
+
+    bool IsFavoriteIso(string? iso) =>
+        iso is not null &&
+        settings.FavoriteLanguages.Any(f => string.Equals(f, iso, StringComparison.OrdinalIgnoreCase));
+
+    public bool CanFavoriteSource => ConcreteSourceIso() is not null;
+    public bool IsSourceFavorite => IsFavoriteIso(ConcreteSourceIso());
+    public MaterialIconKind SourceFavoriteIcon => IsSourceFavorite ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
+    public string SourceFavoriteTip => FavoriteTipFor(ConcreteSourceIso(), IsSourceFavorite);
+
+    public bool CanFavoriteTarget => ConcreteTargetIso() is not null;
+    public bool IsTargetFavorite => IsFavoriteIso(ConcreteTargetIso());
+    public MaterialIconKind TargetFavoriteIcon => IsTargetFavorite ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
+    public string TargetFavoriteTip => FavoriteTipFor(ConcreteTargetIso(), IsTargetFavorite);
+
+    static string FavoriteTipFor(string? iso, bool isFavorite)
+    {
+        if (iso is null) return "Favorite this language";
+        var name = LanguageNames.Label(iso);
+        return isFavorite
+            ? $"Remove {name} from favorite languages"
+            : $"Add {name} to favorite languages";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanFavoriteSource))]
+    void ToggleSourceFavorite() => ToggleFavoriteLanguage(ConcreteSourceIso());
+
+    [RelayCommand(CanExecute = nameof(CanFavoriteTarget))]
+    void ToggleTargetFavorite() => ToggleFavoriteLanguage(ConcreteTargetIso());
+
+    [RelayCommand]
+    void ToggleFavoriteIso(string? iso) => ToggleFavoriteLanguage(Languages.CanonicalIso(iso));
+
+    void ToggleFavoriteLanguage(string? iso)
+    {
+        if (iso is null) return;
+        var added = settingsService.ToggleFavoriteLanguage(iso, msg => statusSink.Error(msg), out var saveFailed);
+        if (added is null || saveFailed) return;
+        statusSink.Info(added.Value
+            ? $"Added {LanguageNames.Label(iso)} to favorite languages"
+            : $"Removed {LanguageNames.Label(iso)} from favorite languages");
+    }
+
+    void OnFavoriteLanguagesChanged()
+    {
+        if (disposed) return;
+        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!disposed) RefreshLanguageCatalogs();
+            });
+            return;
+        }
+        RefreshLanguageCatalogs();
+    }
+
+    public void RefreshLanguageCatalogs()
+    {
+        var hadSourceSelected = SourceSelected is not null;
+        var prevSourceIso = SourceSelected?.Iso;
+        var prevSourceText = SourceText;
+        var hadTargetSelected = TargetSelected is not null;
+        var prevTargetIso = TargetSelected?.Iso;
+        var prevTargetText = TargetText;
+
+        SourceLanguages = LanguageCatalog.Build(historyStore.Entries, includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(historyStore.Entries, includeAuto: false, settings.FavoriteLanguages);
+        OnPropertyChanged(nameof(SourceLanguages));
+        OnPropertyChanged(nameof(TargetLanguages));
+
+        syncingLanguages = true;
+        try
+        {
+            SourceSelected = hadSourceSelected && prevSourceIso is not null
+                ? SourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, prevSourceIso, StringComparison.OrdinalIgnoreCase))
+                : null;
+            SourceText = prevSourceText;
+            TargetSelected = hadTargetSelected && prevTargetIso is not null
+                ? TargetLanguages.FirstOrDefault(l => string.Equals(l.Iso, prevTargetIso, StringComparison.OrdinalIgnoreCase))
+                : null;
+            TargetText = prevTargetText;
+        }
+        finally
+        {
+            syncingLanguages = false;
+        }
+
+        NotifyFavoriteLanguagesChanged();
+    }
+
+    void NotifyFavoriteLanguagesChanged()
+    {
+        OnPropertyChanged(nameof(CanFavoriteSource));
+        OnPropertyChanged(nameof(IsSourceFavorite));
+        OnPropertyChanged(nameof(SourceFavoriteIcon));
+        OnPropertyChanged(nameof(SourceFavoriteTip));
+        OnPropertyChanged(nameof(CanFavoriteTarget));
+        OnPropertyChanged(nameof(IsTargetFavorite));
+        OnPropertyChanged(nameof(TargetFavoriteIcon));
+        OnPropertyChanged(nameof(TargetFavoriteTip));
+        ToggleSourceFavoriteCommand.NotifyCanExecuteChanged();
+        ToggleTargetFavoriteCommand.NotifyCanExecuteChanged();
+    }
+
     void OnLanguageInputChanged()
     {
         LanguageHint = "";
@@ -201,6 +328,7 @@ public sealed partial class TranslateViewModel
         SwapCommand.NotifyCanExecuteChanged();
         LockDetectedCommand.NotifyCanExecuteChanged();
         RefreshGlossary();
+        NotifyFavoriteLanguagesChanged();
     }
 
     /// <summary>Explains a typed language that matched nothing, instead of silently falling back.</summary>

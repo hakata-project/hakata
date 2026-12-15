@@ -38,8 +38,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     AppSettings settings => settingsService.Settings;
 
-    public List<LangItem> SourceLanguages { get; }
-    public List<LangItem> TargetLanguages { get; }
+    public List<LangItem> SourceLanguages { get; private set; }
+    public List<LangItem> TargetLanguages { get; private set; }
     public IReadOnlyList<QuickPresetChoice> PresetChoices { get; }
 
     [ObservableProperty] private LangItem? sourceSelected;
@@ -79,6 +79,14 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string PinTargetTip => IsTargetPinned
         ? $"Pinned as default target ({TargetSelected?.Name}); click to unpin"
         : $"Pin {TargetSelected?.Name ?? "language"} as default Quick Translate target";
+    public bool CanFavoriteTarget => TargetSelected is { } t && Languages.IsKnown(t.Iso);
+    public bool IsTargetFavorite =>
+        TargetSelected is { } t &&
+        settings.FavoriteLanguages.Any(f => string.Equals(f, t.Iso, StringComparison.OrdinalIgnoreCase));
+    public MaterialIconKind TargetFavoriteIcon => IsTargetFavorite ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
+    public string TargetFavoriteTip => IsTargetFavorite
+        ? $"Remove {TargetSelected?.Name} from favorite languages"
+        : $"Add {TargetSelected?.Name ?? "language"} to favorite languages";
     public string ModelLabel => settings.HasProvider
         ? (settings.Route(Tier).Model is { Length: > 0 } m ? m : "no model")
         : "no provider";
@@ -93,9 +101,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         this.settingsService = settingsService;
         this.coordinator = coordinator;
         this.history = history;
-        SourceLanguages = LanguageCatalog.Build([], includeAuto: true);
-        TargetLanguages = LanguageCatalog.Build([], includeAuto: false);
+        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
         PresetChoices = QuickTranslatePresets.BuildChoices(settings);
+        settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
 
         sourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
         targetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
@@ -132,10 +141,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnSourceSelectedChanged(LangItem? value)
     {
         lastEntry = null;
-        if (!suppressAutoRetranslate && value is { Iso: not "auto" and not "url" } &&
+        if (!suppressAutoRetranslate && value is { Iso: not "auto" } &&
             TargetSelected is { } tgt &&
             string.Equals(value.Iso, tgt.Iso, StringComparison.OrdinalIgnoreCase) &&
-            lastSourceIso is not ("auto" or "url") &&
+            lastSourceIso != "auto" &&
             !string.Equals(lastSourceIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
             FindByIso(TargetLanguages, lastSourceIso) is not null)
         {
@@ -153,9 +162,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         lastEntry = null;
         if (!suppressAutoRetranslate && value is not null &&
-            SourceSelected is { Iso: not "auto" and not "url" } src &&
+            SourceSelected is { Iso: not "auto" } src &&
             string.Equals(value.Iso, src.Iso, StringComparison.OrdinalIgnoreCase) &&
-            lastTargetIso is not ("auto" or "url") &&
+            lastTargetIso != "auto" &&
             !string.Equals(lastTargetIso, value.Iso, StringComparison.OrdinalIgnoreCase) &&
             FindByIso(SourceLanguages, lastTargetIso) is { } nextSrc)
         {
@@ -176,6 +185,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(IsTargetPinned));
         OnPropertyChanged(nameof(PinTargetIcon));
         OnPropertyChanged(nameof(PinTargetTip));
+        NotifyTargetFavoriteState();
         if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText))
             _ = TranslateAsync();
     }
@@ -205,6 +215,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         suppressAutoRetranslate = true;
         try
         {
+            SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+            TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
+            OnPropertyChanged(nameof(SourceLanguages));
+            OnPropertyChanged(nameof(TargetLanguages));
             SourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
             TargetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
             lastSourceIso = SourceSelected.Iso;
@@ -217,6 +231,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             suppressAutoRetranslate = false;
         }
+        NotifyTargetFavoriteState();
         OutputText = "";
         SetDetectedIso("");
         Status = "";
@@ -266,6 +281,77 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         IsError = false;
     }
 
+    [RelayCommand(CanExecute = nameof(CanFavoriteTarget))]
+    void ToggleTargetFavorite() => ToggleFavoriteIso(TargetSelected?.Iso);
+
+    [RelayCommand]
+    void ToggleFavoriteIso(string? iso)
+    {
+        if (Languages.CanonicalIso(iso) is not { } canonical) return;
+        var added = settingsService.ToggleFavoriteLanguage(canonical, msg =>
+        {
+            if (!string.IsNullOrEmpty(msg))
+            {
+                Status = msg;
+                IsError = true;
+            }
+        }, out var saveFailed);
+        if (added is null || saveFailed) return;
+
+        Status = added.Value
+            ? $"Added {LanguageNames.Label(canonical)} to favorite languages"
+            : $"Removed {LanguageNames.Label(canonical)} from favorite languages";
+        IsError = false;
+    }
+
+    void OnFavoriteLanguagesChanged()
+    {
+        if (disposed) return;
+        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!disposed) RefreshLanguageCatalogs();
+            });
+            return;
+        }
+        RefreshLanguageCatalogs();
+    }
+
+    void RefreshLanguageCatalogs()
+    {
+        var prevSourceIso = SourceSelected?.Iso ?? "auto";
+        var prevTargetIso = TargetSelected?.Iso ?? QuickTranslatePresets.ResolveDefaultTargetIso(settings);
+
+        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
+        OnPropertyChanged(nameof(SourceLanguages));
+        OnPropertyChanged(nameof(TargetLanguages));
+
+        suppressAutoRetranslate = true;
+        try
+        {
+            SourceSelected = FindByIso(SourceLanguages, prevSourceIso) ?? SourceLanguages[0];
+            TargetSelected = FindByIso(TargetLanguages, prevTargetIso) ?? TargetLanguages[0];
+            lastSourceIso = SourceSelected.Iso;
+            lastTargetIso = TargetSelected.Iso;
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+        NotifyTargetFavoriteState();
+    }
+
+    void NotifyTargetFavoriteState()
+    {
+        OnPropertyChanged(nameof(CanFavoriteTarget));
+        OnPropertyChanged(nameof(IsTargetFavorite));
+        OnPropertyChanged(nameof(TargetFavoriteIcon));
+        OnPropertyChanged(nameof(TargetFavoriteTip));
+        ToggleTargetFavoriteCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand]
     public async Task<bool> TranslateAsync()
     {
@@ -294,7 +380,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
         var from = SourceSelected?.Iso ?? "auto";
         var to = TargetSelected?.Iso ?? "en";
-        if (from is not ("auto" or "url") && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
             Status = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
             IsError = false;
@@ -560,6 +646,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         coordinator.Cancel();
     }
 }

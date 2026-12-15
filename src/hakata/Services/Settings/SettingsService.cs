@@ -206,8 +206,11 @@ public sealed class SettingsService
         settings.StandardEffort ??= "";
         settings.BestEffort ??= "";
         settings.IgnoredUpdateTag ??= "";
-        if (string.IsNullOrWhiteSpace(settings.SourceLang)) settings.SourceLang = "auto";
+        if (string.IsNullOrWhiteSpace(settings.SourceLang) ||
+            string.Equals(settings.SourceLang, "url", StringComparison.OrdinalIgnoreCase))
+            settings.SourceLang = "auto";
         if (string.IsNullOrWhiteSpace(settings.TargetLang)) settings.TargetLang = "en";
+        settings.FavoriteLanguages = NormalizeFavoriteLanguages(settings.FavoriteLanguages);
         // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
         if (!Enum.IsDefined(settings.Tier)) settings.Tier = QualityTier.Standard;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
@@ -233,6 +236,19 @@ public sealed class SettingsService
         if (!double.IsFinite(settings.WindowWidth) || settings.WindowWidth <= 0) settings.WindowWidth = AppSettings.DefaultWindowWidth;
         if (!double.IsFinite(settings.WindowHeight) || settings.WindowHeight <= 0) settings.WindowHeight = AppSettings.DefaultWindowHeight;
         settings.SettingsTab = Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+    }
+
+    static List<string> NormalizeFavoriteLanguages(IEnumerable<string>? favorites)
+    {
+        var result = new List<string>();
+        if (favorites is null) return result;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var iso in favorites)
+        {
+            if (Languages.CanonicalIso(iso) is { } canonical && seen.Add(canonical))
+                result.Add(canonical);
+        }
+        return result;
     }
 
     static string NormalizeGlossaryLang(string? iso)
@@ -329,6 +345,44 @@ public sealed class SettingsService
 
     /// <summary>Raised after Save() writes settings.json, so live listeners (such as global hotkeys) can re-read.</summary>
     public event Action? Saved;
+
+    /// <summary>Raised after favorite languages change, so live pickers rebuild their lists.</summary>
+    public event Action? FavoriteLanguagesChanged;
+
+    /// <summary>
+    /// Adds or removes <paramref name="iso"/> from <see cref="AppSettings.FavoriteLanguages"/>,
+    /// saves, and notifies listeners. Returns whether the language is now a favorite, or null when invalid.
+    /// </summary>
+    public bool? ToggleFavoriteLanguage(string? iso, Action<string>? report, out bool saveFailed)
+    {
+        saveFailed = false;
+        if (Languages.CanonicalIso(iso) is not { } canonical) return null;
+
+        var added = false;
+        var failed = false;
+        TryMutate(s =>
+        {
+            s.FavoriteLanguages = NormalizeFavoriteLanguages(s.FavoriteLanguages);
+            var idx = s.FavoriteLanguages.FindIndex(l => string.Equals(l, canonical, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+            {
+                s.FavoriteLanguages.RemoveAt(idx);
+                added = false;
+            }
+            else
+            {
+                s.FavoriteLanguages.Add(canonical);
+                added = true;
+            }
+        }, "Could not save favorite languages: ", msg =>
+        {
+            failed = true;
+            report?.Invoke(msg);
+        });
+        saveFailed = failed;
+        FavoriteLanguagesChanged?.Invoke();
+        return added;
+    }
 
     /// <summary>
     /// The only way a price changes outside the settings dialog: apply both, save (unless

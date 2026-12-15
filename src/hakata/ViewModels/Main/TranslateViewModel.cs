@@ -15,6 +15,7 @@ namespace Hakata.ViewModels;
 public sealed partial class TranslateViewModel : Observable, IDisposable
 {
     readonly SettingsService settingsService;
+    readonly History historyStore;
     readonly TranslationCoordinator coordinator;
     readonly StatusSink statusSink;
     int run;
@@ -34,8 +35,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     AppSettings settings => settingsService.Settings;
 
-    public List<LangItem> SourceLanguages { get; }
-    public List<LangItem> TargetLanguages { get; }
+    public List<LangItem> SourceLanguages { get; private set; }
+    public List<LangItem> TargetLanguages { get; private set; }
     public HistoryViewModel History { get; }
     public PresetsViewModel Presets { get; }
     public UsageViewModel Usage { get; }
@@ -115,12 +116,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         IThemeApplier? themeApplier = null)
     {
         this.settingsService = settingsService;
+        this.historyStore = history;
         this.coordinator = coordinator;
         statusSink = new(message => Status = message, error => IsError = error,
             detail => StatusDetail = detail, tab => StatusSettingsTab = tab);
 
-        SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true);
-        TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false);
+        SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
+        settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         History = new HistoryViewModel(history, message => Status = message, Restore);
         // a store that could not be read is reported once, not silently replaced
         if (history.RecoveryNotice is { } historyNotice) Status = historyNotice;
@@ -128,6 +131,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
         sourceText = LanguageNames.Label(settings.SourceLang);
         targetText = LanguageNames.Label(settings.TargetLang);
+        sourceSelected = SourceLanguages.Find(l => string.Equals(l.Iso, settings.SourceLang, StringComparison.OrdinalIgnoreCase));
+        targetSelected = TargetLanguages.Find(l => string.Equals(l.Iso, settings.TargetLang, StringComparison.OrdinalIgnoreCase));
         lastSourceIso = settings.SourceLang;
         lastTargetIso = settings.TargetLang;
         Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel, themeApplier);
@@ -350,6 +355,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         CommitOutputEdit();
         disposed = true;
+        settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         Cts.CancelAndDispose(ref copyStatusCts);
         Speak.Dispose();
         Dictation.Dispose();

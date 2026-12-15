@@ -1326,6 +1326,16 @@ public static class LocalLanguageDetector
             }
         }
 
+        if (settings.FavoriteLanguages is { Count: > 0 } favorites)
+        {
+            foreach (var fav in favorites)
+            {
+                if (Languages.CanonicalIso(fav) is { } canonical &&
+                    !string.Equals(canonical, detectedIso, StringComparison.OrdinalIgnoreCase))
+                    return canonical;
+            }
+        }
+
         return string.Equals(detectedIso, "en", StringComparison.OrdinalIgnoreCase) ? null : "en";
     }
 

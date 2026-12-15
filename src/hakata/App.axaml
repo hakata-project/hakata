@@ -377,6 +377,11 @@
              and this style-setter resource both apply. Kept as a class so the colour follows the theme resource. -->
         <Style Selector="c|IconButton.starred">
             <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="c|IconButton.starred:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="Opacity" Value="1"/>
         </Style>
         <!-- a history row keeps one star: faint, so it is discoverable, and full strength on hover,
              selection or keyboard focus. Opacity 0 left an invisible but clickable and focusable

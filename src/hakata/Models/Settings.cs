@@ -141,6 +141,7 @@ public sealed class AppSettings
     // ui state
     public string SourceLang { get; set; } = "auto";
     public string TargetLang { get; set; } = "en";
+    public List<string> FavoriteLanguages { get; set; } = [];
     // follow the OS until the user picks a side: the header button then cycles light → dark → system
     public ThemeMode Theme { get; set; } = ThemeMode.System;
     public bool OptionsVisible { get; set; }

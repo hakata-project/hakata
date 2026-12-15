@@ -14,8 +14,6 @@ public partial class TranslationOptionsBar : UserControl
     public TranslationOptionsBar()
     {
         InitializeComponent();
-        SourceBox.ItemFilter = FuzzyMatch.Matches;
-        TargetBox.ItemFilter = FuzzyMatch.Matches;
         DataContextChanged += (_, _) => SyncPresetSubscription();
         AttachedToVisualTree += (_, _) => SyncPresetSubscription();
         DetachedFromVisualTree += (_, _) => DetachPresets();

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Hakata.Models;
 
-public sealed record LangItem(string Iso, string Name)
+public sealed record LangItem(string Iso, string Name, bool IsFavorite = false)
 {
     public override string ToString() => Name;
 }

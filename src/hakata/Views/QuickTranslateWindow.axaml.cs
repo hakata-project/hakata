@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Controls;
 using Hakata.ViewModels;
 
 namespace Hakata.Views;
@@ -91,6 +92,7 @@ public partial class QuickTranslateWindow : Window
     internal static bool ShouldStartWindowDrag(object? source) =>
         source is not Visual v ||
         (v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+         v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
          v.FindAncestorOfType<Button>(includeSelf: true) is null &&
          v.FindAncestorOfType<TextBox>(includeSelf: true) is null);
 
@@ -122,6 +124,7 @@ public partial class QuickTranslateWindow : Window
             !SourceBox.IsKeyboardFocusWithin &&
             (e.Source is not Visual v ||
              (v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+              v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
               v.FindAncestorOfType<Button>(includeSelf: true) is null)))
         {
             vm.InsertCommand.Execute(null);

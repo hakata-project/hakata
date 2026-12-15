@@ -38,19 +38,14 @@
               PointerPressed="OnTitleBarPointerPressed">
         <Grid ColumnDefinitions="*,Auto">
           <Grid Grid.Column="0" ColumnDefinitions="*,Auto,*,Auto" Margin="0,0,8,0" VerticalAlignment="Center">
-            <ComboBox x:Name="SourceLangCombo"
-                      Grid.Column="0"
-                      ItemsSource="{Binding SourceLanguages}"
-                      SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
-                      HorizontalAlignment="Stretch"
-                      MinWidth="110" FontSize="12"
-                      AutomationProperties.Name="Source language">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+            <c:LanguagePicker x:Name="SourceLangCombo"
+                              Grid.Column="0"
+                              ItemsSource="{Binding SourceLanguages}"
+                              SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
+                              HorizontalAlignment="Stretch"
+                              MinWidth="110" MinHeight="28" Padding="8,2" FontSize="12"
+                              AutomationProperties.Name="Source language"/>
 
             <c:IconButton Grid.Column="1"
                           Margin="6,0"
@@ -59,19 +54,14 @@
                           IsEnabled="{Binding CanSwap}"
                           ToolTip.Tip="Swap languages"/>
 
-            <ComboBox x:Name="TargetLangCombo"
-                      Grid.Column="2"
-                      ItemsSource="{Binding TargetLanguages}"
-                      SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
-                      HorizontalAlignment="Stretch"
-                      MinWidth="110" FontSize="12"
-                      AutomationProperties.Name="Target language">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+            <c:LanguagePicker x:Name="TargetLangCombo"
+                              Grid.Column="2"
+                              ItemsSource="{Binding TargetLanguages}"
+                              SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
+                              HorizontalAlignment="Stretch"
+                              MinWidth="110" MinHeight="28" Padding="8,2" FontSize="12"
+                              AutomationProperties.Name="Target language"/>
 
             <c:IconButton x:Name="PinTargetButton"
                           Grid.Column="3"

@@ -201,7 +201,7 @@ public sealed partial class TranslateViewModel
                 }
             }
         }
-        else if (from is not ("auto" or "url") && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        else if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
             LanguageHint = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
             LanguageHintIsWarn = false;

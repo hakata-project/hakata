@@ -296,7 +296,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         globalHotkey = string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : settings.GlobalHotkey;
         doubleCopyEnabled = settings.DoubleCopyEnabled;
         selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
-        var langs = LanguageCatalog.Build([], includeAuto: false);
+        var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
         QuickTargetLangChoices = [new LangItem("", "Follow main window"), .. langs];
         QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)"), .. langs];
         QuickPresetChoices = QuickTranslatePresets.BuildChoices(settings);

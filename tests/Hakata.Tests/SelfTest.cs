@@ -492,8 +492,8 @@ public partial class SelfTest : SelfTestBase
         var target = LanguageCatalog.Build(history, includeAuto: false);
 
         Assert.True(source[0] is { Iso: "auto", Name: "Detect Language" }, "catalog: detect-language entry first");
-        Assert.True(source[1] is { Iso: "url" }, "catalog: Website URL stays a source-only extra");
-        Assert.True(source[2].Iso == "fr" && source[3].Iso == "de", "catalog: history usage orders the list");
+        Assert.DoesNotContain(source, l => l.Iso == "url");
+        Assert.True(source[1].Iso == "fr" && source[2].Iso == "de", "catalog: history usage orders the list");
         Assert.True(target.Count == Languages.All.Length && target.All(l => l.Iso != "auto" && l.Iso != "url"),
             "catalog: target list has no auto and no url");
 
@@ -505,6 +505,17 @@ public partial class SelfTest : SelfTestBase
         Assert.True(LanguageCatalog.Resolve(target, "garbage", new LangItem("fr", "French"), "en") == "fr", "catalog: selection wins over text");
         Assert.True(LanguageCatalog.Resolve(target, "garbage", null, "en") == "en", "catalog: unknown text falls back");
         Assert.True(LanguageCatalog.Resolve(target, "  ", null, "en") == "en", "catalog: blank text falls back");
+
+        var favSource = LanguageCatalog.Build(history, includeAuto: true, ["ja", "DE", "auto", "unknown", "ja"]);
+        var favTarget = LanguageCatalog.Build(history, includeAuto: false, ["ja", "DE"]);
+        Assert.Equal("auto", favSource[0].Iso);
+        Assert.Equal("ja", favSource[1].Iso);
+        Assert.Equal("de", favSource[2].Iso);
+        Assert.Equal("fr", favSource[3].Iso);
+        Assert.True(favSource[1].IsFavorite && favSource[2].IsFavorite && !favSource[3].IsFavorite);
+        Assert.Equal("ja", favTarget[0].Iso);
+        Assert.Equal("de", favTarget[1].Iso);
+        Assert.True(favTarget[0].IsFavorite && favTarget[1].IsFavorite && !favTarget[2].IsFavorite);
     }
 
     [Fact]

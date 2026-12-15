@@ -398,6 +398,15 @@ public static class Languages
     static readonly FrozenDictionary<string, string> ByIso =
         All.ToFrozenDictionary(l => l.Iso, l => l.Name, StringComparer.Ordinal);
 
+    static readonly FrozenDictionary<string, string> CanonicalByIso =
+        All.ToFrozenDictionary(l => l.Iso, l => l.Iso, StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsKnown(string? iso) =>
+        !string.IsNullOrWhiteSpace(iso) && CanonicalByIso.ContainsKey(iso.Trim());
+
+    public static string? CanonicalIso(string? iso) =>
+        string.IsNullOrWhiteSpace(iso) ? null : CanonicalByIso.GetValueOrDefault(iso.Trim());
+
     public static string NameOf(string? iso) =>
         string.IsNullOrEmpty(iso) ? "" : ByIso.GetValueOrDefault(iso, iso);
 }

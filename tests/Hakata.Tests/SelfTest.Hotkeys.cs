@@ -663,9 +663,9 @@ public partial class SelfTest
         Assert.Equal("ru", mainVm.TargetSelected?.Iso);
         Assert.Equal("", mainVm.Detected);
 
-        // Source-only Website URL cannot be swapped into Target.
-        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "url");
-        mainVm.SourceText = "Website URL";
+        // Detect Language cannot be swapped into Target, and Website URL is no longer offered.
+        Assert.DoesNotContain(mainVm.SourceLanguages, l => l.Iso == "url");
+        mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "auto");
         Assert.False(mainVm.SwapCommand.CanExecute(null));
 
         // 3. Exact reverse-pair paste: Russian -> Japanese selected, user accidentally pastes Japanese -> flips to ja -> ru (never ja -> ja).
@@ -839,6 +839,195 @@ public partial class SelfTest
         Assert.False(await quickVm.TranslateAsync());
         Assert.Equal(quickCallsBefore, stub.TranslateCalls);
         Assert.Contains("Russian", quickVm.Status);
+    }
+
+    [AvaloniaFact]
+    public void FavoriteLanguagesToggleAndSyncBetweenMainAndQuickTranslate()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            SourceLang = "auto",
+            TargetLang = "en",
+            FavoriteLanguages = ["ja"],
+        };
+        var settingsSvc = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var mainVm = new TranslateViewModel(
+            settingsSvc,
+            history,
+            coordinator,
+            new StubSpeech(),
+            new StubCatalog(),
+            new FakeRecorder(),
+            new FakePlayer());
+        using var quickVm = new QuickTranslateViewModel(settingsSvc, coordinator, history);
+
+        // Initial catalog puts Detect Language, then Japanese (favorite).
+        Assert.Equal("ja", mainVm.SourceLanguages[1].Iso);
+        Assert.True(mainVm.SourceLanguages[1].IsFavorite);
+        Assert.Equal("ja", mainVm.TargetLanguages[0].Iso);
+        Assert.Equal("ja", quickVm.TargetLanguages[0].Iso);
+
+        // Source is "auto": cannot favorite Detect Language.
+        Assert.False(mainVm.CanFavoriteSource);
+        Assert.False(mainVm.ToggleSourceFavoriteCommand.CanExecute(null));
+
+        // Concrete target ("en"): star it from main window and verify both VMs update live.
+        Assert.True(mainVm.CanFavoriteTarget);
+        Assert.False(mainVm.IsTargetFavorite);
+        mainVm.ToggleTargetFavoriteCommand.Execute(null);
+        Assert.Equal(["ja", "en"], settings.FavoriteLanguages);
+        Assert.True(mainVm.IsTargetFavorite);
+        Assert.True(quickVm.IsTargetFavorite);
+        Assert.Equal("en", mainVm.TargetLanguages[1].Iso);
+        Assert.True(mainVm.TargetLanguages[1].IsFavorite);
+        Assert.Equal("en", quickVm.TargetLanguages[1].Iso);
+        Assert.True(quickVm.TargetLanguages[1].IsFavorite);
+
+        // Switching quick target to German and starring it from QuickTranslateWindow syncs back to mainVm.
+        var window = new QuickTranslateWindow(quickVm);
+        try
+        {
+            window.Show();
+            quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "de");
+            Assert.False(quickVm.IsTargetFavorite);
+            Assert.True(quickVm.ToggleTargetFavoriteCommand.CanExecute(null));
+            quickVm.ToggleTargetFavoriteCommand.Execute(null);
+            Assert.Equal(["ja", "en", "de"], settings.FavoriteLanguages);
+            Assert.True(quickVm.IsTargetFavorite);
+            Assert.Equal("de", mainVm.TargetLanguages[2].Iso);
+            Assert.True(mainVm.TargetLanguages[2].IsFavorite);
+
+            // Unstar German from QuickTranslateWindow.
+            quickVm.ToggleTargetFavoriteCommand.Execute(null);
+            Assert.Equal(["ja", "en"], settings.FavoriteLanguages);
+            Assert.False(quickVm.IsTargetFavorite);
+            Assert.False(mainVm.TargetLanguages.First(l => l.Iso == "de").IsFavorite);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        // Smart target fallback uses FavoriteLanguages when history is empty and detected == target ("en").
+        var smart = LocalLanguageDetector.ResolveSmartTarget("en", "en", settings, history: []);
+        Assert.Equal("ja", smart);
+    }
+
+    [AvaloniaFact]
+    public void LanguagePickerPopoverSearchesStarsAndCancelsSafely()
+    {
+        var items = new List<LangItem>
+        {
+            new("auto", "Detect Language"),
+            new("ja", "Japanese", IsFavorite: true),
+            new("en", "English"),
+            new("de", "German"),
+            new("es", "Spanish"),
+        };
+        string? toggledIso = null;
+        var picker = new Hakata.Controls.LanguagePicker
+        {
+            Width = 220,
+            ItemsSource = items,
+            SelectedItem = items[2],
+            ToggleFavoriteCommand = new CommunityToolkit.Mvvm.Input.RelayCommand<string>(iso => toggledIso = iso),
+        };
+        var window = new Window { Width = 400, Height = 300, Content = picker };
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Clicking the trigger button opens the full list without filtering down to "English".
+            var triggerBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
+                .OfType<Button>()
+                .FirstOrDefault();
+            Assert.NotNull(triggerBtn);
+            triggerBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(picker.IsDropDownOpen);
+            var popup = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
+                .OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault();
+            Assert.NotNull(popup?.Child);
+            var searchBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<TextBox>()
+                .FirstOrDefault(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Search language");
+            var list = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<ListBox>().FirstOrDefault();
+            Assert.NotNull(searchBox);
+            Assert.NotNull(list);
+
+            static List<string> RowNames(ListBox lb) =>
+                lb.ItemsSource?.Cast<object?>()
+                    .Select(x => x?.GetType().GetProperty("Item")?.GetValue(x)?.ToString() ?? "")
+                    .ToList() ?? [];
+
+            Assert.Equal(["Detect Language", "Japanese", "English", "German", "Spanish"], RowNames(list));
+
+            // Typing inside the popup search filters by name or ISO code, putting exact ISO matches first.
+            searchBox.Text = "es";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["Spanish", "Japanese", "English"], RowNames(list));
+
+            // Clear search resets the query while leaving the selected language ("English") untouched.
+            var clearSearchBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<Button>()
+                .FirstOrDefault(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Clear search");
+            Assert.NotNull(clearSearchBtn);
+            clearSearchBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("", searchBox.Text);
+            Assert.Equal("en", picker.SelectedItem?.Iso);
+            Assert.Equal(["Detect Language", "Japanese", "English", "German", "Spanish"], RowNames(list));
+
+            // Starring a row invokes ToggleFavoriteCommand without closing the popup or changing SelectedItem.
+            var starBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(list)
+                .OfType<Button>()
+                .FirstOrDefault(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Add German to favorite languages");
+            Assert.NotNull(starBtn);
+            starBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("de", toggledIso);
+            Assert.True(picker.IsDropDownOpen);
+            Assert.Equal("en", picker.SelectedItem?.Iso);
+
+            // Escape closes the popup and keeps "English" selected.
+            searchBox.Text = "ger";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            searchBox.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Escape,
+                Source = searchBox,
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(picker.IsDropDownOpen);
+            Assert.Equal("en", picker.SelectedItem?.Iso);
+
+            // Reopen, search "ger", and press Enter to select German.
+            triggerBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            searchBox.Text = "ger";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            searchBox.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Enter,
+                Source = searchBox,
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(picker.IsDropDownOpen);
+            Assert.Equal("de", picker.SelectedItem?.Iso);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     sealed class PaidTranslationStub(double reportedCost) : StubTranslationProvider

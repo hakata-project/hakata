@@ -12,32 +12,24 @@
     <StackPanel Spacing="8" Margin="14,10,14,8">
       <!-- language bar -->
       <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
-        <AutoCompleteBox x:Name="SourceBox" HorizontalAlignment="Stretch"
-                         MinWidth="140" MinimumPrefixLength="0" PlaceholderText="Detect language"
-                         ItemsSource="{Binding SourceLanguages}"
-                         Text="{Binding SourceText, Mode=TwoWay}"
-                         SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
-                         AutomationProperties.Name="Source language">
-          <AutoCompleteBox.InnerRightContent>
-            <mi:MaterialIcon Kind="MenuDown" IconSize="16" IsHitTestVisible="False" Margin="0,0,6,0"
-                             Foreground="{DynamicResource TextMuted}"/>
-          </AutoCompleteBox.InnerRightContent>
-        </AutoCompleteBox>
+        <c:LanguagePicker x:Name="SourceBox" HorizontalAlignment="Stretch"
+                          MinWidth="140" PlaceholderText="Detect language"
+                          ItemsSource="{Binding SourceLanguages}"
+                          SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
+                          FallbackText="{Binding SourceText}"
+                          ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
+                          AutomationProperties.Name="Source language"/>
         <c:IconButton Grid.Column="1" Icon="ArrowLeftRight" IconSize="18" Margin="6,0" Padding="11,0"
                       Classes="fieldRow" VerticalAlignment="Stretch"
                       Command="{Binding SwapCommand}" ToolTip.Tip="Switch languages (uses detected language when available)"
                       AutomationProperties.Name="Switch languages"/>
-        <AutoCompleteBox x:Name="TargetBox" Grid.Column="2" HorizontalAlignment="Stretch"
-                         MinWidth="140" MinimumPrefixLength="0" PlaceholderText="Target language"
-                         ItemsSource="{Binding TargetLanguages}"
-                         Text="{Binding TargetText, Mode=TwoWay}"
-                         SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
-                         AutomationProperties.Name="Target language">
-          <AutoCompleteBox.InnerRightContent>
-            <mi:MaterialIcon Kind="MenuDown" IconSize="16" IsHitTestVisible="False" Margin="0,0,6,0"
-                             Foreground="{DynamicResource TextMuted}"/>
-          </AutoCompleteBox.InnerRightContent>
-        </AutoCompleteBox>
+        <c:LanguagePicker x:Name="TargetBox" Grid.Column="2" HorizontalAlignment="Stretch"
+                          MinWidth="140" PlaceholderText="Target language"
+                          ItemsSource="{Binding TargetLanguages}"
+                          SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
+                          FallbackText="{Binding TargetText}"
+                          ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
+                          AutomationProperties.Name="Target language"/>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding LanguageHint}" IsVisible="{Binding HasLanguageHint}"
                    Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="0,4,0,0"/>
       </Grid>

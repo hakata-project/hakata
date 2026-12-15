@@ -304,6 +304,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             ViewModel.RefreshProviderLabel();
             ViewModel.Presets.Reload();
             ViewModel.RefreshGlossary();
+            ViewModel.RefreshLanguageCatalogs();
         }
         finally
         {

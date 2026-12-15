@@ -12,7 +12,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Hakata.Infrastructure;
 using Material.Icons;
 
 namespace Hakata.Controls;
