@@ -13,10 +13,14 @@ No forced subscriptions, no per-word pricing, no sending your text to a service 
 
 ## Features
 
-- **385 languages** - searchable pickers, *Detect Language* as the source, a swap button.
-- **Model routing** - a model and reasoning effort per tier, plus formality, style and context options.
-- **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive.
+- **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
+- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection and a system tray icon.
+- **Model routing** - a model and reasoning effort per tier, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
+- **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
+- **Glossary** - per-language-pair and case-sensitivity rules to keep domain terms consistent.
+- **Back-translation & editing** - back-translate results with version diff highlighting, edit outputs directly and apply one-click variant substitutions.
 - **Alternatives** - other phrasings, each with a reason, plus nuance variants for unsure words.
+- **Long-text chunking** - context-aware splitting for long texts.
 - **Presets** - name a wording setup and recall it with <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.
 - **History** - every translation, searchable and filterable, with starring and bulk delete.
 - **Cost tracking** - tokens in and out, a price per model and a running total.
@@ -82,6 +86,7 @@ Hakata runs one instance per profile. A second launch brings the running window 
 
 | Shortcut | Action |
 | --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | Open Quick Translate (default global hotkey) |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Translate, from anywhere |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Focus the source box |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | New translation |
