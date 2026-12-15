@@ -181,7 +181,14 @@ public sealed class GlobalHotkeyService : IDisposable
         if (msg == Win32Input.WM_HOTKEY && wParam.ToInt32() == HotkeyId)
         {
             handled = true;
-            _ = RunGuardedAsync(HandleGlobalHotkeyAsync);
+            try
+            {
+                HandleGlobalHotkey();
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+            }
         }
         else if (msg == Win32Input.WM_INPUT)
         {
@@ -207,42 +214,19 @@ public sealed class GlobalHotkeyService : IDisposable
         }
     }
 
-    async Task HandleGlobalHotkeyAsync()
+    void HandleGlobalHotkey()
     {
         if (!OperatingSystem.IsWindows()) return;
 
         var foreground = Win32Input.GetForegroundWindow();
         var ownWindow = IsOwnProcessWindow(foreground);
         var cursor = Win32Input.GetCursorPosition();
-        var clipboard = hostWindow?.Clipboard;
-        string? captured = null;
 
-        if (foreground != IntPtr.Zero && !ownWindow && clipboard is not null)
-        {
-            var seqBefore = Win32Input.GetClipboardSequenceNumber();
-            SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
-            Win32Input.SendCopyShortcut();
-
-            for (var i = 0; i < 8; i++)
-            {
-                await Task.Delay(25);
-                if (Win32Input.GetClipboardSequenceNumber() != seqBefore)
-                    break;
-            }
-
-            captured = await TryReadClipboardTextAsync(clipboard);
-        }
-        else if (clipboard is not null)
-        {
-            captured = await TryReadClipboardTextAsync(clipboard);
-        }
-
-        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
-            captured?.Trim() ?? "",
-            ownWindow ? IntPtr.Zero : foreground,
-            cursor,
-            FromDoubleCopy: false));
+        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor));
     }
+
+    internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor) =>
+        new("", ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false);
 
     void HandleRawInput(IntPtr lParam)
     {

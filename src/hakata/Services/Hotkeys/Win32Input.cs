@@ -283,8 +283,6 @@ internal static class Win32Input
 
     static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
-    internal static void SendCopyShortcut() => SendCtrlShortcut(VK_C);
-
     internal static void SendPasteShortcut() => SendCtrlShortcut(VK_V);
 
     static void SendCtrlShortcut(ushort keyVk)

@@ -1030,6 +1030,25 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void GlobalHotkeyBuildsEmptyPopupTriggerWithoutClipboard()
+    {
+        var cursor = new Avalonia.PixelPoint(120, 240);
+        var externalHwnd = new IntPtr(0x1234);
+
+        var externalTrigger = GlobalHotkeyService.BuildGlobalHotkeyTrigger(externalHwnd, ownWindow: false, cursor);
+        Assert.Equal("", externalTrigger.Text);
+        Assert.Equal(externalHwnd, externalTrigger.TargetWindow);
+        Assert.Equal(cursor, externalTrigger.CursorPosition);
+        Assert.False(externalTrigger.FromDoubleCopy);
+
+        var ownTrigger = GlobalHotkeyService.BuildGlobalHotkeyTrigger(externalHwnd, ownWindow: true, cursor);
+        Assert.Equal("", ownTrigger.Text);
+        Assert.Equal(IntPtr.Zero, ownTrigger.TargetWindow);
+        Assert.Equal(cursor, ownTrigger.CursorPosition);
+        Assert.False(ownTrigger.FromDoubleCopy);
+    }
+
     sealed class PaidTranslationStub(double reportedCost) : StubTranslationProvider
     {
         public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
