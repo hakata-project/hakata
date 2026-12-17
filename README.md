@@ -1,15 +1,40 @@
-# Hakata
+<div align="center">
 
-[![Build](https://github.com/regularentropy/hakata/actions/workflows/build-self-contained.yml/badge.svg)](https://github.com/regularentropy/hakata/actions/workflows/build-self-contained.yml)
-[![Release](https://img.shields.io/github/v/release/regularentropy/hakata)](https://github.com/regularentropy/hakata/releases)
-[![.NET](https://img.shields.io/badge/.NET-10-blue.svg)]()
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.svg" />
+  <img src="docs/banner-dark.svg" alt="Hakata — Desktop text translator for your own OpenAI-compatible API" width="100%" />
+</picture>
 
-**A desktop text translator that runs on your own provider: any OpenAI-compatible API, your key, your bill.**
+<br />
 
-No forced subscriptions, no per-word pricing, no sending your text to a service you didn't choose. Point Hakata at the endpoint you already pay for and translate on your own terms.
+[![Build](https://img.shields.io/github/actions/workflow/status/regularentropy/hakata/build-self-contained.yml?style=flat-square&label=build&labelColor=18181B)](https://github.com/regularentropy/hakata/actions/workflows/build-self-contained.yml)
+[![Release](https://img.shields.io/github/v/release/regularentropy/hakata?style=flat-square&label=release&color=F5C518&labelColor=18181B)](https://github.com/regularentropy/hakata/releases)
+[![.NET 10](https://img.shields.io/badge/.NET-10-F5C518?style=flat-square&labelColor=18181B)](https://dotnet.microsoft.com/)
+[![License: AGPLv3](https://img.shields.io/badge/license-AGPLv3-27272A?style=flat-square&labelColor=18181B)](LICENSE)
 
-![Hakata, dark theme](docs/screenshot-dark.png)
+<p>
+  <strong>A desktop text translator that runs on your own provider: any OpenAI-compatible API, your key, your bill.</strong>
+  <br />
+  No forced subscriptions, no per-word pricing, no sending your text to a service you didn't choose.
+  <br />
+  Point Hakata at the endpoint you already pay for and translate on your own terms.
+</p>
+
+<p>
+  <a href="#installation"><strong>Download</strong></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#providers">Providers</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#your-data-stays-yours">Privacy</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a>
+</p>
+
+<br />
+
+<img src="docs/screenshot-dark.png" alt="Hakata, dark theme" width="100%" />
+
+</div>
 
 ## Features
 
