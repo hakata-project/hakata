@@ -20,9 +20,7 @@
                     IsVisible="{Binding HasDetected}"
                     ToolTip.Tip="Click to lock this as the source language"
                     AutomationProperties.Name="Lock detected source language">
-              <Border Classes="pill" Background="{DynamicResource ChipBg}">
-                <TextBlock Classes="chip" x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
-              </Border>
+              <c:ChipBadge x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
             </Button>
             <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
               <c:IconButton x:Name="PasteButton" Icon="ContentPaste" Classes="paneAction"
@@ -142,162 +140,143 @@
                        ToolTip.Tip="The translation in Latin letters"
                        AutomationProperties.Name="Translation transliteration"/>
 
-            <Border x:Name="VersionDiffPanel" Classes="card" Padding="12,10" IsVisible="{Binding VersionDiffVisible}">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                  <TextBlock Text="Changes from original" Classes="title" VerticalAlignment="Center"/>
-                  <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
-                                Command="{Binding CloseVersionDiffCommand}"
-                                ToolTip.Tip="Close version diff"
-                                AutomationProperties.Name="Close version diff"/>
-                </Grid>
-                <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8">
-                  <c:DiffTextBlock x:Name="VersionDiffText"
-                                   OldText="{Binding OriginalOutputText}"
-                                   NewText="{Binding OutputText}"
-                                   ShowDiff="True"
-                                   Classes="body" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Version diff"/>
-                </Border>
-              </StackPanel>
-            </Border>
+            <c:ResultCard x:Name="VersionDiffPanel" Header="Changes from original"
+                          IsVisible="{Binding VersionDiffVisible}"
+                          CloseCommand="{Binding CloseVersionDiffCommand}"
+                          CloseTip="Close version diff"
+                          CloseAutomationName="Close version diff">
+              <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8">
+                <c:DiffTextBlock x:Name="VersionDiffText"
+                                 OldText="{Binding OriginalOutputText}"
+                                 NewText="{Binding OutputText}"
+                                 ShowDiff="True"
+                                 Classes="body" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Version diff"/>
+              </Border>
+            </c:ResultCard>
 
-            <Border x:Name="BackTranslationPanel" Classes="card" Padding="12,10" IsVisible="{Binding BackTranslationVisible}">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
-                  <TextBlock Text="Back-translation" Classes="title" VerticalAlignment="Center"/>
-                  <ToggleButton x:Name="BackTranslationDiffToggle" Grid.Column="1" Content="Diff vs source"
+            <c:ResultCard x:Name="BackTranslationPanel" Header="Back-translation"
+                          IsVisible="{Binding BackTranslationVisible}"
+                          Description="{Binding BackTranslationDescription}"
+                          DescriptionIsError="{Binding BackTranslationFailed}"
+                          CloseCommand="{Binding CloseBackTranslationCommand}"
+                          CloseTip="Close back-translation"
+                          CloseAutomationName="Close back-translation">
+              <c:ResultCard.HeaderActions>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <ToggleButton x:Name="BackTranslationDiffToggle" Content="Diff vs source"
                                 Classes="cardToggle"
                                 IsChecked="{Binding ShowBackTranslationDiff, Mode=TwoWay}"
                                 ToolTip.Tip="Highlight differences against the source text"
                                 AutomationProperties.Name="Toggle back-translation diff"/>
-                  <c:IconButton Grid.Column="2" Icon="ContentCopy" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
+                  <c:IconButton Icon="ContentCopy" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
                                 Click="OnCopyBackTranslation"
                                 IsEnabled="{Binding BackTranslationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 ToolTip.Tip="Copy the back-translation to the clipboard"
                                 AutomationProperties.Name="Copy back-translation"/>
-                  <c:IconButton Grid.Column="3" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
-                                Command="{Binding CloseBackTranslationCommand}"
-                                ToolTip.Tip="Close back-translation"
-                                AutomationProperties.Name="Close back-translation"/>
-                </Grid>
-                <TextBlock x:Name="BackTranslationDescription" Text="{Binding BackTranslationDescription}"
-                           Classes="small muted" TextWrapping="Wrap"
-                           Classes.error="{Binding BackTranslationFailed}"
-                           IsVisible="{Binding BackTranslationDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8"
-                        IsVisible="{Binding BackTranslationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <c:DiffTextBlock x:Name="BackTranslationDiffText"
-                                   OldText="{Binding InputText}"
-                                   NewText="{Binding BackTranslationText}"
-                                   ShowDiff="{Binding ShowBackTranslationDiff}"
-                                   Classes="body" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Back-translation result"/>
-                </Border>
-              </StackPanel>
-            </Border>
+                </StackPanel>
+              </c:ResultCard.HeaderActions>
+              <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8"
+                      IsVisible="{Binding BackTranslationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <c:DiffTextBlock x:Name="BackTranslationDiffText"
+                                 OldText="{Binding InputText}"
+                                 NewText="{Binding BackTranslationText}"
+                                 ShowDiff="{Binding ShowBackTranslationDiff}"
+                                 Classes="body" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Back-translation result"/>
+              </Border>
+            </c:ResultCard>
 
-            <Border x:Name="AlternativesPanel" Classes="card" Padding="12,10" IsVisible="{Binding AlternativesVisible}">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                  <TextBlock Text="Alternative translations" Classes="title" VerticalAlignment="Center"/>
-                  <ToggleButton x:Name="AlternativesDiffToggle" Grid.Column="1" Content="Diff"
-                                Classes="cardToggle"
-                                IsChecked="{Binding ShowAlternativesDiff, Mode=TwoWay}"
-                                ToolTip.Tip="Highlight differences against the current translation"
-                                AutomationProperties.Name="Toggle alternatives diff"/>
-                  <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
-                                Command="{Binding CloseAlternativesCommand}"
-                                ToolTip.Tip="Close and do not keep these in history"
-                                AutomationProperties.Name="Close alternative translations"/>
-                </Grid>
-                <TextBlock x:Name="AlternativesDescription" Text="{Binding AlternativesDescription}"
-                           Classes="small muted" TextWrapping="Wrap"
-                           Classes.error="{Binding AlternativesFailed}"/>
-                <ItemsControl x:Name="AlternativesList" ItemsSource="{Binding Alternatives}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="models:Alternative">
-                      <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8" Margin="0,2">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <StackPanel Spacing="2">
-                            <c:DiffTextBlock OldText="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).OutputText}"
-                                             NewText="{Binding Text}"
-                                             ShowDiff="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ShowAlternativesDiff}"
-                                             Classes="title" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Explanation}" Classes="small" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasExplanation}"/>
-                          </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Top">
-                            <c:IconButton Icon="Check"
-                                          Click="OnApplyAlternative"
-                                          ToolTip.Tip="Use this alternative as the translation"
-                                          AutomationProperties.Name="Use this alternative"/>
-                            <c:IconButton Icon="ContentCopy"
-                                          Click="OnCopyAlternative"
-                                          ToolTip.Tip="Copy this alternative to the clipboard"
-                                          AutomationProperties.Name="Copy this alternative"/>
-                          </StackPanel>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
-
-            <Border x:Name="InsightsPanel" Classes="card" Padding="12,10" IsVisible="{Binding InsightsVisible}">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                  <TextBlock Text="Word insights" Classes="title" VerticalAlignment="Center"/>
-                  <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
-                                Command="{Binding CloseInsightsCommand}"
-                                ToolTip.Tip="Close and do not keep these in history"
-                                AutomationProperties.Name="Close word insights"/>
-                </Grid>
-                <TextBlock x:Name="InsightsDescription" Text="{Binding InsightsDescription}"
-                           Classes="small muted" TextWrapping="Wrap"
-                           Classes.error="{Binding InsightsFailed}"
-                           IsVisible="{Binding InsightsDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <ItemsControl x:Name="InsightsList" ItemsSource="{Binding Insights}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="models:WordInsight">
-                      <StackPanel Spacing="4" Margin="0,3">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding Word}" Classes="title"/>
-                          <TextBlock Classes="field" Text="{Binding Kind}" VerticalAlignment="Center"/>
+            <c:ResultCard x:Name="AlternativesPanel" Header="Alternative translations"
+                          IsVisible="{Binding AlternativesVisible}"
+                          Description="{Binding AlternativesDescription}"
+                          DescriptionIsError="{Binding AlternativesFailed}"
+                          CloseCommand="{Binding CloseAlternativesCommand}"
+                          CloseTip="Close and do not keep these in history"
+                          CloseAutomationName="Close alternative translations">
+              <c:ResultCard.HeaderActions>
+                <ToggleButton x:Name="AlternativesDiffToggle" Content="Diff"
+                              Classes="cardToggle"
+                              IsChecked="{Binding ShowAlternativesDiff, Mode=TwoWay}"
+                              ToolTip.Tip="Highlight differences against the current translation"
+                              AutomationProperties.Name="Toggle alternatives diff"/>
+              </c:ResultCard.HeaderActions>
+              <ItemsControl x:Name="AlternativesList" ItemsSource="{Binding Alternatives}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:Alternative">
+                    <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8" Margin="0,2">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                          <c:DiffTextBlock OldText="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).OutputText}"
+                                           NewText="{Binding Text}"
+                                           ShowDiff="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ShowAlternativesDiff}"
+                                           Classes="title" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Explanation}" Classes="small" TextWrapping="Wrap"
+                                     Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasExplanation}"/>
                         </StackPanel>
-                        <ItemsControl ItemsSource="{Binding Alternatives}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:Alternative">
-                              <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="8,6" Margin="0,2">
-                                <Grid ColumnDefinitions="*,Auto">
-                                  <StackPanel Spacing="2">
-                                    <TextBlock Classes="small" FontWeight="SemiBold" TextWrapping="Wrap"
-                                               Text="{Binding Text}" Foreground="{DynamicResource TextMain}"/>
-                                    <TextBlock Classes="field" TextWrapping="Wrap"
-                                               Text="{Binding Explanation}" IsVisible="{Binding HasExplanation}"/>
-                                  </StackPanel>
-                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" VerticalAlignment="Top">
-                                    <c:IconButton Icon="Check"
-                                                  Click="OnApplyInsightVariant"
-                                                  ToolTip.Tip="Apply this variant to the translation (replaces selection, or adapts the sentence naturally)"
-                                                  AutomationProperties.Name="Use this variant"/>
-                                    <c:IconButton Icon="ContentCopy"
-                                                  Click="OnCopyAlternative"
-                                                  ToolTip.Tip="Copy this variant to the clipboard"
-                                                  AutomationProperties.Name="Copy this variant"/>
-                                  </StackPanel>
-                                </Grid>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Top">
+                          <c:IconButton Icon="Check"
+                                        Click="OnApplyAlternative"
+                                        ToolTip.Tip="Use this alternative as the translation"
+                                        AutomationProperties.Name="Use this alternative"/>
+                          <c:IconButton Icon="ContentCopy"
+                                        Click="OnCopyAlternative"
+                                        ToolTip.Tip="Copy this alternative to the clipboard"
+                                        AutomationProperties.Name="Copy this alternative"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </c:ResultCard>
+
+            <c:ResultCard x:Name="InsightsPanel" Header="Word insights"
+                          IsVisible="{Binding InsightsVisible}"
+                          Description="{Binding InsightsDescription}"
+                          DescriptionIsError="{Binding InsightsFailed}"
+                          CloseCommand="{Binding CloseInsightsCommand}"
+                          CloseTip="Close and do not keep these in history"
+                          CloseAutomationName="Close word insights">
+              <ItemsControl x:Name="InsightsList" ItemsSource="{Binding Insights}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:WordInsight">
+                    <StackPanel Spacing="4" Margin="0,3">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Word}" Classes="title"/>
+                        <TextBlock Classes="field" Text="{Binding Kind}" VerticalAlignment="Center"/>
                       </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
+                      <ItemsControl ItemsSource="{Binding Alternatives}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="models:Alternative">
+                            <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="8,6" Margin="0,2">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                  <TextBlock Classes="small" FontWeight="SemiBold" TextWrapping="Wrap"
+                                             Text="{Binding Text}" Foreground="{DynamicResource TextMain}"/>
+                                  <TextBlock Classes="field" TextWrapping="Wrap"
+                                             Text="{Binding Explanation}" IsVisible="{Binding HasExplanation}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" VerticalAlignment="Top">
+                                  <c:IconButton Icon="Check"
+                                                Click="OnApplyInsightVariant"
+                                                ToolTip.Tip="Apply this variant to the translation (replaces selection, or adapts the sentence naturally)"
+                                                AutomationProperties.Name="Use this variant"/>
+                                  <c:IconButton Icon="ContentCopy"
+                                                Click="OnCopyAlternative"
+                                                ToolTip.Tip="Copy this variant to the clipboard"
+                                                AutomationProperties.Name="Copy this variant"/>
+                                </StackPanel>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </c:ResultCard>
           </StackPanel>
         </ScrollViewer>
       </Grid>

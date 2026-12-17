@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
-             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ModelsPage"
              x:DataType="vm:SettingsViewModel"
@@ -40,96 +39,77 @@
         <c:SettingsSection Header="Quality tiers"
                            Description="Leave a model empty to use the provider's default model."
                            Spacing="10">
-          <Grid Classes="fieldRow" ColumnDefinitions="100,*,128" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
-            <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="Tier"/>
-            <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="Auto,*">
-              <TextBlock Grid.Column="0" Width="120" Margin="0,0,8,0" Classes="field" Text="Provider"
-                         IsVisible="{Binding Providers.HasMultipleProviders}"/>
-              <TextBlock Grid.Column="1" Classes="field" Text="Model"/>
+          <StackPanel Spacing="8">
+            <Grid Classes="fieldRow" ColumnDefinitions="100,*,128">
+              <TextBlock Grid.Column="0" Classes="field" Text="Tier"/>
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Width="120" Margin="0,0,8,0" Classes="field" Text="Provider"
+                           IsVisible="{Binding Providers.HasMultipleProviders}"/>
+                <TextBlock Grid.Column="1" Classes="field" Text="Model"/>
+              </Grid>
+              <TextBlock Grid.Column="2" Classes="field" Text="Effort"/>
             </Grid>
-            <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="Effort"/>
 
-            <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-              <TextBlock Text="Basic" Classes="tier" FontWeight="SemiBold"/>
-              <TextBlock Text="Detect &amp; translit" Classes="hint"/>
-            </StackPanel>
-            <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="Auto,*">
-              <c:SearchablePicker x:Name="BasicProviderBox" Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
-                        IsVisible="{Binding Providers.HasMultipleProviders}"
-                        ItemsSource="{Binding Slots.BasicProviders}"
-                        SelectedItem="{Binding Slots.BasicProviderChoice, Mode=TwoWay}"
-                        ItemTemplate="{StaticResource ProviderChoiceTemplate}"
-                        ToolTip.Tip="Provider for the Basic tier"
-                        AutomationProperties.Name="Basic tier provider"/>
-              <c:ModelPicker x:Name="BasicModelBox" Grid.Column="1"
-                             Text="{Binding Slots.BasicModel, Mode=TwoWay}"
-                             ItemsSource="{Binding Slots.BasicProviderModels}"
-                             FavoriteModels="{Binding FavoriteModels}"
-                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                             PlaceholderText="{Binding Slots.BasicFallbackHint}"
-                             ToolTip.Tip="{Binding Slots.BasicRouteTip}"
-                             AutomationProperties.Name="Basic tier model"/>
-            </Grid>
-            <c:SearchablePicker x:Name="BasicEffortBox" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
-                      ItemsSource="{Binding Slots.BasicEfforts}" SelectedItem="{Binding Slots.BasicEffortChoice, Mode=TwoWay}"
-                      ItemTemplate="{StaticResource EffortChoiceTemplate}"
-                      ToolTip.Tip="Reasoning effort for the Basic tier"
-                      AutomationProperties.Name="Basic tier reasoning effort"/>
+            <c:TierRoutingRow Title="Basic" Subtitle="Detect &amp; translit"
+                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              Providers="{Binding Slots.BasicProviders}"
+                              SelectedProvider="{Binding Slots.BasicProviderChoice, Mode=TwoWay}"
+                              ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
+                              ProviderToolTip="Provider for the Basic tier"
+                              ProviderAutomationName="Basic tier provider"
+                              ModelText="{Binding Slots.BasicModel, Mode=TwoWay}"
+                              Models="{Binding Slots.BasicProviderModels}"
+                              FavoriteModels="{Binding FavoriteModels}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                              ModelPlaceholder="{Binding Slots.BasicFallbackHint}"
+                              ModelToolTip="{Binding Slots.BasicRouteTip}"
+                              ModelAutomationName="Basic tier model"
+                              Efforts="{Binding Slots.BasicEfforts}"
+                              SelectedEffort="{Binding Slots.BasicEffortChoice, Mode=TwoWay}"
+                              EffortTemplate="{StaticResource EffortChoiceTemplate}"
+                              EffortToolTip="Reasoning effort for the Basic tier"
+                              EffortAutomationName="Basic tier reasoning effort"/>
 
-            <StackPanel Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-              <TextBlock Text="Standard" Classes="tier" FontWeight="SemiBold"/>
-              <TextBlock Text="Everyday runs" Classes="hint"/>
-            </StackPanel>
-            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,*">
-              <c:SearchablePicker x:Name="StandardProviderBox" Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
-                        IsVisible="{Binding Providers.HasMultipleProviders}"
-                        ItemsSource="{Binding Slots.StandardProviders}"
-                        SelectedItem="{Binding Slots.StandardProviderChoice, Mode=TwoWay}"
-                        ItemTemplate="{StaticResource ProviderChoiceTemplate}"
-                        ToolTip.Tip="Provider for the Standard tier"
-                        AutomationProperties.Name="Standard tier provider"/>
-              <c:ModelPicker x:Name="StandardModelBox" Grid.Column="1"
-                             Text="{Binding Slots.StandardModel, Mode=TwoWay}"
-                             ItemsSource="{Binding Slots.StandardProviderModels}"
-                             FavoriteModels="{Binding FavoriteModels}"
-                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                             PlaceholderText="{Binding Slots.StandardFallbackHint}"
-                             ToolTip.Tip="{Binding Slots.StandardRouteTip}"
-                             AutomationProperties.Name="Standard tier model"/>
-            </Grid>
-            <c:SearchablePicker x:Name="StandardEffortBox" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
-                      ItemsSource="{Binding Slots.StandardEfforts}" SelectedItem="{Binding Slots.StandardEffortChoice, Mode=TwoWay}"
-                      ItemTemplate="{StaticResource EffortChoiceTemplate}"
-                      ToolTip.Tip="Reasoning effort for the Standard tier"
-                      AutomationProperties.Name="Standard tier reasoning effort"/>
+            <c:TierRoutingRow Title="Standard" Subtitle="Everyday runs"
+                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              Providers="{Binding Slots.StandardProviders}"
+                              SelectedProvider="{Binding Slots.StandardProviderChoice, Mode=TwoWay}"
+                              ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
+                              ProviderToolTip="Provider for the Standard tier"
+                              ProviderAutomationName="Standard tier provider"
+                              ModelText="{Binding Slots.StandardModel, Mode=TwoWay}"
+                              Models="{Binding Slots.StandardProviderModels}"
+                              FavoriteModels="{Binding FavoriteModels}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                              ModelPlaceholder="{Binding Slots.StandardFallbackHint}"
+                              ModelToolTip="{Binding Slots.StandardRouteTip}"
+                              ModelAutomationName="Standard tier model"
+                              Efforts="{Binding Slots.StandardEfforts}"
+                              SelectedEffort="{Binding Slots.StandardEffortChoice, Mode=TwoWay}"
+                              EffortTemplate="{StaticResource EffortChoiceTemplate}"
+                              EffortToolTip="Reasoning effort for the Standard tier"
+                              EffortAutomationName="Standard tier reasoning effort"/>
 
-            <StackPanel Grid.Row="3" Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-              <TextBlock Text="Best" Classes="tier" FontWeight="SemiBold"/>
-              <TextBlock Text="Nuanced &amp; complex" Classes="hint"/>
-            </StackPanel>
-            <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="Auto,*">
-              <c:SearchablePicker x:Name="BestProviderBox" Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
-                        IsVisible="{Binding Providers.HasMultipleProviders}"
-                        ItemsSource="{Binding Slots.BestProviders}"
-                        SelectedItem="{Binding Slots.BestProviderChoice, Mode=TwoWay}"
-                        ItemTemplate="{StaticResource ProviderChoiceTemplate}"
-                        ToolTip.Tip="Provider for the Best tier"
-                        AutomationProperties.Name="Best tier provider"/>
-              <c:ModelPicker x:Name="BestModelBox" Grid.Column="1"
-                             Text="{Binding Slots.BestModel, Mode=TwoWay}"
-                             ItemsSource="{Binding Slots.BestProviderModels}"
-                             FavoriteModels="{Binding FavoriteModels}"
-                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                             PlaceholderText="{Binding Slots.BestFallbackHint}"
-                             ToolTip.Tip="{Binding Slots.BestRouteTip}"
-                             AutomationProperties.Name="Best tier model"/>
-            </Grid>
-            <c:SearchablePicker x:Name="BestEffortBox" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
-                      ItemsSource="{Binding Slots.BestEfforts}" SelectedItem="{Binding Slots.BestEffortChoice, Mode=TwoWay}"
-                      ItemTemplate="{StaticResource EffortChoiceTemplate}"
-                      ToolTip.Tip="Reasoning effort for the Best tier"
-                      AutomationProperties.Name="Best tier reasoning effort"/>
-          </Grid>
+            <c:TierRoutingRow Title="Best" Subtitle="Nuanced &amp; complex"
+                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              Providers="{Binding Slots.BestProviders}"
+                              SelectedProvider="{Binding Slots.BestProviderChoice, Mode=TwoWay}"
+                              ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
+                              ProviderToolTip="Provider for the Best tier"
+                              ProviderAutomationName="Best tier provider"
+                              ModelText="{Binding Slots.BestModel, Mode=TwoWay}"
+                              Models="{Binding Slots.BestProviderModels}"
+                              FavoriteModels="{Binding FavoriteModels}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                              ModelPlaceholder="{Binding Slots.BestFallbackHint}"
+                              ModelToolTip="{Binding Slots.BestRouteTip}"
+                              ModelAutomationName="Best tier model"
+                              Efforts="{Binding Slots.BestEfforts}"
+                              SelectedEffort="{Binding Slots.BestEffortChoice, Mode=TwoWay}"
+                              EffortTemplate="{StaticResource EffortChoiceTemplate}"
+                              EffortToolTip="Reasoning effort for the Best tier"
+                              EffortAutomationName="Best tier reasoning effort"/>
+          </StackPanel>
         </c:SettingsSection>
 
         <c:SettingsSection Header="Default reasoning effort"
@@ -156,24 +136,24 @@
                          Description="Balanced (0.2) is recommended for most translations"
                          HelpExplanation="Controls how literal vs. creative the translation is (model temperature). Exact (0.0) stays as close and consistent as possible; Balanced (0.2, default) works best for most translations; Natural (0.6) and Creative (1.0) allow freer phrasing. Ignored by reasoning models.">
             <StackPanel Spacing="4">
-              <Border Classes="segTrack" HorizontalAlignment="Left">
+              <Border Classes="segTrack neutral" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                  <ToggleButton x:Name="ExactFidelityBtn" Classes="seg" Content="Exact" Padding="12,5"
+                  <ToggleButton x:Name="ExactFidelityBtn" Classes="seg neutral" Content="Exact" Padding="12,5"
                                 Command="{Binding SelectExactFidelityCommand}"
                                 IsChecked="{Binding IsExactFidelity, Mode=OneWay}"
                                 ToolTip.Tip="Most literal and consistent wording (0.0)"
                                 AutomationProperties.Name="Wording style: Exact"/>
-                  <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg" Content="Balanced" Padding="12,5"
+                  <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg neutral" Content="Balanced" Padding="12,5"
                                 Command="{Binding SelectBalancedFidelityCommand}"
                                 IsChecked="{Binding IsBalancedFidelity, Mode=OneWay}"
                                 ToolTip.Tip="Accurate with natural phrasing (0.2, default)"
                                 AutomationProperties.Name="Wording style: Balanced"/>
-                  <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg" Content="Natural" Padding="12,5"
+                  <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg neutral" Content="Natural" Padding="12,5"
                                 Command="{Binding SelectNaturalFidelityCommand}"
                                 IsChecked="{Binding IsNaturalFidelity, Mode=OneWay}"
                                 ToolTip.Tip="Freer, more idiomatic phrasing (0.6)"
                                 AutomationProperties.Name="Wording style: Natural"/>
-                  <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg" Content="Creative" Padding="12,5"
+                  <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg neutral" Content="Creative" Padding="12,5"
                                 Command="{Binding SelectCreativeFidelityCommand}"
                                 IsChecked="{Binding IsCreativeFidelity, Mode=OneWay}"
                                 ToolTip.Tip="Varied and expressive phrasing (1.0)"
@@ -188,15 +168,9 @@
           <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
           <StackPanel Spacing="8">
-            <ToggleButton Classes="disclosure" Padding="0,2" HorizontalAlignment="Left"
-                          IsChecked="{Binding ModelsAdvancedExpanded, Mode=TwoWay}"
-                          AutomationProperties.Name="Toggle advanced model parameters">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <mi:MaterialIcon Kind="ChevronRight" IconSize="15" IsVisible="{Binding !ModelsAdvancedExpanded}"/>
-                <mi:MaterialIcon Kind="ChevronDown" IconSize="15" IsVisible="{Binding ModelsAdvancedExpanded}"/>
-                <TextBlock Classes="field" Text="Advanced" VerticalAlignment="Center"/>
-              </StackPanel>
-            </ToggleButton>
+            <c:DisclosureToggle IsChecked="{Binding ModelsAdvancedExpanded, Mode=TwoWay}"
+                                Label="Advanced"
+                                AutomationProperties.Name="Toggle advanced model parameters"/>
 
             <StackPanel Spacing="10" IsVisible="{Binding ModelsAdvancedExpanded}">
               <c:SettingsRow Title="Exact temperature"

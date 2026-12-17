@@ -12,9 +12,7 @@
                           Title="Profiles"
                           Subtitle="Separate workspaces for translation history, API keys, and settings."
                           HelpExplanation="Each profile stores its own history, API keys, and preferences in a separate folder. Switch profiles in-place without restarting, or open another profile in a second window. The startup default is the profile opened on a plain launch.">
-      <Border Classes="pill" Background="{DynamicResource ChipBg}" Padding="10,4" VerticalAlignment="Center">
-        <TextBlock Classes="chip" Text="{Binding ProfileCountText}"/>
-      </Border>
+      <c:ChipBadge Text="{Binding ProfileCountText}" Padding="10,4"/>
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
@@ -43,18 +41,11 @@
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding Name}" Classes="title" VerticalAlignment="Center"/>
-                      <Border Classes="pill" Background="{DynamicResource Accent}"
-                              IsVisible="{Binding IsRunning}" VerticalAlignment="Center">
-                        <TextBlock Classes="chip" Text="Current" Foreground="{DynamicResource AccentText}"/>
-                      </Border>
-                      <Border Classes="pill" Background="{DynamicResource ChipBg}"
-                              IsVisible="{Binding Running}" VerticalAlignment="Center">
-                        <TextBlock Classes="chip" Text="Open elsewhere" Foreground="{DynamicResource Warn}"/>
-                      </Border>
-                      <Border Classes="pill" Background="{DynamicResource ChipBg}"
-                              IsVisible="{Binding IsLaunchDefault}" VerticalAlignment="Center">
-                        <TextBlock Classes="chip" Text="Startup default"/>
-                      </Border>
+                      <c:ChipBadge Text="Current" Background="{DynamicResource Accent}"
+                                   Foreground="{DynamicResource AccentText}" IsVisible="{Binding IsRunning}"/>
+                      <c:ChipBadge Text="Open elsewhere" Foreground="{DynamicResource Warn}"
+                                   IsVisible="{Binding Running}"/>
+                      <c:ChipBadge Text="Startup default" IsVisible="{Binding IsLaunchDefault}"/>
                       <mi:MaterialIcon Kind="LockOutline" IconSize="12"
                                        Foreground="{DynamicResource TextMuted}"
                                        IsVisible="{Binding IsProtected}"

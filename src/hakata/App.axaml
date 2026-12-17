@@ -340,6 +340,25 @@
         <Style Selector="ToggleButton.seg:checked /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
+        <!-- neutral segmented control inside Settings: PageBg track with ControlBg active pill matching Settings buttons -->
+        <Style Selector="Border.segTrack.neutral">
+            <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:checked">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:checked /template/ Border#Seg">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:checked:pointerover /template/ Border#Seg">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:checked:pressed /template/ Border#Seg">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
         <!-- compact diff toggle inside translation result cards -->
         <Style Selector="ToggleButton.cardToggle">
             <Setter Property="Padding" Value="8,2"/>
@@ -450,7 +469,7 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="TabItem.nav">
+        <Style Selector=":is(TabItem).nav">
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
             <Setter Property="MinHeight" Value="0"/>
@@ -469,14 +488,14 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="TabItem.nav:pointerover /template/ Border#Rail">
+        <Style Selector=":is(TabItem).nav:pointerover /template/ Border#Rail">
             <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
         </Style>
-        <Style Selector="TabItem.nav:selected">
+        <Style Selector=":is(TabItem).nav:selected">
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
-        <Style Selector="TabItem.nav:selected /template/ Border#Rail">
+        <Style Selector=":is(TabItem).nav:selected /template/ Border#Rail">
             <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
@@ -499,6 +518,120 @@
         <Style Selector="Border.pill">
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="6,1"/>
+        </Style>
+        <Style Selector="c|ChipBadge">
+            <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <mi:MaterialIcon Kind="{TemplateBinding Icon}"
+                                             IconSize="{TemplateBinding IconSize}"
+                                             Foreground="{TemplateBinding Foreground}"
+                                             IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
+                                             VerticalAlignment="Center"/>
+                            <TextBlock Classes="chip"
+                                       Text="{TemplateBinding Text}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="c|DisclosureToggle">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="Padding" Value="0,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <mi:MaterialIcon x:Name="PART_CollapsedIcon" Kind="ChevronRight" IconSize="15"
+                                             Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                            <mi:MaterialIcon x:Name="PART_ExpandedIcon" Kind="ChevronDown" IconSize="15"
+                                             Foreground="{TemplateBinding Foreground}" IsVisible="False" VerticalAlignment="Center"/>
+                            <TextBlock Classes="field" Text="{TemplateBinding Label}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="c|DisclosureToggle:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+        <Style Selector="c|DisclosureToggle:checked /template/ mi|MaterialIcon#PART_CollapsedIcon">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="c|DisclosureToggle:checked /template/ mi|MaterialIcon#PART_ExpandedIcon">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="c|TierRoutingRow">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,128">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
+                            <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
+                        </StackPanel>
+                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                            <c:SearchablePicker Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
+                                                IsVisible="{TemplateBinding ShowProvider}"
+                                                ItemsSource="{TemplateBinding Providers}"
+                                                SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                ItemTemplate="{TemplateBinding ProviderTemplate}"
+                                                ToolTip.Tip="{TemplateBinding ProviderToolTip}"
+                                                AutomationProperties.Name="{TemplateBinding ProviderAutomationName}"/>
+                            <c:ModelPicker Grid.Column="1"
+                                           Text="{Binding ModelText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                           ItemsSource="{TemplateBinding Models}"
+                                           FavoriteModels="{TemplateBinding FavoriteModels}"
+                                           ToggleFavoriteCommand="{TemplateBinding ToggleFavoriteCommand}"
+                                           PlaceholderText="{TemplateBinding ModelPlaceholder}"
+                                           ToolTip.Tip="{TemplateBinding ModelToolTip}"
+                                           AutomationProperties.Name="{TemplateBinding ModelAutomationName}"/>
+                        </Grid>
+                        <c:SearchablePicker Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
+                                            ItemsSource="{TemplateBinding Efforts}"
+                                            SelectedItem="{Binding SelectedEffort, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                            ItemTemplate="{TemplateBinding EffortTemplate}"
+                                            ToolTip.Tip="{TemplateBinding EffortToolTip}"
+                                            AutomationProperties.Name="{TemplateBinding EffortAutomationName}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="c|ResultCard">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Classes="card" Padding="12,10">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                <TextBlock Text="{TemplateBinding Header}" Classes="title" VerticalAlignment="Center"/>
+                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding HeaderActions}" VerticalAlignment="Center"/>
+                                <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
+                                              Command="{TemplateBinding CloseCommand}"
+                                              ToolTip.Tip="{TemplateBinding CloseTip}"
+                                              AutomationProperties.Name="{TemplateBinding CloseAutomationName}"/>
+                            </Grid>
+                            <TextBlock Text="{TemplateBinding Description}"
+                                       Classes="small muted"
+                                       Classes.error="{TemplateBinding DescriptionIsError}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                            <ContentPresenter Content="{TemplateBinding Content}"/>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
         <!-- headers that sit outside their page's scroll (Providers): same inset as ScrollViewer.page, minus the top the header carries itself -->
         <Style Selector="Grid.pageHead">

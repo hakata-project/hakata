@@ -146,10 +146,8 @@
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
                     ToolTip.Tip="Click to lock this as the source language"
                     AutomationProperties.Name="Lock detected source language">
-              <Border Classes="pill" Background="{DynamicResource ChipBg}">
-                <TextBlock Classes="chip" Text="{Binding Detected, StringFormat='Detected: {0}'}"
+              <c:ChipBadge Text="{Binding Detected, StringFormat='Detected: {0}'}"
                            Foreground="{DynamicResource TextFaint}"/>
-              </Border>
             </Button>
           </StackPanel>
         </Grid>

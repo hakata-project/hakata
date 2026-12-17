@@ -674,8 +674,12 @@ public class UiTests : SelfTestBase
         var balancedSeg = VisualExtensions.GetVisualDescendants(balanced!).OfType<Border>().FirstOrDefault(b => b.Name == "Seg");
         Assert.NotNull(exactSeg);
         Assert.NotNull(balancedSeg);
+        var settingsControlBg = Application.Current!.Resources.TryGetResource("ControlBg", settings.ActualThemeVariant, out var settingsCtrlRes)
+            ? (settingsCtrlRes as ISolidColorBrush)?.Color
+            : null;
+        Assert.NotNull(settingsControlBg);
         Assert.Equal(Colors.Transparent, (exactSeg!.Background as ISolidColorBrush)?.Color);
-        Assert.Equal(accent, (balancedSeg!.Background as ISolidColorBrush)?.Color);
+        Assert.Equal(settingsControlBg, (balancedSeg!.Background as ISolidColorBrush)?.Color);
         settings.Close();
     }
 

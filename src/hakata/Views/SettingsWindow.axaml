@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:mi="using:Material.Icons.Avalonia"
+        xmlns:c="using:Hakata.Controls"
         xmlns:s="using:Hakata.Views.Settings"
         xmlns:vm="using:Hakata.ViewModels"
         x:Class="Hakata.Views.SettingsWindow"
@@ -15,85 +15,37 @@
         x:CompileBindings="True">
   <Grid RowDefinitions="*,Auto">
     <TabControl Classes="nav" SelectedIndex="{Binding SettingsTab, Mode=TwoWay}">
-      <TabItem Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="CloudOutline" IconSize="16"/>
-            <TextBlock Text="Providers" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem Icon="CloudOutline" Label="Providers">
         <s:ProvidersPage x:Name="ProvidersPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="Tune" IconSize="16"/>
-            <TextBlock Text="Models" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem Icon="Tune" Label="Models">
         <s:ModelsPage x:Name="ModelsPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="MicrophoneOutline" IconSize="16"/>
-            <TextBlock Text="Speech" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem Icon="MicrophoneOutline" Label="Speech">
         <s:SpeechPage x:Name="SpeechPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="PaletteOutline" IconSize="16"/>
-            <TextBlock Text="Display" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem Icon="PaletteOutline" Label="Display">
         <s:DisplayPage x:Name="DisplayPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem x:Name="ProfilesTab" Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="AccountGroupOutline" IconSize="16"/>
-            <TextBlock Text="Profiles" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem x:Name="ProfilesTab" Icon="AccountGroupOutline" Label="Profiles">
         <s:ProfilesPage x:Name="ProfilesPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem x:Name="PresetsTab" Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="BookmarkMultipleOutline" IconSize="16"/>
-            <TextBlock Text="Presets" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem x:Name="PresetsTab" Icon="BookmarkMultipleOutline" Label="Presets">
         <s:PresetsPage x:Name="PresetsPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem x:Name="GlossaryTab" Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="BookAlphabet" IconSize="16"/>
-            <TextBlock Text="Glossary" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem x:Name="GlossaryTab" Icon="BookAlphabet" Label="Glossary">
         <s:GlossaryPage x:Name="GlossaryPageView"/>
-      </TabItem>
+      </c:NavTabItem>
 
-      <TabItem x:Name="AboutTab" Classes="nav">
-        <TabItem.Header>
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <mi:MaterialIcon Kind="InformationOutline" IconSize="16"/>
-            <TextBlock Text="About" VerticalAlignment="Center"/>
-          </StackPanel>
-        </TabItem.Header>
+      <c:NavTabItem x:Name="AboutTab" Icon="InformationOutline" Label="About">
         <s:AboutPage x:Name="AboutPageView"/>
-      </TabItem>
+      </c:NavTabItem>
     </TabControl>
 
     <!-- footer keeps the actions in one place and the error beside them, not lost at the end of a scroll -->

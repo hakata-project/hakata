@@ -52,13 +52,9 @@
                   <TextBlock Grid.Column="2" Text="→" Classes="hint" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding RuleSummary}"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <Border Grid.Column="4" Classes="pill" Background="{DynamicResource ChipBg}" VerticalAlignment="Center"
-                          IsVisible="{Binding CaseSensitive}" ToolTip.Tip="Case-sensitive">
-                    <TextBlock Classes="chip" Text="Aa" Foreground="{DynamicResource TextMuted}"/>
-                  </Border>
-                  <Border Grid.Column="5" Classes="pill" Background="{DynamicResource ChipBg}" VerticalAlignment="Center">
-                    <TextBlock Classes="chip" Text="{Binding PairLabel}" Foreground="{DynamicResource TextMuted}"/>
-                  </Border>
+                  <c:ChipBadge Grid.Column="4" Text="Aa" Foreground="{DynamicResource TextMuted}"
+                               IsVisible="{Binding CaseSensitive}" ToolTip.Tip="Case-sensitive"/>
+                  <c:ChipBadge Grid.Column="5" Text="{Binding PairLabel}" Foreground="{DynamicResource TextMuted}"/>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>

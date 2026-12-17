@@ -19,8 +19,8 @@
                           FallbackText="{Binding SourceText}"
                           ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
                           AutomationProperties.Name="Source language"/>
-        <c:IconButton Grid.Column="1" Icon="ArrowLeftRight" IconSize="18" Margin="6,0" Padding="11,0"
-                      Classes="fieldRow" VerticalAlignment="Stretch"
+        <c:IconButton Grid.Column="1" Icon="ArrowLeftRight" IconSize="16" Margin="6,0" Padding="7,0"
+                      Height="32" VerticalAlignment="Center"
                       Command="{Binding SwapCommand}" ToolTip.Tip="Switch languages (uses detected language when available)"
                       AutomationProperties.Name="Switch languages"/>
         <c:LanguagePicker x:Name="TargetBox" Grid.Column="2" HorizontalAlignment="Stretch"
@@ -67,14 +67,9 @@
           </StackPanel>
         </ToggleButton>
 
-        <Border x:Name="GlossaryChip" Classes="pill" Background="{DynamicResource ChipBg}"
-                IsVisible="{Binding HasActiveGlossary}" VerticalAlignment="Center"
-                ToolTip.Tip="Active glossary rules for the current language pair (manage in Settings → Glossary)">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <mi:MaterialIcon Kind="BookAlphabet" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
-            <TextBlock Classes="chip" Text="{Binding ActiveGlossaryLabel}" Foreground="{DynamicResource TextMain}"/>
-          </StackPanel>
-        </Border>
+        <c:ChipBadge x:Name="GlossaryChip" Icon="BookAlphabet" Text="{Binding ActiveGlossaryLabel}"
+                     IsVisible="{Binding HasActiveGlossary}"
+                     ToolTip.Tip="Active glossary rules for the current language pair (manage in Settings → Glossary)"/>
 
         <StackPanel IsVisible="{Binding !Chrome.OptionsVisible}" VerticalAlignment="Center">
           <Border x:Name="PresetChip" Classes="pill" Background="{DynamicResource ChipBg}"
@@ -221,10 +216,8 @@
                           IsVisible="{Binding Presets.HasPreset}"
                           Command="{Binding Presets.DeletePresetCommand}" ToolTip.Tip="{Binding Presets.DeleteTip}"
                           AutomationProperties.Name="Delete the selected preset"/>
-            <Border Classes="pill" Background="{DynamicResource ChipBg}" VerticalAlignment="Center"
-                    IsVisible="{Binding Presets.IsModified}">
-              <TextBlock Classes="chip" Text="modified" Foreground="{DynamicResource Warn}"/>
-            </Border>
+            <c:ChipBadge Text="modified" Foreground="{DynamicResource Warn}"
+                         IsVisible="{Binding Presets.IsModified}"/>
             <c:IconButton x:Name="RestorePresetButton" Icon="Restore" Label="Restore" Classes="optAction"
                           Command="{Binding Presets.RestorePresetCommand}"
                           IsVisible="{Binding Presets.IsModified}"

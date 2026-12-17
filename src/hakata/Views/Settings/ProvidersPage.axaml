@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
-             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ProvidersPage"
              x:DataType="vm:SettingsViewModel"
@@ -95,15 +94,9 @@
                   <!-- Additional models disclosure -->
                   <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                      <ToggleButton Classes="disclosure" Padding="0,2" HorizontalAlignment="Left"
-                                    IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
-                                    AutomationProperties.Name="Toggle additional models">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                          <mi:MaterialIcon Kind="ChevronRight" IconSize="15" IsVisible="{Binding !ExtraModelsExpanded}"/>
-                          <mi:MaterialIcon Kind="ChevronDown" IconSize="15" IsVisible="{Binding ExtraModelsExpanded}"/>
-                          <TextBlock Classes="field" Text="{Binding ExtraModelsHeader}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                      </ToggleButton>
+                      <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
+                                          Label="{Binding ExtraModelsHeader}"
+                                          AutomationProperties.Name="Toggle additional models"/>
                       <c:HelpDot Explanation="Models listed here appear in the main window's header quick-switcher menu and in tier pickers, even if the provider's /models endpoint omits them."/>
                     </StackPanel>
                     <StackPanel Spacing="6" IsVisible="{Binding ExtraModelsExpanded}">
@@ -146,15 +139,9 @@
         <Border Classes="card page">
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <ToggleButton Classes="disclosure" Padding="0,2" HorizontalAlignment="Left"
-                            IsChecked="{Binding NetworkAdvancedExpanded, Mode=TwoWay}"
-                            AutomationProperties.Name="Toggle advanced network settings">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <mi:MaterialIcon Kind="ChevronRight" IconSize="15" IsVisible="{Binding !NetworkAdvancedExpanded}"/>
-                  <mi:MaterialIcon Kind="ChevronDown" IconSize="15" IsVisible="{Binding NetworkAdvancedExpanded}"/>
-                  <TextBlock Classes="field" Text="Advanced network" VerticalAlignment="Center"/>
-                </StackPanel>
-              </ToggleButton>
+              <c:DisclosureToggle IsChecked="{Binding NetworkAdvancedExpanded, Mode=TwoWay}"
+                                  Label="Advanced network"
+                                  AutomationProperties.Name="Toggle advanced network settings"/>
               <c:HelpDot Explanation="Optional HTTP/SOCKS proxy and custom HTTP headers (such as HTTP-Referer or X-Title) sent on provider requests."/>
             </StackPanel>
 

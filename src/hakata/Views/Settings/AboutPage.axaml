@@ -22,9 +22,7 @@
             <StackPanel Grid.Column="1" Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{Binding SoftwareName}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Border Classes="pill" Background="{DynamicResource ChipBg}" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding VersionLabel}" Classes="chip"/>
-                </Border>
+                <c:ChipBadge Text="{Binding VersionLabel}"/>
               </StackPanel>
               <TextBlock Classes="hint"
                          Text="Desktop text translator, wired to your own provider - any OpenAI-compatible chat completions API."/>
