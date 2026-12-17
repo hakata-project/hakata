@@ -7,9 +7,9 @@
              x:Class="Hakata.Views.Main.TranslationWorkspace"
              x:DataType="vm:TranslateViewModel"
              x:CompileBindings="True">
-  <Grid ColumnDefinitions="*,12,*" Background="{DynamicResource WorkBg}">
+  <Grid ColumnDefinitions="*,5,*" Background="{DynamicResource PageBg}">
     <!-- Source pane -->
-    <Border Grid.Column="0" MinWidth="170" Classes="paneCard" Margin="12,10,0,12">
+    <Border Grid.Column="0" MinWidth="170" Classes="paneCard" BorderThickness="0,1,1,0">
       <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,Auto,*">
@@ -106,11 +106,11 @@
       </Grid>
     </Border>
 
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="paneSplitter"
+    <GridSplitter Grid.Column="1" Width="5" MinWidth="5" ResizeDirection="Columns" Classes="paneSplitter"
                   ToolTip.Tip="Drag to resize the panes"/>
 
     <!-- Translation pane -->
-    <Border Grid.Column="2" MinWidth="170" Classes="paneCard" Margin="0,10,12,12">
+    <Border Grid.Column="2" MinWidth="170" Classes="paneCard">
       <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,*">

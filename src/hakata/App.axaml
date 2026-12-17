@@ -1295,11 +1295,8 @@
         <Style Selector="Border.paneCard">
             <Setter Property="Background" Value="{DynamicResource PageBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
-        </Style>
-        <Style Selector="Border.paneCard:focus-within">
-            <Setter Property="BorderBrush" Value="{DynamicResource TextFaint}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="CornerRadius" Value="0"/>
         </Style>
         <Style Selector="GridSplitter.paneSplitter">
             <Setter Property="Background" Value="Transparent"/>
