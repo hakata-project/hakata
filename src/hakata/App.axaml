@@ -1295,7 +1295,7 @@
         <Style Selector="Border.paneCard">
             <Setter Property="Background" Value="{DynamicResource PageBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="0"/>
         </Style>
         <Style Selector="GridSplitter.paneSplitter">

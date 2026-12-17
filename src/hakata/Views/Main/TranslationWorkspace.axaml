@@ -7,9 +7,10 @@
              x:Class="Hakata.Views.Main.TranslationWorkspace"
              x:DataType="vm:TranslateViewModel"
              x:CompileBindings="True">
-  <Grid ColumnDefinitions="*,5,*" Background="{DynamicResource PageBg}">
-    <!-- Source pane -->
-    <Border Grid.Column="0" MinWidth="170" Classes="paneCard" BorderThickness="0,1,1,0">
+  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Background="{DynamicResource PageBg}">
+    <Grid ColumnDefinitions="*,5,*">
+      <!-- Source pane -->
+      <Border Grid.Column="0" MinWidth="170" Classes="paneCard" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,Auto,*">
@@ -330,5 +331,6 @@
         </ScrollViewer>
       </Grid>
     </Border>
-  </Grid>
+    </Grid>
+  </Border>
 </UserControl>
