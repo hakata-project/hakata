@@ -182,4 +182,12 @@ public partial class SelfTest
         Assert.False(incompatible);
         Assert.Equal(0, after - before);
     }
+
+    [Fact]
+    public void LocalLanguageDetector_RecognizesTurkishCapitalDottedI()
+    {
+        var det = LocalLanguageDetector.Detect("İstanbul çok güzel");
+        Assert.NotNull(det);
+        Assert.Equal("tr", det!.Iso);
+    }
 }

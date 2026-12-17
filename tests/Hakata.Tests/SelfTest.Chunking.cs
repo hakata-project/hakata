@@ -282,6 +282,20 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void Split_PreservesLeadingSeparatorsAndWhitespaceOnlyInputs()
+    {
+        var withLeading = "\n\n" + new string('a', 15) + "\n\n" + new string('b', 15);
+        var chunks = TextChunker.Split(withLeading, maxChunkChars: 20);
+        Assert.NotEmpty(chunks);
+        Assert.Equal(withLeading, string.Concat(chunks.Select(c => c.Text + c.SeparatorAfter)));
+
+        var whitespaceOnly = string.Concat(Enumerable.Repeat("\n\n", 15));
+        var wsChunks = TextChunker.Split(whitespaceOnly, maxChunkChars: 8);
+        Assert.NotEmpty(wsChunks);
+        Assert.Equal(whitespaceOnly, string.Concat(wsChunks.Select(c => c.Text + c.SeparatorAfter)));
+    }
+
     sealed class SingleChunkOnlyProvider : StubTranslationProvider
     {
         public int SingleCalls { get; private set; }

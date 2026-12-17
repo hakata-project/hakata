@@ -3065,6 +3065,73 @@ public partial class SelfTest
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    [Fact]
+    public async Task FidelityButtonsAndPresetSelectionSaveAndDefaultModelStatusAndConcurrentCatalogCache()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. Fidelity button re-click republishes Is*Fidelity even when Temperature didn't change.
+            var settings = new AppSettings
+            {
+                Temperature = 0.2,
+                Options = new TranslationOptions
+                {
+                    Presets =
+                    [
+                        new TranslationPreset { Name = "First" },
+                        new TranslationPreset { Name = "Second" },
+                    ],
+                },
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m1" }],
+            };
+            var settingsService = new SettingsService(settings);
+            var saveCount = 0;
+            settingsService.Saved += () => saveCount++;
+            using var vm = new SettingsViewModel(settingsService, new HttpClient());
+
+            var propChanges = new List<string?>();
+            vm.PropertyChanged += (_, e) => propChanges.Add(e.PropertyName);
+            vm.SelectBalancedFidelityCommand.Execute(null);
+            Assert.Contains(nameof(SettingsViewModel.IsBalancedFidelity), propChanges);
+
+            // 2. Selecting a preset row in Settings does not save, while MoveDown does.
+            saveCount = 0;
+            vm.Presets.SelectedPreset = vm.Presets.Items[0];
+            Assert.Equal(0, saveCount);
+            vm.Presets.MoveDownCommand.Execute(null);
+            Assert.Equal(1, saveCount);
+
+            // 3. Editing a provider's default model does not append duplicate pricing notes to ModelStatus.
+            vm.Providers.ModelStatus = "Ready.";
+            vm.Providers.Rows[0].ChatCatalog =
+            [
+                new ModelListing("m1", 1.0, 2.0, null),
+                new ModelListing("m2", 3.0, 4.0, null),
+            ];
+            vm.Providers.Rows[0].Model = "m2";
+            vm.Providers.Rows[0].Model = "m1";
+            Assert.Equal("Ready.", vm.Providers.ModelStatus);
+
+            // 4. Concurrent ModelCatalogCache.Set calls serialize disk writes and preserve all entries.
+            var cache = new ModelCatalogCache(dir, () => false);
+            var now = DateTimeOffset.UtcNow;
+            var tasks = Enumerable.Range(0, 8).Select(i => Task.Run(() =>
+                cache.Set($"https://p{i}.example.com/v1", "k",
+                    new SettingsService.CachedCatalogs([new ModelListing($"m{i}", null, null, null)], [], [], now))));
+            await Task.WhenAll(tasks);
+
+            var reloaded = new ModelCatalogCache(dir, () => false);
+            for (var i = 0; i < 8; i++)
+                Assert.NotNull(reloaded.Get($"https://p{i}.example.com/v1", "k"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
     sealed class CaptureHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

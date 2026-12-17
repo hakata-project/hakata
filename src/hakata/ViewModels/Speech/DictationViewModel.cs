@@ -96,7 +96,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     /// <summary>The endpoint an upload goes to, or null when the settings hold an unparsable URL —
     /// naming it in an error must never throw inside the error handler.</summary>
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
-        ProviderUrls.OrOverride(settings.SpeechUrl, ProviderUrls.AudioUrl(settings.SpeechRoute.BaseUrl)));
+        ProviderUrls.OrOverride(settings.SpeechUrl, () => ProviderUrls.AudioUrl(settings.SpeechRoute.BaseUrl)));
 
     async Task TranscribeRecordingAsync()
     {

@@ -135,6 +135,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         History = new HistoryViewModel(history, message => Status = message, Restore);
+        History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
         if (history.RecoveryNotice is { } historyNotice) Status = historyNotice;
         else if (settings.RecoveryNotice is { } settingsNotice) Status = settingsNotice;
@@ -300,6 +301,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         NotifyRevertState();
     }
 
+    void OnHistoryPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HistoryViewModel.Current) or null or "")
+            NotifyRevertState();
+    }
+
     void ApplyOutputChange(HistoryEntry? entry, string text)
     {
         SetOutputSystem(text);
@@ -367,6 +374,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         CommitOutputEdit();
         disposed = true;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
+        History.PropertyChanged -= OnHistoryPropertyChanged;
         Cts.CancelAndDispose(ref copyStatusCts);
         Speak.Dispose();
         Dictation.Dispose();

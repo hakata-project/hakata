@@ -54,7 +54,12 @@ public partial class TranslateViewModel
             AlternativesVisible = items.Count > 0;
             Status = items.Count == 0 ? "No alternatives returned" : $"{items.Count} alternatives";
         },
-        () => Status = "Alternatives cancelled",
+        () =>
+        {
+            AlternativesDescription = "";
+            AlternativesVisible = false;
+            Status = "Alternatives cancelled";
+        },
         ex =>
         {
             AlternativesFailed = true;
@@ -198,7 +203,7 @@ public partial class TranslateViewModel
             var updated = await BilledAsync(entry, source, existing,
                 u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u));
             if (disposed) return;
-            if (entry is not null && !ReferenceEquals(entry, History.Current)) return;
+            if (!ReferenceEquals(entry, History.Current)) return;
             if (string.IsNullOrWhiteSpace(updated))
             {
                 applied = ApplyInsightVariant(insight, text, 0, 0) >= 0;

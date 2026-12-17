@@ -169,7 +169,8 @@ internal static class StoreFile
             Share = FileShare.None,
             UnixCreateMode = Mode, // applies at creation; the handle call below covers an existing file
         });
-        File.SetUnixFileMode(file.SafeFileHandle, Mode); // set before the bytes land
+        try { File.SetUnixFileMode(file.SafeFileHandle, Mode); } // set before the bytes land
+        catch (Exception) { /* non-POSIX filesystems (FAT32/exFAT/SMB/FUSE) reject fchmod; keep writing without leaking the handle */ }
         return file;
     }
 

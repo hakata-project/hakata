@@ -269,9 +269,11 @@ public sealed partial class TranslateViewModel
         }
 
         CommitOutputEdit();
+        History.Current = null;
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
+        NotifyRevertState();
         IsStale = false;
         shownSource = source.Trim();
 
@@ -400,9 +402,11 @@ public sealed partial class TranslateViewModel
         LanguageHintIsWarn = hint.Length > 0;
 
         CommitOutputEdit();
+        History.Current = null;
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
+        NotifyRevertState();
         if (localDetectedIso is not null)
             SetDetectedLang(localDetectedIso);
         IsStale = false;
@@ -560,14 +564,16 @@ public sealed partial class TranslateViewModel
     void ClearInput()
     {
         Cancel();
-        run++; // a chunk or a romanisation still in flight belongs to the cleared text
+        shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
         allowedSecretText = null;
         currentSecretDetection = null;
+        History.Current = null;
         InputText = "";
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
+        NotifyRevertState();
         shownSource = "";
         IsStale = false;
     }

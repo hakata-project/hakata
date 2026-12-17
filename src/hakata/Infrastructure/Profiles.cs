@@ -38,16 +38,17 @@ public static class Profiles
         return full.Length > root.Length ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
     }
 
-    /// <summary>Dir equality after canonicalization; case-insensitive on Windows, where the
-    /// filesystem is, ordinal elsewhere.</summary>
+    /// <summary>Dir equality after canonicalization; case-insensitive on Windows and macOS,
+    /// ordinal elsewhere.</summary>
     public static bool SameDir(string a, string b) =>
-        string.Equals(CanonicalDir(a), CanonicalDir(b),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        string.Equals(CanonicalDir(a), CanonicalDir(b), NameComparison);
 
-    /// <summary>Profile names compare case-insensitively only on Windows, where the filesystem is;
+    /// <summary>Profile names compare case-insensitively on Windows and macOS (APFS/HFS+);
     /// on Linux two names differing only by case are two different profiles.</summary>
     public static StringComparison NameComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
     public static bool NameEquals(string? a, string? b) => string.Equals(a, b, NameComparison);
 

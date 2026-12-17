@@ -298,7 +298,6 @@ public partial class App : Application, IProfileSwitcher
                 // line may roll the swap back (a rollback would revive disposed services)
                 services = newServices;
                 committed = true;
-                trayController?.Attach(newWindow, newServices.GetRequiredService<SettingsService>(), name);
             }
             catch (Exception)
             {
@@ -331,6 +330,8 @@ public partial class App : Application, IProfileSwitcher
                 if (oldWindow is not null) oldWindow.IsEnabled = true;
                 return false;
             }
+            try { trayController?.Attach(newWindow, newServices.GetRequiredService<SettingsService>(), name); }
+            catch (Exception) { /* best-effort after commit; post-commit cleanup below must still run */ }
             if (oldWindow is MainWindow oldMainWindow) oldMainWindow.AllowClose();
             try { oldWindow?.Close(); } catch (Exception) { /* the swap stands even if the old window resists */ }
             if (oldServices is not null)

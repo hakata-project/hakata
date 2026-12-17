@@ -166,7 +166,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     /// <summary>The endpoint a render goes to, or null when the settings hold an unparsable URL —
     /// naming it in an error must never throw inside the error handler.</summary>
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
-        ProviderUrls.OrOverride(settings.SoundUrl, ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
+        ProviderUrls.OrOverride(settings.SoundUrl, () => ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
 
     /// <summary>Blocks cloud TTS when secrets are detected in the text to be spoken.</summary>
     bool CheckSecretBlocked(string text)

@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -30,6 +31,7 @@ public class IconButton : Button
 
     bool initializing;
     bool needsRebuild;
+    IDisposable? fontSizeSubscription;
 
     public override void BeginInit()
     {
@@ -75,6 +77,8 @@ public class IconButton : Button
 
     void Rebuild()
     {
+        fontSizeSubscription?.Dispose();
+        fontSizeSubscription = null;
         var icon = new MaterialIcon { Kind = Icon, IconSize = IconSize, VerticalAlignment = VerticalAlignment.Center };
         if (Label is not { Length: > 0 })
         {
@@ -83,7 +87,7 @@ public class IconButton : Button
         }
         var text = new TextBlock { Text = Label, VerticalAlignment = VerticalAlignment.Center };
         // match the button's font: a TextBlock built here does not pick up the Button FontSize style itself
-        text.Bind(TextBlock.FontSizeProperty, this.GetObservable(FontSizeProperty));
+        fontSizeSubscription = text.Bind(TextBlock.FontSizeProperty, this.GetObservable(FontSizeProperty));
         // the colour is inherited from the button, so disabled and accent labels follow it
         Content = new StackPanel
         {

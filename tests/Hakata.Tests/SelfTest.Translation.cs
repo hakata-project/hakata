@@ -2503,4 +2503,159 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public async Task ClearInput_ResetsHistoryCurrentAndRejectsLateTransliteration()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+                SourceLang = "en",
+                TargetLang = "ja",
+                Transliteration = true,
+                TransliterationOnSource = true,
+            };
+            var history = new History(dir);
+            var translitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var translitRelease = new TaskCompletionSource<(string Source, string Target)>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = new DelayedExtraProvider(translitStarted, translitRelease);
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "Hello";
+            await vm.TranslateAsync();
+            await translitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            Assert.NotNull(vm.History.Current);
+            vm.OutputText = "Edited";
+            Assert.True(vm.CanRevertOutput);
+
+            vm.ClearInputCommand.Execute(null);
+            Assert.Null(vm.History.Current);
+            Assert.False(vm.CanRevertOutput);
+            Assert.Equal("", vm.OriginalOutputText);
+            Assert.Equal("", vm.OutputText);
+
+            translitRelease.SetResult(("haro", "konnichiwa"));
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.Equal("", vm.TranslitSource);
+            Assert.Equal("", vm.TranslitTarget);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task AlternativesCancelViaEscapeAndNullEntryVariantGuardAndHistoryDeleteRevertState()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+                SourceLang = "en",
+                TargetLang = "de",
+            };
+            var history = new History(dir);
+            var applyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var applyRelease = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = new DelayedExtraProvider(null, null, applyStarted, applyRelease);
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            // 1. AlternativesAsync cancelled by Escape while IsExtraBusy hides the panel and clears description.
+            vm.InputText = "Hello";
+            await vm.TranslateAsync();
+            var altTask = vm.AlternativesAsync();
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+            Assert.True(vm.IsExtraBusy);
+            Assert.True(vm.AlternativesVisible);
+            var escHandled = await vm.HandleShortcutAsync(ShortcutKey.Escape, ctrl: false, shift: false);
+            Assert.True(escHandled);
+            await altTask;
+            Assert.False(vm.AlternativesVisible);
+            Assert.Equal("", vm.AlternativesDescription);
+
+            // 2. ApplyInsightVariantAsync started with History.Current == null does not overwrite a newly selected entry.
+            var savedEntry = vm.History.Current!;
+            vm.ClearInputCommand.Execute(null);
+            vm.InputText = "Hello";
+            vm.OutputText = "Hallo";
+            Assert.Null(vm.History.Current);
+            var applyTask = vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hallo", Current = "Hallo" }, "Hi");
+            await applyStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            vm.History.SelectedEntry = savedEntry;
+            var expectedSavedOutput = savedEntry.Output;
+            applyRelease.SetResult("Hi");
+            var applied = await applyTask;
+            Assert.False(applied);
+            Assert.Equal(expectedSavedOutput, savedEntry.Output);
+            Assert.Equal(expectedSavedOutput, vm.OutputText);
+
+            // 3. Deleting the current history entry clears Revert / Version Diff state.
+            vm.OutputText = "Modified";
+            Assert.True(vm.CanRevertOutput);
+            vm.History.DeleteSelectedCommand.Execute(null);
+            vm.History.DeleteSelectedCommand.Execute(null);
+            Assert.Null(vm.History.Current);
+            Assert.False(vm.CanRevertOutput);
+            Assert.Equal("", vm.OriginalOutputText);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    sealed class DelayedExtraProvider(
+        TaskCompletionSource? translitStarted = null,
+        TaskCompletionSource<(string Source, string Target)>? translitRelease = null,
+        TaskCompletionSource? applyStarted = null,
+        TaskCompletionSource<string>? applyRelease = null) : StubTranslationProvider
+    {
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return "こんにちは";
+            onCut?.Invoke(false);
+        }
+
+        public override async Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            translitStarted?.TrySetResult();
+            if (translitRelease is not null)
+                return await translitRelease.Task.WaitAsync(ct);
+            return ("", "");
+        }
+
+        public override async Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return ("", []);
+        }
+
+        public override async Task<string> ApplyInsightAsync(string source, string existingTranslation, string word,
+            string currentVariant, string chosenVariant, string from, string to, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null)
+        {
+            applyStarted?.TrySetResult();
+            if (applyRelease is not null)
+                return await applyRelease.Task.WaitAsync(ct);
+            return chosenVariant;
+        }
+    }
 }

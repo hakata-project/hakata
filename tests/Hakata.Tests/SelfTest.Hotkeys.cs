@@ -1412,4 +1412,50 @@ public partial class SelfTest
         Assert.Equal(1, stub.TranslateCalls);
         Assert.Equal("[en->ru] Translate this config: db_password: [REDACTED]", vm.OutputText);
     }
+
+    [Fact]
+    public async Task QuickTranslateDispose_DoesNotCancelIdleCoordinatorAndTierButtonsRepublish()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "de",
+            QuickTranslateTier = QualityTier.Standard,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new GatedTranslationStub(started, release);
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+
+        var mainTask = coordinator.TranslateAsync("Hello", "en", "de", QualityTier.Standard, _ => { });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var quickVm = new QuickTranslateViewModel(settingsService, coordinator, history);
+        var changed = new List<string?>();
+        quickVm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        quickVm.SelectStandardTierCommand.Execute(null);
+        Assert.Contains(nameof(QuickTranslateViewModel.IsStandardTier), changed);
+
+        // Disposing an idle QuickTranslateViewModel must not cancel the main translation on the shared coordinator.
+        quickVm.Dispose();
+        release.SetResult();
+        var outcome = await mainTask;
+        Assert.Equal("Hallo", outcome.Entry.Output);
+    }
+
+    sealed class GatedTranslationStub(TaskCompletionSource started, TaskCompletionSource release) : StubTranslationProvider
+    {
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            yield return "Hallo";
+            onCut?.Invoke(false);
+        }
+    }
 }

@@ -114,7 +114,7 @@ public sealed partial class SlotsViewModel : Observable
     {
         RefreshProviderModels();
         RefreshEfforts();
-        ApplyPublishedPrices();
+        ApplyPublishedPrices(reportStatus: false);
         RaiseSlotTexts(); // the tier placeholder reads the provider's default model
     }
 

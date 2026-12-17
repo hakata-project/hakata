@@ -83,7 +83,7 @@ internal static class LinkGuard
         }
     }
 
-    static bool IsLocalTarget(Uri uri)
+    internal static bool IsLocalTarget(Uri uri)
     {
         var host = uri.Host;
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
@@ -113,6 +113,17 @@ internal static class LinkGuard
         return true;
     }
 
+    /// <summary>Credential gate when connecting through a configured proxy: the socket connects to
+    /// the proxy itself (which may be localhost or LAN), so the target URI is checked for https and
+    /// non-local literal targets instead of checking the proxy's IP address.</summary>
+    internal static bool MaySendCredentialsThroughProxy(HttpRequestMessage request)
+    {
+        if (request.Headers.Authorization is null) return true;
+        if (request.RequestUri is not { } uri) return false;
+        if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
+        return !IsLocalTarget(uri);
+    }
+
     /// <summary>True when the address is safe to connect to: not loopback, link-local, site-local,
     /// unique-local, private, CGNAT, multicast, reserved or unspecified. IPv4-mapped IPv6 is judged
     /// as its IPv4, and so are the transition prefixes that embed an IPv4 target (NAT64, 6to4,
@@ -132,7 +143,8 @@ internal static class LinkGuard
     }
 
     static bool PublicV4(byte[] b) =>
-        b[0] is not (0 or 10 or 100 or 127)
+        b[0] is not (0 or 10 or 127)
+        && !(b[0] == 100 && b[1] is >= 64 and <= 127)             // CGNAT 100.64.0.0/10
         && b[0] < 224                                              // multicast 224.0.0.0/4, reserved 240.0.0.0/4
         && !(b[0] == 172 && b[1] is >= 16 and <= 31)
         && !(b[0] == 192 && b[1] == 168)

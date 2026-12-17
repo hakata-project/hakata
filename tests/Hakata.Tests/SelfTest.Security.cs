@@ -836,4 +836,52 @@ public partial class SelfTest
         sw.Stop();
         Assert.True(sw.ElapsedMilliseconds < 250, $"Expected 100KB clean scan under 250ms, took {sw.ElapsedMilliseconds}ms");
     }
+
+    [Fact]
+    public void SecurityProxyCredentialGateAndPublicCgnat()
+    {
+        // CGNAT 100.64.0.0/10 is private/non-public, while 100.0.0.0/10 and 100.128.0.0/9 are public.
+        Assert.False(LinkGuard.IsPublicAddress(IPAddress.Parse("100.64.0.1")));
+        Assert.False(LinkGuard.IsPublicAddress(IPAddress.Parse("100.127.255.254")));
+        Assert.True(LinkGuard.IsPublicAddress(IPAddress.Parse("100.0.0.1")));
+        Assert.True(LinkGuard.IsPublicAddress(IPAddress.Parse("100.63.255.254")));
+        Assert.True(LinkGuard.IsPublicAddress(IPAddress.Parse("100.128.0.1")));
+
+        // Proxy endpoint matching allows local/LAN SOCKS and HTTP proxies.
+        Assert.True(AppServices.IsConfiguredProxyEndPoint(new DnsEndPoint("127.0.0.1", 1080), "socks5://127.0.0.1:1080"));
+        Assert.True(AppServices.IsConfiguredProxyEndPoint(new DnsEndPoint("127.0.0.1", 1080), "socks5://127.0.0.1"));
+        Assert.True(AppServices.IsConfiguredProxyEndPoint(new DnsEndPoint("192.168.1.20", 8080), "http://192.168.1.20:8080"));
+        Assert.False(AppServices.IsConfiguredProxyEndPoint(new DnsEndPoint("127.0.0.1", 9090), "socks5://127.0.0.1:1080"));
+        Assert.False(AppServices.IsConfiguredProxyEndPoint(new DnsEndPoint("api.openai.com", 443), "socks5://127.0.0.1:1080"));
+
+        // Proxied credential gate still requires https and rejects local literal destinations.
+        var httpsPublic = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions");
+        httpsPublic.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "k");
+        Assert.True(LinkGuard.MaySendCredentialsThroughProxy(httpsPublic));
+
+        var httpPublic = new HttpRequestMessage(HttpMethod.Post, "http://api.openai.com/v1/chat/completions");
+        httpPublic.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "k");
+        Assert.False(LinkGuard.MaySendCredentialsThroughProxy(httpPublic));
+
+        var httpsLocal = new HttpRequestMessage(HttpMethod.Post, "https://127.0.0.1/v1/chat/completions");
+        httpsLocal.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "k");
+        Assert.False(LinkGuard.MaySendCredentialsThroughProxy(httpsLocal));
+
+        var httpsLocalhost = new HttpRequestMessage(HttpMethod.Post, "https://localhost/v1/chat/completions");
+        httpsLocalhost.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "k");
+        Assert.False(LinkGuard.MaySendCredentialsThroughProxy(httpsLocalhost));
+
+        var headerlessLocal = new HttpRequestMessage(HttpMethod.Post, "http://localhost:11434/v1/chat/completions");
+        Assert.True(LinkGuard.MaySendCredentialsThroughProxy(headerlessLocal));
+    }
+
+    [Fact]
+    public void SecuritySecretGuardDiscordDotGate()
+    {
+        var discordToken = Tok("OTk4NzY1NDMyMTA5ODc2NTQzMjEw", ".G1a2b3.", "AbCdEfGhIjKlMnOpQrStUvWxYz123456");
+        var withEarlyDot = "See app.js: " + discordToken;
+        var detection = SecretGuard.Detect(withEarlyDot);
+        Assert.NotNull(detection);
+        Assert.Contains("Discord", detection!.Kind, StringComparison.OrdinalIgnoreCase);
+    }
 }

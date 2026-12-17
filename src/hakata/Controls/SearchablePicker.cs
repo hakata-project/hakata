@@ -414,8 +414,8 @@ public class PickerList : UserControl
             Margin = new Thickness(6, 0, 2, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = row?.IsSelected == true,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding(),
         };
+        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("Accent").ToBinding();
 
         var actionBtn = new IconButton
         {
@@ -954,7 +954,7 @@ public class SearchablePicker : UserControl
 
     void CloseAndFocusTrigger()
     {
-        IsDropDownOpen = false;
         triggerButton.Focus();
+        IsDropDownOpen = false;
     }
 }

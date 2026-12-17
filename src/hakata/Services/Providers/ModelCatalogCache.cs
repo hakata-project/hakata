@@ -24,6 +24,7 @@ internal sealed class ModelCatalogCache
     readonly string cachePath;
     readonly Func<bool> isPersistenceDisabled;
     readonly Lock cacheLock = new();
+    readonly Lock diskWriteLock = new();
     readonly Dictionary<(string Url, string KeyHash), SettingsService.CachedCatalogs> catalogCache = new();
     bool cacheLoaded;
 
@@ -117,30 +118,33 @@ internal sealed class ModelCatalogCache
         if (isPersistenceDisabled() || !Directory.Exists(dir)) return;
         try
         {
-            List<DiskCatalogEntry> entries;
-            lock (cacheLock)
+            lock (diskWriteLock)
             {
-                entries = catalogCache
-                    .OrderByDescending(kv => kv.Value.FetchedAtUtc)
-                    .Take(MaxCatalogCacheEntries)
-                    .Select(kv => new DiskCatalogEntry
-                    {
-                        Url = kv.Key.Url,
-                        KeyHash = kv.Key.KeyHash,
-                        FetchedAtUtc = kv.Value.FetchedAtUtc,
-                        Chat = kv.Value.Chat.ToList(),
-                        Speech = kv.Value.Speech.ToList(),
-                        Sound = kv.Value.Sound.ToList(),
-                    })
-                    .ToList();
+                List<DiskCatalogEntry> entries;
+                lock (cacheLock)
+                {
+                    entries = catalogCache
+                        .OrderByDescending(kv => kv.Value.FetchedAtUtc)
+                        .Take(MaxCatalogCacheEntries)
+                        .Select(kv => new DiskCatalogEntry
+                        {
+                            Url = kv.Key.Url,
+                            KeyHash = kv.Key.KeyHash,
+                            FetchedAtUtc = kv.Value.FetchedAtUtc,
+                            Chat = kv.Value.Chat.ToList(),
+                            Speech = kv.Value.Speech.ToList(),
+                            Sound = kv.Value.Sound.ToList(),
+                        })
+                        .ToList();
+                }
+                var payload = new DiskCatalogCache
+                {
+                    Version = 1,
+                    Entries = entries,
+                };
+                var json = JsonSerializer.SerializeToUtf8Bytes(payload, AppJson.Options);
+                StoreFile.WriteAtomicRestrictedBytes(cachePath, json);
             }
-            var payload = new DiskCatalogCache
-            {
-                Version = 1,
-                Entries = entries,
-            };
-            var json = JsonSerializer.SerializeToUtf8Bytes(payload, AppJson.Options);
-            StoreFile.WriteAtomicRestrictedBytes(cachePath, json);
         }
         catch (Exception)
         {

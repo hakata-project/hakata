@@ -31,7 +31,7 @@ public sealed partial class OpenAiCompatibleProvider
     {
         var route = settings.SpeechRoute;
         // a chat-only surface has no transcription route at all, so the user can name the endpoint instead
-        var url = ProviderUrls.OrOverride(settings.SpeechUrl, ProviderUrls.AudioUrl(route.BaseUrl));
+        var url = ProviderUrls.OrOverride(settings.SpeechUrl, () => ProviderUrls.AudioUrl(route.BaseUrl));
         var model = settings.EffectiveSpeechModel;
 
         double? reported;
@@ -136,7 +136,7 @@ public sealed partial class OpenAiCompatibleProvider
     {
         var route = settings.SoundRoute;
         // a chat-only surface has no speech route at all, so the user can name the endpoint instead
-        var url = ProviderUrls.OrOverride(settings.SoundUrl, ProviderUrls.SpeakUrl(route.BaseUrl));
+        var url = ProviderUrls.OrOverride(settings.SoundUrl, () => ProviderUrls.SpeakUrl(route.BaseUrl));
         // no response_format on purpose: the provider then answers in a format its model supports, and the
         // response says which one (a wav-only model asked for mp3 just fails); an empty voice omits the field
         // so the provider uses its own default
@@ -151,7 +151,8 @@ public sealed partial class OpenAiCompatibleProvider
         using var res = await ProviderHttp.PostJsonOkAsync(http, url, payload, route.ApiKey, ct, settings.CustomHeaders);
         var mime = res.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
         var body = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxSpeechBytes, ct);
-        if (mime is not ("application/json" or "text/plain"))
+        if (!string.Equals(mime, "application/json", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(mime, "text/plain", StringComparison.OrdinalIgnoreCase))
         {
             if (body.Length == 0) throw new HttpRequestException("the provider returned empty audio");
             return (body, mime, await SynthesisCostAsync(route, text, reported: null, ct));
@@ -179,13 +180,13 @@ public sealed partial class OpenAiCompatibleProvider
         if (Jsons.TryParse(json) is not { ValueKind: JsonValueKind.Object } root) return null;
         var audio = root.TryGetProperty("audio", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : root;
         var mime = Jsons.Str(audio, "mime_type");
-        if (mime.Length == 0) mime = "audio/mpeg";
 
         var cost = Jsons.ReportedCost(root);
 
         var base64 = Jsons.Str(audio, "b64_json");
         if (base64.Length > 0)
         {
+            if (mime.Length == 0) mime = "audio/mpeg";
             // refused before decoding: the allocation happens inside Convert, not after a length check
             if (base64.Length > MaxSpeechBytes * 4 / 3 + 4) throw ProviderHttp.TooBig(MaxSpeechBytes);
             try { return (Convert.FromBase64String(base64), mime, cost); }
@@ -199,6 +200,8 @@ public sealed partial class OpenAiCompatibleProvider
         {
             using var fetched = await LinkGuard.LinkHttp.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
             await ProviderHttp.EnsureOk(fetched, ct);
+            if (mime.Length == 0)
+                mime = fetched.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
             return (await ProviderHttp.ReadBytesCappedAsync(fetched.Content, MaxSpeechBytes, ct), mime, cost);
         }
         return null;

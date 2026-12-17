@@ -382,9 +382,18 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             SelectedPreset = choice;
     }
 
-    [RelayCommand] void SelectBasicTier() => Tier = QualityTier.Basic;
-    [RelayCommand] void SelectStandardTier() => Tier = QualityTier.Standard;
-    [RelayCommand] void SelectBestTier() => Tier = QualityTier.Best;
+    [RelayCommand] void SelectBasicTier() => SelectTier(QualityTier.Basic);
+    [RelayCommand] void SelectStandardTier() => SelectTier(QualityTier.Standard);
+    [RelayCommand] void SelectBestTier() => SelectTier(QualityTier.Best);
+
+    void SelectTier(QualityTier value)
+    {
+        Tier = value;
+        // A toggle button writes IsChecked locally when clicked, so republish even if the tier did not change.
+        OnPropertyChanged(nameof(IsBasicTier));
+        OnPropertyChanged(nameof(IsStandardTier));
+        OnPropertyChanged(nameof(IsBestTier));
+    }
 
     [RelayCommand]
     void TogglePinTarget()
@@ -966,6 +975,6 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         disposed = true;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;
-        coordinator.Cancel();
+        if (IsBusy) coordinator.Cancel();
     }
 }

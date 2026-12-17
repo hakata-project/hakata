@@ -123,7 +123,7 @@ public static partial class SecretGuard
         var hasRareOrdinal = scanSpan.ContainsAny(GlobalRarePrefixOrdinal);
         var hasRareIgnoreCase = scanSpan.ContainsAny(GlobalRarePrefixIgnoreCase);
         var hasKeyValueDelim = scanSpan.IndexOfAny(':', '=') >= 0;
-        var hasDotForDiscord = scanSpan.Length >= 58 && scanSpan.IndexOf('.') >= 24;
+        var hasDotForDiscord = scanSpan.Length >= 58 && scanSpan.Slice(24).IndexOf('.') >= 0;
         var hasStrictTrigger = opts.Level >= SecretProtectionLevel.Strict && scanSpan.ContainsAnyInRange('0', '9');
 
         if (hasRareOrdinal)

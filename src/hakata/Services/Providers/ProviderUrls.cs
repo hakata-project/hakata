@@ -77,11 +77,11 @@ public static class ProviderUrls
     /// trimmed and passed through <see cref="StripQuery"/> — a pasted console URL carrying
     /// ?api_key=… must not put its query into the request line, where the target host and every
     /// on-path proxy would log it.</summary>
-    internal static string OverrideUrl(string url) => StripQuery(url.Trim());
+    internal static string OverrideUrl(string url) => RequireAbsolute(StripQuery(url.Trim()));
 
     /// <summary>The endpoint a route sends to: the settings-named override when one is set, else the derived one.</summary>
-    internal static string OrOverride(string? urlOverride, string derivedUrl) =>
-        string.IsNullOrWhiteSpace(urlOverride) ? derivedUrl : OverrideUrl(urlOverride);
+    internal static string OrOverride(string? urlOverride, Func<string> deriveUrl) =>
+        string.IsNullOrWhiteSpace(urlOverride) ? deriveUrl() : OverrideUrl(urlOverride);
 
     /// <summary>Speech-to-text endpoint beside the chat surface; a bare host gets the OpenAI-style /v1 prefix.</summary>
     public static string AudioUrl(string baseUrl) => AudioBase(baseUrl) + "/audio/transcriptions";

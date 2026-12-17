@@ -139,10 +139,20 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ShowHighCreativityWarning));
     }
 
-    [RelayCommand] void SelectExactFidelity() => Temperature = 0.0m;
-    [RelayCommand] void SelectBalancedFidelity() => Temperature = 0.2m;
-    [RelayCommand] void SelectNaturalFidelity() => Temperature = 0.6m;
-    [RelayCommand] void SelectCreativeFidelity() => Temperature = 1.0m;
+    [RelayCommand] void SelectExactFidelity() => SelectFidelity(0.0m);
+    [RelayCommand] void SelectBalancedFidelity() => SelectFidelity(0.2m);
+    [RelayCommand] void SelectNaturalFidelity() => SelectFidelity(0.6m);
+    [RelayCommand] void SelectCreativeFidelity() => SelectFidelity(1.0m);
+
+    void SelectFidelity(decimal value)
+    {
+        Temperature = value;
+        // A toggle button writes IsChecked locally when clicked, so republish even if the value did not change.
+        OnPropertyChanged(nameof(IsExactFidelity));
+        OnPropertyChanged(nameof(IsBalancedFidelity));
+        OnPropertyChanged(nameof(IsNaturalFidelity));
+        OnPropertyChanged(nameof(IsCreativeFidelity));
+    }
 
     partial void OnLimitMaxTokensChanged(bool value)
     {

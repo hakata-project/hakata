@@ -55,13 +55,15 @@ public static partial class TextChunker
         var result = new List<TextChunk>();
         var current = new StringBuilder();
         var pendingSep = "";
+        var hasCurrent = false;
 
         foreach (var unit in units)
         {
-            if (current.Length == 0)
+            if (!hasCurrent)
             {
                 current.Append(unit.Text);
                 pendingSep = unit.SeparatorAfter;
+                hasCurrent = true;
             }
             else if (current.Length + pendingSep.Length + unit.Text.Length <= maxChunkChars)
             {
@@ -78,7 +80,7 @@ public static partial class TextChunker
             }
         }
 
-        if (current.Length > 0)
+        if (hasCurrent)
             result.Add(new TextChunk(current.ToString(), pendingSep));
 
         return result;

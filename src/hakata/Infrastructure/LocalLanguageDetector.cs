@@ -1100,11 +1100,14 @@ public static class LocalLanguageDetector
                     scoredLetters++;
                     var lower = Rune.ToLowerInvariant(rune);
 
-                    if (lower.IsBmp)
+                    if (lower.IsBmp && lower.Value > 127)
                     {
-                        var ch = (char)lower.Value;
-                        if (ch > 127 && TryGetCharSignal(ch, out var sig))
+                        if (TryGetCharSignal((char)lower.Value, out var sig))
                             ApplyCharSignal(sig, candidateMask, scores, hits, strongHits, uniqueCharHits, includePreferred: true);
+                    }
+                    else if (rune.IsBmp && rune.Value > 127 && TryGetCharSignal((char)rune.Value, out var sig))
+                    {
+                        ApplyCharSignal(sig, candidateMask, scores, hits, strongHits, uniqueCharHits, includePreferred: true);
                     }
 
                     EnsureWordCapacity(ref wordBuf, ref rentedBuf, wordLen + 4);

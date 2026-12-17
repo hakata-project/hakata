@@ -256,6 +256,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             if (shortcut == ShortcutKey.None) return;
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (ViewModel.WillHandleShortcut(shortcut, ctrl, shift))
+                e.Handled = true;
             if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift))
                 e.Handled = true;
         }

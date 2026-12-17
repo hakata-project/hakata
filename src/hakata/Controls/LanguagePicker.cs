@@ -284,8 +284,8 @@ public class LanguagePicker : UserControl
             Margin = new Thickness(6, 0, 2, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = row?.IsSelected == true,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding(),
         };
+        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("Accent").ToBinding();
 
         var starBtn = new IconButton
         {
@@ -549,8 +549,8 @@ public class LanguagePicker : UserControl
 
     void CloseAndFocusTrigger()
     {
-        IsDropDownOpen = false;
         triggerButton.Focus();
+        IsDropDownOpen = false;
     }
 
     void RefreshFilteredRows(bool resetSearch = false)

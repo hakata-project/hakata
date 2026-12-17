@@ -47,6 +47,20 @@ public partial class TranslateViewModel
         Task SetClipboardTextAsync(string text);
     }
 
+    internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift)
+    {
+        if (ctrl && key is ShortcutKey.Enter or ShortcutKey.K or ShortcutKey.N or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
+            return true;
+        if (ctrl && shift && key is ShortcutKey.V or ShortcutKey.C or ShortcutKey.S)
+            return true;
+        if (ctrl && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
+            return true;
+        if (key == ShortcutKey.Escape &&
+            (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking))
+            return true;
+        return false;
+    }
+
     public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift)
     {
         if (ctrl && key == ShortcutKey.Enter)
@@ -114,7 +128,7 @@ public partial class TranslateViewModel
 
         if (key == ShortcutKey.Escape)
         {
-            if (IsBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking)
+            if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking)
             {
                 Cancel();
                 return true;

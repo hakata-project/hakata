@@ -7,6 +7,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hakata.Controls;
@@ -183,6 +184,9 @@ public partial class SettingsWindow : Window
         if (FocusManager?.GetFocusedElement() is Visual focused)
         {
             if (focused.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<ModelPicker>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<SearchablePicker>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<LanguagePicker>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<Button>(includeSelf: true) is not null)
                 return;
             if (focused.FindAncestorOfType<TextBox>(includeSelf: true) is { } box)
@@ -316,8 +320,14 @@ public partial class SettingsWindow : Window
             if (cur.IsVisible || cur.Parent is not Panel parentPanel) continue;
             foreach (var sibling in parentPanel.Children)
             {
-                if (sibling is DisclosureToggle { IsChecked: false } toggle)
-                    toggle.IsChecked = true;
+                if (ReferenceEquals(sibling, cur)) continue;
+                if (sibling is DisclosureToggle { IsChecked: false } directToggle)
+                    directToggle.IsChecked = true;
+                foreach (var descendant in sibling.GetLogicalDescendants())
+                {
+                    if (descendant is DisclosureToggle { IsChecked: false } toggle)
+                        toggle.IsChecked = true;
+                }
             }
         }
     }

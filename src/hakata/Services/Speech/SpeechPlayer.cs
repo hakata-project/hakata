@@ -40,13 +40,20 @@ public sealed class SpeechPlayer : ISpeechPlayer
     readonly Lock gate = new();
     IWavePlayer? device;
     ManualResetEventSlim? activeDone;
-    bool stopped;
+    long generation;
+    bool disposed;
 
     public bool IsPlaying { get { lock (gate) return device is not null; } }
 
     public void Play(byte[] audio, string mimeType)
     {
-        Stop();
+        long myGen;
+        lock (gate)
+        {
+            if (disposed) return;
+            myGen = ++generation;
+            StopLocked();
+        }
         playLock.Wait();
         var path = Path.Combine(dir, $"hakata-speech-{Guid.NewGuid():n}{Extension(mimeType)}");
         WaveStream? reader = null;
@@ -55,6 +62,10 @@ public sealed class SpeechPlayer : ISpeechPlayer
         using var done = new ManualResetEventSlim();
         try
         {
+            lock (gate)
+            {
+                if (disposed || generation != myGen) return;
+            }
             StoreFile.EnsurePrivateDir(dir);
             // the clip is the user's text spoken aloud: created owner-only (0600 off Windows), never world-readable
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
@@ -70,7 +81,7 @@ public sealed class SpeechPlayer : ISpeechPlayer
             output.PlaybackStopped += onStopped;
             lock (gate)
             {
-                stopped = false;
+                if (disposed || generation != myGen) return;
                 // assigned before the Init/Play gap: a Stop landing in that window must not be lost
                 device = output;
                 activeDone = done;
@@ -78,12 +89,12 @@ public sealed class SpeechPlayer : ISpeechPlayer
             output.Init(reader);
             lock (gate)
             {
-                if (stopped) return;
+                if (disposed || generation != myGen) return;
             }
             output.Play();
             lock (gate)
             {
-                if (stopped)
+                if (disposed || generation != myGen)
                 {
                     try { output.Stop(); } catch (Exception) { /* the device is already gone */ }
                     return;
@@ -112,13 +123,26 @@ public sealed class SpeechPlayer : ISpeechPlayer
     {
         lock (gate)
         {
-            stopped = true;
-            try { device?.Stop(); } catch (Exception) { /* the device is already gone */ }
-            try { activeDone?.Set(); } catch (ObjectDisposedException) { }
+            generation++;
+            StopLocked();
         }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            disposed = true;
+            generation++;
+            StopLocked();
+        }
+    }
+
+    void StopLocked()
+    {
+        try { device?.Stop(); } catch (Exception) { /* the device is already gone */ }
+        try { activeDone?.Set(); } catch (ObjectDisposedException) { }
+    }
 
     /// <summary>WinMM on Windows, ALSA on Linux. shortcut: no macOS backend, so playback reports itself
     /// unavailable there instead of silently doing nothing.</summary>
@@ -239,7 +263,7 @@ public sealed class SpeechPlayer : ISpeechPlayer
     /// <summary>NAudio decodes these by file extension on Windows. shortcut: ogg, flac and pcm have no
     /// Windows decoder here, the play attempt fails with its own message; add a decoder when a provider
     /// returns one by default. On Linux libsndfile decodes them and only the extension is optimistic.</summary>
-    static string Extension(string mimeType) => mimeType switch
+    internal static string Extension(string mimeType) => mimeType?.Trim().ToLowerInvariant() switch
     {
         "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
         "audio/aiff" or "audio/x-aiff" => ".aiff",

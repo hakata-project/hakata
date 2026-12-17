@@ -79,7 +79,6 @@ class Program
         {
             var msg = $"HAKATA_HOME {baseDir} is group/world-writable or not writable by this user: another local user can replace settings.json/history.key";
             Console.Error.WriteLine(msg);
-            LogNote(Path.Combine(baseDir, CrashLogFileName), msg);
             return 3;
         }
         if (!dirMode)

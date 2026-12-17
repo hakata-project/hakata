@@ -114,7 +114,7 @@ public sealed partial class PresetsViewModel : Observable
         RestorePresetCommand.NotifyCanExecuteChanged();
         DeletePresetCommand.NotifyCanExecuteChanged();
         RenamePresetCommand.NotifyCanExecuteChanged();
-        NotifyMoveAndSave();
+        NotifyMoveCommands();
     }
 
     void ApplyPreset(TranslationPreset preset)
@@ -269,14 +269,14 @@ public sealed partial class PresetsViewModel : Observable
         // Items and the settings list hold the same objects in the same order, so both move together
         if (!CollectionSync.MoveItem(Items, settings.Options.Presets, preset, delta)) return;
         SelectedPreset = preset; // the bound picker can still drop SelectedItem on Move — re-assert it
-        NotifyMoveAndSave();
+        NotifyMoveCommands();
+        TrySave();
     }
 
-    void NotifyMoveAndSave()
+    void NotifyMoveCommands()
     {
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
-        TrySave();
     }
 
     public string ToJson() => PresetTransfer.Serialize(Items);

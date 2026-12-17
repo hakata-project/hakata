@@ -936,6 +936,59 @@ public partial class SelfTest
         await Assert.ThrowsAsync<HttpRequestException>(() => jsonProvider.SpeakAsync("Hallo", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task SpeechOverridesAndChunkedDeadlineAndExtensionCase()
+    {
+        Assert.Equal(".wav", SpeechPlayer.Extension("AUDIO/WAV"));
+        Assert.Equal(".aiff", SpeechPlayer.Extension(" Audio/X-Aiff "));
+        Assert.Equal(".mp3", SpeechPlayer.Extension("audio/mpeg"));
+
+        // Lazy fallback allows an override URL when route BaseUrl is empty, and invalid override throws HttpRequestException.
+        Assert.Equal("https://tts.example.com/speak",
+            ProviderUrls.OrOverride("https://tts.example.com/speak?token=abc", () => ProviderUrls.SpeakUrl("")));
+        Assert.Throws<HttpRequestException>(() =>
+            ProviderUrls.OrOverride("relative/path", () => "https://fallback.example.com"));
+
+        // Chunked response (no Content-Length) timing out on BodyDeadline throws HttpRequestException, not OperationCanceledException.
+        var stalledContent = new StalledStreamContent();
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            ProviderHttp.ReadUpToAsync(stalledContent, ProviderHttp.MaxBody, strict: true,
+                TestContext.Current.CancellationToken, TimeSpan.FromMilliseconds(40)));
+
+        // Disposing SpeechPlayer prevents subsequent Play() from running.
+        using var player = new SpeechPlayer(new AppSettings());
+        player.Dispose();
+        player.Play([1, 2, 3], "audio/mpeg");
+        Assert.False(player.IsPlaying);
+    }
+
+    sealed class StalledStreamContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => Task.CompletedTask;
+        protected override bool TryComputeLength(out long length) { length = 0; return false; }
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<Stream>(new StalledStream());
+    }
+
+    sealed class StalledStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     sealed class EmptyAudioHandler(string mediaType, byte[] body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

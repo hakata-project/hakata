@@ -40,7 +40,7 @@ public static class AppServices
             AllowAutoRedirect = false,
             UseProxy = true,
             Proxy = new ConfiguredProxy(settings),
-            ConnectCallback = ConnectGuardedAsync,
+            ConnectCallback = (context, ct) => ConnectGuardedAsync(context, settings, ct),
         })
         {
             Timeout = TimeSpan.FromMinutes(5),
@@ -94,12 +94,17 @@ public static class AppServices
     /// changes between the check and the connect cannot slip a credential to a local host. A
     /// headerless request (no key configured) connects as before, so keyless local servers
     /// (Ollama/LM Studio on http://localhost) keep working.</summary>
-    static async ValueTask<Stream> ConnectGuardedAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    static async ValueTask<Stream> ConnectGuardedAsync(SocketsHttpConnectionContext context, AppSettings settings, CancellationToken ct)
     {
         var request = context.InitialRequestMessage;
         var host = context.DnsEndPoint.Host;
+        var isProxy = IsConfiguredProxyEndPoint(context.DnsEndPoint, settings.ProxyUrl);
+        if (isProxy && !LinkGuard.MaySendCredentialsThroughProxy(request))
+            throw new HttpRequestException(
+                $"refusing to send credentials to {request.RequestUri}: the destination must be https and not a local target");
+
         var addresses = await Dns.GetHostAddressesAsync(host, ct);
-        if (!LinkGuard.MaySendCredentials(request, addresses))
+        if (!isProxy && !LinkGuard.MaySendCredentials(request, addresses))
             throw new HttpRequestException(
                 $"refusing to send credentials to {request.RequestUri}: the destination must be https and resolve to public addresses only");
         Exception? last = null;
@@ -116,6 +121,20 @@ public static class AppServices
             catch (Exception e) { last = e; socket.Dispose(); }
         }
         throw last ?? new HttpRequestException($"no address resolved for {host}");
+    }
+
+    internal static bool IsConfiguredProxyEndPoint(DnsEndPoint endPoint, string? proxyUrl)
+    {
+        if (!ProviderHttp.TryParseProxyUri(proxyUrl, out var proxyUri) || proxyUri is null)
+            return false;
+        var proxyHost = proxyUri.Host.Trim('[', ']');
+        var endPointHost = endPoint.Host.Trim('[', ']');
+        if (!string.Equals(endPointHost, proxyHost, StringComparison.OrdinalIgnoreCase))
+            return false;
+        var proxyPort = proxyUri.Port > 0
+            ? proxyUri.Port
+            : proxyUri.Scheme.StartsWith("socks", StringComparison.OrdinalIgnoreCase) ? 1080 : -1;
+        return proxyPort <= 0 || endPoint.Port == proxyPort;
     }
 }
 

@@ -152,12 +152,13 @@ internal static class ProviderHttp
     internal static Task<byte[]> ReadBytesCappedAsync(HttpContent content, int cap, CancellationToken ct) =>
         ReadUpToAsync(content, cap, strict: true, ct);
 
-    static async Task<byte[]> ReadUpToAsync(HttpContent content, int cap, bool strict, CancellationToken ct)
+    internal static async Task<byte[]> ReadUpToAsync(HttpContent content, int cap, bool strict, CancellationToken ct, TimeSpan? bodyDeadline = null)
     {
+        var effectiveDeadline = bodyDeadline ?? BodyDeadline;
         await using var stream = await content.ReadAsStreamAsync(ct);
         // a body that stalls or drips past the deadline is cut, not waited out
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(BodyDeadline);
+        deadline.CancelAfter(effectiveDeadline);
         using var collected = new MemoryStream();
         var buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
         int read;
@@ -187,6 +188,8 @@ internal static class ProviderHttp
             var declared = content.Headers.ContentLength;
             if (declared is > 0 && collected.Length < declared.Value)
                 throw CutShort(collected.Length, declared.Value);
+            if (deadline.IsCancellationRequested)
+                throw new HttpRequestException($"the provider's answer timed out after {effectiveDeadline.TotalMinutes:0.#} minutes");
             throw;
         }
         finally
