@@ -526,6 +526,7 @@ public class SearchablePicker : UserControl
     static SearchablePicker()
     {
         VerticalAlignmentProperty.OverrideDefaultValue<SearchablePicker>(VerticalAlignment.Center);
+        VerticalContentAlignmentProperty.OverrideDefaultValue<SearchablePicker>(VerticalAlignment.Stretch);
         MinHeightProperty.OverrideDefaultValue<SearchablePicker>(32);
         FontSizeProperty.OverrideDefaultValue<SearchablePicker>(13);
         PaddingProperty.OverrideDefaultValue<SearchablePicker>(new Thickness(10, 4));
@@ -533,7 +534,7 @@ public class SearchablePicker : UserControl
 
     public SearchablePicker()
     {
-
+        VerticalContentAlignment = VerticalAlignment.Stretch;
         displayLabel = new TextBlock
         {
             TextTrimming = TextTrimming.CharacterEllipsis,

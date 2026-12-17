@@ -74,6 +74,7 @@
                        PlaceholderText="Source term (e.g. API key)"
                        AutomationProperties.Name="Source term"/>
               <c:SearchablePicker Grid.Column="1" x:Name="KindBox" Width="150" ShowSearch="False"
+                        VerticalAlignment="Stretch"
                         ItemsSource="{x:Static vm:GlossaryViewModel.RuleKinds}"
                         SelectedIndex="{Binding DraftKindIndex, Mode=TwoWay}"
                         AutomationProperties.Name="Rule kind"/>

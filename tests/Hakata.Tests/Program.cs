@@ -678,4 +678,36 @@ public class UiTests : SelfTestBase
         Assert.Equal(accent, (balancedSeg!.Background as ISolidColorBrush)?.Color);
         settings.Close();
     }
+
+    [AvaloniaFact]
+    public void GlossaryRuleRowAlignsHeights()
+    {
+        using var services = AppServices.Create();
+        var settings = services.GetRequiredService<SettingsWindow>();
+        settings.Show();
+        Pump(10);
+        var tabs = VisualExtensions.GetVisualDescendants(settings).OfType<TabControl>().FirstOrDefault();
+        Assert.NotNull(tabs);
+        var glossaryTab = settings.FindControl<TabItem>("GlossaryTab");
+        Assert.NotNull(glossaryTab);
+        tabs!.SelectedItem = glossaryTab;
+        Pump(10);
+
+        var page = settings.FindControl<Hakata.Views.Settings.GlossaryPage>("GlossaryPageView");
+        Assert.NotNull(page);
+        var src = page!.FindControl<TextBox>("SourceTermBox");
+        var kind = page.FindControl<SearchablePicker>("KindBox");
+        var dst = page.FindControl<TextBox>("TargetTermBox");
+        var kindBtn = VisualExtensions.GetVisualDescendants(kind!).OfType<Button>().FirstOrDefault();
+        Assert.NotNull(src);
+        Assert.NotNull(kind);
+        Assert.NotNull(dst);
+        Assert.NotNull(kindBtn);
+
+        Assert.True(
+            Math.Abs(src!.Bounds.Height - kindBtn!.Bounds.Height) < 0.5 &&
+            Math.Abs(dst!.Bounds.Height - kindBtn.Bounds.Height) < 0.5,
+            $"Heights differ: src={src.Bounds.Height}, kind={kind!.Bounds.Height}, kindBtn={kindBtn.Bounds.Height}, dst={dst.Bounds.Height}");
+        settings.Close();
+    }
 }

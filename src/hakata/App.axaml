@@ -192,6 +192,13 @@
             <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox[AcceptsReturn=True]">
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
         </Style>
         <!-- three-value options draw as pills. A RadioButton, not a ToggleButton: pressing the chosen
              value again must not leave the row with nothing chosen while the setting keeps its value. -->
