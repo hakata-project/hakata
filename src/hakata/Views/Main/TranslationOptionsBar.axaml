@@ -9,7 +9,7 @@
              x:DataType="vm:TranslateViewModel"
              x:CompileBindings="True">
   <StackPanel Spacing="0">
-    <StackPanel Spacing="8" Margin="14,10,14,8">
+    <StackPanel Spacing="8" Margin="0,10,0,8">
       <!-- language bar -->
       <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
         <c:LanguagePicker x:Name="SourceBox" HorizontalAlignment="Stretch"
@@ -31,11 +31,11 @@
                           ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
                           AutomationProperties.Name="Target language"/>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding LanguageHint}" IsVisible="{Binding HasLanguageHint}"
-                   Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="0,4,0,0"/>
+                   Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="14,4,14,0"/>
       </Grid>
 
       <!-- quality tiers + options disclosure -->
-      <WrapPanel ItemSpacing="8">
+      <WrapPanel ItemSpacing="8" Margin="14,0">
         <TextBlock Classes="field" Text="Quality" VerticalAlignment="Center"/>
         <Border Classes="segTrack">
           <StackPanel Orientation="Horizontal" Spacing="2">
