@@ -24,7 +24,7 @@ namespace Hakata;
 /// UI tests that need the real windows: under [AvaloniaFact] the headless app is already
 /// initialized (TestSupport.TestAppBuilder), so these run against Application.Current.
 /// </summary>
-public class UiTests : SelfTestBase
+public partial class UiTests : SelfTestBase
 {
     /// <summary>
     /// Clicks a history row's star through the visual tree: that command is reached with a
@@ -836,6 +836,292 @@ public class UiTests : SelfTestBase
             Assert.Equal(accent, (defaultSeg.Background as ISolidColorBrush)?.Color);
 
             main.Close();
+        });
+    }
+
+    [AvaloniaFact]
+    public void MainWindowQualityTiersSwitchAndUpdateHeader()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            settingsService.Mutate(s =>
+            {
+                s.Providers.Add(new ProviderConfig
+                {
+                    Name = "p",
+                    BaseUrl = "https://example.invalid/v1",
+                    Model = "model-default",
+                });
+                s.BasicModel = "model-basic";
+                s.BestModel = "model-best";
+                s.Tier = QualityTier.Standard;
+            });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var bar = main.FindControl<Hakata.Views.Main.TranslationOptionsBar>("OptionsBarView")!;
+                var basic = bar.FindControl<ToggleButton>("BasicTier")!;
+                var standard = bar.FindControl<ToggleButton>("StandardTier")!;
+                var best = bar.FindControl<ToggleButton>("BestTier")!;
+
+                static void ClickCommandButton(Button btn)
+                {
+                    Assert.NotNull(btn.Command);
+                    Assert.True(btn.Command!.CanExecute(btn.CommandParameter));
+                    btn.Command.Execute(btn.CommandParameter);
+                }
+
+                Assert.Equal(QualityTier.Standard, main.ViewModel.Chrome.Tier);
+                Assert.True(standard.IsChecked);
+                Assert.Equal("model-default", main.ViewModel.ModelName);
+
+                ClickCommandButton(basic);
+                Pump(6);
+                Assert.Equal(QualityTier.Basic, main.ViewModel.Chrome.Tier);
+                Assert.True(basic.IsChecked);
+                Assert.False(standard.IsChecked);
+                Assert.False(best.IsChecked);
+                Assert.Equal("model-basic", main.ViewModel.ModelName);
+
+                // Clicking the already-active tier toggle must keep it checked.
+                ClickCommandButton(basic);
+                Pump(6);
+                Assert.Equal(QualityTier.Basic, main.ViewModel.Chrome.Tier);
+                Assert.True(basic.IsChecked);
+
+                ClickCommandButton(best);
+                Pump(6);
+                Assert.Equal(QualityTier.Best, main.ViewModel.Chrome.Tier);
+                Assert.True(best.IsChecked);
+                Assert.False(basic.IsChecked);
+                Assert.Equal("model-best", main.ViewModel.ModelName);
+            }
+            finally
+            {
+                main.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void MainHeaderModelFlyoutSwitchesModelPerTierAndResetsToDefault()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            settingsService.Mutate(s =>
+            {
+                s.Providers.Add(new ProviderConfig
+                {
+                    Name = "p",
+                    BaseUrl = "https://example.invalid/v1",
+                    Model = "model-a",
+                    ExtraModels = ["model-b", "model-c"],
+                });
+                s.Tier = QualityTier.Best;
+            });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var header = main.FindControl<Hakata.Views.Main.MainHeader>("HeaderView")!;
+                var bar = main.FindControl<Hakata.Views.Main.TranslationOptionsBar>("OptionsBarView")!;
+                var modelButton = header.FindControl<Button>("ModelButton")!;
+                var flyout = Assert.IsType<Flyout>(modelButton.Flyout);
+                var flyoutContent = Assert.IsAssignableFrom<Control>(flyout.Content);
+
+                static List<Button> ModelRows(Control content) =>
+                    VisualExtensions.GetVisualDescendants(content)
+                        .OfType<Button>()
+                        .Where(b => b.Classes.Contains("menuRow") && b.CommandParameter is string)
+                        .ToList();
+
+                // Open Best tier model menu and pick model-b.
+                modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                flyout.ShowAt(modelButton);
+                Pump(8);
+
+                Assert.Equal("Model - Best tier", main.ViewModel.ModelMenu.ModelMenuTitle);
+                var rows = ModelRows(flyoutContent);
+                Assert.Equal(3, rows.Count);
+                Assert.True(main.ViewModel.ModelMenu.ModelChoices[0].IsCurrent);
+
+                rows[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(8);
+
+                Assert.False(flyout.IsOpen);
+                Assert.Equal("model-b", settingsService.Settings.BestModel);
+                Assert.Equal("model-b", main.ViewModel.ModelName);
+                Assert.Equal("model-b", SettingsService.Load().BestModel);
+
+                // Re-open and reset back to provider default.
+                modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                flyout.ShowAt(modelButton);
+                Pump(8);
+                Assert.Equal("model-b", main.ViewModel.ModelMenu.ModelChoices.Single(c => c.IsCurrent).Id);
+
+                rows = ModelRows(flyoutContent);
+                rows[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(8);
+                Assert.Equal("", settingsService.Settings.BestModel);
+                Assert.Equal("model-a", main.ViewModel.ModelName);
+
+                // Switch to Basic tier and pick model-c independently.
+                var basicTier = bar.FindControl<ToggleButton>("BasicTier")!;
+                basicTier.Command!.Execute(basicTier.CommandParameter);
+                Pump(6);
+                modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                flyout.ShowAt(modelButton);
+                Pump(8);
+                Assert.Equal("Model - Basic tier", main.ViewModel.ModelMenu.ModelMenuTitle);
+
+                rows = ModelRows(flyoutContent);
+                rows[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(8);
+                Assert.Equal("model-c", settingsService.Settings.BasicModel);
+                Assert.Equal("", settingsService.Settings.BestModel);
+                Assert.Equal("model-c", main.ViewModel.ModelName);
+            }
+            finally
+            {
+                main.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void MainHeaderProfileFlyoutAndChromeButtonsWork()
+    {
+        WithTempHome(_ =>
+        {
+            var savedOverride = AppSettings.DirOverride;
+            var baseDir = Profiles.BaseDir;
+            Profiles.List(baseDir);
+            AppSettings.DirOverride = Profiles.DirOf(baseDir, Profiles.DefaultName);
+            using var services = AppServices.Create();
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var header = main.FindControl<Hakata.Views.Main.MainHeader>("HeaderView")!;
+                var profileButton = header.FindControl<Button>("ProfileButton")!;
+                var flyout = Assert.IsType<Flyout>(profileButton.Flyout);
+                var menuList = header.FindControl<ItemsControl>("ProfileMenuList")!;
+
+                profileButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                flyout.ShowAt(profileButton);
+                Pump(8);
+
+                var choices = Assert.IsAssignableFrom<IReadOnlyList<ProfileMenuChoice>>(menuList.ItemsSource);
+                Assert.Contains(choices, c => c.IsCurrent);
+
+                var profileRows = VisualExtensions.GetVisualDescendants((Control)flyout.Content!)
+                    .OfType<Button>()
+                    .Where(b => b.Classes.Contains("menuRow") && b.CommandParameter is ProfileMenuChoice)
+                    .ToList();
+                Assert.NotEmpty(profileRows);
+                profileRows[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(6);
+                Assert.False(flyout.IsOpen);
+
+                var requestedProfiles = false;
+                header.ProfilesSettingsRequested += (_, _) => requestedProfiles = true;
+                profileButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                flyout.ShowAt(profileButton);
+                Pump(8);
+
+                var manageBtn = VisualExtensions.GetVisualDescendants((Control)flyout.Content!)
+                    .OfType<Button>()
+                    .First(b => Equals(b.Content, "Manage profiles…"));
+                manageBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(6);
+                Assert.False(flyout.IsOpen);
+                Assert.True(requestedProfiles);
+
+                // Sidebar toggle and theme cycle buttons
+                var sidebarToggle = header.FindControl<IconButton>("SidebarToggle")!;
+                var wasVisible = main.ViewModel.Chrome.SidebarVisible;
+                sidebarToggle.Command!.Execute(sidebarToggle.CommandParameter);
+                Pump(6);
+                Assert.Equal(!wasVisible, main.ViewModel.Chrome.SidebarVisible);
+
+                var themeButton = header.FindControl<IconButton>("ThemeButton")!;
+                var t0 = main.ViewModel.Chrome.Theme;
+                themeButton.Command!.Execute(themeButton.CommandParameter);
+                Pump(4);
+                var t1 = main.ViewModel.Chrome.Theme;
+                themeButton.Command!.Execute(themeButton.CommandParameter);
+                Pump(4);
+                var t2 = main.ViewModel.Chrome.Theme;
+                Assert.NotEqual(t0, t1);
+                Assert.NotEqual(t1, t2);
+            }
+            finally
+            {
+                main.Close();
+                AppSettings.DirOverride = savedOverride;
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void QuickTranslateQualityTiersSwitchCleanly()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            quick.Show();
+            Pump(10);
+            try
+            {
+                var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+                var tiers = VisualExtensions.GetVisualDescendants(quick)
+                    .OfType<ToggleButton>()
+                    .Where(b => b.Classes.Contains("seg"))
+                    .ToList();
+                var basic = tiers.First(b => Equals(b.Content, "Basic"));
+                var standard = tiers.First(b => Equals(b.Content, "Standard"));
+                var best = tiers.First(b => Equals(b.Content, "Best"));
+
+                static void ClickCommandButton(Button btn)
+                {
+                    Assert.NotNull(btn.Command);
+                    Assert.True(btn.Command!.CanExecute(btn.CommandParameter));
+                    btn.Command.Execute(btn.CommandParameter);
+                }
+
+                ClickCommandButton(best);
+                Pump(6);
+                Assert.Equal(QualityTier.Best, vm.Tier);
+                Assert.True(best.IsChecked);
+                Assert.False(standard.IsChecked);
+
+                // Clicking the already-active tier must keep it checked.
+                ClickCommandButton(best);
+                Pump(6);
+                Assert.Equal(QualityTier.Best, vm.Tier);
+                Assert.True(best.IsChecked);
+
+                ClickCommandButton(basic);
+                Pump(6);
+                Assert.Equal(QualityTier.Basic, vm.Tier);
+                Assert.True(basic.IsChecked);
+                Assert.False(best.IsChecked);
+            }
+            finally
+            {
+                quick.Close();
+            }
         });
     }
 }

@@ -1,0 +1,152 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Microsoft.Extensions.DependencyInjection;
+using System.Linq;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Hakata.Views;
+using Hakata.Views.Settings;
+using Xunit;
+using VisualExtensions = Avalonia.VisualTree.VisualExtensions;
+
+namespace Hakata;
+
+public partial class UiTests
+{
+    [AvaloniaFact]
+    public void SettingsWindowSearchFiltersAndJumpsToTab()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var searchBox = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBox>()
+                    .First(t => t.Name == "PART_SearchBox");
+                var resultsList = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<ListBox>()
+                    .First(l => l.Name == "PART_SearchResults");
+
+                Assert.Equal(0, tabs.SelectedIndex);
+                Assert.False(resultsList.IsVisible);
+
+                searchBox.Text = "glossary";
+                Pump(8);
+                Assert.True(resultsList.IsVisible);
+                Assert.True(resultsList.ItemCount > 0);
+
+                var glossaryEntry = resultsList.Items.Cast<SettingsSearchEntry>()
+                    .First(e => e.Title.Contains("Glossary", System.StringComparison.OrdinalIgnoreCase)
+                             || e.ContextLine.Contains("Glossary", System.StringComparison.OrdinalIgnoreCase));
+                var item = Assert.IsType<ListBoxItem>(resultsList.ContainerFromItem(glossaryEntry));
+                item.RaiseEvent(new Avalonia.Input.TappedEventArgs(
+                    Avalonia.Input.InputElement.TappedEvent,
+                    new Avalonia.Input.PointerEventArgs(
+                        Avalonia.Input.InputElement.PointerReleasedEvent,
+                        item,
+                        new Avalonia.Input.Pointer(0, Avalonia.Input.PointerType.Mouse, true),
+                        item,
+                        new Avalonia.Point(1, 1),
+                        0,
+                        new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonReleased),
+                        Avalonia.Input.KeyModifiers.None)));
+                Pump(8);
+                var glossaryTab = window.FindControl<Control>("GlossaryTab");
+                Assert.Same(glossaryTab, tabs.SelectedItem);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void SettingsWindowSaveValidatesAndPersistsProvider()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var errorText = window.FindControl<TextBlock>("ErrorText")!;
+                var saveBtn = VisualExtensions.GetVisualDescendants(window)
+                    .OfType<Button>()
+                    .First(b => b.Classes.Contains("dialogPrimary"));
+
+                if (vm.Providers.Rows.Count == 0)
+                    vm.Providers.AddProviderCommand.Execute(null);
+                var row = vm.Providers.Rows[0];
+                row.Name = "MyProvider";
+                row.BaseUrl = "not-a-valid-url";
+                row.Model = "m1";
+                Pump(6);
+
+                saveBtn.Command!.Execute(saveBtn.CommandParameter);
+                Pump(6);
+                Assert.True(vm.IsError);
+                Assert.True(window.IsVisible);
+                Assert.False(string.IsNullOrWhiteSpace(errorText.Text));
+
+                row.BaseUrl = "https://example.invalid/v1";
+                Pump(6);
+                saveBtn.Command.Execute(saveBtn.CommandParameter);
+                Pump(8);
+                Assert.False(window.IsVisible);
+                Assert.Contains(settingsService.Settings.Providers, p => p.Name == "MyProvider" && p.BaseUrl == "https://example.invalid/v1");
+                Assert.Contains(SettingsService.Load().Providers, p => p.Name == "MyProvider");
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void SettingsWindowCancelDiscardsUnsavedChanges()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            var originalMinimize = settingsService.Settings.MinimizeToTray;
+
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var cancelBtn = VisualExtensions.GetVisualDescendants(window)
+                    .OfType<Button>()
+                    .First(b => b.Classes.Contains("dialogAction"));
+
+                vm.MinimizeToTray = !originalMinimize;
+                Pump(4);
+                Assert.True(vm.IsDirty);
+
+                cancelBtn.Command!.Execute(cancelBtn.CommandParameter);
+                Pump(8);
+                Assert.Equal(originalMinimize, settingsService.Settings.MinimizeToTray);
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+}
