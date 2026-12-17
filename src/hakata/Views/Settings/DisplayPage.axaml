@@ -74,7 +74,7 @@
         <c:SettingsSection Header="History &amp; privacy">
           <StackPanel Spacing="10">
           <c:SettingsRow Title="Sidebar width"
-                         Description="Width in pixels — or drag the sidebar edge in the main window">
+                         Description="Width in pixels - or drag the sidebar edge in the main window">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <NumericUpDown x:Name="SidebarWidthBox"
                              Minimum="{Binding SidebarWidthMin}" Maximum="{Binding SidebarWidthMax}"

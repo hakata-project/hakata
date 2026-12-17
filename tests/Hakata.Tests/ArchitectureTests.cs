@@ -714,7 +714,7 @@ public sealed class ArchitectureTests : SelfTestBase
             "https://api.openai.com/v1",
             ProviderUrls.AudioUrl,
             "/audio/transcriptions");
-        Assert.Equal("Plain HTTP — the API key travels unencrypted to this endpoint.", httpWarning);
+        Assert.Equal("Plain HTTP - the API key travels unencrypted to this endpoint.", httpWarning);
 
         var derivedHint = SpeechVoiceResolver.FormatAudioUrlHint(
             "",

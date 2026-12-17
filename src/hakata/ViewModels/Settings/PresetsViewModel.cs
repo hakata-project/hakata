@@ -36,7 +36,7 @@ public sealed partial class PresetsViewModel : Observable
     /// <summary>Raised after a preset is added or renamed, so a flyout host can close.</summary>
     public event Action? PresetCommitted;
 
-    /// <summary>Every preset in stored order — the same objects <see cref="TranslationOptions.Presets"/> holds.</summary>
+    /// <summary>Every preset in stored order - the same objects <see cref="TranslationOptions.Presets"/> holds.</summary>
     public ObservableCollection<TranslationPreset> Items { get; }
 
     [ObservableProperty] private TranslationPreset? selectedPreset;
@@ -157,7 +157,7 @@ public sealed partial class PresetsViewModel : Observable
     }
 
     /// <summary>Re-reads the settings list (another window may have edited it) and re-resolves the selection.
-    /// Items updates in place — a Reset would null the Settings tab's bound ListBox selection (#0049 class).</summary>
+    /// Items updates in place - a Reset would null the Settings tab's bound ListBox selection (#0049 class).</summary>
     public void Reload()
     {
         CollectionSync.InPlace(Items, settings.Options.Presets); // in place: a Reset would null the bound selection (#0049)
@@ -167,7 +167,7 @@ public sealed partial class PresetsViewModel : Observable
         OnPropertyChanged(nameof(IsModified));
     }
 
-    /// <summary>The chrome edited an option by hand — the marker is computed, so just republish it.</summary>
+    /// <summary>The chrome edited an option by hand - the marker is computed, so just republish it.</summary>
     public void NoteOptionsEdited() => OnPropertyChanged(nameof(IsModified));
 
     bool CanAddPreset => !string.IsNullOrWhiteSpace(NewPresetName);
@@ -268,7 +268,7 @@ public sealed partial class PresetsViewModel : Observable
         if (SelectedPreset is not { } preset) return;
         // Items and the settings list hold the same objects in the same order, so both move together
         if (!CollectionSync.MoveItem(Items, settings.Options.Presets, preset, delta)) return;
-        SelectedPreset = preset; // the bound picker can still drop SelectedItem on Move — re-assert it
+        SelectedPreset = preset; // the bound picker can still drop SelectedItem on Move - re-assert it
         NotifyMoveCommands();
         TrySave();
     }

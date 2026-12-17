@@ -47,12 +47,12 @@ internal static class StoreFile
         RestrictDir(dir);
     }
 
-    /// <summary>True when an existing directory is not writable by the running user off Windows —
+    /// <summary>True when an existing directory is not writable by the running user off Windows -
     /// the victim-observable half of "owned by someone else": a foreign-owned data root at
     /// 0700/0755 passes the mode-bits check yet fails this probe, because the kernel grants
     /// write only to the owner. A root the process cannot write is never a trusted root for
     /// settings/history. False on Windows and for a directory that does not exist yet (the app
-    /// creates it as its own). Probed by creating and deleting one file — no libc call needed.</summary>
+    /// creates it as its own). Probed by creating and deleting one file - no libc call needed.</summary>
     internal static bool DirNotWritableByCurrentUser(string dir)
     {
         if (OperatingSystem.IsWindows() || !Directory.Exists(dir)) return false;
@@ -194,7 +194,7 @@ internal static class StoreFile
 
     /// <summary>
     /// Reads text from an already-open stream under the cap. The stream may not be seekable, so
-    /// its length cannot be checked up front — the cap is enforced while reading instead, so a
+    /// its length cannot be checked up front - the cap is enforced while reading instead, so a
     /// huge stream still never drives an allocation past it.
     /// </summary>
     internal static async Task<string> ReadAllTextCappedAsync(Stream stream, long max)
@@ -322,7 +322,7 @@ internal static class StoreFile
         RestrictFile(path);
     }
 
-    /// <summary>Deletes each path, ignoring every failure — cleanup must never mask the real error.</summary>
+    /// <summary>Deletes each path, ignoring every failure - cleanup must never mask the real error.</summary>
     internal static void DeleteQuietly(params string[] paths)
     {
         foreach (var path in paths)
@@ -358,7 +358,7 @@ internal static class StoreFile
                 var candidate = i == 0 ? path + suffix : $"{path}{suffix}-{i + 1}";
                 if (File.Exists(candidate)) continue;
                 File.Move(path, candidate, overwrite: false);
-                // a moved-aside plaintext store keeps its 0644 mode otherwise — the copy is private history
+                // a moved-aside plaintext store keeps its 0644 mode otherwise - the copy is private history
                 RestrictFile(candidate);
                 return Path.GetFileName(candidate);
             }

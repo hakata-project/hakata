@@ -454,7 +454,7 @@ public partial class SelfTest
     }
 
     /// <summary>Selecting through the picker (the combo binds Items) must apply the preset, and the
-    /// selection must survive a settings reload — Reload syncs Items in place, never with a Reset,
+    /// selection must survive a settings reload - Reload syncs Items in place, never with a Reset,
     /// because Avalonia clears a bound SelectedItem on a Reset.</summary>
     [AvaloniaFact]
     public void PresetPickerSelectionApplies()
@@ -1102,7 +1102,7 @@ public partial class SelfTest
         SaveFailureIsLiveButUnsaved(); // a failed save is live but unsaved, and republishes the label
     }
 
-    /// <summary>Issue 5: a row whose /models hangs past its row timeout must not abort the walk — the
+    /// <summary>Issue 5: a row whose /models hangs past its row timeout must not abort the walk - the
     /// audio-catalog calls then run on the already-expired row token, and that OperationCanceledException
     /// has to become a recorded failure, so later providers still load and OnCatalogsLoaded still runs.</summary>
     static async Task ReloadAbortKeepsWalking()
@@ -1113,7 +1113,7 @@ public partial class SelfTest
         // the hanging row burns its row timeout; the healthy row must still be walked afterwards
         for (var i = 0; i < 200 && vm.Providers.Rows[1].Models.Count == 0; i++) await Task.Delay(100);
         Assert.True(vm.Providers.Rows[1].Models.SequenceEqual(["ok-model"]),
-            $"reload abort: a timed-out row does not abort the walk — the next provider still loads ({string.Join(",", vm.Providers.Rows[1].Models)})");
+            $"reload abort: a timed-out row does not abort the walk - the next provider still loads ({string.Join(",", vm.Providers.Rows[1].Models)})");
         for (var i = 0; i < 100 && vm.Slots.BasicModels.Count == 0; i++) await Task.Delay(100);
         Assert.True(vm.Slots.BasicModels.Contains("ok-model"),
             "reload abort: OnCatalogsLoaded ran and rebuilt the pickers from the surviving provider");
@@ -1211,7 +1211,7 @@ public partial class SelfTest
             Task.FromResult<List<ModelListing>>([]);
     }
 
-    /// <summary>#0068/#0069: one write path for the price pair — SettingsService.SetPrices applies, saves and
+    /// <summary>#0068/#0069: one write path for the price pair - SettingsService.SetPrices applies, saves and
     /// raises PricesChanged, so a footer edit lands on disk and a write from another party (the auto-fill)
     /// still reaches the bindings; the old setter guard compared against a value the model did not own.</summary>
     [AvaloniaFact]
@@ -1592,7 +1592,7 @@ public partial class SelfTest
 
             await vm.LoadModelMenuAsync();
             Assert.True(vm.ModelChoices.Count == 1 && vm.ModelChoices[0].Id == "" && vm.ModelChoices[0].IsCurrent,
-                "model menu: only user-added models are offered — here just the provider default, marked (no /models listing)");
+                "model menu: only user-added models are offered - here just the provider default, marked (no /models listing)");
 
             vm.PickModel("model-b");
             Assert.True(settings.StandardModel == "model-b" && settings.Route(QualityTier.Standard).Model == "model-b"

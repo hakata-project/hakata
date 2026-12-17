@@ -53,7 +53,7 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <TextBlock Grid.Column="2" Text="Long input — will translate in chunks" Classes="field"
+          <TextBlock Grid.Column="2" Text="Long input - will translate in chunks" Classes="field"
                      Foreground="{DynamicResource Warn}" Margin="0,0,12,0" VerticalAlignment="Center"
                      IsVisible="{Binding IsLongInput}"/>
           <SelectableTextBlock x:Name="Status" Grid.Column="3" Text="{Binding StatusDisplay}"
@@ -71,7 +71,7 @@
                         AutomationProperties.Name="Retry the translation"/>
           <c:IconButton Icon="PlusThick" Label="New" Click="OnNew"
                         Classes="footerAction"
-                        ToolTip.Tip="Start a new translation — clears both panes and puts the caret in the source box (Ctrl+N)"
+                        ToolTip.Tip="Start a new translation - clears both panes and puts the caret in the source box (Ctrl+N)"
                         AutomationProperties.Name="Start a new translation"/>
           <c:IconButton x:Name="StopButton" Icon="Stop" Label="Stop" Command="{Binding StopCommand}"
                         IsVisible="{Binding ShowProgress}" Classes="footerAction"

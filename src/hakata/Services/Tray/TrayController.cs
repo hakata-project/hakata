@@ -109,7 +109,7 @@ public sealed class TrayController : IDisposable
     {
         if (string.IsNullOrWhiteSpace(profileName) || Profiles.NameEquals(profileName, Profiles.DefaultName))
             return "Hakata";
-        return $"Hakata — {profileName.Trim()}";
+        return $"Hakata - {profileName.Trim()}";
     }
 
     internal static string FormatToggleLabel(bool isWindowShown) =>

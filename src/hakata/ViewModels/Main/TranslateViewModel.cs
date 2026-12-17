@@ -102,7 +102,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool isExtraBusy;
     int extraBusyCount;
     [ObservableProperty] private bool isError;
-    /// <summary>The Settings tab that fixes the current error status, when one applies — makes the
+    /// <summary>The Settings tab that fixes the current error status, when one applies - makes the
     /// main-window status line a link that opens Settings on that tab.</summary>
     [ObservableProperty] private int? statusSettingsTab;
 
@@ -205,8 +205,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool NotBusy => !IsBusy;
     public bool ShowProgress => IsBusy || IsExtraBusy;
 
-    /// <summary>The status line, unless the shown result is stale — then the reason and the retranslate hint win.</summary>
-    public string StatusDisplay => IsStale && !IsBusy ? $"{staleReason} — Ctrl+Enter to retranslate" : Status;
+    /// <summary>The status line, unless the shown result is stale - then the reason and the retranslate hint win.</summary>
+    public string StatusDisplay => IsStale && !IsBusy ? $"{staleReason} - Ctrl+Enter to retranslate" : Status;
 
     /// <summary>The status line's tooltip: the raw provider detail when the line itself is a mapped summary.</summary>
     public string StatusTip => StatusDetail ?? Status;
@@ -238,7 +238,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         LanguageHint = ""; // the previous run's hint no longer describes this text
         LanguageHintIsWarn = false;
         SetDetectedLang("");
-        // an edit leaves the shown result stale until the next run replaces it — unless the edit
+        // an edit leaves the shown result stale until the next run replaces it - unless the edit
         // returns the input to the text the shown output was produced from
         staleReason = "Source edited";
         IsStale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;

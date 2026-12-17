@@ -11,7 +11,7 @@ namespace Hakata.ViewModels;
 
 /// <summary>
 /// The profiles tab: the named data directories and the create / rename / delete / switch actions.
-/// Switching swaps the profile in-process via App.SwitchProfileAsync — no relaunch.
+/// Switching swaps the profile in-process via App.SwitchProfileAsync - no relaunch.
 /// </summary>
 public sealed partial class ProfilesViewModel : Observable
 {
@@ -31,7 +31,7 @@ public sealed partial class ProfilesViewModel : Observable
     public string RemovePasswordText => PasswordArmed ? "Confirm remove" : "Remove password";
 
     // the armed button means "click again": the accessible name must say that, with the target profile
-    public string DeleteAutomationName => DeleteArmed ? $"Delete {Selected?.Name} — click again to confirm" : "Delete profile";
+    public string DeleteAutomationName => DeleteArmed ? $"Delete {Selected?.Name} - click again to confirm" : "Delete profile";
 
     public bool HasSelected => Selected is not null;
     public string SelectedName => Selected?.Name ?? "";
@@ -217,7 +217,7 @@ public sealed partial class ProfilesViewModel : Observable
 
     /// <summary>One profile as the list shows it; record equality keeps Refresh() from churning the list.
     /// IsLaunchDefault = the active-profile pointer (what a plain launch opens), IsRunning = the dir
-    /// this instance uses — a row can be both, and they are deliberately separate markers.</summary>
+    /// this instance uses - a row can be both, and they are deliberately separate markers.</summary>
     public sealed record ProfileRow(
         string Name,
         string Dir,

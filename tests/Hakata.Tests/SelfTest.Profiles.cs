@@ -68,7 +68,7 @@ public partial class SelfTest
     }
 
     /// <summary>Dir-mode HAKATA_HOME trust (security entry file1): the startup check must refuse a
-    /// root that is group/world-writable OR that the running user cannot write — a foreign-owned root
+    /// root that is group/world-writable OR that the running user cannot write - a foreign-owned root
     /// at 0700/0755 has clean mode bits yet fails the write probe. SettingsService.Load and History.Load
     /// must refuse to read a planted store from such a root, while an own writable root (0755/0700)
     /// still loads normally. Skipped on Windows, which has no Unix file mode.</summary>
@@ -461,9 +461,9 @@ public partial class SelfTest
             File.WriteAllText(Path.Combine(baseDir, "active-profile"), Profiles.DefaultName); // pointer disagrees with the arg
             Assert.True(argDir == restDir && Profiles.ResolveActiveDir(null, baseDir) == Profiles.DefaultDir(baseDir)
                 && (argDir ?? Profiles.ResolveActiveDir(null, baseDir)) == restDir,
-                "profiles: Main precedence — the --profile arg wins over the pointer, default resolves to profiles/default");
+                "profiles: Main precedence - the --profile arg wins over the pointer, default resolves to profiles/default");
             Assert.True(Profiles.ResolveActiveDir("/env/home", baseDir) == "/env/home",
-                "profiles: Main precedence — the env home wins over the arg");
+                "profiles: Main precedence - the env home wins over the arg");
 
             // #0039: the profile dir must travel via DirOverride, never by overwriting HAKATA_HOME,
             // or Profiles.BaseDir starts returning the active profile's own directory
@@ -546,7 +546,7 @@ public partial class SelfTest
                 Assert.True(File.GetUnixFileMode(Path.Combine(dirE, "app.lock")) == (UnixFileMode.UserRead | UnixFileMode.UserWrite),
                     "instance guard: app.lock is created 0600 off Windows");
             }
-            // #0053: two launches racing on a fresh dir — the loser must never delete the winner's
+            // #0053: two launches racing on a fresh dir - the loser must never delete the winner's
             // dir (its app.lock and data); only a still-empty dir the loser created may be dropped
             for (var i = 0; i < 30; i++)
             {

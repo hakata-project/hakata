@@ -13,7 +13,7 @@ using Hakata.Services;
 namespace Hakata.ViewModels;
 
 /// <summary>
-/// Dictation: one button, two steps — the first press records, the second sends the recording
+/// Dictation: one button, two steps - the first press records, the second sends the recording
 /// to the provider, whose text lands in the source box.
 /// </summary>
 public sealed partial class DictationViewModel : Observable, IDisposable
@@ -85,7 +85,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             status.ClearError();
             recordingStarted = DateTimeOffset.UtcNow;
             IsRecording = true;
-            status.Info("Recording — press Stop to transcribe");
+            status.Info("Recording - press Stop to transcribe");
         }
         catch (Exception ex)
         {
@@ -93,7 +93,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         }
     }
 
-    /// <summary>The endpoint an upload goes to, or null when the settings hold an unparsable URL —
+    /// <summary>The endpoint an upload goes to, or null when the settings hold an unparsable URL -
     /// naming it in an error must never throw inside the error handler.</summary>
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SpeechUrl, () => ProviderUrls.AudioUrl(settings.SpeechRoute.BaseUrl)));
@@ -141,7 +141,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             // the provider answered: it just has no transcription route there, so name it and point at the fix
-            status.Error($"No transcription endpoint at {RequestUrl()} — set one under Settings → Speech to text.",
+            status.Error($"No transcription endpoint at {RequestUrl()} - set one under Settings → Speech to text.",
                 ex.Message, ProviderErrors.SpeechTab);
         }
         catch (Exception ex)
@@ -160,7 +160,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         if (!IsRecording) return;
         var elapsed = DateTimeOffset.UtcNow - recordingStarted;
-        status.Info($"Recording — {elapsed:m\\:ss} — press Stop to transcribe");
+        status.Info($"Recording - {elapsed:m\\:ss} - press Stop to transcribe");
     }
 
     /// <summary>Esc while recording drops the take: the user asked to stop, not to upload.</summary>

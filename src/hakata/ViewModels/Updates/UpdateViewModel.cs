@@ -24,7 +24,7 @@ internal enum UpdateViewState
     DiscardFailed,
 }
 
-/// <summary>The update window: the found release, and — for an installed build — download, restart and discard.</summary>
+/// <summary>The update window: the found release, and - for an installed build - download, restart and discard.</summary>
 internal sealed partial class UpdateViewModel : Observable
 {
     readonly UpdateResponse resp;
@@ -82,11 +82,11 @@ internal sealed partial class UpdateViewModel : Observable
         UpdateViewState.InfoPortable =>
             "Portable: verify the zip against SHA256SUMS.txt on the release page, then unpack it over this folder. Settings are kept.",
         UpdateViewState.InfoElevated => stagedVersion is { Length: > 0 }
-            ? $"v{stagedVersion} downloaded — applies on the next launch without admin rights."
-            : "Running as administrator — relaunch normally to download and install updates, or use the release page.",
+            ? $"v{stagedVersion} downloaded - applies on the next launch without admin rights."
+            : "Running as administrator - relaunch normally to download and install updates, or use the release page.",
         UpdateViewState.Downloading => "Downloading…",
-        UpdateViewState.DownloadFailed => "The download could not be completed — try again, or use the release page.",
-        UpdateViewState.Staged => $"v{stagedVersion} downloaded — applies on next restart.",
+        UpdateViewState.DownloadFailed => "The download could not be completed - try again, or use the release page.",
+        UpdateViewState.Staged => $"v{stagedVersion} downloaded - applies on next restart.",
         UpdateViewState.RestartFailed => "The restart could not be started.",
         UpdateViewState.DiscardFailed => "The downloaded update could not be removed.",
         _ => "",

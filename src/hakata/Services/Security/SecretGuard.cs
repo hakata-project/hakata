@@ -102,7 +102,7 @@ public sealed record SecretDetection(
 /// <summary>
 /// Local, zero-network detector for AI API keys, authentication/login tokens, private keys,
 /// connection strings, HTTP auth headers, embedded credentials, and high-entropy secrets in context.
-/// Never logs or exposes raw secret values — only category labels, counts, redacted previews, and spans.
+/// Never logs or exposes raw secret values - only category labels, counts, redacted previews, and spans.
 /// </summary>
 public static partial class SecretGuard
 {

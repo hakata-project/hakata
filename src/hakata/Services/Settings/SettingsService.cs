@@ -78,7 +78,7 @@ public sealed class SettingsService
     {
         // a data root this user cannot write may be owned by another local user: never read a
         // planted settings.json from it (Program.Main refuses such a root at startup; this guards
-        // every direct load) — defaults plus a notice, and nothing is ever written back
+        // every direct load) - defaults plus a notice, and nothing is ever written back
         if (StoreFile.DirNotWritableByCurrentUser(AppSettings.Dir))
             return Transient($"the data directory {AppSettings.Dir} is not writable by this user (owned by someone else?); using defaults, changes are not saved");
         if (!File.Exists(AppSettings.FilePath)) return FreshInstall();
@@ -103,7 +103,7 @@ public sealed class SettingsService
                 if (key is null)
                 {
                     return Transient(keyRead.Kind == HistoryCrypto.KeyKind.Password
-                        ? "settings.json is password-protected — unlock the profile to load it"
+                        ? "settings.json is password-protected - unlock the profile to load it"
                         : "settings.json is encrypted but history.key could not be read (another user or machine); changes are not saved this run");
                 }
                 try
@@ -297,8 +297,8 @@ public sealed class SettingsService
         double.IsFinite(value) && value > 0 ? Math.Min(value, 1_000_000_000d) : 0;
 
     /// <summary>A first start seeds four deletable presets so the picker is not empty; they are ordinary
-    /// presets and land in settings.json on the first save like anything else. A file that exists — even
-    /// without presets — is never seeded.</summary>
+    /// presets and land in settings.json on the first save like anything else. A file that exists - even
+    /// without presets - is never seeded.</summary>
     static AppSettings FreshInstall()
     {
         var settings = new AppSettings();

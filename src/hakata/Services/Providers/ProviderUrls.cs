@@ -44,7 +44,7 @@ public static class ProviderUrls
     }
 
     // an empty or relative base would build a relative request URI, which only throws at SendAsync
-    // as InvalidOperationException — past every HttpRequestException handler; fail here instead
+    // as InvalidOperationException - past every HttpRequestException handler; fail here instead
     static string RequireAbsolute(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out _)
             ? url
@@ -87,7 +87,7 @@ public static class ProviderUrls
     }
 
     /// <summary>A URL named in settings for a request line (a speech/sound endpoint override):
-    /// trimmed and passed through <see cref="StripQuery"/> — a pasted console URL carrying
+    /// trimmed and passed through <see cref="StripQuery"/> - a pasted console URL carrying
     /// ?api_key=… must not put its query into the request line, where the target host and every
     /// on-path proxy would log it.</summary>
     internal static string OverrideUrl(string url) => RequireAbsolute(StripQuery(url.Trim()));

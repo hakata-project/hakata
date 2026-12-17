@@ -228,7 +228,7 @@ public partial class SelfTest
     {
         var idle = TimeSpan.FromMilliseconds(300);
 
-        // direct: one line, then silence — ReadLines must end with the stall error, not hang
+        // direct: one line, then silence - ReadLines must end with the stall error, not hang
         string? stallError = null;
         var hung = false;
         var direct = Task.Run(async () =>
@@ -244,7 +244,7 @@ public partial class SelfTest
         Assert.True(!hung && stallError?.Contains("stalled") == true,
             $"sse stall: a silent stream ends the read with a stall error within 6s ('{stallError}')");
 
-        // through the provider: the run must fail visibly, not hang — a stall is an error, not a user cancel
+        // through the provider: the run must fail visibly, not hang - a stall is an error, not a user cancel
         var settings = new AppSettings { Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub", Model = "mock" }] };
         var provider = new OpenAiCompatibleProvider(new HttpClient(new StallHandler()), settings) { StreamIdleTimeout = idle };
         string? runError = null;
@@ -261,7 +261,7 @@ public partial class SelfTest
         Assert.True(!hung && runError?.Contains("stalled") == true,
             $"sse stall: a stalled stream fails the run with a visible error, not a hang ('{runError}')");
 
-        // a slow but alive stream — every gap well inside the idle window, the total far past it — must complete
+        // a slow but alive stream - every gap well inside the idle window, the total far past it - must complete
         using var drip = new StreamReader(new DripStream(TimeSpan.FromMilliseconds(150),
             "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n",
             "data: {\"choices\":[{\"delta\":{\"content\":\"b\"}}]}\n\n",
@@ -274,7 +274,7 @@ public partial class SelfTest
             $"sse stall: the deadline restarts per read, a slow stream still completes ({got.Count} lines)");
     }
 
-    /// <summary>Issue #0014: the final chunk can carry usage AND content — neither may swallow the other.</summary>
+    /// <summary>Issue #0014: the final chunk can carry usage AND content - neither may swallow the other.</summary>
     [Fact]
     public async Task SseCombinedChunk()
     {
@@ -291,7 +291,7 @@ public partial class SelfTest
         Assert.True(seen is { PromptTokens: 12, CompletionTokens: 7 }, "sse edge: usage on the shared chunk is counted");
     }
 
-    /// <summary>Issue #0014: [DONE] is terminal — the run must end there, not wait for EOF or read past it.</summary>
+    /// <summary>Issue #0014: [DONE] is terminal - the run must end there, not wait for EOF or read past it.</summary>
     [Fact]
     public async Task SseDoneTerminal()
     {
@@ -772,7 +772,7 @@ public partial class SelfTest
         }
     }
 
-    /// <summary>#0033: the label renders the stored Cost (authoritative — it includes speech and
+    /// <summary>#0033: the label renders the stored Cost (authoritative - it includes speech and
     /// reported usage.cost), never a tokens×prices recomputation; the cost shows iff Cost > 0.</summary>
     [Fact]
     public void UsageLabelFallback()
@@ -899,7 +899,7 @@ public partial class SelfTest
             Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel,
                 $"extras: the footer mirrors the current entry after the run ('{vm.Usage.UsageLabel}')");
             // transliteration is fire-and-forget and may already have landed (the poll above can take
-            // a second), so assert against the entry's current cost, not the run-only ~$0.0106 — the
+            // a second), so assert against the entry's current cost, not the run-only ~$0.0106 - the
             // exact post-transliteration numbers are pinned by the checks below
             Assert.True(entry is not null && vm.Usage.UsageLabel.Contains(Pricing.CostLabel(entry.Cost)),
                 $"extras: the footer carries the entry's cost ('{vm.Usage.UsageLabel}')");
@@ -910,7 +910,7 @@ public partial class SelfTest
                 $"extras: transliteration adds its cost ({entry?.Cost})");
             Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel && vm.Usage.UsageLabel.Contains("~$0.0112"),
                 $"extras: the footer follows the entry after transliteration ('{vm.Usage.UsageLabel}')");
-            // detect 10/2 rode the run's 1000/500, translit added 50/30 — both at the run's frozen prices
+            // detect 10/2 rode the run's 1000/500, translit added 50/30 - both at the run's frozen prices
             Assert.True(entry is { PromptTokens: 1060, CompletionTokens: 532, InputPricePerMTok: 3, OutputPricePerMTok: 15, UsageEstimated: false },
                 $"extras: detect and transliteration tokens ride the entry, at the run's prices ({entry?.PromptTokens}/{entry?.CompletionTokens})");
 
@@ -1587,8 +1587,8 @@ public partial class SelfTest
     }
 
     /// <summary>Idle-counter race: a request that blocks inside the provider must leave WhenIdleAsync and
-    /// UntilIdleAsync pending for its whole flight — the counter must cover the request's start, and a stale
-    /// completed idle from a previous cycle must not be served while a run is in flight — and releasing the
+    /// UntilIdleAsync pending for its whole flight - the counter must cover the request's start, and a stale
+    /// completed idle from a previous cycle must not be served while a run is in flight - and releasing the
     /// provider must complete them.</summary>
     [Fact]
     public async Task IdleCounterRace()
@@ -1631,7 +1631,7 @@ public partial class SelfTest
         finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
     }
 
-    /// <summary>Idle-counter hammer: 50 sequential gated runs — while each run is in flight the idle task must
+    /// <summary>Idle-counter hammer: 50 sequential gated runs - while each run is in flight the idle task must
     /// never read as completed (no stale completed TCS across cycles while active&gt;0), and after each run it must be.</summary>
     [Fact]
     public async Task IdleHammerAcrossCycles()
@@ -1668,7 +1668,7 @@ public partial class SelfTest
     }
 
     // the settings profiles tab VM: the row markers (launch default vs running here) and the
-    // delete refusals must carry a reason — "set B as default, still running in A, can't remove A"
+    // delete refusals must carry a reason - "set B as default, still running in A, can't remove A"
     // was a silent dead end before the markers were split
 
     [Fact]

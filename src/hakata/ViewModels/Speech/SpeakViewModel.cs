@@ -168,7 +168,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                 settings.EffectiveSoundVoice, text));
     }
 
-    /// <summary>The endpoint a render goes to, or null when the settings hold an unparsable URL —
+    /// <summary>The endpoint a render goes to, or null when the settings hold an unparsable URL -
     /// naming it in an error must never throw inside the error handler.</summary>
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SoundUrl, () => ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
@@ -181,7 +181,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var detection = SecretGuard.Detect(text, settings.BuildSecretGuardOptions());
         if (detection is null)
             return false;
-        status.Info($"Speech paused — possible {detection.FormatSummary()} detected.");
+        status.Info($"Speech paused - possible {detection.FormatSummary()} detected.");
         return true;
     }
 

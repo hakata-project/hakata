@@ -52,7 +52,7 @@ public sealed class TrayTests : SelfTestBase
         Assert.Equal("Hakata", TrayController.FormatToolTip(null));
         Assert.Equal("Hakata", TrayController.FormatToolTip(""));
         Assert.Equal("Hakata", TrayController.FormatToolTip(Profiles.DefaultName));
-        Assert.Equal("Hakata — work", TrayController.FormatToolTip(" work "));
+        Assert.Equal("Hakata - work", TrayController.FormatToolTip(" work "));
 
         Assert.Equal("Hide to tray", TrayController.FormatToggleLabel(isWindowShown: true));
         Assert.Equal("Show Hakata", TrayController.FormatToggleLabel(isWindowShown: false));

@@ -209,7 +209,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         IsDirty = CaptureSnapshot() != baseline;
     }
 
-    /// <summary>One footer status line: red only when <paramref name="error"/> (the default — a
+    /// <summary>One footer status line: red only when <paramref name="error"/> (the default - a
     /// refusal or a failed action), muted hint color for confirmations like a saved export.</summary>
     public void Say(string message, bool error = true)
     {

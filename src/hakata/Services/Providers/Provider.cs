@@ -261,7 +261,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 var maybe = lines.Current;
                 // an overlong line means a broken or hostile endpoint: the stream is taken as cut
                 if (maybe is not { } line) { onCut?.Invoke(true); yield break; }
-                // the last chunk carries the billing counters, but can also carry text — parse both in one JSON pass
+                // the last chunk carries the billing counters, but can also carry text - parse both in one JSON pass
                 var parsed = SseParser.ParseLine(line);
                 if (parsed.Usage is { } usage) onUsage?.Invoke(usage);
                 if (parsed.IsDone) { done = true; break; } // [DONE] is terminal: what follows is not part of the answer

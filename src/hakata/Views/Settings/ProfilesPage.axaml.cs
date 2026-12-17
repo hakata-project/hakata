@@ -242,7 +242,7 @@ public partial class ProfilesPage : UserControl
                 "Reset profile");
             if (!confirmed) return;
             Profiles.Reset(Profiles.BaseDir, row.Name);
-            profiles.Say($"Reset '{row.Name}' — all data cleared");
+            profiles.Say($"Reset '{row.Name}' - all data cleared");
             profiles.Refresh();
         });
     }

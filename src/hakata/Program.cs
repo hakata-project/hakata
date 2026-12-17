@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -57,7 +57,7 @@ class Program
         VelopackApp.Build().Run();
 
         // The base dir (HAKATA_HOME when set, else %AppData%/hakata) is the structural
-        // root — pointer file plus profiles/ only; every profile, "default" included, lives in
+        // root - pointer file plus profiles/ only; every profile, "default" included, lives in
         // <base>/profiles/<name>. With HAKATA_HOME set the app keeps dir mode: the env path
         // itself is the data dir, verbatim.
         var envHome = Environment.GetEnvironmentVariable(AppSettings.HomeEnvVar);
@@ -65,7 +65,7 @@ class Program
         if (dirMode)
         {
             // children inherit these launch flags, but dir mode has no profiles layer under the env
-            // path — an inherited MANAGER_ONLY=1 would make a plain first launch show a manager and exit
+            // path - an inherited MANAGER_ONLY=1 would make a plain first launch show a manager and exit
             Environment.SetEnvironmentVariable("HAKATA_PROFILE_AUTO", null);
             Environment.SetEnvironmentVariable("HAKATA_MANAGER_ONLY", null);
         }
@@ -73,7 +73,7 @@ class Program
         // dir mode keeps the env root's mode by design, so check it here: a group/world-writable
         // data dir lets another local user replace settings.json/history.key (rename needs only
         // write permission on the dir, not on the 0600 files), and a root this user cannot write
-        // at all may be owned by another local user even at 0700/0755 — its mode bits look clean.
+        // at all may be owned by another local user even at 0700/0755 - its mode bits look clean.
         // Refuse to start rather than run on a directory another user can tamper with; the note
         // lands in the same vulnerable dir, so the stderr line is the reliable signal.
         if (dirMode && HomeUntrusted(baseDir))
@@ -87,7 +87,7 @@ class Program
             StoreFile.RestrictDir(baseDir); // the base holds the pointer: owner-only off Windows (S1.8)
         }
         // resolve the active profile before anything reads the data dir; publish it via DirOverride,
-        // NOT the env var — Profiles.BaseDir must keep reading the original env value.
+        // NOT the env var - Profiles.BaseDir must keep reading the original env value.
         // precedence: env home (dir mode) > --profile <name> (this instance only) > the active-profile pointer
         var argName = Profiles.ParseProfileArg(args);
         string? argDir = null;
@@ -121,7 +121,7 @@ class Program
                 RaiseInstance(activeDir);
                 if (!OperatingSystem.IsWindows())
                     Console.Error.WriteLine("Hakata is already running.");
-                // dir mode: the env path IS the data dir — there is no profiles layer under it, so a
+                // dir mode: the env path IS the data dir - there is no profiles layer under it, so a
                 // manager would only offer an empty <env>/profiles/default; just exit
                 if (dirMode) return 0;
                 // the active profile is already running: show the profile manager (all profiles
@@ -192,7 +192,7 @@ class Program
     }
 
     /// <summary>True when a dir-mode data root must not be trusted: group/world-writable by mode
-    /// bits, or not writable by the running user at all — a root owned by another local user at
+    /// bits, or not writable by the running user at all - a root owned by another local user at
     /// 0700/0755 has clean mode bits yet fails the write probe, and nothing inside it may be
     /// trusted as this user's settings/history. Always false on Windows and for a missing dir.</summary>
     internal static bool HomeUntrusted(string dir) =>

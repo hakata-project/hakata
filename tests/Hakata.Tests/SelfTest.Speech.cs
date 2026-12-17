@@ -78,7 +78,7 @@ public partial class SelfTest
         }
     }
 
-    /// <summary>Issue #0057: a failed catalog fetch must not cache its null forever — the next call retries.</summary>
+    /// <summary>Issue #0057: a failed catalog fetch must not cache its null forever - the next call retries.</summary>
     [Fact]
     public async Task SpeechCatalogRetry()
     {
@@ -263,8 +263,8 @@ public partial class SelfTest
             await vm.Dictation.ToggleMicCommand.ExecuteAsync(null);
             Assert.True(vm.Dictation.IsRecording && vm.Dictation.MicLabel == "Stop", "dictation: the first press starts recording");
             vm.Dictation.TickRecording();
-            Assert.True(vm.Status.StartsWith("Recording — 0:0", StringComparison.Ordinal) &&
-                        vm.Status.EndsWith("— press Stop to transcribe", StringComparison.Ordinal),
+            Assert.True(vm.Status.StartsWith("Recording - 0:0", StringComparison.Ordinal) &&
+                        vm.Status.EndsWith("- press Stop to transcribe", StringComparison.Ordinal),
                 $"dictation: the status line counts the take up ('{vm.Status}')");
             await vm.Dictation.ToggleMicCommand.ExecuteAsync(null);
             Assert.True(!vm.Dictation.IsRecording, "dictation: the second press stops recording");
@@ -474,7 +474,7 @@ public partial class SelfTest
                 $"sound: a JSON answer is reported instead of played ('{vm.Status}')");
 
             // a body cut mid-transfer is an error, never playback; HttpListener resets the
-            // connection here, so the reset wins over the declared-length message — the exact
+            // connection here, so the reset wins over the declared-length message - the exact
             // "cut short" wording is checked at the helper level in BoundedResponses
             settings.SoundUrl = prefix + "short/audio/speech";
             player.LastClip = null;
@@ -855,8 +855,8 @@ public partial class SelfTest
         });
     }
 
-    /// <summary>The clip the player decodes itself: whichever backend the OS gets — Media Foundation/ACM
-    /// on Windows, libsndfile elsewhere — must read back the WAV the recorder wrote. Skipped out loud when
+    /// <summary>The clip the player decodes itself: whichever backend the OS gets - Media Foundation/ACM
+    /// on Windows, libsndfile elsewhere - must read back the WAV the recorder wrote. Skipped out loud when
     /// the native library is absent, because that is a deployment fact, not an app bug.</summary>
     [Fact]
     public async Task AudioDecodeRoundTrip()

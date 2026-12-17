@@ -15,7 +15,7 @@ public sealed partial class ProfilesViewModel
         // mid-swap the outgoing profile's guard is still this process's: act on nothing until it settles
         if (profileSwitcher?.IsSwitching == true)
         {
-            Say("A profile switch is in progress — try again in a moment", error: true);
+            Say("A profile switch is in progress - try again in a moment", error: true);
             return true;
         }
         return false;
@@ -33,8 +33,8 @@ public sealed partial class ProfilesViewModel
     bool GuardRowUsable(ProfileRow row, string verb)
     {
         if (row.IsDefault) { Say($"The default profile is the built-in one and cannot be {verb}", error: true); return false; }
-        if (row.IsRunning) { Say($"This instance is running in '{row.Name}' — switch to another profile first", error: true); return false; }
-        if (row.Running) { Say($"'{row.Name}' is running in another instance — close it there first", error: true); return false; }
+        if (row.IsRunning) { Say($"This instance is running in '{row.Name}' - switch to another profile first", error: true); return false; }
+        if (row.Running) { Say($"'{row.Name}' is running in another instance - close it there first", error: true); return false; }
         return true;
     }
 
@@ -132,7 +132,7 @@ public sealed partial class ProfilesViewModel
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
         if (!GuardRowUsable(row, "deleted")) return;
-        if (row.IsLaunchDefault) { Say($"A plain launch opens '{row.Name}' — set another profile as the startup default before deleting it", error: true); return; }
+        if (row.IsLaunchDefault) { Say($"A plain launch opens '{row.Name}' - set another profile as the startup default before deleting it", error: true); return; }
         if (!DeleteArmed)
         {
             DeleteArmed = true; // the folder goes away recursively: never on one click
@@ -172,7 +172,7 @@ public sealed partial class ProfilesViewModel
             if (switcher.IsSwitching) return; // a double-tap lands here while the first switch runs: no false error
             Say(""); // a previous refusal must not linger under a switch that is running now
             var ok = await switcher.SwitchProfileAsync(row.Name);
-            if (!ok) Say("Could not switch — the profile may be open in another window, or the unlock was cancelled", error: true);
+            if (!ok) Say("Could not switch - the profile may be open in another window, or the unlock was cancelled", error: true);
         }
         Refresh();
     }
@@ -197,7 +197,7 @@ public sealed partial class ProfilesViewModel
     }
 
     /// <summary>Makes the selected profile the one a plain launch opens (the active-profile pointer),
-    /// without switching now — also fine for a profile running in another instance.</summary>
+    /// without switching now - also fine for a profile running in another instance.</summary>
     [RelayCommand]
     void SetDefault()
     {

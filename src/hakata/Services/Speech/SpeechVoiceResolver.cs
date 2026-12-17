@@ -75,7 +75,7 @@ internal static class SpeechVoiceResolver
     {
         var typed = overrideUrl?.Trim() ?? "";
         if (typed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            return "Plain HTTP — the API key travels unencrypted to this endpoint.";
+            return "Plain HTTP - the API key travels unencrypted to this endpoint.";
         var baseUrl = providerBaseUrl?.Trim() ?? "";
         var derived = baseUrl.Length == 0 ? null : ProviderErrors.SafeUrl(() => derive(baseUrl));
         return derived is null

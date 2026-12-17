@@ -522,7 +522,7 @@ public class ModelPicker : UserControl
         dropButton.Icon = IsDropDownOpen ? MaterialIconKind.MenuUp : MaterialIconKind.MenuDown;
         var tip = hasItems
             ? "Browse available models"
-            : "No models loaded yet — click Reload or type a model ID";
+            : "No models loaded yet - click Reload or type a model ID";
         if (tip != lastDropTip)
         {
             lastDropTip = tip;

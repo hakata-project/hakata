@@ -75,7 +75,7 @@ public partial class PasswordWindow : Window
         if (tryUnlock is not null && !tryUnlock(password))
         {
             ErrorText.Text = HistoryCrypto.IsUnlockLockedOut
-                ? "Too many failed attempts — restart the app to try again"
+                ? "Too many failed attempts - restart the app to try again"
                 : "Wrong password";
             ErrorText.IsVisible = true;
             return;

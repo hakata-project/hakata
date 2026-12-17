@@ -98,7 +98,7 @@ public static class Profiles
         return DefaultName;
     }
 
-    /// <summary>The profile whose dir is <paramref name="dir"/> — the run's actual data dir, which also
+    /// <summary>The profile whose dir is <paramref name="dir"/> - the run's actual data dir, which also
     /// covers --profile launches (they never write the pointer) and hot-swaps (the pointer is persisted
     /// only after the new window exists). Unknown dir → default.</summary>
     public static string ActiveNameForDir(string baseDir, string dir)
@@ -115,7 +115,7 @@ public static class Profiles
         if (!string.IsNullOrEmpty(envHome)) return envHome;
         try
         {
-            // S1.3: resolution never throws — a profile that vanished between the pointer read and the
+            // S1.3: resolution never throws - a profile that vanished between the pointer read and the
             // lookup, or any resolution failure, falls back to the default dir instead of throwing
             return List(baseDir).FirstOrDefault(e => NameEquals(e.Name, ActiveName(baseDir)))?.Dir
                 ?? DefaultDir(baseDir);
@@ -222,7 +222,7 @@ public static class Profiles
                     ? new HistoryCrypto.KeyRead(HistoryCrypto.KeyKind.Machine, sourceDek)
                     : HistoryCrypto.ReadKey(source.Dir);
                 if (read.Kind == HistoryCrypto.KeyKind.Password)
-                    throw new InvalidOperationException($"'{source.Name}' is password-protected — unlock it to clone");
+                    throw new InvalidOperationException($"'{source.Name}' is password-protected - unlock it to clone");
                 if (read.Dek is null)
                     throw new InvalidOperationException($"could not read key for '{source.Name}'");
                 bytes = HistoryCrypto.Decrypt(read.Dek, bytes, HistoryCrypto.SettingsAad);
@@ -262,7 +262,7 @@ public static class Profiles
 
     /// <summary>The shared Rename/Delete/Reset guard: the named profile must exist, and must not be
     /// the default (unless <paramref name="defaultVerb"/> is null), this run's own dir, or held by
-    /// another live instance — Directory.Move/Delete on it would destroy live data.</summary>
+    /// another live instance - Directory.Move/Delete on it would destroy live data.</summary>
     static ProfileEntry GuardNotRunning(string baseDir, string name, string? defaultVerb)
     {
         var entry = List(baseDir).FirstOrDefault(e => NameEquals(e.Name, name))

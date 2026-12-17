@@ -57,7 +57,7 @@ public partial class ProfilePickerWindow : Window
         InitializeComponent();
         Title = TitleText.Text = manager ? "Profile already open" : "Choose profile";
         // the "new instance" button only makes sense in manager mode, when another instance already
-        // runs the active profile — at the startup picker nothing runs yet to run beside
+        // runs the active profile - at the startup picker nothing runs yet to run beside
         NewInstanceButton.IsVisible = manager;
         HintText.Text = manager
             ? $"'{activeName}' is already open in another window. Focus it or open a different workspace."

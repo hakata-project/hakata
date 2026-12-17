@@ -26,7 +26,7 @@ public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Est
         ReportedCost is { } a && other.ReportedCost is { } b ? a + b : ReportedCost ?? other.ReportedCost);
 
     /// <summary>
-    /// "↑123 ↓456 tokens · ~$0.0042" — the price part appears when a price is configured or the provider reported one.
+    /// "↑123 ↓456 tokens · ~$0.0042" - the price part appears when a price is configured or the provider reported one.
     /// </summary>
     public string Label(AppSettings settings) => Label(settings.Route(settings.Tier));
 
@@ -39,7 +39,7 @@ public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Est
         return cost is > 0 ? tokens + " · " + Pricing.CostLabel(cost.Value) : tokens;
     }
 
-    /// <summary>"↑123 ↓456 tokens" with the approx marker — the one format the footer and the sidebar share.</summary>
+    /// <summary>"↑123 ↓456 tokens" with the approx marker - the one format the footer and the sidebar share.</summary>
     public static string TokensText(int promptTokens, int completionTokens, bool estimated) =>
         $"↑{promptTokens} ↓{completionTokens} tokens" + (estimated ? " (approx.)" : "");
 }
@@ -57,7 +57,7 @@ public static class Pricing
 
     public static double? Cost(TokenUsage usage, double inputPricePerMTok, double outputPricePerMTok)
     {
-        // a reported 0 means the run was free — distinct from null (not reported), which falls through to token×price
+        // a reported 0 means the run was free - distinct from null (not reported), which falls through to token×price
         if (usage.ReportedCost is { } reported) return reported;
         if (inputPricePerMTok <= 0 && outputPricePerMTok <= 0) return null;
         return usage.PromptTokens / 1_000_000d * inputPricePerMTok +

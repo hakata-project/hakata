@@ -51,7 +51,7 @@ public sealed class History : IDisposable
     /// <summary>True when the key file is password-wrapped and no password has been entered yet.</summary>
     public bool NeedsPassword { get; private set; }
 
-    /// <summary>The unlocked data key, for stores that share it (none yet — the sound cache keeps its own).</summary>
+    /// <summary>The unlocked data key, for stores that share it (none yet - the sound cache keeps its own).</summary>
     internal byte[]? DataKey => dataKey;
 
     internal void AdoptKey(byte[] dek) => dataKey = dek;
@@ -115,7 +115,7 @@ public sealed class History : IDisposable
             if (!HistoryCrypto.IsEncrypted(bytes))
             {
                 // a plaintext store is not a format this build reads: keep it aside like any
-                // unreadable store — never loaded, never overwritten in place
+                // unreadable store - never loaded, never overwritten in place
                 UnreadableMoveAside(path);
                 return;
             }
@@ -123,7 +123,7 @@ public sealed class History : IDisposable
             {
                 // the store is intact, it just needs the password; never overwrite it
                 NeedsPassword = true;
-                UnreadableNoWrite("history is password-protected — unlock it to load it");
+                UnreadableNoWrite("history is password-protected - unlock it to load it");
                 return;
             }
             // a missing or un-unwrappable key means the snapshot is intact but unreadable:
@@ -135,7 +135,7 @@ public sealed class History : IDisposable
             }
             try { bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.HistoryAad); }
             // a store that fails its GCM tag (replaced key file, moved store, tampering) is kept
-            // in place and never overwritten — same posture as an unreadable key above
+            // in place and never overwritten - same posture as an unreadable key above
             catch (CryptographicException)
             {
                 UnreadableNoWrite("history.db does not match history.key (replaced key file or moved store); history is not saved this run");
@@ -150,7 +150,7 @@ public sealed class History : IDisposable
         catch (Exception)
         {
             // busy, locked or denied: the rows are the user's, so nothing is moved and nothing is
-            // written this run — defaults must never land on a store that could not be read
+            // written this run - defaults must never land on a store that could not be read
             UnreadableNoWrite("history.db could not be read (locked or denied); history is not saved this run");
         }
     }
@@ -192,7 +192,7 @@ public sealed class History : IDisposable
 
     /// <summary>Best-effort sweep of the .tmp scratch files a killed save/load left behind. The patterns
     /// also match an in-flight Save's temp files, so only files old enough that no live save can still be
-    /// writing them are stale — deleting a live one makes that Save fail.</summary>
+    /// writing them are stale - deleting a live one makes that Save fail.</summary>
     void SweepStaleTemp()
     {
         var tmpDir = Path.Combine(dir, ".tmp");
@@ -378,7 +378,7 @@ public sealed class History : IDisposable
         {
             Directory.CreateDirectory(dir);
             // 0700 before SQLite creates the plaintext VACUUM target with the umask's 0644:
-            // VACUUM INTO refuses an existing file, so the directory is what shields it —
+            // VACUUM INTO refuses an existing file, so the directory is what shields it -
             // in env-home dir mode the profile dir keeps the user's mode, so the temp goes
             // into the 0700 .tmp subdir instead
             StoreFile.RestrictDir(dir);
@@ -415,7 +415,7 @@ public sealed class History : IDisposable
             if (count != Entries.Count)
                 throw new InvalidDataException($"snapshot holds {count} of {Entries.Count} rows");
             // capped on the open handle: a same-user writer can swap the temp between the VACUUM
-            // write and this read, and the buffer must never be sized by the swapped length — an
+            // write and this read, and the buffer must never be sized by the swapped length - an
             // over-cap temp aborts the save (previous history.db kept, temps cleaned in finally)
             var plainBytes = StoreFile.ReadAllBytesCapped(tmpPlain, StoreFile.MaxStoreBytes);
             var enc = HistoryCrypto.Encrypt(key, plainBytes, HistoryCrypto.HistoryAad);

@@ -86,7 +86,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         DataContext = ViewModel;
 
         var profile = Profiles.ActiveNameForDir(Profiles.BaseDir, AppSettings.Dir);
-        if (profile != Profiles.DefaultName) Title = $"Hakata — {profile}";
+        if (profile != Profiles.DefaultName) Title = $"Hakata - {profile}";
 
         sidebarMinWidth = BodyGrid.ColumnDefinitions[0].MinWidth;
         sidebarMaxWidth = BodyGrid.ColumnDefinitions[0].MaxWidth;

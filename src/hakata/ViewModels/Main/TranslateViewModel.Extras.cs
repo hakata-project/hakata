@@ -233,7 +233,7 @@ public partial class TranslateViewModel
         RefreshSecretDetection();
         if (IsSecretBlocked)
         {
-            Status = $"Extras paused ({what}) — possible {currentSecretDetection?.FormatSummary() ?? "secret"} detected.";
+            Status = $"Extras paused ({what}) - possible {currentSecretDetection?.FormatSummary() ?? "secret"} detected.";
             IsError = false;
             return true;
         }
@@ -243,7 +243,7 @@ public partial class TranslateViewModel
             var outputDetection = SecretGuard.Detect(output, settings.BuildSecretGuardOptions());
             if (outputDetection is not null)
             {
-                Status = $"Extras paused ({what}) — possible {outputDetection.FormatSummary()} detected in translation.";
+                Status = $"Extras paused ({what}) - possible {outputDetection.FormatSummary()} detected in translation.";
                 IsError = false;
                 return true;
             }
@@ -260,7 +260,7 @@ public partial class TranslateViewModel
         // an edited source must not be sent to extras and billed onto the entry whose stored source differs
         if (IsStale)
         {
-            Status = $"{staleReason} — Ctrl+Enter to retranslate first";
+            Status = $"{staleReason} - Ctrl+Enter to retranslate first";
             return false;
         }
         if (source.Length == 0 || output.Length == 0)

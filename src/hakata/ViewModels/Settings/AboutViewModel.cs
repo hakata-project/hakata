@@ -14,7 +14,7 @@ namespace Hakata.ViewModels;
 
 /// <summary>
 /// The About tab: the build, its links and the update check ported from mpvmux. The check is a live
-/// action, not a form field — it runs on click and reports beside the button, not through Save.
+/// action, not a form field - it runs on click and reports beside the button, not through Save.
 /// </summary>
 public sealed partial class AboutViewModel : Observable
 {
@@ -56,7 +56,7 @@ public sealed partial class AboutViewModel : Observable
 
     public bool HasStatus => Status.Length > 0;
     public bool HasUpdate => update is not null;
-    public string UpdateSummary => update is null ? "" : $"v{update.Tag} is available — you are running {VersionLabel}.";
+    public string UpdateSummary => update is null ? "" : $"v{update.Tag} is available - you are running {VersionLabel}.";
 
     partial void OnStatusChanged(string value) => Notify(nameof(HasStatus));
 

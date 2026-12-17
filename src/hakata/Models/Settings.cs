@@ -49,7 +49,7 @@ public sealed class ProviderConfig
     public string Model { get; set; } = "";
 
     // hand-entered model ids the provider accepts but its /models listing may not show; offered in the
-    // model pickers only — nothing retries or falls back to them on its own
+    // model pickers only - nothing retries or falls back to them on its own
     public List<string> ExtraModels { get; set; } = [];
 
     // per-model prices (per 1M tokens) for models on this provider; empty key ("") applies when a route has no model id
@@ -417,7 +417,7 @@ public sealed class AppSettings
     // settings and history share one directory
     /// <summary>Set by Program.Main to the resolved profile dir. Wins over HAKATA_HOME so the
     /// env var keeps its original meaning (user-set custom home) for Profiles.BaseDir and the dir-mode
-    /// check — publishing the profile dir into the env var would make BaseDir return the profile itself.</summary>
+    /// check - publishing the profile dir into the env var would make BaseDir return the profile itself.</summary>
     public const string HomeEnvVar = "HAKATA_HOME";
     public static string DefaultBaseDir =>
         Environment.GetEnvironmentVariable(HomeEnvVar) is { Length: > 0 } custom

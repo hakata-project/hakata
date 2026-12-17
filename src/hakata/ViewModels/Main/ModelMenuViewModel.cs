@@ -11,7 +11,7 @@ namespace Hakata.ViewModels;
 
 /// <summary>The header model switcher: swap the model the current tier sends without opening Settings
 /// (a provider may refuse a text with one model and accept it with another). The menu lists only
-/// the user-added models — the provider's default and its optional extras — not the /models listing.</summary>
+/// the user-added models - the provider's default and its optional extras - not the /models listing.</summary>
 public sealed partial class ModelMenuViewModel : Observable
 {
     readonly SettingsService settingsService;
@@ -37,7 +37,7 @@ public sealed partial class ModelMenuViewModel : Observable
     partial void OnModelMenuStatusChanged(string value) => OnPropertyChanged(nameof(HasModelMenuStatus));
 
     /// <summary>Rebuilds the model menu for the current tier. No network: it lists only what the user
-    /// added — the provider's default model and its optional extras, plus a tier override already set.</summary>
+    /// added - the provider's default model and its optional extras, plus a tier override already set.</summary>
     public Task LoadModelMenuAsync()
     {
         if (!settingsService.Settings.HasProvider)
@@ -48,7 +48,7 @@ public sealed partial class ModelMenuViewModel : Observable
             ModelChoices.Clear();
             return Task.CompletedTask;
         }
-        ModelMenuTitle = $"Model — {TierName(tier())} tier";
+        ModelMenuTitle = $"Model - {TierName(tier())} tier";
         ModelMenuStatus = "";
         FillModelChoices();
         return Task.CompletedTask;
@@ -95,7 +95,7 @@ public sealed partial class ModelMenuViewModel : Observable
         }
         catch (Exception ex)
         {
-            // Mutate applies before it saves, so the pick is already live — only the persist
+            // Mutate applies before it saves, so the pick is already live - only the persist
             // failed; say so and still republish the header label
             refreshHeaderLabel();
             setStatus("Model switched, but settings could not be saved: " + ex.Message);

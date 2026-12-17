@@ -13,7 +13,7 @@ namespace Hakata.Services;
 /// provider, model and voice plays back without a request; a file is named after its entry, so the
 /// retention policy can drop the audio of entries that age out of the keep list.
 /// Clips are AES-256-GCM encrypted at rest with the cache's own key (cache.key in the folder,
-/// DPAPI-wrapped on Windows, 0600 elsewhere) — a copied folder yields no plaintext audio — and the
+/// DPAPI-wrapped on Windows, 0600 elsewhere) - a copied folder yields no plaintext audio - and the
 /// file name is an HMAC of the content hash, so it does not even leak a verifiable hash of the text.
 /// </summary>
 public sealed class SoundCache

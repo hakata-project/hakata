@@ -23,7 +23,7 @@ public interface ISpeechPlayer : IDisposable
 }
 
 /// <summary>
-/// Audio playback through NAudio: WinMM on Windows, ALSA on Linux, and the decoder follows — Media
+/// Audio playback through NAudio: WinMM on Windows, ALSA on Linux, and the decoder follows - Media
 /// Foundation/ACM by file extension on Windows, libsndfile by content elsewhere. Both decoders need a
 /// seekable stream, so the bytes go to a temp file first.
 /// The temp directory is captured at construction (per DI graph), so a hot profile swap cannot land a clip

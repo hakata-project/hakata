@@ -18,7 +18,7 @@ namespace Hakata;
 /// <summary>
 /// Enforces the invariant behind #0067: every type bound as x:DataType must either be immutable or
 /// notify PropertyChanged on every settable property. A silent setter is exactly how the sidebar
-/// star stayed grey — this makes the whole class of bug a red line instead of an audit find.
+/// star stayed grey - this makes the whole class of bug a red line instead of an audit find.
 /// </summary>
 public class PropertyTests
 {

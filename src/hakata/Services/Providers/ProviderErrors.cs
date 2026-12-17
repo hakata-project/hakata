@@ -14,26 +14,26 @@ internal static class ProviderErrors
     internal static string StatusMessage(Exception ex, string what, string? url = null) => ex switch
     {
         HttpRequestException { StatusCode: { } code } when code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-            "The provider rejected the API key — check it in Settings → Providers",
+            "The provider rejected the API key - check it in Settings → Providers",
         HttpRequestException { StatusCode: { } code } when code == HttpStatusCode.NotFound =>
             url is { Length: > 0 }
-                ? $"No such route at {Clip(url)} — check the base URL in Settings → Providers"
-                : "No such route at the provider — check the base URL in Settings → Providers",
+                ? $"No such route at {Clip(url)} - check the base URL in Settings → Providers"
+                : "No such route at the provider - check the base URL in Settings → Providers",
         HttpRequestException { StatusCode: { } code } when code == HttpStatusCode.TooManyRequests =>
-            "Rate limited by the provider — wait a moment or switch model/tier",
+            "Rate limited by the provider - wait a moment or switch model/tier",
         HttpRequestException { StatusCode: { } code } when (int)code >= 500 =>
-            $"The provider's server failed ({(int)code}) — try again shortly",
+            $"The provider's server failed ({(int)code}) - try again shortly",
         HttpRequestException { StatusCode: { } code } =>
-            $"The provider answered {(int)code} — check that provider's settings",
+            $"The provider answered {(int)code} - check that provider's settings",
         // no HTTP status but a transport-level cause: the host never answered at all
         HttpRequestException { InnerException: not null } =>
             url is { Length: > 0 }
-                ? $"Could not reach {Host(url)} — check the connection and the base URL in Settings → Providers"
-                : "Could not reach the provider — check the connection and the base URL in Settings → Providers",
+                ? $"Could not reach {Host(url)} - check the connection and the base URL in Settings → Providers"
+                : "Could not reach the provider - check the connection and the base URL in Settings → Providers",
         _ => $"{what} failed: {ex.Message}",
     };
 
-    /// <summary>The request URL for messages, or null when the settings hold something unparsable —
+    /// <summary>The request URL for messages, or null when the settings hold something unparsable -
     /// naming the URL must never throw inside an error handler.</summary>
     internal static string? SafeUrl(Func<string> build)
     {

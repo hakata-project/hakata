@@ -19,7 +19,7 @@ public sealed partial class ChromeViewModel : Observable
 
     AppSettings settings => settingsService.Settings;
 
-    /// <summary>Raised only when one of the five option values really changed — a preset apply writes the
+    /// <summary>Raised only when one of the five option values really changed - a preset apply writes the
     /// settings directly and must not look like a hand edit (or the preset would instantly read modified).</summary>
     public event Action? OptionsEdited;
 
@@ -187,14 +187,14 @@ public sealed partial class ChromeViewModel : Observable
     [ObservableProperty] private MaterialIconKind themeIcon;
 
     /// <summary>The release a background check found, as "1.3.0"; empty when this build is current.
-    /// The header button is the only surface — a startup check must not open a window.</summary>
+    /// The header button is the only surface - a startup check must not open a window.</summary>
     [ObservableProperty] private string availableUpdate = "";
 
     public bool HasUpdate => AvailableUpdate.Length > 0;
     public MaterialIconKind SettingsIcon => HasUpdate ? MaterialIconKind.Update : MaterialIconKind.Cog;
 
     public string SettingsTip => HasUpdate
-        ? $"Version {AvailableUpdate} is available — open Settings, then About"
+        ? $"Version {AvailableUpdate} is available - open Settings, then About"
         : "Provider, models, connection (Ctrl+,)";
 
     partial void OnAvailableUpdateChanged(string value)

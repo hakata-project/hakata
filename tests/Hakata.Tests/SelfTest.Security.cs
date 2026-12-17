@@ -59,7 +59,7 @@ public partial class SelfTest
     }
 
     /// <summary>Provider-returned audio bytes must pass a managed WAV-header guard before any native
-    /// decoder parses them — libsndfile CVE-2026-37555 overflows a 32-bit int on samplesperblock*blocks.
+    /// decoder parses them - libsndfile CVE-2026-37555 overflows a 32-bit int on samplesperblock*blocks.
     /// Invariant: a hostile IMA-ADPCM header is rejected in managed code (the guard's
     /// InvalidDataException, so no SoundFileReader/AudioFileReader is ever constructed), while a sane
     /// clip and the exact int32 boundary still decode.</summary>
@@ -79,7 +79,7 @@ public partial class SelfTest
             return ms.ToArray(); // bare 48-byte header (fmt chunk 20); the fileLen argument carries the sparse size
         }
 
-        // overflow: 65535 * 32769 = 2147516415 > int.MaxValue — rejected when the real file is that big
+        // overflow: 65535 * 32769 = 2147516415 > int.MaxValue - rejected when the real file is that big
         var hostile = ImaAdpcm(32769u * 32771u);
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(hostile, 48L + 32769u * 32771u));
 
@@ -88,7 +88,7 @@ public partial class SelfTest
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(boundary, 48L + 32768u * 32771u));
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(hostile, hostile.Length));
 
-        // samplesperblock mismatch / zero channels — rejected
+        // samplesperblock mismatch / zero channels - rejected
         var mismatch = ImaAdpcm(1024, spb: 12345);
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(mismatch, mismatch.Length));
 
@@ -127,7 +127,7 @@ public partial class SelfTest
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(truncatedMarkOnly, truncatedMarkOnly.Length));
 
         // sink level: the hostile sparse file through OpenAudio must fail with the guard's
-        // InvalidDataException — pre-fix this reached libsndfile (SoundFileException, or abort rc 134)
+        // InvalidDataException - pre-fix this reached libsndfile (SoundFileException, or abort rc 134)
         var path = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n") + ".wav");
         try
         {
@@ -152,7 +152,7 @@ public partial class SelfTest
         try
         {
             // proxy env set for this test: the handler must ignore it anyway (DefaultProxy caches env
-            // at first use process-wide, so no assertion on DefaultProxy itself — order-dependent)
+            // at first use process-wide, so no assertion on DefaultProxy itself - order-dependent)
             Environment.SetEnvironmentVariable("HTTPS_PROXY", "http://127.0.0.1:18311");
             Environment.SetEnvironmentVariable("https_proxy", "http://127.0.0.1:18311");
             Environment.SetEnvironmentVariable("ALL_PROXY", "http://127.0.0.1:18311");
@@ -186,7 +186,7 @@ public partial class SelfTest
     /// <summary>The main HttpClient must never carry an Authorization header to a cleartext or
     /// non-public destination. The invariant is guarded at the sink (AppServices.ConnectGuardedAsync
     /// → LinkGuard.MaySendCredentials): with a key attached, http:// and any
-    /// local/private/ULA/link-local/CGNAT target is refused — including IPv4-mapped,
+    /// local/private/ULA/link-local/CGNAT target is refused - including IPv4-mapped,
     /// NAT64/6to4/Teredo/IPv4-compatible wrappers, decimal/hex/octal IP literals, "localhost",
     /// userinfo tricks and trailing-dot hosts; without a key, headerless requests to local servers
     /// stay allowed (keyless Ollama/LM Studio); https + public host + key is allowed. The key below
@@ -259,7 +259,7 @@ public partial class SelfTest
 
     /// <summary>A URL named in settings for a request line must lose its query and fragment before
     /// it can enter one: a pasted console URL carrying ?api_key=… would otherwise be disclosed in
-    /// the request line to the target host's logs and every on-path proxy — the same stripping the
+    /// the request line to the target host's logs and every on-path proxy - the same stripping the
     /// base-URL-derived routes already get. Guarded at the shared derivation and end-to-end at
     /// both speech call sites against a local listener, where the arriving request line must carry
     /// no query at all. The token below is an invented test value.</summary>
@@ -282,7 +282,7 @@ public partial class SelfTest
         };
         foreach (var (input, expected) in cases)
             Assert.True(ProviderUrls.OverrideUrl(input) == expected,
-                $"override url: [{input}] derives to [{expected}] — no query, no fragment");
+                $"override url: [{input}] derives to [{expected}] - no query, no fragment");
 
         Assert.True(ProviderUrls.AudioUrl("https://x?api_key=" + secret) == "https://x/v1/audio/transcriptions",
             "override url: a query on the base is still dropped before the /v1 prefix on the stt route");

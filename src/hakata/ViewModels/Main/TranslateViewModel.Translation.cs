@@ -149,7 +149,7 @@ public sealed partial class TranslateViewModel
 
     // ---- secret protection -----------------------------------------------
 
-    const string SecretPausedStatus = "Translation paused — possible secret detected.";
+    const string SecretPausedStatus = "Translation paused - possible secret detected.";
 
     void RefreshSecretDetection()
     {
@@ -220,17 +220,17 @@ public sealed partial class TranslateViewModel
         if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
         {
             SecretWarningText = allowed
-                ? "Secret scan could not verify the full input — allowed for this text (not saved to history)."
+                ? "Secret scan could not verify the full input - allowed for this text (not saved to history)."
                 : "Could not verify the full input for secrets. Translation paused.";
             return;
         }
 
         var label = detection.FormatSummary();
         SecretWarningText = allowed
-            ? $"Possible {label} detected — allowed for this text (not saved to history)."
+            ? $"Possible {label} detected - allowed for this text (not saved to history)."
             : hasSurroundingText
                 ? $"Possible {label} detected. Translation paused so credentials aren\u2019t sent."
-                : $"Possible {label} detected — nothing else to translate.";
+                : $"Possible {label} detected - nothing else to translate.";
     }
 
     [RelayCommand]
@@ -263,7 +263,7 @@ public sealed partial class TranslateViewModel
         var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
-            Status = "Nothing to translate — input contains only secrets.";
+            Status = "Nothing to translate - input contains only secrets.";
             IsError = false;
             return;
         }
@@ -274,7 +274,7 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
-            Status = $"Source and target are both {LanguageNames.Label(from)} — choose a different target language.";
+            Status = $"Source and target are both {LanguageNames.Label(from)} - choose a different target language.";
             return;
         }
 
@@ -301,7 +301,7 @@ public sealed partial class TranslateViewModel
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
             Usage.SetUsage(outcome.Entry);
-            Status = $"Done in {outcome.Elapsed.TotalSeconds:0.0}s — translated safely (secrets kept local)";
+            Status = $"Done in {outcome.Elapsed.TotalSeconds:0.0}s - translated safely (secrets kept local)";
         }
         catch (OperationCanceledException)
         {
@@ -448,14 +448,14 @@ public sealed partial class TranslateViewModel
                 saveToHistory: saveToHistory);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
-            if (myRun != shown) return; // the panes show another entry now — leave them alone
+            if (myRun != shown) return; // the panes show another entry now - leave them alone
             History.Current = saveToHistory ? outcome.Entry : null;
             NotifyRevertState();
             // A fresh result is what the panes and the star now show, so a row picked before the run no longer keeps the focus.
             History.SelectedEntry = null;
             History.SetSelection([]);
             Status = outcome.Truncated
-                ? $"Done in {outcome.Elapsed.TotalSeconds:0.0}s — output limit reached, result may be incomplete"
+                ? $"Done in {outcome.Elapsed.TotalSeconds:0.0}s - output limit reached, result may be incomplete"
                 : $"Done in {outcome.Elapsed.TotalSeconds:0.0}s";
             Usage.SetUsage(outcome.Entry); // the entry is authoritative: it already includes detect usage
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
@@ -484,7 +484,7 @@ public sealed partial class TranslateViewModel
                 History.SelectedEntry = null;
                 History.SetSelection([]);
                 Usage.SetUsage(entry);
-                Status = "Cancelled — partial result kept in history";
+                Status = "Cancelled - partial result kept in history";
             }
             else
             {
@@ -605,6 +605,6 @@ public sealed partial class TranslateViewModel
         coordinator.Cancel();
     }
 
-    /// <summary>Completes when no request is in flight — awaited after Cancel so a profile swap never disposes a running graph.</summary>
+    /// <summary>Completes when no request is in flight - awaited after Cancel so a profile swap never disposes a running graph.</summary>
     public Task WhenIdleAsync() => coordinator.UntilIdleAsync();
 }

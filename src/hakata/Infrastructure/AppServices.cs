@@ -29,7 +29,7 @@ public static class AppServices
         // no redirects: a 302 must not silently re-POST the chat body somewhere else; EnsureOk reports it.
         // Registered via factory so the DI container disposes the client with the graph (hot profile swap).
         // The connect callback is the credential gate: a request carrying an
-        // Authorization header only leaves for https to a public host — every route on this client
+        // Authorization header only leaves for https to a public host - every route on this client
         // (chat, models, speech, update check) inherits that.
         // UseProxy=true with ConfiguredProxy: when ProxyUrl is empty, IsBypassed returns true for
         // every host, so ambient env vars (HTTPS_PROXY etc.) are still ignored and ConnectGuardedAsync

@@ -9,7 +9,7 @@ namespace Hakata.Infrastructure;
 /// user, so a copy of the file (backup, roaming profile, another account) carries no working key.
 /// Off Windows there is no such protection: the key is stored in plain text, and settings.json is
 /// created owner-only (0600) so other users cannot read it. The entropy string is format marking
-/// that binds the ciphertext to this app — it is not protection from another process of the same
+/// that binds the ciphertext to this app - it is not protection from another process of the same
 /// user. A plain value is still read, so an existing file and a hand-typed key keep working.
 /// </summary>
 public static class KeyProtector
@@ -26,7 +26,7 @@ public static class KeyProtector
     public static string Protect(string key)
     {
         // shortcut: off Windows the key is stored plaintext (the 0600 settings.json is the protection);
-        // no keyring is used — upgrade to libsecret/keyring when a shared-machine threat model needs it
+        // no keyring is used - upgrade to libsecret/keyring when a shared-machine threat model needs it
         if (key.Length == 0 || !OperatingSystem.IsWindows()) return key;
         return Marker + Convert.ToBase64String(ProtectedData.Protect(
             Encoding.UTF8.GetBytes(key), Entropy, DataProtectionScope.CurrentUser));

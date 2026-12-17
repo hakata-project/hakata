@@ -19,7 +19,7 @@
     <c:SettingsPageHeader Grid.Row="0"
                           Title="Model routing"
                           Subtitle="Choose which provider, model, and reasoning effort each quality tier uses."
-                          HelpExplanation="Each quality tier — Basic, Standard, Best — can pick its own provider, model, and reasoning effort. Leave a model empty to use that provider's default model. Detect and transliteration stay on Basic, while alternatives and word insights follow the tier you translated with.">
+                          HelpExplanation="Each quality tier - Basic, Standard, Best - can pick its own provider, model, and reasoning effort. Leave a model empty to use that provider's default model. Detect and transliteration stay on Basic, while alternatives and word insights follow the tier you translated with.">
       <c:IconButton Classes="settings" Icon="Refresh" Label="Reload"
                     Command="{Binding Providers.RefreshModelsCommand}"
                     ToolTip.Tip="Load or refresh every provider's model list"
@@ -33,7 +33,7 @@
         <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
         <TextBlock Classes="hint"
-                   Text="Model lists from your providers aren't loaded yet — click Reload above to fetch them, or type a model ID."
+                   Text="Model lists from your providers aren't loaded yet - click Reload above to fetch them, or type a model ID."
                    IsVisible="{Binding Providers.ShowLoadHint}"/>
 
         <c:SettingsSection Header="Quality tiers"

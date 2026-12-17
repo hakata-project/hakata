@@ -178,7 +178,7 @@ public partial class SelfTest
     }
 
     /// <summary>#0067 shape: a cost added to an entry already on screen must raise the row's cost
-    /// bindings — Refresh syncs rows in place, so nothing else re-reads the entry.</summary>
+    /// bindings - Refresh syncs rows in place, so nothing else re-reads the entry.</summary>
     [Fact]
     public void CostRowFollows()
     {
@@ -229,7 +229,7 @@ public partial class SelfTest
                 && reloaded.RecoveryNotice is null, "encryption: the encrypted store reloads with its key");
 
             // a flipped byte must fail the GCM tag: the store is kept in place and never overwritten
-            // (a replaced history.key lands here too — a swapped key must not clobber the store)
+            // (a replaced history.key lands here too - a swapped key must not clobber the store)
             bytes[^3] ^= 0xFF;
             File.WriteAllBytes(dbPath, bytes);
             var tamperedBytes = File.ReadAllBytes(dbPath);
@@ -332,7 +332,7 @@ public partial class SelfTest
             var key = HistoryCrypto.LoadOrCreateKey(dir);
             var dbPath = Path.Combine(dir, "history.db");
             var over = new byte[StoreFile.MaxStoreBytes + 1];
-            "OTENC1"u8.CopyTo(over); // magic only — the rest is unauthenticated garbage
+            "OTENC1"u8.CopyTo(over); // magic only - the rest is unauthenticated garbage
             File.WriteAllBytes(dbPath, over);
             var big = new History(dir);
             big.Load();
@@ -505,7 +505,7 @@ public partial class SelfTest
             try { Directory.Delete(moved, true); } catch (Exception) { }
 
             // #8: a key file that wraps a DIFFERENT data key unwraps fine with the password but
-            // fails the store's GCM tag — the unlock must report failure, not open an empty,
+            // fails the store's GCM tag - the unlock must report failure, not open an empty,
             // non-saving store as unlocked
             var wrongDek = RandomNumberGenerator.GetBytes(32);
             File.WriteAllText(HistoryCrypto.KeyPath(dir), HistoryCrypto.WrapPassword(wrongDek, "hunter2"));
@@ -717,7 +717,7 @@ public partial class SelfTest
                       && Directory.GetFiles(homeDir, "*.enc").Length == 0
                       && Directory.GetFiles(homeDir, "*.check").Length == 0,
                     "history: no plaintext temp sits in the 0755 profile dir after a save");
-                // a killed save leaves its temp in .tmp; the next Load sweeps it once it is old —
+                // a killed save leaves its temp in .tmp; the next Load sweeps it once it is old -
                 // a fresh temp may belong to an in-flight save and must be left alone
                 File.WriteAllBytes(Path.Combine(tmpSub, "history.db.tmp-stale"), new byte[] { 1, 2, 3 });
                 File.WriteAllBytes(Path.Combine(tmpSub, "history.db.tmp-stale.enc"), new byte[] { 4, 5, 6 });
@@ -742,7 +742,7 @@ public partial class SelfTest
             }
         }
 
-        // #0061: a plaintext store is refused wherever it sits — never loaded, never re-encrypted
+        // #0061: a plaintext store is refused wherever it sits - never loaded, never re-encrypted
         // in place; like any unreadable store it is kept aside under history.db.unreadable*
         if (!OperatingSystem.IsWindows())
         {

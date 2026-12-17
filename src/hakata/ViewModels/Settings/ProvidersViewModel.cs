@@ -184,7 +184,7 @@ public sealed partial class ProvidersViewModel : Observable
         _ = ReloadModelsAsync(delay, probe, cts);
     }
 
-    /// <summary>Cancels a pending reload — closing the dialog must not leave its probe running.</summary>
+    /// <summary>Cancels a pending reload - closing the dialog must not leave its probe running.</summary>
     internal void CancelPending() => CancelCurrent();
 
     void CancelCurrent() => Cts.SafeCancel(modelsCts);
@@ -302,12 +302,12 @@ public sealed partial class ProvidersViewModel : Observable
             ModelStatus = failures.Count == 0
                 ? Rows.Count == 1
                     ? first.Models.Count == 0
-                        ? $"{verb} — the provider listed no models. Type a model id."
-                        : $"{verb} — {first.Models.Count} models available."
-                    : $"{verb} — {configured.Count} providers ({string.Join(", ", configured.Select(r => $"{r.Label}: {r.Models.Count}"))})."
+                        ? $"{verb} - the provider listed no models. Type a model id."
+                        : $"{verb} - {first.Models.Count} models available."
+                    : $"{verb} - {configured.Count} providers ({string.Join(", ", configured.Select(r => $"{r.Label}: {r.Models.Count}"))})."
                 : probe
                     ? "Connection failed: " + string.Join(" ", failures)
-                    : "Model list unavailable — type a model id, or press Test to check the connection.";
+                    : "Model list unavailable - type a model id, or press Test to check the connection.";
             if (picked.Count > 0) ModelStatus += $" Using {string.Join(", ", picked)}.";
 
             NotifyCatalogState();
@@ -318,14 +318,14 @@ public sealed partial class ProvidersViewModel : Observable
         {
             ModelStatus = probe
                 ? "Connection failed: timed out"
-                : "Model list unavailable — type a model id, or press Test to check the connection.";
+                : "Model list unavailable - type a model id, or press Test to check the connection.";
         }
         catch (Exception ex)
         {
             // the silent auto-load must not shout a raw provider error at a first-run user
             ModelStatus = probe
                 ? "Connection failed: " + ex.Message
-                : "Model list unavailable — type a model id, or press Test to check the connection.";
+                : "Model list unavailable - type a model id, or press Test to check the connection.";
         }
         finally
         {

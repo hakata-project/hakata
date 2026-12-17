@@ -33,8 +33,8 @@ public enum ShortcutKey
 
 /// <summary>Keyboard shortcuts and the clipboard actions behind them, split out of
 /// <see cref="TranslateViewModel"/>. The window forwards its tunnelled KeyDown here; the three
-/// things a model cannot do itself — focus the source box, open the Settings dialog, reach the
-/// clipboard — go through <see cref="KeyboardHost"/>, which MainWindow assigns at construction.</summary>
+/// things a model cannot do itself - focus the source box, open the Settings dialog, reach the
+/// clipboard - go through <see cref="KeyboardHost"/>, which MainWindow assigns at construction.</summary>
 public partial class TranslateViewModel
 {
     internal IKeyboardHost? KeyboardHost { get; set; }
@@ -161,7 +161,7 @@ public partial class TranslateViewModel
         return CopyTextAsync(OutputText);
     }
 
-    /// <summary>Copies text and shows a two-second "Copied" acknowledgement — not the loss of the
+    /// <summary>Copies text and shows a two-second "Copied" acknowledgement - not the loss of the
     /// run's own status line, which comes back when the acknowledgement ends.</summary>
     public async Task CopyTextAsync(string text)
     {

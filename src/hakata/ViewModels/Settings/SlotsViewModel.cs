@@ -242,7 +242,7 @@ public sealed partial class SlotsViewModel : Observable
     public string BestRouteTip => TierRouteTip(BestProvider, BestModel);
 
     // a slot that moved to another provider shows it in the label and, for speech, in the URL hint;
-    // the efforts follow too, so a tier never keeps offering what the old provider published — and
+    // the efforts follow too, so a tier never keeps offering what the old provider published - and
     // switching the speech or sound model switches the voices it declares
     void OnSlotChanged(SlotTier tier, bool isModel)
     {

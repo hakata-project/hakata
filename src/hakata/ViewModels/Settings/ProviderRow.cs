@@ -126,7 +126,7 @@ public sealed partial class ProviderRow : Observable
     /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted.</summary>
     public string HttpWarn =>
         BaseUrl?.TrimStart().StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true
-            ? "plain HTTP — the API key travels unencrypted" : "";
+            ? "plain HTTP - the API key travels unencrypted" : "";
 
     public ProviderConfig ToConfig() => new()
     {

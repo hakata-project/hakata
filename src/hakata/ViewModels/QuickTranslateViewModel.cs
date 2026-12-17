@@ -174,7 +174,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
-    const string SecretPausedStatus = "Translation paused — possible secret detected.";
+    const string SecretPausedStatus = "Translation paused - possible secret detected.";
 
     void RefreshSecretDetection()
     {
@@ -244,17 +244,17 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
         {
             SecretWarningText = allowed
-                ? "Secret scan could not verify the full input — allowed for this text (not saved to history)."
+                ? "Secret scan could not verify the full input - allowed for this text (not saved to history)."
                 : "Could not verify the full input for secrets. Translation paused.";
             return;
         }
 
         var label = detection.FormatSummary();
         SecretWarningText = allowed
-            ? $"Possible {label} detected — allowed for this text (not saved to history)."
+            ? $"Possible {label} detected - allowed for this text (not saved to history)."
             : hasSurroundingText
                 ? $"Possible {label} detected. Translation paused so credentials aren\u2019t sent."
-                : $"Possible {label} detected — nothing else to translate.";
+                : $"Possible {label} detected - nothing else to translate.";
     }
 
     void RunTranslate() => _ = RunTranslateGuardedAsync();
@@ -602,7 +602,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     {
                         suppressAutoRetranslate = false;
                     }
-                    Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} — auto-detecting…";
+                    Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} - auto-detecting…";
                     localIso = mismatchDet?.Iso;
                 }
             }
@@ -623,7 +623,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     if (smartTarget is null)
                     {
                         coordinator.Cancel();
-                        Status = $"Already in {LanguageNames.Label(localIso)} — choose a target language.";
+                        Status = $"Already in {LanguageNames.Label(localIso)} - choose a target language.";
                         IsError = false;
                         return false;
                     }
@@ -679,7 +679,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             if (myRun == run && !disposed)
             {
-                Status = $"Already in {LanguageNames.Label(ex.Iso)} — choose a target language.";
+                Status = $"Already in {LanguageNames.Label(ex.Iso)} - choose a target language.";
                 IsError = false;
             }
             return false;
@@ -845,7 +845,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
-            Status = "Nothing to translate — input contains only secrets.";
+            Status = "Nothing to translate - input contains only secrets.";
             IsError = false;
             return false;
         }
@@ -871,7 +871,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             var to = TargetSelected?.Iso ?? "en";
             if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             {
-                Status = $"Source and target are both {LanguageNames.Label(from)} — choose a different target language.";
+                Status = $"Source and target are both {LanguageNames.Label(from)} - choose a different target language.";
                 return false;
             }
 

@@ -39,7 +39,7 @@ public sealed class MicrophoneRecorder : IAudioRecorder
     /// <summary>Five minutes of 16 kHz mono 16-bit PCM; past that a take is clipped, never buffered whole.</summary>
     const int MaxPcm = SampleRate * 2 * 60 * 5;
 
-    /// <summary>The capture backend is per-OS — WinMM on Windows, ALSA on Linux — so nothing above this
+    /// <summary>The capture backend is per-OS - WinMM on Windows, ALSA on Linux - so nothing above this
     /// point knows which one it got. shortcut: no macOS backend (NAudio.MacOS is not referenced), the
     /// mic reports itself unavailable there.</summary>
     static IWaveIn NewMic(WaveFormat format)

@@ -55,9 +55,9 @@ public sealed class InstanceGuard : IDisposable
 
     public void Dispose() => Release();
 
-    /// <summary>True when a live process currently holds <paramref name="dir"/>'s guard — the probe
+    /// <summary>True when a live process currently holds <paramref name="dir"/>'s guard - the probe
     /// that marks running profiles in the manager. Windows: the named mutex exists only while some
-    /// process has it open. Elsewhere: the app.lock file is exclusively locked by its holder — the OS
+    /// process has it open. Elsewhere: the app.lock file is exclusively locked by its holder - the OS
     /// releases that lock when the holder dies, so a crashed process leaves the lock free, exactly as
     /// if no launch had ever happened.</summary>
     public static bool IsHeld(string dir)
@@ -119,7 +119,7 @@ public sealed class InstanceGuard : IDisposable
         catch (Exception)
         {
             f?.Dispose(); f = null;
-            // a failed second launch must leave nothing behind: drop the dir this call created —
+            // a failed second launch must leave nothing behind: drop the dir this call created -
             // non-recursive, so it succeeds only while the dir is still empty (our lock never
             // landed); a concurrent winner's dir with its app.lock and data inside is left alone
             if (createdDir)

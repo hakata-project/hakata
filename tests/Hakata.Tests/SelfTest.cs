@@ -223,7 +223,7 @@ public partial class SelfTest : SelfTestBase
     }
 
     /// <summary>#0059: concurrent AddPendingCost calls from UI-thread continuations must all land on the
-    /// next entry — the += used to race the run thread's read-and-clear.</summary>
+    /// next entry - the += used to race the run thread's read-and-clear.</summary>
     [Fact]
     public async Task PendingCostTotalsConcurrentAdds()
     {
@@ -244,7 +244,7 @@ public partial class SelfTest : SelfTestBase
     }
 
     /// <summary>UntilIdleAsync: a TrackAsync task started inside the counter keeps it pending and it completes
-    /// once that work finishes — a swap must not dispose the graph on a request that started in between.</summary>
+    /// once that work finishes - a swap must not dispose the graph on a request that started in between.</summary>
     [Fact]
     public async Task UntilIdleWaitsForTrackedWork()
     {

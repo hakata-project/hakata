@@ -112,7 +112,7 @@
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Classes="paneTitle" Text="Translation" VerticalAlignment="Center"
-                       ToolTip.Tip="Translation result — edit directly or apply alternatives below"/>
+                       ToolTip.Tip="Translation result - edit directly or apply alternatives below"/>
             <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
               <c:IconButton x:Name="RevertOutputButton" Icon="Restore" Classes="paneAction"
                             Command="{Binding RevertOutputCommand}" IsVisible="{Binding CanRevertOutput}"
@@ -158,7 +158,7 @@
                 Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
                 BorderThickness="0,0,0,1" Padding="14,6">
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding NotBusy}">
-            <TextBlock Classes="field" Text="Outdated — source or options changed" VerticalAlignment="Center"
+            <TextBlock Classes="field" Text="Outdated - source or options changed" VerticalAlignment="Center"
                        Foreground="{DynamicResource Warn}"/>
             <Button Grid.Column="1" Content="Update" Command="{Binding TranslateCommand}"
                     IsEnabled="{Binding HasProvider}" Padding="10,2" FontSize="11" MinHeight="0"

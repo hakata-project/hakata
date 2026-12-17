@@ -10,7 +10,7 @@ namespace Hakata.Infrastructure;
 /// <summary>
 /// AES-256-GCM for the history snapshot on disk. The database itself lives in memory; every Save
 /// serializes it to a temp file, encrypts that, verifies the ciphertext by decrypting it again, and
-/// only then atomically replaces history.db — a crash mid-save leaves the previous file intact.
+/// only then atomically replaces history.db - a crash mid-save leaves the previous file intact.
 /// The 32-byte key is random per install: DPAPI-wrapped on Windows (same scheme as the API keys in
 /// settings.json), a raw 0600 file off Windows. No SQLCipher/SEE: AES-GCM is in the BCL, so there is
 /// no native encryption dependency to license.
@@ -139,7 +139,7 @@ internal static class HistoryCrypto
         var path = KeyPath(dir, fileName);
         if (!File.Exists(path)) return new(KeyKind.Missing, null);
         byte[] raw;
-        // the key file is a 32-byte DEK or a small wrap header; a huge one is not ours — refuse it
+        // the key file is a 32-byte DEK or a small wrap header; a huge one is not ours - refuse it
         // before allocating (StoreFile.MaxStoreBytes bounds the read)
         try { raw = StoreFile.ReadAllBytesCapped(path, StoreFile.MaxStoreBytes); }
         catch (Exception) { return new(KeyKind.Unreadable, null); }
@@ -193,12 +193,12 @@ internal static class HistoryCrypto
         Directory.CreateDirectory(dir);
         var path = KeyPath(dir, fileName);
         // check-then-create races across processes: write a unique temp and rename WITHOUT overwrite,
-        // so two racing creators cannot both win — the loser's rename throws and it adopts the winner's
+        // so two racing creators cannot both win - the loser's rename throws and it adopts the winner's
         // key by re-reading, instead of holding a DEK the store is not encrypted with
         var tmp = path + "." + Guid.NewGuid().ToString("n") + ".tmp";
         try
         {
-            // 0600 on the handle before the first byte lands — a plain WriteAllBytes would expose the raw DEK in a 0644 window
+            // 0600 on the handle before the first byte lands - a plain WriteAllBytes would expose the raw DEK in a 0644 window
             StoreFile.WriteRestrictedBytes(tmp, MachineKeyFileBytes(key));
             File.Move(tmp, path, overwrite: false);
             StoreFile.RestrictFile(path);
@@ -217,14 +217,14 @@ internal static class HistoryCrypto
     // the store on any machine
     const int Pbkdf2Iterations = 600_000;
     // the unlock dialog stays open on a wrong password, so failed attempts are counted and,
-    // past this cap, refused outright until the process restarts — a planted key file must
+    // past this cap, refused outright until the process restarts - a planted key file must
     // not get unlimited retries
     const int MaxUnlockAttempts = 10;
     static int failedUnlockAttempts;
 
     internal static bool IsUnlockLockedOut => Volatile.Read(ref failedUnlockAttempts) >= MaxUnlockAttempts;
 
-    /// <summary>pwd:v2:salt:iterations:nonce:tag:wrapped — PBKDF2-SHA256 derives the KEK, AES-GCM wraps the DEK with header AAD.</summary>
+    /// <summary>pwd:v2:salt:iterations:nonce:tag:wrapped - PBKDF2-SHA256 derives the KEK, AES-GCM wraps the DEK with header AAD.</summary>
     public static string WrapPassword(byte[] dek, string password)
     {
         var salt = RandomNumberGenerator.GetBytes(16);
