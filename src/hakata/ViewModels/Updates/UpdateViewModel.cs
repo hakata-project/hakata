@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
+using Hakata.Models;
 using Hakata.Services;
 
 namespace Hakata.ViewModels;
@@ -48,11 +49,11 @@ internal sealed partial class UpdateViewModel : Observable
     internal event Action? ExitRequested;
 
     internal UpdateViewModel(UpdateResponse resp, AppMetadata metadata, IUpdateInstaller? installer = null,
-        Action<string>? ignore = null)
+        Action<string>? ignore = null, AppSettings? settings = null)
     {
         this.resp = resp;
         this.metadata = metadata;
-        this.installer = installer ?? new VelopackInstaller(metadata);
+        this.installer = installer ?? new VelopackInstaller(metadata, settings);
         this.ignore = ignore;
         // a package staged before this window opened already names its version (including when elevated)
         if (this.installer.HasPendingUpdate) stagedVersion = this.installer.PendingVersion;
@@ -181,8 +182,8 @@ internal sealed partial class UpdateViewModel : Observable
     [RelayCommand]
     void OpenUpdateLink()
     {
-        // resp.Url is the update feed's html_url: only a public http(s) URL may reach the OS handler
-        if (!LinkGuard.OpenExternal(resp.Url))
+        // resp.Url must be a trusted HTTPS release page for the app repository before reaching the OS handler
+        if (!UpdateService.IsTrustedReleaseUrl(resp.Url, metadata) || !LinkGuard.OpenExternal(resp.Url))
             Status = "Could not open the release page: unsafe or unopenable link.";
     }
 }

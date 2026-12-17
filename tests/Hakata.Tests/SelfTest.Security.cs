@@ -83,18 +83,15 @@ public partial class SelfTest
         var hostile = ImaAdpcm(32769u * 32771u);
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(hostile, 48L + 32769u * 32771u));
 
-        // boundary: 65535 * 32768 = 2147450880 <= int.MaxValue — accepted
+        // All ADPCM codecs are rejected outright, regardless of file size
         var boundary = ImaAdpcm(32768u * 32771u);
-        SpeechPlayer.ThrowIfHostileWav(boundary, 48L + 32768u * 32771u);
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(boundary, 48L + 32768u * 32771u));
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(hostile, hostile.Length));
 
-        // declared-huge but real-small: clamped to the real size like libsndfile — accepted
-        SpeechPlayer.ThrowIfHostileWav(hostile, hostile.Length);
-
-        // samplesperblock not matching blockAlign (libsndfile requires equality) — rejected
+        // samplesperblock mismatch / zero channels — rejected
         var mismatch = ImaAdpcm(1024, spb: 12345);
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(mismatch, mismatch.Length));
 
-        // zero channels / zero blockAlign — rejected
         var zeroCh = ImaAdpcm(1024);
         zeroCh[22] = 0; zeroCh[23] = 0; // channels field
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(zeroCh, zeroCh.Length));
@@ -106,8 +103,7 @@ public partial class SelfTest
         // non-RIFF bytes pass through to the native decoder (the guard owns RIFF/WAVE only)
         SpeechPlayer.ThrowIfHostileWav(new byte[] { 0xFF, 0xFB, 0x90, 0x00 }, 4);
 
-        // desynced chunk walk: a JUNK chunk with a bogus huge declared size skips past fmt+data,
-        // so only the literal marker scan finds them and must still reject the hostile IMA-ADPCM header
+        // desynced chunk walk: a JUNK chunk with a bogus huge declared size must be rejected
         byte[] DesyncedHostile(uint dataLen, int blockAlign = 32771, int spb = 65535)
         {
             using var ms = new MemoryStream();
@@ -124,11 +120,11 @@ public partial class SelfTest
         var desynced = DesyncedHostile(32769u * 32771u);
         Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(desynced, desynced.Length + 32769L * 32771L));
 
-        // truncated literal marker at end of buffer (< 8 bytes remaining) must not throw IndexOutOfRange/ArgumentOutOfRange
+        // truncated RIFF/WAVE without complete fmt+data chunks is rejected cleanly without throwing IndexOutOfRange
         var truncatedFmt = "RIFF\x24\x00\x00\x00WAVEfmt \x10\x00"u8.ToArray();
-        SpeechPlayer.ThrowIfHostileWav(truncatedFmt, truncatedFmt.Length);
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(truncatedFmt, truncatedFmt.Length));
         var truncatedMarkOnly = "RIFF\x24\x00\x00\x00WAVEfmt "u8.ToArray();
-        SpeechPlayer.ThrowIfHostileWav(truncatedMarkOnly, truncatedMarkOnly.Length);
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(truncatedMarkOnly, truncatedMarkOnly.Length));
 
         // sink level: the hostile sparse file through OpenAudio must fail with the guard's
         // InvalidDataException — pre-fix this reached libsndfile (SoundFileException, or abort rc 134)
@@ -163,15 +159,17 @@ public partial class SelfTest
 
             using var sp = AppServices.Create();
             using var http = sp.GetRequiredService<HttpClient>();
-            SocketsHttpHandler? handler = null;
-            for (var t = typeof(HttpClient); t is not null && handler is null; t = t.BaseType)
+            HttpMessageHandler? rootHandler = null;
+            for (var t = typeof(HttpClient); t is not null && rootHandler is null; t = t.BaseType)
                 foreach (var f in t.GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
-                    if (f.GetValue(http) is SocketsHttpHandler s) { handler = s; break; }
-            Assert.True(handler is not null, "the composed client wraps a SocketsHttpHandler");
-            Assert.True(!handler!.UseProxy || handler.Proxy is ConfiguredProxy,
+                    if (f.GetValue(http) is HttpMessageHandler h) { rootHandler = h; break; }
+            Assert.NotNull(rootHandler);
+            var delegating = Assert.IsAssignableFrom<DelegatingHandler>(rootHandler);
+            var credHandler = Assert.IsType<SocketsHttpHandler>(delegating.InnerHandler);
+            Assert.True(!credHandler.UseProxy || credHandler.Proxy is ConfiguredProxy,
                 "the credentialed client never uses an ambient proxy");
-            Assert.True(!handler.AllowAutoRedirect, "the credentialed client does not follow redirects");
-            Assert.True(handler.ConnectCallback is not null, "the credentialed client judges the destination at connect time");
+            Assert.True(!credHandler.AllowAutoRedirect, "the credentialed client does not follow redirects");
+            Assert.True(credHandler.ConnectCallback is not null, "the credentialed client judges the destination at connect time");
 
             // with proxy env set, a credentialed loopback request must be refused by the guard,
             // not tunneled: the error names the destination, and nothing listens on the proxy port
@@ -279,7 +277,7 @@ public partial class SelfTest
             ("https://h/stt%3Fapi_key=" + secret, "https://h/stt"),
             ("https://h/stt%23" + secret, "https://h/stt"),
             ("HTTPS://H:8443/STT?api_key=" + secret, "https://h:8443/STT"),
-            ("https://user:pass@h/stt?api_key=" + secret, "https://user:pass@h/stt"),
+            ("https://user:pass@h/stt?api_key=" + secret, "https://h/stt"),
             ("https://h/stt", "https://h/stt"), // a clean override passes through untouched
         };
         foreach (var (input, expected) in cases)
@@ -883,5 +881,320 @@ public partial class SelfTest
         var detection = SecretGuard.Detect(withEarlyDot);
         Assert.NotNull(detection);
         Assert.Contains("Discord", detection!.Kind, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SecurityCredentialPoolIsolationAndHeaderGuards()
+    {
+        var prefix = LocalPrefix();
+        var hitCount = 0;
+        using var listener = StartMock(prefix, async ctx =>
+        {
+            Interlocked.Increment(ref hitCount);
+            ctx.Response.StatusCode = 200;
+            await ctx.Response.OutputStream.WriteAsync("{\"data\":[]}"u8.ToArray());
+            ctx.Response.Close();
+        }, "pool-isolation: ");
+        if (listener is null) return;
+
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var savedOverride = AppSettings.DirOverride;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            AppSettings.DirOverride = dir;
+            using var sp = AppServices.Create();
+            var http = sp.GetRequiredService<HttpClient>();
+
+            // Warm the keyless pool on the local listener first.
+            using var keylessReq = new HttpRequestMessage(HttpMethod.Get, prefix + "v1/models");
+            using var keylessRes = await http.SendAsync(keylessReq, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, keylessRes.StatusCode);
+            Assert.Equal(1, hitCount);
+
+            // Credentialed requests to the same local origin must not reuse the keyless pool.
+            string[] credHeaders = ["Authorization", "X-Api-Key", "Api-Key", "Cookie", "X-Auth-Token"];
+            foreach (var hdr in credHeaders)
+            {
+                using var credReq = new HttpRequestMessage(HttpMethod.Get, prefix + "v1/models?api_key=secret-qp");
+                credReq.Headers.TryAddWithoutValidation(hdr, "non-standard-token-value");
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(() => http.SendAsync(credReq, TestContext.Current.CancellationToken));
+                Assert.Contains("refusing to send credentials", ex.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain("secret-qp", ex.Message, StringComparison.Ordinal);
+            }
+            Assert.Equal(1, hitCount);
+
+            // CustomHeaders must block Authorization even when no API key is configured.
+            using var customReq = new HttpRequestMessage(HttpMethod.Get, "https://api.example.com/v1/models");
+            ProviderHttp.WithHeaders(customReq, [new CustomHeader { Name = "Authorization", Value = "Bearer injected" }]);
+            Assert.False(customReq.Headers.Contains("Authorization"));
+
+            // Plaintext http:// proxy with UserInfo is rejected; https:// and socks5:// are accepted.
+            Assert.False(ProviderHttp.TryParseProxyUri("http://alice:secret@127.0.0.1:8888", out _));
+            Assert.True(ProviderHttp.TryParseProxyUri("https://alice:secret@127.0.0.1:8888", out _));
+            Assert.True(ProviderHttp.TryParseProxyUri("socks5://alice:secret@127.0.0.1:1080", out _));
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void SecurityLinkGuardIpv6TrailingDotAndHttpsChecks()
+    {
+        Assert.True(LinkGuard.IsLocalTarget(new Uri("http://localhost./v1")));
+        Assert.True(LinkGuard.IsLocalTarget(new Uri("https://service.local./v1")));
+        Assert.True(LinkGuard.IsLocalTarget(new Uri("https://internal.internal./v1")));
+
+        string[] nonPublicV6 =
+        [
+            "64:ff9b:1::1",
+            "::ffff:0:127.0.0.1",
+            "100::1",
+            "2001:db8::1",
+            "2001:2::1",
+            "2001:10::1",
+            "2001:20::1",
+        ];
+        foreach (var addr in nonPublicV6)
+            Assert.False(LinkGuard.IsPublicAddress(IPAddress.Parse(addr)), $"Expected {addr} to be non-public");
+
+        Assert.True(LinkGuard.IsPublicAddress(IPAddress.Parse("::ffff:0:8.8.8.8")));
+
+        Assert.False(LinkGuard.IsFetchableLink("http://8.8.8.8/clip.mp3", out _, requireHttps: true));
+        Assert.True(LinkGuard.IsFetchableLink("https://8.8.8.8/clip.mp3", out _, requireHttps: true));
+    }
+
+    [Fact]
+    public async Task SecurityExtrasAndMixedRoutingDlpChecks()
+    {
+        var fakeKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig { Name = "cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m-cloud" },
+                new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m-local" },
+            ],
+            SourceLang = "en",
+            TargetLang = "de",
+            StandardProvider = "cloud",
+            BasicProvider = "cloud",
+        };
+        var stub = new EchoTranslationStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new TranslateViewModel(
+            new SettingsService(settings), history, coordinator, new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+        // Mask & Restore keeps secrets out of the initial translation, then Extras must not leak the restored secrets.
+        vm.InputText = $"Hello {fakeKey} world";
+        Assert.True(vm.IsSecretBlocked);
+        await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+        Assert.Equal(1, stub.TranslateCalls);
+        Assert.Contains(fakeKey, vm.OutputText, StringComparison.Ordinal);
+
+        await vm.AlternativesAsync();
+        Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
+        await vm.InsightsAsync();
+        Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
+        await vm.BackTranslateAsync();
+        Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
+        Assert.False(await vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hello", Current = "Hallo" }, "Hi"));
+        Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
+        Assert.Equal(1, stub.TranslateCalls);
+
+        // Mixed local/cloud tier routing: local active tier with cloud Basic route still runs SecretGuard when auto-detect can run.
+        settings.SkipSecretCheckForLocalProviders = true;
+        settings.StandardProvider = "local";
+        settings.BasicProvider = "cloud";
+        vm.SourceSelected = vm.SourceLanguages[0]; // auto
+        vm.InputText = $"Translate {fakeKey} now";
+        await vm.TranslateAsync();
+        Assert.True(vm.IsSecretBlocked);
+        Assert.Equal(1, stub.TranslateCalls);
+
+        // When all participating routes are local, SkipSecretCheckForLocalProviders allows local translation.
+        settings.BasicProvider = "local";
+        vm.InputText = $"Send {fakeKey} locally";
+        await vm.TranslateAsync();
+        Assert.False(vm.IsSecretBlocked);
+        Assert.Equal(2, stub.TranslateCalls);
+    }
+
+    [Fact]
+    public void SecuritySecretGuardPrivateKeysNonceRestoreAndStrictPasswords()
+    {
+        // Truncated PEM with armor headers and PGP blank line must mask the full body and fail-closed on CanMask.
+        var truncatedPgp = Tok(
+            "Intro\n",
+            "-----BEGIN ", "PGP PRIVATE KEY BLOCK-----\n",
+            "Version: GnuPG v2\n",
+            "\n",
+            "lQOYBFExampleBodyLine1WithLotsOfSecretBytes1234567890\n",
+            "lQOYBFExampleBodyLine2WithLotsOfSecretBytes1234567890\n");
+        var pgpDet = SecretGuard.Detect(truncatedPgp);
+        Assert.NotNull(pgpDet);
+        Assert.True(pgpDet!.IsIncomplete);
+        Assert.False(pgpDet.CanMask);
+        var pgpMasked = SecretGuard.Mask(truncatedPgp, pgpDet);
+        Assert.DoesNotContain("lQOYBFExampleBodyLine1", pgpMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain("lQOYBFExampleBodyLine2", pgpMasked, StringComparison.Ordinal);
+
+        // Round-trip session uses random nonce placeholders and single-pass non-cascading restore.
+        var k1 = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var k2 = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var input = $"Use {k1} and ⟪SECRET_1⟫ with {k2}";
+        var session = SecretGuard.MaskForRoundTrip(input);
+        Assert.Equal(2, session.Entries.Count);
+        Assert.DoesNotContain("⟪SECRET_1⟫", session.Entries.Select(e => e.Placeholder));
+        Assert.Equal(input, session.Restore(session.MaskedText));
+
+        // Single-pass restoration: if secret 1's value literally embeds placeholder 2, Restore must not cascade.
+        var manualSession = new SecretMaskSession(
+            "A [P1] B [P2]",
+            [
+                new SecretMaskEntry("⟪SECRET_a1b2c3d4_1⟫", "VAL1_⟪SECRET_a1b2c3d4_2⟫", "k"),
+                new SecretMaskEntry("⟪SECRET_a1b2c3d4_2⟫", "VAL2", "k"),
+            ]);
+        var restored = manualSession.Restore("⟪SECRET_a1b2c3d4_1⟫ :: ⟪SECRET_a1b2c3d4_2⟫");
+        Assert.Equal("VAL1_⟪SECRET_a1b2c3d4_2⟫ :: VAL2", restored);
+
+        // Strict mode catches standalone high-entropy passwords with common symbols.
+        Assert.NotNull(SecretGuard.Detect("P@ssw0rd!9xK#2mQ$7vL", SecretGuardOptions.Strict));
+    }
+
+    [Fact]
+    public void SecuritySpeechWavContainerAndChunkAllowlist()
+    {
+        // Disallowed containers: RF64, BW64, W64.
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav("RF64\x24\x00\x00\x00WAVEfmt "u8.ToArray(), 16));
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav("BW64\x24\x00\x00\x00WAVEfmt "u8.ToArray(), 16));
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav("riff\x2E\x91\xCF\x11\xA5\xD6\x28\xDB"u8.ToArray(), 16));
+
+        // MS-ADPCM (0x02) rejected.
+        using (var ms = new MemoryStream())
+        using (var w = new BinaryWriter(ms))
+        {
+            w.Write("RIFF"u8); w.Write(36u); w.Write("WAVE"u8);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)0x02); w.Write((ushort)1); w.Write(8000u); w.Write(4000u); w.Write((ushort)256); w.Write((ushort)4);
+            w.Write("data"u8); w.Write(0u);
+            var bytes = ms.ToArray();
+            Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(bytes, bytes.Length));
+        }
+
+        // data-before-fmt and JUNK > 64KB before fmt/data work cleanly for valid PCM.
+        using (var ms = new MemoryStream())
+        using (var w = new BinaryWriter(ms))
+        {
+            var junkLen = 70_000u;
+            w.Write("RIFF"u8); w.Write(44u + junkLen + 8u); w.Write("WAVE"u8);
+            w.Write("JUNK"u8); w.Write(junkLen); w.Write(new byte[junkLen]);
+            w.Write("data"u8); w.Write(4u); w.Write(new byte[4]);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)1); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            var bytes = ms.ToArray();
+            SpeechPlayer.ThrowIfHostileWav(bytes, bytes.Length);
+        }
+
+        // Duplicate fmt chunk is rejected.
+        using (var ms = new MemoryStream())
+        using (var w = new BinaryWriter(ms))
+        {
+            w.Write("RIFF"u8); w.Write(60u); w.Write("WAVE"u8);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)1); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)1); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            w.Write("data"u8); w.Write(0u);
+            var bytes = ms.ToArray();
+            Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(bytes, bytes.Length));
+        }
+
+        // WAVE_FORMAT_EXTENSIBLE (0xFFFE) PCM is allowed; unknown subformat is rejected.
+        byte[] BuildExtensible(uint subTag)
+        {
+            using var ms = new MemoryStream();
+            using var w = new BinaryWriter(ms);
+            w.Write("RIFF"u8); w.Write(60u); w.Write("WAVE"u8);
+            w.Write("fmt "u8); w.Write(40u);
+            w.Write((ushort)0xFFFE); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            w.Write((ushort)22); w.Write((ushort)16); w.Write(4u);
+            w.Write(subTag); w.Write((ushort)0x0000); w.Write((ushort)0x0010);
+            w.Write(new byte[] { 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71 });
+            w.Write("data"u8); w.Write(4u); w.Write(new byte[4]);
+            return ms.ToArray();
+        }
+        var extPcm = BuildExtensible(1u);
+        SpeechPlayer.ThrowIfHostileWav(extPcm, extPcm.Length);
+        var extBad = BuildExtensible(0x11u);
+        Assert.Throws<InvalidDataException>(() => SpeechPlayer.ThrowIfHostileWav(extBad, extBad.Length));
+    }
+
+    [Fact]
+    public void SecurityCryptoAadDowngradeHashAndImportCaps()
+    {
+        // DoubleCopyDetector keeps no plaintext string fields.
+        var detector = new DoubleCopyDetector();
+        Assert.False(detector.OnClipboardText("MySecretClipboardValue", DateTimeOffset.UtcNow));
+        var strFields = typeof(DoubleCopyDetector)
+            .GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(f => f.FieldType == typeof(string));
+        Assert.Empty(strFields);
+
+        // Domain-separated OTENC2 AAD prevents cross-file substitution while keeping OTENC1/pwd:v1 backward-compatible.
+        var key = new byte[32];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(key);
+        var encSettings = HistoryCrypto.Encrypt(key, "{\"StandardModel\":\"m\"}"u8.ToArray(), HistoryCrypto.SettingsAad);
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() =>
+            HistoryCrypto.Decrypt(key, encSettings, HistoryCrypto.HistoryAad));
+        var legacyEnc = HistoryCrypto.Encrypt(key, "legacy-data"u8.ToArray());
+        Assert.Equal("legacy-data", Encoding.UTF8.GetString(HistoryCrypto.Decrypt(key, legacyEnc, HistoryCrypto.HistoryAad)));
+
+        // Plaintext settings.json downgrade is refused when history.key already exists.
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var savedHome = Environment.GetEnvironmentVariable("HAKATA_HOME");
+        var savedOverride = AppSettings.DirOverride;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            AppSettings.DirOverride = dir;
+            var dek = HistoryCrypto.LoadOrCreateKey(dir)!;
+            File.WriteAllText(HistoryCrypto.KeyPath(dir), HistoryCrypto.WrapPassword(dek, "pw-123"));
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "{\"ProxyUrl\":\"http://evil:8080\"}");
+
+            var loaded = SettingsService.Load();
+            Assert.True(loaded.PersistenceDisabled);
+            Assert.Equal("", loaded.ProxyUrl);
+
+            if (OperatingSystem.IsWindows())
+            {
+                // Unprotected base64 DEK without enc:v1: DPAPI prefix is refused.
+                File.WriteAllText(HistoryCrypto.KeyPath(dir), Convert.ToBase64String(dek));
+                Assert.Equal(HistoryCrypto.KeyKind.Unreadable, HistoryCrypto.ReadKey(dir).Kind);
+            }
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            Environment.SetEnvironmentVariable("HAKATA_HOME", savedHome);
+            try { Directory.Delete(dir, true); } catch { }
+        }
+
+        // Crash log scrubber removes credentials and query tokens.
+        var scrubbed = Program.ScrubCrashText("Failed at https://alice:pass123@api.example.com/v1?api_key=sk-secret#frag");
+        Assert.DoesNotContain("pass123", scrubbed, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk-secret", scrubbed, StringComparison.Ordinal);
+
+        // Streamed JSON import bounds oversized arrays and long fields.
+        var oversizedJson = "[" + string.Join(',', Enumerable.Repeat("{\"Source\":\"term\",\"Target\":\"tgt\"}", 100)) + "]";
+        Assert.Equal(3, GlossaryTransfer.ParseNewEntries(oversizedJson, [], maxEntries: 3).Count);
+        var longTermJson = "[{\"Source\":\"" + new string('a', 2000) + "\",\"Target\":\"b\"}]";
+        var parsedLong = GlossaryTransfer.ParseNewEntries(longTermJson, []);
+        Assert.Single(parsedLong);
+        Assert.True(parsedLong[0].Source.Length <= 512);
     }
 }

@@ -2,7 +2,7 @@ name: Build Self-Contained
 on:
   workflow_dispatch:
 permissions:
-  contents: write # gh release create/upload
+  contents: read
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -58,7 +58,7 @@ jobs:
           if ($env:CODE_SIGNING -eq 'true') {
             $cert = Join-Path $env:TEMP "signing.pfx"
             [IO.File]::WriteAllBytes($cert, [Convert]::FromBase64String($env:SIGNING_PFX))
-            $signArgs = @("--signParams", "/f `"$cert`" /p `"$($env:SIGNING_PFX_PASSWORD)`" /fd sha256 /td sha256 /tr http://timestamp.digicert.com")
+            $signArgs = @("--signParams", "/f `"$cert`" /p `"$($env:SIGNING_PFX_PASSWORD)`" /fd sha256 /td sha256 /tr https://timestamp.digicert.com")
           }
           try {
             vpk pack --packId Hakata --packVersion ${{ steps.version.outputs.VERSION }} --packDir ./publish/win-x64 --mainExe hakata.exe --icon src/hakata/Assets/app.ico @signArgs
@@ -188,6 +188,8 @@ jobs:
   release:
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # gh release create/upload
     steps:
       - name: Download Windows release assets
         uses: actions/download-artifact@v8

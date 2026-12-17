@@ -15,7 +15,7 @@ namespace Hakata.Infrastructure;
 public static class KeyProtector
 {
     /// <summary>Marks an encrypted value; anything else is a plain key from a file written before this.</summary>
-    const string Marker = "enc:v1:";
+    internal const string Marker = "enc:v1:";
 
     // entropy binds the ciphertext to this app: another program running as the same user cannot decrypt it
     static readonly byte[] Entropy = Encoding.UTF8.GetBytes("hakata.settings.v1");

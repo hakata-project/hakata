@@ -220,7 +220,8 @@ public partial class App : Application, IProfileSwitcher
             if (!settingsService.Settings.CheckUpdatesOnLaunch) return;
             var metadata = new AppMetadata();
             if (metadata.APILink.Length == 0) return; // no feed configured: nothing to ask
-            var update = await new UpdateService(metadata, services.GetRequiredService<HttpClient>())
+            var update = await new UpdateService(metadata, services.GetRequiredService<HttpClient>(),
+                    settings: settingsService.Settings)
                 .CheckForUpdates();
             if (update is null) return;
             // a release the user chose to ignore stays quiet until a newer one appears
@@ -234,7 +235,7 @@ public partial class App : Application, IProfileSwitcher
                 {
                     settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
                     window.ViewModel.Chrome.ShowUpdate("");
-                });
+                }, settingsService.Settings);
             });
         }
         catch (Exception)

@@ -1,7 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Hakata.Infrastructure;
+using Hakata.Models;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
@@ -55,8 +62,13 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     static readonly object gate = new();
     static UpdateManager? manager;
     static UpdateInfo? lastInfo;
+    static volatile AppSettings? configuredSettings;
 
-    public VelopackInstaller(AppMetadata metadata) => this.metadata = metadata;
+    public VelopackInstaller(AppMetadata metadata, AppSettings? settings = null)
+    {
+        this.metadata = metadata;
+        if (settings is not null) configuredSettings = settings;
+    }
 
     UpdateManager? Manager
     {
@@ -67,7 +79,8 @@ internal sealed class VelopackInstaller : IUpdateInstaller
                 UpdateManager m;
                 lock (gate)
                 {
-                    m = manager ??= new UpdateManager(new GithubSource(metadata.RepoUrl, null, false));
+                    m = manager ??= new UpdateManager(
+                        new GithubSource(metadata.RepoUrl, null, false, new GuardedFileDownloader(metadata.Title)));
                 }
                 return m.IsInstalled ? m : null;
             }
@@ -174,4 +187,164 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         OperatingSystem.IsWindows()
         && new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
             .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+
+    sealed class DynamicConfiguredProxy : IWebProxy
+    {
+        static ConfiguredProxy Current => new(configuredSettings ?? new AppSettings());
+        public ICredentials? Credentials { get => Current.Credentials; set { } }
+        public Uri? GetProxy(Uri destination) => Current.GetProxy(destination);
+        public bool IsBypassed(Uri host) => Current.IsBypassed(host);
+    }
+
+    internal sealed class GuardedFileDownloader : IFileDownloader
+    {
+        const int MaxRedirects = 5;
+        const int MaxStringBytes = 4 * 1024 * 1024;
+        const int MaxBufferBytes = 64 * 1024 * 1024;
+        const long MaxPackageBytes = 512L * 1024 * 1024;
+
+        readonly string userAgent;
+        readonly HttpClient http;
+
+        internal GuardedFileDownloader(string userAgent)
+        {
+            this.userAgent = string.IsNullOrWhiteSpace(userAgent) ? "Hakata" : userAgent;
+            http = new HttpClient(new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = true,
+                Proxy = new DynamicConfiguredProxy(),
+                ConnectCallback = ConnectHttpsPublicAsync,
+            })
+            {
+                Timeout = Timeout.InfiniteTimeSpan,
+            };
+        }
+
+        public async Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30)
+        {
+            using var cts = TimeoutCts(timeout, CancellationToken.None);
+            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+            var bytes = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxStringBytes, cts.Token).ConfigureAwait(false);
+            return Encoding.UTF8.GetString(bytes);
+        }
+
+        public async Task<byte[]> DownloadBytes(string url, IDictionary<string, string>? headers = null, double timeout = 30)
+        {
+            using var cts = TimeoutCts(timeout, CancellationToken.None);
+            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+            return await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxBufferBytes, cts.Token).ConfigureAwait(false);
+        }
+
+        public async Task DownloadFile(string url, string targetFile, Action<int> progress,
+            IDictionary<string, string>? headers = null, double timeout = 30, CancellationToken cancelToken = default)
+        {
+            using var cts = TimeoutCts(timeout, cancelToken);
+            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+            var total = res.Content.Headers.ContentLength;
+            if (total is > MaxPackageBytes)
+                throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
+
+            await using var src = await res.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+            await using var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            var buffer = new byte[81920];
+            long written = 0;
+            var lastPercent = -1;
+            int read;
+            while ((read = await src.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
+            {
+                written += read;
+                if (written > MaxPackageBytes)
+                    throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
+                await dst.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                if (total is > 0)
+                {
+                    var pct = (int)Math.Clamp(written * 100L / total.Value, 0, 100);
+                    if (pct != lastPercent)
+                    {
+                        lastPercent = pct;
+                        progress?.Invoke(pct);
+                    }
+                }
+            }
+            if (lastPercent < 100) progress?.Invoke(100);
+        }
+
+        async Task<HttpResponseMessage> SendFollowingHttpsRedirectsAsync(
+            string url, IDictionary<string, string>? headers, CancellationToken ct)
+        {
+            if (!LinkGuard.IsFetchableLink(url, out var currentUri, requireHttps: true))
+                throw new HttpRequestException("Refusing insecure or local update URL.");
+
+            for (var hop = 0; hop <= MaxRedirects; hop++)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, currentUri);
+                var hasUa = false;
+                if (headers is not null && hop == 0)
+                {
+                    foreach (var kv in headers)
+                    {
+                        if (string.Equals(kv.Key, "User-Agent", StringComparison.OrdinalIgnoreCase)) hasUa = true;
+                        req.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
+                    }
+                }
+                if (!hasUa) req.Headers.UserAgent.ParseAdd(userAgent);
+
+                var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                var code = (int)res.StatusCode;
+                if (code is 301 or 302 or 303 or 307 or 308 && res.Headers.Location is { } loc)
+                {
+                    res.Dispose();
+                    var next = loc.IsAbsoluteUri ? loc : new Uri(currentUri, loc);
+                    if (!LinkGuard.IsFetchableLink(next.AbsoluteUri, out var validatedNext, requireHttps: true))
+                        throw new HttpRequestException("Refusing redirect to an insecure or local update URL.");
+                    currentUri = validatedNext;
+                    continue;
+                }
+                if (!res.IsSuccessStatusCode)
+                {
+                    res.Dispose();
+                    throw new HttpRequestException($"Update download failed with status {(int)res.StatusCode}.", null, res.StatusCode);
+                }
+                return res;
+            }
+            throw new HttpRequestException("Too many redirects while downloading update.");
+        }
+
+        static CancellationTokenSource TimeoutCts(double timeoutSeconds, CancellationToken ct)
+        {
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (timeoutSeconds > 0 && !double.IsInfinity(timeoutSeconds) && !double.IsNaN(timeoutSeconds))
+                cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+            return cts;
+        }
+
+        static async ValueTask<Stream> ConnectHttpsPublicAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+        {
+            var request = context.InitialRequestMessage;
+            var host = context.DnsEndPoint.Host;
+            var isProxy = AppServices.IsConfiguredProxyEndPoint(context.DnsEndPoint, configuredSettings?.ProxyUrl);
+            if (isProxy && !LinkGuard.IsValidCredentialProxyDestination(request.RequestUri))
+                throw new HttpRequestException("Refusing insecure or local update destination through proxy.");
+
+            var addresses = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
+            if (!isProxy && !LinkGuard.IsValidCredentialDestination(request.RequestUri, addresses))
+                throw new HttpRequestException("Refusing update connection to an insecure or non-public address.");
+
+            Exception? last = null;
+            foreach (var address in addresses)
+            {
+                var mapped = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+                var socket = new Socket(mapped.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    await socket.ConnectAsync(new IPEndPoint(mapped, context.DnsEndPoint.Port), ct).ConfigureAwait(false);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { socket.Dispose(); throw; }
+                catch (Exception e) { last = e; socket.Dispose(); }
+            }
+            throw last ?? new HttpRequestException($"No address resolved for {host}");
+        }
+    }
 }

@@ -193,17 +193,26 @@ public sealed class AppSettings
     public SecretGuardOptions BuildSecretGuardOptions() => new(SecretProtectionLevel);
 
     /// <summary>
-    /// True when secret protection should run for the given surface and target provider URL.
+    /// True when secret protection should run for the given surface and target provider URL(s).
+    /// When <see cref="SkipSecretCheckForLocalProviders"/> is enabled, scanning is skipped only if
+    /// every route that may receive the text is local.
     /// </summary>
-    public bool ShouldProtectSecrets(bool isQuickTranslate, string? providerBaseUrl)
+    public bool ShouldProtectSecrets(bool isQuickTranslate, string? providerBaseUrl, params ReadOnlySpan<string?> additionalRouteUrls)
     {
         if (SecretProtectionLevel == SecretProtectionLevel.Off)
             return false;
         if (isQuickTranslate ? !QuickTranslateProtectSecrets : !ProtectSecretsInMainWindow)
             return false;
-        if (SkipSecretCheckForLocalProviders && SecretGuard.IsLocalEndpoint(providerBaseUrl))
-            return false;
-        return true;
+        if (!SkipSecretCheckForLocalProviders)
+            return true;
+        if (!SecretGuard.IsLocalEndpoint(providerBaseUrl))
+            return true;
+        foreach (var extraUrl in additionalRouteUrls)
+        {
+            if (!SecretGuard.IsLocalEndpoint(extraUrl))
+                return true;
+        }
+        return false;
     }
     public QuickTranslateAction QuickTranslateAction { get; set; } = QuickTranslateAction.ShowPopup;
     public string QuickTranslateTargetLang { get; set; } = "";

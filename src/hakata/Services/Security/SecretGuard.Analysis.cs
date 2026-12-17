@@ -46,6 +46,7 @@ public static partial class SecretGuard
         public string? PrimaryKind { get; private set; }
         public int Count { get; private set; }
         public bool HasAwsAccessKey { get; private set; }
+        public bool ForceIncomplete { get; set; }
         public SecretGuardOptions Options { get; } = options;
 
         public readonly bool Overlaps(int start, int end)
@@ -115,6 +116,8 @@ public static partial class SecretGuard
                                 complete = false;
                                 break;
                             }
+                            if (IsUnterminatedPrivateKey(rule.Kind, candidate))
+                                state.ForceIncomplete = true;
                         }
                     }
                     continue;
@@ -141,6 +144,12 @@ public static partial class SecretGuard
         }
         return complete;
     }
+
+    static bool IsUnterminatedPrivateKey(string kind, ReadOnlySpan<char> match) =>
+        (string.Equals(kind, "private key", StringComparison.Ordinal) &&
+         !match.Contains("-----END ".AsSpan(), StringComparison.Ordinal)) ||
+        (string.Equals(kind, "PuTTY private key", StringComparison.Ordinal) &&
+         !match.Contains("Private-MAC:".AsSpan(), StringComparison.Ordinal));
 
     static bool TryValidateRuleMatch(ReadOnlySpan<char> scanSpan, in Rule rule, Match match, out int maskStart, out int maskEnd)
     {
@@ -711,6 +720,12 @@ public static partial class SecretGuard
                 hasSymbol = true;
                 isAllHex = false;
             }
+            else if (options.Level >= SecretProtectionLevel.Strict &&
+                     ch is '!' or '@' or '#' or '$' or '%' or '^' or '&' or '*' or '(' or ')')
+            {
+                hasSymbol = true;
+                isAllHex = false;
+            }
             else
             {
                 return false;
@@ -723,7 +738,7 @@ public static partial class SecretGuard
         if (IsPlaceholder(trimmed))
             return false;
 
-        if (trimmed.IndexOfAny('.', '-') >= 0 && trimmed.IndexOfAny("/+=~") < 0)
+        if (trimmed.IndexOfAny('.', '-') >= 0 && trimmed.IndexOfAny("/+=~!#$%^&*()") < 0)
         {
             if (IsMultiSegmentWithoutRandomPart(trimmed))
                 return false;

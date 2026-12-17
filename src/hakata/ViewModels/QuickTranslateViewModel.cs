@@ -181,7 +181,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var source = SourceText ?? "";
         var trimmed = source.Trim();
         var routeUrl = settings.Route(Tier).BaseUrl;
-        var protect = settings.ShouldProtectSecrets(isQuickTranslate: true, routeUrl);
+        var sourceIso = SourceSelected?.Iso ?? "auto";
+        var mayUseBasic = Tier != QualityTier.Basic &&
+            (sourceIso == "auto" ||
+             (!skipMismatchOnce && LocalLanguageDetector.CheckScriptAndDetect(trimmed, sourceIso, out _)));
+        var protect = mayUseBasic
+            ? settings.ShouldProtectSecrets(isQuickTranslate: true, routeUrl, settings.Route(QualityTier.Basic).BaseUrl)
+            : settings.ShouldProtectSecrets(isQuickTranslate: true, routeUrl);
         if (!protect || trimmed.Length == 0)
         {
             allowedSecretText = null;

@@ -2728,9 +2728,10 @@ public partial class SelfTest
         Assert.True(proxy.IsBypassed(target));
         Assert.Null(proxy.Credentials);
 
-        proxySettings.ProxyUrl = "http://alice:s3cr3t@127.0.0.1:8888";
+        Assert.False(ProviderHttp.TryParseProxyUri("http://alice:s3cr3t@127.0.0.1:8888", out _));
+        proxySettings.ProxyUrl = "https://alice:s3cr3t@127.0.0.1:8888";
         Assert.False(proxy.IsBypassed(target));
-        Assert.Equal(new Uri("http://127.0.0.1:8888"), new Uri(proxy.GetProxy(target)!.GetLeftPart(UriPartial.Authority)));
+        Assert.Equal(new Uri("https://127.0.0.1:8888"), new Uri(proxy.GetProxy(target)!.GetLeftPart(UriPartial.Authority)));
         var creds = proxy.Credentials?.GetCredential(target, "Basic");
         Assert.Equal("alice", creds?.UserName);
         Assert.Equal("s3cr3t", creds?.Password);

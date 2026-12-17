@@ -133,7 +133,7 @@ public sealed class History : IDisposable
                 UnreadableNoWrite("history.db is encrypted but history.key could not be read (another user or machine); history is not saved this run");
                 return;
             }
-            try { bytes = HistoryCrypto.Decrypt(key, bytes); }
+            try { bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.HistoryAad); }
             // a store that fails its GCM tag (replaced key file, moved store, tampering) is kept
             // in place and never overwritten — same posture as an unreadable key above
             catch (CryptographicException)
@@ -228,9 +228,23 @@ public sealed class History : IDisposable
             List<HistoryEntry> loaded;
             using (var db = new HistoryDbContext(tmp)) // the context takes the data source, not a built connection string
             {
+                var conn = db.Database.GetDbConnection();
+                if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+                using (var checkTable = conn.CreateCommand())
+                {
+                    checkTable.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Entries'";
+                    var tableCount = (long)(checkTable.ExecuteScalar() ?? 0L);
+                    if (tableCount == 0)
+                    {
+                        using var hasEntriesObj = conn.CreateCommand();
+                        hasEntriesObj.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name = 'Entries'";
+                        if ((long)(hasEntriesObj.ExecuteScalar() ?? 0L) > 0)
+                            throw new InvalidDataException("Entries in history.db is not a real table");
+                    }
+                }
                 db.Database.EnsureCreated();
                 EnsureColumns(db);
-                loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position"))];
+                loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position")).Take(Max)];
             }
             using (var db = Open()) ReplaceEntries(db, loaded);
             Entries = loaded;
@@ -360,7 +374,6 @@ public sealed class History : IDisposable
         var tmpDir = Path.Combine(dir, ".tmp");
         var tmpPlain = Path.Combine(tmpDir, "history.db.tmp-" + Guid.NewGuid().ToString("n"));
         var tmpEnc = tmpPlain + ".enc";
-        var tmpCheck = tmpPlain + ".check";
         try
         {
             Directory.CreateDirectory(dir);
@@ -391,20 +404,8 @@ public sealed class History : IDisposable
                 vacuum.ExecuteNonQuery();
             }
             StoreFile.RestrictFile(tmpPlain);
-            // capped on the open handle: a same-user writer can swap the temp between the VACUUM
-            // write and this read, and the buffer must never be sized by the swapped length — an
-            // over-cap temp aborts the save (previous history.db kept, temps cleaned in finally)
-            var enc = HistoryCrypto.Encrypt(key, StoreFile.ReadAllBytesCapped(tmpPlain, StoreFile.MaxStoreBytes));
-            StoreFile.WriteRestrictedBytes(tmpEnc, enc);
-            // flush the ciphertext to disk before the rename: a power loss between write and
-            // flush could otherwise leave a zero-length history.db and lose the whole history
-            using (var encStream = new FileStream(tmpEnc, FileMode.Open, FileAccess.Write, FileShare.None))
-                encStream.Flush(flushToDisk: true);
-            // never replace the store with ciphertext that does not decrypt back to the same rows
-            var check = HistoryCrypto.Decrypt(key, enc);
-            StoreFile.WriteRestrictedBytes(tmpCheck, check);
             long count;
-            using (var raw = new SqliteConnection(HistoryDbContext.ConnectionString(tmpCheck)))
+            using (var raw = new SqliteConnection(HistoryDbContext.ConnectionString(tmpPlain)))
             {
                 raw.Open();
                 using var cmd = raw.CreateCommand();
@@ -412,7 +413,21 @@ public sealed class History : IDisposable
                 count = (long)(cmd.ExecuteScalar() ?? 0L);
             }
             if (count != Entries.Count)
-                throw new InvalidDataException($"encrypted snapshot holds {count} of {Entries.Count} rows");
+                throw new InvalidDataException($"snapshot holds {count} of {Entries.Count} rows");
+            // capped on the open handle: a same-user writer can swap the temp between the VACUUM
+            // write and this read, and the buffer must never be sized by the swapped length — an
+            // over-cap temp aborts the save (previous history.db kept, temps cleaned in finally)
+            var plainBytes = StoreFile.ReadAllBytesCapped(tmpPlain, StoreFile.MaxStoreBytes);
+            var enc = HistoryCrypto.Encrypt(key, plainBytes, HistoryCrypto.HistoryAad);
+            StoreFile.WriteRestrictedBytes(tmpEnc, enc);
+            // flush the ciphertext to disk before the rename: a power loss between write and
+            // flush could otherwise leave a zero-length history.db and lose the whole history
+            using (var encStream = new FileStream(tmpEnc, FileMode.Open, FileAccess.Write, FileShare.None))
+                encStream.Flush(flushToDisk: true);
+            // never replace the store with ciphertext that does not decrypt back identically in memory
+            var check = HistoryCrypto.Decrypt(key, enc, HistoryCrypto.HistoryAad);
+            if (!check.AsSpan().SequenceEqual(plainBytes))
+                throw new InvalidDataException("encrypted snapshot verification failed");
             File.Move(tmpEnc, path, overwrite: true);
             // the snapshot is the user's private text: the file and its key stay owner-only
             StoreFile.RestrictFile(path);
@@ -430,7 +445,7 @@ public sealed class History : IDisposable
         }
         finally
         {
-            StoreFile.DeleteQuietly(tmpPlain, tmpEnc, tmpCheck);
+            StoreFile.DeleteQuietly(tmpPlain, tmpEnc);
         }
         return true;
     }
@@ -443,6 +458,11 @@ public sealed class History : IDisposable
         {
             if (disposed) return;
             disposed = true;
+            if (dataKey is not null)
+            {
+                CryptographicOperations.ZeroMemory(dataKey);
+                dataKey = null;
+            }
             anchor.Dispose();
         }
     }

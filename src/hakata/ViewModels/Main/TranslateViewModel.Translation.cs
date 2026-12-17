@@ -153,7 +153,14 @@ public sealed partial class TranslateViewModel
         var source = InputText ?? "";
         var trimmed = source.Trim();
         var routeUrl = settings.Route(Chrome.Tier).BaseUrl;
-        var protect = settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl);
+        var resolvedFrom = ResolveSource("auto");
+        var mayUseBasic = Chrome.Tier != QualityTier.Basic &&
+            (resolvedFrom == "auto" ||
+             LocalLanguageDetector.CheckScriptAndDetect(trimmed, resolvedFrom, out _) ||
+             settings.WantsTransliteration(source));
+        var protect = mayUseBasic
+            ? settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl, settings.Route(QualityTier.Basic).BaseUrl)
+            : settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl);
         if (!protect || trimmed.Length == 0)
         {
             allowedSecretText = null;

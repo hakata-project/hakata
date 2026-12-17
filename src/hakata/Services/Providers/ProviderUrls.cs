@@ -60,9 +60,22 @@ public static class ProviderUrls
         var t = url.TrimEnd('/');
         if (!Uri.TryCreate(t, UriKind.Absolute, out var u)) return url;
         var cut = CutAtEncodedDelimiter(u.AbsolutePath);
-        var b = new UriBuilder(u) { Query = "", Fragment = "" };
+        var b = new UriBuilder(u) { UserName = "", Password = "", Query = "", Fragment = "" };
         if (cut >= 0) b.Path = u.AbsolutePath[..cut];
-        return cut >= 0 || u.Query.Length > 0 || u.Fragment.Length > 0 ? b.Uri.ToString().TrimEnd('/') : url;
+        return cut >= 0 || u.Query.Length > 0 || u.Fragment.Length > 0 || !string.IsNullOrEmpty(u.UserInfo)
+            ? b.Uri.ToString().TrimEnd('/')
+            : url;
+    }
+
+    /// <summary>Returns a URI string with embedded credentials, query string, and fragment removed for safe error/log display.</summary>
+    internal static string SanitizeForDisplay(Uri? uri)
+    {
+        if (uri is null) return "";
+        if (!uri.IsAbsoluteUri) return uri.ToString();
+        if (string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
+            return uri.ToString();
+        var b = new UriBuilder(uri) { UserName = "", Password = "", Query = "", Fragment = "" };
+        return b.Uri.ToString();
     }
 
     // the first percent-encoded '?' or '#' in a path, or -1 when there is none

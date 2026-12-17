@@ -1,5 +1,7 @@
+using System;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -53,17 +55,29 @@ public partial class ProfilesPage : UserControl
         await SafeUi.Guard(async () =>
         {
             byte[]? sourceDek = null;
-            if (row.IsProtected)
+            var ownsSourceDek = false;
+            try
             {
-                sourceDek = await UnlockKeyAsync(row);
-                if (sourceDek is null) return;
+                using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
+                if (!row.IsRunning && guard is null) return;
+                if (row.IsProtected)
+                {
+                    sourceDek = await UnlockKeyAsync(row);
+                    if (sourceDek is null) return;
+                    ownsSourceDek = true;
+                }
+                else if (row.IsRunning)
+                {
+                    sourceDek = history?.DataKey ?? HistoryCrypto.LoadKey(row.Dir);
+                }
+                var fallback = row.IsRunning ? settingsService?.Settings : null;
+                profiles.CloneSelectedWithKey(sourceDek, fallback);
             }
-            else if (row.IsRunning)
+            finally
             {
-                sourceDek = history?.DataKey ?? HistoryCrypto.LoadKey(row.Dir);
+                if (ownsSourceDek && sourceDek is not null)
+                    CryptographicOperations.ZeroMemory(sourceDek);
             }
-            var fallback = row.IsRunning ? settingsService?.Settings : null;
-            profiles.CloneSelectedWithKey(sourceDek, fallback);
         });
     }
 
@@ -117,6 +131,8 @@ public partial class ProfilesPage : UserControl
         if (profiles.Selected is not { } row || row.Running) return;
         await SafeUi.Guard(async () =>
         {
+            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
+            if (!row.IsRunning && guard is null) return;
             if (HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
             var password = await PasswordWindow.PromptSetAsync(owner);
             if (password is null) return;
@@ -126,12 +142,19 @@ public partial class ProfilesPage : UserControl
                 profiles.Say($"Could not read the history key for '{row.Name}'", error: true);
                 return;
             }
-            WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(key, password)));
-            SettingsService.EncryptPlaintextIfPresent(row.Dir, key);
-            if (row.IsRunning)
+            try
             {
-                history?.AdoptKey(key);
-                settingsService?.AdoptKey(key);
+                WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(key, password)));
+                SettingsService.EncryptPlaintextIfPresent(row.Dir, key);
+                if (row.IsRunning)
+                {
+                    history?.AdoptKey(key);
+                    settingsService?.AdoptKey(key);
+                }
+            }
+            finally
+            {
+                if (!row.IsRunning) CryptographicOperations.ZeroMemory(key);
             }
             profiles.Say($"Password protection enabled for '{row.Name}'");
             profiles.Refresh();
@@ -144,16 +167,25 @@ public partial class ProfilesPage : UserControl
         if (profiles.Selected is not { } row || row.Running) return;
         await SafeUi.Guard(async () =>
         {
+            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
+            if (!row.IsRunning && guard is null) return;
             if (!HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
             var dek = await UnlockKeyAsync(row);
             if (dek is null) return;
-            var password = await PasswordWindow.PromptSetAsync(owner);
-            if (password is null) return;
-            WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(dek, password)));
-            if (row.IsRunning)
+            try
             {
-                history?.AdoptKey(dek);
-                settingsService?.AdoptKey(dek);
+                var password = await PasswordWindow.PromptSetAsync(owner);
+                if (password is null) return;
+                WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(dek, password)));
+                if (row.IsRunning)
+                {
+                    history?.AdoptKey(dek);
+                    settingsService?.AdoptKey(dek);
+                }
+            }
+            finally
+            {
+                if (!row.IsRunning) CryptographicOperations.ZeroMemory(dek);
             }
             profiles.PasswordArmed = false;
             profiles.Say($"Password updated for '{row.Name}'");
@@ -175,13 +207,22 @@ public partial class ProfilesPage : UserControl
                 return;
             }
             profiles.PasswordArmed = false;
+            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
+            if (!row.IsRunning && guard is null) return;
             var dek = await UnlockKeyAsync(row);
             if (dek is null) return;
-            WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), HistoryCrypto.MachineKeyFileBytes(dek));
-            if (row.IsRunning)
+            try
             {
-                history?.AdoptKey(dek);
-                settingsService?.AdoptKey(dek);
+                WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), HistoryCrypto.MachineKeyFileBytes(dek));
+                if (row.IsRunning)
+                {
+                    history?.AdoptKey(dek);
+                    settingsService?.AdoptKey(dek);
+                }
+            }
+            finally
+            {
+                if (!row.IsRunning) CryptographicOperations.ZeroMemory(dek);
             }
             profiles.Say($"Password protection removed from '{row.Name}'");
             profiles.Refresh();
@@ -214,7 +255,6 @@ public partial class ProfilesPage : UserControl
 
     async Task<byte[]?> UnlockKeyAsync(ProfilesViewModel.ProfileRow row)
     {
-        if (row.IsRunning && history?.DataKey is { } activeKey) return activeKey;
         if (owner is null) return null;
         var keyPath = HistoryCrypto.KeyPath(row.Dir);
         byte[]? dek = null;
@@ -231,7 +271,25 @@ public partial class ProfilesPage : UserControl
                 return false;
             }
         });
+        if (current is null && dek is not null)
+        {
+            CryptographicOperations.ZeroMemory(dek);
+            return null;
+        }
         return current is null ? null : dek;
+    }
+
+    static InstanceGuard? TryAcquireNonRunningGuard(ProfilesViewModel profiles, string dir)
+    {
+        try
+        {
+            return Profiles.AcquireProfileGuard(dir);
+        }
+        catch (InvalidOperationException ex)
+        {
+            profiles.Say(ex.Message, error: true);
+            return null;
+        }
     }
 
     static void WriteKeyFile(string keyPath, byte[] bytes)

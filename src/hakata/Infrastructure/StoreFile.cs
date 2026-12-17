@@ -56,16 +56,70 @@ internal static class StoreFile
     internal static bool DirNotWritableByCurrentUser(string dir)
     {
         if (OperatingSystem.IsWindows() || !Directory.Exists(dir)) return false;
-        var probe = Path.Combine(dir, $".hakata-write-probe-{Environment.ProcessId}");
+        if (IsSymlinkOrHasSymlinkParent(dir)) return true;
+        var probe = Path.Combine(dir, $".hakata-write-probe-{Guid.NewGuid():n}");
         try
         {
-            File.WriteAllText(probe, "");
+            using (var fs = new FileStream(probe, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+            }))
+            {
+            }
             File.Delete(probe);
             return false;
         }
         catch (Exception)
         {
-            try { if (File.Exists(probe)) File.Delete(probe); } catch (Exception) { /* best effort */ }
+            try { if (File.Exists(probe) && !IsSymlink(probe)) File.Delete(probe); } catch (Exception) { /* best effort */ }
+            return true;
+        }
+    }
+
+    internal static bool IsSymlink(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.Exists)
+                return info.LinkTarget is not null || (info.Attributes & FileAttributes.ReparsePoint) != 0;
+            var dirInfo = new DirectoryInfo(path);
+            if (dirInfo.Exists)
+                return dirInfo.LinkTarget is not null || (dirInfo.Attributes & FileAttributes.ReparsePoint) != 0;
+            return false;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    internal static bool IsSymlinkOrHasSymlinkParent(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            if (IsSymlink(full)) return true;
+            var dir = Path.GetDirectoryName(full);
+            while (!string.IsNullOrEmpty(dir))
+            {
+                if (OperatingSystem.IsMacOS() && (dir == "/var" || dir == "/tmp"))
+                {
+                    dir = Path.GetDirectoryName(dir);
+                    continue;
+                }
+                if (IsSymlink(dir)) return true;
+                var parent = Path.GetDirectoryName(dir);
+                if (string.Equals(parent, dir, StringComparison.Ordinal)) break;
+                dir = parent;
+            }
+            return false;
+        }
+        catch (Exception)
+        {
             return true;
         }
     }
@@ -85,11 +139,15 @@ internal static class StoreFile
     /// buffer is sized from this handle's length). Throws <see cref="InvalidDataException"/> when
     /// the file is over <paramref name="max"/>.
     /// </summary>
-    internal static FileStream OpenReadCapped(string path, long max)
+    internal static FileStream OpenReadCapped(string path, long max, bool rejectSymlinks = false)
     {
+        if (rejectSymlinks && IsSymlinkOrHasSymlinkParent(path))
+            throw new IOException($"Refusing to open symbolic link: {Path.GetFileName(path)}");
         var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.None);
         try
         {
+            if (rejectSymlinks && IsSymlinkOrHasSymlinkParent(path))
+                throw new IOException($"Refusing to open symbolic link: {Path.GetFileName(path)}");
             if (fs.Length > max || fs.Length > int.MaxValue)
                 throw new InvalidDataException($"{Path.GetFileName(path)} is {fs.Length} bytes, over the {max}-byte cap");
             return fs;
@@ -128,9 +186,9 @@ internal static class StoreFile
     /// <summary>Async twin of <see cref="ReadAllTextCapped"/> for a path; the cap is also enforced
     /// while reading (see <see cref="ReadAllTextCappedAsync(Stream, long)"/>), so a file grown after
     /// the open-time check cannot grow the result past the cap.</summary>
-    internal static async Task<string> ReadAllTextCappedAsync(string path, long max)
+    internal static async Task<string> ReadAllTextCappedAsync(string path, long max, bool rejectSymlinks = false)
     {
-        using var fs = OpenReadCapped(path, max);
+        using var fs = OpenReadCapped(path, max, rejectSymlinks);
         return await ReadAllTextCappedAsync(fs, max);
     }
 
@@ -161,6 +219,8 @@ internal static class StoreFile
     [UnsupportedOSPlatform("windows")]
     static FileStream OpenRestrictedUnix(string path, FileMode mode)
     {
+        if (IsSymlinkOrHasSymlinkParent(path))
+            throw new IOException($"Refusing to follow symbolic link when writing {Path.GetFileName(path)}");
         const UnixFileMode Mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         var file = new FileStream(path, new FileStreamOptions
         {
@@ -169,9 +229,19 @@ internal static class StoreFile
             Share = FileShare.None,
             UnixCreateMode = Mode, // applies at creation; the handle call below covers an existing file
         });
-        try { File.SetUnixFileMode(file.SafeFileHandle, Mode); } // set before the bytes land
-        catch (Exception) { /* non-POSIX filesystems (FAT32/exFAT/SMB/FUSE) reject fchmod; keep writing without leaking the handle */ }
-        return file;
+        try
+        {
+            if (IsSymlinkOrHasSymlinkParent(path))
+                throw new IOException($"Refusing to follow symbolic link when writing {Path.GetFileName(path)}");
+            try { File.SetUnixFileMode(file.SafeFileHandle, Mode); } // set before the bytes land
+            catch (Exception) { /* non-POSIX filesystems (FAT32/exFAT/SMB/FUSE) reject fchmod; keep writing without leaking the handle */ }
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
     }
 
     /// <summary>

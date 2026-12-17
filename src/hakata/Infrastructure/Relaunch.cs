@@ -28,19 +28,45 @@ public static class Relaunch
         }
     }
 
-    // Inside a Linux AppImage, Environment.ProcessPath points into the ephemeral FUSE mount;
+    // Inside a Linux AppImage, Environment.ProcessPath points into the ephemeral FUSE mount ($APPDIR);
     // spawning $APPIMAGE starts an independent instance that outlives the parent's mount.
     internal static string ResolveExecutablePath(
         string? processPath = null,
         string? appImageEnv = null,
         bool? isLinux = null,
-        Func<string, bool>? fileExists = null)
+        Func<string, bool>? fileExists = null,
+        string? appDirEnv = null)
     {
         var linux = isLinux ?? OperatingSystem.IsLinux();
+        var proc = processPath ?? Environment.ProcessPath!;
         var appImage = appImageEnv ?? Environment.GetEnvironmentVariable("APPIMAGE");
+        var appDir = appDirEnv ?? Environment.GetEnvironmentVariable("APPDIR");
         var exists = fileExists ?? File.Exists;
-        if (linux && appImage is { Length: > 0 } && exists(appImage))
+        if (linux &&
+            appImage is { Length: > 0 } &&
+            appDir is { Length: > 0 } &&
+            Path.IsPathRooted(appImage) &&
+            IsInsideAppDir(proc, appDir) &&
+            exists(appImage))
+        {
             return appImage;
-        return processPath ?? Environment.ProcessPath!;
+        }
+        return proc;
+    }
+
+    static bool IsInsideAppDir(string processPath, string appDir)
+    {
+        try
+        {
+            var fullProc = Path.GetFullPath(processPath.Replace('\\', '/'));
+            var fullDir = Path.GetFullPath(appDir.Replace('\\', '/'))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            return fullProc.StartsWith(fullDir, StringComparison.Ordinal);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 }

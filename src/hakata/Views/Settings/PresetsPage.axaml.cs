@@ -65,12 +65,12 @@ public partial class PresetsPage : UserControl
             string text;
             if (localPath is not null)
             {
-                text = await StoreFile.ReadAllTextCappedAsync(localPath, StoreFile.MaxStoreBytes);
+                text = await StoreFile.ReadAllTextCappedAsync(localPath, PresetTransfer.MaxImportBytes, rejectSymlinks: true);
             }
             else
             {
                 await using var stream = await file.OpenReadAsync();
-                text = await StoreFile.ReadAllTextCappedAsync(stream, StoreFile.MaxStoreBytes);
+                text = await StoreFile.ReadAllTextCappedAsync(stream, PresetTransfer.MaxImportBytes);
             }
             var added = rootVm.Presets.MergeJson(text);
             rootVm.Say(added > 0 ? $"Added {added} preset{(added == 1 ? "" : "s")}" : "No new presets in that file", error: false);

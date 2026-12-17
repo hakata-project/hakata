@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Hakata.Services;
@@ -32,16 +33,48 @@ public sealed record SecretMaskEntry(string Placeholder, string OriginalValue, s
 /// <summary>Result of masking secrets with reversible placeholders for local round-trip translation.</summary>
 public sealed record SecretMaskSession(string MaskedText, IReadOnlyList<SecretMaskEntry> Entries, bool HasTranslatableText = true)
 {
-    /// <summary>Restores original secret values in <paramref name="translatedText"/> wherever placeholders survived.</summary>
+    /// <summary>Restores original secret values in <paramref name="translatedText"/> in a single pass
+    /// wherever session placeholders survived, preventing cascade substitution.</summary>
     public string Restore(string translatedText)
     {
         if (string.IsNullOrEmpty(translatedText) || Entries.Count == 0)
             return translatedText ?? "";
 
-        var result = translatedText;
+        var map = new Dictionary<string, string>(Entries.Count, StringComparer.Ordinal);
         foreach (var entry in Entries)
-            result = result.Replace(entry.Placeholder, entry.OriginalValue, StringComparison.Ordinal);
-        return result;
+            map.TryAdd(entry.Placeholder, entry.OriginalValue);
+
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var sb = new StringBuilder(translatedText.Length);
+        var cursor = 0;
+        while (cursor < translatedText.Length)
+        {
+            var start = translatedText.IndexOf("⟪SECRET_", cursor, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                sb.Append(translatedText, cursor, translatedText.Length - cursor);
+                break;
+            }
+            var end = translatedText.IndexOf('⟫', start);
+            if (end < 0)
+            {
+                sb.Append(translatedText, cursor, translatedText.Length - cursor);
+                break;
+            }
+            var token = translatedText.Substring(start, end - start + 1);
+            if (map.TryGetValue(token, out var original) && used.Add(token))
+            {
+                sb.Append(translatedText, cursor, start - cursor);
+                sb.Append(original);
+                cursor = end + 1;
+            }
+            else
+            {
+                sb.Append(translatedText, cursor, start - cursor + 1);
+                cursor = start + 1;
+            }
+        }
+        return sb.ToString();
     }
 }
 
@@ -184,7 +217,7 @@ public static partial class SecretGuard
         if (state.PrimaryKind is not null)
         {
             var merged = MergeSpans(state.MaskSpans);
-            return new SecretDetection(state.PrimaryKind, state.Count, merged, incomplete);
+            return new SecretDetection(state.PrimaryKind, state.Count, merged, incomplete || state.ForceIncomplete);
         }
 
         if (incomplete)
@@ -243,6 +276,7 @@ public static partial class SecretGuard
             return new SecretMaskSession(text, [], HasTranslatableText: !string.IsNullOrWhiteSpace(text));
 
         var ordered = MergeSpans(spans);
+        var nonce = GenerateSessionNonce(text);
         var sb = new StringBuilder(text.Length);
         var entries = new List<SecretMaskEntry>(ordered.Count);
         var cursor = 0;
@@ -256,7 +290,7 @@ public static partial class SecretGuard
             if (!hasTranslatable && ContainsTranslatableChar(text.AsSpan(cursor, span.Start - cursor)))
                 hasTranslatable = true;
             var original = text.Substring(span.Start, end - span.Start);
-            var placeholder = $"⟪SECRET_{++index}⟫";
+            var placeholder = $"⟪SECRET_{nonce}_{++index}⟫";
             sb.Append(text, cursor, span.Start - cursor);
             sb.Append(placeholder);
             entries.Add(new SecretMaskEntry(placeholder, original, span.Kind));
@@ -266,6 +300,17 @@ public static partial class SecretGuard
             hasTranslatable = true;
         sb.Append(text, cursor, text.Length - cursor);
         return new SecretMaskSession(sb.ToString(), entries, hasTranslatable);
+    }
+
+    static string GenerateSessionNonce(string text)
+    {
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+            if (!text.Contains($"⟪SECRET_{nonce}_", StringComparison.Ordinal))
+                return nonce;
+        }
+        return Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
     }
 
     /// <summary>

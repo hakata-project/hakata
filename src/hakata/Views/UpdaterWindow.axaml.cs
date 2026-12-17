@@ -6,6 +6,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Hakata.Infrastructure;
+using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
 
@@ -81,18 +82,20 @@ public partial class UpdaterWindow : Window
 
     async System.Threading.Tasks.Task OpenLinkAsync(string url)
     {
-        if (!LinkGuard.IsFetchableLink(url, out _)) return;
-        if (await ConfirmWindow.AskAsync(this, "Open link", $"Open this address in your browser?\n\n{url}", "Open"))
-            _ = LinkGuard.OpenExternal(url);
+        if (!LinkGuard.IsFetchableLink(url, out var parsed)) return;
+        var canonical = parsed.AbsoluteUri;
+        if (await ConfirmWindow.AskAsync(this, "Open link", $"Open this address in your browser?\n\n{canonical}", "Open"))
+            _ = LinkGuard.OpenExternal(canonical);
     }
 
     void CloseButton_OnClick(object? sender, RoutedEventArgs e) => Close();
 
     /// <summary>Opens the window for a found release; modal when there is an owner, otherwise standalone.
     /// <paramref name="ignore"/> records the release the user chose to ignore.</summary>
-    internal static void ShowFor(Window? owner, UpdateResponse update, AppMetadata metadata, Action<string>? ignore = null)
+    internal static void ShowFor(Window? owner, UpdateResponse update, AppMetadata metadata, Action<string>? ignore = null,
+        AppSettings? settings = null)
     {
-        var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore));
+        var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings));
         if (owner is null) window.Show();
         else if (owner.IsVisible) _ = SafeUi.Guard(() => window.ShowDialog(owner));
     }

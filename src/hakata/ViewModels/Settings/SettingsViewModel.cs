@@ -350,7 +350,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Presets.PresetCommitted += RefreshQuickPresetChoices;
         Glossary = new GlossaryViewModel(settingsService, m => Say(m));
         var metadata = new AppMetadata();
-        About = new AboutViewModel(metadata, new UpdateService(metadata, http), settings);
+        About = new AboutViewModel(metadata, new UpdateService(metadata, http, settings: settings), settings);
         IsFirstRun = !settings.HasProvider;
         // first run is provider setup and the About tab is hidden then, so it always opens on Providers
         settingsTab = IsFirstRun ? 0 : Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);

@@ -35,13 +35,7 @@ public static class AppServices
         // every host, so ambient env vars (HTTPS_PROXY etc.) are still ignored and ConnectGuardedAsync
         // still judges every direct socket. When the user configures a proxy URL in settings,
         // traffic routes through it immediately without restarting the app.
-        services.AddSingleton(_ => new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = true,
-            Proxy = new ConfiguredProxy(settings),
-            ConnectCallback = (context, ct) => ConnectGuardedAsync(context, settings, ct),
-        })
+        services.AddSingleton(_ => new HttpClient(new CredentialGuardedHandler(settings))
         {
             Timeout = TimeSpan.FromMinutes(5),
         });
@@ -87,26 +81,80 @@ public static class AppServices
     public static ServiceProvider Create(byte[]? profileDek = null) =>
         new ServiceCollection().AddHakata(profileDek).BuildServiceProvider();
 
-    /// <summary>Socket-level credential guard on the main client: the host is
-    /// resolved once and judged on exactly the returned addresses (LinkGuard.MaySendCredentials);
-    /// a request with an Authorization header is refused unless it is https and every resolved
-    /// address is public. The socket then connects to that judged address, so a DNS answer that
-    /// changes between the check and the connect cannot slip a credential to a local host. A
-    /// headerless request (no key configured) connects as before, so keyless local servers
-    /// (Ollama/LM Studio on http://localhost) keep working.</summary>
-    static async ValueTask<Stream> ConnectGuardedAsync(SocketsHttpConnectionContext context, AppSettings settings, CancellationToken ct)
+    /// <summary>Splits credentialed and keyless traffic into two separate connection pools and
+    /// validates destination scheme/host on every request before connection pooling.</summary>
+    sealed class CredentialGuardedHandler : DelegatingHandler
+    {
+        readonly AppSettings settings;
+        readonly HttpMessageInvoker keylessInvoker;
+
+        internal CredentialGuardedHandler(AppSettings settings)
+            : base(new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = true,
+                Proxy = new ConfiguredProxy(settings),
+                ConnectCallback = (context, ct) => ConnectCredentialedAsync(context, settings, ct),
+            })
+        {
+            this.settings = settings;
+            keylessInvoker = new HttpMessageInvoker(new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = true,
+                Proxy = new ConfiguredProxy(settings),
+                ConnectCallback = ConnectKeylessAsync,
+            }, disposeHandler: true);
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (LinkGuard.HasCredentials(request))
+            {
+                if (!LinkGuard.IsValidCredentialProxyDestination(request.RequestUri))
+                    throw new HttpRequestException(
+                        $"refusing to send credentials to {ProviderUrls.SanitizeForDisplay(request.RequestUri)}: the destination must be https and not a local target");
+                return base.SendAsync(request, cancellationToken);
+            }
+            return keylessInvoker.SendAsync(request, cancellationToken);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) keylessInvoker.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    static async ValueTask<Stream> ConnectCredentialedAsync(SocketsHttpConnectionContext context, AppSettings settings, CancellationToken ct)
     {
         var request = context.InitialRequestMessage;
         var host = context.DnsEndPoint.Host;
         var isProxy = IsConfiguredProxyEndPoint(context.DnsEndPoint, settings.ProxyUrl);
-        if (isProxy && !LinkGuard.MaySendCredentialsThroughProxy(request))
+        if (isProxy && !LinkGuard.IsValidCredentialProxyDestination(request.RequestUri))
             throw new HttpRequestException(
-                $"refusing to send credentials to {request.RequestUri}: the destination must be https and not a local target");
+                $"refusing to send credentials to {ProviderUrls.SanitizeForDisplay(request.RequestUri)}: the destination must be https and not a local target");
 
         var addresses = await Dns.GetHostAddressesAsync(host, ct);
-        if (!isProxy && !LinkGuard.MaySendCredentials(request, addresses))
+        if (!isProxy && !LinkGuard.IsValidCredentialDestination(request.RequestUri, addresses))
             throw new HttpRequestException(
-                $"refusing to send credentials to {request.RequestUri}: the destination must be https and resolve to public addresses only");
+                $"refusing to send credentials to {ProviderUrls.SanitizeForDisplay(request.RequestUri)}: the destination must be https and resolve to public addresses only");
+        return await ConnectToAddressesAsync(host, context.DnsEndPoint.Port, addresses, ct);
+    }
+
+    static async ValueTask<Stream> ConnectKeylessAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    {
+        var request = context.InitialRequestMessage;
+        if (LinkGuard.HasCredentials(request))
+            throw new HttpRequestException(
+                $"refusing to send credentials to {ProviderUrls.SanitizeForDisplay(request.RequestUri)} through the keyless pool");
+        var host = context.DnsEndPoint.Host;
+        var addresses = await Dns.GetHostAddressesAsync(host, ct);
+        return await ConnectToAddressesAsync(host, context.DnsEndPoint.Port, addresses, ct);
+    }
+
+    static async ValueTask<Stream> ConnectToAddressesAsync(string host, int port, IPAddress[] addresses, CancellationToken ct)
+    {
         Exception? last = null;
         foreach (var address in addresses)
         {
@@ -114,7 +162,7 @@ public static class AppServices
             var socket = new Socket(mapped.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             try
             {
-                await socket.ConnectAsync(new IPEndPoint(mapped, context.DnsEndPoint.Port), ct);
+                await socket.ConnectAsync(new IPEndPoint(mapped, port), ct);
                 return new NetworkStream(socket, ownsSocket: true);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { socket.Dispose(); throw; }

@@ -196,7 +196,7 @@ public sealed partial class OpenAiCompatibleProvider
         // a stored file is handed back as a link; it is signed, so the provider key stays here.
         // The link client carries no credentials, follows no redirects and connects only to the
         // address it validated, so a rebinding DNS answer cannot turn this into an internal probe.
-        if (Jsons.Str(audio, "url") is { Length: > 0 } link && LinkGuard.IsFetchableLink(link, out var uri))
+        if (Jsons.Str(audio, "url") is { Length: > 0 } link && LinkGuard.IsFetchableLink(link, out var uri, requireHttps: true))
         {
             using var fetched = await LinkGuard.LinkHttp.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
             await ProviderHttp.EnsureOk(fetched, ct);

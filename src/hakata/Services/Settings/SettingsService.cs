@@ -41,7 +41,7 @@ public sealed class SettingsService
     {
         Settings = settings;
         this.dek = dek;
-        catalogCache = new ModelCatalogCache(dir, () => Settings.PersistenceDisabled);
+        catalogCache = new ModelCatalogCache(dir, () => Settings.PersistenceDisabled, () => this.dek);
     }
 
     internal CachedCatalogs? GetCachedCatalogs(string url, string apiKey) =>
@@ -87,11 +87,16 @@ public sealed class SettingsService
             // settings.json is KB-scale; a huge one is refused before it is read, and the
             // transient posture below keeps it untouched (writing disabled this run)
             var bytes = StoreFile.ReadAllBytesCapped(AppSettings.FilePath, StoreFile.MaxStoreBytes);
+            var diskKeyRead = HistoryCrypto.ReadKey(AppSettings.Dir);
             var keyRead = dek is not null
                 ? new HistoryCrypto.KeyRead(HistoryCrypto.KeyKind.Machine, dek)
-                : HistoryCrypto.ReadKey(AppSettings.Dir);
+                : diskKeyRead;
 
             var isEncrypted = HistoryCrypto.IsEncrypted(bytes);
+            if (!isEncrypted && diskKeyRead.Kind != HistoryCrypto.KeyKind.Missing)
+            {
+                return Transient("plaintext settings.json refused because a profile key already exists; changes are not saved this run");
+            }
             if (isEncrypted)
             {
                 var key = dek ?? (keyRead.Kind == HistoryCrypto.KeyKind.Machine ? keyRead.Dek : null);
@@ -103,7 +108,7 @@ public sealed class SettingsService
                 }
                 try
                 {
-                    bytes = HistoryCrypto.Decrypt(key, bytes);
+                    bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.SettingsAad);
                 }
                 catch (CryptographicException)
                 {
@@ -365,7 +370,7 @@ public sealed class SettingsService
     static void WriteEncrypted(string path, byte[] key, AppSettings settings)
     {
         var plain = JsonSerializer.SerializeToUtf8Bytes(settings, AppJson.Options);
-        var encrypted = HistoryCrypto.Encrypt(key, plain);
+        var encrypted = HistoryCrypto.Encrypt(key, plain, HistoryCrypto.SettingsAad);
         StoreFile.WriteAtomicRestrictedBytes(path, encrypted);
     }
 

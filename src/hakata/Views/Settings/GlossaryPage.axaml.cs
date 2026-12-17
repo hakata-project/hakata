@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Hakata.Infrastructure;
+using Hakata.Services;
 using Hakata.ViewModels;
 
 namespace Hakata.Views.Settings;
@@ -62,12 +63,12 @@ public partial class GlossaryPage : UserControl
             string text;
             if (localPath is not null)
             {
-                text = await StoreFile.ReadAllTextCappedAsync(localPath, StoreFile.MaxStoreBytes);
+                text = await StoreFile.ReadAllTextCappedAsync(localPath, GlossaryTransfer.MaxImportBytes, rejectSymlinks: true);
             }
             else
             {
                 await using var stream = await file.OpenReadAsync();
-                text = await StoreFile.ReadAllTextCappedAsync(stream, StoreFile.MaxStoreBytes);
+                text = await StoreFile.ReadAllTextCappedAsync(stream, GlossaryTransfer.MaxImportBytes);
             }
             var added = rootVm.Glossary.MergeJson(text);
             rootVm.Say(added > 0 ? $"Added {added} rule{(added == 1 ? "" : "s")}" : "No new rules in that file", error: false);

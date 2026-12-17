@@ -191,9 +191,11 @@ public partial class TranslateViewModel
         if (IsBusy || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
         if (!settings.HasProvider) return ApplyInsightVariant(insight, text, 0, 0) >= 0;
 
-        var entry = History.Current;
         var source = InputText?.Trim() ?? "";
         var existing = OutputText;
+        if (CheckExtrasSecretBlocked("Apply variant", source, existing)) return false;
+
+        var entry = History.Current;
         var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
@@ -222,6 +224,33 @@ public partial class TranslateViewModel
     string EffectiveFrom(string from) =>
         from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
 
+    bool CheckExtrasSecretBlocked(string what, string source, string output)
+    {
+        var routeUrl = settings.Route(settings.Tier).BaseUrl;
+        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl))
+            return false;
+
+        RefreshSecretDetection();
+        if (IsSecretBlocked)
+        {
+            Status = $"Extras paused ({what}) — possible {currentSecretDetection?.FormatSummary() ?? "secret"} detected.";
+            IsError = false;
+            return true;
+        }
+
+        if (!string.Equals(allowedSecretText, source.Trim(), StringComparison.Ordinal))
+        {
+            var outputDetection = SecretGuard.Detect(output, settings.BuildSecretGuardOptions());
+            if (outputDetection is not null)
+            {
+                Status = $"Extras paused ({what}) — possible {outputDetection.FormatSummary()} detected in translation.";
+                IsError = false;
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool NeedTranslation(string what, out string source, out string output, out string from, out string to)
     {
         source = InputText?.Trim() ?? "";
@@ -234,8 +263,13 @@ public partial class TranslateViewModel
             Status = $"{staleReason} — Ctrl+Enter to retranslate first";
             return false;
         }
-        if (source.Length > 0 && output.Length > 0) return true;
-        Status = "Translate first, then ask for " + what;
-        return false;
+        if (source.Length == 0 || output.Length == 0)
+        {
+            Status = "Translate first, then ask for " + what;
+            return false;
+        }
+        if (CheckExtrasSecretBlocked(what, source, output))
+            return false;
+        return true;
     }
 }

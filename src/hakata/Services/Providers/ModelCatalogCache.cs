@@ -23,6 +23,7 @@ internal sealed class ModelCatalogCache
     readonly string dir;
     readonly string cachePath;
     readonly Func<bool> isPersistenceDisabled;
+    readonly Func<byte[]?>? getProfileDek;
     readonly Lock cacheLock = new();
     readonly Lock diskWriteLock = new();
     readonly Dictionary<(string Url, string KeyHash), SettingsService.CachedCatalogs> catalogCache = new();
@@ -45,34 +46,51 @@ internal sealed class ModelCatalogCache
     }
 
     /// <summary>Creates a catalog cache backed by <c>models-cache.json</c> inside <paramref name="dir"/>.</summary>
-    internal ModelCatalogCache(string dir, Func<bool> isPersistenceDisabled)
+    internal ModelCatalogCache(string dir, Func<bool> isPersistenceDisabled, Func<byte[]?>? getProfileDek = null)
     {
         this.dir = dir;
         this.isPersistenceDisabled = isPersistenceDisabled;
+        this.getProfileDek = getProfileDek;
         cachePath = Path.Combine(dir, "models-cache.json");
     }
 
     /// <summary>Returns the cached catalog entry for <paramref name="url"/> and <paramref name="apiKey"/>, or null if absent.</summary>
     internal SettingsService.CachedCatalogs? Get(string url, string apiKey)
     {
-        var key = (NormalizeCacheUrl(url), HashKey(apiKey));
-        lock (cacheLock)
+        var catalogKey = ResolveCatalogKey(out _);
+        try
         {
-            LoadDiskCache();
-            return catalogCache.TryGetValue(key, out var cached) ? cached : null;
+            var key = (NormalizeCacheUrl(url), HashKey(apiKey, catalogKey));
+            lock (cacheLock)
+            {
+                LoadDiskCache(catalogKey);
+                return catalogCache.TryGetValue(key, out var cached) ? cached : null;
+            }
+        }
+        finally
+        {
+            if (catalogKey is not null) CryptographicOperations.ZeroMemory(catalogKey);
         }
     }
 
     /// <summary>Stores a catalog entry in memory and persists the bounded cache to disk.</summary>
     internal void Set(string url, string apiKey, SettingsService.CachedCatalogs catalogs)
     {
-        var key = (NormalizeCacheUrl(url), HashKey(apiKey));
-        lock (cacheLock)
+        var catalogKey = ResolveCatalogKey(out var isLockedPassword);
+        try
         {
-            LoadDiskCache();
-            catalogCache[key] = catalogs;
+            var key = (NormalizeCacheUrl(url), HashKey(apiKey, catalogKey));
+            lock (cacheLock)
+            {
+                LoadDiskCache(catalogKey);
+                catalogCache[key] = catalogs;
+            }
+            if (!isLockedPassword) SaveDiskCache(catalogKey);
         }
-        SaveDiskCache();
+        finally
+        {
+            if (catalogKey is not null) CryptographicOperations.ZeroMemory(catalogKey);
+        }
     }
 
     /// <summary>Flushes cached entries to disk if entries exist in memory and the cache file is missing.</summary>
@@ -83,10 +101,45 @@ internal sealed class ModelCatalogCache
         {
             shouldSave = catalogCache.Count > 0 && !File.Exists(cachePath);
         }
-        if (shouldSave) SaveDiskCache();
+        if (!shouldSave) return;
+        var catalogKey = ResolveCatalogKey(out var isLockedPassword);
+        try
+        {
+            if (!isLockedPassword) SaveDiskCache(catalogKey);
+        }
+        finally
+        {
+            if (catalogKey is not null) CryptographicOperations.ZeroMemory(catalogKey);
+        }
     }
 
-    void LoadDiskCache()
+    byte[]? ResolveCatalogKey(out bool isLockedPassword)
+    {
+        isLockedPassword = false;
+        var dek = getProfileDek?.Invoke();
+        if (dek is not null)
+            return HKDF.DeriveKey(HashAlgorithmName.SHA256, dek, 32, info: HistoryCrypto.CatalogAad.ToArray());
+        var keyRead = HistoryCrypto.ReadKey(dir);
+        if (keyRead.Kind == HistoryCrypto.KeyKind.Password)
+        {
+            isLockedPassword = true;
+            return null;
+        }
+        if (keyRead is { Kind: HistoryCrypto.KeyKind.Machine, Dek: { } diskDek })
+        {
+            try
+            {
+                return HKDF.DeriveKey(HashAlgorithmName.SHA256, diskDek, 32, info: HistoryCrypto.CatalogAad.ToArray());
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(diskDek);
+            }
+        }
+        return null;
+    }
+
+    void LoadDiskCache(byte[]? catalogKey)
     {
         if (cacheLoaded) return;
         cacheLoaded = true;
@@ -94,6 +147,15 @@ internal sealed class ModelCatalogCache
         try
         {
             var bytes = StoreFile.ReadAllBytesCapped(cachePath, MaxCatalogCacheBytes);
+            if (HistoryCrypto.IsEncrypted(bytes))
+            {
+                if (catalogKey is null) return;
+                bytes = HistoryCrypto.Decrypt(catalogKey, bytes, HistoryCrypto.CatalogAad);
+            }
+            else if (HistoryCrypto.IsPasswordProtected(dir))
+            {
+                return;
+            }
             var disk = JsonSerializer.Deserialize<DiskCatalogCache>(bytes, AppJson.Options);
             if (disk?.Entries is null) return;
             foreach (var entry in disk.Entries)
@@ -113,7 +175,7 @@ internal sealed class ModelCatalogCache
         }
     }
 
-    void SaveDiskCache()
+    void SaveDiskCache(byte[]? catalogKey)
     {
         if (isPersistenceDisabled() || !Directory.Exists(dir)) return;
         try
@@ -143,7 +205,10 @@ internal sealed class ModelCatalogCache
                     Entries = entries,
                 };
                 var json = JsonSerializer.SerializeToUtf8Bytes(payload, AppJson.Options);
-                StoreFile.WriteAtomicRestrictedBytes(cachePath, json);
+                var toWrite = catalogKey is not null
+                    ? HistoryCrypto.Encrypt(catalogKey, json, HistoryCrypto.CatalogAad)
+                    : json;
+                StoreFile.WriteAtomicRestrictedBytes(cachePath, toWrite);
             }
         }
         catch (Exception)
@@ -152,8 +217,14 @@ internal sealed class ModelCatalogCache
         }
     }
 
-    static string NormalizeCacheUrl(string url) => url.Trim().TrimEnd('/');
+    static string NormalizeCacheUrl(string url) => ProviderUrls.StripQuery(url.Trim()).TrimEnd('/');
 
-    static string HashKey(string apiKey) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(apiKey.Trim())));
+    static string HashKey(string apiKey, byte[]? catalogKey)
+    {
+        var bytes = Encoding.UTF8.GetBytes(apiKey.Trim());
+        var hash = catalogKey is not null
+            ? HMACSHA256.HashData(catalogKey, bytes)
+            : SHA256.HashData(bytes);
+        return Convert.ToHexString(hash);
+    }
 }

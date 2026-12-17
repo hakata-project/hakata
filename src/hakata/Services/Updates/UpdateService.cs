@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Infrastructure;
+using Hakata.Models;
 
 namespace Hakata.Services;
 
@@ -27,11 +28,11 @@ internal sealed class UpdateService : IUpdateService
     readonly HttpClient http;
     readonly IUpdateInstaller installer;
 
-    public UpdateService(AppMetadata metadata, HttpClient http, IUpdateInstaller? installer = null)
+    public UpdateService(AppMetadata metadata, HttpClient http, IUpdateInstaller? installer = null, AppSettings? settings = null)
     {
         this.metadata = metadata;
         this.http = http;
-        this.installer = installer ?? new VelopackInstaller(metadata);
+        this.installer = installer ?? new VelopackInstaller(metadata, settings);
     }
 
     public async Task<UpdateResponse?> CheckForUpdates()
@@ -58,13 +59,15 @@ internal sealed class UpdateService : IUpdateService
         var parsedVersion = TagVersion(rawTag);
         // an unreadable tag claims no update instead of failing the whole check
         if (parsedVersion is null || metadata.Version >= parsedVersion) return null;
+        if (releaseUrl.Length > 0 && !IsTrustedReleaseUrl(releaseUrl, metadata))
+            releaseUrl = metadata.ReleaseByTagLink(Uri.EscapeDataString(rawTag));
         return new UpdateResponse(TrimTagPrefix(rawTag), releaseUrl, releaseNotes);
     }
 
     async Task<(string Tag, string Url, string Notes)> FetchReleaseMetadataAsync(string version, CancellationToken ct)
     {
         var fallbackTag = TrimTagPrefix(version);
-        var fallbackUrl = metadata.ReleaseByTagLink($"v{fallbackTag}");
+        var fallbackUrl = metadata.ReleaseByTagLink(Uri.EscapeDataString($"v{fallbackTag}"));
         if (metadata.APILink.Length == 0) return (fallbackTag, fallbackUrl, "");
 
         foreach (var candidate in new[] { $"v{fallbackTag}", fallbackTag })
@@ -75,9 +78,12 @@ internal sealed class UpdateService : IUpdateService
                     .ConfigureAwait(false);
                 if (json is null || !TryParseRelease(json, out var rawTag, out var url, out var notes)) continue;
                 var tag = TrimTagPrefix(rawTag);
+                var safeUrl = IsTrustedReleaseUrl(url, metadata)
+                    ? url
+                    : metadata.ReleaseByTagLink(Uri.EscapeDataString(candidate));
                 return (
                     tag.Length > 0 ? tag : fallbackTag,
-                    url.Length > 0 ? url : metadata.ReleaseByTagLink(candidate),
+                    safeUrl,
                     notes);
             }
             catch (Exception)
@@ -88,6 +94,18 @@ internal sealed class UpdateService : IUpdateService
         }
 
         return (fallbackTag, fallbackUrl, "");
+    }
+
+    internal static bool IsTrustedReleaseUrl(string? url, AppMetadata metadata)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return false;
+        if (!Uri.TryCreate(metadata.RepoUrl, UriKind.Absolute, out var repo)) return false;
+        if (!string.Equals(uri.Host, repo.Host, StringComparison.OrdinalIgnoreCase)) return false;
+        var repoPrefix = repo.AbsolutePath.TrimEnd('/') + "/releases/";
+        return uri.AbsolutePath.StartsWith(repoPrefix, StringComparison.OrdinalIgnoreCase);
     }
 
     async Task<string?> SendGitHubGetAsync(string url, bool throwOnErrorStatus, CancellationToken ct)

@@ -175,7 +175,7 @@ public static class Profiles
             throw new InvalidOperationException($"profile '{name}' already exists");
     }
 
-    static InstanceGuard AcquireProfileGuard(string dir)
+    internal static InstanceGuard AcquireProfileGuard(string dir)
     {
         var guard = new InstanceGuard();
         if (!guard.TryAcquire(dir))
@@ -225,7 +225,11 @@ public static class Profiles
                     throw new InvalidOperationException($"'{source.Name}' is password-protected — unlock it to clone");
                 if (read.Dek is null)
                     throw new InvalidOperationException($"could not read key for '{source.Name}'");
-                bytes = HistoryCrypto.Decrypt(read.Dek, bytes);
+                bytes = HistoryCrypto.Decrypt(read.Dek, bytes, HistoryCrypto.SettingsAad);
+            }
+            else if (HistoryCrypto.ReadKey(source.Dir).Kind != HistoryCrypto.KeyKind.Missing)
+            {
+                throw new InvalidOperationException($"refusing plaintext settings.json for '{source.Name}' while a profile key exists");
             }
             clonedSettings = JsonSerializer.Deserialize<AppSettings>(bytes, AppJson.Options)
                 ?? throw new InvalidOperationException($"could not read settings from '{source.Name}'");

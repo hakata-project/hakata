@@ -18,58 +18,75 @@ namespace Hakata.Infrastructure;
 internal static class HistoryCrypto
 {
     // file layout: magic + 12-byte GCM nonce + 16-byte GCM tag + ciphertext
-    static readonly byte[] Magic = "OTENC1"u8.ToArray();
+    static readonly byte[] MagicV1 = "OTENC1"u8.ToArray();
+    static readonly byte[] MagicV2 = "OTENC2"u8.ToArray();
     const int NonceSize = 12;
     const int TagSize = 16;
 
-    public static bool IsEncrypted(byte[] file) => file.AsSpan().StartsWith(Magic);
+    internal static ReadOnlySpan<byte> SettingsAad => "hakata:settings:v1"u8;
+    internal static ReadOnlySpan<byte> HistoryAad => "hakata:history:v1"u8;
+    internal static ReadOnlySpan<byte> SoundAad => "hakata:sound:v1"u8;
+    internal static ReadOnlySpan<byte> CatalogAad => "hakata:catalog:v1"u8;
+
+    public static bool IsEncrypted(byte[] file) =>
+        file.AsSpan().StartsWith(MagicV2) || file.AsSpan().StartsWith(MagicV1);
 
     /// <summary>
     /// True when the file at <paramref name="path"/> starts with the magic. Reads only the first
-    /// <see cref="Magic"/> bytes, never the whole file, so the posture for an oversized store can
+    /// magic bytes, never the whole file, so the posture for an oversized store can
     /// be decided without sizing any buffer from it.
     /// </summary>
     public static bool IsEncryptedAt(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.None);
-        var head = new byte[Magic.Length];
-        return fs.ReadAtLeast(head, Magic.Length, throwOnEndOfStream: false) == Magic.Length
-            && head.AsSpan().SequenceEqual(Magic);
+        var head = new byte[MagicV2.Length];
+        return fs.ReadAtLeast(head, MagicV2.Length, throwOnEndOfStream: false) == MagicV2.Length
+            && (head.AsSpan().SequenceEqual(MagicV2) || head.AsSpan().SequenceEqual(MagicV1));
     }
 
-    public static byte[] Encrypt(byte[] key, byte[] plaintext)
+    public static byte[] Encrypt(byte[] key, byte[] plaintext) =>
+        EncryptCore(key, plaintext, MagicV1, ReadOnlySpan<byte>.Empty);
+
+    public static byte[] Encrypt(byte[] key, byte[] plaintext, ReadOnlySpan<byte> aad) =>
+        EncryptCore(key, plaintext, MagicV2, aad);
+
+    static byte[] EncryptCore(byte[] key, byte[] plaintext, byte[] magic, ReadOnlySpan<byte> aad)
     {
         var nonce = RandomNumberGenerator.GetBytes(NonceSize);
         var tag = new byte[TagSize];
         var cipher = new byte[plaintext.Length];
         using var gcm = new AesGcm(key, TagSize);
-        gcm.Encrypt(nonce, plaintext, cipher, tag);
-        var file = new byte[Magic.Length + NonceSize + TagSize + cipher.Length];
-        Magic.CopyTo(file, 0);
-        nonce.CopyTo(file, Magic.Length);
-        tag.CopyTo(file, Magic.Length + NonceSize);
-        cipher.CopyTo(file, Magic.Length + NonceSize + TagSize);
+        gcm.Encrypt(nonce, plaintext, cipher, tag, aad);
+        var file = new byte[magic.Length + NonceSize + TagSize + cipher.Length];
+        magic.CopyTo(file, 0);
+        nonce.CopyTo(file, magic.Length);
+        tag.CopyTo(file, magic.Length + NonceSize);
+        cipher.CopyTo(file, magic.Length + NonceSize + TagSize);
         return file;
     }
 
     /// <summary>Throws <see cref="CryptographicException"/> on a tampered or wrongly-keyed file.</summary>
-    public static byte[] Decrypt(byte[] key, byte[] file)
+    public static byte[] Decrypt(byte[] key, byte[] file, ReadOnlySpan<byte> aad = default)
     {
         // a file cut below magic + nonce + tag is a truncated store: report it as a failed
         // decryption, not as a bad argument, so Load treats it like any tampered store
-        if (file.Length < Magic.Length + NonceSize + TagSize || !IsEncrypted(file))
+        var isV2 = file.AsSpan().StartsWith(MagicV2);
+        var isV1 = !isV2 && file.AsSpan().StartsWith(MagicV1);
+        if ((!isV2 && !isV1) || file.Length < MagicV2.Length + NonceSize + TagSize)
             throw new CryptographicException("not an encrypted history");
         // an oversized file is not a store this app wrote (the history is capped at 200 entries):
         // refuse it before the plaintext buffer below is sized from it, so unauthenticated bytes
         // never drive an allocation even when Decrypt is called directly
         if (file.Length > StoreFile.MaxStoreBytes)
             throw new CryptographicException("encrypted store is over the size cap");
-        var nonce = file.AsSpan(Magic.Length, NonceSize);
-        var tag = file.AsSpan(Magic.Length + NonceSize, TagSize);
-        var cipher = file.AsSpan(Magic.Length + NonceSize + TagSize);
+        var magicLen = MagicV2.Length;
+        var nonce = file.AsSpan(magicLen, NonceSize);
+        var tag = file.AsSpan(magicLen + NonceSize, TagSize);
+        var cipher = file.AsSpan(magicLen + NonceSize + TagSize);
         var plain = new byte[cipher.Length];
         using var gcm = new AesGcm(key, TagSize);
-        gcm.Decrypt(nonce, cipher, tag, plain);
+        if (isV2) gcm.Decrypt(nonce, cipher, tag, plain, aad);
+        else gcm.Decrypt(nonce, cipher, tag, plain);
         return plain;
     }
 
@@ -83,10 +100,14 @@ internal static class HistoryCrypto
     public sealed record KeyRead(KeyKind Kind, byte[]? Dek);
 
     const string PasswordHeaderScheme = "pwd";
-    const string PasswordHeaderVersion = "v1";
-    const string PasswordHeaderPrefix = PasswordHeaderScheme + ":" + PasswordHeaderVersion + ":";
+    const string PasswordHeaderVersionV1 = "v1";
+    const string PasswordHeaderVersionV2 = "v2";
+    const string PasswordHeaderPrefixV1 = PasswordHeaderScheme + ":" + PasswordHeaderVersionV1 + ":";
+    const string PasswordHeaderPrefixV2 = PasswordHeaderScheme + ":" + PasswordHeaderVersionV2 + ":";
 
-    public static bool IsPasswordHeader(string text) => text.StartsWith(PasswordHeaderPrefix, StringComparison.Ordinal);
+    public static bool IsPasswordHeader(string text) =>
+        text.StartsWith(PasswordHeaderPrefixV2, StringComparison.Ordinal) ||
+        text.StartsWith(PasswordHeaderPrefixV1, StringComparison.Ordinal);
 
     /// <summary>True when the key file in <paramref name="dir"/> is password-wrapped. The key file is a
     /// small header; a huge one is refused before it is read (treated as unreadable, i.e. not a password file).</summary>
@@ -122,19 +143,29 @@ internal static class HistoryCrypto
         // before allocating (StoreFile.MaxStoreBytes bounds the read)
         try { raw = StoreFile.ReadAllBytesCapped(path, StoreFile.MaxStoreBytes); }
         catch (Exception) { return new(KeyKind.Unreadable, null); }
-        if (raw.AsSpan().StartsWith("pwd:v1:"u8)) return new(KeyKind.Password, null);
+        if (raw.AsSpan().StartsWith("pwd:v2:"u8) || raw.AsSpan().StartsWith("pwd:v1:"u8))
+            return new(KeyKind.Password, null);
         if (OperatingSystem.IsWindows())
         {
             try
             {
+                var encoded = Encoding.UTF8.GetString(raw);
+                if (!encoded.StartsWith(KeyProtector.Marker, StringComparison.Ordinal))
+                    return new(KeyKind.Unreadable, null);
                 // Unprotect returns "" when the DPAPI blob belongs to another user or machine
-                var dek = KeyProtector.Unprotect(Encoding.UTF8.GetString(raw));
-                return dek.Length == 0 ? new(KeyKind.Unreadable, null)
-                    : new(KeyKind.Machine, Convert.FromBase64String(dek));
+                var dek = KeyProtector.Unprotect(encoded);
+                if (dek.Length == 0) return new(KeyKind.Unreadable, null);
+                var dekBytes = Convert.FromBase64String(dek);
+                if (dekBytes.Length != 32)
+                {
+                    CryptographicOperations.ZeroMemory(dekBytes);
+                    return new(KeyKind.Unreadable, null);
+                }
+                return new(KeyKind.Machine, dekBytes);
             }
             catch (Exception)
             {
-                // a blob whose unwrapped plaintext is not the base64 key is unreadable, not an error
+                // a blob whose unwrapped plaintext is not a valid 32-byte base64 key is unreadable, not an error
                 return new(KeyKind.Unreadable, null);
             }
         }
@@ -175,6 +206,7 @@ internal static class HistoryCrypto
         }
         catch (IOException)
         {
+            CryptographicOperations.ZeroMemory(key);
             StoreFile.DeleteQuietly(tmp);
             return ReadKey(dir, fileName) is { Kind: KeyKind.Machine, Dek: { } winner } ? winner : null;
         }
@@ -192,18 +224,31 @@ internal static class HistoryCrypto
 
     internal static bool IsUnlockLockedOut => Volatile.Read(ref failedUnlockAttempts) >= MaxUnlockAttempts;
 
-    /// <summary>pwd:v1:salt:iterations:nonce:tag:wrapped — PBKDF2-SHA256 derives the KEK, AES-GCM wraps the DEK.</summary>
+    /// <summary>pwd:v2:salt:iterations:nonce:tag:wrapped — PBKDF2-SHA256 derives the KEK, AES-GCM wraps the DEK with header AAD.</summary>
     public static string WrapPassword(byte[] dek, string password)
     {
         var salt = RandomNumberGenerator.GetBytes(16);
-        var kek = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, 32);
-        var nonce = RandomNumberGenerator.GetBytes(NonceSize);
-        var tag = new byte[TagSize];
-        var wrapped = new byte[dek.Length];
-        using (var gcm = new AesGcm(kek, TagSize)) gcm.Encrypt(nonce, dek, wrapped, tag);
-        return string.Join(':',
-            PasswordHeaderScheme, PasswordHeaderVersion, Convert.ToBase64String(salt), Pbkdf2Iterations.ToString(),
-            Convert.ToBase64String(nonce), Convert.ToBase64String(tag), Convert.ToBase64String(wrapped));
+        var pwBytes = Encoding.UTF8.GetBytes(password);
+        byte[]? kek = null;
+        try
+        {
+            kek = Rfc2898DeriveBytes.Pbkdf2(pwBytes, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, 32);
+            var nonce = RandomNumberGenerator.GetBytes(NonceSize);
+            var tag = new byte[TagSize];
+            var wrapped = new byte[dek.Length];
+            var saltB64 = Convert.ToBase64String(salt);
+            var nonceB64 = Convert.ToBase64String(nonce);
+            var headerPrefix = $"{PasswordHeaderScheme}:{PasswordHeaderVersionV2}:{saltB64}:{Pbkdf2Iterations}:{nonceB64}";
+            var aad = Encoding.UTF8.GetBytes(headerPrefix);
+            using (var gcm = new AesGcm(kek, TagSize))
+                gcm.Encrypt(nonce, dek, wrapped, tag, aad);
+            return string.Join(':', headerPrefix, Convert.ToBase64String(tag), Convert.ToBase64String(wrapped));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(pwBytes);
+            if (kek is not null) CryptographicOperations.ZeroMemory(kek);
+        }
     }
 
     /// <summary>The data key, or null on a wrong password (the GCM tag fails), a malformed header,
@@ -212,26 +257,43 @@ internal static class HistoryCrypto
     {
         if (Volatile.Read(ref failedUnlockAttempts) >= MaxUnlockAttempts) return null;
         byte[]? dek = null;
+        byte[]? pwBytes = null;
+        byte[]? kek = null;
         try
         {
             var parts = header.Split(':');
             // the KDF work factor is this build's constant, never the header's count: a crafted
             // key file must not be able to make one unlock grind for seconds of CPU, so a count
             // other than the one this build writes is rejected before any KDF work runs
-            if (parts.Length == 7 && parts[0] == "pwd" && parts[1] == "v1"
+            if (parts.Length == 7 && parts[0] == "pwd" && (parts[1] == "v2" || parts[1] == "v1")
                 && parts[3] == Pbkdf2Iterations.ToString())
             {
-                var kek = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password),
+                pwBytes = Encoding.UTF8.GetBytes(password);
+                kek = Rfc2898DeriveBytes.Pbkdf2(pwBytes,
                     Convert.FromBase64String(parts[2]), Pbkdf2Iterations, HashAlgorithmName.SHA256, 32);
                 var wrapped = Convert.FromBase64String(parts[6]);
                 dek = new byte[wrapped.Length];
                 using var gcm = new AesGcm(kek, TagSize);
-                gcm.Decrypt(Convert.FromBase64String(parts[4]), wrapped, Convert.FromBase64String(parts[5]), dek);
+                if (parts[1] == "v2")
+                {
+                    var aad = Encoding.UTF8.GetBytes($"{parts[0]}:{parts[1]}:{parts[2]}:{parts[3]}:{parts[4]}");
+                    gcm.Decrypt(Convert.FromBase64String(parts[4]), wrapped, Convert.FromBase64String(parts[5]), dek, aad);
+                }
+                else
+                {
+                    gcm.Decrypt(Convert.FromBase64String(parts[4]), wrapped, Convert.FromBase64String(parts[5]), dek);
+                }
             }
         }
         catch (Exception)
         {
+            if (dek is not null) CryptographicOperations.ZeroMemory(dek);
             dek = null;
+        }
+        finally
+        {
+            if (pwBytes is not null) CryptographicOperations.ZeroMemory(pwBytes);
+            if (kek is not null) CryptographicOperations.ZeroMemory(kek);
         }
         if (dek is null) Interlocked.Increment(ref failedUnlockAttempts);
         else Interlocked.Exchange(ref failedUnlockAttempts, 0);

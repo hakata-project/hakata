@@ -182,10 +182,10 @@ public static partial class SecretGuard
     [GeneratedRegex(@"^[A-Za-z_]\w*(?:\??\.[A-Za-z_]\w*)*\(|^[A-Za-z_]+(?:\??\.[A-Za-z_]+)+$", RegexOptions.CultureInvariant, 50)]
     private static partial Regex CodeExpressionRegex();
 
-    [GeneratedRegex(@"-----BEGIN (?:[A-Z0-9 ]+ )?(?:PRIVATE KEY|OPENSSH PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9 ]+ )?(?:PRIVATE KEY|OPENSSH PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----|(?:[ \t]*\r?\n[A-Za-z0-9+/= \t]{16,}){1,200})?", RegexOptions.CultureInvariant, 100)]
+    [GeneratedRegex(@"-----BEGIN (?:[A-Z0-9 ]+ )?(?:PRIVATE KEY|OPENSSH PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----(?:[\s\S]{0,65536}?-----END (?:[A-Z0-9 ]+ )?(?:PRIVATE KEY|OPENSSH PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----|(?:[ \t]*\r?\n(?:[A-Za-z0-9-]+:[^\r\n]*|[ \t]*(?=\r?\n(?:[A-Za-z0-9-]+:[^\r\n]*|[A-Za-z0-9+/=]{8,}))|=[A-Za-z0-9+/]{4}|[A-Za-z0-9+/= \t]{16,}|[A-Za-z0-9+/]{1,15}={1,2})){1,1000})?", RegexOptions.CultureInvariant, 100)]
     private static partial Regex PrivateKeyBlockRegex();
 
-    [GeneratedRegex(@"PuTTY-User-Key-File-[23]:[^\r\n]*(?:\r?\n[\s\S]{0,16384}?Private-MAC:\s*[0-9a-fA-F]+)?", RegexOptions.CultureInvariant, 100)]
+    [GeneratedRegex(@"PuTTY-User-Key-File-[23]:[^\r\n]*(?:\r?\n[\s\S]{0,65536}?Private-MAC:\s*[0-9a-fA-F]+|(?:[ \t]*\r?\n(?:[A-Za-z0-9-]+:[^\r\n]*|[A-Za-z0-9+/= \t]{16,}))*)", RegexOptions.CultureInvariant, 100)]
     private static partial Regex PuTTyPrivateKeyRegex();
 
     [GeneratedRegex(@"\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b", RegexOptions.CultureInvariant, 50)]

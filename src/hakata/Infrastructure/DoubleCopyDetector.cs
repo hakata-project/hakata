@@ -1,16 +1,19 @@
 using System;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 
 namespace Hakata.Infrastructure;
 
-/// <summary>Detects two consecutive clipboard copies of the same non-empty text within a short interval.</summary>
+/// <summary>Detects two consecutive clipboard copies of the same non-empty text within a short interval
+/// while keeping only a cryptographic digest in memory rather than plaintext clipboard contents.</summary>
 public sealed class DoubleCopyDetector
 {
     readonly Lock gate = new();
     readonly TimeSpan minInterval;
     readonly TimeSpan maxInterval;
     DateTimeOffset lastCopyAt = DateTimeOffset.MinValue;
-    string? lastText;
+    byte[]? lastTextHash;
     DateTimeOffset suppressUntil = DateTimeOffset.MinValue;
 
     public DoubleCopyDetector(TimeSpan? minInterval = null, TimeSpan? maxInterval = null)
@@ -38,7 +41,11 @@ public sealed class DoubleCopyDetector
     void ResetCore()
     {
         lastCopyAt = DateTimeOffset.MinValue;
-        lastText = null;
+        if (lastTextHash is not null)
+        {
+            CryptographicOperations.ZeroMemory(lastTextHash);
+            lastTextHash = null;
+        }
     }
 
     /// <summary>Records a clipboard text update and returns true when it forms a double-copy.</summary>
@@ -57,23 +64,30 @@ public sealed class DoubleCopyDetector
                 return false;
             }
 
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
             var elapsed = now - lastCopyAt;
-            if (lastText is not null &&
+            if (lastTextHash is not null &&
                 elapsed >= minInterval &&
                 elapsed <= maxInterval &&
-                string.Equals(lastText, text, StringComparison.Ordinal))
+                CryptographicOperations.FixedTimeEquals(lastTextHash, hash))
             {
+                CryptographicOperations.ZeroMemory(hash);
                 ResetCore();
                 return true;
             }
 
             // Duplicate clipboard notifications fired within minInterval (e.g., multi-format writes)
             // belong to the same copy action and must not advance the window or trigger.
-            if (lastText is not null && elapsed < minInterval && string.Equals(lastText, text, StringComparison.Ordinal))
+            if (lastTextHash is not null && elapsed < minInterval &&
+                CryptographicOperations.FixedTimeEquals(lastTextHash, hash))
+            {
+                CryptographicOperations.ZeroMemory(hash);
                 return false;
+            }
 
+            ResetCore();
             lastCopyAt = now;
-            lastText = text;
+            lastTextHash = hash;
             return false;
         }
     }

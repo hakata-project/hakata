@@ -215,7 +215,7 @@ public partial class SelfTest
             h.Add(new HistoryEntry { From = "en", To = "de", Source = "hello secret", Output = "hallo geheim" });
             var dbPath = Path.Combine(dir, "history.db");
             var bytes = File.ReadAllBytes(dbPath);
-            Assert.True(bytes.AsSpan().StartsWith("OTENC1"u8), "encryption: the store carries the encrypted header");
+            Assert.True(bytes.AsSpan().StartsWith("OTENC2"u8), "encryption: the store carries the encrypted header");
             Assert.True(!Encoding.UTF8.GetString(bytes).Contains("hello secret"),
                 "encryption: no source text sits in the file plaintext");
             Assert.True(File.Exists(Path.Combine(dir, "history.key")), "encryption: the key file exists");
@@ -251,7 +251,7 @@ public partial class SelfTest
             Assert.True(keyless.RecoveryNotice is { Length: > 0 } && keyless.RecoveryNotice.Contains("not saved"),
                 "encryption: a missing key reports that writing is disabled");
             keyless.Add(new HistoryEntry { Source = "c", Output = "d" });
-            Assert.True(File.ReadAllBytes(Path.Combine(dir2, "history.db")).AsSpan().StartsWith("OTENC1"u8),
+            Assert.True(File.ReadAllBytes(Path.Combine(dir2, "history.db")).AsSpan().StartsWith("OTENC2"u8),
                 "encryption: a keyless store is not overwritten");
             try { Directory.Delete(dir2, true); } catch (Exception) { }
 
@@ -367,7 +367,7 @@ public partial class SelfTest
                 var h = new History(dir3);
                 h.Add(new HistoryEntry { From = "en", To = "de", Source = "round trip", Output = "Rundreise" });
                 var stored = StoreFile.ReadAllBytesCapped(Path.Combine(dir3, "history.db"), StoreFile.MaxStoreBytes);
-                var plainBytes = HistoryCrypto.Decrypt(HistoryCrypto.LoadKey(dir3)!, stored);
+                var plainBytes = HistoryCrypto.Decrypt(HistoryCrypto.LoadKey(dir3)!, stored, HistoryCrypto.HistoryAad);
                 Assert.True(HistoryCrypto.IsEncrypted(stored) && plainBytes.Length > 0,
                     "store caps: an under-cap store reads through the capped helper and decrypts");
                 var reloaded = new History(dir3);
@@ -401,7 +401,7 @@ public partial class SelfTest
             Assert.True(Path.GetFileNameWithoutExtension(files[0]) != "entry1-" + contentKey,
                 "cache encryption: the file name is a keyed MAC, not the content hash");
             var raw = File.ReadAllBytes(files[0]);
-            Assert.True(raw.AsSpan().StartsWith("OTENC1"u8) && !Encoding.ASCII.GetString(raw).Contains("FAKE-MP3-DATA"),
+            Assert.True(raw.AsSpan().StartsWith("OTENC2"u8) && !Encoding.ASCII.GetString(raw).Contains("FAKE-MP3-DATA"),
                 "cache encryption: the clip on disk is ciphertext");
             Assert.True(cache.Get("entry1", contentKey) is { } hit && hit.Audio.SequenceEqual(audio) && hit.MimeType == "audio/mpeg",
                 "cache encryption: the clip decrypts back for playback");
@@ -486,7 +486,7 @@ public partial class SelfTest
 
             // saving while unlocked must keep the password wrap, not clobber the key file
             locked.Add(new HistoryEntry { From = "en", To = "de", Source = "secret three", Output = "geheim drei" });
-            Assert.True(File.ReadAllText(HistoryCrypto.KeyPath(dir)).StartsWith("pwd:v1:"),
+            Assert.True(File.ReadAllText(HistoryCrypto.KeyPath(dir)).StartsWith("pwd:v2:"),
                 "password: saving keeps the password-wrapped key file");
 
             // "new machine": copy the folder, the machine key is useless there, the password unlocks
@@ -585,7 +585,7 @@ public partial class SelfTest
             {
                 wrap + ":extra",
                 string.Join(':', parts.Take(6)),
-                string.Join(':', new[] { "pwd", "v2", parts[2], parts[3], parts[4], parts[5], parts[6] }),
+                string.Join(':', new[] { "pwd", "v3", parts[2], parts[3], parts[4], parts[5], parts[6] }),
                 string.Join(':', new[] { "pw", "v1", parts[2], parts[3], parts[4], parts[5], parts[6] }),
                 string.Join(':', hugeSalt),
                 string.Join(':', badB64),

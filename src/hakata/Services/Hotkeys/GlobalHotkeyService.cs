@@ -13,7 +13,8 @@ public sealed record QuickTranslateTrigger(
     string Text,
     IntPtr TargetWindow,
     PixelPoint CursorPosition,
-    bool FromDoubleCopy);
+    bool FromDoubleCopy,
+    uint TargetPid = 0);
 
 /// <summary>
 /// Registers the configured global hotkey and double-copy listener on Windows and captures
@@ -149,51 +150,83 @@ public sealed class GlobalHotkeyService : IDisposable
         ctrlCTracker.SuppressFor(span, now);
     }
 
-    public async Task<bool> TryCopyTextAsync(string text, IClipboard? fallbackClipboard = null)
+    public async Task<bool> TryCopyTextAsync(string text, IClipboard? fallbackClipboard = null, bool sensitive = false)
     {
         if (string.IsNullOrEmpty(text)) return false;
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         if (clipboard is null) return false;
 
+        var isSensitive = sensitive || ContainsDetectedSecret(text);
         SuppressClipboardMonitoring();
-        if (!await TrySetClipboardTextAsync(clipboard, text))
+        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle))
             return false;
         SuppressClipboardMonitoring();
         return true;
     }
 
-    public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null)
+    public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null,
+        uint expectedPid = 0, bool sensitive = false)
     {
         if (string.IsNullOrEmpty(text)) return false;
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         if (clipboard is null) return false;
 
+        var isSensitive = sensitive || ContainsDetectedSecret(text);
         SuppressClipboardMonitoring();
-        if (!await TrySetClipboardTextAsync(clipboard, text))
+        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle))
             return false;
+        var seqAfterSet = OperatingSystem.IsWindows() ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
 
         if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow) || !Win32Input.IsWindow(targetWindow))
             return true;
 
+        if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+        {
+            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+            return false;
+        }
+
         await Task.Delay(40);
-        if (disposed || !Win32Input.IsWindow(targetWindow)) return false;
+        if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+        {
+            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+            return false;
+        }
 
         _ = Win32Input.SetForegroundWindow(targetWindow);
         for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
         {
             await Task.Delay(30);
-            if (disposed || !Win32Input.IsWindow(targetWindow)) return false;
+            if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+            {
+                if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+                return false;
+            }
             if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
         }
 
-        if (!Win32Input.IsTargetForeground(targetWindow))
+        if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+        {
+            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
             return false;
+        }
 
-        Win32Input.SendPasteShortcut();
-        return true;
+        var sent = Win32Input.SendPasteShortcut();
+        if (isSensitive)
+        {
+            if (sent) await Task.Delay(150);
+            Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+        }
+        return sent;
+    }
+
+    bool ContainsDetectedSecret(string text)
+    {
+        var opts = settingsService.Settings.BuildSecretGuardOptions();
+        return opts.Level != SecretProtectionLevel.Off && SecretGuard.Detect(text, opts) is not null;
     }
 
     void OnSettingsSaved()
@@ -257,13 +290,14 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var foreground = Win32Input.GetForegroundWindow();
         var ownWindow = IsOwnProcessWindow(foreground);
+        var pid = ownWindow ? 0u : Win32Input.GetWindowProcessId(foreground);
         var cursor = Win32Input.GetCursorPosition();
 
-        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor));
+        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid));
     }
 
-    internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor) =>
-        new("", ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false);
+    internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor, uint targetPid = 0) =>
+        new("", ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false, TargetPid: targetPid);
 
     void HandleRawInput(IntPtr lParam)
     {
@@ -299,10 +333,11 @@ public sealed class GlobalHotkeyService : IDisposable
 
         doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), DateTimeOffset.UtcNow);
         var cursor = Win32Input.GetCursorPosition();
-        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, foreground, cursor));
+        var pid = Win32Input.GetWindowProcessId(foreground);
+        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, foreground, pid, cursor));
     }
 
-    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, IntPtr foreground, PixelPoint cursor)
+    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, IntPtr foreground, uint targetPid, PixelPoint cursor)
     {
         if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
         var clipboard = hostWindow?.Clipboard;
@@ -319,6 +354,9 @@ public sealed class GlobalHotkeyService : IDisposable
         if (Win32Input.GetClipboardSequenceNumber() == seqBeforeFirst)
             return;
 
+        if (Win32Input.IsClipboardMonitoringExcluded())
+            return;
+
         var text = await TryReadClipboardTextAsync(clipboard);
         if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -327,7 +365,8 @@ public sealed class GlobalHotkeyService : IDisposable
             text.Trim(),
             foreground,
             cursor,
-            FromDoubleCopy: true));
+            FromDoubleCopy: true,
+            TargetPid: targetPid));
     }
 
     async Task HandleClipboardUpdateAsync()
@@ -336,6 +375,9 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var foreground = Win32Input.GetForegroundWindow();
         if (IsOwnProcessWindow(foreground)) return;
+
+        if (Win32Input.IsClipboardMonitoringExcluded())
+            return;
 
         var clipboard = hostWindow?.Clipboard;
         if (clipboard is null) return;
@@ -346,11 +388,13 @@ public sealed class GlobalHotkeyService : IDisposable
         if (!doubleCopy.OnClipboardText(text, now)) return;
 
         ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
+        var pid = Win32Input.GetWindowProcessId(foreground);
         QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
             text!.Trim(),
             foreground,
             Win32Input.GetCursorPosition(),
-            FromDoubleCopy: true));
+            FromDoubleCopy: true,
+            TargetPid: pid));
     }
 
     static bool IsOwnProcessWindow(IntPtr hwnd)
@@ -378,12 +422,16 @@ public sealed class GlobalHotkeyService : IDisposable
         return null;
     }
 
-    internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text)
+    internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text,
+        bool sensitive = false, IntPtr ownerHwnd = default)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try
             {
+                if (sensitive && OperatingSystem.IsWindows() &&
+                    Win32Input.TrySetSensitiveClipboardText(ownerHwnd, text))
+                    return true;
                 await clipboard.SetTextAsync(text);
                 return true;
             }

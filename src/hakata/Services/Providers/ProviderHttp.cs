@@ -42,6 +42,7 @@ internal static class ProviderHttp
     {
         "Host", "Content-Length", "Content-Type", "Transfer-Encoding", "Connection",
         "Keep-Alive", "Upgrade", "TE", "Trailer", "Proxy-Authorization", "Proxy-Connection",
+        "Authorization",
     };
 
     /// <summary>Bearer auth when a key is on file; a missing key stays headerless (local servers).</summary>
@@ -84,6 +85,7 @@ internal static class ProviderHttp
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var parsed)) return false;
         if (string.IsNullOrEmpty(parsed.Host)) return false;
         if (parsed.Scheme is not ("http" or "https" or "socks4" or "socks4a" or "socks5")) return false;
+        if (parsed.Scheme == "http" && !string.IsNullOrEmpty(parsed.UserInfo)) return false;
         uri = parsed;
         return true;
     }

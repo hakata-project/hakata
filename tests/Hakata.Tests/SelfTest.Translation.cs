@@ -2288,7 +2288,7 @@ public partial class SelfTest
             }
             var dbPath = Path.Combine(dir, "history.db");
             var key = HistoryCrypto.LoadKey(dir)!;
-            var plain = HistoryCrypto.Decrypt(key, File.ReadAllBytes(dbPath));
+            var plain = HistoryCrypto.Decrypt(key, File.ReadAllBytes(dbPath), HistoryCrypto.HistoryAad);
             var tmp = Path.Combine(dir, "legacy.db");
             File.WriteAllBytes(tmp, plain);
             using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tmp};Pooling=false"))
@@ -2298,7 +2298,7 @@ public partial class SelfTest
                 cmd.CommandText = "ALTER TABLE \"Entries\" DROP COLUMN \"OriginalOutput\";";
                 cmd.ExecuteNonQuery();
             }
-            File.WriteAllBytes(dbPath, HistoryCrypto.Encrypt(key, File.ReadAllBytes(tmp)));
+            File.WriteAllBytes(dbPath, HistoryCrypto.Encrypt(key, File.ReadAllBytes(tmp), HistoryCrypto.HistoryAad));
             File.Delete(tmp);
 
             using var loaded = new History(dir);

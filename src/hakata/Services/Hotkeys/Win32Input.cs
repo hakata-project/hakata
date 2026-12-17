@@ -168,6 +168,166 @@ internal static class Win32Input
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint RegisterClipboardFormat(string lpszFormat);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool IsClipboardFormatAvailable(uint format);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool CloseClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern IntPtr GetClipboardData(uint uFormat);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr GlobalLock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool GlobalUnlock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr GlobalFree(IntPtr hMem);
+
+    const uint CF_UNICODETEXT = 13;
+    const uint GMEM_MOVEABLE = 0x0002;
+
+    static readonly uint FmtExcludeMonitor = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+    static readonly uint FmtCanIncludeHistory = RegisterClipboardFormat("CanIncludeInClipboardHistory");
+    static readonly uint FmtCanUploadCloud = RegisterClipboardFormat("CanUploadToCloudClipboard");
+    static readonly uint FmtViewerIgnore = RegisterClipboardFormat("Clipboard Viewer Ignore");
+
+    internal static uint GetWindowProcessId(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !IsWindow(hwnd)) return 0;
+        _ = GetWindowThreadProcessId(hwnd, out var pid);
+        return pid;
+    }
+
+    internal static bool IsTargetWindowMatchingPid(IntPtr hwnd, uint expectedPid)
+    {
+        if (hwnd == IntPtr.Zero || !IsWindow(hwnd)) return false;
+        if (expectedPid == 0) return true;
+        return GetWindowProcessId(hwnd) == expectedPid;
+    }
+
+    internal static bool IsClipboardMonitoringExcluded()
+    {
+        if (FmtExcludeMonitor != 0 && IsClipboardFormatAvailable(FmtExcludeMonitor))
+            return true;
+        if (FmtViewerIgnore != 0 && IsClipboardFormatAvailable(FmtViewerIgnore))
+            return true;
+        if (FmtCanIncludeHistory != 0 && IsClipboardFormatAvailable(FmtCanIncludeHistory))
+        {
+            if (!OpenClipboard(IntPtr.Zero))
+                return true; // fail-closed while held
+            try
+            {
+                var hData = GetClipboardData(FmtCanIncludeHistory);
+                if (hData != IntPtr.Zero)
+                {
+                    var ptr = GlobalLock(hData);
+                    if (ptr != IntPtr.Zero)
+                    {
+                        try
+                        {
+                            if (Marshal.ReadInt32(ptr) == 0)
+                                return true;
+                        }
+                        finally { _ = GlobalUnlock(hData); }
+                    }
+                }
+            }
+            finally { _ = CloseClipboard(); }
+        }
+        return false;
+    }
+
+    internal static bool TrySetSensitiveClipboardText(IntPtr ownerHwnd, string text)
+    {
+        if (!OpenClipboard(ownerHwnd)) return false;
+        try
+        {
+            if (!EmptyClipboard()) return false;
+            var charCount = text.Length;
+            var bytes = checked((charCount + 1) * 2);
+            var hText = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
+            if (hText == IntPtr.Zero) return false;
+            var ptr = GlobalLock(hText);
+            if (ptr == IntPtr.Zero)
+            {
+                _ = GlobalFree(hText);
+                return false;
+            }
+            try
+            {
+                var charBuf = text.ToCharArray();
+                Marshal.Copy(charBuf, 0, ptr, charBuf.Length);
+                Marshal.WriteInt16(ptr, charBuf.Length * 2, 0);
+            }
+            finally { _ = GlobalUnlock(hText); }
+
+            if (SetClipboardData(CF_UNICODETEXT, hText) == IntPtr.Zero)
+            {
+                _ = GlobalFree(hText);
+                return false;
+            }
+
+            SetDwordClipboardFormat(FmtExcludeMonitor, 1);
+            SetDwordClipboardFormat(FmtCanIncludeHistory, 0);
+            SetDwordClipboardFormat(FmtCanUploadCloud, 0);
+            SetDwordClipboardFormat(FmtViewerIgnore, 1);
+            return true;
+        }
+        finally { _ = CloseClipboard(); }
+    }
+
+    static void SetDwordClipboardFormat(uint format, int value)
+    {
+        if (format == 0) return;
+        var hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)4);
+        if (hMem == IntPtr.Zero) return;
+        var ptr = GlobalLock(hMem);
+        if (ptr == IntPtr.Zero)
+        {
+            _ = GlobalFree(hMem);
+            return;
+        }
+        try { Marshal.WriteInt32(ptr, value); }
+        finally { _ = GlobalUnlock(hMem); }
+        if (SetClipboardData(format, hMem) == IntPtr.Zero)
+            _ = GlobalFree(hMem);
+    }
+
+    internal static void TryClearClipboardIfSequenceUnchanged(IntPtr ownerHwnd, uint expectedSeq)
+    {
+        if (GetClipboardSequenceNumber() != expectedSeq) return;
+        if (!OpenClipboard(ownerHwnd)) return;
+        try
+        {
+            if (GetClipboardSequenceNumber() == expectedSeq)
+                _ = EmptyClipboard();
+        }
+        finally { _ = CloseClipboard(); }
+    }
+
     [DllImport("user32.dll")]
     internal static extern uint GetClipboardSequenceNumber();
 
@@ -298,9 +458,9 @@ internal static class Win32Input
 
     static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
-    internal static void SendPasteShortcut() => SendCtrlShortcut(VK_V);
+    internal static bool SendPasteShortcut() => SendCtrlShortcut(VK_V);
 
-    static void SendCtrlShortcut(ushort keyVk)
+    static bool SendCtrlShortcut(ushort keyVk)
     {
         var inputs = new List<INPUT>(12);
 
@@ -313,7 +473,7 @@ internal static class Win32Input
         inputs.Add(Key(VK_CONTROL, keyUp: true));
 
         var arr = inputs.ToArray();
-        _ = SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>());
+        return SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>()) == (uint)arr.Length;
     }
 
     static void ReleaseIfDown(List<INPUT> inputs, params ushort[] keys)

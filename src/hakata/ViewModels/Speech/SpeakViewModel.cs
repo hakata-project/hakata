@@ -39,7 +39,12 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         this.coordinator = coordinator;
         this.history = history;
         this.currentEntry = currentEntry;
-        this.cache = cache ?? new SoundCache(Path.Combine(AppSettings.Dir, "sound-cache"));
+        var soundDir = Path.Combine(AppSettings.Dir, "sound-cache");
+        var profileDir = AppSettings.Dir;
+        this.cache = cache ?? new SoundCache(
+            soundDir,
+            () => history.DataKey ?? HistoryCrypto.LoadOrCreateKey(profileDir),
+            () => history.NeedsPassword && history.DataKey is null);
         this.textToSpeak = textToSpeak;
         this.status = status;
         this.addCost = addCost;

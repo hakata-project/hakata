@@ -56,11 +56,14 @@ internal static class LinkGuard
     /// A link a provider hands back for its own file. Fetched only when it points at a public host, so a
     /// hostile response cannot make the app probe this machine or the local network.
     /// </summary>
-    public static bool IsFetchableLink(string link, out Uri uri)
+    public static bool IsFetchableLink(string link, out Uri uri, bool requireHttps = false)
     {
         uri = null!;
         if (!Uri.TryCreate(link, UriKind.Absolute, out var parsed)) return false;
-        if (parsed.Scheme is not ("http" or "https")) return false;
+        if (requireHttps
+            ? !string.Equals(parsed.Scheme, "https", StringComparison.OrdinalIgnoreCase)
+            : parsed.Scheme is not ("http" or "https"))
+            return false;
         if (IsLocalTarget(parsed)) return false;
         uri = parsed;
         return true;
@@ -71,10 +74,10 @@ internal static class LinkGuard
     /// never reach the shell unvalidated.</summary>
     public static bool OpenExternal(string? url)
     {
-        if (string.IsNullOrWhiteSpace(url) || !IsFetchableLink(url, out _)) return false;
+        if (string.IsNullOrWhiteSpace(url) || !IsFetchableLink(url, out var parsed)) return false;
         try
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(parsed.AbsoluteUri) { UseShellExecute = true });
             return true;
         }
         catch (Exception)
@@ -85,8 +88,9 @@ internal static class LinkGuard
 
     internal static bool IsLocalTarget(Uri uri)
     {
-        var host = uri.Host;
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        var host = uri.Host.TrimEnd('.');
+        if (host.Length == 0 ||
+            host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
             host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
             host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
             host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase))
@@ -96,15 +100,28 @@ internal static class LinkGuard
         return !IsPublicAddress(ip);
     }
 
-    /// <summary>The gate on a client that carries credentials: a request with an
-    /// Authorization header may only be sent to an https URL whose host resolves exclusively to
+    internal static bool HasCredentials(HttpRequestMessage request) =>
+        request.Headers.Authorization is not null
+        || request.Headers.Contains("Authorization")
+        || request.Headers.Contains("X-Api-Key")
+        || request.Headers.Contains("Api-Key")
+        || request.Headers.Contains("Cookie")
+        || request.Headers.Contains("X-Auth-Token");
+
+    /// <summary>The gate on a client that carries credentials: a request with credential
+    /// headers may only be sent to an https URL whose host resolves exclusively to
     /// public addresses. Judged on exactly the addresses the connect will use, so a DNS answer that
     /// changes between the check and the connect cannot slip a credential through. A headerless
     /// request (no key configured) is always allowed, so keyless local servers stay reachable.</summary>
     internal static bool MaySendCredentials(HttpRequestMessage request, IPAddress[] resolved)
     {
-        if (request.Headers.Authorization is null) return true;
-        if (!string.Equals(request.RequestUri?.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!HasCredentials(request)) return true;
+        return IsValidCredentialDestination(request.RequestUri, resolved);
+    }
+
+    internal static bool IsValidCredentialDestination(Uri? uri, IPAddress[] resolved)
+    {
+        if (uri is null || !string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
         if (resolved.Length == 0) return false;
         foreach (var address in resolved)
         {
@@ -118,8 +135,13 @@ internal static class LinkGuard
     /// non-local literal targets instead of checking the proxy's IP address.</summary>
     internal static bool MaySendCredentialsThroughProxy(HttpRequestMessage request)
     {
-        if (request.Headers.Authorization is null) return true;
-        if (request.RequestUri is not { } uri) return false;
+        if (!HasCredentials(request)) return true;
+        return IsValidCredentialProxyDestination(request.RequestUri);
+    }
+
+    internal static bool IsValidCredentialProxyDestination(Uri? uri)
+    {
+        if (uri is null) return false;
         if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
         return !IsLocalTarget(uri);
     }
@@ -156,8 +178,20 @@ internal static class LinkGuard
     {
         if ((b[0] & 0xfe) == 0xfc) return false;                   // unique local fc00::/7
         if (b[0] == 0xff) return false;                            // multicast ff00::/8
+        if (b[0] == 0x01 && b[1] == 0x00 && IsZero(b, 2, 6))       // discard-only 100::/64
+            return false;
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) // documentation 2001:db8::/32
+            return false;
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x02 && b[4] == 0x00 && b[5] == 0x00) // benchmarking 2001:2::/48
+            return false;
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && ((b[3] & 0xf0) == 0x10 || (b[3] & 0xf0) == 0x20)) // ORCHID / ORCHIDv2 2001:10::/28, 2001:20::/28
+            return false;
+        if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && b[4] == 0x00 && b[5] == 0x01) // local-use NAT64 64:ff9b:1::/48
+            return false;
         // prefixes whose low bits carry an IPv4 destination: judge that destination, not the wrapper
         if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && IsZero(b, 4, 8))   // NAT64 64:ff9b::/96
+            return PublicV4(b[12..]);
+        if (IsZero(b, 0, 8) && b[8] == 0xff && b[9] == 0xff && b[10] == 0 && b[11] == 0)      // SIIT ::ffff:0:0:0/96
             return PublicV4(b[12..]);
         if (b[0] == 0x20 && b[1] == 0x02)                                     // 6to4 2002::/16, v4 in bytes 2..5
             return PublicV4(b[2..6]);

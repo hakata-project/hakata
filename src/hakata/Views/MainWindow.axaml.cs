@@ -34,8 +34,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     Task TranslateViewModel.IKeyboardHost.OpenSettingsAsync() => OpenSettingsAsync();
     async Task<string?> TranslateViewModel.IKeyboardHost.GetClipboardTextAsync() =>
         Clipboard is { } cb ? await cb.TryGetTextAsync() : null;
-    Task TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text) =>
-        Clipboard is { } cb ? cb.SetTextAsync(text) : Task.CompletedTask;
+    Task TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text)
+    {
+        if (hotkeyService is not null)
+            return hotkeyService.TryCopyTextAsync(text, Clipboard);
+        return Clipboard is { } cb ? cb.SetTextAsync(text) : Task.CompletedTask;
+    }
 
     readonly DispatcherTimer agoTimer;
     readonly DispatcherTimer disarmTimer;
@@ -342,19 +346,6 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         });
     }
 
-    static bool IsSymlink(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            return info.LinkTarget is not null || (info.Attributes & FileAttributes.ReparsePoint) != 0;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
     async Task LoadDroppedFileAsync(IStorageItem item)
     {
         if (item is not IStorageFile file) return;
@@ -364,13 +355,13 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             var localPath = file.TryGetLocalPath();
             if (localPath is not null)
             {
-                if (IsSymlink(localPath))
+                if (StoreFile.IsSymlinkOrHasSymlinkParent(localPath))
                 {
                     ViewModel.Status = $"{file.Name} is a symbolic link and will not be opened";
                     ViewModel.IsError = true;
                     return;
                 }
-                text = await StoreFile.ReadAllTextCappedAsync(localPath, MaxDropBytes);
+                text = await StoreFile.ReadAllTextCappedAsync(localPath, MaxDropBytes, rejectSymlinks: true);
             }
             else
             {
@@ -589,7 +580,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
                 if (ok)
                 {
-                    await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard);
+                    var sensitive = vm.HasSecretWarning ||
+                        SecretGuard.Detect(vm.OutputText, settingsService.Settings.BuildSecretGuardOptions()) is not null;
+                    await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
+                        expectedPid: trigger.TargetPid, sensitive: sensitive);
                     return;
                 }
                 if (!vm.IsError &&
@@ -625,15 +619,22 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         vm.CopyRequested += text =>
         {
             var cb = Clipboard ?? popup.Clipboard;
+            var sensitive = vm.HasSecretWarning ||
+                SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
             if (hotkeyService is not null)
-                _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb));
+                _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb, sensitive));
             else if (cb is not null)
-                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text));
+                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive));
         };
         vm.InsertRequested += (hwnd, text) =>
         {
             if (hotkeyService is not null)
-                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard));
+            {
+                var sensitive = vm.HasSecretWarning ||
+                    SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
+                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard,
+                    expectedPid: trigger.TargetPid, sensitive: sensitive));
+            }
         };
         vm.OpenInMainRequested += (src, from, to, entry) =>
         {

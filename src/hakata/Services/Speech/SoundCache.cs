@@ -16,9 +16,20 @@ namespace Hakata.Services;
 /// DPAPI-wrapped on Windows, 0600 elsewhere) — a copied folder yields no plaintext audio — and the
 /// file name is an HMAC of the content hash, so it does not even leak a verifiable hash of the text.
 /// </summary>
-public sealed class SoundCache(string folder)
+public sealed class SoundCache
 {
-    readonly string folder = folder;
+    readonly string folder;
+    readonly Func<byte[]?>? getProfileDek;
+    readonly Func<bool>? isLocked;
+
+    public SoundCache(string folder) : this(folder, null, null) { }
+
+    internal SoundCache(string folder, Func<byte[]?>? getProfileDek, Func<bool>? isLocked = null)
+    {
+        this.folder = folder;
+        this.getProfileDek = getProfileDek;
+        this.isLocked = isLocked;
+    }
 
     public string Folder => folder;
 
@@ -31,21 +42,46 @@ public sealed class SoundCache(string folder)
         return Convert.ToHexStringLower(hash[..16]);
     }
 
+    byte[]? DeriveProfileSoundKey()
+    {
+        if (isLocked?.Invoke() == true) return null;
+        var dek = getProfileDek?.Invoke();
+        if (dek is null) return null;
+        return HKDF.DeriveKey(HashAlgorithmName.SHA256, dek, 32, info: HistoryCrypto.SoundAad.ToArray());
+    }
+
     /// <summary>The clip for this entry and variant, or null when it was never rendered (or cannot be read).</summary>
     public (byte[] Audio, string MimeType)? Get(string entryId, string key)
     {
         try
         {
-            var k = HistoryCrypto.LoadKey(folder, "cache.key");
-            if (k is null) return null; // no readable key: the cache is a miss, never an error
-            // a clip is capped at write time; a bigger file is refused before it is read and
-            // simply counts as a cache miss, like any unreadable clip
-            var bytes = StoreFile.ReadAllBytesCapped(PathOf(entryId, key, k), StoreFile.MaxStoreBytes);
-            if (!HistoryCrypto.IsEncrypted(bytes)) return null;
-            var plain = HistoryCrypto.Decrypt(k, bytes);
-            var split = Array.IndexOf(plain, (byte)'\n');
-            if (split <= 0) return null;
-            return (plain[(split + 1)..], Encoding.UTF8.GetString(plain, 0, split));
+            if (isLocked?.Invoke() == true) return null;
+
+            var derived = DeriveProfileSoundKey();
+            if (derived is not null)
+            {
+                try
+                {
+                    if (TryReadClip(entryId, key, derived) is { } hit)
+                        return hit;
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(derived);
+                }
+            }
+
+            // Graceful fallback for standalone SoundCache or pre-upgrade clips under cache.key.
+            var legacy = HistoryCrypto.LoadKey(folder, "cache.key");
+            if (legacy is null) return null;
+            try
+            {
+                return TryReadClip(entryId, key, legacy);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(legacy);
+            }
         }
         catch (Exception)
         {
@@ -53,22 +89,44 @@ public sealed class SoundCache(string folder)
         }
     }
 
+    (byte[] Audio, string MimeType)? TryReadClip(string entryId, string key, byte[] k)
+    {
+        var path = PathOf(entryId, key, k);
+        if (!File.Exists(path)) return null;
+        // a clip is capped at write time; a bigger file is refused before it is read and
+        // simply counts as a cache miss, like any unreadable clip
+        var bytes = StoreFile.ReadAllBytesCapped(path, StoreFile.MaxStoreBytes);
+        if (!HistoryCrypto.IsEncrypted(bytes)) return null;
+        var plain = HistoryCrypto.Decrypt(k, bytes, HistoryCrypto.SoundAad);
+        var split = Array.IndexOf(plain, (byte)'\n');
+        if (split <= 0) return null;
+        return (plain[(split + 1)..], Encoding.UTF8.GetString(plain, 0, split));
+    }
+
     public void Put(string entryId, string key, byte[] audio, string mimeType)
     {
         try
         {
+            if (isLocked?.Invoke() == true) return;
             StoreFile.EnsurePrivateDir(folder); // clips are private; an env-mode dir may exist wider (S1.8)
-            var k = HistoryCrypto.LoadOrCreateKey(folder, "cache.key");
+            var k = DeriveProfileSoundKey() ?? (getProfileDek is null ? HistoryCrypto.LoadOrCreateKey(folder, "cache.key") : null);
             if (k is null) return; // a locked key cannot encrypt: the write is a miss, not an error
-            var mimeBytes = Encoding.UTF8.GetBytes(mimeType);
-            var plain = new byte[mimeBytes.Length + 1 + audio.Length];
-            mimeBytes.CopyTo(plain, 0);
-            plain[mimeBytes.Length] = (byte)'\n';
-            audio.CopyTo(plain, mimeBytes.Length + 1);
-            var path = PathOf(entryId, key, k);
-            // a clip of the user's text is private, like the history: the mode is set on the file
-            // handle before the first byte lands, so the clip is never briefly world-readable
-            StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain));
+            try
+            {
+                var mimeBytes = Encoding.UTF8.GetBytes(mimeType);
+                var plain = new byte[mimeBytes.Length + 1 + audio.Length];
+                mimeBytes.CopyTo(plain, 0);
+                plain[mimeBytes.Length] = (byte)'\n';
+                audio.CopyTo(plain, mimeBytes.Length + 1);
+                var path = PathOf(entryId, key, k);
+                // a clip of the user's text is private, like the history: the mode is set on the file
+                // handle before the first byte lands, so the clip is never briefly world-readable
+                StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain, HistoryCrypto.SoundAad));
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(k);
+            }
         }
         catch (Exception)
         {

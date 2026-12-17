@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using Hakata.Models;
 
@@ -12,23 +13,27 @@ namespace Hakata.Services;
 internal static class PresetTransfer
 {
     internal const int MaxImportEntries = 500;
+    internal const long MaxImportBytes = 2L * 1024 * 1024;
+    const int MaxIdLength = 128;
+    const int MaxNameLength = 128;
+    const int MaxContextLength = 1000;
 
     /// <summary>Serializes presets using the application's standard JSON options.</summary>
     internal static string Serialize(IEnumerable<TranslationPreset> items) =>
         JsonSerializer.Serialize(items, AppJson.Options);
 
     /// <summary>
-    /// Parses presets from JSON, skipping invalid, nameless, duplicate-id, or duplicate-name (case-insensitive)
-    /// entries, assigning GUIDs where missing, and capping at <paramref name="maxEntries"/>.
+    /// Stream-parses presets from a top-level JSON array, skipping invalid, nameless, duplicate-id,
+    /// or duplicate-name entries, bounding field lengths, and stopping once <paramref name="maxEntries"/>
+    /// or the scanned-element cap is reached.
     /// </summary>
     internal static List<TranslationPreset> ParseNewEntries(
         string json,
         IEnumerable<TranslationPreset> existing,
         int maxEntries = MaxImportEntries)
     {
-        TranslationPreset[] entries;
-        try { entries = JsonSerializer.Deserialize<TranslationPreset[]>(json, AppJson.Options) ?? []; }
-        catch (JsonException) { return []; } // garbage in, nothing merged
+        if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > MaxImportBytes)
+            return [];
 
         var existingIds = existing
             .Where(p => !string.IsNullOrEmpty(p.Id))
@@ -40,20 +45,51 @@ internal static class PresetTransfer
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var result = new List<TranslationPreset>();
-        foreach (var entry in entries)
+        var maxScanned = Math.Max(maxEntries * 4L, maxEntries + 1000L);
+        long scanned = 0;
+
+        try
         {
-            if (result.Count >= maxEntries) break;
-            if (entry is null) continue;
-            // a nameless entry cannot be shown in the picker and Normalize drops it on the next load, so it is not merged at all
-            if (string.IsNullOrWhiteSpace(entry.Name)) continue;
-            var id = entry.Id ?? "";
-            if (id.Length > 0 && existingIds.Contains(id)) continue;
-            if (!existingNames.Add(entry.Name)) continue;
-            if (id.Length == 0) id = Guid.NewGuid().ToString("n");
-            entry.Id = id;
-            existingIds.Add(id);
-            result.Add(entry);
+            var utf8 = Encoding.UTF8.GetBytes(json);
+            var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = 16 });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray)
+                return [];
+
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndArray) break;
+                if (++scanned > maxScanned || result.Count >= maxEntries) break;
+
+                if (reader.TokenType != JsonTokenType.StartObject)
+                {
+                    reader.Skip();
+                    continue;
+                }
+
+                var entry = JsonSerializer.Deserialize<TranslationPreset>(ref reader, AppJson.Options);
+                if (entry is null) continue;
+                // a nameless entry cannot be shown in the picker and Normalize drops it on the next load, so it is not merged at all
+                if (string.IsNullOrWhiteSpace(entry.Name)) continue;
+
+                entry.Name = Truncate(entry.Name.Trim(), MaxNameLength);
+                entry.Context = Truncate(entry.Context, MaxContextLength);
+                var id = Truncate(entry.Id, MaxIdLength);
+                if (id.Length > 0 && existingIds.Contains(id)) continue;
+                if (!existingNames.Add(entry.Name)) continue;
+                if (id.Length == 0) id = Guid.NewGuid().ToString("n");
+                entry.Id = id;
+                existingIds.Add(id);
+                result.Add(entry);
+            }
         }
+        catch (JsonException)
+        {
+            return []; // garbage in, nothing merged
+        }
+
         return result;
     }
+
+    static string Truncate(string? value, int maxLen) =>
+        string.IsNullOrEmpty(value) ? "" : value.Length <= maxLen ? value : value[..maxLen];
 }

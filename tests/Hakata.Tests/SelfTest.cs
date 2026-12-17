@@ -60,8 +60,8 @@ public partial class SelfTest : SelfTestBase
         try
         {
             var newer = await service.CheckForUpdates();
-            Assert.True(newer is { Tag: "1.4.0", Url: "https://example.test/rel", ReleaseNotes: "Notes for 1.4.0" },
-                "updates: a newer tag is reported with its link and notes");
+            Assert.True(newer is { Tag: "1.4.0", Url: "https://github.com/regularentropy/hakata/releases/tag/v1.4.0", ReleaseNotes: "Notes for 1.4.0" },
+                "updates: a newer tag is reported with its sanitized link and notes");
             Assert.True(await service.CheckForUpdates() is null, "updates: the running version is not an update");
             Assert.True(await service.CheckForUpdates() is null, "updates: an older tag is not an update");
             Assert.True(await service.CheckForUpdates() is null, "updates: an unreadable tag claims no update");
@@ -425,16 +425,16 @@ public partial class SelfTest : SelfTestBase
         Assert.Equal(sysA[..sysA.IndexOf("source_text-", StringComparison.Ordinal)],
                      sysB[..sysB.IndexOf("source_text-", StringComparison.Ordinal)]);
 
-        // ContinuationUser fences partial output and instructs exact-character continuation
+        // ContinuationUser fences partial output with per-run nonce and instructs exact-character continuation
         var cont = Prompts.ContinuationUser("hello world", "bonjour ", "fr", "f-cont");
         Assert.Contains("<f-cont>\nhello world\n</f-cont>", cont);
-        Assert.Contains("<partial_translation>\nbonjour \n</partial_translation>", cont);
+        Assert.Contains("<partial_translation-f-cont>\nbonjour \n</partial_translation-f-cont>", cont);
         Assert.Contains("exact character", cont);
 
-        // ChunkUser fences preceding context
+        // ChunkUser fences preceding context with per-run nonce
         var chunk = Prompts.ChunkUser("Part two.", "de", new ChunkContext(1, 2, "Part one.", "Teil eins."), "f-ch");
-        Assert.Contains("<preceding_context>", chunk);
-        Assert.Contains("</preceding_context>", chunk);
+        Assert.Contains("<preceding_context-f-ch>", chunk);
+        Assert.Contains("</preceding_context-f-ch>", chunk);
         Assert.Contains("<f-ch>\nPart two.\n</f-ch>", chunk);
 
         // Detect ISO normalization handles casing, hyphens, Chinese scripts, and unknown markers
@@ -567,13 +567,16 @@ public partial class SelfTest : SelfTestBase
     [Fact]
     public void RelaunchResolvesAppImageOnLinux()
     {
+        const string mountDir = "/tmp/.mount_Hakata123";
         const string mountExe = "/tmp/.mount_Hakata123/usr/bin/hakata";
         const string appImage = "/home/user/Hakata-linux.AppImage";
 
-        Assert.Equal(appImage, Relaunch.ResolveExecutablePath(mountExe, appImage, isLinux: true, _ => true));
-        Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, appImage, isLinux: true, _ => false));
-        Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, "", isLinux: true, _ => true));
+        Assert.Equal(appImage, Relaunch.ResolveExecutablePath(mountExe, appImage, isLinux: true, _ => true, appDirEnv: mountDir));
+        Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, appImage, isLinux: true, _ => true, appDirEnv: ""));
+        Assert.Equal("/usr/bin/hakata", Relaunch.ResolveExecutablePath("/usr/bin/hakata", appImage, isLinux: true, _ => true, appDirEnv: mountDir));
+        Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, appImage, isLinux: true, _ => false, appDirEnv: mountDir));
+        Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, "", isLinux: true, _ => true, appDirEnv: mountDir));
         Assert.Equal("C:\\Program Files\\Hakata\\hakata.exe",
-            Relaunch.ResolveExecutablePath("C:\\Program Files\\Hakata\\hakata.exe", appImage, isLinux: false, _ => true));
+            Relaunch.ResolveExecutablePath("C:\\Program Files\\Hakata\\hakata.exe", appImage, isLinux: false, _ => true, appDirEnv: mountDir));
     }
 }

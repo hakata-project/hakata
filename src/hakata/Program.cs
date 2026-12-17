@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Infrastructure;
@@ -158,15 +159,25 @@ class Program
                 File.Move(path, path + ".old", overwrite: true);
                 StoreFile.RestrictFile(path + ".old"); // the rotated log carries the same traces
             }
-            // traces can embed a ?api_key= URL: 0600 on the handle before the bytes land
+            // traces can embed a ?api_key= URL or userinfo: scrub before writing and set 0600 on the handle
+            var msg = ScrubCrashText(ex?.Message);
+            var stack = ScrubCrashText(ex?.StackTrace);
             StoreFile.AppendRestricted(path,
-                $"{DateTime.UtcNow:O} {ex?.GetType().Name}: {ex?.Message}{Environment.NewLine}{ex?.StackTrace}{Environment.NewLine}{Environment.NewLine}");
+                $"{DateTime.UtcNow:O} {ex?.GetType().Name}: {msg}{Environment.NewLine}{stack}{Environment.NewLine}{Environment.NewLine}");
             StoreFile.RestrictFile(path); // stack traces name paths; other users read nothing here
         }
         catch (Exception)
         {
             // a crash that cannot be logged is still a crash
         }
+    }
+
+    internal static string ScrubCrashText(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        var scrubbed = Regex.Replace(text, @"(https?://)[^/\s:@]+:[^/\s@]+@", "$1***@", RegexOptions.IgnoreCase);
+        scrubbed = Regex.Replace(scrubbed, @"(https?://[^\s?#""']+)\?[^\s#""']+", "$1?[REDACTED]", RegexOptions.IgnoreCase);
+        return scrubbed;
     }
 
     /// <summary>True when the directory's Unix mode allows group members or other users to write it.

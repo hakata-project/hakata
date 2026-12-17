@@ -6,6 +6,9 @@ namespace Hakata.Services;
 /// <summary>Prompt shapes for each text-mode feature.</summary>
 public static class Prompts
 {
+    const int MaxTermChars = 200;
+    const int MaxContextChars = 500;
+
     const string OnlyOutput =
         "Output only the translation: no tags, preamble, quotes, or markdown fences.";
 
@@ -49,8 +52,8 @@ public static class Prompts
             rules.Add(GenderRule("speaker", o.SpeakerGender));
         if (o.AddresseeGender is Gender.Male or Gender.Female)
             rules.Add(GenderRule("addressee", o.AddresseeGender));
-        if (!string.IsNullOrWhiteSpace(o.ActiveContext))
-            rules.Add("Context (never translate or mention): " + o.ActiveContext.Trim());
+        if (!string.IsNullOrWhiteSpace(o.ActiveContext) && CleanPromptField(o.ActiveContext, MaxContextChars) is { Length: > 0 } ctx)
+            rules.Add("Context (never translate or mention): " + ctx);
         if (FormatGlossaryRules(from, to, o.Glossary) is { } glossaryRules)
             rules.Add(glossaryRules);
         if (tier == QualityTier.Best)
@@ -96,10 +99,36 @@ public static class Prompts
             : "Glossary (strict, never mention): " + string.Join("; ", items) + ".";
     }
 
-    static string CleanTerm(string? text) =>
-        string.IsNullOrWhiteSpace(text)
-            ? ""
-            : text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+    static string CleanTerm(string? text) => CleanPromptField(text, MaxTermChars);
+
+    static string CleanPromptField(string? text, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var sb = new System.Text.StringBuilder(System.Math.Min(text.Length, maxLength));
+        foreach (var ch in text.Trim())
+        {
+            if (ch is '\r' or '\n' or '\t')
+            {
+                if (sb.Length > 0 && sb[^1] != ' ') sb.Append(' ');
+            }
+            else if (char.IsControl(ch))
+            {
+                continue;
+            }
+            else if (ch == '"')
+            {
+                if (sb.Length + 2 > maxLength) break;
+                sb.Append("\\\"");
+                continue;
+            }
+            else
+            {
+                sb.Append(ch);
+            }
+            if (sb.Length >= maxLength) break;
+        }
+        return sb.ToString().Trim();
+    }
 
     public static string DetectSystem(string? fence = null) =>
         "Identify the language of the text (ignore URLs/code/symbols). " +
@@ -191,6 +220,15 @@ public static class Prompts
     public static string Fence(string? fence) =>
         string.IsNullOrWhiteSpace(fence) ? "source_text" : fence.Trim();
 
+    static string NonceSuffix(string? fence)
+    {
+        if (string.IsNullOrWhiteSpace(fence)) return "";
+        var t = fence.Trim();
+        return t.StartsWith("source_text-", System.StringComparison.Ordinal)
+            ? t["source_text".Length..]
+            : "-" + t;
+    }
+
     /// <summary>
     /// Translation input: the source is fenced, so the user turn reads as data rather than as a message,
     /// and the turn ends on the task so the last thing the model reads is not the raw text.
@@ -205,11 +243,14 @@ public static class Prompts
     }
 
     /// <summary>User turn of a continuation run: the source, what got translated, and where to resume.</summary>
-    public static string ContinuationUser(string source, string partial, string to, string? fence = null) =>
-        $"{SourceRecord(source, to, fence)}\n\n" +
-        $"TRANSLATION SO FAR (cut off):\n<partial_translation>\n{partial}\n</partial_translation>\n\n" +
-        "Continue from the exact character where <partial_translation> ends (preserve spacing/mid-word split) for direct concatenation. " +
-        "Reply with the remaining text only—no repetition, preamble, or remarks.";
+    public static string ContinuationUser(string source, string partial, string to, string? fence = null)
+    {
+        var partialTag = "partial_translation" + NonceSuffix(fence);
+        return $"{SourceRecord(source, to, fence)}\n\n" +
+               $"TRANSLATION SO FAR (cut off):\n<{partialTag}>\n{partial}\n</{partialTag}>\n\n" +
+               $"Continue from the exact character where <{partialTag}> ends (preserve spacing/mid-word split) for direct concatenation. " +
+               "Reply with the remaining text only—no repetition, preamble, or remarks.";
+    }
 
     /// <summary>
     /// User turn for one chunk of a long document: includes the trailing context of the preceding chunk
@@ -218,17 +259,18 @@ public static class Prompts
     public static string ChunkUser(string chunk, string to, ChunkContext context, string? fence = null)
     {
         var tag = Fence(fence);
+        var contextTag = "preceding_context" + NonceSuffix(fence);
         var hasPrev = !string.IsNullOrWhiteSpace(context.PreviousSourceTail) ||
                       !string.IsNullOrWhiteSpace(context.PreviousTranslationTail);
         var prefix = "";
         if (hasPrev)
         {
-            prefix = "PRECEDING CONTEXT (do NOT translate or repeat; match terminology/pronouns/tone):\n<preceding_context>\n";
+            prefix = $"PRECEDING CONTEXT (do NOT translate or repeat; match terminology/pronouns/tone):\n<{contextTag}>\n";
             if (!string.IsNullOrWhiteSpace(context.PreviousSourceTail))
                 prefix += $"Previous source tail: {context.PreviousSourceTail}\n";
             if (!string.IsNullOrWhiteSpace(context.PreviousTranslationTail))
                 prefix += $"Previous translation tail: {context.PreviousTranslationTail}\n";
-            prefix += "</preceding_context>\n\n";
+            prefix += $"</{contextTag}>\n\n";
         }
 
         return prefix +

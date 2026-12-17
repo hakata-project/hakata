@@ -164,100 +164,169 @@ public sealed class SpeechPlayer : ISpeechPlayer
         throw new PlatformNotSupportedException("Audio playback needs Windows or Linux.");
     }
 
-    /// <summary>Managed pre-check of a RIFF/WAVE header before any native decoder parses the file.
-    /// CVE-2026-37555 (GHSA-x46m-7mvp-6fvq): libsndfile's WAV IMA-ADPCM path computes
-    /// sf.frames = samplesperblock * blocks in a 32-bit int and overflows on a hostile header — a heap
-    /// overflow on builds without the open-time validate, an abort on 1.2.2-4. The product is recomputed
-    /// here in 64-bit and rejected before the native library sees the bytes.</summary>
+    const int MaxWavChunks = 1024;
+    const int MaxFmtChunkBytes = 65536;
+
+    // KSDATAFORMAT_SUBTYPE_PCM and KSDATAFORMAT_SUBTYPE_IEEE_FLOAT trailing 12 bytes
+    static ReadOnlySpan<byte> WaveExtensibleGuidTail =>
+        [0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71];
+
+    /// <summary>Managed pre-check of a WAV container and codec before any native decoder parses the file.
+    /// Rejects RF64/BW64/W64 containers, all ADPCM/non-PCM codecs, duplicate/desynced chunks, and
+    /// oversized frame math before the native library sees the bytes.</summary>
     internal static void ThrowIfHostileWav(string path)
     {
         using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var head = new byte[(int)Math.Min(f.Length, 64 * 1024L)];
-        int read = 0;
-        while (read < head.Length)
-        {
-            int n = f.Read(head, read, head.Length - read);
-            if (n <= 0) break;
-            read += n;
-        }
-        if (read < head.Length) Array.Resize(ref head, read);
-        ThrowIfHostileWav(head, f.Length);
+        ThrowIfHostileWav(f, f.Length);
     }
 
-    /// <summary>Byte-level form of the guard. <paramref name="fileLen"/> is the real file size; it clamps
-    /// the declared data-chunk length exactly like libsndfile does, so both sides compute the same blocks.</summary>
+    /// <summary>Byte-level form of the guard. <paramref name="fileLen"/> is the real file size.</summary>
     internal static void ThrowIfHostileWav(byte[] wav, long fileLen)
     {
-        if (wav.Length < 12) return; // too short to be a WAV; the native decoder rejects it on its own
-        var riff = Encoding.ASCII.GetString(wav, 0, 4);
-        if (riff is not ("RIFF" or "RIFX")) return; // not a WAV container; no WAV overflow math applies
-        if (Encoding.ASCII.GetString(wav, 8, 4) != "WAVE") return;
-        bool big = riff == "RIFX";
-        ushort U16(int o) => big ? BinaryPrimitives.ReadUInt16BigEndian(wav.AsSpan(o, 2))
-                                 : BinaryPrimitives.ReadUInt16LittleEndian(wav.AsSpan(o, 2));
-        uint U32(int o) => big ? BinaryPrimitives.ReadUInt32BigEndian(wav.AsSpan(o, 4))
-                               : BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(o, 4));
-
-        // Two independent parses of the head, because a chunk walk desyncs on inconsistent chunk sizes:
-        // (a) walk chunks by declared size; (b) literal marker scan. If EITHER parse yields a fmt+data
-        // pair, its values are validated; a hostile pair in either parse is rejected. A file with no
-        // parseable pair is left to the native decoder, which rejects it (frames compute from nothing).
-        int walkFmt = -1; long walkFmtSize = 0; long walkData = -1; long walkDeclared = 0;
-        long pos = 12;
-        while (pos + 8 <= wav.Length)
-        {
-            var id = Encoding.ASCII.GetString(wav, (int)pos, 4);
-            long size = U32((int)pos + 4);
-            if (id == "fmt " && walkFmt < 0) { walkFmt = (int)pos + 8; walkFmtSize = size; }
-            else if (id == "data" && walkData < 0) { walkData = pos + 8; walkDeclared = size; }
-            pos += 8 + size + (size & 1); // chunks are word-aligned
-        }
-        int litFmtMark = IndexOfAscii(wav, "fmt ", 0);
-        int litDataMark = litFmtMark >= 0 ? IndexOfAscii(wav, "data", litFmtMark + 4) : -1;
-        bool hasLitFmt = litFmtMark >= 0 && litFmtMark + 8 <= wav.Length;
-        bool hasLitData = litDataMark >= 0 && litDataMark + 8 <= wav.Length;
-        int litFmt = hasLitFmt ? litFmtMark + 8 : -1;           // fmt data starts after the marker+size
-        long litFmtSize = hasLitFmt ? U32(litFmtMark + 4) : 0;
-        long litData = hasLitData ? litDataMark + 8 : -1;
-        long litDeclared = hasLitData ? U32(litDataMark + 4) : 0;
-
-        if (walkFmt >= 0 && walkData >= 0) CheckPair(walkFmt, walkFmtSize, walkData, walkDeclared);
-        if (litFmt >= 0 && litData >= 0 && (litFmt != walkFmt || litData != walkData)) CheckPair(litFmt, litFmtSize, litData, litDeclared);
-
-        void CheckPair(int fmt, long fmtSize, long data, long declared)
-        {
-            if (fmt + 16 > wav.Length) return;
-            ushort tag = U16(fmt), channels = U16(fmt + 2), blockAlign = U16(fmt + 12), bits = U16(fmt + 14);
-            if (channels == 0 || blockAlign == 0)
-                throw new InvalidDataException("hostile WAV header: zero channels or blockAlign");
-            long clamped = Math.Min(declared, Math.Max(0, fileLen - data));
-            long blocks = clamped / blockAlign;
-            if (tag == 0x11) // WAVE_FORMAT_IMA_ADPCM — the CVE-2026-37555 codec
-            {
-                if (fmtSize < 20 || fmt + 20 > wav.Length)
-                    throw new InvalidDataException("hostile WAV header: truncated IMA ADPCM fmt chunk");
-                int spb = U16(fmt + 18);
-                long required = blockAlign < 4L * channels ? -1 : 2L * (blockAlign - 4L * channels) / channels + 1;
-                if (required < 0 || spb != required)
-                    throw new InvalidDataException("hostile WAV header: IMA ADPCM samplesperblock does not match blockAlign");
-                if ((long)spb * blocks > int.MaxValue)
-                    throw new InvalidDataException("hostile WAV header: IMA ADPCM samplesperblock*blocks overflows int32 (CVE-2026-37555)");
-            }
-            else if (tag == 1) // PCM
-            {
-                if (bits == 0) throw new InvalidDataException("hostile WAV header: PCM with zero bit depth");
-                if (clamped * 8 / ((long)bits * channels) > int.MaxValue)
-                    throw new InvalidDataException("hostile WAV header: PCM frame count overflows int32");
-            }
-        }
+        using var ms = new MemoryStream(wav, writable: false);
+        ThrowIfHostileWav(ms, fileLen);
     }
 
-    static int IndexOfAscii(byte[] hay, string needle, int start)
+    static void ThrowIfHostileWav(Stream stream, long fileLen)
     {
-        for (int i = Math.Max(0, start); i + 4 <= hay.Length; i++)
-            if (hay[i] == needle[0] && hay[i + 1] == needle[1] && hay[i + 2] == needle[2] && hay[i + 3] == needle[3])
-                return i;
-        return -1;
+        Span<byte> head = stackalloc byte[12];
+        var headRead = ReadExact(stream, head);
+        if (headRead < 4) return;
+
+        var magic = Encoding.ASCII.GetString(head[..4]);
+        if (magic is "RF64" or "BW64" or "riff")
+            throw new InvalidDataException($"Disallowed WAV container format: {magic}");
+
+        if (magic is not ("RIFF" or "RIFX"))
+            return; // non-RIFF audio (e.g. MP3, Ogg, FLAC)
+
+        if (headRead < 12)
+            throw new InvalidDataException("Truncated RIFF header.");
+
+        if (Encoding.ASCII.GetString(head[8..12]) != "WAVE")
+            return;
+
+        bool big = magic == "RIFX";
+        ushort U16(ReadOnlySpan<byte> buf, int o) => big
+            ? BinaryPrimitives.ReadUInt16BigEndian(buf.Slice(o, 2))
+            : BinaryPrimitives.ReadUInt16LittleEndian(buf.Slice(o, 2));
+        uint U32(ReadOnlySpan<byte> buf, int o) => big
+            ? BinaryPrimitives.ReadUInt32BigEndian(buf.Slice(o, 4))
+            : BinaryPrimitives.ReadUInt32LittleEndian(buf.Slice(o, 4));
+
+        long walkLimit = Math.Min(stream.Length, OpenAiCompatibleProvider.MaxSpeechBytes);
+        long pos = 12;
+        int chunkCount = 0;
+        byte[]? fmtBytes = null;
+        long fmtSize = 0;
+        long dataOffset = -1;
+        long dataDeclared = 0;
+        Span<byte> chunkHeader = stackalloc byte[8];
+
+        while (pos + 8 <= walkLimit)
+        {
+            if (stream.Position != pos) stream.Position = pos;
+            if (ReadExact(stream, chunkHeader) < 8) break;
+
+            if (++chunkCount > MaxWavChunks)
+                throw new InvalidDataException("WAV contains too many chunks.");
+
+            var id = Encoding.ASCII.GetString(chunkHeader[..4]);
+            long size = U32(chunkHeader, 4);
+            long paddedSize = size + (size & 1L);
+            long payloadStart = pos + 8L;
+            long nextPos = payloadStart + paddedSize;
+
+            if (id == "fmt ")
+            {
+                if (fmtBytes is not null)
+                    throw new InvalidDataException("Duplicate fmt chunk in WAV.");
+                if (size < 16 || size > MaxFmtChunkBytes || payloadStart + size > walkLimit)
+                    throw new InvalidDataException("Invalid or truncated fmt chunk in WAV.");
+                fmtSize = size;
+                fmtBytes = new byte[size];
+                if (ReadExact(stream, fmtBytes) != size)
+                    throw new InvalidDataException("Truncated fmt chunk payload in WAV.");
+            }
+            else if (id == "data")
+            {
+                if (dataOffset >= 0)
+                    throw new InvalidDataException("Duplicate data chunk in WAV.");
+                dataOffset = payloadStart;
+                dataDeclared = size;
+                if (nextPos > walkLimit) break;
+            }
+            else if (nextPos > walkLimit || nextPos <= payloadStart && size > 0)
+            {
+                throw new InvalidDataException($"WAV chunk '{id}' extends past end of stream.");
+            }
+
+            pos = nextPos;
+        }
+
+        if (fmtBytes is null || dataOffset < 0)
+            throw new InvalidDataException("Missing fmt or data chunk in WAV.");
+
+        ValidateWavFormat(fmtBytes, fmtSize, dataOffset, dataDeclared, fileLen, big, U16, U32);
+    }
+
+    static void ValidateWavFormat(
+        byte[] fmt, long fmtSize, long dataOffset, long dataDeclared, long fileLen, bool big,
+        Func<ReadOnlySpan<byte>, int, ushort> u16, Func<ReadOnlySpan<byte>, int, uint> u32)
+    {
+        ushort tag = u16(fmt, 0);
+        ushort channels = u16(fmt, 2);
+        uint sampleRate = u32(fmt, 4);
+        ushort blockAlign = u16(fmt, 12);
+        ushort bits = u16(fmt, 14);
+
+        if (channels == 0 || channels > 16 || sampleRate == 0 || blockAlign == 0 || bits == 0)
+            throw new InvalidDataException("Invalid WAV fmt parameters.");
+
+        ushort codecTag = tag;
+        if (tag == 0xFFFE) // WAVE_FORMAT_EXTENSIBLE
+        {
+            if (fmtSize < 40 || fmt.Length < 40)
+                throw new InvalidDataException("Truncated WAVE_FORMAT_EXTENSIBLE fmt chunk.");
+            ushort validBits = u16(fmt, 18);
+            if (validBits > bits)
+                throw new InvalidDataException("Invalid validBitsPerSample in WAVE_FORMAT_EXTENSIBLE.");
+            var subFormat = fmt.AsSpan(24, 16);
+            if (!subFormat[4..].SequenceEqual(WaveExtensibleGuidTail))
+                throw new InvalidDataException("Unsupported WAVE_FORMAT_EXTENSIBLE subformat.");
+            uint subTag = u32(subFormat, 0);
+            if (subTag is not (1u or 3u))
+                throw new InvalidDataException($"Unsupported WAVE_FORMAT_EXTENSIBLE codec 0x{subTag:X}.");
+            codecTag = (ushort)subTag;
+        }
+
+        if (codecTag is not (1 or 3))
+            throw new InvalidDataException($"Unsupported WAV codec 0x{codecTag:X}.");
+
+        if (codecTag == 1 && bits is not (8 or 16 or 24 or 32))
+            throw new InvalidDataException($"Unsupported PCM bit depth {bits}.");
+        if (codecTag == 3 && bits is not (32 or 64))
+            throw new InvalidDataException($"Unsupported IEEE float bit depth {bits}.");
+
+        long expectedBlockAlign = (long)channels * (bits / 8);
+        if (blockAlign != expectedBlockAlign)
+            throw new InvalidDataException("WAV blockAlign does not match channels and bitsPerSample.");
+
+        long clamped = Math.Min(dataDeclared, Math.Max(0L, fileLen - dataOffset));
+        if (clamped / blockAlign > int.MaxValue || clamped * 8L / ((long)bits * channels) > int.MaxValue)
+            throw new InvalidDataException("WAV frame count overflows int32.");
+    }
+
+    static int ReadExact(Stream stream, Span<byte> buffer)
+    {
+        int total = 0;
+        while (total < buffer.Length)
+        {
+            int n = stream.Read(buffer[total..]);
+            if (n <= 0) break;
+            total += n;
+        }
+        return total;
     }
 
     /// <summary>NAudio decodes these by file extension on Windows. shortcut: ogg, flac and pcm have no
