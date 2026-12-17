@@ -1,6 +1,8 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -31,7 +33,7 @@ public partial class PresetsPage : UserControl
     async void OnPresetsExport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
@@ -45,13 +47,18 @@ public partial class PresetsPage : UserControl
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(rootVm.Presets.ToJson());
             rootVm.Say($"Saved {file.Name}", error: false);
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            rootVm.Say($"Could not export presets: {ex.Message}");
+        }
     }
 
     async void OnPresetsImport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
@@ -72,8 +79,30 @@ public partial class PresetsPage : UserControl
                 await using var stream = await file.OpenReadAsync();
                 text = await StoreFile.ReadAllTextCappedAsync(stream, PresetTransfer.MaxImportBytes);
             }
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                rootVm.Say("Could not import presets: file is empty.");
+                return;
+            }
+            using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    rootVm.Say("Could not import presets: expected a JSON array.");
+                    return;
+                }
+            }
             var added = rootVm.Presets.MergeJson(text);
             rootVm.Say(added > 0 ? $"Added {added} preset{(added == 1 ? "" : "s")}" : "No new presets in that file", error: false);
-        });
+        }
+        catch (JsonException)
+        {
+            rootVm.Say("Could not import presets: invalid JSON file.");
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            rootVm.Say($"Could not import presets: {ex.Message}");
+        }
     }
 }

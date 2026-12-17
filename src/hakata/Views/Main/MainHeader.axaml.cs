@@ -41,6 +41,7 @@ public partial class MainHeader : UserControl
 
     void OnModelPicked(object? sender, RoutedEventArgs e)
     {
+        ModelButton.Flyout?.Hide();
         if (DataContext is TranslateViewModel vm && sender is Button { CommandParameter: string id })
             vm.PickModel(id);
     }
@@ -82,5 +83,9 @@ public partial class MainHeader : UserControl
         ProfilesSettingsRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    void OnSettings(object? sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+    void OnSettings(object? sender, RoutedEventArgs e)
+    {
+        ModelButton.Flyout?.Hide();
+        SettingsRequested?.Invoke(this, EventArgs.Empty);
+    }
 }

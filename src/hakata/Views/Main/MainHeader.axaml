@@ -28,7 +28,7 @@
                 ToolTip.Tip="Switch the model the current quality tier sends. Provider and model pickers are in Settings.">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="CreationOutline" IconSize="13" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" MaxWidth="220" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" MaxWidth="180" VerticalAlignment="Center"/>
             <mi:MaterialIcon Kind="ChevronDown" IconSize="13" VerticalAlignment="Center"/>
           </StackPanel>
           <Button.Flyout>
@@ -41,13 +41,14 @@
                   <ItemsControl ItemsSource="{Binding ModelMenu.ModelChoices}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ModelChoice">
-                        <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                        <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                 Click="OnModelPicked" CommandParameter="{Binding Id}">
-                          <StackPanel Orientation="Horizontal" Spacing="6">
-                            <mi:MaterialIcon Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
+                          <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
+                            <mi:MaterialIcon Grid.Column="0" Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
                                              VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
-                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
-                          </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"/>
+                          </Grid>
                         </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -68,7 +69,7 @@
                 ToolTip.Tip="Active workspace profile. Click to switch or manage profiles.">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="AccountOutline" IconSize="13" VerticalAlignment="Center"/>
-            <TextBlock x:Name="ProfileLabel" Text="default" TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ProfileLabel" Text="default" TextTrimming="CharacterEllipsis" MaxWidth="110" VerticalAlignment="Center"/>
             <mi:MaterialIcon Kind="ChevronDown" IconSize="13" VerticalAlignment="Center"/>
           </StackPanel>
           <Button.Flyout>
@@ -130,7 +131,7 @@
                   <TextBlock Grid.Row="9" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+,"/>
                   <TextBlock Grid.Row="9" Grid.Column="1" Classes="small" Text="Settings"/>
                   <TextBlock Grid.Row="10" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
-                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="Cancel run or recording"/>
+                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="Cancel run, recording, or playback"/>
                 </Grid>
               </StackPanel>
             </Flyout>

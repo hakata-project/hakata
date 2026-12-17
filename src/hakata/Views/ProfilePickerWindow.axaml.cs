@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Hakata.Infrastructure;
 
 namespace Hakata.Views;
@@ -67,6 +69,13 @@ public partial class ProfilePickerWindow : Window
         var start = rows.ToList().FindIndex(r => Profiles.NameEquals(r.Name, activeName));
         List.SelectedIndex = start >= 0 ? start : 0;
         UpdateActionButtons();
+        Opened += (_, _) =>
+        {
+            if (List.SelectedIndex >= 0 && List.ContainerFromIndex(List.SelectedIndex) is Control item)
+                item.Focus();
+            else
+                List.Focus();
+        };
     }
 
     void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateActionButtons();
@@ -87,7 +96,12 @@ public partial class ProfilePickerWindow : Window
 
     void OnOpen(object? sender, RoutedEventArgs e) => OpenSelected();
 
-    void OnRowDoubleTapped(object? sender, TappedEventArgs e) => OpenSelected();
+    void OnRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual visual) return;
+        if (visual.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null) return;
+        OpenSelected();
+    }
 
     void OpenSelected()
     {
@@ -121,7 +135,10 @@ public partial class ProfilePickerWindow : Window
     /// <summary>Shows the picker; resolves with the chosen profile name, or null when cancelled.</summary>
     public static Task<string?> PickAsync(Window? owner, IReadOnlyList<Profiles.ProfileEntry> profiles, string activeName)
     {
-        var window = new ProfilePickerWindow(profiles, activeName, manager: false);
+        var window = new ProfilePickerWindow(profiles, activeName, manager: false)
+        {
+            WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+        };
         return ModalUi.ShowModal(window, window.completion, owner);
     }
 
@@ -131,7 +148,10 @@ public partial class ProfilePickerWindow : Window
     public static Task<string?> RunManager(IClassicDesktopStyleApplicationLifetime desktop,
         IReadOnlyList<Profiles.ProfileEntry> profiles, string activeName)
     {
-        var window = new ProfilePickerWindow(profiles, activeName, manager: true);
+        var window = new ProfilePickerWindow(profiles, activeName, manager: true)
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+        };
         desktop.MainWindow = window;
         return ModalUi.ShowModal(window, window.completion, owner: null);
     }

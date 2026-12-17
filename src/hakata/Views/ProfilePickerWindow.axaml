@@ -6,7 +6,8 @@
         x:Class="Hakata.Views.ProfilePickerWindow"
         x:CompileBindings="True"
         Title="Choose profile"
-        MinWidth="340"
+        Width="460"
+        MinWidth="400"
         Classes="dialog">
   <Border Classes="card page dialog">
     <StackPanel Classes="dialog">
@@ -53,12 +54,12 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
         <!-- manager mode only: at the startup picker nothing is running yet, so there is nothing to run beside -->
         <Button x:Name="NewInstanceButton" Content="Open in new window" Click="OnOpenNew" Classes="dialogAction" IsVisible="False"/>
         <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
         <Button x:Name="OpenButton" Content="Open" Click="OnOpen" Classes="dialogPrimary" IsDefault="True"/>
-      </StackPanel>
+      </WrapPanel>
     </StackPanel>
   </Border>
 </Window>

@@ -123,6 +123,15 @@ public sealed partial class TranslateViewModel
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>
     void ResetResult()
     {
+        alternativesGen++;
+        insightsGen++;
+        backTranslationGen++;
+        applyInsightGen++;
+        alternativesBusy = false;
+        insightsBusy = false;
+        backTranslationBusy = false;
+        applyInsightBusy = false;
+        UpdateExtraBusy();
         Alternatives = [];
         AlternativesVisible = false;
         AlternativesFailed = false;
@@ -141,6 +150,9 @@ public sealed partial class TranslateViewModel
 
     void ClearBackTranslationState()
     {
+        backTranslationGen++;
+        backTranslationBusy = false;
+        UpdateExtraBusy();
         BackTranslationVisible = false;
         BackTranslationText = "";
         BackTranslationFailed = false;
@@ -151,8 +163,10 @@ public sealed partial class TranslateViewModel
 
     const string SecretPausedStatus = "Translation paused - possible secret detected.";
 
-    void RefreshSecretDetection()
+    internal void RefreshSecretDetection(bool resetAllowed = false)
     {
+        if (resetAllowed)
+            allowedSecretText = null;
         var source = InputText ?? "";
         var trimmed = source.Trim();
         var routeUrl = settings.Route(Chrome.Tier).BaseUrl;
@@ -233,10 +247,10 @@ public sealed partial class TranslateViewModel
                 : $"Possible {label} detected - nothing else to translate.";
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
     Task MaskAndTranslateAsync()
     {
-        if (disposed) return Task.CompletedTask;
+        if (disposed || !CanRunSecretAction) return Task.CompletedTask;
         var source = InputText ?? "";
         if (string.IsNullOrWhiteSpace(source)) return Task.CompletedTask;
 
@@ -249,10 +263,10 @@ public sealed partial class TranslateViewModel
         return TranslateAsync();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
     async Task MaskAndRestoreTranslateAsync()
     {
-        if (disposed) return;
+        if (disposed || !CanRunSecretAction) return;
         var source = InputText ?? "";
         if (string.IsNullOrWhiteSpace(source)) return;
 
@@ -318,10 +332,10 @@ public sealed partial class TranslateViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
     Task TranslateAnywayAsync()
     {
-        if (disposed) return Task.CompletedTask;
+        if (disposed || !CanRunSecretAction) return Task.CompletedTask;
         var trimmed = InputText?.Trim() ?? "";
         if (trimmed.Length == 0) return Task.CompletedTask;
         allowedSecretText = trimmed;
@@ -499,6 +513,8 @@ public sealed partial class TranslateViewModel
             if (myRun != shown) return; // the panes show another entry; its failure is not theirs to show
             // a status line that names the fix; the raw provider detail stays on the tooltip
             ReportProviderError(ProviderErrorMessage("Translation", ex), ex);
+            isTranslationError = true;
+            OnPropertyChanged(nameof(CanRetry));
         }
         finally
         {
@@ -549,24 +565,40 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void CloseAlternatives()
     {
+        alternativesGen++;
+        var wasBusy = alternativesBusy;
+        alternativesBusy = false;
+        UpdateExtraBusy();
         AlternativesVisible = false;
+        AlternativesFailed = false;
         Alternatives = [];
         AlternativesDescription = "";
         History.SaveAlternatives(History.Current, "", []);
+        if (wasBusy) Status = "Alternatives cancelled";
     }
 
     [RelayCommand]
     void CloseInsights()
     {
+        insightsGen++;
+        var wasBusy = insightsBusy;
+        insightsBusy = false;
+        UpdateExtraBusy();
         InsightsVisible = false;
         Insights = [];
         InsightsFailed = false;
         InsightsDescription = "";
         History.SaveInsights(History.Current, []);
+        if (wasBusy) Status = "Word insights cancelled";
     }
 
     [RelayCommand]
-    void CloseBackTranslation() => ClearBackTranslationState();
+    void CloseBackTranslation()
+    {
+        var wasBusy = backTranslationBusy;
+        ClearBackTranslationState();
+        if (wasBusy) Status = "Back-translation cancelled";
+    }
 
     // ---- clear -----------------------------------------------------------
 

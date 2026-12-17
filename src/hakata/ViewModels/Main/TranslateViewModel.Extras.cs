@@ -10,45 +10,57 @@ namespace Hakata.ViewModels;
 /// split out of <see cref="TranslateViewModel"/>.</summary>
 public partial class TranslateViewModel
 {
-    async Task RunExtraAsync(HistoryEntry? entry, Func<Task> body, Action onCancel, Action<Exception> onError)
+    void UpdateExtraBusy() =>
+        IsExtraBusy = alternativesBusy || insightsBusy || backTranslationBusy || applyInsightBusy;
+
+    async Task RunExtraAsync(HistoryEntry? entry, Action<bool> setBusy, Func<bool> isCurrent,
+        Func<Task> body, Action onCancel, Action<Exception> onError)
     {
-        extraBusyCount++;
-        IsExtraBusy = true;
+        setBusy(true);
+        UpdateExtraBusy();
         try
         {
             await body();
         }
         catch (OperationCanceledException)
         {
-            if (!disposed && ReferenceEquals(entry, History.Current)) onCancel();
+            if (!disposed && isCurrent() && ReferenceEquals(entry, History.Current)) onCancel();
         }
         catch (Exception ex)
         {
-            if (!disposed && ReferenceEquals(entry, History.Current)) onError(ex);
+            if (!disposed && isCurrent() && ReferenceEquals(entry, History.Current)) onError(ex);
         }
         finally
         {
-            if (--extraBusyCount == 0) IsExtraBusy = false;
+            if (isCurrent())
+            {
+                setBusy(false);
+                UpdateExtraBusy();
+            }
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
     public async Task AlternativesAsync()
     {
+        if (IsBusy || IsExtraBusy) return;
         if (!NeedTranslation("alternatives", out var source, out var output, out var from, out var to)) return;
         // the entry whose translation these describe: billed and stored on it even if the panes move on
         var entry = History.Current;
+        var myGen = ++alternativesGen;
         AlternativesVisible = true;
         AlternativesFailed = false;
         Alternatives = [];
         AlternativesDescription = $"Asking for {settings.Options.AlternativesCount} alternatives…";
         var effectiveFrom = EffectiveFrom(from);
-        await RunExtraAsync(entry, async () =>
+        await RunExtraAsync(entry, b => alternativesBusy = b, () => myGen == alternativesGen, async () =>
         {
             var (description, items) = await BilledAsync(entry, source, output, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
-            if (settings.SaveExtras) History.SaveAlternatives(entry, description, items);
-            if (!ReferenceEquals(entry, History.Current)) return; // the panes show another entry now
+            var sameEntry = ReferenceEquals(entry, History.Current);
+            if (settings.SaveExtras && (!sameEntry || myGen == alternativesGen))
+                History.SaveAlternatives(entry, description, items);
+            if (!sameEntry || myGen != alternativesGen) return; // the panes show another entry or the card was closed
             AlternativesDescription = description;
             Alternatives = items;
             AlternativesVisible = items.Count > 0;
@@ -68,24 +80,28 @@ public partial class TranslateViewModel
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
     public async Task InsightsAsync()
     {
+        if (IsBusy || IsExtraBusy) return;
         if (!NeedTranslation("word insights", out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
+        var myGen = ++insightsGen;
         InsightsVisible = true;
         InsightsFailed = false;
         Insights = [];
         InsightsDescription = "Asking for word insights…";
         Status = "Reading the nuance…";
         var effectiveFrom = EffectiveFrom(from);
-        await RunExtraAsync(entry, async () =>
+        await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
         {
             var insights = await BilledAsync(entry, source, output, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
-            if (settings.SaveExtras) History.SaveInsights(entry, insights);
-            if (!ReferenceEquals(entry, History.Current)) return; // the panes show another entry now
+            var sameEntry = ReferenceEquals(entry, History.Current);
+            if (settings.SaveExtras && (!sameEntry || myGen == insightsGen))
+                History.SaveInsights(entry, insights);
+            if (!sameEntry || myGen != insightsGen) return; // the panes show another entry or the card was closed
             InsightsDescription = "";
             Insights = insights;
             InsightsVisible = insights.Count > 0;
@@ -105,22 +121,24 @@ public partial class TranslateViewModel
         });
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
     public async Task BackTranslateAsync()
     {
+        if (IsBusy || IsExtraBusy) return;
         if (!NeedTranslation("back-translation", out var source, out var output, out var from, out var to)) return;
         var effectiveFrom = EffectiveFrom(from);
         var entry = History.Current;
+        var myGen = ++backTranslationGen;
         BackTranslationVisible = true;
         BackTranslationFailed = false;
         BackTranslationText = "";
         BackTranslationDescription = "Back-translating…";
         Status = "Back-translating…";
-        await RunExtraAsync(entry, async () =>
+        await RunExtraAsync(entry, b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
         {
             var result = await BilledAsync(entry, source, output,
                 u => coordinator.BackTranslateAsync(source, output, effectiveFrom, to, u));
-            if (disposed) return;
+            if (disposed || myGen != backTranslationGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
             var trimmed = result.Trim();
             BackTranslationDescription = "";
@@ -188,7 +206,7 @@ public partial class TranslateViewModel
     /// is configured.</summary>
     public async Task<bool> ApplyInsightVariantAsync(WordInsight? insight, string text)
     {
-        if (IsBusy || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
+        if (IsBusy || IsExtraBusy || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
         if (!settings.HasProvider) return ApplyInsightVariant(insight, text, 0, 0) >= 0;
 
         var source = InputText?.Trim() ?? "";
@@ -196,15 +214,16 @@ public partial class TranslateViewModel
         if (CheckExtrasSecretBlocked("Apply variant", source, existing)) return false;
 
         var entry = History.Current;
+        var myGen = ++applyInsightGen;
         var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
         Status = "Applying variant…";
-        await RunExtraAsync(entry, async () =>
+        await RunExtraAsync(entry, b => applyInsightBusy = b, () => myGen == applyInsightGen, async () =>
         {
             var updated = await BilledAsync(entry, source, existing,
                 u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u));
-            if (disposed) return;
+            if (disposed || myGen != applyInsightGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
             if (string.IsNullOrWhiteSpace(updated))
             {

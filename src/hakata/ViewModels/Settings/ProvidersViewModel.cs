@@ -38,6 +38,7 @@ public sealed partial class ProvidersViewModel : Observable
 
     public bool KeyRevealed => ShowKey;
     public string KeyToggleText => ShowKey ? "Hide" : "Show";
+    public string KeyToggleAutomationName => ShowKey ? "Hide API keys" : "Show API keys";
     public MaterialIconKind KeyIcon => ShowKey ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
     public bool HasMultipleProviders => Rows.Count > 1;
     public bool HasLoadedAnyCatalog => Rows.Any(r => r.Models.Count > 0 || r.SpeechCatalog.Count > 0 || r.SoundCatalog.Count > 0);
@@ -169,7 +170,7 @@ public sealed partial class ProvidersViewModel : Observable
 
     partial void OnShowKeyChanged(bool value)
     {
-        Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyIcon));
+        Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyToggleAutomationName), nameof(KeyIcon));
         foreach (var row in Rows) row.RaiseKeyVisibility();
     }
 

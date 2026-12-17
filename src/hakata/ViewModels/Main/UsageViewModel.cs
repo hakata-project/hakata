@@ -44,25 +44,25 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(NoUsage));
     }
 
-    public decimal InputPrice
+    public decimal? InputPrice
     {
         get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Input;
         set
         {
             var route = settings.Route(settings.Tier);
             var (_, output) = settings.PricesFor(route);
-            settingsService.TrySetPrices(route, (double)value, output);
+            settingsService.TrySetPrices(route, (double)(value ?? 0m), output);
         }
     }
 
-    public decimal OutputPrice
+    public decimal? OutputPrice
     {
         get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Output;
         set
         {
             var route = settings.Route(settings.Tier);
             var (input, _) = settings.PricesFor(route);
-            settingsService.TrySetPrices(route, input, (double)value);
+            settingsService.TrySetPrices(route, input, (double)(value ?? 0m));
         }
     }
 

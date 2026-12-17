@@ -264,7 +264,7 @@ public partial class SelfTest
             Assert.True(vm.Dictation.IsRecording && vm.Dictation.MicLabel == "Stop", "dictation: the first press starts recording");
             vm.Dictation.TickRecording();
             Assert.True(vm.Status.StartsWith("Recording - 0:0", StringComparison.Ordinal) &&
-                        vm.Status.EndsWith("- press Stop to transcribe", StringComparison.Ordinal),
+                        vm.Status.EndsWith("- click mic to stop and transcribe", StringComparison.Ordinal),
                 $"dictation: the status line counts the take up ('{vm.Status}')");
             await vm.Dictation.ToggleMicCommand.ExecuteAsync(null);
             Assert.True(!vm.Dictation.IsRecording, "dictation: the second press stops recording");

@@ -21,6 +21,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     readonly AppSettings settings;
     readonly Action<string>? report;
     readonly Action? glossaryChanged;
+    readonly Action? onSaved;
 
     public static IReadOnlyList<LangItem> LanguageChoices { get; } =
         [new("", "Any language"), .. Languages.All.Select(l => new LangItem(l.Iso, l.Name))];
@@ -28,11 +29,13 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     public static IReadOnlyList<string> RuleKinds { get; } =
         ["Translate as", "Do not translate"];
 
-    public GlossaryViewModel(SettingsService settingsService, Action<string>? report = null, Action? glossaryChanged = null)
+    public GlossaryViewModel(SettingsService settingsService, Action<string>? report = null,
+        Action? glossaryChanged = null, Action? onSaved = null)
     {
         this.settingsService = settingsService;
         this.report = report;
         this.glossaryChanged = glossaryChanged;
+        this.onSaved = onSaved;
         settings = settingsService.Settings;
         Items = new(settings.Options.Glossary);
         foreach (var item in Items)
@@ -58,6 +61,9 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     public string DeleteTip => DeleteArmed
         ? "Click again to delete this rule"
         : "Delete the selected rule";
+    public string DeleteAutomationName => DeleteArmed
+        ? $"Delete {SelectedEntry?.Source} - click again to confirm"
+        : "Delete glossary rule";
 
     partial void OnSelectedEntryChanged(GlossaryEntry? value)
     {
@@ -72,6 +78,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
             DraftCaseSensitive = value.CaseSensitive;
         }
         OnPropertyChanged(nameof(HasEntry));
+        OnPropertyChanged(nameof(DeleteAutomationName));
         UpdateEntryCommand.NotifyCanExecuteChanged();
         DeleteEntryCommand.NotifyCanExecuteChanged();
         MoveUpCommand.NotifyCanExecuteChanged();
@@ -101,6 +108,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(DeleteText));
         OnPropertyChanged(nameof(DeleteTip));
+        OnPropertyChanged(nameof(DeleteAutomationName));
     }
 
     bool IsDraftValid =>
@@ -119,7 +127,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         settings.Options.Glossary.Add(entry);
         Items.Add(entry);
         DeleteArmed = false;
-        SelectedEntry = entry;
+        SelectedEntry = null;
         DraftSource = "";
         DraftTarget = "";
         DraftCaseSensitive = false;
@@ -160,6 +168,12 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         settings.Options.Glossary.Remove(entry);
         DeleteArmed = false;
         SelectedEntry = null;
+        DraftSource = "";
+        DraftTarget = "";
+        DraftKindIndex = 0;
+        DraftFrom = LanguageChoices[0];
+        DraftTo = LanguageChoices[0];
+        DraftCaseSensitive = false;
         TrySave();
     }
 
@@ -215,7 +229,9 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
 
     void TrySave()
     {
-        settingsService.TrySave("Could not save glossary: ", report);
+        var failed = false;
+        settingsService.TrySave("Could not save glossary: ", msg => { failed = true; report?.Invoke(msg); });
+        if (!failed) onSaved?.Invoke();
         glossaryChanged?.Invoke();
     }
 

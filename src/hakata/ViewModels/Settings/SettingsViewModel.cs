@@ -139,6 +139,26 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ShowHighCreativityWarning));
     }
 
+    public bool AnySecretProtectionEnabled => QuickTranslateProtectSecrets || ProtectSecretsInMainWindow;
+
+    public bool IsSecretDetectionActive =>
+        AnySecretProtectionEnabled && SelectedSecretProtectionLevel?.Value != SecretProtectionLevel.Off;
+
+    partial void OnQuickTranslateProtectSecretsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AnySecretProtectionEnabled));
+        OnPropertyChanged(nameof(IsSecretDetectionActive));
+    }
+
+    partial void OnProtectSecretsInMainWindowChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AnySecretProtectionEnabled));
+        OnPropertyChanged(nameof(IsSecretDetectionActive));
+    }
+
+    partial void OnSelectedSecretProtectionLevelChanged(SecretProtectionLevelChoice value) =>
+        OnPropertyChanged(nameof(IsSecretDetectionActive));
+
     [RelayCommand] void SelectExactFidelity() => SelectFidelity(0.0m);
     [RelayCommand] void SelectBalancedFidelity() => SelectFidelity(0.2m);
     [RelayCommand] void SelectNaturalFidelity() => SelectFidelity(0.6m);
@@ -215,6 +235,12 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         Error = message;
         IsError = error;
+    }
+
+    void ClearFooterError()
+    {
+        if (IsError && !string.IsNullOrEmpty(Error))
+            Say("");
     }
 
     /// <summary>The providers tab: the rows, their listings and the reload that fills the pickers.</summary>
@@ -345,10 +371,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Providers = new ProvidersViewModel(this, http, settings);
         Slots = new SlotsViewModel(this, settings);
         Profiles = new ProfilesViewModel(refresh: false, profileSwitcher);
-        Presets = new PresetsViewModel(settingsService, null, m => Say(m), manageOnly: true);
+        Presets = new PresetsViewModel(settingsService, null, m => Say(m), manageOnly: true, onSaved: ClearFooterError);
         Presets.Items.CollectionChanged += (_, _) => RefreshQuickPresetChoices();
         Presets.PresetCommitted += RefreshQuickPresetChoices;
-        Glossary = new GlossaryViewModel(settingsService, m => Say(m));
+        Glossary = new GlossaryViewModel(settingsService, m => Say(m), onSaved: ClearFooterError);
         var metadata = new AppMetadata();
         About = new AboutViewModel(metadata, new UpdateService(metadata, http, settings: settings), settings);
         IsFirstRun = !settings.HasProvider;

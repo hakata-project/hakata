@@ -22,11 +22,11 @@
       <Border Grid.Row="1" Classes="segTrack" Margin="0,8,0,8">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="2">
           <ToggleButton x:Name="AllTab" Classes="seg" Content="History" HorizontalAlignment="Stretch"
-                        Padding="6,4"
+                        Padding="4,4"
                         IsChecked="{Binding History.IsAllFilter, Mode=OneWay}"
                         Command="{Binding History.ShowAllCommand}"/>
           <ToggleButton x:Name="FavTab" Grid.Column="1" Classes="seg" Content="Favorites" HorizontalAlignment="Stretch"
-                        Padding="6,4"
+                        Padding="4,4"
                         IsChecked="{Binding History.IsFavoritesFilter, Mode=OneWay}"
                         Command="{Binding History.ShowFavoritesCommand}"/>
         </Grid>
@@ -94,7 +94,7 @@
         <Border Height="1" Background="{DynamicResource LineSoft}"/>
         <TextBlock x:Name="SelectionCountLabel" Classes="field" Text="{Binding History.SelectionLabel}"
                    IsVisible="{Binding History.HasSelection}" HorizontalAlignment="Center"/>
-        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+        <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" HorizontalAlignment="Center">
           <c:IconButton x:Name="FavoriteButton" Icon="{Binding History.FavoriteIcon}"
                         Label="{Binding History.FavoriteText}"
                         IsEnabled="{Binding History.CanAct}"
@@ -111,7 +111,7 @@
                         Classes.armed="{Binding History.ClearArmed}"
                         IsVisible="{Binding !History.HasSelection}"
                         AutomationProperties.Name="Clear history"/>
-        </StackPanel>
+        </WrapPanel>
         <TextBlock x:Name="SpendLabel" Classes="field" Text="{Binding History.SpendLabel}" IsVisible="{Binding History.HasSpend}"
                    HorizontalAlignment="Center"
                    ToolTip.Tip="Estimated cost of every translation kept in history"/>

@@ -222,7 +222,7 @@
               <c:SettingsRow Title="Split threshold"
                              Description="Characters above which auto-splitting starts (lower for small local context windows)"
                              IsVisible="{Binding ChunkLongInput}"
-                             ShowDivider="False">
+                             ShowDivider="True">
                 <NumericUpDown x:Name="ChunkThresholdBox"
                                Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
                                Value="{Binding ChunkThreshold, Mode=TwoWay}"

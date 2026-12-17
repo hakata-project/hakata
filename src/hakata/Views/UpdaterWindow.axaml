@@ -8,10 +8,10 @@
         x:CompileBindings="True"
         Title="Update available"
         Icon="/Assets/app.png"
-        Width="560" Height="540"
-        MinWidth="480" MinHeight="420"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner"
+        Width="580" Height="540"
+        MinWidth="540" MinHeight="420"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
         Background="{DynamicResource PageBg}">
 
   <Grid Margin="24" RowDefinitions="Auto,Auto,*,Auto">
@@ -49,26 +49,28 @@
     <!-- progress, state and actions -->
     <StackPanel Grid.Row="3" Margin="0,16,0,0" Spacing="10">
       <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding ShowProgress}"/>
-      <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding StateText}" IsVisible="{Binding HasStateText}"/>
-      <TextBlock Classes="hint" TextWrapping="Wrap" Foreground="{DynamicResource Danger}" Text="{Binding Status}"
+      <TextBlock x:Name="StateTextBlock" Classes="small muted" TextWrapping="Wrap" Text="{Binding StateText}" IsVisible="{Binding HasStateText}"/>
+      <TextBlock Classes="small error" TextWrapping="Wrap" Text="{Binding Status}"
                  IsVisible="{Binding HasStatus}"/>
-      <Grid ColumnDefinitions="Auto,*,Auto">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
         <c:IconButton Classes="dialogAction" Icon="OpenInNew" Label="Release page"
                       Command="{Binding OpenUpdateLinkCommand}" IsEnabled="{Binding IsOpenLinkEnabled}"
+                      VerticalAlignment="Center"
                       AutomationProperties.Name="Open release page"/>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                   ItemSpacing="8" LineSpacing="8">
           <Button Content="{Binding IgnoreText}" Classes="dialogAction" Command="{Binding IgnoreOrDiscardCommand}"
                   AutomationProperties.Name="Ignore this version or discard the download"/>
           <Button Content="Close" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
                   AutomationProperties.Name="Close the window"/>
-          <c:IconButton Classes="dialogPrimary" IsDefault="True" Icon="Download" Label="Download update"
+          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="Download update"
                         Command="{Binding DownloadCommand}"
                         IsVisible="{Binding ShowDownload}" IsEnabled="{Binding CanDownload}"
                         AutomationProperties.Name="Download update"/>
-          <c:IconButton Classes="dialogPrimary" IsDefault="True" Icon="Restart" Label="Restart now"
+          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowRestart}" Icon="Restart" Label="Restart now"
                         Command="{Binding RestartCommand}"
                         IsVisible="{Binding ShowRestart}" AutomationProperties.Name="Restart and apply the update"/>
-        </StackPanel>
+        </WrapPanel>
       </Grid>
     </StackPanel>
 

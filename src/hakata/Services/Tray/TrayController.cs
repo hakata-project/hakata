@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -39,13 +40,13 @@ public sealed class TrayController : IDisposable
         toggleWindowItem = new NativeMenuItem("Show Hakata");
         toggleWindowItem.Click += (_, _) => OnToggleWindow();
 
-        var quickTranslateItem = new NativeMenuItem("Quick Translate");
+        var quickTranslateItem = new NativeMenuItem("Quick translate");
         quickTranslateItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: false);
 
-        var translateClipboardItem = new NativeMenuItem("Translate Clipboard");
+        var translateClipboardItem = new NativeMenuItem("Translate clipboard");
         translateClipboardItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: true);
 
-        var settingsItem = new NativeMenuItem("Settings...");
+        var settingsItem = new NativeMenuItem("Settings…");
         settingsItem.Click += (_, _) => currentWindow?.OpenSettingsFromTray();
 
         var exitItem = new NativeMenuItem("Exit");
@@ -118,13 +119,33 @@ public sealed class TrayController : IDisposable
     internal static bool IsWindowShown(Window? window) =>
         window is { IsVisible: true } && window.WindowState != WindowState.Minimized;
 
+    internal static bool HasOpenModalDialog(MainWindow? window)
+    {
+        if (window is null) return false;
+        if (window.IsSettingsOpen) return true;
+        foreach (var owned in window.OwnedWindows)
+        {
+            if (owned.IsVisible) return true;
+        }
+        return false;
+    }
+
+    internal static bool CanHideToTray(MainWindow? window) =>
+        IsWindowShown(window) && !HasOpenModalDialog(window);
+
     void OnToggleWindow()
     {
         if (currentWindow is not { } window || window.IsClosed) return;
-        if (IsWindowShown(window) && !window.IsSettingsOpen)
+        if (CanHideToTray(window))
+        {
             window.HideToTray();
+        }
         else
+        {
             window.ShowFromTray();
+            var topDialog = window.OwnedWindows.LastOrDefault(w => w.IsVisible);
+            topDialog?.Activate();
+        }
     }
 
     void OnSettingsSaved()
@@ -148,7 +169,7 @@ public sealed class TrayController : IDisposable
 
     void RefreshMenuState()
     {
-        toggleWindowItem.Header = FormatToggleLabel(IsWindowShown(currentWindow));
+        toggleWindowItem.Header = FormatToggleLabel(CanHideToTray(currentWindow));
     }
 
     void SyncIcon()

@@ -89,7 +89,8 @@
     <!-- collapsible translation options deck -->
     <Border x:Name="OptionsPanel" IsVisible="{Binding Chrome.OptionsVisible}" Background="{DynamicResource PanelBg}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="12,8">
-      <StackPanel Spacing="6">
+      <ScrollViewer MaxHeight="124" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="6">
         <!-- Row 1: Tone segmented controls (Formality, Complexity, Style) -->
         <WrapPanel ItemSpacing="10" LineSpacing="5">
           <StackPanel Classes="optGroup">
@@ -228,17 +229,19 @@
         </WrapPanel>
 
         <!-- Row 3: Context -->
-        <Grid ColumnDefinitions="Auto,*">
-          <TextBlock Classes="field" Text="{Binding Presets.ContextLabel}" VerticalAlignment="Center"
-                     Margin="0,0,8,0" ToolTip.Tip="Guides tone, domain, and terminology"/>
-          <TextBox Grid.Column="1" x:Name="ContextBox" Classes="small" AcceptsReturn="True"
+        <StackPanel Spacing="3">
+          <TextBlock Classes="field" Text="{Binding Presets.ContextLabel}"
+                     TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="Guides tone, domain, and terminology"/>
+          <TextBox x:Name="ContextBox" Classes="small" AcceptsReturn="True"
                    MinHeight="28" MaxHeight="60" Padding="8,4" TextWrapping="Wrap"
                    PlaceholderText="e.g. Formal business email, or in-game chat…"
                    AutomationProperties.Name="Translation context"
                    ToolTip.Tip="Guides tone, domain, and terminology"
                    Text="{Binding Presets.Context, Mode=TwoWay}"/>
-        </Grid>
-      </StackPanel>
+        </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
     </Border>
   </StackPanel>
 </UserControl>

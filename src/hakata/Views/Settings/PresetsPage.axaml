@@ -67,7 +67,7 @@
             <c:IconButton Classes="settings" Icon="Delete" Label="{Binding DeleteText}" Command="{Binding DeletePresetCommand}"
                           Classes.armed="{Binding DeleteArmed}"
                           ToolTip.Tip="{Binding DeleteTip}"
-                          AutomationProperties.Name="Delete preset"/>
+                          AutomationProperties.Name="{Binding DeleteAutomationName}"/>
           </StackPanel>
           </StackPanel>
         </c:SettingsSection>

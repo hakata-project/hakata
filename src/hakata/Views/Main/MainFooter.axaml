@@ -15,58 +15,60 @@
       </Grid>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,7">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*" VerticalAlignment="Center" Margin="0,0,10,0">
-          <TextBlock Classes="field" x:Name="CharCount" Text="{Binding CharCount}" Margin="0,0,12,0"
-                     VerticalAlignment="Center"/>
-          <Button x:Name="UsageChip" Grid.Column="1" Classes="linkButton" Margin="0,0,12,0"
-                  VerticalAlignment="Center" AutomationProperties.Name="Set the token price"
-                  ToolTip.Tip="Tokens for the request (↑) and the response (↓), and what this pass cost. Click to set the price per 1M tokens.">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Classes="field" Text="{Binding Usage.UsageLabel}" IsVisible="{Binding Usage.HasUsage}"/>
-              <TextBlock Classes="link" Text="Set token price" IsVisible="{Binding Usage.NoUsage}"/>
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="Top">
-                <Flyout.FlyoutPresenterClasses>
-                  <x:String>compact</x:String>
-                </Flyout.FlyoutPresenterClasses>
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Price per 1M tokens" Classes="title"/>
-                  <Grid ColumnDefinitions="Auto,6,Auto,*,Auto,4,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
-                    <TextBlock Grid.Row="0" Text="↑" Classes="field" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Request" Classes="field" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="0" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Row="0" Grid.Column="6" Classes="price"
-                                   Value="{Binding Usage.InputPrice, Mode=TwoWay}"
-                                   AutomationProperties.Name="Request price per million tokens"/>
-                    <TextBlock Grid.Row="1" Text="↓" Classes="field" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Response" Classes="field" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Row="1" Grid.Column="6" Classes="price"
-                                   Value="{Binding Usage.OutputPrice, Mode=TwoWay}"
-                                   AutomationProperties.Name="Response price per million tokens"/>
-                  </Grid>
-                  <TextBlock Classes="hint" Text="Cost = tokens × price. 0 shows counts only." TextWrapping="Wrap"/>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
-          <TextBlock Grid.Column="2" Text="Long input - will translate in chunks" Classes="field"
-                     Foreground="{DynamicResource Warn}" Margin="0,0,12,0" VerticalAlignment="Center"
-                     IsVisible="{Binding IsLongInput}"/>
-          <SelectableTextBlock x:Name="Status" Grid.Column="3" Text="{Binding StatusDisplay}"
-                               Classes="status" Classes.error="{Binding IsError}"
+        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+          <WrapPanel ItemSpacing="12" LineSpacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="field" x:Name="CharCount" Text="{Binding CharCount}"
+                       VerticalAlignment="Center"/>
+            <Button x:Name="UsageChip" Classes="linkButton"
+                    VerticalAlignment="Center" AutomationProperties.Name="Set the token price"
+                    ToolTip.Tip="Tokens for the request (↑) and the response (↓), and what this pass cost. Click to set the price per 1M tokens.">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Classes="field" Text="{Binding Usage.UsageLabel}" IsVisible="{Binding Usage.HasUsage}"/>
+                <TextBlock Classes="link" Text="Set token price" IsVisible="{Binding Usage.NoUsage}"/>
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="Top">
+                  <Flyout.FlyoutPresenterClasses>
+                    <x:String>compact</x:String>
+                  </Flyout.FlyoutPresenterClasses>
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Price per 1M tokens" Classes="title"/>
+                    <Grid ColumnDefinitions="Auto,6,Auto,*,Auto,4,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+                      <TextBlock Grid.Row="0" Text="↑" Classes="field" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Row="0" Grid.Column="2" Text="Request" Classes="field" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Row="0" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
+                      <NumericUpDown Grid.Row="0" Grid.Column="6" Classes="price"
+                                     Value="{Binding Usage.InputPrice, Mode=TwoWay}"
+                                     AutomationProperties.Name="Request price per million tokens"/>
+                      <TextBlock Grid.Row="1" Text="↓" Classes="field" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Row="1" Grid.Column="2" Text="Response" Classes="field" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Row="1" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
+                      <NumericUpDown Grid.Row="1" Grid.Column="6" Classes="price"
+                                     Value="{Binding Usage.OutputPrice, Mode=TwoWay}"
+                                     AutomationProperties.Name="Response price per million tokens"/>
+                    </Grid>
+                    <TextBlock Classes="hint" Text="Cost = tokens × price. 0 shows counts only." TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <TextBlock Text="Long input - will translate in chunks" Classes="field"
+                       Foreground="{DynamicResource Warn}" VerticalAlignment="Center"
+                       IsVisible="{Binding IsLongInput}"/>
+          </WrapPanel>
+          <SelectableTextBlock x:Name="Status" Text="{Binding StatusDisplay}"
+                               IsVisible="{Binding StatusDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Classes="status" Classes.error="{Binding ShowStatusError}"
                                Classes.statusLink="{Binding HasStatusSettingsTab}"
-                               VerticalAlignment="Center"
                                AutomationProperties.Name="Status" AutomationProperties.LiveSetting="Polite"
                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusTip}"/>
-        </Grid>
+        </StackPanel>
 
         <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" ItemSpacing="6">
           <c:IconButton Icon="Refresh" Label="Retry" Command="{Binding TranslateCommand}"
-                        IsVisible="{Binding IsError}" Classes="footerAction"
+                        IsVisible="{Binding CanRetry}" Classes="footerAction"
                         ToolTip.Tip="Run the same translation again"
                         AutomationProperties.Name="Retry the translation"/>
           <c:IconButton Icon="PlusThick" Label="New" Click="OnNew"

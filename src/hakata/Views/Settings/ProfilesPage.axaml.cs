@@ -52,7 +52,7 @@ public partial class ProfilesPage : UserControl
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             byte[]? sourceDek = null;
             var ownsSourceDek = false;
@@ -78,7 +78,12 @@ public partial class ProfilesPage : UserControl
                 if (ownsSourceDek && sourceDek is not null)
                     CryptographicOperations.ZeroMemory(sourceDek);
             }
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            profiles.Say($"Could not clone '{row.Name}': {ex.Message}", error: true);
+        }
     }
 
     void OnProfileDoubleTapped(object? sender, TappedEventArgs e)
@@ -129,7 +134,7 @@ public partial class ProfilesPage : UserControl
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
             if (!row.IsRunning && guard is null) return;
@@ -158,14 +163,19 @@ public partial class ProfilesPage : UserControl
             }
             profiles.Say($"Password protection enabled for '{row.Name}'");
             profiles.Refresh();
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            profiles.Say($"Could not set password for '{row.Name}': {ex.Message}", error: true);
+        }
     }
 
     async void OnChangePasswordClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
             if (!row.IsRunning && guard is null) return;
@@ -190,14 +200,19 @@ public partial class ProfilesPage : UserControl
             profiles.PasswordArmed = false;
             profiles.Say($"Password updated for '{row.Name}'");
             profiles.Refresh();
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            profiles.Say($"Could not change password for '{row.Name}': {ex.Message}", error: true);
+        }
     }
 
     async void OnRemovePasswordClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             if (!HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
             if (!profiles.PasswordArmed)
@@ -226,25 +241,36 @@ public partial class ProfilesPage : UserControl
             }
             profiles.Say($"Password protection removed from '{row.Name}'");
             profiles.Refresh();
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            profiles.Say($"Could not remove password from '{row.Name}': {ex.Message}", error: true);
+        }
     }
 
     async void OnResetProfileClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { IsRunning: false, Running: false } row) return;
-        await SafeUi.Guard(async () =>
+        try
         {
             var confirmed = await ConfirmWindow.AskAsync(
                 owner,
                 $"Reset '{row.Name}'?",
                 "This will permanently delete all settings, API keys, and encrypted translation history in this profile so it can be used again. This cannot be undone.",
-                "Reset profile");
+                "Reset profile",
+                isDanger: true);
             if (!confirmed) return;
             Profiles.Reset(Profiles.BaseDir, row.Name);
             profiles.Say($"Reset '{row.Name}' - all data cleared");
             profiles.Refresh();
-        });
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            profiles.Say($"Could not reset '{row.Name}': {ex.Message}", error: true);
+        }
     }
 
     byte[]? DataKeyOrLoad(ProfilesViewModel.ProfileRow row)

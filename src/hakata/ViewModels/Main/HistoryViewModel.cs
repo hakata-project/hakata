@@ -90,6 +90,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public string SpendLabel { get; private set; } = "";
     public bool HasSpend { get; private set; }
     public bool IsFavoritesFilter => FavoritesOnly;
+    public bool HasCurrent => current is not null;
     public bool CanAct => current is not null || Selection.Count > 0;
     public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
     public bool HasSelection => Selection.Count > 0;
@@ -106,6 +107,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
     public MaterialIconKind FavoriteIcon => current is { Favorite: true } ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
     public string FavoriteText => current is { Favorite: true } ? "Unfavorite" : "Favorite";
+    public string CurrentFavoriteTip => current switch
+    {
+        { Favorite: true } => "Remove from favorites",
+        not null => "Add to favorites",
+        _ => "Translate something first to favorite it",
+    };
     // short label: the rail is 210px and "Clear history" beside "Unfavorite" overflows the row
     public string ClearButtonText => ClearArmed ? "Confirm?" : "Clear";
 
@@ -128,7 +135,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         }
     }
 
-    void RaiseActionState() => Notify(nameof(CanAct), nameof(HasSelection), nameof(SelectionLabel), nameof(FavoriteIcon), nameof(FavoriteText));
+    void RaiseActionState()
+    {
+        Notify(nameof(CanAct), nameof(HasCurrent), nameof(HasSelection), nameof(SelectionLabel),
+            nameof(FavoriteIcon), nameof(FavoriteText), nameof(CurrentFavoriteTip));
+        ToggleCurrentFavoriteCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnFavoritesOnlyChanged(bool value) => Refresh();
 
@@ -248,6 +260,17 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             : star ? $"Added {entries.Count} entries to favorites" : $"Removed {entries.Count} entries from favorites");
     }
 
+    [RelayCommand(CanExecute = nameof(HasCurrent))]
+    void ToggleCurrentFavorite()
+    {
+        if (current is not { } entry)
+        {
+            report("Nothing to favorite yet");
+            return;
+        }
+        Toggle(entry);
+    }
+
     [RelayCommand]
     void ToggleFavoriteFor(HistoryEntry? entry)
     {
@@ -365,8 +388,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             DeleteArmed = true;
             // the menu stays open on this click, so the confirm is the item now showing
             report(entries.Count == 1
-                ? "Click Confirm delete? to delete this entry"
-                : $"Click Confirm delete? to delete {entries.Count} entries");
+                ? "Click Confirm? to delete this entry"
+                : $"Click Confirm? to delete {entries.Count} entries");
             return;
         }
 

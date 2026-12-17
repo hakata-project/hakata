@@ -101,7 +101,9 @@ public partial class App : Application, IProfileSwitcher
                     }
                     else if (newDir is not null)
                     {
-                        Program.RaiseInstance(newDir); // another instance owns it: raise its window, keep the active profile
+                        Program.RaiseInstance(newDir); // another instance owns it: raise its window and exit
+                        desktop.Shutdown();
+                        return;
                     }
                 }
             }
@@ -111,7 +113,7 @@ public partial class App : Application, IProfileSwitcher
                 var profiles = Profiles.List(Profiles.BaseDir);
                 var currentName = Profiles.ActiveNameForDir(Profiles.BaseDir, AppSettings.Dir);
                 var canSwitch = string.IsNullOrEmpty(Environment.GetEnvironmentVariable(AppSettings.HomeEnvVar)) && profiles.Count >= 2;
-                var unlock = await PasswordWindow.PromptProfileUnlockAsync(null, AppSettings.Dir, currentName, canSwitch, allowResetProfile: !canSwitch);
+                var unlock = await PasswordWindow.PromptProfileUnlockAsync(null, AppSettings.Dir, currentName, canSwitch, allowResetProfile: true);
                 if (unlock.Dek is { } dek)
                 {
                     profileDek = dek;
@@ -129,10 +131,7 @@ public partial class App : Application, IProfileSwitcher
                 }
                 var chosen = await ProfilePickerWindow.PickAsync(null, profiles, currentName);
                 if (chosen is null)
-                {
-                    desktop.Shutdown();
-                    return;
-                }
+                    continue;
                 var newDir = Profiles.DirOf(Profiles.BaseDir, chosen);
                 if (newDir is null || Profiles.SameDir(newDir, AppSettings.Dir)) continue;
                 if (Program.Guard.TrySwitch(newDir))

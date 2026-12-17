@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -100,16 +101,37 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     string detectedLang = "";
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isExtraBusy;
-    int extraBusyCount;
+    bool alternativesBusy;
+    bool insightsBusy;
+    bool backTranslationBusy;
+    bool applyInsightBusy;
+    int alternativesGen;
+    int insightsGen;
+    int backTranslationGen;
+    int applyInsightGen;
+    bool showingStaleStatus;
+    bool isTranslationError;
     [ObservableProperty] private bool isError;
     /// <summary>The Settings tab that fixes the current error status, when one applies - makes the
     /// main-window status line a link that opens Settings on that tab.</summary>
     [ObservableProperty] private int? statusSettingsTab;
 
-    /// <summary>The status line is clickable only for an error that names a settings fix.</summary>
-    public bool HasStatusSettingsTab => IsError && StatusSettingsTab is not null;
+    /// <summary>True when an error should be styled/shown as an error on the status line (never while stale text owns it).</summary>
+    public bool ShowStatusError => IsError && !ShowStaleStatus;
 
-    partial void OnIsErrorChanged(bool value) => OnPropertyChanged(nameof(HasStatusSettingsTab));
+    /// <summary>The status line is clickable only for an error that names a settings fix.</summary>
+    public bool HasStatusSettingsTab => ShowStatusError && StatusSettingsTab is not null;
+
+    /// <summary>Retry is offered only for retryable translation failures when a provider is configured.</summary>
+    public bool CanRetry => ShowStatusError && isTranslationError && HasProvider && NotBusy && !string.IsNullOrWhiteSpace(InputText);
+
+    partial void OnIsErrorChanged(bool value)
+    {
+        if (value) showingStaleStatus = false;
+        NotifyStatusPresentation();
+        OnPropertyChanged(nameof(CanRetry));
+    }
+
     partial void OnStatusSettingsTabChanged(int? value) => OnPropertyChanged(nameof(HasStatusSettingsTab));
     [ObservableProperty] private bool isStale;
     [ObservableProperty] private string languageHint = "";
@@ -151,17 +173,15 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Presets = new(settingsService,
             () => { Chrome.RefreshOptions(); MarkOptionsChanged(); },
             m => Status = m);
-        Chrome.OptionsEdited += () => Presets.NoteOptionsEdited();
+        Presets.PropertyChanged += OnPresetsPropertyChanged;
+        Chrome.OptionsEdited += OnChromeOptionsEdited;
+        Chrome.PropertyChanged += OnChromePropertyChanged;
         ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, RefreshProviderLabel);
         Usage = new(settingsService, modelCatalog);
         Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
             statusSink, AddCost, coordinator);
-        Speak.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
-                OnPropertyChanged(nameof(CanSpeak));
-        };
+        Speak.PropertyChanged += OnSpeakPropertyChanged;
     }
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
@@ -177,11 +197,46 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         InputText = existing.Length > 0 ? existing + " " + text : text;
     }
 
+    void OnChromeOptionsEdited()
+    {
+        Presets.NoteOptionsEdited();
+        MarkOptionsChanged();
+    }
+
+    void OnChromePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChromeViewModel.Tier))
+        {
+            MarkOptionsChanged();
+            RefreshSecretDetection(resetAllowed: true);
+        }
+    }
+
+    void OnPresetsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PresetsViewModel.Context))
+            MarkOptionsChanged();
+    }
+
+    void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
+            OnPropertyChanged(nameof(CanSpeak));
+        else if (e.PropertyName == nameof(SpeakViewModel.IsExporting))
+        {
+            OnPropertyChanged(nameof(ShowProgress));
+            OnPropertyChanged(nameof(CanExportSound));
+        }
+    }
+
     public void RefreshProviderLabel()
     {
         OnPropertyChanged(nameof(HasProvider)); // a provider added in Settings unblocks the run button
         OnPropertyChanged(nameof(ModelName));
         OnPropertyChanged(nameof(IsLongInput));
+        OnPropertyChanged(nameof(CanRunSecretAction));
+        OnPropertyChanged(nameof(CanRetry));
+        NotifySecretCommandsCanExecuteChanged();
         Usage?.RefreshForRoute();
     }
 
@@ -189,7 +244,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public Task LoadModelMenuAsync() => ModelMenu.LoadModelMenuAsync();
 
     /// <summary>Sets the current tier's model override (see <see cref="ModelMenu"/>).</summary>
-    public void PickModel(string? id) => ModelMenu.PickModel(id);
+    public void PickModel(string? id)
+    {
+        MarkOptionsChanged();
+        ModelMenu.PickModel(id);
+        RefreshSecretDetection(resetAllowed: true);
+    }
 
     // ---- input / output chrome -------------------------------------------
 
@@ -203,29 +263,49 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool HasDetected => Detected.Length > 0;
     public bool HasLanguageHint => LanguageHint.Length > 0;
     public bool NotBusy => !IsBusy;
-    public bool ShowProgress => IsBusy || IsExtraBusy;
+    public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting;
+    public bool ShowStaleBanner => IsStale && NotBusy;
+    public bool ShowStaleStatus => IsStale && !IsBusy && !IsError && showingStaleStatus;
+    public bool CanRunSecretAction => HasProvider && NotBusy;
 
-    /// <summary>The status line, unless the shown result is stale - then the reason and the retranslate hint win.</summary>
-    public string StatusDisplay => IsStale && !IsBusy ? $"{staleReason} - Ctrl+Enter to retranslate" : Status;
+    /// <summary>The status line, showing the stale hint when stale and not superseded by an error or newer status.</summary>
+    public string StatusDisplay => ShowStaleStatus ? $"{staleReason} - Ctrl+Enter to retranslate" : Status;
 
     /// <summary>The status line's tooltip: the raw provider detail when the line itself is a mapped summary.</summary>
-    public string StatusTip => StatusDetail ?? Status;
+    public string StatusTip => ShowStaleStatus ? StatusDisplay : (StatusDetail ?? Status);
 
-    /// <summary>A preset applied new options: the shown result no longer reflects them until a re-run.</summary>
-    void MarkOptionsChanged()
+    void NotifyStatusPresentation()
     {
-        staleReason = "Options changed";
-        IsStale = OutputText.Trim().Length > 0;
+        OnPropertyChanged(nameof(ShowStaleStatus));
+        OnPropertyChanged(nameof(ShowStatusError));
+        OnPropertyChanged(nameof(HasStatusSettingsTab));
         OnPropertyChanged(nameof(StatusDisplay));
+        OnPropertyChanged(nameof(StatusTip));
     }
 
-    /// <summary>Alternatives and word insights need a finished translation for the current source:
-    /// no output, a live run, or an edited source disables them.</summary>
-    public bool ExtrasEnabled => !IsBusy && !IsStale && OutputText.Trim().Length > 0;
+    /// <summary>Options or languages changed: the shown result no longer reflects them until a re-run.</summary>
+    void MarkOptionsChanged() => MarkStale("Options changed");
+
+    void MarkStale(string reason)
+    {
+        staleReason = reason;
+        var stale = OutputText.Trim().Length > 0;
+        if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
+            showingStaleStatus = true;
+        IsStale = stale;
+        NotifyStatusPresentation();
+    }
+
+    /// <summary>Alternatives, insights, and back-translation need a finished, non-stale translation with no extra in flight.</summary>
+    public bool ExtrasEnabled => !IsBusy && !IsExtraBusy && !IsStale && OutputText.Trim().Length > 0;
+
+    public bool CanExportSound => ExtrasEnabled && !Speak.IsExporting;
+
+    public bool CanApplyInsight => !IsBusy && !IsExtraBusy;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
-    public bool CanSpeak => ExtrasEnabled || Speak.IsSpeaking;
+    public bool CanSpeak => (!IsBusy && !IsStale && OutputText.Trim().Length > 0) || Speak.IsSpeaking;
 
     /// <summary>Long inputs are automatically split into chunks with context preserved across parts.</summary>
     public bool IsLongInput => settings.ChunkThreshold > 0 && (InputText?.Length ?? 0) > settings.ChunkThreshold;
@@ -241,25 +321,38 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         // an edit leaves the shown result stale until the next run replaces it - unless the edit
         // returns the input to the text the shown output was produced from
         staleReason = "Source edited";
-        IsStale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;
-        OnPropertyChanged(nameof(StatusDisplay)); // the reason may have changed while IsStale did not
+        var stale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;
+        if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
+            showingStaleStatus = true;
+        else if (!stale)
+            showingStaleStatus = false;
+        IsStale = stale;
+        NotifyStatusPresentation(); // the reason may have changed while IsStale did not
+        OnPropertyChanged(nameof(CanRetry));
         RefreshSecretDetection();
     }
 
     partial void OnIsStaleChanged(bool value)
     {
+        if (!value) showingStaleStatus = false;
+        OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanSpeak));
-        OnPropertyChanged(nameof(StatusDisplay));
+        NotifyStatusPresentation();
+        NotifyExtrasCanExecuteChanged();
         NotifyRevertState(includeOriginal: false);
     }
 
     partial void OnStatusChanged(string value)
     {
-        OnPropertyChanged(nameof(StatusDisplay));
+        showingStaleStatus = string.IsNullOrEmpty(value) && IsStale && !Dictation.IsRecording && !Dictation.IsTranscribing;
+        isTranslationError = false;
         IsError = false; // every new status starts non-error; an error sets it right after
         StatusDetail = null; // every new status carries its own tooltip; an error sets the raw one right after
-        StatusSettingsTab = null; // and its own fix target; an error sets it right after
+        StatusSettingsTab = null; // and its own fix target; an error sets right after
+        NotifyStatusPresentation();
+        OnPropertyChanged(nameof(CanRetry));
     }
 
     partial void OnStatusDetailChanged(string? value) => OnPropertyChanged(nameof(StatusTip));
@@ -273,7 +366,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(CanSpeak));
         }
         if (!IsBusy && !IsStale)
+        {
             OnPropertyChanged(nameof(ExtrasEnabled));
+            OnPropertyChanged(nameof(CanExportSound));
+            NotifyExtrasCanExecuteChanged();
+        }
         if (!suppressOutputEdit && !IsBusy && History.Current is { } current && current.Output != newValue)
         {
             if (current.OriginalOutput.Length == 0 && current.Output.Length > 0)
@@ -359,13 +456,41 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(NotBusy));
         OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanExportSound));
+        OnPropertyChanged(nameof(CanApplyInsight));
         OnPropertyChanged(nameof(CanSpeak));
-        OnPropertyChanged(nameof(StatusDisplay));
+        OnPropertyChanged(nameof(CanRunSecretAction));
+        OnPropertyChanged(nameof(CanRetry));
+        NotifyStatusPresentation();
+        NotifyExtrasCanExecuteChanged();
+        NotifySecretCommandsCanExecuteChanged();
         NotifyRevertState(includeOriginal: false);
     }
 
-    partial void OnIsExtraBusyChanged(bool value) => OnPropertyChanged(nameof(ShowProgress));
+    partial void OnIsExtraBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanExportSound));
+        OnPropertyChanged(nameof(CanApplyInsight));
+        NotifyExtrasCanExecuteChanged();
+    }
+
+    void NotifyExtrasCanExecuteChanged()
+    {
+        AlternativesCommand.NotifyCanExecuteChanged();
+        InsightsCommand.NotifyCanExecuteChanged();
+        BackTranslateCommand.NotifyCanExecuteChanged();
+    }
+
+    void NotifySecretCommandsCanExecuteChanged()
+    {
+        TranslateAnywayCommand.NotifyCanExecuteChanged();
+        MaskAndTranslateCommand.NotifyCanExecuteChanged();
+        MaskAndRestoreTranslateCommand.NotifyCanExecuteChanged();
+    }
 
     static string CountLabel(int n) => $"{n} character{(n == 1 ? "" : "s")}";
 
@@ -376,6 +501,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         disposed = true;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         History.PropertyChanged -= OnHistoryPropertyChanged;
+        Presets.PropertyChanged -= OnPresetsPropertyChanged;
+        Chrome.OptionsEdited -= OnChromeOptionsEdited;
+        Chrome.PropertyChanged -= OnChromePropertyChanged;
+        Speak.PropertyChanged -= OnSpeakPropertyChanged;
         Cts.CancelAndDispose(ref copyStatusCts);
         Speak.Dispose();
         Dictation.Dispose();

@@ -61,6 +61,7 @@
                       Content="Translate anyway"
                       Command="{Binding TranslateAnywayCommand}"
                       IsVisible="{Binding IsSecretBlocked}"
+                      IsEnabled="{Binding CanRunSecretAction}"
                       Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
                       ToolTip.Tip="Allow sending this text without saving it to history"
                       AutomationProperties.Name="Translate anyway"/>
@@ -68,6 +69,7 @@
                       Content="Mask &amp; translate"
                       Command="{Binding MaskAndTranslateCommand}"
                       IsVisible="{Binding CanMaskSecret}"
+                      IsEnabled="{Binding CanRunSecretAction}"
                       Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
                       ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
                       AutomationProperties.Name="Mask and translate"/>
@@ -76,6 +78,7 @@
                       Classes="primary"
                       Command="{Binding MaskAndRestoreTranslateCommand}"
                       IsVisible="{Binding CanMaskSecret}"
+                      IsEnabled="{Binding CanRunSecretAction}"
                       Padding="8,2" FontSize="11" MinHeight="0"
                       ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
                       AutomationProperties.Name="Translate safely without sending secrets"/>
@@ -124,11 +127,11 @@
                             AutomationProperties.Name="Compare with original translation"/>
               <c:IconButton x:Name="CopyButton" Icon="ContentCopy" Classes="paneAction"
                             Click="OnCopy" IsEnabled="{Binding HasOutput}"
-                            ToolTip.Tip="Copy the translation to the clipboard (Ctrl+C on a selection)"
+                            ToolTip.Tip="Copy the translation to the clipboard (Ctrl+Shift+C, or Ctrl+C on a selection)"
                             AutomationProperties.Name="Copy the translation"/>
               <c:IconButton x:Name="FavoriteOutputButton" Icon="{Binding History.FavoriteIcon}"
-                            Classes="paneAction" Command="{Binding History.ToggleFavoriteCommand}"
-                            IsEnabled="{Binding History.CanAct}" ToolTip.Tip="{Binding History.FavoriteText}"
+                            Classes="paneAction" Command="{Binding History.ToggleCurrentFavoriteCommand}"
+                            IsEnabled="{Binding History.HasCurrent}" ToolTip.Tip="{Binding History.CurrentFavoriteTip}"
                             AutomationProperties.Name="Favorite this translation"/>
               <c:IconButton x:Name="SpeakButton" Icon="{Binding Speak.SoundIcon}" Classes="paneAction"
                             Command="{Binding Speak.ToggleCommand}" IsEnabled="{Binding CanSpeak}"
@@ -136,7 +139,7 @@
                             AutomationProperties.Name="Read the translation aloud"
                             AutomationProperties.HelpText="Ctrl+click renders the translation again instead of replaying the cached clip"/>
               <c:IconButton x:Name="ExportSoundButton" Icon="Download" Classes="paneAction"
-                            Click="OnExportSound" IsEnabled="{Binding ExtrasEnabled}"
+                            Click="OnExportSound" IsEnabled="{Binding CanExportSound}"
                             ToolTip.Tip="Save the spoken translation as an audio file"
                             AutomationProperties.Name="Export the spoken translation as an audio file"/>
               <c:IconButton x:Name="AlternativesButton" Icon="CompareHorizontal" Classes="paneAction"
@@ -154,10 +157,10 @@
             </WrapPanel>
           </Grid>
         </Border>
-        <Border x:Name="StaleBanner" Grid.Row="1" IsVisible="{Binding IsStale}"
+        <Border x:Name="StaleBanner" Grid.Row="1" IsVisible="{Binding ShowStaleBanner}"
                 Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
                 BorderThickness="0,0,0,1" Padding="14,6">
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding NotBusy}">
+          <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="field" Text="Outdated - source or options changed" VerticalAlignment="Center"
                        Foreground="{DynamicResource Warn}"/>
             <Button Grid.Column="1" Content="Update" Command="{Binding TranslateCommand}"
@@ -305,6 +308,7 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" VerticalAlignment="Top">
                                   <c:IconButton Icon="Check"
                                                 Click="OnApplyInsightVariant"
+                                                IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
                                                 ToolTip.Tip="Apply this variant to the translation (replaces selection, or adapts the sentence naturally)"
                                                 AutomationProperties.Name="Use this variant"/>
                                   <c:IconButton Icon="ContentCopy"

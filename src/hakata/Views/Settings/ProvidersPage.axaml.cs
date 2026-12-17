@@ -11,7 +11,8 @@ public partial class ProvidersPage : UserControl
         InitializeComponent();
     }
 
-    /// <summary>The name field of the first provider row, through the item container the list built for it.</summary>
+    /// <summary>The Base URL field of the first provider row, through the item container the list built for it.</summary>
     public TextBox? FirstProviderField() =>
-        ProviderList.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        ProviderList.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => b.Name == "BaseUrlBox")
+        ?? ProviderList.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
 }

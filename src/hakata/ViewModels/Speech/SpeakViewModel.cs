@@ -90,6 +90,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     }
 
     [ObservableProperty] private bool isSpeaking;
+    [ObservableProperty] private bool isExporting;
     CancellationTokenSource? cts;
     CancellationTokenSource? exportCts;
 
@@ -114,6 +115,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     /// there is one, else a fresh render billed to the current entry like any other speech.</summary>
     public async Task<(byte[] Audio, string MimeType)?> ClipForExportAsync()
     {
+        if (IsExporting) return null;
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
@@ -126,6 +128,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         if (CheckSecretBlocked(text))
             return null;
         var token = Cts.Replace(ref exportCts).Token;
+        IsExporting = true;
         try
         {
             var (audio, mimeType) = await RenderAsync(text, entry, key, token);
@@ -134,12 +137,17 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         }
         catch (OperationCanceledException)
         {
-            return null; // a cancel during export is a stopped export, not a stuck "Rendering speech…"
+            status.Info("Export cancelled");
+            return null;
         }
         catch (Exception ex)
         {
             ReportError(ex);
             return null;
+        }
+        finally
+        {
+            IsExporting = false;
         }
     }
 

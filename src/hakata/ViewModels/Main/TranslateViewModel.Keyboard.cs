@@ -47,22 +47,29 @@ public partial class TranslateViewModel
         Task SetClipboardTextAsync(string text);
     }
 
-    internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift)
+    internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true)
     {
+        if (alt || meta) return false;
         if (ctrl && key is ShortcutKey.Enter or ShortcutKey.K or ShortcutKey.N or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
             return true;
-        if (ctrl && shift && key is ShortcutKey.V or ShortcutKey.C or ShortcutKey.S)
+        if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S)
             return true;
+        if (ctrl && shift && key == ShortcutKey.V)
+            return allowPasteShortcut;
         if (ctrl && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
             return true;
         if (key == ShortcutKey.Escape &&
-            (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking))
+            (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting))
             return true;
         return false;
     }
 
-    public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift)
+    public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift,
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true)
     {
+        if (alt || meta) return false;
+
         if (ctrl && key == ShortcutKey.Enter)
         {
             // Route through the command so its re-entry guard applies: a second Ctrl+Enter must not start
@@ -86,6 +93,7 @@ public partial class TranslateViewModel
 
         if (ctrl && shift && key == ShortcutKey.V)
         {
+            if (!allowPasteShortcut) return false;
             await PasteAsync();
             return true;
         }
@@ -128,7 +136,7 @@ public partial class TranslateViewModel
 
         if (key == ShortcutKey.Escape)
         {
-            if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking)
+            if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting)
             {
                 Cancel();
                 return true;
@@ -170,6 +178,8 @@ public partial class TranslateViewModel
         {
             statusBeforeCopy = Status;
             isErrorBeforeCopy = IsError;
+            isTranslationErrorBeforeCopy = isTranslationError;
+            showingStaleBeforeCopy = ShowStaleStatus;
             statusDetailBeforeCopy = StatusDetail;
             statusSettingsTabBeforeCopy = StatusSettingsTab;
         }
@@ -181,6 +191,8 @@ public partial class TranslateViewModel
     CancellationTokenSource? copyStatusCts;
     string statusBeforeCopy = "";
     bool isErrorBeforeCopy;
+    bool isTranslationErrorBeforeCopy;
+    bool showingStaleBeforeCopy;
     string? statusDetailBeforeCopy;
     int? statusSettingsTabBeforeCopy;
 
@@ -192,8 +204,12 @@ public partial class TranslateViewModel
         {
             Status = statusBeforeCopy;
             IsError = isErrorBeforeCopy;
+            isTranslationError = isTranslationErrorBeforeCopy;
+            showingStaleStatus = showingStaleBeforeCopy && IsStale && !isErrorBeforeCopy;
             StatusDetail = statusDetailBeforeCopy;
             StatusSettingsTab = statusSettingsTabBeforeCopy;
+            NotifyStatusPresentation();
+            OnPropertyChanged(nameof(CanRetry));
         }
     }
 }

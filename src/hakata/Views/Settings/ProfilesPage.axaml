@@ -72,10 +72,11 @@
         </Border>
 
         <!-- Manage profiles & selected profile inspector -->
-        <c:SettingsSection Header="{Binding SelectedHeader}"
+        <c:SettingsSection x:Name="ProfileInspectorSection"
+                           Header="{Binding SelectedHeader}"
                            Description="{Binding SelectedDir}">
           <c:SettingsSection.HeaderAction>
-            <c:IconButton Classes="settings" Icon="FolderOpenOutline" Label="Open folder"
+            <c:IconButton x:Name="OpenFolderButton" Classes="settings" Icon="FolderOpenOutline" Label="Open folder"
                           Click="OnOpenFolderClick"
                           IsVisible="{Binding HasSelected}"
                           ToolTip.Tip="Open this profile's data folder in your file manager"
@@ -84,13 +85,14 @@
 
           <StackPanel Spacing="10">
             <!-- Create new profile -->
-            <StackPanel Spacing="6">
+            <StackPanel x:Name="CreateProfilePanel" Spacing="6">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="NewProfileNameBox" Text="{Binding NewName, Mode=TwoWay}"
                          PlaceholderText="Create a new workspace (e.g. Work, Personal, Legal)…"
                          AutomationProperties.Name="New profile name"/>
                 <c:IconButton Classes="settings" Grid.Column="1" Icon="PlusThick" Label="New profile"
                               Command="{Binding CreateCommand}"
+                              IsEnabled="{Binding CanCreateNew}"
                               ToolTip.Tip="Create a new profile workspace"
                               AutomationProperties.Name="Create profile"/>
               </Grid>
@@ -101,7 +103,7 @@
             <!-- Selected profile actions -->
             <StackPanel Spacing="10" IsVisible="{Binding HasSelected}">
               <!-- Rename -->
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <Grid x:Name="RenameProfilePanel" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="RenameProfileNameBox" Text="{Binding RenameName, Mode=TwoWay}"
                          IsReadOnly="{Binding !CanModifySelected}"
                          PlaceholderText="Rename selected profile…"
@@ -114,13 +116,13 @@
               </Grid>
 
               <!-- Workspace actions -->
-              <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
-                <c:IconButton Classes="settings" Icon="SwapHorizontal" Label="Switch here"
+              <WrapPanel x:Name="ProfileActionsPanel" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+                <c:IconButton x:Name="SwitchProfileButton" Classes="settings" Icon="SwapHorizontal" Label="Switch here"
                               Command="{Binding SwitchCommand}"
                               IsVisible="{Binding CanSwitchSelected}"
                               ToolTip.Tip="Load this profile in the current window"
                               AutomationProperties.Name="Switch profile"/>
-                <c:IconButton Classes="settings" Icon="OpenInApp" Label="Focus window"
+                <c:IconButton x:Name="FocusProfileButton" Classes="settings" Icon="OpenInApp" Label="Focus window"
                               Command="{Binding FocusSelectedCommand}"
                               IsVisible="{Binding CanFocusSelected}"
                               ToolTip.Tip="Bring the other window running this profile to the front"
@@ -193,7 +195,7 @@
                                 IsVisible="{Binding SelectedIsProtected}"
                                 Classes.armed="{Binding PasswordArmed}"
                                 ToolTip.Tip="Remove password protection from this profile"
-                                AutomationProperties.Name="Remove profile password"/>
+                                AutomationProperties.Name="{Binding RemovePasswordAutomationName}"/>
                   <c:IconButton x:Name="ResetProfileButton" Classes="settings" Icon="RestoreAlert"
                                 Label="Reset profile…" Click="OnResetProfileClick"
                                 IsVisible="{Binding CanResetSelected}"

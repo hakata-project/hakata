@@ -19,15 +19,17 @@ public sealed partial class PresetsViewModel : Observable
     readonly AppSettings settings;
     readonly Action? optionsApplied;
     readonly Action<string>? report;
+    readonly Action? onSaved;
     readonly bool manageOnly;
 
     public PresetsViewModel(SettingsService settingsService, Action? optionsApplied = null,
-        Action<string>? report = null, bool manageOnly = false)
+        Action<string>? report = null, bool manageOnly = false, Action? onSaved = null)
     {
         this.settingsService = settingsService;
         this.optionsApplied = optionsApplied;
         this.report = report;
         this.manageOnly = manageOnly;
+        this.onSaved = onSaved;
         settings = settingsService.Settings;
         Items = new(settings.Options.Presets);
         selectedPreset = settings.Options.ActivePreset;
@@ -49,6 +51,9 @@ public sealed partial class PresetsViewModel : Observable
     public string DeleteTip => DeleteArmed
         ? "Click again to delete this preset"
         : "Delete the selected preset";
+    public string DeleteAutomationName => DeleteArmed
+        ? $"Delete {SelectedPreset?.Name} - click again to confirm"
+        : "Delete preset";
 
     /// <summary>Names the context box after the preset it currently edits.</summary>
     public string ContextLabel => SelectedPreset is { } preset
@@ -110,6 +115,7 @@ public sealed partial class PresetsViewModel : Observable
         OnPropertyChanged(nameof(ContextLabel));
         OnPropertyChanged(nameof(HasPreset));
         OnPropertyChanged(nameof(IsModified));
+        OnPropertyChanged(nameof(DeleteAutomationName));
         ClearPresetCommand.NotifyCanExecuteChanged();
         RestorePresetCommand.NotifyCanExecuteChanged();
         DeletePresetCommand.NotifyCanExecuteChanged();
@@ -141,6 +147,7 @@ public sealed partial class PresetsViewModel : Observable
     {
         OnPropertyChanged(nameof(DeleteText));
         OnPropertyChanged(nameof(DeleteTip));
+        OnPropertyChanged(nameof(DeleteAutomationName));
     }
 
     // hotkeys (Ctrl+1..9, Ctrl+P) reach the picker even when the options panel is hidden
@@ -296,9 +303,18 @@ public sealed partial class PresetsViewModel : Observable
 
     /// <summary>The one write path for a settings-owned value: apply and save in the same step, so a
     /// crash cannot lose the change. A failed save is reported, never thrown out of a setter.</summary>
-    void Mutate(Action<AppSettings> apply) =>
-        settingsService.TryMutate(apply, "Could not save presets: ", report);
+    void Mutate(Action<AppSettings> apply)
+    {
+        var failed = false;
+        settingsService.TryMutate(apply, "Could not save presets: ", msg => { failed = true; report?.Invoke(msg); });
+        if (!failed) onSaved?.Invoke();
+    }
 
     /// <summary>A save that fails (locked file, full disk) is reported, never thrown out of a command.</summary>
-    void TrySave() => settingsService.TrySave("Could not save presets: ", report);
+    void TrySave()
+    {
+        var failed = false;
+        settingsService.TrySave("Could not save presets: ", msg => { failed = true; report?.Invoke(msg); });
+        if (!failed) onSaved?.Invoke();
+    }
 }

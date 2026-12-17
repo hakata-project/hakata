@@ -64,6 +64,7 @@ public class LanguagePicker : UserControl
     readonly TextBlock emptyLabel;
     INotifyCollectionChanged? watchedItems;
     bool syncingOpenState;
+    string lastQuery = "";
 
     public event EventHandler? DropDownClosed;
 
@@ -117,21 +118,21 @@ public class LanguagePicker : UserControl
 
         displayStarIcon = new MaterialIcon
         {
+            Classes = { "pickerStar" },
             Kind = MaterialIconKind.Star,
             IconSize = 12,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding(),
         };
 
         chevronIcon = new MaterialIcon
         {
+            Classes = { "pickerChevron" },
             Kind = MaterialIconKind.MenuDown,
             IconSize = 16,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("TextMuted").ToBinding(),
         };
 
         var triggerGrid = new Grid
@@ -147,14 +148,12 @@ public class LanguagePicker : UserControl
 
         triggerButton = new Button
         {
+            Classes = { "pickerTrigger" },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
             Content = triggerGrid,
-            [!Button.BackgroundProperty] = this.GetResourceObservable("PageBg").ToBinding(),
-            [!Button.BorderBrushProperty] = this.GetResourceObservable("Line").ToBinding(),
-            [!Button.ForegroundProperty] = this.GetResourceObservable("TextMain").ToBinding(),
             [!Button.FontSizeProperty] = this.GetObservable(FontSizeProperty).ToBinding(),
             [!Button.MinHeightProperty] = this.GetObservable(MinHeightProperty).ToBinding(),
             [!Button.PaddingProperty] = this.GetObservable(PaddingProperty).ToBinding(),
@@ -172,7 +171,7 @@ public class LanguagePicker : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
         };
-        ToolTip.SetTip(clearSearchButton, "Clear search");
+        ToolTip.SetTip(clearSearchButton, "Clear search (Ctrl+L)");
         AutomationProperties.SetName(clearSearchButton, "Clear search");
         clearSearchButton.Click += OnClearSearchClick;
 
@@ -190,6 +189,7 @@ public class LanguagePicker : UserControl
         {
             PlaceholderText = "Search language…",
             FontSize = 12,
+            Height = 28,
             MinHeight = 28,
             Padding = new Thickness(6, 4),
             InnerLeftContent = searchIcon,
@@ -208,6 +208,7 @@ public class LanguagePicker : UserControl
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<LangRow>((row, _) => BuildRow(row)),
         };
+        ScrollViewer.SetHorizontalScrollBarVisibility(listBox, ScrollBarVisibility.Disabled);
         listBox.AddHandler(PointerReleasedEvent, OnListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         listBox.KeyDown += OnListKeyDown;
 
@@ -285,7 +286,7 @@ public class LanguagePicker : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = row?.IsSelected == true,
         };
-        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("Accent").ToBinding();
+        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("AccentForeground").ToBinding();
 
         var starBtn = new IconButton
         {
@@ -410,8 +411,10 @@ public class LanguagePicker : UserControl
     {
         var label = SelectedItem?.Name;
         if (string.IsNullOrWhiteSpace(label)) label = FallbackText;
-        if (string.IsNullOrWhiteSpace(label)) label = PlaceholderText ?? "";
-        displayLabel.Text = label;
+        var isPlaceholder = string.IsNullOrWhiteSpace(label);
+        if (isPlaceholder) label = PlaceholderText ?? "";
+        displayLabel.Text = label!;
+        displayLabel.Classes.Set("placeholder", isPlaceholder);
 
         var isFav = SelectedItem?.IsFavorite == true;
         if (!isFav && SelectedItem is null && !string.IsNullOrWhiteSpace(FallbackText) && ItemsSource is { } items)
@@ -427,11 +430,29 @@ public class LanguagePicker : UserControl
     void OnPopupOpened(object? sender, EventArgs e)
     {
         SetOpenState(true);
+        SelectAndScrollSelectedRow();
         searchBox.Focus();
         Dispatcher.UIThread.Post(() =>
         {
-            if (IsDropDownOpen) searchBox.Focus();
+            if (!IsDropDownOpen) return;
+            if (string.IsNullOrEmpty(searchBox.Text))
+                SelectAndScrollSelectedRow();
+            searchBox.Focus();
         }, DispatcherPriority.Loaded);
+    }
+
+    void SelectAndScrollSelectedRow()
+    {
+        if (listBox.ItemsSource is not IReadOnlyList<LangRow> rows || rows.Count == 0) return;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].IsSelected)
+            {
+                listBox.SelectedIndex = i;
+                listBox.ScrollIntoView(rows[i]);
+                return;
+            }
+        }
     }
 
     void OnPopupClosed(object? sender, EventArgs e)
@@ -464,7 +485,7 @@ public class LanguagePicker : UserControl
 
     void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CloseAndFocusTrigger();
             e.Handled = true;
@@ -484,23 +505,58 @@ public class LanguagePicker : UserControl
         }
         if (e.Key == Key.Enter)
         {
-            if (CommitHighlightedOrFirst())
+            CommitHighlightedOrFirst();
+            e.Handled = true;
+            return;
+        }
+        if (IsFavoriteShortcut(e))
+        {
+            if (ToggleHighlightedFavorite())
                 e.Handled = true;
+            return;
+        }
+        if (IsClearSearchShortcut(e) && !string.IsNullOrEmpty(searchBox.Text))
+        {
+            searchBox.Text = "";
+            e.Handled = true;
         }
     }
 
     void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CloseAndFocusTrigger();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && listBox.SelectedItem is LangRow row)
+        else if (e.Key == Key.Enter)
         {
-            CommitSelection(row.Item);
+            if (listBox.SelectedItem is LangRow row)
+                CommitSelection(row.Item);
             e.Handled = true;
         }
+        else if (IsFavoriteShortcut(e) && ToggleHighlightedFavorite())
+        {
+            e.Handled = true;
+        }
+    }
+
+    static bool IsFavoriteShortcut(KeyEventArgs e) =>
+        (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Alt)) ||
+        (e.Key == Key.D && e.KeyModifiers.HasFlag(KeyModifiers.Control)) ||
+        e.Key == Key.F2;
+
+    static bool IsClearSearchShortcut(KeyEventArgs e) =>
+        (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control)) ||
+        (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+
+    bool ToggleHighlightedFavorite()
+    {
+        var target = listBox.SelectedItem as LangRow
+            ?? (listBox.ItemsSource is IReadOnlyList<LangRow> rows && rows.Count > 0 ? rows[0] : null);
+        if (target is not { CanFavorite: true }) return false;
+        ToggleFavoriteCommand?.Execute(target.Item.Iso);
+        return true;
     }
 
     void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -562,6 +618,10 @@ public class LanguagePicker : UserControl
         }
 
         var query = searchBox.Text?.Trim() ?? "";
+        var sameQuery = !resetSearch && string.Equals(query, lastQuery, StringComparison.Ordinal);
+        var prevIso = sameQuery ? (listBox.SelectedItem as LangRow)?.Item.Iso : null;
+        lastQuery = query;
+
         var source = ItemsSource ?? [];
         var selectedIso = SelectedItem?.Iso;
         List<LangRow>? exactIso = null;
@@ -583,9 +643,16 @@ public class LanguagePicker : UserControl
             rows.InsertRange(0, exactIso);
 
         listBox.ItemsSource = rows;
+        listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 10, 0);
         emptyLabel.IsVisible = rows.Count == 0;
 
-        if (query.Length > 0 && rows.Count > 0)
+        if (prevIso is not null)
+        {
+            var idx = rows.FindIndex(r => string.Equals(r.Item.Iso, prevIso, StringComparison.OrdinalIgnoreCase));
+            listBox.SelectedIndex = idx >= 0 ? idx : (query.Length > 0 && rows.Count > 0 ? 0 : -1);
+            if (idx >= 0) listBox.ScrollIntoView(rows[idx]);
+        }
+        else if (query.Length > 0 && rows.Count > 0)
             listBox.SelectedIndex = 0;
         else
             listBox.SelectedIndex = -1;

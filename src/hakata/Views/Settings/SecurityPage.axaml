@@ -32,6 +32,7 @@
 
             <c:SettingsRow Title="Detection sensitivity"
                            Description="Standard catches keys, tokens, and credentials; Strict also flags payment cards and crypto keys"
+                           IsEnabled="{Binding AnySecretProtectionEnabled}"
                            ShowDivider="True">
               <c:SearchablePicker x:Name="SecretProtectionLevelBox" MinWidth="240" ShowSearch="False"
                         ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
@@ -50,7 +51,8 @@
         <c:SettingsSection Header="Local providers &amp; history">
           <StackPanel Spacing="10">
             <c:SettingsRow Title="Skip secret check for local providers"
-                           Description="Allow unblocked translation when the active provider runs on localhost (e.g. Ollama, LM Studio)">
+                           Description="Allow unblocked translation when the active provider runs on localhost (e.g. Ollama, LM Studio)"
+                           IsEnabled="{Binding IsSecretDetectionActive}">
               <ToggleSwitch x:Name="SkipLocalSecretsToggle" IsChecked="{Binding SkipSecretCheckForLocalProviders, Mode=TwoWay}"
                             AutomationProperties.Name="Skip secret check for local providers"
                             ToolTip.Tip="Does not pause for secrets when the active provider URL points to localhost or a loopback address"/>

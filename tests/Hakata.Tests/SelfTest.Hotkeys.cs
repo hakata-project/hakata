@@ -449,7 +449,7 @@ public partial class SelfTest
             Assert.False(QuickTranslateWindow.ShouldStartWindowDrag(window.TargetLangCombo));
             Assert.True(QuickTranslateWindow.ShouldStartWindowDrag(window.TitleBar));
             Assert.Equal("Paste to app", window.PasteButton.Content);
-            Assert.Equal("Paste in Hakata", window.PasteInHakataButton.Content);
+            Assert.Equal("Open in Hakata", window.PasteInHakataButton.Content);
 
             vm.LoadTrigger("hello", IntPtr.Zero);
             await Task.Delay(50, TestContext.Current.CancellationToken);

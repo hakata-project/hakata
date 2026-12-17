@@ -85,7 +85,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             status.ClearError();
             recordingStarted = DateTimeOffset.UtcNow;
             IsRecording = true;
-            status.Info("Recording - press Stop to transcribe");
+            status.Info("Recording - click mic to stop and transcribe");
         }
         catch (Exception ex)
         {
@@ -160,7 +160,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         if (!IsRecording) return;
         var elapsed = DateTimeOffset.UtcNow - recordingStarted;
-        status.Info($"Recording - {elapsed:m\\:ss} - press Stop to transcribe");
+        status.Info($"Recording - {elapsed:m\\:ss} - click mic to stop and transcribe");
     }
 
     /// <summary>Esc while recording drops the take: the user asked to stop, not to upload.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -15,12 +16,19 @@ namespace Hakata.Views;
 /// <summary>The update window: the found release's notes and what can be done with it.</summary>
 public partial class UpdaterWindow : Window
 {
+    UpdateViewModel? attachedVm;
+
     /// <summary>XAML loader entry point; the app goes through <see cref="ShowFor"/>.</summary>
     public UpdaterWindow()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach();
-        Closed += (_, _) => (DataContext as UpdateViewModel)?.Cancel();
+        Closed += (_, _) =>
+        {
+            if (attachedVm is not null)
+                attachedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            (DataContext as UpdateViewModel)?.Cancel();
+        };
     }
 
     internal UpdaterWindow(UpdateViewModel viewModel) : this()
@@ -30,7 +38,15 @@ public partial class UpdaterWindow : Window
 
     void Attach()
     {
-        if (DataContext is not UpdateViewModel vm) return;
+        if (attachedVm is not null)
+            attachedVm.PropertyChanged -= OnViewModelPropertyChanged;
+        if (DataContext is not UpdateViewModel vm)
+        {
+            attachedVm = null;
+            return;
+        }
+        attachedVm = vm;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CloseRequested += Close;
         // Update.exe is armed and waits for this process: leave the app so it can apply the package
         vm.ExitRequested += () =>
@@ -40,7 +56,20 @@ public partial class UpdaterWindow : Window
             (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
                 ?.Shutdown();
         };
+        UpdateStateStyle(vm);
         DrawNotes(vm);
+    }
+
+    void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UpdateViewModel.State) && sender is UpdateViewModel vm)
+            UpdateStateStyle(vm);
+    }
+
+    void UpdateStateStyle(UpdateViewModel vm)
+    {
+        var isError = vm.State is UpdateViewState.DownloadFailed or UpdateViewState.RestartFailed or UpdateViewState.DiscardFailed;
+        StateTextBlock.Classes.Set("error", isError);
     }
 
     /// <summary>Draws the notes: bold headings, real bullets, bold and links. A link names its target
@@ -96,7 +125,17 @@ public partial class UpdaterWindow : Window
         AppSettings? settings = null)
     {
         var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings));
-        if (owner is null) window.Show();
-        else if (owner.IsVisible) _ = SafeUi.Guard(() => window.ShowDialog(owner));
+        if (owner is null)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            window.ShowInTaskbar = true;
+            window.Show();
+        }
+        else if (owner.IsVisible)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            window.ShowInTaskbar = false;
+            _ = SafeUi.Guard(() => window.ShowDialog(owner));
+        }
     }
 }

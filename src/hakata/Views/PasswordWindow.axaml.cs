@@ -40,12 +40,31 @@ public partial class PasswordWindow : Window
         OkButton.Content = setMode ? "Set password" : "Unlock";
         PasswordBox.TextChanged += (_, _) => Validate();
         ConfirmBox.TextChanged += (_, _) => Validate();
-        Opened += (_, _) => PasswordBox.Focus();
+        Opened += (_, _) =>
+        {
+            if (PasswordBox.IsEnabled) PasswordBox.Focus();
+            else CancelButton.Focus();
+        };
         Validate();
+    }
+
+    const string LockoutMessage = "Too many failed attempts - restart the app to try again";
+
+    void ApplyLockoutState()
+    {
+        PasswordBox.IsEnabled = false;
+        OkButton.IsEnabled = false;
+        ErrorText.Text = LockoutMessage;
+        ErrorText.IsVisible = true;
     }
 
     void Validate()
     {
+        if (!setMode && HistoryCrypto.IsUnlockLockedOut)
+        {
+            ApplyLockoutState();
+            return;
+        }
         var password = PasswordBox.Text;
         var confirm = ConfirmBox.Text;
         OkButton.IsEnabled = password is { Length: > 0 }
@@ -74,10 +93,17 @@ public partial class PasswordWindow : Window
         }
         if (tryUnlock is not null && !tryUnlock(password))
         {
-            ErrorText.Text = HistoryCrypto.IsUnlockLockedOut
-                ? "Too many failed attempts - restart the app to try again"
-                : "Wrong password";
-            ErrorText.IsVisible = true;
+            if (HistoryCrypto.IsUnlockLockedOut)
+            {
+                ApplyLockoutState();
+            }
+            else
+            {
+                ErrorText.Text = "Wrong password";
+                ErrorText.IsVisible = true;
+                PasswordBox.Focus();
+                PasswordBox.SelectAll();
+            }
             return;
         }
         completion.TrySetResult(password);
@@ -98,7 +124,8 @@ public partial class PasswordWindow : Window
             this,
             $"Reset {label}?",
             "This will permanently delete all settings, API keys, and encrypted translation history in this profile so you can start fresh. This cannot be undone.",
-            "Reset profile");
+            "Reset profile",
+            isDanger: true);
         if (!confirmed) return;
         resetRequested = true;
         completion.TrySetResult(null);
@@ -107,10 +134,16 @@ public partial class PasswordWindow : Window
 
     void OnCancel(object? sender, RoutedEventArgs e) => ModalUi.Cancel(this, completion);
 
+    void PrepareStartupLocation(Window? owner)
+    {
+        WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
+    }
+
     /// <summary>Unlock mode: the dialog stays open on a wrong password; null when cancelled.</summary>
     public static Task<string?> PromptUnlockAsync(Window? owner, Func<string, bool> tryUnlock)
     {
         var window = new PasswordWindow(setMode: false, tryUnlock);
+        window.PrepareStartupLocation(owner);
         return ModalUi.ShowModal(window, window.completion, owner);
     }
 
@@ -125,6 +158,7 @@ public partial class PasswordWindow : Window
             dek = HistoryCrypto.TryUnwrapPasswordFile(profileDir, pw);
             return dek is not null;
         }, profileName, allowSwitchProfile, allowResetProfile);
+        window.PrepareStartupLocation(owner);
         await ModalUi.ShowModal(window, window.completion, owner);
         return new ProfileUnlockResult(dek, window.switchRequested, window.resetRequested);
     }
@@ -133,6 +167,7 @@ public partial class PasswordWindow : Window
     public static Task<string?> PromptSetAsync(Window? owner)
     {
         var window = new PasswordWindow(setMode: true, null);
+        window.PrepareStartupLocation(owner);
         return ModalUi.ShowModal(window, window.completion, owner);
     }
 }

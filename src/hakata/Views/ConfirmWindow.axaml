@@ -3,6 +3,23 @@
         x:Class="Hakata.Views.ConfirmWindow"
         Title="Confirm"
         Classes="dialog">
+  <Window.Styles>
+    <Style Selector="Button.dialogDanger">
+      <Setter Property="Background" Value="#DC2626"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="14,4"/>
+    </Style>
+    <Style Selector="Button.dialogDanger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#B91C1C"/>
+      <Setter Property="TextBlock.Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style Selector="Button.dialogDanger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#991B1B"/>
+      <Setter Property="TextBlock.Foreground" Value="#FFFFFF"/>
+    </Style>
+  </Window.Styles>
   <Border Classes="card page dialog">
     <StackPanel Classes="dialog">
       <TextBlock x:Name="TitleText" Classes="title"/>

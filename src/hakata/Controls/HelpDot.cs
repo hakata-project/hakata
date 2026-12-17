@@ -41,7 +41,6 @@ public class HelpDot : Button
     void Sync()
     {
         AutomationProperties.SetName(this, Explanation ?? "Help");
-        AutomationProperties.SetHelpText(this, Explanation);
         ToolTip.SetTip(this, Explanation);
     }
 

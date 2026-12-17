@@ -31,20 +31,23 @@ public static class PickerUi
     static void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(null).Properties.IsLeftButtonPressed) return;
-        Open(e.Source);
+        Open(e.Source, fromPointer: true);
     }
 
     static void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Down || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Alt)) return;
-        if (Open(e.Source)) e.Handled = true;
+        if (Open(e.Source, fromPointer: false)) e.Handled = true;
     }
 
-    static bool Open(object? source)
+    static bool Open(object? source, bool fromPointer)
     {
         if (source is not Visual visual) return false;
         if (visual.FindAncestorOfType<ModelPicker>(includeSelf: true) is { IsDropDownOpen: false } picker)
         {
+            // Clicking directly inside ModelPicker's editable text field should place the caret
+            // for custom ID entry instead of stealing focus into the popup search box.
+            if (fromPointer) return false;
             if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } pickerBtn &&
                 ReferenceEquals(pickerBtn.FindAncestorOfType<ModelPicker>(), picker))
                 return false;

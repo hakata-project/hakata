@@ -23,7 +23,9 @@ public sealed class SettingsSearchEntry
 
     /// <summary>Compact breadcrumb shown under the match title in the rail.</summary>
     public string ContextLine =>
-        string.IsNullOrWhiteSpace(Section) || string.Equals(Section, Title, StringComparison.OrdinalIgnoreCase)
+        string.IsNullOrWhiteSpace(Section) ||
+        string.Equals(Section, TabLabel, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Section, Title, StringComparison.OrdinalIgnoreCase)
             ? TabLabel
             : $"{TabLabel} · {Section}";
 }
@@ -62,6 +64,7 @@ public static class SettingsSearchIndex
         foreach (var entry in entries)
         {
             if (!entry.Tab.IsVisible) continue;
+            if (!IsSearchTargetAvailable(entry.Target, entry.Tab.Content as Control)) continue;
 
             var score = ScoreEntry(entry, q);
             if (score >= 0) scored.Add((score, entry));
@@ -98,6 +101,32 @@ public static class SettingsSearchIndex
 
     static bool Contains(string? text, string query) =>
         !string.IsNullOrEmpty(text) && text.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    static bool IsSearchTargetAvailable(Control target, Control? tabRoot)
+    {
+        if (!target.IsVisible) return false;
+        for (Control? cur = target.Parent as Control; cur is not null && !ReferenceEquals(cur, tabRoot); cur = cur.Parent as Control)
+        {
+            if (!cur.IsVisible && !CanExpandByDisclosure(cur))
+                return false;
+        }
+        return true;
+    }
+
+    static bool CanExpandByDisclosure(Control hiddenControl)
+    {
+        if (hiddenControl.Parent is not Panel parentPanel) return false;
+        foreach (var sibling in parentPanel.Children)
+        {
+            if (ReferenceEquals(sibling, hiddenControl)) continue;
+            if (sibling is DisclosureToggle) return true;
+            foreach (var descendant in sibling.GetLogicalDescendants())
+            {
+                if (descendant is DisclosureToggle) return true;
+            }
+        }
+        return false;
+    }
 
     static bool Walk(
         ILogical node,
@@ -137,6 +166,8 @@ public static class SettingsSearchIndex
                     Target = row,
                     Order = order++,
                 });
+                foreach (var child in row.GetLogicalChildren())
+                    Walk(child, tabIndex, tab, tabLabel, currentSection, entries, ref order);
                 return true;
 
             case TierRoutingRow tier:
@@ -154,10 +185,16 @@ public static class SettingsSearchIndex
                 return true;
 
             case SettingsSection section:
-                var sectionHeader = section.Header;
+                // ProfilesPage binds Header dynamically to SelectedHeader; never cache a profile name in search breadcrumbs.
+                var sectionHeader = section.Name == "ProfileInspectorSection"
+                    ? "Manage profiles"
+                    : section.Header;
+                var nextSection = sectionHeader ?? currentSection;
                 var hasRows = false;
+                if (section.HeaderAction is ILogical headerAction)
+                    hasRows |= Walk(headerAction, tabIndex, tab, tabLabel, nextSection, entries, ref order);
                 foreach (var child in section.GetLogicalChildren())
-                    hasRows |= Walk(child, tabIndex, tab, tabLabel, sectionHeader ?? currentSection, entries, ref order);
+                    hasRows |= Walk(child, tabIndex, tab, tabLabel, nextSection, entries, ref order);
 
                 // Dynamic/list sections (e.g. Glossary, Presets) have no SettingsRow children: index the section itself.
                 if (!hasRows && !string.IsNullOrWhiteSpace(sectionHeader))
@@ -167,7 +204,7 @@ public static class SettingsSearchIndex
                         TabIndex = tabIndex,
                         Tab = tab,
                         TabLabel = tabLabel,
-                        Section = tabLabel,
+                        Section = null,
                         Title = sectionHeader,
                         Description = section.Description,
                         Target = section,
@@ -177,10 +214,111 @@ public static class SettingsSearchIndex
                 return hasRows;
 
             default:
-                var anyRow = false;
+                var anyRow = node is Control ctrl && TryAddControlEntries(ctrl, tabIndex, tab, tabLabel, currentSection, entries, ref order);
                 foreach (var child in node.GetLogicalChildren())
                     anyRow |= Walk(child, tabIndex, tab, tabLabel, currentSection, entries, ref order);
                 return anyRow;
         }
+    }
+
+    static bool TryAddControlEntries(
+        Control control,
+        int tabIndex,
+        NavTabItem tab,
+        string tabLabel,
+        string? currentSection,
+        List<SettingsSearchEntry> entries,
+        ref int order)
+    {
+        switch (control.Name)
+        {
+            case "ProviderList":
+                AddEntry(entries, tabIndex, tab, tabLabel, null, "Provider name",
+                    "Name shown in the Models and Speech provider pickers", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null, "Base URL",
+                    "OpenAI-compatible API endpoint URL (e.g. https://host/v1)", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null, "API key",
+                    "Bearer API key (optional for local providers)", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null, "Default model",
+                    "Provider default model used when a tier does not specify one", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null, "Additional models",
+                    "Extra model IDs shown in the quick switcher and tier pickers", null, control, ref order);
+                return true;
+
+            case "CustomHeadersPanel":
+                AddEntry(entries, tabIndex, tab, tabLabel, "Advanced network", "Custom headers",
+                    "Extra HTTP headers sent on provider requests (e.g. HTTP-Referer, X-Title)", null, control, ref order);
+                return true;
+
+            case "OpenFolderButton":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Open profile folder",
+                    "Open this profile's data folder in your file manager", null, control, ref order);
+                return true;
+
+            case "CreateProfilePanel":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "New profile",
+                    "Create a new profile workspace", null, control, ref order);
+                return true;
+
+            case "RenameProfilePanel":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Rename profile",
+                    "Rename the selected profile", null, control, ref order);
+                return true;
+
+            case "SwitchProfileButton":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Switch profile",
+                    "Load the selected profile in the current window", null, control, ref order);
+                return true;
+
+            case "FocusProfileButton":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Focus profile window",
+                    "Bring the other window running this profile to the front", null, control, ref order);
+                return true;
+
+            case "ProfileActionsPanel":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "New window",
+                    "Launch the selected profile in a separate window", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Set as default",
+                    "Open the selected profile automatically on a plain launch", "Startup default profile", control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Clone profile",
+                    "Create a new profile with a copy of this profile's settings and API keys", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Delete profile",
+                    "Delete the selected profile and all of its data", null, control, ref order);
+                return true;
+
+            case "ResetProfileButton":
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Reset profile",
+                    "Erase all settings, API keys, and history in this profile to start fresh", "Forgot password", control, ref order);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    static void AddEntry(
+        List<SettingsSearchEntry> entries,
+        int tabIndex,
+        NavTabItem tab,
+        string tabLabel,
+        string? section,
+        string title,
+        string? description,
+        string? helpExplanation,
+        Control target,
+        ref int order)
+    {
+        entries.Add(new SettingsSearchEntry
+        {
+            TabIndex = tabIndex,
+            Tab = tab,
+            TabLabel = tabLabel,
+            Section = section,
+            Title = title,
+            Description = description,
+            HelpExplanation = helpExplanation,
+            Target = target,
+            Order = order++,
+        });
     }
 }

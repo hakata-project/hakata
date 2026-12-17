@@ -8,7 +8,7 @@
         x:DataType="vm:QuickTranslateViewModel"
         Title="Quick Translate"
         Icon="/Assets/app.png"
-        Width="560"
+        Width="600"
         MinWidth="480" MaxWidth="700"
         SizeToContent="Height"
         MaxHeight="580"
@@ -49,7 +49,7 @@
 
             <c:IconButton Grid.Column="1"
                           Margin="6,0"
-                          Icon="SwapHorizontal"
+                          Icon="ArrowLeftRight"
                           Command="{Binding SwapCommand}"
                           IsEnabled="{Binding CanSwap}"
                           ToolTip.Tip="Swap languages"/>
@@ -113,7 +113,7 @@
                             Command="{Binding SelectBasicTierCommand}"
                             IsChecked="{Binding IsBasicTier, Mode=OneWay}"
                             AutomationProperties.Name="Quick quality: Basic"/>
-              <ToggleButton Classes="seg" Content="Std" FontSize="11" Padding="7,3"
+              <ToggleButton Classes="seg" Content="Standard" FontSize="11" Padding="7,3"
                             Command="{Binding SelectStandardTierCommand}"
                             IsChecked="{Binding IsStandardTier, Mode=OneWay}"
                             AutomationProperties.Name="Quick quality: Standard"/>
@@ -133,14 +133,13 @@
               Padding="12,8">
         <Grid RowDefinitions="Auto,Auto">
           <TextBox x:Name="SourceBox"
+                   Classes="bare"
                    Text="{Binding SourceText, Mode=TwoWay}"
                    AcceptsReturn="True"
                    TextWrapping="Wrap"
                    MinHeight="46" MaxHeight="120"
                    FontSize="13"
-                   BorderThickness="0"
-                   Background="Transparent"
-                   PlaceholderText="Text to translate (Ctrl+Enter to run)..."
+                   PlaceholderText="Text to translate (Ctrl+Enter to run)…"
                    AutomationProperties.Name="Source text"/>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
                       IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -220,46 +219,59 @@
               Background="{DynamicResource PanelBg}"
               BorderBrush="{DynamicResource Line}"
               BorderThickness="0,1,0,0"
-              Padding="12,8">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0"
-                     Text="{Binding Status}"
-                     FontSize="11"
-                     Margin="0,0,8,0"
-                     Foreground="{DynamicResource TextMuted}"
-                     Classes.error="{Binding IsError}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center"/>
+              Padding="12,0,12,8">
+        <Grid RowDefinitions="Auto,Auto">
+          <Grid Grid.Row="0" Height="6">
+            <ProgressBar IsIndeterminate="True"
+                         Height="2"
+                         Margin="0,0,0,4"
+                         VerticalAlignment="Top"
+                         IsVisible="{Binding IsBusy}"
+                         Background="Transparent"
+                         Foreground="{DynamicResource Accent}"
+                         AutomationProperties.Name="Translation in progress"/>
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0"
+                       Classes="muted"
+                       Text="{Binding Status}"
+                       FontSize="11"
+                       Margin="0,0,8,0"
+                       Classes.error="{Binding IsError}"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding Status}"
+                       VerticalAlignment="Center"/>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-            <Button Content="Translate"
-                    Command="{Binding TranslateCommand}"
-                    IsVisible="{Binding !IsBusy}"
-                    Padding="10,4" FontSize="12"
-                    ToolTip.Tip="Re-translate (Ctrl+Enter)"/>
-            <Button Content="Stop"
-                    Command="{Binding CancelCommand}"
-                    IsVisible="{Binding IsBusy}"
-                    Padding="10,4" FontSize="12"/>
-            <Button Content="Copy"
-                    Command="{Binding CopyCommand}"
-                    IsEnabled="{Binding HasOutput}"
-                    Padding="10,4" FontSize="12"
-                    ToolTip.Tip="Copy translation and close"/>
-            <Button x:Name="PasteInHakataButton"
-                    Content="Paste in Hakata"
-                    Command="{Binding OpenInMainCommand}"
-                    IsEnabled="{Binding CanOpenInMain}"
-                    Padding="10,4" FontSize="12"
-                    ToolTip.Tip="Paste text and translation into Hakata main window"/>
-            <Button x:Name="PasteButton"
-                    Content="Paste to app"
-                    Classes="primary"
-                    Command="{Binding InsertCommand}"
-                    IsVisible="{Binding CanInsert}"
-                    Padding="12,4" FontSize="12"
-                    ToolTip.Tip="{Binding PasteTip}"/>
-          </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+              <Button Content="Translate"
+                      Command="{Binding TranslateCommand}"
+                      IsVisible="{Binding !IsBusy}"
+                      Padding="9,4" FontSize="12"
+                      ToolTip.Tip="Re-translate (Ctrl+Enter)"/>
+              <Button Content="Stop"
+                      Command="{Binding CancelCommand}"
+                      IsVisible="{Binding IsBusy}"
+                      Padding="9,4" FontSize="12"/>
+              <Button Content="Copy"
+                      Command="{Binding CopyCommand}"
+                      IsEnabled="{Binding HasOutput}"
+                      Padding="9,4" FontSize="12"
+                      ToolTip.Tip="Copy translation and close"/>
+              <Button x:Name="PasteInHakataButton"
+                      Content="Open in Hakata"
+                      Command="{Binding OpenInMainCommand}"
+                      IsEnabled="{Binding CanOpenInMain}"
+                      Padding="9,4" FontSize="12"
+                      ToolTip.Tip="Open text and translation in Hakata main window"/>
+              <Button x:Name="PasteButton"
+                      Content="Paste to app"
+                      Classes="primary"
+                      Command="{Binding InsertCommand}"
+                      IsVisible="{Binding CanInsert}"
+                      Padding="10,4" FontSize="12"
+                      ToolTip.Tip="{Binding PasteTip}"/>
+            </StackPanel>
+          </Grid>
         </Grid>
       </Border>
     </Grid>

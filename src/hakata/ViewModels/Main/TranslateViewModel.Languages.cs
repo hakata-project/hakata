@@ -57,7 +57,7 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         if (from == "auto" || !TargetLanguages.Any(l => l.Iso == from)) return;
         SetDetectedLang("");
-        SetLanguages(to, from);
+        SetLanguages(to, from, markStale: true);
     }
 
     string ResolveSource(string fallback) =>
@@ -66,7 +66,7 @@ public sealed partial class TranslateViewModel
     string ResolveTarget(string fallback) =>
         LanguageCatalog.Resolve(TargetLanguages, TargetText, TargetSelected, fallback);
 
-    void SetLanguages(string from, string to)
+    void SetLanguages(string from, string to, bool markStale = false)
     {
         syncingLanguages = true;
         try
@@ -82,7 +82,7 @@ public sealed partial class TranslateViewModel
         {
             syncingLanguages = false;
         }
-        OnLanguageInputChanged();
+        OnLanguageInputChanged(markStale);
     }
 
     public int ActiveGlossaryCount
@@ -321,7 +321,7 @@ public sealed partial class TranslateViewModel
         ToggleTargetFavoriteCommand.NotifyCanExecuteChanged();
     }
 
-    void OnLanguageInputChanged()
+    void OnLanguageInputChanged(bool markStale = true)
     {
         LanguageHint = "";
         LanguageHintIsWarn = false;
@@ -329,6 +329,9 @@ public sealed partial class TranslateViewModel
         LockDetectedCommand.NotifyCanExecuteChanged();
         RefreshGlossary();
         NotifyFavoriteLanguagesChanged();
+        if (markStale)
+            MarkStale("Languages changed");
+        RefreshSecretDetection();
     }
 
     /// <summary>Explains a typed language that matched nothing, instead of silently falling back.</summary>

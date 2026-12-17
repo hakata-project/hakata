@@ -15,6 +15,9 @@ public partial class TranslationWorkspace : UserControl
 {
     bool outputPinned = true;
     double lastOutputOffset;
+    bool isExportingSound;
+
+    internal TextBox InputTextBox => InputBox;
 
     public TranslationWorkspace()
     {
@@ -132,31 +135,40 @@ public partial class TranslationWorkspace : UserControl
 
     async Task ExportSoundAsync()
     {
+        if (isExportingSound) return;
         if (DataContext is not TranslateViewModel vm) return;
         if (TopLevel.GetTopLevel(this) is not { } top) return;
-        var clip = await vm.Speak.ClipForExportAsync();
-        if (clip is null) return;
-        var (audio, mime) = clip.Value;
-        var ext = mime switch
+        isExportingSound = true;
+        try
         {
-            "audio/mpeg" => ".mp3",
-            "audio/wav" or "audio/x-wav" => ".wav",
-            "audio/ogg" => ".ogg",
-            "audio/aiff" or "audio/x-aiff" => ".aiff",
-            "audio/flac" => ".flac",
-            "audio/webm" => ".webm",
-            _ => ".audio",
-        };
-        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            var clip = await vm.Speak.ClipForExportAsync();
+            if (clip is null) return;
+            var (audio, mime) = clip.Value;
+            var ext = mime switch
+            {
+                "audio/mpeg" => ".mp3",
+                "audio/wav" or "audio/x-wav" => ".wav",
+                "audio/ogg" => ".ogg",
+                "audio/aiff" or "audio/x-aiff" => ".aiff",
+                "audio/flac" => ".flac",
+                "audio/webm" => ".webm",
+                _ => ".audio",
+            };
+            var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save the spoken translation",
+                SuggestedFileName = "translation" + ext,
+                DefaultExtension = ext.TrimStart('.'),
+                FileTypeChoices = [new FilePickerFileType("Audio") { Patterns = ["*" + ext] }],
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(audio);
+            vm.Status = $"Saved {file.Name}";
+        }
+        finally
         {
-            Title = "Save the spoken translation",
-            SuggestedFileName = "translation" + ext,
-            DefaultExtension = ext.TrimStart('.'),
-            FileTypeChoices = [new FilePickerFileType("Audio") { Patterns = ["*" + ext] }],
-        });
-        if (file is null) return;
-        await using var stream = await file.OpenWriteAsync();
-        await stream.WriteAsync(audio);
-        vm.Status = $"Saved {file.Name}";
+            isExportingSound = false;
+        }
     }
 }

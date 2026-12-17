@@ -126,7 +126,6 @@ public class ModelPicker : UserControl
         clearButton = new IconButton
         {
             Classes = { "pickerAction" },
-            Focusable = false,
             Icon = MaterialIconKind.Close,
             IconSize = 13,
             VerticalAlignment = VerticalAlignment.Center,
@@ -138,7 +137,6 @@ public class ModelPicker : UserControl
         dropButton = new IconButton
         {
             Classes = { "pickerAction" },
-            Focusable = false,
             Icon = MaterialIconKind.MenuDown,
             IconSize = 16,
             VerticalAlignment = VerticalAlignment.Center,
@@ -264,7 +262,8 @@ public class ModelPicker : UserControl
             cachedDropWidth = null;
         }
         else if (change.Property == ShowClearButtonProperty ||
-                 change.Property == IsEnabledProperty)
+                 change.Property == IsEnabledProperty ||
+                 change.Property == EmptyHintProperty)
         {
             UpdateButtons();
         }
@@ -317,7 +316,8 @@ public class ModelPicker : UserControl
     {
         if (e.Key == Key.F4 || (e.Key == Key.Down && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
         {
-            OpenAll();
+            if (HasItems()) OpenAll();
+            else ShowEmptyHint();
             e.Handled = true;
         }
     }
@@ -354,20 +354,29 @@ public class ModelPicker : UserControl
         }
         if (!HasItems())
         {
-            var flyout = new Flyout
-            {
-                Content = new TextBlock
-                {
-                    Text = EmptyHint,
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxWidth = 280,
-                    FontSize = 12,
-                },
-            };
-            flyout.ShowAt(dropButton);
+            ShowEmptyHint();
             return;
         }
         OpenAll();
+    }
+
+    void ShowEmptyHint()
+    {
+        var hintBlock = new TextBlock
+        {
+            Text = EmptyHint,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 280,
+            FontSize = 12,
+            Focusable = true,
+        };
+        AutomationProperties.SetName(hintBlock, EmptyHint);
+        var flyout = new Flyout
+        {
+            Content = hintBlock,
+        };
+        flyout.Opened += (_, _) => hintBlock.Focus();
+        flyout.ShowAt(dropButton);
     }
 
     void OnPopupOpened(object? sender, EventArgs e)
@@ -472,6 +481,8 @@ public class ModelPicker : UserControl
         if (!candidates.Any(c => string.Equals(c.Text, longestByChars, StringComparison.Ordinal)))
             candidates.Add((longestByChars, 0));
 
+        const double rowFontSize = 12.5;
+        const double rowChromeWidth = 73;
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
         var brush = Foreground ?? Brushes.Black;
         double widest = 0;
@@ -482,11 +493,11 @@ public class ModelPicker : UserControl
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
                 typeface,
-                FontSize,
+                rowFontSize,
                 brush);
             if (formatted.Width > widest) widest = formatted.Width;
         }
-        return Math.Ceiling(widest) + 52;
+        return Math.Ceiling(widest) + rowChromeWidth;
     }
 
     static void InsertTopCandidate(List<(string Text, double Score)> candidates, string text, double score, int limit)
@@ -518,7 +529,8 @@ public class ModelPicker : UserControl
         clearButton.IsVisible = ShowClearButton && IsEnabled && !string.IsNullOrEmpty(Text);
         var hasItems = HasItems();
         if (!hasItems && IsDropDownOpen) IsDropDownOpen = false;
-        dropButton.Opacity = hasItems ? 0.8 : 0.4;
+        dropButton.Opacity = IsEnabled && hasItems ? 0.8 : 0.4;
+        AutomationProperties.SetHelpText(dropButton, hasItems ? null : EmptyHint);
         dropButton.Icon = IsDropDownOpen ? MaterialIconKind.MenuUp : MaterialIconKind.MenuDown;
         var tip = hasItems
             ? "Browse available models"

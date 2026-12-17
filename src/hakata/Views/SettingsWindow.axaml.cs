@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -25,8 +26,8 @@ public partial class SettingsWindow : Window
     // captured at construction: a hot profile swap re-points AppSettings.Dir, but this window's
     // key-file operations belong to the profile it was opened for
     readonly string dir = AppSettings.Dir;
-    // set when the close comes from the Save/Cancel buttons (CloseRequested) or from an answered
-    // discard prompt, so the Closing handler below never re-asks for those
+    // set when the user confirmed discarding unsaved edits in ConfirmDiscardAsync,
+    // so the Closing handler below never re-asks
     bool closeConfirmed;
     bool confirmingDiscard;
     bool skipInitialActivate;
@@ -46,7 +47,7 @@ public partial class SettingsWindow : Window
         this.viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
-        viewModel.CloseRequested += (_, _) => { closeConfirmed = true; Close(); };
+        viewModel.CloseRequested += (_, _) => Close();
         // closing via the window chrome with unsaved edits asks first; a profile hot-swap or update
         // restart closes this window as part of the transition and must not block on a prompt
         Closing += (_, e) =>
@@ -122,7 +123,7 @@ public partial class SettingsWindow : Window
         try
         {
             var discard = await ConfirmWindow.AskAsync(this, "Discard changes?",
-                "Settings were edited but not saved. Close without saving?", "Discard");
+                "Settings were edited but not saved. Close without saving?", "Discard", isDanger: true);
             if (discard)
             {
                 closeConfirmed = true;
@@ -135,7 +136,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>Esc clears search or cancels; Ctrl+F focuses search; Enter saves except inside search, a picker, a button, or a multi-line text box.</summary>
+    /// <summary>Esc closes open popups, search, or inline panels before cancelling; Ctrl+F focuses search; Enter saves except inside search, a picker, a numeric box, a button, or a multi-line text box.</summary>
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.F && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
@@ -148,9 +149,16 @@ public partial class SettingsWindow : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
+            if (CloseOpenPopups())
+                return;
             if (searchBox is { Text.Length: > 0 })
             {
                 ClearSearch();
+                return;
+            }
+            if (ReferenceEquals(Tabs.SelectedItem, ProfilesTab) && viewModel.Profiles.IsCloning)
+            {
+                viewModel.Profiles.CancelCloneCommand.Execute(null);
                 return;
             }
             viewModel.CancelCommand.Execute(null);
@@ -163,12 +171,16 @@ public partial class SettingsWindow : Window
             {
                 e.Handled = true;
                 searchResultsList.SelectedIndex = Math.Min(searchResultsList.SelectedIndex + 1, searchResultsList.ItemCount - 1);
+                if (searchResultsList.SelectedItem is { } downItem)
+                    searchResultsList.ScrollIntoView(downItem);
                 return;
             }
             if (e.Key == Key.Up && searchResultsList is { IsVisible: true, ItemCount: > 0 })
             {
                 e.Handled = true;
                 searchResultsList.SelectedIndex = Math.Max(searchResultsList.SelectedIndex - 1, 0);
+                if (searchResultsList.SelectedItem is { } upItem)
+                    searchResultsList.ScrollIntoView(upItem);
                 return;
             }
             if (e.Key == Key.Enter)
@@ -187,6 +199,8 @@ public partial class SettingsWindow : Window
                 focused.FindAncestorOfType<ModelPicker>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<SearchablePicker>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<LanguagePicker>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<ComboBox>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<NumericUpDown>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<Button>(includeSelf: true) is not null)
                 return;
             if (focused.FindAncestorOfType<TextBox>(includeSelf: true) is { } box)
@@ -219,10 +233,73 @@ public partial class SettingsWindow : Window
                         viewModel.Presets.AddPresetCommand.Execute(null);
                     return;
                 }
+                if (ReferenceEquals(box, GlossaryPageView.SourceBox) ||
+                    ReferenceEquals(box, GlossaryPageView.TargetBox))
+                {
+                    e.Handled = true;
+                    if (viewModel.Glossary.SelectedEntry is not null)
+                    {
+                        if (viewModel.Glossary.UpdateEntryCommand.CanExecute(null))
+                            viewModel.Glossary.UpdateEntryCommand.Execute(null);
+                    }
+                    else if (viewModel.Glossary.AddEntryCommand.CanExecute(null))
+                    {
+                        viewModel.Glossary.AddEntryCommand.Execute(null);
+                    }
+                    return;
+                }
             }
         }
         e.Handled = true;
         viewModel.SaveCommand.Execute(null);
+    }
+
+    bool CloseOpenPopups()
+    {
+        var closedAny = false;
+        foreach (var visual in this.GetVisualDescendants())
+        {
+            switch (visual)
+            {
+                case SearchablePicker { IsDropDownOpen: true } sp:
+                    sp.IsDropDownOpen = false;
+                    closedAny = true;
+                    break;
+                case ModelPicker { IsDropDownOpen: true } mp:
+                    mp.IsDropDownOpen = false;
+                    closedAny = true;
+                    break;
+                case LanguagePicker { IsDropDownOpen: true } lp:
+                    lp.IsDropDownOpen = false;
+                    closedAny = true;
+                    break;
+                case ComboBox { IsDropDownOpen: true } cb:
+                    cb.IsDropDownOpen = false;
+                    closedAny = true;
+                    break;
+                case AutoCompleteBox { IsDropDownOpen: true } acb:
+                    acb.IsDropDownOpen = false;
+                    closedAny = true;
+                    break;
+            }
+            if (visual is Control c && FlyoutBase.GetAttachedFlyout(c) is { IsOpen: true } flyout)
+            {
+                flyout.Hide();
+                closedAny = true;
+            }
+        }
+        if (!closedAny)
+        {
+            foreach (var popup in this.GetVisualDescendants().OfType<Popup>())
+            {
+                if (popup.IsOpen)
+                {
+                    popup.IsOpen = false;
+                    closedAny = true;
+                }
+            }
+        }
+        return closedAny;
     }
 
     void OnTabsTemplateApplied(object? sender, TemplateAppliedEventArgs e)

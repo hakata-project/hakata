@@ -32,6 +32,9 @@ public sealed partial class ProfilesViewModel : Observable
 
     // the armed button means "click again": the accessible name must say that, with the target profile
     public string DeleteAutomationName => DeleteArmed ? $"Delete {Selected?.Name} - click again to confirm" : "Delete profile";
+    public string RemovePasswordAutomationName => PasswordArmed
+        ? $"Remove password from {Selected?.Name} - click again to confirm"
+        : "Remove profile password";
 
     public bool HasSelected => Selected is not null;
     public string SelectedName => Selected?.Name ?? "";
@@ -116,7 +119,11 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(DeleteAutomationName));
     }
 
-    partial void OnPasswordArmedChanged(bool value) => Notify(nameof(RemovePasswordText));
+    partial void OnPasswordArmedChanged(bool value)
+    {
+        Notify(nameof(RemovePasswordText));
+        Notify(nameof(RemovePasswordAutomationName));
+    }
 
     partial void OnSelectedChanged(ProfileRow? value)
     {
@@ -132,6 +139,7 @@ public sealed partial class ProfilesViewModel : Observable
     void NotifySelectedProperties()
     {
         Notify(nameof(DeleteAutomationName));
+        Notify(nameof(RemovePasswordAutomationName));
         Notify(nameof(HasSelected));
         Notify(nameof(SelectedName));
         Notify(nameof(SelectedDir));

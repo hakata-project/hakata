@@ -60,6 +60,7 @@
           <c:SettingsRow Title="Check for updates at launch"
                          Description="Read the release feed quietly when the app starts">
             <ToggleSwitch IsChecked="{Binding AutoCheck, Mode=TwoWay}"
+                          AutomationProperties.Name="Check for updates at launch"
                           ToolTip.Tip="Read the release feed quietly when the app starts; only a newer release shows itself, as the Update icon on the Settings button"/>
           </c:SettingsRow>
 

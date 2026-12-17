@@ -15,7 +15,7 @@
         <c:IconButton Classes="settings" Icon="{Binding Providers.KeyIcon}" Label="{Binding Providers.KeyToggleText}"
                       Command="{Binding Providers.ToggleKeyCommand}"
                       ToolTip.Tip="Show or hide every provider's key"
-                      AutomationProperties.Name="Show API keys"/>
+                      AutomationProperties.Name="{Binding Providers.KeyToggleAutomationName}"/>
         <c:IconButton Classes="settings" Icon="Refresh" Label="Reload"
                       Command="{Binding Providers.RefreshModelsCommand}"
                       ToolTip.Tip="Reload every provider's model list"
@@ -60,7 +60,7 @@
                     <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
                              ToolTip.Tip="Name shown in the Models and Speech provider pickers"
                              AutomationProperties.Name="Provider name"/>
-                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
+                    <TextBox x:Name="BaseUrlBox" Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
                              PlaceholderText="https://host/v1"
                              AutomationProperties.Name="Provider base URL"/>
                     <c:IconButton Grid.Row="1" Grid.Column="3" Icon="Close" Classes="quiet"
@@ -92,7 +92,7 @@
                   <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
                   <!-- Additional models disclosure -->
-                  <StackPanel Spacing="6">
+                  <StackPanel x:Name="CustomHeadersPanel" Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
                                           Label="{Binding ExtraModelsHeader}"
@@ -157,7 +157,7 @@
 
               <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
-              <StackPanel Spacing="6">
+              <StackPanel x:Name="CustomHeadersPanel" Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
                     <TextBlock FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextMain}" Text="Custom headers"/>

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -35,6 +38,7 @@ public sealed class GlobalHotkeyService : IDisposable
     bool hookAttached;
     bool cKeyDown;
     long cKeyDownAt;
+    int hotkeyCaptureGen;
     bool disposed;
 
     public GlobalHotkeyService(SettingsService settingsService)
@@ -173,6 +177,12 @@ public sealed class GlobalHotkeyService : IDisposable
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         if (clipboard is null) return false;
 
+        if (OperatingSystem.IsWindows() && targetWindow != IntPtr.Zero && !IsOwnProcessWindow(targetWindow))
+        {
+            if (!Win32Input.IsWindow(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                return false;
+        }
+
         var isSensitive = sensitive || ContainsDetectedSecret(text);
         SuppressClipboardMonitoring();
         if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle))
@@ -180,44 +190,32 @@ public sealed class GlobalHotkeyService : IDisposable
         var seqAfterSet = OperatingSystem.IsWindows() ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
 
-        if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow) || !Win32Input.IsWindow(targetWindow))
+        if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow))
             return true;
 
         if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-        {
-            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
             return false;
-        }
 
         await Task.Delay(40);
         if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-        {
-            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
             return false;
-        }
 
         _ = Win32Input.SetForegroundWindow(targetWindow);
         for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
         {
             await Task.Delay(30);
             if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-            {
-                if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
                 return false;
-            }
             if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
         }
 
         if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-        {
-            if (isSensitive) Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
             return false;
-        }
 
         var sent = Win32Input.SendPasteShortcut();
-        if (isSensitive)
+        if (sent && isSensitive)
         {
-            if (sent) await Task.Delay(150);
+            await Task.Delay(150);
             Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
         }
         return sent;
@@ -286,18 +284,192 @@ public sealed class GlobalHotkeyService : IDisposable
 
     void HandleGlobalHotkey()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (disposed || !OperatingSystem.IsWindows()) return;
 
         var foreground = Win32Input.GetForegroundWindow();
         var ownWindow = IsOwnProcessWindow(foreground);
         var pid = ownWindow ? 0u : Win32Input.GetWindowProcessId(foreground);
         var cursor = Win32Input.GetCursorPosition();
+        var gen = ++hotkeyCaptureGen;
 
-        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid));
+        _ = RunGuardedAsync(() => HandleGlobalHotkeyAsync(gen, foreground, ownWindow, pid, cursor));
     }
 
-    internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor, uint targetPid = 0) =>
-        new("", ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false, TargetPid: targetPid);
+    async Task HandleGlobalHotkeyAsync(int gen, IntPtr foreground, bool ownWindow, uint pid, PixelPoint cursor)
+    {
+        if (disposed || !OperatingSystem.IsWindows()) return;
+
+        var captured = "";
+        var clipboard = hostWindow?.Clipboard;
+        if (clipboard is not null && foreground != IntPtr.Zero && Win32Input.IsWindow(foreground))
+            captured = await CaptureSelectedTextAsync(clipboard, gen);
+
+        if (disposed || hotkeyCaptureGen != gen) return;
+        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid, captured));
+    }
+
+    [SupportedOSPlatform("windows")]
+    async Task<string> CaptureSelectedTextAsync(IClipboard clipboard, int gen)
+    {
+        var wasEmpty = Win32Copy.CountClipboardFormats() == 0;
+        var previousText = wasEmpty ? null : await TryReadClipboardTextOnceAsync(clipboard);
+        if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
+
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        var seqBefore = Win32Input.GetClipboardSequenceNumber();
+        if (!Win32Copy.SendCopyShortcut())
+            return "";
+
+        for (var i = 0; i < 10; i++)
+        {
+            if (Win32Input.GetClipboardSequenceNumber() != seqBefore)
+                break;
+            await Task.Delay(20);
+            if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
+        }
+
+        if (Win32Input.GetClipboardSequenceNumber() == seqBefore)
+            return "";
+
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        var copied = (await TryReadClipboardTextAsync(clipboard))?.Trim() ?? "";
+        if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
+
+        var seqAfterCopy = Win32Input.GetClipboardSequenceNumber();
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        if (!string.IsNullOrEmpty(previousText))
+        {
+            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, hostHandle);
+        }
+        else if (wasEmpty || Win32Input.IsClipboardMonitoringExcluded() || ContainsDetectedSecret(copied))
+        {
+            Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterCopy);
+        }
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+        return copied;
+    }
+
+    static async Task<string?> TryReadClipboardTextOnceAsync(IClipboard clipboard)
+    {
+        try
+        {
+            var text = await clipboard.TryGetTextAsync();
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor, uint targetPid = 0, string text = "") =>
+        new(text, ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false, TargetPid: targetPid);
+
+    [SupportedOSPlatform("windows")]
+    static class Win32Copy
+    {
+        const uint INPUT_KEYBOARD = 1;
+        const uint KEYEVENTF_KEYUP = 0x0002;
+        const ushort VK_SHIFT = 0x10;
+        const ushort VK_CONTROL = 0x11;
+        const ushort VK_MENU = 0x12;
+        const ushort VK_LSHIFT = 0xA0;
+        const ushort VK_RSHIFT = 0xA1;
+        const ushort VK_LCONTROL = 0xA2;
+        const ushort VK_RCONTROL = 0xA3;
+        const ushort VK_LMENU = 0xA4;
+        const ushort VK_RMENU = 0xA5;
+        const ushort VK_LWIN = 0x5B;
+        const ushort VK_RWIN = 0x5C;
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct INPUT
+        {
+            public uint Type;
+            public INPUTUNION U;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        struct INPUTUNION
+        {
+            [FieldOffset(0)] public MOUSEINPUT mi;
+            [FieldOffset(0)] public KEYBDINPUT ki;
+            [FieldOffset(0)] public HARDWAREINPUT hi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct MOUSEINPUT
+        {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct KEYBDINPUT
+        {
+            public ushort wVk;
+            public ushort wScan;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct HARDWAREINPUT
+        {
+            public uint uMsg;
+            public ushort wParamL;
+            public ushort wParamH;
+        }
+
+        [DllImport("user32.dll")]
+        internal static extern int CountClipboardFormats();
+
+        [DllImport("user32.dll")]
+        static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+        internal static bool SendCopyShortcut()
+        {
+            var inputs = new List<INPUT>(16);
+            ReleaseIfDown(inputs, VK_MENU, VK_LMENU, VK_RMENU, VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
+            inputs.Add(Key(VK_CONTROL, keyUp: false));
+            inputs.Add(Key(Win32Input.VK_C, keyUp: false));
+            inputs.Add(Key(Win32Input.VK_C, keyUp: true));
+            inputs.Add(Key(VK_CONTROL, keyUp: true));
+
+            var arr = inputs.ToArray();
+            return SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>()) == (uint)arr.Length;
+        }
+
+        static void ReleaseIfDown(List<INPUT> inputs, params ushort[] keys)
+        {
+            foreach (var vk in keys)
+            {
+                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+                    inputs.Add(Key(vk, keyUp: true));
+            }
+        }
+
+        static INPUT Key(ushort vk, bool keyUp) => new()
+        {
+            Type = INPUT_KEYBOARD,
+            U = new INPUTUNION
+            {
+                ki = new KEYBDINPUT
+                {
+                    wVk = vk,
+                    dwFlags = keyUp ? KEYEVENTF_KEYUP : 0,
+                },
+            },
+        };
+    }
 
     void HandleRawInput(IntPtr lParam)
     {

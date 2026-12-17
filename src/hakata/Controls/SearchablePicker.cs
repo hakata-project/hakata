@@ -66,6 +66,7 @@ public class PickerList : UserControl
     readonly ListBox listBox;
     readonly TextBlock emptyLabel;
     INotifyCollectionChanged? watchedItems;
+    string lastQuery = "";
 
     public event EventHandler<PickerRow>? RowCommitted;
     public event EventHandler<PickerRow>? RowActionInvoked;
@@ -93,7 +94,7 @@ public class PickerList : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
         };
-        ToolTip.SetTip(clearSearchButton, "Clear search");
+        ToolTip.SetTip(clearSearchButton, "Clear search (Ctrl+L)");
         AutomationProperties.SetName(clearSearchButton, "Clear search");
         clearSearchButton.Click += OnClearSearchClick;
 
@@ -101,6 +102,7 @@ public class PickerList : UserControl
         {
             PlaceholderText = SearchPlaceholder,
             FontSize = 12,
+            Height = 28,
             MinHeight = 28,
             Padding = new Thickness(6, 4),
             InnerLeftContent = searchIcon,
@@ -196,30 +198,41 @@ public class PickerList : UserControl
             FocusList();
             return;
         }
+        SelectAndScrollSelectedRow();
         searchBox.Focus();
         Dispatcher.UIThread.Post(() =>
         {
-            if (searchBox.IsEffectivelyVisible) searchBox.Focus();
+            if (!searchBox.IsEffectivelyVisible) return;
+            if (string.IsNullOrEmpty(searchBox.Text))
+                SelectAndScrollSelectedRow();
+            searchBox.Focus();
         }, DispatcherPriority.Loaded);
     }
 
     void FocusList()
     {
-        if (listBox.ItemsSource is IReadOnlyList<PickerRow> rows && rows.Count > 0)
-        {
-            var idx = -1;
-            for (var i = 0; i < rows.Count; i++)
-            {
-                if (rows[i].IsSelected) { idx = i; break; }
-            }
-            listBox.SelectedIndex = idx >= 0 ? idx : 0;
-            listBox.ScrollIntoView(rows[listBox.SelectedIndex]);
-        }
+        SelectAndScrollSelectedRow(fallbackFirst: true);
         listBox.Focus();
         Dispatcher.UIThread.Post(() =>
         {
-            if (listBox.IsEffectivelyVisible) listBox.Focus();
+            if (!listBox.IsEffectivelyVisible) return;
+            SelectAndScrollSelectedRow(fallbackFirst: true);
+            listBox.Focus();
         }, DispatcherPriority.Loaded);
+    }
+
+    void SelectAndScrollSelectedRow(bool fallbackFirst = false)
+    {
+        if (listBox.ItemsSource is not IReadOnlyList<PickerRow> rows || rows.Count == 0) return;
+        var idx = -1;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].IsSelected) { idx = i; break; }
+        }
+        if (idx < 0 && fallbackFirst) idx = 0;
+        if (idx < 0) return;
+        listBox.SelectedIndex = idx;
+        if (rows.Count > 8) listBox.ScrollIntoView(rows[idx]);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -285,7 +298,7 @@ public class PickerList : UserControl
 
     void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
@@ -305,23 +318,58 @@ public class PickerList : UserControl
         }
         if (e.Key == Key.Enter)
         {
-            if (CommitHighlightedOrFirst())
+            CommitHighlightedOrFirst();
+            e.Handled = true;
+            return;
+        }
+        if (IsRowActionShortcut(e))
+        {
+            if (InvokeHighlightedRowAction())
                 e.Handled = true;
+            return;
+        }
+        if (IsClearSearchShortcut(e) && !string.IsNullOrEmpty(searchBox.Text))
+        {
+            searchBox.Text = "";
+            e.Handled = true;
         }
     }
 
     void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && listBox.SelectedItem is PickerRow row)
+        else if (e.Key == Key.Enter)
         {
-            CommitSelection(row);
+            if (listBox.SelectedItem is PickerRow row)
+                CommitSelection(row);
             e.Handled = true;
         }
+        else if (IsRowActionShortcut(e) && InvokeHighlightedRowAction())
+        {
+            e.Handled = true;
+        }
+    }
+
+    static bool IsRowActionShortcut(KeyEventArgs e) =>
+        (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Alt)) ||
+        (e.Key == Key.D && e.KeyModifiers.HasFlag(KeyModifiers.Control)) ||
+        e.Key == Key.F2;
+
+    static bool IsClearSearchShortcut(KeyEventArgs e) =>
+        (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control)) ||
+        (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+
+    bool InvokeHighlightedRowAction()
+    {
+        var target = listBox.SelectedItem as PickerRow
+            ?? (listBox.ItemsSource is IReadOnlyList<PickerRow> rows && rows.Count > 0 ? rows[0] : null);
+        if (target is not { HasRowAction: true }) return false;
+        RowActionInvoked?.Invoke(this, target);
+        return true;
     }
 
     void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -367,6 +415,10 @@ public class PickerList : UserControl
     void RefreshFilteredRows()
     {
         var query = searchBox.Text?.Trim() ?? "";
+        var sameQuery = string.Equals(query, lastQuery, StringComparison.Ordinal);
+        var prevId = sameQuery ? (listBox.SelectedItem as PickerRow)?.Id : null;
+        lastQuery = query;
+
         var source = Items ?? [];
         List<PickerRow>? exactId = null;
         var rows = new List<PickerRow>(query.Length == 0 ? source.Count : 32);
@@ -387,7 +439,13 @@ public class PickerList : UserControl
         listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 10, 0);
         emptyLabel.IsVisible = rows.Count == 0;
 
-        if (query.Length > 0 && rows.Count > 0)
+        if (prevId is not null)
+        {
+            var idx = rows.FindIndex(r => string.Equals(r.Id, prevId, StringComparison.OrdinalIgnoreCase));
+            listBox.SelectedIndex = idx >= 0 ? idx : (query.Length > 0 && rows.Count > 0 ? 0 : -1);
+            if (idx >= 0 && rows.Count > 8) listBox.ScrollIntoView(rows[idx]);
+        }
+        else if (query.Length > 0 && rows.Count > 0)
             listBox.SelectedIndex = 0;
         else
             listBox.SelectedIndex = -1;
@@ -415,7 +473,7 @@ public class PickerList : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = row?.IsSelected == true,
         };
-        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("Accent").ToBinding();
+        checkIcon[!MaterialIcon.ForegroundProperty] = checkIcon.GetResourceObservable("AccentForeground").ToBinding();
 
         var actionBtn = new IconButton
         {
@@ -545,21 +603,21 @@ public class SearchablePicker : UserControl
 
         displayStarIcon = new MaterialIcon
         {
+            Classes = { "pickerStar" },
             Kind = MaterialIconKind.Star,
             IconSize = 12,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding(),
         };
 
         chevronIcon = new MaterialIcon
         {
+            Classes = { "pickerChevron" },
             Kind = MaterialIconKind.MenuDown,
             IconSize = 16,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            [!MaterialIcon.ForegroundProperty] = this.GetResourceObservable("TextMuted").ToBinding(),
         };
 
         var triggerGrid = new Grid
@@ -575,14 +633,12 @@ public class SearchablePicker : UserControl
 
         triggerButton = new Button
         {
+            Classes = { "pickerTrigger" },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
             Content = triggerGrid,
-            [!Button.BackgroundProperty] = this.GetResourceObservable("PageBg").ToBinding(),
-            [!Button.BorderBrushProperty] = this.GetResourceObservable("Line").ToBinding(),
-            [!Button.ForegroundProperty] = this.GetResourceObservable("TextMain").ToBinding(),
             [!Button.FontSizeProperty] = this.GetObservable(FontSizeProperty).ToBinding(),
             [!Button.MinHeightProperty] = this.GetObservable(MinHeightProperty).ToBinding(),
             [!Button.PaddingProperty] = this.GetObservable(PaddingProperty).ToBinding(),
@@ -926,8 +982,10 @@ public class SearchablePicker : UserControl
         var label = ItemsSource is not null
             ? ExtractLabel(SelectedItem, ItemTemplate)
             : Label;
-        if (string.IsNullOrWhiteSpace(label)) label = PlaceholderText;
+        var isPlaceholder = string.IsNullOrWhiteSpace(label);
+        if (isPlaceholder) label = PlaceholderText;
         displayLabel.Text = label ?? "";
+        displayLabel.Classes.Set("placeholder", isPlaceholder);
         displayStarIcon.IsVisible = IsStarred;
     }
 

@@ -10,6 +10,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -99,6 +100,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         };
         SidebarSplitter.DragCompleted += (_, _) =>
             ViewModel.Chrome.SidebarWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
+        SizeChanged += (_, _) => ApplySidebarColumn();
         ApplySidebarColumn();
 
         HeaderView.SettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync());
@@ -195,16 +197,28 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     void ApplySidebarColumn()
     {
         var column = BodyGrid.ColumnDefinitions[0];
+        var effectiveMax = EffectiveMaxSidebarWidth();
+        column.MaxWidth = effectiveMax;
         if (ViewModel.Chrome.SidebarVisible)
         {
             column.MinWidth = sidebarMinWidth;
-            column.Width = new GridLength(Math.Clamp(ViewModel.Chrome.SidebarWidth, sidebarMinWidth, sidebarMaxWidth));
+            column.Width = new GridLength(Math.Clamp(ViewModel.Chrome.SidebarWidth, sidebarMinWidth, effectiveMax));
         }
         else
         {
             column.MinWidth = 0;
             column.Width = new GridLength(0);
         }
+    }
+
+    double EffectiveMaxSidebarWidth()
+    {
+        // Sidebar splitter (5) + two workspace panes (170 each + 12 outer margins + 12 pane splitter = 376).
+        const double minMainWidth = 376 + 5;
+        var windowWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+        if (double.IsNaN(windowWidth) || windowWidth <= 0)
+            return sidebarMaxWidth;
+        return Math.Clamp(windowWidth - minMainWidth, sidebarMinWidth, sidebarMaxWidth);
     }
 
     /// <summary>Entry point for the --translate smoke test.</summary>
@@ -258,17 +272,29 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         {
             var shortcut = MapShortcutKey(e.Key);
             if (shortcut == ShortcutKey.None) return;
+            var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+            var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+            // Never intercept AltGr (Ctrl+Alt on Windows) or OS-level Alt/Win combos.
+            if (alt || meta) return;
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if (ViewModel.WillHandleShortcut(shortcut, ctrl, shift))
+            var allowPasteShortcut = !IsInOtherTextBox(e.Source);
+            if (ViewModel.WillHandleShortcut(shortcut, ctrl, shift, alt, meta, allowPasteShortcut))
                 e.Handled = true;
-            if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift))
+            if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift, alt, meta, allowPasteShortcut))
                 e.Handled = true;
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
         }
+    }
+
+    bool IsInOtherTextBox(object? source)
+    {
+        var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
+        return target?.FindAncestorOfType<TextBox>(includeSelf: true) is { } tb &&
+               !ReferenceEquals(tb, WorkspaceView.InputTextBox);
     }
 
     static ShortcutKey MapShortcutKey(Key key) => key switch
@@ -308,6 +334,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             ViewModel.Presets.Reload();
             ViewModel.RefreshGlossary();
             ViewModel.RefreshLanguageCatalogs();
+            ViewModel.RefreshSecretDetection(resetAllowed: true);
         }
         finally
         {
@@ -582,11 +609,13 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 {
                     var sensitive = vm.HasSecretWarning ||
                         SecretGuard.Detect(vm.OutputText, settingsService.Settings.BuildSecretGuardOptions()) is not null;
-                    await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
+                    var pasted = await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
                         expectedPid: trigger.TargetPid, sensitive: sensitive);
-                    return;
+                    if (pasted) return;
+                    vm.Status = "Couldn't paste into the target app.";
+                    vm.IsError = true;
                 }
-                if (!vm.IsError &&
+                else if (!vm.IsError &&
                     !vm.IsSecretBlocked &&
                     string.IsNullOrWhiteSpace(vm.OutputText) &&
                     !string.Equals(vm.Status, "Cancelled", StringComparison.Ordinal) &&
@@ -594,7 +623,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 {
                     vm.Status = "No translation returned.";
                 }
-                // Fall back to showing the popup if translation failed or was paused for a secret.
+                // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);
                 showed = true;
                 return;
@@ -626,15 +655,14 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             else if (cb is not null)
                 _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive));
         };
-        vm.InsertRequested += (hwnd, text) =>
+        vm.InsertAsync = (hwnd, text) =>
         {
-            if (hotkeyService is not null)
-            {
-                var sensitive = vm.HasSecretWarning ||
-                    SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
-                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard,
-                    expectedPid: trigger.TargetPid, sensitive: sensitive));
-            }
+            if (hotkeyService is null)
+                return Task.FromResult(false);
+            var sensitive = vm.HasSecretWarning ||
+                SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
+            return hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard,
+                expectedPid: trigger.TargetPid, sensitive: sensitive);
         };
         vm.OpenInMainRequested += (src, from, to, entry) =>
         {

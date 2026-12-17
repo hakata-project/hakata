@@ -67,7 +67,7 @@ public class UiTests : SelfTestBase
         var swapped = visible.Count == 1 && visible[0] == MaterialIconKind.Star;
         // and it must be the accent star, not the muted grey of the unfavorited one (#0068): the colour
         // comes from the .starred class, so compare against the resource the style reads
-        var accent = Application.Current!.Resources.TryGetResource("Accent", window.ActualThemeVariant, out var res)
+        var accent = Application.Current!.Resources.TryGetResource("AccentForeground", window.ActualThemeVariant, out var res)
             ? (res as ISolidColorBrush)?.Color
             : null;
         var shownColor = (shown.FirstOrDefault()?.Foreground as ISolidColorBrush)?.Color;

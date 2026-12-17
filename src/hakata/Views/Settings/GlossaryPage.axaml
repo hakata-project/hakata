@@ -82,12 +82,16 @@
 
             <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
               <TextBlock Grid.Column="0" Text="From" Classes="field" VerticalAlignment="Center"/>
-              <c:SearchablePicker Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch" ShowSearch="False"
+              <c:SearchablePicker Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch"
+                        SearchPlaceholder="Search language…"
+                        SearchAutomationName="Search source language"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftFrom, Mode=TwoWay}"
                         AutomationProperties.Name="Rule source language"/>
               <TextBlock Grid.Column="2" Text="To" Classes="field" VerticalAlignment="Center" Margin="6,0,0,0"/>
-              <c:SearchablePicker Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch" ShowSearch="False"
+              <c:SearchablePicker Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch"
+                        SearchPlaceholder="Search language…"
+                        SearchAutomationName="Search target language"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftTo, Mode=TwoWay}"
                         AutomationProperties.Name="Rule target language"/>
@@ -119,7 +123,7 @@
                             Command="{Binding DeleteEntryCommand}"
                             Classes.armed="{Binding DeleteArmed}"
                             ToolTip.Tip="{Binding DeleteTip}"
-                            AutomationProperties.Name="Delete glossary rule"/>
+                            AutomationProperties.Name="{Binding DeleteAutomationName}"/>
             </WrapPanel>
           </StackPanel>
         </c:SettingsSection>
