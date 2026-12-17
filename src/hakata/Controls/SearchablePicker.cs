@@ -121,6 +121,11 @@ public class PickerList : UserControl
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<PickerRow>((row, _) => BuildRow(row)),
         };
+        var rowStyle = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<ListBoxItem>(x));
+        rowStyle.Setters.Add(new Avalonia.Styling.Setter(ListBoxItem.PaddingProperty, new Thickness(8, 5)));
+        rowStyle.Setters.Add(new Avalonia.Styling.Setter(ListBoxItem.MinHeightProperty, 0d));
+        rowStyle.Setters.Add(new Avalonia.Styling.Setter(ListBoxItem.CornerRadiusProperty, new CornerRadius(5)));
+        listBox.Styles.Add(rowStyle);
         ScrollViewer.SetHorizontalScrollBarVisibility(listBox, ScrollBarVisibility.Disabled);
         listBox.AddHandler(PointerReleasedEvent, OnListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         listBox.KeyDown += OnListKeyDown;
@@ -462,7 +467,7 @@ public class PickerList : UserControl
             Text = row?.Label ?? "",
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 12.5,
+            FontSize = 12,
         };
 
         var checkIcon = new MaterialIcon
@@ -660,9 +665,8 @@ public class SearchablePicker : UserControl
         popupFrame = new Border
         {
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(6),
-            MinWidth = 250,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(4),
             MaxWidth = 360,
             Child = list,
             [!Border.BackgroundProperty] = this.GetResourceObservable("PageBg").ToBinding(),
@@ -991,6 +995,8 @@ public class SearchablePicker : UserControl
 
     void OnPopupOpened(object? sender, EventArgs e)
     {
+        var triggerWidth = triggerButton.Bounds.Width;
+        popupFrame.MinWidth = ShowSearch ? System.Math.Max(220, triggerWidth) : triggerWidth;
         SetOpenState(true);
         list.FocusSearch();
     }
