@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Hakata.Controls"
+             xmlns:vm="using:Hakata.ViewModels"
+             x:Class="Hakata.Views.Settings.SecurityPage"
+             x:DataType="vm:SettingsViewModel"
+             x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,*">
+    <c:SettingsPageHeader Grid.Row="0"
+                          Title="Security"
+                          Subtitle="Local secret &amp; token protection before text leaves your device."
+                          HelpExplanation="SecretGuard scans text locally before sending it to a translation or text-to-speech provider. When API keys, login tokens, private keys, or credentials are detected, Hakata pauses so you can clear, mask, or translate safely with local placeholder restoration. Translations containing unmasked secrets are never saved to history."/>
+
+    <ScrollViewer Grid.Row="1" Classes="page">
+      <StackPanel>
+        <c:SettingsSection Header="Secret &amp; token protection">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="Protect secrets in Quick Translate"
+                           Description="Pause quick translate when API keys, login tokens, or credentials are detected">
+              <ToggleSwitch x:Name="QuickProtectSecretsToggle" IsChecked="{Binding QuickTranslateProtectSecrets, Mode=TwoWay}"
+                            AutomationProperties.Name="Protect secrets and tokens in quick translate"
+                            ToolTip.Tip="Pauses automatic and manual translation in Quick Translate if the text looks like an API key, login token, private key, or password"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="Protect secrets in main window &amp; TTS"
+                           Description="Pause main-window translation and cloud text-to-speech when secrets are detected"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="MainProtectSecretsToggle" IsChecked="{Binding ProtectSecretsInMainWindow, Mode=TwoWay}"
+                            AutomationProperties.Name="Protect secrets and tokens in main window and speech"
+                            ToolTip.Tip="Pauses translation in the main window and blocks cloud TTS if secrets or credentials are detected"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="Detection sensitivity"
+                           Description="Standard catches keys, tokens, and credentials; Strict also flags payment cards and crypto keys"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="SecretProtectionLevelBox" MinWidth="240" ShowSearch="False"
+                        ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
+                        SelectedItem="{Binding SelectedSecretProtectionLevel, Mode=TwoWay}"
+                        AutomationProperties.Name="Secret detection sensitivity">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+SecretProtectionLevelChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Header="Local providers &amp; history">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="Skip secret check for local providers"
+                           Description="Allow unblocked translation when the active provider runs on localhost (e.g. Ollama, LM Studio)">
+              <ToggleSwitch x:Name="SkipLocalSecretsToggle" IsChecked="{Binding SkipSecretCheckForLocalProviders, Mode=TwoWay}"
+                            AutomationProperties.Name="Skip secret check for local providers"
+                            ToolTip.Tip="Does not pause for secrets when the active provider URL points to localhost or a loopback address"/>
+            </c:SettingsRow>
+
+            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="History protection is always active: translations run via Translate anyway or Translate safely are never written to your local history database."/>
+          </StackPanel>
+        </c:SettingsSection>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

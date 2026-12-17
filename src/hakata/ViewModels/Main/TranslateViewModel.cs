@@ -32,6 +32,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     string staleReason = "Source edited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
     string shownSource = "";
+    string? allowedSecretText;
+    SecretDetection? currentSecretDetection;
+    string? lastScannedInput;
+    SecretProtectionLevel lastScannedLevel;
+    bool lastScannedProtected;
+    SecretDetection? lastScannedDetection;
 
     AppSettings settings => settingsService.Settings;
 
@@ -110,6 +116,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool languageHintIsWarn;
     [ObservableProperty] private string translitSource = "";
     [ObservableProperty] private string translitTarget = "";
+    [ObservableProperty] private bool hasSecretWarning;
+    [ObservableProperty] private string secretWarningText = "";
+    [ObservableProperty] private bool isSecretBlocked;
+    [ObservableProperty] private bool canMaskSecret;
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
         ISpeechProvider speechProvider, IModelCatalog modelCatalog, IAudioRecorder recorder, ISpeechPlayer player,
@@ -231,6 +241,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         staleReason = "Source edited";
         IsStale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;
         OnPropertyChanged(nameof(StatusDisplay)); // the reason may have changed while IsStale did not
+        RefreshSecretDetection();
     }
 
     partial void OnIsStaleChanged(bool value)

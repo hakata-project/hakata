@@ -502,4 +502,338 @@ public partial class SelfTest
         }
         finally { listener.Stop(); }
     }
+
+    // Assembles synthetic test fixtures at runtime so GitHub Push Protection never flags test strings as real secrets.
+    static string Tok(params string[] parts) => string.Concat(parts);
+
+    /// <summary>SecretGuard must flag AI provider keys, login/session tokens, private keys, and
+    /// embedded credentials locally without blocking normal prose, URLs, UUIDs, or obvious placeholders.</summary>
+    [Fact]
+    public void SecuritySecretGuardDetectsTokensAndAllowsNormalText()
+    {
+        string[] secrets =
+        [
+            Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("sk-", "ant-", "api03-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("sk-", "or-", "v1-", "0123456789abcdef0123456789abcdef01234567"),
+            Tok("AI", "za", "SySampleKey1234567890AbCdEfGhIj"),
+            Tok("ya", "29.", "a0AfH6SMBxYz1234567890AbCdEfGhIj"),
+            Tok("hf", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("gsk", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("lsv2", "_pt_", "0123456789abcdef0123456789abcdef_0123456789"),
+            Tok("tvly", "-dev-", "AbCdEfGhIjKlMnOpQrStUvWx12"),
+            Tok("eyJ", "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.", "eyJ", "zdWIiOiIxMjM0NTY3ODkwIn0.", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"),
+            Tok("eyJ", "hbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZHQ00ifQ.", "OKOawDo13gRp2ojaHV7LFpZcgV7T6DVZKTyKOMTYUmKoTCVJRgckCL9kiMT03JGe.", "48V1_ALb6US04U3b.", "5eym8TW_c8SuK0ltJ3rpYIzOeDQz7TALvtu6UG9oMo4vpzs9tX_EFShS8iB7j6jiSdiwkIr3ajwQzaBtQD_A.", "XFBoMYUZodetZdvTiFvSkQ"),
+            Tok("Authorization: ", "Bearer ", "tok_9f8e7d6c5b4a3210fedcba"),
+            Tok("x-api-key: ", "key_9f8e7d6c5b4a3210fedcba"),
+            Tok("curl -s https://api.example.com/v1 -u ", "admin:s3cr3tPass123"),
+            Tok("Bearer ", "a1B2c3D4e5F6g7H8i9J0kL1m"),
+            Tok("Cookie: session_id=", "9f8e7d6c5b4a3210fedcba9876"),
+            Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("glpat", "-", "AbCdEfGhIjKlMnOpQrStUv"),
+            Tok("ATATT", "3xFfGF0", "AbCdEfGhIjKlMnOpQrStUvWxYz1234"),
+            Tok("xoxb", "-", "1234567890-123456789012-AbCdEfGhIjKlMnOp"),
+            Tok("123456789", ":AA", "HdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"),
+            Tok("AK", "IA", "IOSFODNN7EXAMPLE"),
+            Tok("sk_", "live_", "51AbCdEfGhIjKlMnOpQrStUvWx"),
+            Tok("whsec", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("sntrys", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("tskey-", "auth-", "k123456789CNTRL-AbCdEfGhIjKlMnOp"),
+            Tok("hvs.", "CAESIJ", "AbCdEfGhIjKlMnOpQrStUvWxYz12"),
+            Tok("v4.", "local.", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("-----BEGIN ", "PRIVATE KEY-----\n", "MIIEvQIBADANBgkqhkiG9w0BAQEF\n", "-----END ", "PRIVATE KEY-----"),
+            Tok("-----BEGIN ", "OPENSSH PRIVATE KEY-----\n", "b3BlbnNzaC1rZXktdjE=\n", "-----END ", "OPENSSH PRIVATE KEY-----"),
+            Tok("https://admin:", "s3cr3tPass", "@db.example.com:5432/app"),
+            Tok("Server=db.example.com;Database=app;User Id=sa;Password=", "MyStr0ng!Pass;"),
+            Tok("https://app.example.com/callback?access_token=", "tok_9f8e7d6c5b4a3210"),
+            Tok("OPENAI_API_KEY=", "sk_custom_9f8e7d6c5b4a3210"),
+            Tok("{\"api_key\": \"", "live_9f8e7d6c5b4a3210\"}"),
+            Tok("a9F3kL8mP2qR7vW1", "xZ5cB4nM6jH0dS2eQ"),
+        ];
+
+        foreach (var sample in secrets)
+            Assert.True(SecretGuard.Detect(sample) is not null, $"Expected SecretGuard to detect [{sample}]");
+
+        var multi = SecretGuard.Detect(
+            Tok("OPENAI_API_KEY=", "sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890\n") +
+            Tok("GITHUB_TOKEN=", "ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890\n") +
+            Tok("DB_URL=postgres://admin:", "s3cr3tPass", "@db.example.com:5432/app"));
+        Assert.NotNull(multi);
+        Assert.True(multi!.Count >= 3);
+
+        string?[] benign =
+        [
+            null,
+            "",
+            "   ",
+            "Hello, how are you doing today?",
+            "Привет! Подскажи, пожалуйста, как перевести этот текст на английский?",
+            "これは普通の日本語の文章です。",
+            "https://example.com/docs/authentication/overview",
+            "550e8400-e29b-41d4-a716-446655440000",
+            "QuickTranslateProtectSecrets",
+            "Microsoft.Extensions.DependencyInjection.10.0.0",
+            "hakata-windows-x64-v1.2.16-setup.exe",
+            "Bearer responsibility in modern distributed systems",
+            "{\"api_key\": \"string\", \"token\": \"authentication\"}",
+            "OPENAI_API_KEY=<your-api-key>",
+            "OPENAI_API_KEY=your_api_key_here",
+            "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "Bearer placeholder",
+        ];
+
+        foreach (var sample in benign)
+            Assert.True(SecretGuard.Detect(sample) is null, $"Expected SecretGuard to allow [{sample ?? "<null>"}]");
+    }
+
+    [Fact]
+    public void SecuritySecretGuardCatchesReportedVariants()
+    {
+        string[] variants =
+        [
+            "db_password: SuperSecret123",
+            "config.ApiKey = \"q8Zr4mNp2xLw\"",
+            "{\"x-api-key\": \"q8Zr4mNp2xLw\"}",
+            Tok("{\"Authorization\": \"Basic ", "dXNlcjpodW50ZXIy\"}"),
+            Tok("https://api.telegram.org/bot123456789", ":AA", "HdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"),
+            Tok("OTk4NzY1NDMyMTA5ODc2NTQzMjEw", ".G1a2b3.", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("nvapi", "-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("pcsk", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("csk", "-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            Tok("dapi", "0123456789abcdef0123456789abcdef"),
+            Tok("sk-", "proj-", "AbCd\u200BEfGhIjKlMnOpQrStUvWxYz1234567890"),
+            "config.ApiKey = \"request.Password\"",
+        ];
+
+        foreach (var input in variants)
+        {
+            var detection = SecretGuard.Detect(input);
+            Assert.NotNull(detection);
+            Assert.True(detection!.CanMask);
+        }
+    }
+
+    [Theory]
+    [InlineData("var password = GetPassword();")]
+    [InlineData("password = request.Password")]
+    [InlineData("password = config?.Settings?.Password")]
+    [InlineData("re_EnableSecretProtectionFeature")]
+    [InlineData("a94a8fe5ccb19ba61c4c0873d391e987982fbbd3")]
+    public void SecuritySecretGuardIgnoresCodeExpressionsGitShaAndIdentifiers(string input) =>
+        Assert.Null(SecretGuard.Detect(input));
+
+    [Fact]
+    public void SecuritySecretGuardFailsClosedOnOversizedInputAndMasksSpansCleanly()
+    {
+        var oversized = string.Join(' ', Enumerable.Repeat("hello world", 25_000));
+        var incomplete = SecretGuard.Detect(oversized);
+        Assert.NotNull(incomplete);
+        Assert.True(incomplete!.IsIncomplete);
+        Assert.False(incomplete.CanMask);
+
+        var mixed = Tok(
+            "Check db_password: SuperSecret123 and key ",
+            "sk-\u200Bproj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890",
+            " please.");
+        var detection = SecretGuard.Detect(mixed);
+        Assert.NotNull(detection);
+        Assert.Equal(2, detection!.Count);
+        Assert.True(detection.CanMask);
+
+        var masked = SecretGuard.Mask(mixed, detection);
+        Assert.Equal("Check db_password: [REDACTED] and key [REDACTED] please.", masked);
+        Assert.Null(SecretGuard.Detect(masked));
+    }
+
+    [Fact]
+    public void SecuritySecretGuardMasksFullPemBlockAndTruncatedPemBody()
+    {
+        var pem = Tok(
+            "Before\n",
+            "-----BEGIN ", "PRIVATE KEY-----\n",
+            "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\n",
+            "o4xExampleBase64BodyLine2WithLotsOfSecretBytes123456\n",
+            "-----END ", "PRIVATE KEY-----\n",
+            "After");
+
+        var det = SecretGuard.Detect(pem);
+        Assert.NotNull(det);
+        Assert.True(det!.CanMask);
+        var masked = SecretGuard.Mask(pem, det);
+        Assert.Equal("Before\n[REDACTED]\nAfter", masked);
+        Assert.DoesNotContain("MIIEvQIBADAN", masked, StringComparison.Ordinal);
+        Assert.Null(SecretGuard.Detect(masked));
+
+        // Truncated PEM without END line must still mask the Base64 body lines.
+        var truncatedPem = Tok(
+            "-----BEGIN ", "OPENSSH PRIVATE KEY-----\n",
+            "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAAB\n",
+            "AAAAMwAAAAtzc2gtZWQyNTUxOQAAACBExampleTruncatedBody1\n");
+        var truncMasked = SecretGuard.Mask(truncatedPem);
+        Assert.DoesNotContain("b3BlbnNzaC", truncMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain("AAAAMwAAAA", truncMasked, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SecuritySecretGuardDetectsMultipleCookiesNewFormatsAndContextualSecrets()
+    {
+        // Multiple sensitive cookies on a single Cookie header line must all be masked.
+        const string cookieHeader = "Cookie: theme=dark; session_id=9f8e7d6c5b4a3210fedcba; refresh_token=a1b2c3d4e5f60718293a4b5c";
+        var cookieDet = SecretGuard.Detect(cookieHeader);
+        Assert.NotNull(cookieDet);
+        Assert.Equal(2, cookieDet!.Count);
+        var cookieMasked = SecretGuard.Mask(cookieHeader, cookieDet);
+        Assert.Equal("Cookie: theme=dark; session_id=[REDACTED]; refresh_token=[REDACTED]", cookieMasked);
+
+        // New cloud, config, URL, curl, and contextual multilingual formats.
+        string[] newSecrets =
+        [
+            Tok("bearer ", "a1B2c3D4e5F6g7H8i9J0kL1m"),
+            Tok("https://", "AbCdEfGhIjKlMnOp123456", "@github.com/org/repo.git"),
+            Tok("curl --oauth2-bearer ", "tok_9f8e7d6c5b4a3210fedcba", " https://api.example.com"),
+            Tok("https://acct.blob.core.windows.net/c/b?sv=2022-11-02&sp=r&", "sig=", "AbCdEfGhIjKlMnOpQrStUvWxYz123456%3D"),
+            Tok("cfut", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("napi", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("pscale_", "tkn_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("rnd", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
+            Tok("//registry.npmjs.org/:_authToken=", "tok_9f8e7d6c5b4a3210"),
+            Tok("machine github.com login alice password ", "SuperSecretPass99"),
+            Tok("{\"auths\": {\"ghcr.io\": {\"auth\": \"", "YWxpY2U6czNjcjN0UGFzcw==\"}}}"),
+            Tok("Вот мой пароль от базы: ", "Zx9!kL2#mP4qR8vW"),
+            Tok("My secret token is ", "a9F3kL8mP2qR7vW1xZ5cB4nM6jH0dS2eQ", " right here"),
+            Tok("sk-", "proj-", "AbCd\u202EEfGhIjKlMnOpQrStUvWxYz1234567890"),
+        ];
+
+        foreach (var sample in newSecrets)
+            Assert.True(SecretGuard.Detect(sample) is not null, $"Expected SecretGuard to detect [{sample}]");
+
+        // AWS Access Key + paired 40-char AWS Secret Access Key without label.
+        var awsPair = Tok("AK", "IA", "IOSFODNN7EXAMPLE ", "wJalrXUtnFEMI/", "K7MDENG/bPxRfiCYEXAMPLEKEY");
+        var awsDet = SecretGuard.Detect(awsPair);
+        Assert.NotNull(awsDet);
+        Assert.Equal(2, awsDet!.Count);
+
+        // Underscore placeholders and invalid JWT headers inside prose must be ignored.
+        Assert.Null(SecretGuard.Detect(Tok("ghp", "_", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")));
+        Assert.Null(SecretGuard.Detect(Tok("sk_", "live_", "000000000000000000000000")));
+        Assert.Null(SecretGuard.Detect(Tok("Sample ", "eyJ", "notvalidjson.", "eyJ", "zdWIiOiIxMjM0NTY3ODkwIn0.", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c text")));
+    }
+
+    [Fact]
+    public void SecuritySecretGuardStrictModeAllowlistCustomPatternsAndRoundTrip()
+    {
+        // Payment card (valid Luhn) only flagged in Strict mode; invalid Luhn ignored even in Strict.
+        const string validCard = "Card: 4532 0151 1283 0366";
+        const string invalidCard = "Card: 4532 0151 1283 0367";
+        Assert.Null(SecretGuard.Detect(validCard, SecretGuardOptions.Default));
+        Assert.NotNull(SecretGuard.Detect(validCard, SecretGuardOptions.Strict));
+        Assert.Null(SecretGuard.Detect(invalidCard, SecretGuardOptions.Strict));
+
+        // Allowlist suppresses specific fixture values; custom regex catches internal tokens.
+        var fixtureKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var allowOpts = new SecretGuardOptions(Allowlist: [fixtureKey]);
+        Assert.Null(SecretGuard.Detect(fixtureKey, allowOpts));
+
+        var customOpts = new SecretGuardOptions(CustomPatterns: [@"\bCORP-[A-Z0-9]{12}\b", "[invalid(regex"]);
+        var customDet = SecretGuard.Detect("Internal key CORP-AB12CD34EF56 here", customOpts);
+        Assert.NotNull(customDet);
+        Assert.Equal("Internal key [REDACTED] here", SecretGuard.Mask("Internal key CORP-AB12CD34EF56 here", customDet, customOpts));
+
+        // Round-trip masking preserves secrets locally and restores them after translation.
+        var sentence = Tok(
+            "Use ", "sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890",
+            " and ", "ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890", " now.");
+        var session = SecretGuard.MaskForRoundTrip(sentence);
+        Assert.Equal(2, session.Entries.Count);
+        Assert.True(session.HasTranslatableText);
+        Assert.DoesNotContain("sk-proj-", session.MaskedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("ghp_", session.MaskedText, StringComparison.Ordinal);
+        Assert.Equal(sentence, session.Restore(session.MaskedText));
+
+        // Bare secret with no surrounding prose has nothing to translate.
+        var bareKey = Tok("sk-", "0123456789abcdef0123456789abcdef");
+        var bareSession = SecretGuard.MaskForRoundTrip(bareKey);
+        Assert.Single(bareSession.Entries);
+        Assert.False(bareSession.HasTranslatableText);
+        Assert.False(SecretGuard.HasTranslatableTextOutsideSpans(bareKey, SecretGuard.Detect(bareKey)));
+
+        // Local endpoint detection.
+        Assert.True(SecretGuard.IsLocalEndpoint("http://localhost:11434/v1"));
+        Assert.True(SecretGuard.IsLocalEndpoint("http://127.0.0.1:1234/v1"));
+        Assert.True(SecretGuard.IsLocalEndpoint("http://[::1]:8080/v1"));
+        Assert.False(SecretGuard.IsLocalEndpoint("https://api.openai.com/v1"));
+        Assert.False(SecretGuard.IsLocalEndpoint(""));
+    }
+
+    [Fact]
+    public async Task SecuritySecretGuardProtectsMainWindowSpeakAndHistory()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "cloud", BaseUrl = "https://api.example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        var speechStub = new StubSpeech();
+        using var vm = new TranslateViewModel(
+            settingsService, history, coordinator, speechStub, new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+        var fakeKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var secret = $"Translate key {fakeKey} please";
+        vm.InputText = secret;
+        Assert.True(vm.HasSecretWarning);
+        Assert.True(vm.IsSecretBlocked);
+        Assert.True(vm.CanMaskSecret);
+
+        // Normal TranslateAsync must pause and send nothing.
+        await vm.TranslateAsync();
+        Assert.Equal(0, stub.TranslateCalls);
+        Assert.Empty(history.Entries);
+
+        // Translate safely (round-trip) sends only placeholders, restores secret locally, and skips History.
+        await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+        Assert.Equal(1, stub.TranslateCalls);
+        Assert.Contains(fakeKey, vm.OutputText, StringComparison.Ordinal);
+        Assert.Empty(history.Entries);
+
+        // Translate anyway sends unmasked text but MUST NOT persist raw secrets to History.
+        await vm.TranslateAnywayCommand.ExecuteAsync(null);
+        Assert.Equal(2, stub.TranslateCalls);
+        Assert.Empty(history.Entries);
+
+        // Cloud TTS must block speaking text that contains a secret.
+        await vm.Speak.ToggleCommand.ExecuteAsync(null);
+        Assert.Contains("Speech paused", vm.Status, StringComparison.OrdinalIgnoreCase);
+
+        // Local provider bypass works when SkipSecretCheckForLocalProviders is enabled.
+        settings.Providers[0].BaseUrl = "http://localhost:11434/v1";
+        settings.SkipSecretCheckForLocalProviders = true;
+        vm.InputText = secret + "!";
+        Assert.False(vm.HasSecretWarning);
+        Assert.False(vm.IsSecretBlocked);
+    }
+
+    [Fact]
+    public void SecuritySecretGuardCleanProseIsZeroAllocationAndFast()
+    {
+        const string prose = "Привет! Подскажи, пожалуйста, как лучше перевести этот абзац на японский язык?";
+        // Warm up static SearchValues and regexes.
+        Assert.Null(SecretGuard.Detect(prose));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+            Assert.Null(SecretGuard.Detect(prose));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+
+        var bigClean = string.Join(' ', Enumerable.Repeat("Normal technical documentation paragraph without credentials.", 1800));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(SecretGuard.Detect(bigClean));
+        sw.Stop();
+        Assert.True(sw.ElapsedMilliseconds < 250, $"Expected 100KB clean scan under 250ms, took {sw.ElapsedMilliseconds}ms");
+    }
 }

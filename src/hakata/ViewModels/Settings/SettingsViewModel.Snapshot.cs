@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hakata.Models;
+using Hakata.Services;
 
 namespace Hakata.ViewModels;
 
@@ -55,6 +56,10 @@ public sealed partial class SettingsViewModel
         bool GlobalHotkeyEnabled,
         string GlobalHotkey,
         bool DoubleCopyEnabled,
+        bool QuickTranslateProtectSecrets,
+        bool ProtectSecretsInMainWindow,
+        SecretProtectionLevel SecretProtectionLevel,
+        bool SkipSecretCheckForLocalProviders,
         QuickTranslateAction QuickTranslateAction,
         string QuickTargetLangIso,
         string QuickFallbackLangIso,
@@ -138,6 +143,10 @@ public sealed partial class SettingsViewModel
         GlobalHotkeyEnabled: GlobalHotkeyEnabled,
         GlobalHotkey: GlobalHotkey ?? "",
         DoubleCopyEnabled: DoubleCopyEnabled,
+        QuickTranslateProtectSecrets: QuickTranslateProtectSecrets,
+        ProtectSecretsInMainWindow: ProtectSecretsInMainWindow,
+        SecretProtectionLevel: SelectedSecretProtectionLevel?.Value ?? SecretProtectionLevel.Standard,
+        SkipSecretCheckForLocalProviders: SkipSecretCheckForLocalProviders,
         QuickTranslateAction: SelectedQuickTranslateAction?.Value ?? QuickTranslateAction.ShowPopup,
         QuickTargetLangIso: SelectedQuickTargetLang?.Iso ?? "",
         QuickFallbackLangIso: SelectedQuickFallbackLang?.Iso ?? "",

@@ -25,6 +25,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     QuickTranslateWindow? quickPopup;
+    internal QuickTranslateWindow? QuickPopup => quickPopup;
     int quickTriggerGen;
     string? activeHotkeyError;
 
@@ -556,7 +557,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         _ = SafeUi.Guard(() => HandleQuickTranslateAsync(trigger));
     }
 
-    async Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger)
+    internal async Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger)
     {
         if (!CanOpenQuickTranslate || createQuickTranslateWindow is null) return;
 
@@ -590,13 +591,14 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                     return;
                 }
                 if (!vm.IsError &&
+                    !vm.IsSecretBlocked &&
                     string.IsNullOrWhiteSpace(vm.OutputText) &&
                     !string.Equals(vm.Status, "Cancelled", StringComparison.Ordinal) &&
                     !vm.Status.StartsWith("Already in ", StringComparison.Ordinal))
                 {
                     vm.Status = "No translation returned.";
                 }
-                // Fall back to showing the popup if translation failed.
+                // Fall back to showing the popup if translation failed or was paused for a secret.
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);
                 showed = true;
                 return;

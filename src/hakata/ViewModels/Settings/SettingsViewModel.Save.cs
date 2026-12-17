@@ -88,6 +88,10 @@ public sealed partial class SettingsViewModel
             ? parsedHotkey!.Canonical
             : (string.IsNullOrWhiteSpace(GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : GlobalHotkey.Trim());
         settings.DoubleCopyEnabled = DoubleCopyEnabled;
+        settings.QuickTranslateProtectSecrets = QuickTranslateProtectSecrets;
+        settings.ProtectSecretsInMainWindow = ProtectSecretsInMainWindow;
+        settings.SecretProtectionLevel = SelectedSecretProtectionLevel.Value;
+        settings.SkipSecretCheckForLocalProviders = SkipSecretCheckForLocalProviders;
         settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
         settings.QuickTranslateTargetLang = SelectedQuickTargetLang.Iso;
         settings.QuickTranslateFallbackLang = SelectedQuickFallbackLang.Iso;

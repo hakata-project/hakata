@@ -10,7 +10,7 @@
   <Grid ColumnDefinitions="*,12,*" Background="{DynamicResource WorkBg}">
     <!-- Source pane -->
     <Border Grid.Column="0" MinWidth="170" Classes="paneCard" Margin="12,10,0,12">
-      <Grid RowDefinitions="Auto,*">
+      <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,Auto,*">
             <TextBlock Classes="paneTitle" Text="Source" VerticalAlignment="Center"
@@ -37,7 +37,52 @@
             </WrapPanel>
           </Grid>
         </Border>
-        <ScrollViewer x:Name="InputScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+        <Border x:Name="SecretWarningBanner" Grid.Row="1"
+                IsVisible="{Binding HasSecretWarning}"
+                Background="{DynamicResource ChipBg}"
+                BorderBrush="{DynamicResource LineSoft}"
+                BorderThickness="0,0,0,1"
+                Padding="14,8">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
+            <TextBlock x:Name="SecretWarningText" Grid.Row="0"
+                       Text="{Binding SecretWarningText}"
+                       FontSize="11.5"
+                       Foreground="{DynamicResource Warn}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+            <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal">
+              <Button x:Name="ClearSecretButton"
+                      Content="Clear"
+                      Command="{Binding ClearInputCommand}"
+                      Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
+                      ToolTip.Tip="Clear the source text"
+                      AutomationProperties.Name="Clear source text"/>
+              <Button x:Name="TranslateAnywayButton"
+                      Content="Translate anyway"
+                      Command="{Binding TranslateAnywayCommand}"
+                      IsVisible="{Binding IsSecretBlocked}"
+                      Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
+                      ToolTip.Tip="Allow sending this text without saving it to history"
+                      AutomationProperties.Name="Translate anyway"/>
+              <Button x:Name="MaskAndTranslateButton"
+                      Content="Mask &amp; translate"
+                      Command="{Binding MaskAndTranslateCommand}"
+                      IsVisible="{Binding CanMaskSecret}"
+                      Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
+                      ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
+                      AutomationProperties.Name="Mask and translate"/>
+              <Button x:Name="MaskAndRestoreButton"
+                      Content="Translate safely"
+                      Classes="primary"
+                      Command="{Binding MaskAndRestoreTranslateCommand}"
+                      IsVisible="{Binding CanMaskSecret}"
+                      Padding="8,2" FontSize="11" MinHeight="0"
+                      ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
+                      AutomationProperties.Name="Translate safely without sending secrets"/>
+            </WrapPanel>
+          </Grid>
+        </Border>
+        <ScrollViewer x:Name="InputScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled"
                       PointerPressed="OnInputAreaClick">
           <Grid Margin="14,12,14,14" RowDefinitions="Auto,Auto">
             <Grid>

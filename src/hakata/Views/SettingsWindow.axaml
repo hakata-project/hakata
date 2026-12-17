@@ -43,6 +43,10 @@
         <s:GlossaryPage x:Name="GlossaryPageView"/>
       </c:NavTabItem>
 
+      <c:NavTabItem x:Name="SecurityTab" Icon="ShieldCheckOutline" Label="Security">
+        <s:SecurityPage x:Name="SecurityPageView"/>
+      </c:NavTabItem>
+
       <c:NavTabItem x:Name="AboutTab" Icon="InformationOutline" Label="About">
         <s:AboutPage x:Name="AboutPageView"/>
       </c:NavTabItem>

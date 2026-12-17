@@ -118,6 +118,8 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var (entry, key) = CacheKeyFor(text);
         if (entry is not null && settings.CacheSound && cache.Get(entry.Id, key) is { } hit)
             return (hit.Audio, hit.MimeType);
+        if (CheckSecretBlocked(text))
+            return null;
         var token = Cts.Replace(ref exportCts).Token;
         try
         {
@@ -166,6 +168,18 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SoundUrl, ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
 
+    /// <summary>Blocks cloud TTS when secrets are detected in the text to be spoken.</summary>
+    bool CheckSecretBlocked(string text)
+    {
+        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, RequestUrl()))
+            return false;
+        var detection = SecretGuard.Detect(text, settings.BuildSecretGuardOptions());
+        if (detection is null)
+            return false;
+        status.Info($"Speech paused — possible {detection.FormatSummary()} detected.");
+        return true;
+    }
+
     // a status line that names the fix; the raw provider detail stays on the tooltip
     void ReportError(Exception ex) =>
         status.ReportProviderError(ProviderErrors.StatusMessage(ex, "Sound", RequestUrl()), ex);
@@ -206,6 +220,8 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             }
             else
             {
+                if (CheckSecretBlocked(text))
+                    return;
                 var (audio, mimeType) = await RenderAsync(text, entry, key, ct);
                 ct.ThrowIfCancellationRequested();
                 status.Info("Speaking…");

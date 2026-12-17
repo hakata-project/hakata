@@ -47,6 +47,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private bool globalHotkeyEnabled;
     [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
     [ObservableProperty] private bool doubleCopyEnabled;
+    [ObservableProperty] private bool quickTranslateProtectSecrets;
+    [ObservableProperty] private bool protectSecretsInMainWindow;
+    [ObservableProperty] private SecretProtectionLevelChoice selectedSecretProtectionLevel;
+    [ObservableProperty] private bool skipSecretCheckForLocalProviders;
     [ObservableProperty] private QuickTranslateActionChoice selectedQuickTranslateAction;
     [ObservableProperty] private LangItem selectedQuickTargetLang;
     [ObservableProperty] private LangItem selectedQuickFallbackLang;
@@ -89,6 +93,15 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [
         new(QuickTranslateAction.ShowPopup, "Show quick translate popup"),
         new(QuickTranslateAction.PasteResult, "Translate and paste result"),
+    ];
+
+    public sealed record SecretProtectionLevelChoice(SecretProtectionLevel Value, string Label);
+
+    public static IReadOnlyList<SecretProtectionLevelChoice> SecretProtectionLevelChoices { get; } =
+    [
+        new(SecretProtectionLevel.Standard, "Standard (API keys, tokens, credentials)"),
+        new(SecretProtectionLevel.Strict, "Strict (+ payment cards, crypto keys, tighter entropy)"),
+        new(SecretProtectionLevel.Off, "Off"),
     ];
 
     public sealed record QualityTierChoice(QualityTier Value, string Label);
@@ -151,7 +164,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(TransliterationOnSource),
         nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
-        nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(SelectedQuickTranslateAction),
+        nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
+        nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
+        nameof(SelectedQuickTranslateAction),
         nameof(SelectedQuickTargetLang), nameof(SelectedQuickFallbackLang), nameof(SelectedQuickPreset), nameof(SelectedQuickTier),
         nameof(ShowTrayIcon), nameof(MinimizeToTray), nameof(StartInTray),
     };
@@ -298,6 +313,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
         globalHotkey = string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : settings.GlobalHotkey;
         doubleCopyEnabled = settings.DoubleCopyEnabled;
+        quickTranslateProtectSecrets = settings.QuickTranslateProtectSecrets;
+        protectSecretsInMainWindow = settings.ProtectSecretsInMainWindow;
+        selectedSecretProtectionLevel = SecretProtectionLevelChoices.FirstOrDefault(c => c.Value == settings.SecretProtectionLevel)
+            ?? SecretProtectionLevelChoices[0];
+        skipSecretCheckForLocalProviders = settings.SkipSecretCheckForLocalProviders;
         selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
         var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
         QuickTargetLangChoices = [new LangItem("", "Follow main window"), .. langs];

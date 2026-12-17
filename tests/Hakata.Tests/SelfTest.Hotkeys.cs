@@ -418,12 +418,14 @@ public partial class SelfTest
 
         vm.GlobalHotkey = "alt + ctrl + k";
         vm.DoubleCopyEnabled = false;
+        vm.QuickTranslateProtectSecrets = false;
         Assert.True(vm.IsDirty);
 
         vm.SaveCommand.Execute(null);
         Assert.False(vm.IsDirty);
         Assert.Equal("Ctrl+Alt+K", settings.GlobalHotkey);
         Assert.False(settings.DoubleCopyEnabled);
+        Assert.False(settings.QuickTranslateProtectSecrets);
     }
 
     [AvaloniaFact]
@@ -1258,5 +1260,156 @@ public partial class SelfTest
     {
         public Task<List<ModelListing>> ListModelCatalogAsync(ProviderRoute route, CancellationToken ct = default) =>
             Task.FromResult(new List<ModelListing>());
+    }
+
+    [Fact]
+    public async Task QuickTranslatePausesOnSecretsUntilExplicitlyAllowedOrCleared()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history);
+
+        var apiKey = string.Concat("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        vm.LoadTrigger(apiKey, IntPtr.Zero);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        Assert.True(vm.HasSecretWarning);
+        Assert.True(vm.IsSecretBlocked);
+        Assert.Equal(0, stub.DetectCalls);
+        Assert.Equal(0, stub.TranslateCalls);
+        Assert.Empty(history.Entries);
+        Assert.Equal("", vm.OutputText);
+
+        // Changing target language or tier or hitting Translate must not bypass the block.
+        vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "de");
+        vm.Tier = QualityTier.Best;
+        Assert.False(await vm.TranslateAsync());
+        Assert.Equal(0, stub.TranslateCalls);
+        Assert.Empty(history.Entries);
+
+        // Explicit override allows translating that exact text.
+        await vm.TranslateAnywayCommand.ExecuteAsync(null);
+        Assert.True(vm.HasSecretWarning);
+        Assert.False(vm.IsSecretBlocked);
+        Assert.Equal(1, stub.TranslateCalls);
+        Assert.Equal($"[en->de] {apiKey}", vm.OutputText);
+
+        // Changing SourceText to another secret immediately re-arms the block.
+        vm.SourceText = string.Concat("eyJ", "hbGciOiJIUzI1NiJ9.", "eyJ", "zdWIiOiIxMjM0NTY3ODkwIn0.", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c");
+        Assert.True(vm.HasSecretWarning);
+        Assert.True(vm.IsSecretBlocked);
+        Assert.Equal("", vm.OutputText);
+        Assert.False(await vm.TranslateAsync());
+        Assert.Equal(1, stub.TranslateCalls);
+
+        // Clearing wipes text and warning state.
+        vm.ClearSourceCommand.Execute(null);
+        Assert.Equal("", vm.SourceText);
+        Assert.False(vm.HasSecretWarning);
+        Assert.False(vm.IsSecretBlocked);
+
+        // Disabling the setting permits translation without pausing.
+        settings.QuickTranslateProtectSecrets = false;
+        vm.LoadTrigger(apiKey, IntPtr.Zero);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.False(vm.HasSecretWarning);
+        Assert.False(vm.IsSecretBlocked);
+        Assert.Equal(2, stub.TranslateCalls);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslatePasteResultFallsBackToWarningPopupOnSecret()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateAction = QuickTranslateAction.PasteResult,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var mainVm = new TranslateViewModel(
+            settingsService,
+            history,
+            coordinator,
+            new StubSpeech(),
+            new StubCatalog(),
+            new FakeRecorder(),
+            new FakePlayer());
+        using var hotkeyService = new GlobalHotkeyService(settingsService);
+        var mainWindow = new MainWindow(
+            settingsService,
+            mainVm,
+            () => throw new InvalidOperationException("Settings not expected"),
+            hotkeyService,
+            () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, coordinator, history)));
+
+        try
+        {
+            await mainWindow.HandleQuickTranslateAsync(new QuickTranslateTrigger(
+                string.Concat("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
+                new IntPtr(0x1234),
+                default,
+                FromDoubleCopy: true));
+
+            Assert.Equal(0, stub.DetectCalls);
+            Assert.Equal(0, stub.TranslateCalls);
+            Assert.Empty(history.Entries);
+            Assert.NotNull(mainWindow.QuickPopup);
+            var popupVm = Assert.IsType<QuickTranslateViewModel>(mainWindow.QuickPopup!.DataContext);
+            Assert.True(popupVm.HasSecretWarning);
+            Assert.True(popupVm.IsSecretBlocked);
+            Assert.True(mainWindow.QuickPopup.SecretWarningBanner.IsVisible);
+            Assert.Contains("secret", popupVm.Status, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            mainWindow.QuickPopup?.Close();
+            mainWindow.ForceClose();
+        }
+    }
+
+    [Fact]
+    public async Task QuickTranslateMaskAndTranslateRedactsSecretsAndTranslates()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history);
+
+        vm.LoadTrigger("Translate this config: db_password: SuperSecret123", IntPtr.Zero);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        Assert.True(vm.HasSecretWarning);
+        Assert.True(vm.IsSecretBlocked);
+        Assert.True(vm.CanMaskSecret);
+        Assert.Equal(0, stub.TranslateCalls);
+
+        await vm.MaskAndTranslateCommand.ExecuteAsync(null);
+
+        Assert.Equal("Translate this config: db_password: [REDACTED]", vm.SourceText);
+        Assert.False(vm.HasSecretWarning);
+        Assert.False(vm.IsSecretBlocked);
+        Assert.False(vm.CanMaskSecret);
+        Assert.Equal(1, stub.TranslateCalls);
+        Assert.Equal("[en->ru] Translate this config: db_password: [REDACTED]", vm.OutputText);
     }
 }

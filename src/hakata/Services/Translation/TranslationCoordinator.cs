@@ -84,12 +84,13 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     /// <summary>Streams the translation: <paramref name="onText"/> gets the whole text so far.</summary>
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null,
-        Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride));
+        Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null,
+        bool saveToHistory = true) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory));
 
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress,
-        Func<string, string>? resolveTarget, TranslationOptions? optionsOverride)
+        Func<string, string>? resolveTarget, TranslationOptions? optionsOverride, bool saveToHistory)
     {
         using var runCts = Begin();
         try
@@ -133,7 +134,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
                 // providers that never send a usage chunk still get an honest, labelled estimate
                 var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
-                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage);
+                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage, saveToHistory);
                 return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
             }
 
@@ -175,7 +176,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
             onText(completedPrefix);
             var finalUsage = totalUsage ?? TokenUsage.EstimatedFor(text, completedPrefix);
-            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage);
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory);
             return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, finalUsage, anyTruncated);
         }
         finally
@@ -234,11 +235,12 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
         RunExtraAsync(auxSlot, ct => provider.TransliterationAsync(source, output, from, to, ct, onUsage));
 
     /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.</summary>
-    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null)
+    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
         var entry = NewEntry(from, to, text, output, actual);
-        history.Add(entry);
+        if (saveToHistory)
+            history.Add(entry);
         return entry;
     }
 

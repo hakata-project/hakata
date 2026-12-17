@@ -23,13 +23,16 @@ public partial class QuickTranslateWindow : Window
 
         void OnCloseRequested(object? sender, EventArgs e) => Close();
         void OnTriggerLoaded(object? sender, EventArgs e) => ScheduleInitialFocus();
+        void OnSourceFocusRequested(object? sender, EventArgs e) => SourceBox.Focus();
 
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.TriggerLoaded += OnTriggerLoaded;
+        viewModel.SourceFocusRequested += OnSourceFocusRequested;
         Closed += (_, _) =>
         {
             viewModel.CloseRequested -= OnCloseRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
+            viewModel.SourceFocusRequested -= OnSourceFocusRequested;
             viewModel.Dispose();
         };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);

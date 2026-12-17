@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hakata.Infrastructure;
+using Hakata.Services;
 
 namespace Hakata.Models;
 
@@ -151,7 +152,7 @@ public sealed class AppSettings
     public const double MinSidebarWidth = 150; // the splitter and the settings input clamp to these
     public const double MaxSidebarWidth = 420;
     public double SidebarWidth { get; set; } = DefaultSidebarWidth; // dragged width of the history sidebar
-    public const int SettingsTabCount = 8; // the TabItems of SettingsWindow.axaml
+    public const int SettingsTabCount = 9; // the TabItems of SettingsWindow.axaml
     public int SettingsTab { get; set; } // the tab the settings dialog opens on, remembered across runs
     public QualityTier Tier { get; set; } = QualityTier.Standard;
 
@@ -183,6 +184,27 @@ public sealed class AppSettings
     public bool GlobalHotkeyEnabled { get; set; } = true;
     public string GlobalHotkey { get; set; } = DefaultGlobalHotkey;
     public bool DoubleCopyEnabled { get; set; } = true;
+    public bool QuickTranslateProtectSecrets { get; set; } = true;
+    public bool ProtectSecretsInMainWindow { get; set; } = true;
+    public SecretProtectionLevel SecretProtectionLevel { get; set; } = SecretProtectionLevel.Standard;
+    public bool SkipSecretCheckForLocalProviders { get; set; }
+
+    /// <summary>Builds <see cref="SecretGuardOptions"/> from the persisted protection level.</summary>
+    public SecretGuardOptions BuildSecretGuardOptions() => new(SecretProtectionLevel);
+
+    /// <summary>
+    /// True when secret protection should run for the given surface and target provider URL.
+    /// </summary>
+    public bool ShouldProtectSecrets(bool isQuickTranslate, string? providerBaseUrl)
+    {
+        if (SecretProtectionLevel == SecretProtectionLevel.Off)
+            return false;
+        if (isQuickTranslate ? !QuickTranslateProtectSecrets : !ProtectSecretsInMainWindow)
+            return false;
+        if (SkipSecretCheckForLocalProviders && SecretGuard.IsLocalEndpoint(providerBaseUrl))
+            return false;
+        return true;
+    }
     public QuickTranslateAction QuickTranslateAction { get; set; } = QuickTranslateAction.ShowPopup;
     public string QuickTranslateTargetLang { get; set; } = "";
     public string QuickTranslateFallbackLang { get; set; } = "";

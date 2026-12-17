@@ -144,6 +144,179 @@ public sealed partial class TranslateViewModel
         BackTranslationDescription = "";
     }
 
+    // ---- secret protection -----------------------------------------------
+
+    const string SecretPausedStatus = "Translation paused — possible secret detected.";
+
+    void RefreshSecretDetection()
+    {
+        var source = InputText ?? "";
+        var trimmed = source.Trim();
+        var routeUrl = settings.Route(Chrome.Tier).BaseUrl;
+        var protect = settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl);
+        if (!protect || trimmed.Length == 0)
+        {
+            allowedSecretText = null;
+            currentSecretDetection = null;
+            lastScannedInput = source;
+            lastScannedProtected = protect;
+            lastScannedLevel = settings.SecretProtectionLevel;
+            lastScannedDetection = null;
+            HasSecretWarning = false;
+            SecretWarningText = "";
+            IsSecretBlocked = false;
+            CanMaskSecret = false;
+            return;
+        }
+
+        var options = settings.BuildSecretGuardOptions();
+        SecretDetection? detection;
+        if (lastScannedProtected &&
+            lastScannedLevel == options.Level &&
+            string.Equals(lastScannedInput, source, StringComparison.Ordinal))
+        {
+            detection = lastScannedDetection;
+        }
+        else
+        {
+            detection = SecretGuard.Detect(source, options);
+            lastScannedInput = source;
+            lastScannedProtected = true;
+            lastScannedLevel = options.Level;
+            lastScannedDetection = detection;
+        }
+
+        if (detection is null)
+        {
+            allowedSecretText = null;
+            currentSecretDetection = null;
+            HasSecretWarning = false;
+            SecretWarningText = "";
+            IsSecretBlocked = false;
+            CanMaskSecret = false;
+            return;
+        }
+
+        var allowed = string.Equals(allowedSecretText, trimmed, StringComparison.Ordinal);
+        if (!allowed)
+            allowedSecretText = null;
+
+        var hasSurroundingText = SecretGuard.HasTranslatableTextOutsideSpans(source, detection);
+        currentSecretDetection = detection;
+        HasSecretWarning = true;
+        IsSecretBlocked = !allowed;
+        CanMaskSecret = !allowed && detection.CanMask && hasSurroundingText;
+
+        if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
+        {
+            SecretWarningText = allowed
+                ? "Secret scan could not verify the full input — allowed for this text (not saved to history)."
+                : "Could not verify the full input for secrets. Translation paused.";
+            return;
+        }
+
+        var label = detection.FormatSummary();
+        SecretWarningText = allowed
+            ? $"Possible {label} detected — allowed for this text (not saved to history)."
+            : hasSurroundingText
+                ? $"Possible {label} detected. Translation paused so credentials aren\u2019t sent."
+                : $"Possible {label} detected — nothing else to translate.";
+    }
+
+    [RelayCommand]
+    Task MaskAndTranslateAsync()
+    {
+        if (disposed) return Task.CompletedTask;
+        var source = InputText ?? "";
+        if (string.IsNullOrWhiteSpace(source)) return Task.CompletedTask;
+
+        var masked = SecretGuard.Mask(source, currentSecretDetection, settings.BuildSecretGuardOptions());
+        allowedSecretText = null;
+        InputText = masked;
+        RefreshSecretDetection();
+        if (IsSecretBlocked)
+            return Task.CompletedTask;
+        return TranslateAsync();
+    }
+
+    [RelayCommand]
+    async Task MaskAndRestoreTranslateAsync()
+    {
+        if (disposed) return;
+        var source = InputText ?? "";
+        if (string.IsNullOrWhiteSpace(source)) return;
+
+        RefreshSecretDetection();
+        if (currentSecretDetection is not { CanMask: true })
+            return;
+
+        var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
+        if (session.Entries.Count == 0 || !session.HasTranslatableText)
+        {
+            Status = "Nothing to translate — input contains only secrets.";
+            IsError = false;
+            return;
+        }
+
+        var myRun = ++run;
+        shown = myRun;
+        var from = ResolveSource("auto");
+        var to = ResolveTarget(settings.TargetLang);
+        if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        {
+            Status = $"Source and target are both {LanguageNames.Label(from)} — choose a different target language.";
+            return;
+        }
+
+        CommitOutputEdit();
+        SetOutputSystem("");
+        outputDirty = false;
+        ResetResult();
+        IsStale = false;
+        shownSource = source.Trim();
+
+        try
+        {
+            IsBusy = true;
+            Status = "Translating safely…";
+            var outcome = await coordinator.TranslateAsync(
+                session.MaskedText.Trim(), from, to, Chrome.Tier,
+                soFar => { if (myRun == shown) SetOutputSystem(session.Restore(soFar)); },
+                iso => { if (myRun == shown) SetDetectedLang(iso); },
+                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating safely ({current}/{total})…"; },
+                saveToHistory: false);
+            if (disposed || myRun != run || myRun != shown) return;
+            SetOutputSystem(session.Restore(outcome.Entry.Output));
+            History.Current = null;
+            Usage.SetUsage(outcome.Entry);
+            Status = $"Done in {outcome.Elapsed.TotalSeconds:0.0}s — translated safely (secrets kept local)";
+        }
+        catch (OperationCanceledException)
+        {
+            if (!disposed && myRun == run && myRun == shown) Status = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            if (!disposed && myRun == run && myRun == shown)
+                ReportProviderError(ProviderErrorMessage("Translation", ex), ex);
+        }
+        finally
+        {
+            if (myRun == run) IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    Task TranslateAnywayAsync()
+    {
+        if (disposed) return Task.CompletedTask;
+        var trimmed = InputText?.Trim() ?? "";
+        if (trimmed.Length == 0) return Task.CompletedTask;
+        allowedSecretText = trimmed;
+        RefreshSecretDetection();
+        return TranslateAsync();
+    }
+
     // ---- translation -----------------------------------------------------
 
     [RelayCommand]
@@ -153,6 +326,14 @@ public sealed partial class TranslateViewModel
         if (text.Length == 0)
         {
             Status = "Nothing to translate";
+            return;
+        }
+
+        RefreshSecretDetection();
+        if (IsSecretBlocked)
+        {
+            Status = SecretPausedStatus;
+            IsError = false;
             return;
         }
 
@@ -232,6 +413,7 @@ public sealed partial class TranslateViewModel
         {
             IsBusy = true;
             Status = "Translating…";
+            var saveToHistory = !HasSecretWarning;
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
                 iso => { if (myRun == shown) SetDetectedLang(iso); },
@@ -248,11 +430,12 @@ public sealed partial class TranslateViewModel
                     LanguageHint = $"Input is {LanguageNames.Label(detectedIso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
                     LanguageHintIsWarn = false;
                     return to;
-                });
+                },
+                saveToHistory: saveToHistory);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
-            History.Refresh(); // the finished entry lands in the list even if the user moved on
+            if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown) return; // the panes show another entry now — leave them alone
-            History.Current = outcome.Entry;
+            History.Current = saveToHistory ? outcome.Entry : null;
             NotifyRevertState();
             // A fresh result is what the panes and the star now show, so a row picked before the run no longer keeps the focus.
             History.SelectedEntry = null;
@@ -262,7 +445,8 @@ public sealed partial class TranslateViewModel
                 : $"Done in {outcome.Elapsed.TotalSeconds:0.0}s";
             Usage.SetUsage(outcome.Entry); // the entry is authoritative: it already includes detect usage
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
-            _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun);
+            if (saveToHistory)
+                _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun);
         }
         catch (SameLanguageException ex)
         {
@@ -274,7 +458,7 @@ public sealed partial class TranslateViewModel
         {
             if (disposed || myRun != run) return;
             var usage = new TokenUsage(TokenUsage.Estimate(text), TokenUsage.Estimate(streamed), Estimated: true);
-            if (streamed.Trim().Length > 0)
+            if (streamed.Trim().Length > 0 && !HasSecretWarning)
             {
                 var entry = coordinator.Commit(text, streamed, from, to, usage);
                 History.Refresh(); // the partial is in the list even if the user moved on
@@ -378,6 +562,8 @@ public sealed partial class TranslateViewModel
         Cancel();
         run++; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
+        allowedSecretText = null;
+        currentSecretDetection = null;
         InputText = "";
         SetOutputSystem("");
         outputDirty = false;

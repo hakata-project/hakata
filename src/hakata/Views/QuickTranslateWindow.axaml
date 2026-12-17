@@ -28,7 +28,7 @@
           BorderThickness="1"
           CornerRadius="10"
           ClipToBounds="True">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
       <!-- Draggable compact header -->
       <Border x:Name="TitleBar" Grid.Row="0"
               Background="{DynamicResource PanelBg}"
@@ -154,8 +154,59 @@
         </Grid>
       </Border>
 
+      <!-- Secret / token protection banner -->
+      <Border x:Name="SecretWarningBanner" Grid.Row="3"
+              IsVisible="{Binding HasSecretWarning}"
+              Background="{DynamicResource ChipBg}"
+              BorderBrush="{DynamicResource LineSoft}"
+              BorderThickness="0,0,0,1"
+              Padding="12,8">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <mi:MaterialIcon Grid.Column="0" Kind="ShieldAlertOutline" IconSize="16"
+                             Foreground="{DynamicResource Warn}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SecretWarningText" Grid.Column="1"
+                       Text="{Binding SecretWarningText}"
+                       FontSize="11.5"
+                       Foreground="{DynamicResource Warn}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+          </Grid>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+            <Button x:Name="ClearSecretButton"
+                    Content="Clear"
+                    Command="{Binding ClearSourceCommand}"
+                    Padding="8,3" FontSize="11"
+                    ToolTip.Tip="Clear the source text"
+                    AutomationProperties.Name="Clear source text"/>
+            <Button x:Name="TranslateAnywayButton"
+                    Content="Translate anyway"
+                    Command="{Binding TranslateAnywayCommand}"
+                    IsVisible="{Binding IsSecretBlocked}"
+                    Padding="8,3" FontSize="11"
+                    ToolTip.Tip="Allow sending this text to the translation provider"
+                    AutomationProperties.Name="Translate anyway"/>
+            <Button x:Name="MaskAndTranslateButton"
+                    Content="Mask &amp; translate"
+                    Command="{Binding MaskAndTranslateCommand}"
+                    IsVisible="{Binding CanMaskSecret}"
+                    Padding="8,3" FontSize="11"
+                    ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
+                    AutomationProperties.Name="Mask and translate"/>
+            <Button x:Name="MaskAndRestoreButton"
+                    Content="Translate safely"
+                    Classes="primary"
+                    Command="{Binding MaskAndRestoreTranslateCommand}"
+                    IsVisible="{Binding CanMaskSecret}"
+                    Padding="8,3" FontSize="11"
+                    ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
+                    AutomationProperties.Name="Translate safely without sending secrets"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <!-- Translation output -->
-      <ScrollViewer Grid.Row="3" MaxHeight="240" Padding="12,10">
+      <ScrollViewer Grid.Row="4" MaxHeight="240" Padding="12,10">
         <SelectableTextBlock x:Name="OutputBlock"
                              Text="{Binding OutputText}"
                              TextWrapping="Wrap"
@@ -165,7 +216,7 @@
       </ScrollViewer>
 
       <!-- Footer -->
-      <Border Grid.Row="4"
+      <Border Grid.Row="5"
               Background="{DynamicResource PanelBg}"
               BorderBrush="{DynamicResource Line}"
               BorderThickness="0,1,0,0"
