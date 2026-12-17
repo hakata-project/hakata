@@ -26,6 +26,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     QuickTranslateWindow? quickPopup;
     int quickTriggerGen;
+    string? activeHotkeyError;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
@@ -174,12 +175,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             agoTimer.Stop();
             disarmTimer.Stop();
             recordingTimer.Stop();
-            if (hotkeyService is not null)
-            {
-                hotkeyService.QuickTranslateRequested -= OnQuickTranslateRequested;
-                hotkeyService.RegistrationStatusChanged -= OnHotkeyRegistrationStatusChanged;
-                hotkeyService.Detach();
-            }
+            DetachHotkeys();
             quickPopup?.Close();
             quickPopup = null;
         };
@@ -419,9 +415,19 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         hotkeyService.Attach(this);
         if (hotkeyService.RegistrationError is { Length: > 0 } regError)
         {
+            activeHotkeyError = regError;
             ViewModel.Status = regError;
             ViewModel.IsError = true;
         }
+    }
+
+    internal void DetachHotkeys()
+    {
+        if (!hotkeysAttached || hotkeyService is null) return;
+        hotkeysAttached = false;
+        hotkeyService.QuickTranslateRequested -= OnQuickTranslateRequested;
+        hotkeyService.RegistrationStatusChanged -= OnHotkeyRegistrationStatusChanged;
+        hotkeyService.Detach();
     }
 
     internal bool ShouldHideToTrayOnClose(WindowCloseReason reason)
@@ -471,15 +477,24 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         _ = SafeUi.Guard(() => OpenSettingsAsync());
     }
 
+    bool CanOpenQuickTranslate
+    {
+        get
+        {
+            if (closed || createQuickTranslateWindow is null) return false;
+            return Application.Current is not App app || (!app.IsSwitching && !app.IsUpdating && !app.IsExiting);
+        }
+    }
+
     internal void OpenQuickTranslateFromTray(bool fromClipboard)
     {
-        if (closed || createQuickTranslateWindow is null) return;
+        if (!CanOpenQuickTranslate) return;
         _ = SafeUi.Guard(() => HandleTrayQuickTranslateAsync(fromClipboard));
     }
 
     async Task HandleTrayQuickTranslateAsync(bool fromClipboard)
     {
-        if (closed || createQuickTranslateWindow is null) return;
+        if (!CanOpenQuickTranslate || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
         quickPopup?.Close();
@@ -490,47 +505,60 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             return;
         }
 
-        var text = "";
-        if (fromClipboard && Clipboard is { } cb)
+        var showed = false;
+        try
         {
-            try
+            var text = "";
+            if (fromClipboard && (Clipboard ?? popup.Clipboard) is { } cb)
+                text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
+
+            if (gen != quickTriggerGen || !CanOpenQuickTranslate)
+                return;
+
+            var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
+            var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
+            ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
+            showed = true;
+        }
+        finally
+        {
+            if (!showed)
             {
-                text = (await cb.TryGetTextAsync())?.Trim() ?? "";
-            }
-            catch (Exception)
-            {
-                text = "";
+                vm.Dispose();
+                popup.Close();
             }
         }
-
-        if (gen != quickTriggerGen || closed)
-        {
-            vm.Dispose();
-            popup.Close();
-            return;
-        }
-
-        var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
-        var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
-        ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
     }
 
     void OnHotkeyRegistrationStatusChanged(string? error)
     {
-        if (closed || string.IsNullOrEmpty(error)) return;
+        if (closed) return;
+        if (string.IsNullOrEmpty(error))
+        {
+            if (activeHotkeyError is not null &&
+                string.Equals(ViewModel.Status, activeHotkeyError, StringComparison.Ordinal))
+            {
+                ViewModel.Status = "";
+                ViewModel.IsError = false;
+            }
+            activeHotkeyError = null;
+            return;
+        }
+
+        activeHotkeyError = error;
         ViewModel.Status = error;
         ViewModel.IsError = true;
     }
 
     void OnQuickTranslateRequested(QuickTranslateTrigger trigger)
     {
-        if (closed || createQuickTranslateWindow is null) return;
+        if (!CanOpenQuickTranslate) return;
         _ = SafeUi.Guard(() => HandleQuickTranslateAsync(trigger));
     }
 
     async Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger)
     {
-        if (closed || createQuickTranslateWindow is null) return;
+        if (!CanOpenQuickTranslate || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
         quickPopup?.Close();
@@ -541,34 +569,50 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             return;
         }
 
-        if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
-            !string.IsNullOrWhiteSpace(trigger.Text) &&
-            trigger.TargetWindow != IntPtr.Zero &&
-            settingsService.Settings.HasProvider &&
-            hotkeyService is not null)
+        var showed = false;
+        try
         {
-            vm.SourceText = trigger.Text;
-            vm.TargetWindow = trigger.TargetWindow;
-            var ok = await vm.TranslateAsync();
-            if (gen != quickTriggerGen || closed)
+            if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
+                !string.IsNullOrWhiteSpace(trigger.Text) &&
+                trigger.TargetWindow != IntPtr.Zero &&
+                settingsService.Settings.HasProvider &&
+                hotkeyService is not null)
             {
-                vm.Dispose();
-                popup.Close();
-                return;
-            }
-            if (ok)
-            {
-                await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard);
-                vm.Dispose();
-                popup.Close();
-                return;
-            }
-            // Fall back to showing the popup if translation failed.
-            ShowQuickPopup(popup, vm, trigger, startTranslation: false);
-            return;
-        }
+                vm.SourceText = trigger.Text;
+                vm.TargetWindow = trigger.TargetWindow;
+                var ok = await vm.TranslateAsync();
+                if (gen != quickTriggerGen || !CanOpenQuickTranslate)
+                    return;
 
-        ShowQuickPopup(popup, vm, trigger, startTranslation: true);
+                if (ok)
+                {
+                    await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard);
+                    return;
+                }
+                if (!vm.IsError &&
+                    string.IsNullOrWhiteSpace(vm.OutputText) &&
+                    !string.Equals(vm.Status, "Cancelled", StringComparison.Ordinal) &&
+                    !vm.Status.StartsWith("Already in ", StringComparison.Ordinal))
+                {
+                    vm.Status = "No translation returned.";
+                }
+                // Fall back to showing the popup if translation failed.
+                ShowQuickPopup(popup, vm, trigger, startTranslation: false);
+                showed = true;
+                return;
+            }
+
+            ShowQuickPopup(popup, vm, trigger, startTranslation: true);
+            showed = true;
+        }
+        finally
+        {
+            if (!showed)
+            {
+                vm.Dispose();
+                popup.Close();
+            }
+        }
     }
 
     void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
@@ -576,16 +620,20 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         vm.CopyRequested += text =>
         {
-            hotkeyService?.SuppressClipboardMonitoring();
-            if (Clipboard is { } cb) _ = cb.SetTextAsync(text);
+            var cb = Clipboard ?? popup.Clipboard;
+            if (hotkeyService is not null)
+                _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb));
+            else if (cb is not null)
+                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text));
         };
         vm.InsertRequested += (hwnd, text) =>
         {
             if (hotkeyService is not null)
-                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard));
+                _ = SafeUi.Guard(() => hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard));
         };
         vm.OpenInMainRequested += (src, from, to, entry) =>
         {
+            if (closed) return;
             ViewModel.LoadFromQuickTranslate(src, from, to, entry);
             ShowFromTray();
         };

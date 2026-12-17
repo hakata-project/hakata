@@ -215,6 +215,18 @@ public sealed class SettingsService
         // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
         if (!Enum.IsDefined(settings.Tier)) settings.Tier = QualityTier.Standard;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
+        settings.GlobalHotkey ??= AppSettings.DefaultGlobalHotkey;
+        settings.QuickTranslateTargetLang = NormalizeQuickLang(settings.QuickTranslateTargetLang);
+        settings.QuickTranslateFallbackLang = NormalizeQuickLang(settings.QuickTranslateFallbackLang);
+        settings.QuickTranslatePresetId ??= "";
+        if (settings.QuickTranslatePresetId.Length > 0 &&
+            settings.QuickTranslatePresetId is not (QuickTranslatePresets.ConciseId or QuickTranslatePresets.FormalId or QuickTranslatePresets.CasualId) &&
+            !settings.Options.Presets.Any(p => string.Equals(p.Id, settings.QuickTranslatePresetId, StringComparison.Ordinal)))
+        {
+            settings.QuickTranslatePresetId = "";
+        }
+        if (!Enum.IsDefined(settings.QuickTranslateAction)) settings.QuickTranslateAction = QuickTranslateAction.ShowPopup;
+        if (!Enum.IsDefined(settings.QuickTranslateTier)) settings.QuickTranslateTier = QualityTier.Standard;
         settings.InputPricePerMTok = SanitizePrice(settings.InputPricePerMTok);
         settings.OutputPricePerMTok = SanitizePrice(settings.OutputPricePerMTok);
         settings.SpeechPricePerMinute = SanitizePrice(settings.SpeechPricePerMinute);
@@ -262,6 +274,16 @@ public sealed class SettingsService
     {
         var trimmed = iso?.Trim() ?? "";
         return trimmed is "auto" or "*" ? "" : trimmed;
+    }
+
+    static string NormalizeQuickLang(string? iso)
+    {
+        var trimmed = iso?.Trim() ?? "";
+        if (trimmed.Length == 0 ||
+            string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "url", StringComparison.OrdinalIgnoreCase))
+            return "";
+        return Languages.CanonicalIso(trimmed) ?? trimmed;
     }
 
     static double SanitizePrice(double value) =>

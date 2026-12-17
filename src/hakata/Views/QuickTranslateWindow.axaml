@@ -74,8 +74,9 @@
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <c:IconButton Icon="Close"
-                          Command="{Binding CancelCommand}"
-                          ToolTip.Tip="Close (Esc)"/>
+                          Command="{Binding CloseWindowCommand}"
+                          ToolTip.Tip="Close (Esc)"
+                          AutomationProperties.Name="Close quick translate"/>
           </StackPanel>
         </Grid>
       </Border>

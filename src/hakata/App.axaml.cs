@@ -286,6 +286,9 @@ public partial class App : Application, IProfileSwitcher
                     ?? throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                 // build and show the new window before committing: everything up to here is still reversible
                 newWindow = newServices.GetRequiredService<MainWindow>();
+                // release global hotkeys from the old window before showing the new one so OS registration
+                // does not collide with the outgoing profile's handle
+                if (oldWindow is MainWindow oldMainHotkeys) oldMainHotkeys.DetachHotkeys();
                 // assign MainWindow before closing the old window: with OnMainWindowClose, closing the
                 // old one first would shut the app down
                 desktop!.MainWindow = newWindow;
@@ -324,6 +327,7 @@ public partial class App : Application, IProfileSwitcher
                 try { newWindow?.Close(); } catch (Exception) { /* a window that never showed */ }
                 if (desktop is not null && !ReferenceEquals(desktop.MainWindow, oldWindow))
                     desktop.MainWindow = oldWindow;
+                if (oldWindow is MainWindow oldMainHotkeys) oldMainHotkeys.AttachHotkeys();
                 if (oldWindow is not null) oldWindow.IsEnabled = true;
                 return false;
             }

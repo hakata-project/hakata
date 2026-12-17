@@ -20,24 +20,40 @@ public partial class QuickTranslateWindow : Window
         if (viewModel is null) return;
 
         DataContext = viewModel;
-        viewModel.CloseRequested += (_, _) => Close();
-        Closed += (_, _) => viewModel.Dispose();
+
+        void OnCloseRequested(object? sender, EventArgs e) => Close();
+        void OnTriggerLoaded(object? sender, EventArgs e) => ScheduleInitialFocus();
+
+        viewModel.CloseRequested += OnCloseRequested;
+        viewModel.TriggerLoaded += OnTriggerLoaded;
+        Closed += (_, _) =>
+        {
+            viewModel.CloseRequested -= OnCloseRequested;
+            viewModel.TriggerLoaded -= OnTriggerLoaded;
+            viewModel.Dispose();
+        };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
         PresetCombo.DropDownClosed += OnComboDropDownClosed;
+        SizeChanged += OnWindowSizeChanged;
 
-        Opened += (_, _) =>
+        Opened += (_, _) => ScheduleInitialFocus();
+    }
+
+    void ScheduleInitialFocus()
+    {
+        ApplyInitialFocus();
+        if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
         {
-            ApplyInitialFocus();
-            // Re-apply after activation/layout and handle callers that invoke LoadTrigger right after Show().
+            // Re-apply after activation/layout so Enter pastes instead of typing into SourceBox.
             Dispatcher.UIThread.Post(() =>
             {
-                if (!string.IsNullOrWhiteSpace(viewModel.SourceText))
+                if (IsVisible && !string.IsNullOrWhiteSpace(vm.SourceText))
                     Focus();
             }, DispatcherPriority.Background);
-        };
+        }
     }
 
     void ApplyInitialFocus()
@@ -53,6 +69,22 @@ public partial class QuickTranslateWindow : Window
     {
         if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
             Focus();
+    }
+
+    void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!IsVisible || !e.HeightChanged || e.NewSize.Height <= e.PreviousSize.Height) return;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+
+        var area = screen.WorkingArea;
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+        var popupWidth = (int)Math.Ceiling((e.NewSize.Width > 0 ? e.NewSize.Width : Width) * scaling);
+        var popupHeight = (int)Math.Ceiling(e.NewSize.Height * scaling);
+        var x = Math.Clamp(Position.X, area.X, Math.Max(area.X, area.Right - popupWidth));
+        var y = Math.Clamp(Position.Y, area.Y, Math.Max(area.Y, area.Bottom - popupHeight));
+        if (x != Position.X || y != Position.Y)
+            Position = new PixelPoint(x, y);
     }
 
     public void PositionNearCursor(PixelPoint cursor)
@@ -113,7 +145,7 @@ public partial class QuickTranslateWindow : Window
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (ctrl && e.Key == Key.Enter)
         {
-            _ = vm.TranslateAsync();
+            _ = SafeUi.Guard(vm.TranslateAsync);
             e.Handled = true;
             return;
         }

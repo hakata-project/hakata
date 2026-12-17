@@ -33,6 +33,7 @@ public sealed class GlobalHotkeyService : IDisposable
     bool rawInputRegistered;
     bool hookAttached;
     bool cKeyDown;
+    long cKeyDownAt;
     bool disposed;
 
     public GlobalHotkeyService(SettingsService settingsService)
@@ -59,7 +60,6 @@ public sealed class GlobalHotkeyService : IDisposable
         Win32Properties.AddWndProcHookCallback(window, WndProc);
         hookAttached = true;
 
-        clipboardListenerAttached = Win32Input.AddClipboardFormatListener(hostHandle);
         ApplySettings();
     }
 
@@ -100,13 +100,23 @@ public sealed class GlobalHotkeyService : IDisposable
         var settings = settingsService.Settings;
         if (settings.DoubleCopyEnabled)
         {
+            if (!clipboardListenerAttached)
+                clipboardListenerAttached = Win32Input.AddClipboardFormatListener(hostHandle);
             if (!rawInputRegistered)
                 rawInputRegistered = Win32Input.RegisterRawInputKeyboard(hostHandle, enable: true);
         }
-        else if (rawInputRegistered)
+        else
         {
-            Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
-            rawInputRegistered = false;
+            if (rawInputRegistered)
+            {
+                Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
+                rawInputRegistered = false;
+            }
+            if (clipboardListenerAttached)
+            {
+                Win32Input.RemoveClipboardFormatListener(hostHandle);
+                clipboardListenerAttached = false;
+            }
         }
 
         if (!settings.GlobalHotkeyEnabled)
@@ -139,6 +149,20 @@ public sealed class GlobalHotkeyService : IDisposable
         ctrlCTracker.SuppressFor(span, now);
     }
 
+    public async Task<bool> TryCopyTextAsync(string text, IClipboard? fallbackClipboard = null)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+
+        var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
+        if (clipboard is null) return false;
+
+        SuppressClipboardMonitoring();
+        if (!await TrySetClipboardTextAsync(clipboard, text))
+            return false;
+        SuppressClipboardMonitoring();
+        return true;
+    }
+
     public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null)
     {
         if (string.IsNullOrEmpty(text)) return false;
@@ -147,14 +171,27 @@ public sealed class GlobalHotkeyService : IDisposable
         if (clipboard is null) return false;
 
         SuppressClipboardMonitoring();
-        await clipboard.SetTextAsync(text);
+        if (!await TrySetClipboardTextAsync(clipboard, text))
+            return false;
+        SuppressClipboardMonitoring();
 
         if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow) || !Win32Input.IsWindow(targetWindow))
             return true;
 
         await Task.Delay(40);
+        if (disposed || !Win32Input.IsWindow(targetWindow)) return false;
+
         _ = Win32Input.SetForegroundWindow(targetWindow);
-        await Task.Delay(60);
+        for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
+        {
+            await Task.Delay(30);
+            if (disposed || !Win32Input.IsWindow(targetWindow)) return false;
+            if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
+        }
+
+        if (!Win32Input.IsTargetForeground(targetWindow))
+            return false;
+
         Win32Input.SendPasteShortcut();
         return true;
     }
@@ -230,9 +267,9 @@ public sealed class GlobalHotkeyService : IDisposable
 
     void HandleRawInput(IntPtr lParam)
     {
-        if (!OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
+        if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
         if (!Win32Input.TryGetRawKeyboard(lParam, out var device, out var vKey, out var flags)) return;
-        if (device == IntPtr.Zero || vKey != Win32Input.VK_C) return;
+        if (vKey != Win32Input.VK_C) return;
 
         if ((flags & Win32Input.RI_KEY_BREAK) != 0)
         {
@@ -240,11 +277,22 @@ public sealed class GlobalHotkeyService : IDisposable
             return;
         }
 
+        if (device == IntPtr.Zero) return;
+
+        // Recover if a prior key-up was missed across UAC, lock screen, or an elevated window.
+        if (cKeyDown && !Win32Input.IsKeyCurrentlyDown(Win32Input.VK_C) &&
+            Environment.TickCount64 - cKeyDownAt > 500)
+        {
+            cKeyDown = false;
+        }
+
         if (cKeyDown) return; // ignore key auto-repeat while holding Ctrl+C
-        cKeyDown = true;
 
         var foreground = Win32Input.GetForegroundWindow();
         if (IsOwnProcessWindow(foreground) || !Win32Input.IsCleanCtrlDown()) return;
+
+        cKeyDown = true;
+        cKeyDownAt = Environment.TickCount64;
 
         var seq = Win32Input.GetClipboardSequenceNumber();
         if (!ctrlCTracker.OnPress(seq, DateTimeOffset.UtcNow, out var seqBeforeFirst)) return;
@@ -256,7 +304,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
     async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, IntPtr foreground, PixelPoint cursor)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
         var clipboard = hostWindow?.Clipboard;
         if (clipboard is null) return;
 
@@ -265,12 +313,14 @@ public sealed class GlobalHotkeyService : IDisposable
             if (Win32Input.GetClipboardSequenceNumber() != seqBeforeFirst)
                 break;
             await Task.Delay(20);
+            if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
         }
 
         if (Win32Input.GetClipboardSequenceNumber() == seqBeforeFirst)
             return;
 
         var text = await TryReadClipboardTextAsync(clipboard);
+        if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
         if (string.IsNullOrWhiteSpace(text)) return;
 
         QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
@@ -282,7 +332,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
     async Task HandleClipboardUpdateAsync()
     {
-        if (!OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
+        if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
 
         var foreground = Win32Input.GetForegroundWindow();
         if (IsOwnProcessWindow(foreground)) return;
@@ -292,6 +342,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var now = DateTimeOffset.UtcNow;
         var text = await TryReadClipboardTextAsync(clipboard);
+        if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
         if (!doubleCopy.OnClipboardText(text, now)) return;
 
         ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
@@ -309,7 +360,7 @@ public sealed class GlobalHotkeyService : IDisposable
         return pid == (uint)Environment.ProcessId;
     }
 
-    static async Task<string?> TryReadClipboardTextAsync(IClipboard clipboard)
+    internal static async Task<string?> TryReadClipboardTextAsync(IClipboard clipboard)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
@@ -325,6 +376,24 @@ public sealed class GlobalHotkeyService : IDisposable
             if (attempt < 2) await Task.Delay(20);
         }
         return null;
+    }
+
+    internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                await clipboard.SetTextAsync(text);
+                return true;
+            }
+            catch
+            {
+                // Another app or clipboard history may briefly hold OpenClipboard; retry shortly.
+            }
+            if (attempt < 2) await Task.Delay(20);
+        }
+        return false;
     }
 
     public void Dispose()

@@ -185,6 +185,11 @@ internal static class Win32Input
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool IsWindow(IntPtr hWnd);
 
+    internal const uint GA_ROOTOWNER = 3;
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetWindowText(IntPtr hWnd, char[] lpString, int nMaxCount);
 
@@ -280,6 +285,16 @@ internal static class Win32Input
         !IsKeyDown(VK_SHIFT) &&
         !IsKeyDown(VK_LWIN) &&
         !IsKeyDown(VK_RWIN);
+
+    internal static bool IsKeyCurrentlyDown(int vKey) => IsKeyDown(vKey);
+
+    internal static bool IsTargetForeground(IntPtr targetWindow)
+    {
+        if (targetWindow == IntPtr.Zero || !IsWindow(targetWindow)) return false;
+        var fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+        return fg == targetWindow || GetAncestor(fg, GA_ROOTOWNER) == targetWindow;
+    }
 
     static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 

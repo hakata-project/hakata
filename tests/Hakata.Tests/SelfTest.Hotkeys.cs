@@ -1049,6 +1049,189 @@ public partial class SelfTest
         Assert.False(ownTrigger.FromDoubleCopy);
     }
 
+    [Fact]
+    public async Task QuickTranslateViewModelCancelsInFlightRunOnEmptyOrSameLanguageAndResetsBusy()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new PartialThenCancelStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+
+        // 1. In-flight run cleared to empty + TranslateAsync must cancel the active run and reset IsBusy.
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+        vm.SourceText = "hello";
+        var inFlight = vm.TranslateAsync();
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.True(vm.IsBusy);
+
+        vm.SourceText = "   ";
+        var emptyOk = await vm.TranslateAsync();
+        Assert.False(emptyOk);
+        Assert.False(vm.IsBusy);
+        Assert.Equal("Nothing to translate.", vm.Status);
+        Assert.False(await inFlight);
+
+        // 2. In-flight run interrupted by explicit same-language TranslateAsync must cancel the prior run cleanly.
+        vm.SourceText = "hello";
+        var secondRun = vm.TranslateAsync();
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.True(vm.IsBusy);
+
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "auto");
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "ru");
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.False(vm.IsBusy);
+        Assert.Contains("Russian", vm.Status);
+        Assert.False(await secondRun);
+    }
+
+    [Fact]
+    public async Task QuickTranslateViewModelCloseWindowCommandClosesImmediatelyWhileBusy()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new PartialThenCancelStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        var closeCount = 0;
+        vm.CloseRequested += (_, _) => closeCount++;
+
+        vm.SourceText = "hello";
+        var task = vm.TranslateAsync();
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.True(vm.IsBusy);
+
+        // CancelCommand stops translation first without closing; CloseWindowCommand closes immediately.
+        vm.CancelCommand.Execute(null);
+        Assert.False(await task);
+        Assert.Equal(0, closeCount);
+
+        vm.SourceText = "world";
+        var task2 = vm.TranslateAsync();
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.True(vm.IsBusy);
+
+        vm.CloseWindowCommand.Execute(null);
+        Assert.Equal(1, closeCount);
+        vm.Dispose();
+        Assert.False(await task2);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowOpenedEmptyKeepsSourceBoxFocusWhenUserTypes()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        var window = new QuickTranslateWindow(vm);
+        try
+        {
+            vm.LoadTrigger("", new IntPtr(0x1234));
+            window.Show();
+            window.Activate();
+            Assert.True(window.SourceBox.IsKeyboardFocusWithin);
+
+            // Simulate the user typing immediately after opening empty; background focus pass must not steal focus.
+            vm.SourceText = "hello";
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Pump(10);
+
+            Assert.True(window.SourceBox.IsKeyboardFocusWithin);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public void SettingsServiceNormalizeSanitizesQuickTranslateFieldsAndSettingsViewModelSyncsPresets()
+    {
+        var raw = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            """
+            {
+              "Providers": [{ "Name": "p1", "BaseUrl": "https://example.com/v1", "Model": "m1" }],
+              "GlobalHotkey": null,
+              "QuickTranslateTargetLang": "url",
+              "QuickTranslateFallbackLang": "auto",
+              "QuickTranslatePresetId": "deleted-preset-id",
+              "Options": {
+                "Presets": [{ "Id": "p-keep", "Name": "Keep" }]
+              }
+            }
+            """,
+            AppJson.Options)!;
+        raw.QuickTranslateAction = (QuickTranslateAction)99;
+        raw.QuickTranslateTier = (QualityTier)99;
+
+        SettingsService.Normalize(raw);
+        Assert.Equal(AppSettings.DefaultGlobalHotkey, raw.GlobalHotkey);
+        Assert.Equal("", raw.QuickTranslateTargetLang);
+        Assert.Equal("", raw.QuickTranslateFallbackLang);
+        Assert.Equal("", raw.QuickTranslatePresetId);
+        Assert.Equal(QuickTranslateAction.ShowPopup, raw.QuickTranslateAction);
+        Assert.Equal(QualityTier.Standard, raw.QuickTranslateTier);
+
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(raw), http);
+        Assert.DoesNotContain(vm.QuickPresetChoices, p => p.Name == "Code");
+
+        vm.Presets.NewPresetName = "Code";
+        vm.Presets.AddPresetCommand.Execute(null);
+        Assert.Contains(vm.QuickPresetChoices, p => p.Name == "Code");
+        Assert.False(vm.IsDirty);
+
+        vm.Presets.NewPresetName = "Code Review";
+        vm.Presets.RenamePresetCommand.Execute(null);
+        Assert.Contains(vm.QuickPresetChoices, p => p.Name == "Code Review");
+        Assert.DoesNotContain(vm.QuickPresetChoices, p => p.Name == "Code");
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyServiceClipboardActionsAndDisposeAreSafe()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+        };
+        var settingsService = new SettingsService(settings);
+        using var hotkeyService = new GlobalHotkeyService(settingsService);
+        var window = new Window { Width = 200, Height = 100 };
+        window.Show();
+        try
+        {
+            var clipboard = window.Clipboard;
+            Assert.NotNull(clipboard);
+
+            Assert.True(await hotkeyService.TryCopyTextAsync("copied-text", clipboard));
+            Assert.Equal("copied-text", await GlobalHotkeyService.TryReadClipboardTextAsync(clipboard));
+            Assert.True(await hotkeyService.PasteToWindowAsync(IntPtr.Zero, "pasted-text", clipboard));
+            Assert.Equal("pasted-text", await GlobalHotkeyService.TryReadClipboardTextAsync(clipboard));
+            Assert.False(await hotkeyService.TryCopyTextAsync("", clipboard));
+
+            hotkeyService.Dispose();
+            hotkeyService.Dispose();
+            hotkeyService.ApplySettings();
+            hotkeyService.Detach();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     sealed class PaidTranslationStub(double reportedCost) : StubTranslationProvider
     {
         public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>

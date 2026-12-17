@@ -102,7 +102,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public IReadOnlyList<LangItem> QuickTargetLangChoices { get; }
     public IReadOnlyList<LangItem> QuickFallbackLangChoices { get; }
-    public IReadOnlyList<QuickPresetChoice> QuickPresetChoices { get; }
+    public ObservableCollection<QuickPresetChoice> QuickPresetChoices { get; }
 
     public bool IsExactFidelity => Temperature == 0.0m;
     public bool IsBalancedFidelity => Temperature == 0.2m;
@@ -302,7 +302,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
         QuickTargetLangChoices = [new LangItem("", "Follow main window"), .. langs];
         QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)"), .. langs];
-        QuickPresetChoices = QuickTranslatePresets.BuildChoices(settings);
+        QuickPresetChoices = new(QuickTranslatePresets.BuildChoices(settings));
         selectedQuickTargetLang = QuickTargetLangChoices.FirstOrDefault(l => string.Equals(l.Iso, settings.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
             ?? QuickTargetLangChoices[0];
         selectedQuickFallbackLang = QuickFallbackLangChoices.FirstOrDefault(l => string.Equals(l.Iso, settings.QuickTranslateFallbackLang, StringComparison.OrdinalIgnoreCase))
@@ -316,6 +316,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Slots = new SlotsViewModel(this, settings);
         Profiles = new ProfilesViewModel(refresh: false, profileSwitcher);
         Presets = new PresetsViewModel(settingsService, null, m => Say(m), manageOnly: true);
+        Presets.Items.CollectionChanged += (_, _) => RefreshQuickPresetChoices();
+        Presets.PresetCommitted += RefreshQuickPresetChoices;
         Glossary = new GlossaryViewModel(settingsService, m => Say(m));
         var metadata = new AppMetadata();
         About = new AboutViewModel(metadata, new UpdateService(metadata, http), settings);
@@ -346,6 +348,24 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         // connection-field edit loads the pickers on demand
         loading = false;
         baseline = CaptureSnapshot();
+    }
+
+    void RefreshQuickPresetChoices()
+    {
+        var prevId = SelectedQuickPreset?.Id ?? settingsService.Settings.QuickTranslatePresetId;
+        var prevLoading = loading;
+        loading = true;
+        try
+        {
+            CollectionSync.InPlace(QuickPresetChoices, QuickTranslatePresets.BuildChoices(settingsService.Settings));
+            SelectedQuickPreset = QuickTranslatePresets.ResolveChoice(QuickPresetChoices, prevId);
+        }
+        finally
+        {
+            loading = prevLoading;
+        }
+        if (!loading && baseline is not null)
+            RefreshDirty();
     }
 
     public IReadOnlyList<string> FavoriteModels => settingsService.Settings.FavoriteModels.ToList();
