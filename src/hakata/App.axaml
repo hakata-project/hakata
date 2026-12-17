@@ -865,14 +865,28 @@
             <Setter Property="Background" Value="{DynamicResource PageBg}"/>
         </Style>
         <Style Selector="Border.dialog">
-            <Setter Property="Margin" Value="16"/>
+            <Setter Property="Padding" Value="20,18,20,16"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Border.dialogFooter">
+            <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="Padding" Value="20,12"/>
         </Style>
         <Style Selector="StackPanel.dialog">
-            <Setter Property="Spacing" Value="10"/>
+            <Setter Property="Spacing" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.dialogTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
         <Style Selector=":is(Button).dialogAction">
-            <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="Padding" Value="14,5"/>
             <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="MinWidth" Value="76"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector=":is(Button).primary, :is(Button).dialogPrimary">

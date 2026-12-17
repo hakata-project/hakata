@@ -3,14 +3,19 @@
         x:Class="Hakata.Views.ConfirmWindow"
         Title="Confirm"
         Classes="dialog">
-  <Border Classes="card page dialog">
-    <StackPanel Classes="dialog">
-      <TextBlock x:Name="TitleText" Classes="title"/>
-      <TextBlock x:Name="MessageText" Classes="small" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+  <Grid RowDefinitions="*,Auto">
+    <Border Grid.Row="0" Classes="dialog">
+      <StackPanel Spacing="6">
+        <TextBlock x:Name="TitleText" Classes="dialogTitle" TextWrapping="Wrap"/>
+        <TextBlock x:Name="MessageText" Classes="small" Foreground="{DynamicResource TextMuted}"
+                   TextWrapping="Wrap" LineHeight="18"/>
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="1" Classes="dialogFooter">
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
         <Button x:Name="OkButton" Content="Confirm" Click="OnOk" Classes="dialogPrimary" IsDefault="True"/>
       </StackPanel>
-    </StackPanel>
-  </Border>
+    </Border>
+  </Grid>
 </Window>
