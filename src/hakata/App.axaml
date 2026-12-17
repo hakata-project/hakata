@@ -1189,10 +1189,10 @@
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="10"/>
         </Style>
-        <!-- settings page cards: generous padding and 10px radius -->
+        <!-- settings page cards: generous padding and 6px radius -->
         <Style Selector="Border.card.page">
             <Setter Property="Padding" Value="16,14"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="6"/>
         </Style>
         <!-- pinned header bar at the top of every settings page -->
         <Style Selector="c|SettingsPageHeader">
