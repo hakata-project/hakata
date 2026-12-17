@@ -18,7 +18,7 @@
           <StackPanel Spacing="10">
           <c:SettingsRow Title="Theme"
                          Description="Color palette across all windows">
-            <c:SearchablePicker x:Name="ThemeBox" MinWidth="180" ShowSearch="False"
+            <c:SearchablePicker x:Name="ThemeBox" Width="180" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
                       SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
                       AutomationProperties.Name="Application theme">
@@ -81,7 +81,7 @@
                              Increment="10" FormatString="0"
                              Value="{Binding SidebarWidth, Mode=TwoWay}"
                              AutomationProperties.Name="History sidebar width in pixels"/>
-              <c:IconButton Classes="settings" Icon="Restore" Label="Reset"
+              <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="Reset"
                             Command="{Binding ResetSidebarWidthCommand}"
                             ToolTip.Tip="Back to the default width; applies on Save"
                             AutomationProperties.Name="Reset the history sidebar width to the default"/>
@@ -112,7 +112,7 @@
                          IsEnabled="{Binding GlobalHotkeyEnabled}"
                          ShowDivider="True">
             <TextBox x:Name="GlobalHotkeyBox"
-                     MinWidth="180"
+                     Width="220"
                      Text="{Binding GlobalHotkey, Mode=TwoWay}"
                      PlaceholderText="Ctrl+Alt+T"
                      AutomationProperties.Name="Global hotkey shortcut"/>
@@ -129,7 +129,7 @@
           <c:SettingsRow Title="On trigger"
                          Description="Show the compact popup or translate and paste directly over the selection"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTranslateActionBox" MinWidth="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="220" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
                       SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate trigger action">
@@ -144,7 +144,7 @@
           <c:SettingsRow Title="Default target language"
                          Description="Target language the quick popup starts with (independent from the main window)"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTargetLangBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickTargetLangBox" Width="220"
                       ItemsSource="{Binding QuickTargetLangChoices}"
                       SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
                       SearchPlaceholder="Search language…"
@@ -161,7 +161,7 @@
           <c:SettingsRow Title="Fallback language"
                          Description="Used when the selected text is already in your default target language"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickFallbackLangBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="220"
                       ItemsSource="{Binding QuickFallbackLangChoices}"
                       SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
                       SearchPlaceholder="Search language…"
@@ -178,7 +178,7 @@
           <c:SettingsRow Title="Default preset"
                          Description="Style or preset bundle used by Quick Translate"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickPresetBox" MinWidth="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickPresetBox" Width="220" ShowSearch="False"
                       ItemsSource="{Binding QuickPresetChoices}"
                       SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate default preset">
@@ -193,7 +193,7 @@
           <c:SettingsRow Title="Quality tier"
                          Description="Model tier used by Quick Translate"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTierBox" MinWidth="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickTierBox" Width="220" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
                       SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate quality tier">

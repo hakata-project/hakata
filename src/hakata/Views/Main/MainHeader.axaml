@@ -10,7 +10,7 @@
           BorderThickness="0,0,0,1" Padding="14,6">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <c:IconButton x:Name="SidebarToggle" Icon="Menu" IconSize="16" Padding="6,3"
+        <c:IconButton x:Name="SidebarToggle" Icon="Menu" IconSize="16" Padding="6,3" MinHeight="28"
                       Command="{Binding Chrome.ToggleSidebarCommand}" ToolTip.Tip="Toggle sidebar (history)"
                       AutomationProperties.Name="Toggle history sidebar"/>
         <Image Source="/Assets/app.png" Width="18" Height="18" Stretch="Uniform"
@@ -23,7 +23,7 @@
         <Button x:Name="ModelButton" Classes="providerLabel"
                 Classes.unconfigured="{Binding !HasProvider}"
                 Click="OnModelButtonClick" VerticalAlignment="Center" Margin="0,0,4,0"
-                Padding="8,3"
+                Padding="8,3" MinHeight="28"
                 AutomationProperties.Name="Switch the model the current quality tier sends"
                 ToolTip.Tip="Switch the model the current quality tier sends. Provider and model pickers are in Settings.">
           <StackPanel Orientation="Horizontal" Spacing="5">
@@ -45,7 +45,7 @@
                                 Click="OnModelPicked" CommandParameter="{Binding Id}">
                           <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
                             <mi:MaterialIcon Grid.Column="0" Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
-                                             VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                                             VerticalAlignment="Center" Foreground="{DynamicResource AccentForeground}"/>
                             <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"/>
                           </Grid>
@@ -64,7 +64,7 @@
 
         <Button x:Name="ProfileButton" Classes="providerLabel"
                 Click="OnProfileButtonClick" VerticalAlignment="Center" Margin="0,0,4,0"
-                Padding="8,3"
+                Padding="8,3" MinHeight="28"
                 AutomationProperties.Name="Switch profile"
                 ToolTip.Tip="Active workspace profile. Click to switch or manage profiles.">
           <StackPanel Orientation="Horizontal" Spacing="5">
@@ -84,7 +84,7 @@
                                 Click="OnProfilePicked" CommandParameter="{Binding}">
                           <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="6">
                             <mi:MaterialIcon Grid.Column="0" Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
-                                             VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                                             VerticalAlignment="Center" Foreground="{DynamicResource AccentForeground}"/>
                             <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="2" Text="{Binding Badge}" Classes="small"
@@ -103,7 +103,7 @@
           </Button.Flyout>
         </Button>
 
-        <c:IconButton x:Name="ShortcutsButton" Icon="KeyboardOutline" IconSize="16" Padding="6,3"
+        <c:IconButton x:Name="ShortcutsButton" Icon="KeyboardOutline" IconSize="16" Padding="6,3" MinHeight="28"
                       ToolTip.Tip="Keyboard shortcuts" AutomationProperties.Name="Keyboard shortcuts">
           <c:IconButton.Flyout>
             <Flyout Placement="Bottom" VerticalOffset="5">
@@ -138,11 +138,11 @@
           </c:IconButton.Flyout>
         </c:IconButton>
 
-        <c:IconButton x:Name="ThemeButton" Icon="{Binding Chrome.ThemeIcon}" IconSize="16" Padding="6,3"
+        <c:IconButton x:Name="ThemeButton" Icon="{Binding Chrome.ThemeIcon}" IconSize="16" Padding="6,3" MinHeight="28"
                       Command="{Binding Chrome.ToggleThemeCommand}" ToolTip.Tip="Appearance: light → dark → follow the OS"
                       AutomationProperties.Name="Appearance"/>
 
-        <c:IconButton Icon="{Binding Chrome.SettingsIcon}" IconSize="16" Label="Settings" Padding="9,3" Click="OnSettings"
+        <c:IconButton Icon="{Binding Chrome.SettingsIcon}" IconSize="16" Label="Settings" Padding="9,3" MinHeight="28" Click="OnSettings"
                       ToolTip.Tip="{Binding Chrome.SettingsTip}" AutomationProperties.Name="Settings"/>
       </StackPanel>
     </Grid>

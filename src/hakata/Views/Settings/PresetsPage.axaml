@@ -48,11 +48,11 @@
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <TextBox x:Name="NewPresetNameBox" Text="{Binding NewPresetName, Mode=TwoWay}" PlaceholderText="Legal contract"
                      AutomationProperties.Name="Preset name"/>
-            <c:IconButton Classes="settings" Grid.Column="1" Icon="ContentSaveOutline" Label="Save as preset"
+            <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="ContentSaveOutline" Label="Save as preset"
                           Command="{Binding AddPresetCommand}"
                           ToolTip.Tip="Save the name and the current options as a preset; the same name overwrites it"
                           AutomationProperties.Name="Save as preset"/>
-            <c:IconButton Classes="settings" Grid.Column="2" Icon="PencilOutline" Label="Rename"
+            <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="PencilOutline" Label="Rename"
                           Command="{Binding RenamePresetCommand}"
                           ToolTip.Tip="Rename the selected preset to the name on the left"
                           AutomationProperties.Name="Rename preset"/>

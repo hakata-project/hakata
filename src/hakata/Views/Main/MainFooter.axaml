@@ -15,8 +15,8 @@
       </Grid>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,7">
-        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
-          <WrapPanel ItemSpacing="12" LineSpacing="2" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center" Margin="0,0,10,0">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
             <TextBlock Classes="field" x:Name="CharCount" Text="{Binding CharCount}"
                        VerticalAlignment="Center"/>
             <Button x:Name="UsageChip" Classes="linkButton"
@@ -35,14 +35,14 @@
                     <TextBlock Text="Price per 1M tokens" Classes="title"/>
                     <Grid ColumnDefinitions="Auto,6,Auto,*,Auto,4,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
                       <TextBlock Grid.Row="0" Text="↑" Classes="field" FontWeight="SemiBold"
-                                 Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Row="0" Grid.Column="2" Text="Request" Classes="field" VerticalAlignment="Center"/>
                       <TextBlock Grid.Row="0" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
                       <NumericUpDown Grid.Row="0" Grid.Column="6" Classes="price"
                                      Value="{Binding Usage.InputPrice, Mode=TwoWay}"
                                      AutomationProperties.Name="Request price per million tokens"/>
                       <TextBlock Grid.Row="1" Text="↓" Classes="field" FontWeight="SemiBold"
-                                 Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Row="1" Grid.Column="2" Text="Response" Classes="field" VerticalAlignment="Center"/>
                       <TextBlock Grid.Row="1" Grid.Column="4" Text="$" Classes="field" VerticalAlignment="Center"/>
                       <NumericUpDown Grid.Row="1" Grid.Column="6" Classes="price"
@@ -57,14 +57,15 @@
             <TextBlock Text="Long input - will translate in chunks" Classes="field"
                        Foreground="{DynamicResource Warn}" VerticalAlignment="Center"
                        IsVisible="{Binding IsLongInput}"/>
-          </WrapPanel>
-          <SelectableTextBlock x:Name="Status" Text="{Binding StatusDisplay}"
+          </StackPanel>
+          <SelectableTextBlock Grid.Column="1" x:Name="Status" Text="{Binding StatusDisplay}"
                                IsVisible="{Binding StatusDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                Classes="status" Classes.error="{Binding ShowStatusError}"
                                Classes.statusLink="{Binding HasStatusSettingsTab}"
+                               VerticalAlignment="Center"
                                AutomationProperties.Name="Status" AutomationProperties.LiveSetting="Polite"
                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusTip}"/>
-        </StackPanel>
+        </Grid>
 
         <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" ItemSpacing="6">
           <c:IconButton Icon="Refresh" Label="Retry" Command="{Binding TranslateCommand}"
@@ -80,7 +81,7 @@
                         ToolTip.Tip="Stop the running request (Esc)"
                         AutomationProperties.Name="Stop the running request"/>
           <c:IconButton x:Name="TranslateButton" Icon="Translate" IconSize="16" Label="Translate"
-                        Command="{Binding TranslateCommand}" IsVisible="{Binding NotBusy}" Padding="14,4"
+                        Command="{Binding TranslateCommand}" IsVisible="{Binding NotBusy}" Padding="14,4" MinHeight="28"
                         IsEnabled="{Binding HasProvider}" Classes="primary"
                         ToolTip.Tip="Translate the source text (Ctrl+Enter). Grey while no provider is connected."/>
         </WrapPanel>

@@ -156,7 +156,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true, settings.FavoriteLanguages);
         TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
-        History = new HistoryViewModel(history, message => Status = message, Restore);
+        History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
         History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
         if (history.RecoveryNotice is { } historyNotice) Status = historyNotice;

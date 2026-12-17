@@ -25,20 +25,26 @@ public static class CollectionSync
     /// a Reset, and Avalonia nulls a bound ListBox/ComboBox SelectedItem on a Reset even when the same objects
     /// come back (#0049 class of bug). Item equality is the collection's own (records compare by value).
     /// </summary>
-    public static void InPlace<T>(ObservableCollection<T> collection, IReadOnlyList<T> wanted)
+    public static void InPlace<T>(ObservableCollection<T> collection, IReadOnlyList<T> wanted, IEqualityComparer<T>? comparer = null)
     {
+        var eq = comparer ?? EqualityComparer<T>.Default;
         for (var i = 0; i < wanted.Count; i++)
         {
             var item = wanted[i];
-            if (i < collection.Count && EqualityComparer<T>.Default.Equals(collection[i], item)) continue;
-            var at = collection.IndexOf(item);
-            if (at == i) continue;
-            // value-equal duplicates in wanted can leave the first match already placed while the
-            // collection is exactly full: Move with newIndex == Count throws, so it only runs in
-            // range, and an insert past the end clamps to an append the same way; a match at < i is
-            // already consumed by an earlier slot, so the duplicate is inserted, not moved
-            if (at < 0 || at < i) collection.Insert(Math.Min(i, collection.Count), item);
-            else if (i < collection.Count) collection.Move(at, i);
+            if (i < collection.Count && eq.Equals(collection[i], item)) continue;
+            var at = -1;
+            for (var j = i + 1; j < collection.Count; j++)
+            {
+                if (eq.Equals(collection[j], item))
+                {
+                    at = j;
+                    break;
+                }
+            }
+            // Only search the remaining suffix (j > i): slots < i are already placed, so a duplicate
+            // in wanted is inserted rather than moving an already-placed match.
+            if (at < 0) collection.Insert(Math.Min(i, collection.Count), item);
+            else collection.Move(at, i);
         }
         while (collection.Count > wanted.Count) collection.RemoveAt(collection.Count - 1);
     }

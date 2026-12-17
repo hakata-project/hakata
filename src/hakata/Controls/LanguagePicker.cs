@@ -104,11 +104,16 @@ public class LanguagePicker : UserControl
         set => SetValue(IsDropDownOpenProperty, value);
     }
 
+    static LanguagePicker()
+    {
+        VerticalAlignmentProperty.OverrideDefaultValue<LanguagePicker>(VerticalAlignment.Center);
+        MinHeightProperty.OverrideDefaultValue<LanguagePicker>(32);
+        FontSizeProperty.OverrideDefaultValue<LanguagePicker>(13);
+        PaddingProperty.OverrideDefaultValue<LanguagePicker>(new Thickness(10, 4));
+    }
+
     public LanguagePicker()
     {
-        MinHeight = 32;
-        FontSize = 13;
-        Padding = new Thickness(10, 4);
 
         displayLabel = new TextBlock
         {

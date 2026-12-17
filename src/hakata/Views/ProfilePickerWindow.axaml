@@ -14,7 +14,7 @@
       <StackPanel Spacing="2">
         <StackPanel Orientation="Horizontal" Spacing="7">
           <mi:MaterialIcon Kind="AccountGroupOutline" IconSize="17"
-                           Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                           Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
           <TextBlock x:Name="TitleText" Text="Choose profile" Classes="title" VerticalAlignment="Center"/>
         </StackPanel>
         <TextBlock x:Name="HintText" Classes="small muted" TextWrapping="Wrap"

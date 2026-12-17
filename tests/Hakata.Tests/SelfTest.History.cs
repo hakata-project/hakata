@@ -9,11 +9,22 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
+using Hakata.Views;
+using Hakata.Views.Main;
+using Material.Icons;
 using Xunit;
 
 namespace Hakata;
@@ -919,6 +930,294 @@ public partial class SelfTest
         finally
         {
             try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    [Fact]
+    public void HistoryEntryPreviewsRouteAndToolTip()
+    {
+        var multiline = new HistoryEntry
+        {
+            From = "en",
+            To = "zh_tw",
+            Source = "  first line\r\n\tsecond\t\tline  ",
+            Output = "  erste\nZeile\t\tzweite  ",
+            PromptTokens = 10,
+            CompletionTokens = 20,
+            Cost = 0.0042,
+        };
+        Assert.Equal("first line second line", multiline.Preview);
+        Assert.Equal("erste Zeile zweite", multiline.OutputPreview);
+        Assert.True(multiline.HasOutputPreview);
+        Assert.Equal("EN → ZH-TW", multiline.RouteShort);
+        Assert.Equal("English → Chinese (Traditional)", multiline.Route);
+        Assert.Contains("English → Chinese (Traditional)", multiline.RowToolTip);
+        Assert.Contains("first line", multiline.RowToolTip);
+        Assert.Contains("second", multiline.RowToolTip);
+        Assert.Contains("→", multiline.RowToolTip);
+        Assert.Contains("↑10 ↓20 tokens", multiline.RowToolTip);
+        Assert.Contains("~$0.0042", multiline.RowToolTip);
+
+        var emptyOut = new HistoryEntry { From = "auto", To = "de", Source = "hello", Output = "   " };
+        Assert.Equal("", emptyOut.OutputPreview);
+        Assert.False(emptyOut.HasOutputPreview);
+        Assert.Equal("Auto → DE", emptyOut.RouteShort);
+
+        var raised = new List<string>();
+        emptyOut.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? "");
+        emptyOut.Output = "hallo";
+        Assert.Contains(nameof(HistoryEntry.OutputPreview), raised);
+        Assert.Contains(nameof(HistoryEntry.HasOutputPreview), raised);
+        Assert.Contains(nameof(HistoryEntry.RowToolTip), raised);
+    }
+
+    [Fact]
+    public void HistoryViewModelUxAndGuards()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using var history = new History(dir);
+            var copied = new List<string>();
+            var vm = new HistoryViewModel(history, _ => { }, _ => { }, text =>
+            {
+                copied.Add(text);
+                return Task.CompletedTask;
+            });
+
+            // Clear on empty history must stay disabled and never arm Confirm?
+            Assert.False(vm.HasEntries);
+            Assert.False(vm.ClearCommand.CanExecute(null));
+            vm.ClearCommand.Execute(null);
+            Assert.False(vm.ClearArmed);
+            Assert.Equal("Clear", vm.ClearButtonText);
+            Assert.Equal("All", vm.AllTabLabel);
+            Assert.Equal("Favorites", vm.FavTabLabel);
+            Assert.Equal(MaterialIconKind.History, vm.EmptyIcon);
+
+            var e1 = new HistoryEntry { From = "en", To = "de", Source = "one", Output = "eins", Favorite = true, Cost = 0.01 };
+            var e2 = new HistoryEntry { From = "en", To = "fr", Source = "two", Output = "deux", Favorite = false };
+            history.Add(e1);
+            history.Add(e2);
+            vm.Refresh();
+
+            Assert.True(vm.HasEntries);
+            Assert.True(vm.ClearCommand.CanExecute(null));
+            Assert.Equal("All (2)", vm.AllTabLabel);
+            Assert.Equal("Favorites (1)", vm.FavTabLabel);
+            Assert.Equal("2 entries · ~$0.0100 spent", vm.SummaryLabel);
+            Assert.Equal("~$0.0100 spent", vm.SpendLabel);
+
+            // Search match count and empty icon states
+            vm.SearchText = "eins";
+            Assert.Equal("1 of 2", vm.SearchMatchLabel);
+            vm.SearchText = "no-such-match";
+            Assert.Equal("0 of 2", vm.SearchMatchLabel);
+            Assert.Equal(MaterialIconKind.Magnify, vm.EmptyIcon);
+            vm.SearchText = "";
+
+            // Multi-select FavoriteText/FavoriteIcon reflects batch action (star if any unstarred), even when Current is starred
+            vm.Current = e1;
+            vm.SetSelection([e1]);
+            Assert.False(vm.HasMultiSelection);
+            Assert.False(vm.ShowDeleteInFooter);
+            Assert.Equal("Unfavorite", vm.FavoriteText);
+            Assert.Equal(MaterialIconKind.Star, vm.FavoriteIcon);
+
+            vm.SetSelection([e1, e2]);
+            Assert.True(vm.HasMultiSelection);
+            Assert.True(vm.ShowDeleteInFooter);
+            Assert.Equal("Favorite", vm.FavoriteText);
+            Assert.Equal(MaterialIconKind.StarOutline, vm.FavoriteIcon);
+            vm.ToggleFavoriteCommand.Execute(null);
+            Assert.True(e1.Favorite && e2.Favorite);
+            Assert.Equal("Unfavorite", vm.FavoriteText);
+            Assert.Equal(MaterialIconKind.Star, vm.FavoriteIcon);
+
+            // Copy commands route selected entry text without touching workspace
+            vm.SetSelection([e2]);
+            vm.CopyOutputForCommand.Execute(e1);
+            vm.CopyTranslationCommand.Execute(null);
+            vm.CopySourceCommand.Execute(null);
+            Assert.Equal(["eins", "deux", "two"], copied);
+
+            var clearedEvents = 0;
+            vm.SelectionCleared += () => clearedEvents++;
+            vm.ClearSelectionCommand.Execute(null);
+            Assert.Equal(1, clearedEvents);
+            Assert.Empty(vm.Selection);
+            Assert.Null(vm.SelectedEntry);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistorySidebarUiKeyboardAndCopyTest()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        var history = services.GetRequiredService<History>();
+        history.Clear();
+        var e1 = new HistoryEntry { From = "en", To = "de", Source = "alpha\nline", Output = "alfa\nlinie" };
+        var e2 = new HistoryEntry { From = "en", To = "fr", Source = "beta", Output = "bêta" };
+        history.Add(e1);
+        history.Add(e2);
+        window.ViewModel.History.Refresh();
+
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var sidebar = window.FindControl<HistorySidebar>("SidebarView")!;
+        var allTab = sidebar.FindControl<ToggleButton>("AllTab")!;
+        var searchBox = sidebar.FindControl<TextBox>("HistorySearch")!;
+        var historyList = sidebar.FindControl<ListBox>("HistoryList")!;
+        var emptyLabel = sidebar.FindControl<TextBlock>("HistoryEmpty")!;
+        var selectionLabel = sidebar.FindControl<TextBlock>("SelectionCountLabel")!;
+        var deleteBtn = sidebar.FindControl<IconButton>("DeleteSelectedButton")!;
+        var clearBtn = sidebar.FindControl<IconButton>("ClearHistoryButton")!;
+
+        Assert.Equal("All (2)", (allTab.Content as TextBlock)?.Text);
+        Assert.NotNull(searchBox.InnerLeftContent);
+
+        // Esc inside HistorySearch clears SearchText
+        searchBox.Text = "no-match-xyz";
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(emptyLabel.IsVisible);
+        searchBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = searchBox });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", window.ViewModel.History.SearchText);
+        Assert.False(emptyLabel.IsVisible);
+
+        // Selecting one item shows accent left stripe and keeps Clear visible (no "1 selected" banner)
+        historyList.SelectedItem = e2;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(selectionLabel.IsVisible);
+        Assert.True(clearBtn.IsVisible);
+        Assert.False(deleteBtn.IsVisible);
+
+        var selectedItem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+            .OfType<ListBoxItem>()
+            .FirstOrDefault(i => ReferenceEquals(i.DataContext, e2) && i.IsSelected);
+        Assert.NotNull(selectedItem);
+        var rowBorder = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(selectedItem!)
+            .OfType<Border>()
+            .FirstOrDefault(b => b.Name == "Row");
+        Assert.NotNull(rowBorder);
+        Assert.Equal(new Thickness(3, 0, 0, 0), rowBorder!.BorderThickness);
+
+        // Copy from history sets Status = "Copied" without overwriting current workspace source/output
+        window.ViewModel.InputText = "workspace source";
+        window.ViewModel.OutputText = "workspace output";
+        var contextMenuHeaders = historyList.ContextMenu!.Items.OfType<MenuItem>().Select(m => m.Header?.ToString()).ToList();
+        Assert.Contains("Copy translation", contextMenuHeaders);
+        Assert.Contains("Copy source", contextMenuHeaders);
+        window.ViewModel.History.CopyOutputForCommand.Execute(e1);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Copied", window.ViewModel.Status);
+        Assert.Equal("workspace source", window.ViewModel.InputText);
+        Assert.Equal("workspace output", window.ViewModel.OutputText);
+
+        // Multi-selection shows SelectionCountLabel + Delete button; Esc clears selection
+        historyList.SelectedItems!.Add(e1);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(selectionLabel.IsVisible);
+        Assert.True(deleteBtn.IsVisible);
+        Assert.False(clearBtn.IsVisible);
+        historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = historyList });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Empty(window.ViewModel.History.Selection);
+        Assert.Empty(historyList.SelectedItems!);
+
+        // Delete key arms then Esc disarms; Delete twice removes selected item
+        historyList.SelectedItem = e2;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete, Source = historyList });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(window.ViewModel.History.DeleteArmed);
+        Assert.True(deleteBtn.IsVisible);
+        historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = historyList });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(window.ViewModel.History.DeleteArmed);
+        Assert.Equal(2, history.Entries.Count);
+
+        historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete, Source = historyList });
+        historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete, Source = historyList });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Single(history.Entries);
+
+        // Clear remaining entry, then ClearHistoryButton must be disabled
+        clearBtn.Command!.Execute(null);
+        clearBtn.Command!.Execute(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Empty(history.Entries);
+        Assert.False(clearBtn.IsEnabled);
+
+        window.Close();
+    }
+
+    [Fact]
+    public void HistorySearchMultiTokenAndJsonNoiseTest()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-hist-search-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var history = new History(dir);
+            var e1 = new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "good morning",
+                Output = "bonjour",
+                Alternatives = [new Alternative { Text = "salut", Explanation = "casual greeting" }],
+                Insights = [new WordInsight { Word = "morning", Kind = "noun" }],
+            };
+            var e2 = new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "hello world",
+                Output = "hallo welt",
+            };
+            history.Add(e2);
+            history.Add(e1);
+
+            var vm = new HistoryViewModel(history, _ => { }, _ => { });
+
+            // Multi-word AND search across fields (source + route, reversed order)
+            vm.SearchText = "french morning";
+            Assert.Single(vm.Entries);
+            Assert.Same(e1, vm.Entries[0]);
+
+            vm.SearchText = "world hello";
+            Assert.Single(vm.Entries);
+            Assert.Same(e2, vm.Entries[0]);
+
+            // JSON keys ("Explanation", "Kind") must not cause false matches; values still match
+            vm.SearchText = "Explanation";
+            Assert.Empty(vm.Entries);
+
+            vm.SearchText = "casual";
+            Assert.Single(vm.Entries);
+            Assert.Same(e1, vm.Entries[0]);
+
+            // Updating Alternatives invalidates the cached extras search text
+            e1.Alternatives = [new Alternative { Text = "coucou", Explanation = "playful" }];
+            vm.SearchText = "playful";
+            Assert.Single(vm.Entries);
+            Assert.Same(e1, vm.Entries[0]);
+
+            // Record value equality is unaffected by the side-table search cache
+            var clone = e2 with { };
+            _ = e2.CachedRoute;
+            Assert.Equal(e2, clone);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
 

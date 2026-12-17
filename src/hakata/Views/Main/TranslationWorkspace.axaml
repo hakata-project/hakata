@@ -46,7 +46,7 @@
           <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
             <TextBlock x:Name="SecretWarningText" Grid.Row="0"
                        Text="{Binding SecretWarningText}"
-                       FontSize="11.5"
+                       Classes="field"
                        Foreground="{DynamicResource Warn}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"/>
@@ -129,7 +129,7 @@
                             Click="OnCopy" IsEnabled="{Binding HasOutput}"
                             ToolTip.Tip="Copy the translation to the clipboard (Ctrl+Shift+C, or Ctrl+C on a selection)"
                             AutomationProperties.Name="Copy the translation"/>
-              <c:IconButton x:Name="FavoriteOutputButton" Icon="{Binding History.FavoriteIcon}"
+              <c:IconButton x:Name="FavoriteOutputButton" Icon="{Binding History.CurrentFavoriteIcon}"
                             Classes="paneAction" Command="{Binding History.ToggleCurrentFavoriteCommand}"
                             IsEnabled="{Binding History.HasCurrent}" ToolTip.Tip="{Binding History.CurrentFavoriteTip}"
                             AutomationProperties.Name="Favorite this translation"/>
@@ -164,7 +164,7 @@
             <TextBlock Classes="field" Text="Outdated - source or options changed" VerticalAlignment="Center"
                        Foreground="{DynamicResource Warn}"/>
             <Button Grid.Column="1" Content="Update" Command="{Binding TranslateCommand}"
-                    IsEnabled="{Binding HasProvider}" Padding="10,2" FontSize="11" MinHeight="0"
+                    IsEnabled="{Binding HasProvider}" Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="Translate again (Ctrl+Enter)"
                     AutomationProperties.Name="Retranslate outdated output"/>
           </Grid>

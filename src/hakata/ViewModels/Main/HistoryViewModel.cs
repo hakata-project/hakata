@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Material.Icons;
@@ -16,14 +17,17 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     readonly History history;
     readonly Action<string> report;
     readonly Action<HistoryEntry> restore;
+    readonly Func<string, Task>? copyText;
     bool selfMutating;
     bool disposed;
 
-    public HistoryViewModel(History history, Action<string> report, Action<HistoryEntry> restore)
+    public HistoryViewModel(History history, Action<string> report, Action<HistoryEntry> restore,
+        Func<string, Task>? copyText = null)
     {
         this.history = history;
         this.report = report;
         this.restore = restore;
+        this.copyText = copyText;
         history.Changed += OnHistoryChanged;
         Refresh();
     }
@@ -89,12 +93,32 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     /// <summary>Total spent across every stored entry, not just the visible filter: it is the running bill.</summary>
     public string SpendLabel { get; private set; } = "";
     public bool HasSpend { get; private set; }
+    public int TotalCount { get; private set; }
+    public int FavoritesCount { get; private set; }
+    public bool HasEntries => TotalCount > 0;
+    public string AllTabLabel => TotalCount > 0 ? $"All ({TotalCount})" : "All";
+    public string FavTabLabel => FavoritesCount > 0 ? $"Favorites ({FavoritesCount})" : "Favorites";
+    public string SearchMatchLabel => $"{Entries.Count} of {(FavoritesOnly ? FavoritesCount : TotalCount)}";
+    public MaterialIconKind EmptyIcon => HasSearchText
+        ? MaterialIconKind.Magnify
+        : FavoritesOnly ? MaterialIconKind.StarOutline : MaterialIconKind.History;
     public bool IsFavoritesFilter => FavoritesOnly;
     public bool HasCurrent => current is not null;
     public bool CanAct => current is not null || Selection.Count > 0;
     public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
     public bool HasSelection => Selection.Count > 0;
+    public bool HasMultiSelection => Selection.Count > 1;
+    public bool ShowDeleteInFooter => HasMultiSelection || DeleteArmed;
+    public bool HasSummary => TotalCount > 0 && !HasMultiSelection;
+    public string SummaryLabel => TotalCount == 0
+        ? ""
+        : HasSpend
+            ? $"{TotalCount} {(TotalCount == 1 ? "entry" : "entries")} · {SpendLabel}"
+            : $"{TotalCount} {(TotalCount == 1 ? "entry" : "entries")}";
     public string SelectionLabel => Selection.Count == 1 ? "1 selected" : $"{Selection.Count} selected";
+
+    /// <summary>Raised when ClearSelection runs so the ListBox can clear SelectedItems as well.</summary>
+    public event Action? SelectionCleared;
 
     /// <summary>Every row picked in the list: Shift+click extends, Ctrl+click toggles one.</summary>
     public IReadOnlyList<HistoryEntry> Selection { get; private set; } = [];
@@ -105,8 +129,31 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         RaiseActionState();
     }
 
-    public MaterialIconKind FavoriteIcon => current is { Favorite: true } ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
-    public string FavoriteText => current is { Favorite: true } ? "Unfavorite" : "Favorite";
+    bool WillStarSelected
+    {
+        get
+        {
+            var targets = Targets();
+            return targets.Count == 0 || targets.Any(e => !e.Favorite);
+        }
+    }
+
+    public MaterialIconKind FavoriteIcon => WillStarSelected ? MaterialIconKind.StarOutline : MaterialIconKind.Star;
+    public string FavoriteText => WillStarSelected ? "Favorite" : "Unfavorite";
+    public string FavoriteTip
+    {
+        get
+        {
+            var targets = Targets();
+            if (targets.Count == 0) return "Translate or select an entry to favorite";
+            var star = targets.Any(e => !e.Favorite);
+            if (targets.Count > 1)
+                return star ? $"Add {targets.Count} entries to favorites" : $"Remove {targets.Count} entries from favorites";
+            return star ? "Add to favorites" : "Remove from favorites";
+        }
+    }
+
+    public MaterialIconKind CurrentFavoriteIcon => current is { Favorite: true } ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
     public string CurrentFavoriteTip => current switch
     {
         { Favorite: true } => "Remove from favorites",
@@ -137,29 +184,38 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
     void RaiseActionState()
     {
-        Notify(nameof(CanAct), nameof(HasCurrent), nameof(HasSelection), nameof(SelectionLabel),
-            nameof(FavoriteIcon), nameof(FavoriteText), nameof(CurrentFavoriteTip));
+        Notify(nameof(CanAct), nameof(HasCurrent), nameof(HasSelection), nameof(HasMultiSelection),
+            nameof(ShowDeleteInFooter), nameof(HasSummary), nameof(SelectionLabel),
+            nameof(FavoriteIcon), nameof(FavoriteText), nameof(FavoriteTip),
+            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip), nameof(DeleteTip));
         ToggleCurrentFavoriteCommand.NotifyCanExecuteChanged();
+        CopyTranslationCommand.NotifyCanExecuteChanged();
+        CopySourceCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFavoritesOnlyChanged(bool value) => Refresh();
+    string lastAppliedQuery = "";
+
+    partial void OnFavoritesOnlyChanged(bool value) => ApplyFilter();
 
     partial void OnSearchTextChanged(string? value)
     {
         OnPropertyChanged(nameof(HasSearchText));
-        Refresh();
+        var trimmed = value?.Trim() ?? "";
+        if (string.Equals(trimmed, lastAppliedQuery, StringComparison.Ordinal)) return;
+        ApplyFilter();
     }
 
     partial void OnClearArmedChanged(bool value) =>
         Notify(nameof(ClearButtonText), nameof(ClearTip));
 
     partial void OnDeleteArmedChanged(bool value) =>
-        Notify(nameof(DeleteButtonText), nameof(DeleteRailText), nameof(DeleteTip));
+        Notify(nameof(DeleteButtonText), nameof(DeleteRailText), nameof(DeleteTip), nameof(ShowDeleteInFooter));
 
     partial void OnSelectedEntryChanged(HistoryEntry? value)
     {
         Disarm();
         if (value is not null) restore(value);
+        RaiseActionState();
     }
 
     public void Refresh()
@@ -171,14 +227,47 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             report(saveNotice);
         }
 
-        var query = SearchText?.Trim() ?? "";
-        var wanted = history.Entries.Where(entry =>
-            (!FavoritesOnly || entry.Favorite) && (query.Length == 0 || Matches(entry, query))).ToList();
-        CollectionSync.InPlace(Entries, wanted); // in place: a Reset would null the bound SelectedItem (#0049)
-        var spent = history.Entries.Sum(e => e.Cost);
+        TotalCount = history.Entries.Count;
+        var favCount = 0;
+        var spent = 0d;
+        foreach (var entry in history.Entries)
+        {
+            if (entry.Favorite) favCount++;
+            spent += entry.Cost;
+        }
+        FavoritesCount = favCount;
         HasSpend = spent > 0;
         SpendLabel = HasSpend ? Pricing.CostLabel(spent) + " spent" : "";
-        Notify(nameof(SpendLabel), nameof(HasSpend), nameof(ClearTip));
+
+        ApplyFilter();
+
+        Notify(nameof(SpendLabel), nameof(HasSpend), nameof(TotalCount), nameof(FavoritesCount),
+            nameof(HasEntries), nameof(AllTabLabel), nameof(FavTabLabel),
+            nameof(HasSummary), nameof(SummaryLabel), nameof(ClearTip),
+            nameof(FavoriteIcon), nameof(FavoriteText), nameof(FavoriteTip),
+            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip));
+        ClearCommand.NotifyCanExecuteChanged();
+        CopyTranslationCommand.NotifyCanExecuteChanged();
+        CopySourceCommand.NotifyCanExecuteChanged();
+    }
+
+    void ApplyFilter()
+    {
+        var query = SearchText?.Trim() ?? "";
+        lastAppliedQuery = query;
+        var tokens = query.Length == 0
+            ? []
+            : query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        var wanted = new List<HistoryEntry>(history.Entries.Count);
+        foreach (var entry in history.Entries)
+        {
+            if (FavoritesOnly && !entry.Favorite) continue;
+            if (tokens.Length == 0 || Matches(entry, tokens)) wanted.Add(entry);
+        }
+
+        // Reference equality: HistoryEntry is a record whose value-equality compares every string field.
+        CollectionSync.InPlace(Entries, wanted, ReferenceEqualityComparer.Instance);
 
         IsEmpty = Entries.Count == 0;
         EmptyText = query.Length > 0
@@ -187,15 +276,24 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
                 ? "No favorites yet. Translate something and star it."
                 : "Nothing here yet… Try translating something!";
         Disarm();
+        Notify(nameof(SearchMatchLabel), nameof(EmptyIcon));
     }
 
-    static bool Matches(HistoryEntry entry, string query) =>
-        entry.Source.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        entry.Output.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        entry.Route.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        // the stored extras are searched too: a word from an insight or an alternative finds its entry
-        entry.AlternativesJson.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        entry.InsightsJson.Contains(query, StringComparison.OrdinalIgnoreCase);
+    static bool Matches(HistoryEntry entry, string[] tokens)
+    {
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            if (!MatchesToken(entry, tokens[i])) return false;
+        }
+        return true;
+    }
+
+    static bool MatchesToken(HistoryEntry entry, string token) =>
+        entry.Source.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        entry.Output.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        entry.CachedRoute.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        // the stored extras are searched too (parsed values only, cached per entry, no JSON key noise)
+        entry.ExtrasSearchText.Contains(token, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Re-renders the relative timestamps without rebuilding the list.</summary>
     public void RefreshAgo()
@@ -203,14 +301,25 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         foreach (var entry in Entries) entry.RaiseAgoChanged();
     }
 
-    /// <summary>A selection change or list refresh cancels a pending confirm-click.</summary>
-    void Disarm()
+    /// <summary>A selection change, list refresh, or Esc cancels a pending confirm-click.</summary>
+    public bool Disarm()
     {
+        var disarmed = ClearArmed || DeleteArmed;
         if (ClearArmed) ClearArmed = false;
         if (DeleteArmed) DeleteArmed = false;
+        return disarmed;
     }
 
     [RelayCommand] void ClearSearch() => SearchText = "";
+
+    [RelayCommand]
+    void ClearSelection()
+    {
+        Disarm();
+        SelectedEntry = null;
+        SetSelection([]);
+        SelectionCleared?.Invoke();
+    }
 
     [RelayCommand] void ShowAll() => Show(favoritesOnly: false);
     [RelayCommand] void ShowFavorites() => Show(favoritesOnly: true);
@@ -224,9 +333,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     }
 
     /// <summary>Clearing every entry is not undoable, so the first click only arms the button.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasEntries))]
     void Clear()
     {
+        if (history.Entries.Count == 0) return;
         if (!ClearArmed)
         {
             ClearArmed = true;
@@ -275,6 +385,44 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     void ToggleFavoriteFor(HistoryEntry? entry)
     {
         if (entry is not null) Toggle(entry);
+    }
+
+    bool CanCopyTranslation() => SelectedFieldText(e => e.Output).Length > 0;
+    bool CanCopySource() => SelectedFieldText(e => e.Source).Length > 0;
+
+    string SelectedFieldText(Func<HistoryEntry, string> selector)
+    {
+        var parts = Targets().Select(selector).Where(s => !string.IsNullOrEmpty(s)).ToList();
+        return parts.Count switch
+        {
+            0 => "",
+            1 => parts[0],
+            _ => string.Join("\n\n", parts),
+        };
+    }
+
+    [RelayCommand]
+    Task CopyOutputForAsync(HistoryEntry? entry)
+    {
+        if (entry is null || string.IsNullOrEmpty(entry.Output) || copyText is null)
+            return Task.CompletedTask;
+        return copyText(entry.Output);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCopyTranslation))]
+    Task CopyTranslationAsync()
+    {
+        var text = SelectedFieldText(e => e.Output);
+        if (text.Length == 0 || copyText is null) return Task.CompletedTask;
+        return copyText(text);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCopySource))]
+    Task CopySourceAsync()
+    {
+        var text = SelectedFieldText(e => e.Source);
+        if (text.Length == 0 || copyText is null) return Task.CompletedTask;
+        return copyText(text);
     }
 
     /// <summary>

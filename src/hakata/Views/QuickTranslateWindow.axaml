@@ -49,6 +49,7 @@
 
             <c:IconButton Grid.Column="1"
                           Margin="6,0"
+                          MinHeight="28"
                           Icon="ArrowLeftRight"
                           Command="{Binding SwapCommand}"
                           IsEnabled="{Binding CanSwap}"
@@ -66,6 +67,7 @@
             <c:IconButton x:Name="PinTargetButton"
                           Grid.Column="3"
                           Margin="4,0,0,0"
+                          MinHeight="28"
                           Icon="{Binding PinTargetIcon}"
                           Command="{Binding TogglePinTargetCommand}"
                           ToolTip.Tip="{Binding PinTargetTip}"
@@ -74,6 +76,7 @@
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <c:IconButton Icon="Close"
+                          MinHeight="28"
                           Command="{Binding CloseWindowCommand}"
                           ToolTip.Tip="Close (Esc)"
                           AutomationProperties.Name="Close quick translate"/>
@@ -166,7 +169,7 @@
                              Foreground="{DynamicResource Warn}" VerticalAlignment="Center"/>
             <TextBlock x:Name="SecretWarningText" Grid.Column="1"
                        Text="{Binding SecretWarningText}"
-                       FontSize="11.5"
+                       Classes="field"
                        Foreground="{DynamicResource Warn}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"/>
@@ -175,21 +178,21 @@
             <Button x:Name="ClearSecretButton"
                     Content="Clear"
                     Command="{Binding ClearSourceCommand}"
-                    Padding="8,3" FontSize="11"
+                    Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="Clear the source text"
                     AutomationProperties.Name="Clear source text"/>
             <Button x:Name="TranslateAnywayButton"
                     Content="Translate anyway"
                     Command="{Binding TranslateAnywayCommand}"
                     IsVisible="{Binding IsSecretBlocked}"
-                    Padding="8,3" FontSize="11"
+                    Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="Allow sending this text to the translation provider"
                     AutomationProperties.Name="Translate anyway"/>
             <Button x:Name="MaskAndTranslateButton"
                     Content="Mask &amp; translate"
                     Command="{Binding MaskAndTranslateCommand}"
                     IsVisible="{Binding CanMaskSecret}"
-                    Padding="8,3" FontSize="11"
+                    Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
                     AutomationProperties.Name="Mask and translate"/>
             <Button x:Name="MaskAndRestoreButton"
@@ -197,7 +200,7 @@
                     Classes="primary"
                     Command="{Binding MaskAndRestoreTranslateCommand}"
                     IsVisible="{Binding CanMaskSecret}"
-                    Padding="8,3" FontSize="11"
+                    Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
                     AutomationProperties.Name="Translate safely without sending secrets"/>
           </StackPanel>

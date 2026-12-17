@@ -177,11 +177,11 @@
                              Description="Fine-tune sampling randomness (0.0 to 2.0)">
                 <StackPanel Spacing="4">
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <NumericUpDown x:Name="TemperatureBox" Width="120"
+                    <NumericUpDown x:Name="TemperatureBox"
                                    Minimum="0" Maximum="2" Increment="0.1" FormatString="0.0#"
                                    Value="{Binding Temperature, Mode=TwoWay}"
                                    AutomationProperties.Name="Exact temperature"/>
-                    <c:IconButton Classes="settings" Icon="Restore" Label="Reset"
+                    <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="Reset"
                                   Command="{Binding ResetTemperatureCommand}"
                                   ToolTip.Tip="Back to Balanced (0.2)"
                                   AutomationProperties.Name="Reset temperature to default"/>

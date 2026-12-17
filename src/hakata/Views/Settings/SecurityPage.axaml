@@ -34,7 +34,7 @@
                            Description="Standard catches keys, tokens, and credentials; Strict also flags payment cards and crypto keys"
                            IsEnabled="{Binding AnySecretProtectionEnabled}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="SecretProtectionLevelBox" MinWidth="240" ShowSearch="False"
+              <c:SearchablePicker x:Name="SecretProtectionLevelBox" Width="240" ShowSearch="False"
                         ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
                         SelectedItem="{Binding SelectedSecretProtectionLevel, Mode=TwoWay}"
                         AutomationProperties.Name="Secret detection sensitivity">

@@ -39,6 +39,8 @@
                     <SolidColorBrush x:Key="ControlBg" Color="#F4F4F5"/>
                     <SolidColorBrush x:Key="ChipBg" Color="#F4F4F5"/>
                     <SolidColorBrush x:Key="Accent" Color="#F5C518"/>
+                    <SolidColorBrush x:Key="AccentHover" Color="#F7CE38"/>
+                    <SolidColorBrush x:Key="AccentPressed" Color="#E0B212"/>
                     <SolidColorBrush x:Key="AccentForeground" Color="#A16207"/>
                     <SolidColorBrush x:Key="AccentSoft" Color="#28F5C518"/>
                     <SolidColorBrush x:Key="AccentText" Color="#18181B"/>
@@ -66,6 +68,8 @@
                     <SolidColorBrush x:Key="ControlBg" Color="#24242A"/>
                     <SolidColorBrush x:Key="ChipBg" Color="#2B2B31"/>
                     <SolidColorBrush x:Key="Accent" Color="#F5C518"/>
+                    <SolidColorBrush x:Key="AccentHover" Color="#F7CE38"/>
+                    <SolidColorBrush x:Key="AccentPressed" Color="#E0B212"/>
                     <SolidColorBrush x:Key="AccentForeground" Color="#F5C518"/>
                     <SolidColorBrush x:Key="AccentSoft" Color="#22F5C518"/>
                     <SolidColorBrush x:Key="AccentText" Color="#18181B"/>
@@ -97,6 +101,7 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <!-- An icon button is a compact square by default. Inside a Grid row it would otherwise
              stretch: full row height, and as wide as the widest button in that Auto column, which
@@ -105,6 +110,7 @@
             <Setter Property="Padding" Value="6,2"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
@@ -115,11 +121,11 @@
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <Style Selector="ToggleButton:checked:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <Style Selector="ToggleButton:checked:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#E0B212"/>
+            <Setter Property="Background" Value="{DynamicResource AccentPressed}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <!-- a CheckBox is a ToggleButton: the button surface above drew a grey pill around every
@@ -217,6 +223,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBox[AcceptsReturn=True]">
+            <Setter Property="Height" Value="NaN"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
         </Style>
         <!-- three-value options draw as pills. A RadioButton, not a ToggleButton: pressing the chosen
@@ -370,6 +377,12 @@
         <!-- neutral segmented control inside Settings: PageBg track with ControlBg active pill matching Settings buttons -->
         <Style Selector="Border.segTrack.neutral">
             <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:pointerover /template/ Border#Seg">
+            <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        </Style>
+        <Style Selector="ToggleButton.seg.neutral:pressed /template/ Border#Seg">
+            <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
         </Style>
         <Style Selector="ToggleButton.seg.neutral:checked">
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
@@ -770,6 +783,7 @@
         <Style Selector="NumericUpDown TextBox">
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Height" Value="NaN"/>
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -805,6 +819,7 @@
         <Style Selector="TextBox.bare">
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
+            <Setter Property="Height" Value="NaN"/>
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
         </Style>
@@ -840,53 +855,67 @@
         </Style>
         <Style Selector=":is(Button).dialogAction">
             <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector=":is(Button).primary, :is(Button).dialogPrimary">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector=":is(Button).dialogPrimary">
             <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector=":is(Button).primary:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogPrimary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#F7CE38"/>
+            <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <Style Selector=":is(Button).primary:pressed /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogPrimary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#E0B212"/>
+            <Setter Property="Background" Value="{DynamicResource AccentPressed}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentPressed}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
         </Style>
         <Style Selector=":is(Button).primary:disabled /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogPrimary:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
         </Style>
         <Style Selector=":is(Button).danger, :is(Button).dialogDanger">
             <Setter Property="Background" Value="{DynamicResource Danger}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
             <Setter Property="Foreground" Value="{DynamicResource DangerText}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector=":is(Button).dialogDanger">
             <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector=":is(Button).danger:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogDanger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource DangerHover}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerHover}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource DangerText}"/>
         </Style>
         <Style Selector=":is(Button).danger:pressed /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogDanger:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource DangerPressed}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerPressed}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource DangerText}"/>
         </Style>
         <Style Selector=":is(Button).danger:disabled /template/ ContentPresenter#PART_ContentPresenter,
                          :is(Button).dialogDanger:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
         </Style>
         <!-- status line: muted normally, red when the run failed -->
@@ -922,6 +951,43 @@
         <!-- one step stronger than the settings rail: a highlighted row here is a list selection, not a section -->
         <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource Line}"/>
+        </Style>
+        <!-- history sidebar rows: 3px left Accent stripe + subtle highlight on selected, matching TabItem.nav -->
+        <Style Selector="ListBox.historyList ListBoxItem">
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Row" Background="Transparent"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            BorderThickness="3,0,0,0" BorderBrush="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.historyList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.historyList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.historyList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.historyList ListBoxItem:pointerover /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        </Style>
+        <Style Selector="ListBox.historyList ListBoxItem:selected /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="ListBox.historyList ListBoxItem:selected:pointerover /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
         <Style Selector="Expander">
             <Setter Property="Background" Value="Transparent"/>
@@ -1215,6 +1281,7 @@
         <!-- footer action buttons beside the primary Translate button -->
         <Style Selector="c|IconButton.footerAction">
             <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="MinHeight" Value="28"/>
         </Style>
         <!-- icon buttons that sit inside an option row: compact height to match the More options deck. -->
         <Style Selector="c|IconButton.optAction">

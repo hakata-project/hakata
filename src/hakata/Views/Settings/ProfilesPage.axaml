@@ -90,7 +90,7 @@
                 <TextBox x:Name="NewProfileNameBox" Text="{Binding NewName, Mode=TwoWay}"
                          PlaceholderText="Create a new workspace (e.g. Work, Personal, Legal)…"
                          AutomationProperties.Name="New profile name"/>
-                <c:IconButton Classes="settings" Grid.Column="1" Icon="PlusThick" Label="New profile"
+                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PlusThick" Label="New profile"
                               Command="{Binding CreateCommand}"
                               IsEnabled="{Binding CanCreateNew}"
                               ToolTip.Tip="Create a new profile workspace"
@@ -108,7 +108,7 @@
                          IsReadOnly="{Binding !CanModifySelected}"
                          PlaceholderText="Rename selected profile…"
                          AutomationProperties.Name="Rename profile to"/>
-                <c:IconButton Classes="settings" Grid.Column="1" Icon="PencilOutline" Label="Rename"
+                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PencilOutline" Label="Rename"
                               Command="{Binding RenameCommand}"
                               IsEnabled="{Binding CanModifySelected}"
                               ToolTip.Tip="Rename the selected profile"
@@ -159,12 +159,12 @@
                     <TextBox x:Name="CloneProfileNameBox" Text="{Binding CloneName, Mode=TwoWay}"
                              PlaceholderText="New cloned profile name…"
                              AutomationProperties.Name="Cloned profile name"/>
-                    <c:IconButton Classes="settings" Grid.Column="1" Icon="Check" Label="Create clone"
+                    <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="Check" Label="Create clone"
                                   Click="OnCloneConfirmClick"
                                   IsEnabled="{Binding CanConfirmClone}"
                                   ToolTip.Tip="Create the cloned profile"
                                   AutomationProperties.Name="Confirm clone profile"/>
-                    <c:IconButton Classes="settings" Grid.Column="2" Icon="Close" Label="Cancel"
+                    <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="Close" Label="Cancel"
                                   Command="{Binding CancelCloneCommand}"
                                   ToolTip.Tip="Cancel cloning"
                                   AutomationProperties.Name="Cancel clone profile"/>

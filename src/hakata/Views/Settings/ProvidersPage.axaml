@@ -92,7 +92,7 @@
                   <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
                   <!-- Additional models disclosure -->
-                  <StackPanel x:Name="CustomHeadersPanel" Spacing="6">
+                  <StackPanel Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
                                           Label="{Binding ExtraModelsHeader}"

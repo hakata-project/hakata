@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -14,7 +15,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Bumps the relative timestamp so an open sidebar does not keep saying "just now".</summary>
-    public void RaiseAgoChanged() => Notify(nameof(Ago), nameof(AgoShort));
+    public void RaiseAgoChanged() => Notify(nameof(Ago), nameof(AgoShort), nameof(RowToolTip));
 
     // a record may only derive from another record, so the set idiom lives in ModelNotify, not a base
     bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null) =>
@@ -31,7 +32,11 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     public string Output
     {
         get => output;
-        set => Set(ref output, value);
+        set
+        {
+            if (Set(ref output, value))
+                Notify(nameof(OutputPreview), nameof(HasOutputPreview), nameof(RowToolTip));
+        }
     }
     public string OriginalOutput
     {
@@ -81,6 +86,72 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         catch (JsonException) { return []; }
     }
 
+    // Side-table search cache so record value equality and EF Core mapping stay untouched.
+    static readonly ConditionalWeakTable<HistoryEntry, SearchCache> searchCaches = new();
+
+    sealed class SearchCache
+    {
+        public string? Route;
+        public string? ExtrasForAltsJson;
+        public string? ExtrasForInsJson;
+        public string ExtrasText = "";
+    }
+
+    internal string CachedRoute =>
+        searchCaches.GetOrCreateValue(this).Route ??= Route;
+
+    /// <summary>
+    /// Flattened searchable text of stored alternatives and word insights (values only, no JSON keys),
+    /// lazily built and invalidated automatically whenever AlternativesJson or InsightsJson changes.
+    /// </summary>
+    internal string ExtrasSearchText
+    {
+        get
+        {
+            var altsJson = AlternativesJson;
+            var insJson = InsightsJson;
+            if (altsJson.Length == 0 && insJson.Length == 0) return "";
+            var cache = searchCaches.GetOrCreateValue(this);
+            if (ReferenceEquals(cache.ExtrasForAltsJson, altsJson) &&
+                ReferenceEquals(cache.ExtrasForInsJson, insJson))
+                return cache.ExtrasText;
+
+            var sb = new StringBuilder();
+            if (altsJson.Length > 0)
+            {
+                foreach (var alt in ReadList<Alternative>(altsJson))
+                {
+                    AppendSearchPart(sb, alt.Text);
+                    AppendSearchPart(sb, alt.Explanation);
+                }
+            }
+            if (insJson.Length > 0)
+            {
+                foreach (var ins in ReadList<WordInsight>(insJson))
+                {
+                    AppendSearchPart(sb, ins.Word);
+                    AppendSearchPart(sb, ins.Kind);
+                    foreach (var alt in ins.Alternatives)
+                    {
+                        AppendSearchPart(sb, alt.Text);
+                        AppendSearchPart(sb, alt.Explanation);
+                    }
+                }
+            }
+            cache.ExtrasText = sb.ToString();
+            cache.ExtrasForAltsJson = altsJson;
+            cache.ExtrasForInsJson = insJson;
+            return cache.ExtrasText;
+        }
+    }
+
+    static void AppendSearchPart(StringBuilder sb, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        if (sb.Length > 0) sb.Append(' ');
+        sb.Append(value);
+    }
+
     // what this pass cost, frozen at run time so later price edits do not rewrite the past;
     // the sound button adds its own render cost to the same number, the extras add their tokens
     public int PromptTokens { get; set; }
@@ -93,7 +164,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         get => cost;
         set
         {
-            if (Set(ref cost, value)) Notify(nameof(CostShort), nameof(HasCost));
+            if (Set(ref cost, value)) Notify(nameof(CostShort), nameof(HasCost), nameof(RowToolTip));
         }
     }
 
@@ -152,12 +223,78 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         }
     }
 
-    public string Preview => Source.Length <= 90 ? Source : Source[..CutIndex(Source, 90)] + "…";
+    [JsonIgnore] public string Preview => SingleLinePreview(Source);
+
+    [JsonIgnore] public string OutputPreview => SingleLinePreview(Output);
+
+    [JsonIgnore] public bool HasOutputPreview => OutputPreview.Length > 0;
+
+    static string SingleLinePreview(string? text, int limit = 90)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var sb = new StringBuilder(Math.Min(text.Length, limit + 16));
+        var prevSpace = true;
+        foreach (var ch in text)
+        {
+            if (ch is '\r' or '\n' or '\t' || char.IsWhiteSpace(ch))
+            {
+                if (!prevSpace)
+                {
+                    sb.Append(' ');
+                    prevSpace = true;
+                }
+                continue;
+            }
+            sb.Append(ch);
+            prevSpace = false;
+            if (sb.Length >= limit + 2) break;
+        }
+        var normalized = sb.ToString().TrimEnd();
+        if (normalized.Length <= limit) return normalized;
+        return normalized[..CutIndex(normalized, limit)].TrimEnd() + "…";
+    }
 
     /// <summary>The index to slice at: one back from the limit when it would split a surrogate pair.</summary>
     static int CutIndex(string text, int limit) => char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit;
     public string Route => $"{LanguageNames.Label(From)} → {LanguageNames.Label(To)}";
 
-    /// <summary>The target language alone: the sidebar row already shows the source as its preview.</summary>
+    /// <summary>Compact route for the 210px sidebar row: ISO codes or Auto → target.</summary>
+    [JsonIgnore] public string RouteShort => $"{ShortLang(From)} → {ShortLang(To)}";
+
+    static string ShortLang(string iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso)) return "?";
+        if (string.Equals(iso, "auto", StringComparison.OrdinalIgnoreCase)) return "Auto";
+        return iso.Replace('_', '-').ToUpperInvariant();
+    }
+
+    /// <summary>The target language alone: kept for compatibility and tests.</summary>
     [JsonIgnore] public string Target => LanguageNames.Label(To);
+
+    [JsonIgnore]
+    public string RowToolTip
+    {
+        get
+        {
+            var utcAt = At.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(At, DateTimeKind.Utc) : At;
+            var localAt = utcAt.ToLocalTime();
+            var timeLine = $"{Ago} · {localAt.ToString("g", CultureInfo.CurrentCulture)}";
+            var sourceClip = ClipToolTipText(Source, 180);
+            var outputClip = ClipToolTipText(Output, 180);
+            var body = outputClip.Length > 0 ? $"{sourceClip}\n→ {outputClip}" : sourceClip;
+            var meta = PromptTokens > 0 || CompletionTokens > 0
+                ? UsageLabel
+                : Cost > 0 ? CostLabel : "";
+            return meta.Length > 0
+                ? $"{Route}\n{body}\n{timeLine} · {meta}"
+                : $"{Route}\n{body}\n{timeLine}";
+        }
+    }
+
+    static string ClipToolTipText(string? text, int limit)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var trimmed = text.Trim().Replace("\r\n", "\n").Replace('\r', '\n');
+        return trimmed.Length <= limit ? trimmed : trimmed[..CutIndex(trimmed, limit)].TrimEnd() + "…";
+    }
 }
