@@ -2858,6 +2858,90 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void SettingsViewModelRevertingChangesClearsDirty()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig
+                {
+                    Name = "OpenAI",
+                    BaseUrl = "https://api.example.com/v1",
+                    Model = "gpt-4o",
+                    ExtraModels = ["gpt-4o-mini"],
+                }
+            ],
+            BasicProvider = "OpenAI",
+            BasicModel = "gpt-4o",
+            Temperature = 0.2,
+            MaxTokens = 0,
+            ShowTrayIcon = true,
+            CheckUpdatesOnLaunch = true,
+        };
+
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        Assert.False(vm.IsDirty);
+        Assert.Equal("Save  Enter", vm.SaveText);
+
+        // 1. Scalar edit and revert
+        vm.Temperature = 0.6m;
+        Assert.True(vm.IsDirty);
+        Assert.Equal("Save (unsaved changes)  Enter", vm.SaveText);
+        vm.Temperature = 0.2m;
+        Assert.False(vm.IsDirty);
+        Assert.Equal("Save  Enter", vm.SaveText);
+
+        // 2. Toggle LimitMaxTokens on (auto-fills MaxTokens = 4096) and back off
+        vm.LimitMaxTokens = true;
+        Assert.True(vm.IsDirty);
+        vm.LimitMaxTokens = false;
+        Assert.False(vm.IsDirty);
+
+        // 3. Slot and About edits and reverts
+        vm.Slots.BasicModel = "gpt-4o-mini";
+        Assert.True(vm.IsDirty);
+        vm.Slots.BasicModel = "gpt-4o";
+        Assert.False(vm.IsDirty);
+
+        vm.About.AutoCheck = false;
+        Assert.True(vm.IsDirty);
+        vm.About.AutoCheck = true;
+        Assert.False(vm.IsDirty);
+
+        // 4. Custom header add and remove
+        vm.AddCustomHeaderCommand.Execute(null);
+        Assert.True(vm.IsDirty);
+        vm.CustomHeaders[0].RemoveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        // 5. Provider rename (cascades to Slots.BasicProvider) and rename back
+        vm.Providers.Rows[0].Name = "Renamed";
+        Assert.True(vm.IsDirty);
+        vm.Providers.Rows[0].Name = "OpenAI";
+        Assert.False(vm.IsDirty);
+
+        // 6. Extra model edit and revert
+        vm.Providers.Rows[0].ExtraModels[0].Id = "gpt-4.1";
+        Assert.True(vm.IsDirty);
+        vm.Providers.Rows[0].ExtraModels[0].Id = "gpt-4o-mini";
+        Assert.False(vm.IsDirty);
+
+        // 7. Save updates the baseline memento
+        vm.ShowTrayIcon = false;
+        Assert.True(vm.IsDirty);
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        vm.ShowTrayIcon = true;
+        Assert.True(vm.IsDirty);
+        vm.ShowTrayIcon = false;
+        Assert.False(vm.IsDirty);
+    }
+
     sealed class CaptureHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

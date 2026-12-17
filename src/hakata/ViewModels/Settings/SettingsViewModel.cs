@@ -167,18 +167,21 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SlotsViewModel.StandardEffort), nameof(SlotsViewModel.BestEffort),
     };
 
-    /// <summary>Any edit to a persisted field marks the dialog dirty until a successful Save.</summary>
+    /// <summary>Any edit to a persisted field updates the dirty state against the baseline memento.</summary>
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (!loading && e.PropertyName is { } name && EditableProperties.Contains(name))
-            IsDirty = true;
+            RefreshDirty();
     }
 
     /// <summary>Provider-row edits arrive through these callbacks; catalog answers do not.</summary>
-    void MarkDirty()
+    void MarkDirty() => RefreshDirty();
+
+    void RefreshDirty()
     {
-        if (!loading) IsDirty = true;
+        if (loading || baseline is null) return;
+        IsDirty = CaptureSnapshot() != baseline;
     }
 
     /// <summary>One footer status line: red only when <paramref name="error"/> (the default — a
@@ -323,14 +326,14 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         // persist immediately, so they never do
         Slots.PropertyChanged += (_, e) =>
         {
-            if (!loading && e.PropertyName is { } n && EditableSlotProperties.Contains(n)) IsDirty = true;
+            if (!loading && e.PropertyName is { } n && EditableSlotProperties.Contains(n)) RefreshDirty();
             if (e.PropertyName is nameof(SlotsViewModel.ReasoningEffort) or nameof(SlotsViewModel.BasicEffort)
                 or nameof(SlotsViewModel.StandardEffort) or nameof(SlotsViewModel.BestEffort))
                 OnPropertyChanged(nameof(ShowEffortOverridesFidelity));
         };
         About.PropertyChanged += (_, e) =>
         {
-            if (!loading && e.PropertyName == nameof(AboutViewModel.AutoCheck)) IsDirty = true;
+            if (!loading && e.PropertyName == nameof(AboutViewModel.AutoCheck)) RefreshDirty();
         };
         RefreshSoundVoices(); // seeds the voice picker before the catalog answers
         if (Providers.HasLoadedAnyCatalog)
@@ -342,6 +345,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         // no catalog fetch on open (#0081): it lagged the dialog, and the Refresh button or a
         // connection-field edit loads the pickers on demand
         loading = false;
+        baseline = CaptureSnapshot();
     }
 
     public IReadOnlyList<string> FavoriteModels => settingsService.Settings.FavoriteModels.ToList();
@@ -383,6 +387,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>The listings answered: rebuild the slots, then the voice picker, and clear the error.</summary>
     internal void OnCatalogsLoaded()
     {
+        var wasDirty = IsDirty;
         loading = true; // a catalog answer rebuilds pickers, it is not a user edit
         try
         {
@@ -390,6 +395,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RefreshSoundVoices();
         }
         finally { loading = false; }
+        if (!wasDirty) baseline = CaptureSnapshot();
         Say("");
     }
 

@@ -113,6 +113,7 @@ public sealed partial class SettingsViewModel
             LabelRefreshRequested?.Invoke();
             return;
         }
+        baseline = CaptureSnapshot();
         IsDirty = false;
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }

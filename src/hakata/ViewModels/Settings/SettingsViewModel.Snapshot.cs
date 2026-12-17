@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hakata.Models;
+
+namespace Hakata.ViewModels;
+
+public sealed partial class SettingsViewModel
+{
+    SettingsSnapshot? baseline;
+
+    /// <summary>
+    /// Immutable memento of all editable fields in the settings dialog. Comparing the current
+    /// snapshot against <see cref="baseline"/> lets <see cref="IsDirty"/> clear automatically
+    /// when a user reverts an edit back to its original value.
+    /// </summary>
+    sealed record SettingsSnapshot(
+        EquatableList<ProviderSnapshot> Providers,
+        EquatableList<CustomHeaderSnapshot> CustomHeaders,
+        string BasicModel,
+        string StandardModel,
+        string BestModel,
+        string BasicProvider,
+        string StandardProvider,
+        string BestProvider,
+        string SpeechProvider,
+        string SoundProvider,
+        string SpeechModel,
+        string SoundModel,
+        string ReasoningEffort,
+        string BasicEffort,
+        string StandardEffort,
+        string BestEffort,
+        bool AutoCheckUpdates,
+        string SpeechUrl,
+        string SoundVoice,
+        string SoundUrl,
+        decimal SpeechPricePerMinute,
+        decimal SoundPricePerMChars,
+        bool CacheSound,
+        decimal SoundCacheEntries,
+        bool Transliteration,
+        decimal TransliterationMaxChars,
+        decimal SidebarWidth,
+        ThemeMode Theme,
+        bool TransliterationOnSource,
+        bool SaveExtras,
+        decimal AlternativesCount,
+        decimal Temperature,
+        bool LimitMaxTokens,
+        decimal EffectiveMaxTokens,
+        bool ChunkLongInput,
+        decimal EffectiveChunkThreshold,
+        string ProxyUrl,
+        bool GlobalHotkeyEnabled,
+        string GlobalHotkey,
+        bool DoubleCopyEnabled,
+        QuickTranslateAction QuickTranslateAction,
+        string QuickTargetLangIso,
+        string QuickFallbackLangIso,
+        string QuickPresetId,
+        QualityTier QuickTier,
+        bool ShowTrayIcon,
+        bool MinimizeToTray,
+        bool StartInTray);
+
+    sealed record ProviderSnapshot(
+        string Name,
+        string BaseUrl,
+        string ApiKey,
+        string Model,
+        EquatableList<string> ExtraModels);
+
+    sealed record CustomHeaderSnapshot(string Name, string Value);
+
+    sealed class EquatableList<T>(IReadOnlyList<T> items) : IEquatable<EquatableList<T>>
+    {
+        public IReadOnlyList<T> Items { get; } = items;
+
+        public bool Equals(EquatableList<T>? other) =>
+            other is not null && Items.SequenceEqual(other.Items);
+
+        public override bool Equals(object? obj) => Equals(obj as EquatableList<T>);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            foreach (var item in Items) hash.Add(item);
+            return hash.ToHashCode();
+        }
+    }
+
+    SettingsSnapshot CaptureSnapshot() => new(
+        Providers: new EquatableList<ProviderSnapshot>(
+            Providers.Rows.Select(r => new ProviderSnapshot(
+                r.Name ?? "",
+                r.BaseUrl ?? "",
+                r.ApiKey ?? "",
+                r.Model ?? "",
+                new EquatableList<string>(r.ExtraModels.Select(e => e.Id ?? "").ToList()))).ToList()),
+        CustomHeaders: new EquatableList<CustomHeaderSnapshot>(
+            CustomHeaders.Select(h => new CustomHeaderSnapshot(h.Name ?? "", h.Value ?? "")).ToList()),
+        BasicModel: Slots.BasicModel ?? "",
+        StandardModel: Slots.StandardModel ?? "",
+        BestModel: Slots.BestModel ?? "",
+        BasicProvider: Slots.BasicProvider ?? "",
+        StandardProvider: Slots.StandardProvider ?? "",
+        BestProvider: Slots.BestProvider ?? "",
+        SpeechProvider: Slots.SpeechProvider ?? "",
+        SoundProvider: Slots.SoundProvider ?? "",
+        SpeechModel: Slots.SpeechModel ?? "",
+        SoundModel: Slots.SoundModel ?? "",
+        ReasoningEffort: Slots.ReasoningEffort ?? "",
+        BasicEffort: Slots.BasicEffort ?? "",
+        StandardEffort: Slots.StandardEffort ?? "",
+        BestEffort: Slots.BestEffort ?? "",
+        AutoCheckUpdates: About.AutoCheck,
+        SpeechUrl: SpeechUrl ?? "",
+        SoundVoice: SoundVoice ?? "",
+        SoundUrl: SoundUrl ?? "",
+        SpeechPricePerMinute: SpeechPricePerMinute,
+        SoundPricePerMChars: SoundPricePerMChars,
+        CacheSound: CacheSound,
+        SoundCacheEntries: SoundCacheEntries,
+        Transliteration: Transliteration,
+        TransliterationMaxChars: TransliterationMaxChars,
+        SidebarWidth: SidebarWidth,
+        Theme: SelectedTheme?.Value ?? ThemeMode.System,
+        TransliterationOnSource: TransliterationOnSource,
+        SaveExtras: SaveExtras,
+        AlternativesCount: AlternativesCount,
+        Temperature: Temperature,
+        LimitMaxTokens: LimitMaxTokens,
+        EffectiveMaxTokens: LimitMaxTokens ? MaxTokens : 0m,
+        ChunkLongInput: ChunkLongInput,
+        EffectiveChunkThreshold: ChunkLongInput ? ChunkThreshold : 0m,
+        ProxyUrl: ProxyUrl ?? "",
+        GlobalHotkeyEnabled: GlobalHotkeyEnabled,
+        GlobalHotkey: GlobalHotkey ?? "",
+        DoubleCopyEnabled: DoubleCopyEnabled,
+        QuickTranslateAction: SelectedQuickTranslateAction?.Value ?? QuickTranslateAction.ShowPopup,
+        QuickTargetLangIso: SelectedQuickTargetLang?.Iso ?? "",
+        QuickFallbackLangIso: SelectedQuickFallbackLang?.Iso ?? "",
+        QuickPresetId: SelectedQuickPreset?.Id ?? "",
+        QuickTier: SelectedQuickTier?.Value ?? QualityTier.Standard,
+        ShowTrayIcon: ShowTrayIcon,
+        MinimizeToTray: MinimizeToTray,
+        StartInTray: StartInTray);
+}
