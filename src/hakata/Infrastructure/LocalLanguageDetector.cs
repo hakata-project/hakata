@@ -148,8 +148,18 @@ public static class LocalLanguageDetector
         string PreferredChars = "",
         bool UsesDiacritics = true);
 
-    static readonly LanguageProfile[] Profiles =
-    [
+    readonly record struct WeightedHit(uint LangMask, double Weight);
+    readonly record struct CharSignalMask(uint UniqueMask, uint PreferredMask);
+
+    /// <summary>
+    /// Deferred scoring tables: only initialized when statistical scoring is needed
+    /// (auto-detection or script-mismatch fallback), avoiding static heap retention on
+    /// startup or when explicit source languages match their expected script.
+    /// </summary>
+    static class Tables
+    {
+        public static readonly LanguageProfile[] Profiles =
+        [
         // ---- Latin script ------------------------------------------------
         new("en", ScriptFamily.Latin,
             Stopwords:
@@ -707,22 +717,19 @@ public static class LocalLanguageDetector
                 "ہاں", "شکر", "بہت", "اچھ", "ٹھی",
             ],
             UniqueChars: "ٹڈڑںےھہ"),
-    ];
+        ];
 
-    readonly record struct WeightedHit(uint LangMask, double Weight);
-    readonly record struct CharSignalMask(uint UniqueMask, uint PreferredMask);
+        public static readonly uint[] ScriptCandidateMasks = new uint[ScriptCount];
+        public static readonly uint DiacriticFreeLatinMask;
+        public static readonly string[] ProfileIsos = new string[Profiles.Length];
+        public static readonly FrozenDictionary<string, WeightedHit> StopwordIndex;
+        public static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> StopwordLookup;
+        public static readonly FrozenDictionary<string, WeightedHit> NgramIndex;
+        public static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> NgramLookup;
+        public static readonly CharSignalMask[] CharFastTable = new CharSignalMask[CharFastTableSize];
+        public static readonly FrozenDictionary<char, CharSignalMask> CharFallbackIndex;
 
-    static readonly uint[] ScriptCandidateMasks = new uint[ScriptCount];
-    static readonly uint DiacriticFreeLatinMask;
-    static readonly string[] ProfileIsos = new string[Profiles.Length];
-    static readonly FrozenDictionary<string, WeightedHit> StopwordIndex;
-    static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> StopwordLookup;
-    static readonly FrozenDictionary<string, WeightedHit> NgramIndex;
-    static readonly FrozenDictionary<string, WeightedHit>.AlternateLookup<ReadOnlySpan<char>> NgramLookup;
-    static readonly CharSignalMask[] CharFastTable = new CharSignalMask[CharFastTableSize];
-    static readonly FrozenDictionary<char, CharSignalMask> CharFallbackIndex;
-
-    static LocalLanguageDetector()
+        static Tables()
     {
         if (Profiles.Length > 32)
             throw new InvalidOperationException("Profiles count exceeds 32-bit candidate mask capacity.");
@@ -786,6 +793,7 @@ public static class LocalLanguageDetector
                 fallbackChars[ch] = signal;
         }
         CharFallbackIndex = fallbackChars.ToFrozenDictionary();
+        }
     }
 
     /// <summary>
@@ -947,13 +955,13 @@ public static class LocalLanguageDetector
         iso = string.Empty;
         confidence = 0;
 
-        var candidateMask = ScriptCandidateMasks[(int)script];
+        var candidateMask = Tables.ScriptCandidateMasks[(int)script];
         if (candidateMask == 0) return false;
 
-        Span<double> scores = stackalloc double[Profiles.Length];
-        Span<int> hits = stackalloc int[Profiles.Length];
-        Span<int> strongHits = stackalloc int[Profiles.Length];
-        Span<int> uniqueCharHits = stackalloc int[Profiles.Length];
+        Span<double> scores = stackalloc double[Tables.Profiles.Length];
+        Span<int> hits = stackalloc int[Tables.Profiles.Length];
+        Span<int> strongHits = stackalloc int[Tables.Profiles.Length];
+        Span<int> uniqueCharHits = stackalloc int[Tables.Profiles.Length];
 
         var hasLatinDiacritics = false;
         var scoredLetters = 0;
@@ -976,7 +984,7 @@ public static class LocalLanguageDetector
         // contains Latin diacritics.
         if (script == ScriptFamily.Latin && hasLatinDiacritics)
         {
-            var penMask = DiacriticFreeLatinMask & candidateMask;
+            var penMask = Tables.DiacriticFreeLatinMask & candidateMask;
             while (penMask != 0)
             {
                 var idx = BitOperations.TrailingZeroCount(penMask);
@@ -1032,7 +1040,7 @@ public static class LocalLanguageDetector
         if (totalLetters < 5 && uniqueCharHits[bestIdx] == 0 && bestScore < 6.0)
             return false;
 
-        iso = ProfileIsos[bestIdx];
+        iso = Tables.ProfileIsos[bestIdx];
         return true;
     }
 
@@ -1171,10 +1179,10 @@ public static class LocalLanguageDetector
     {
         if (ch < CharFastTableSize)
         {
-            signal = CharFastTable[ch];
+            signal = Tables.CharFastTable[ch];
             return (signal.UniqueMask | signal.PreferredMask) != 0;
         }
-        return CharFallbackIndex.TryGetValue(ch, out signal);
+        return Tables.CharFallbackIndex.TryGetValue(ch, out signal);
     }
 
     static void ApplyCharSignal(
@@ -1222,7 +1230,7 @@ public static class LocalLanguageDetector
         wordBuf[0] = '_';
         wordBuf[wordLen + 1] = '_';
 
-        if (StopwordLookup.TryGetValue(wordBuf.Slice(1, wordLen), out var swHit))
+        if (Tables.StopwordLookup.TryGetValue(wordBuf.Slice(1, wordLen), out var swHit))
         {
             var mask = swHit.LangMask & candidateMask;
             while (mask != 0)
@@ -1241,7 +1249,7 @@ public static class LocalLanguageDetector
         {
             for (var n = 2; n <= 4 && i + n <= paddedLen; n++)
             {
-                if (!NgramLookup.TryGetValue(padded.Slice(i, n), out var ngHit)) continue;
+                if (!Tables.NgramLookup.TryGetValue(padded.Slice(i, n), out var ngHit)) continue;
                 var mask = ngHit.LangMask & candidateMask;
                 while (mask != 0)
                 {

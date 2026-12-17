@@ -118,6 +118,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         Opened += (_, _) =>
         {
             hasOpened = true;
+            if (!agoTimer.IsEnabled) agoTimer.Start();
             RestorePosition();
             WorkspaceView.FocusInput();
             AttachHotkeys();
@@ -148,11 +149,22 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         agoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         agoTimer.Tick += (_, _) => ViewModel.History.RefreshAgo();
-        agoTimer.Start();
 
         recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         recordingTimer.Tick += (_, _) => ViewModel.Dictation.TickRecording();
-        recordingTimer.Start();
+        ViewModel.Dictation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(DictationViewModel.IsRecording)) return;
+            if (ViewModel.Dictation.IsRecording)
+            {
+                if (!recordingTimer.IsEnabled) recordingTimer.Start();
+            }
+            else
+            {
+                recordingTimer.Stop();
+            }
+        };
+        if (ViewModel.Dictation.IsRecording) recordingTimer.Start();
 
         disarmTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         disarmTimer.Tick += (_, _) =>
@@ -476,6 +488,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ViewModel.CommitOutputEdit();
         if (hasOpened && IsVisible) SaveGeometry();
         try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
+        agoTimer.Stop();
         Hide();
         TrayStateChanged?.Invoke();
     }
@@ -484,6 +497,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         if (closed) return;
         if (!IsVisible) Show();
+        ViewModel.History.RefreshAgo();
+        if (!agoTimer.IsEnabled) agoTimer.Start();
         if (WindowState == WindowState.Minimized)
             WindowState = settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
         Activate();

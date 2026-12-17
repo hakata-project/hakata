@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -97,10 +98,21 @@ public sealed class SoundCache
         // simply counts as a cache miss, like any unreadable clip
         var bytes = StoreFile.ReadAllBytesCapped(path, StoreFile.MaxStoreBytes);
         if (!HistoryCrypto.IsEncrypted(bytes)) return null;
-        var plain = HistoryCrypto.Decrypt(k, bytes, HistoryCrypto.SoundAad);
-        var split = Array.IndexOf(plain, (byte)'\n');
-        if (split <= 0) return null;
-        return (plain[(split + 1)..], Encoding.UTF8.GetString(plain, 0, split));
+        var plainBuf = ArrayPool<byte>.Shared.Rent(bytes.Length);
+        var plainLen = 0;
+        try
+        {
+            plainLen = HistoryCrypto.Decrypt(k, bytes, plainBuf, HistoryCrypto.SoundAad);
+            var plain = plainBuf.AsSpan(0, plainLen);
+            var split = plain.IndexOf((byte)'\n');
+            if (split <= 0) return null;
+            return (plain[(split + 1)..].ToArray(), Encoding.UTF8.GetString(plain[..split]));
+        }
+        finally
+        {
+            if (plainLen > 0) CryptographicOperations.ZeroMemory(plainBuf.AsSpan(0, plainLen));
+            ArrayPool<byte>.Shared.Return(plainBuf);
+        }
     }
 
     public void Put(string entryId, string key, byte[] audio, string mimeType)
@@ -113,15 +125,25 @@ public sealed class SoundCache
             if (k is null) return; // a locked key cannot encrypt: the write is a miss, not an error
             try
             {
-                var mimeBytes = Encoding.UTF8.GetBytes(mimeType);
-                var plain = new byte[mimeBytes.Length + 1 + audio.Length];
-                mimeBytes.CopyTo(plain, 0);
-                plain[mimeBytes.Length] = (byte)'\n';
-                audio.CopyTo(plain, mimeBytes.Length + 1);
-                var path = PathOf(entryId, key, k);
-                // a clip of the user's text is private, like the history: the mode is set on the file
-                // handle before the first byte lands, so the clip is never briefly world-readable
-                StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain, HistoryCrypto.SoundAad));
+                var mimeByteCount = Encoding.UTF8.GetByteCount(mimeType);
+                var totalLen = mimeByteCount + 1 + audio.Length;
+                var plainBuf = ArrayPool<byte>.Shared.Rent(totalLen);
+                try
+                {
+                    var plain = plainBuf.AsSpan(0, totalLen);
+                    Encoding.UTF8.GetBytes(mimeType, plain);
+                    plain[mimeByteCount] = (byte)'\n';
+                    audio.CopyTo(plain[(mimeByteCount + 1)..]);
+                    var path = PathOf(entryId, key, k);
+                    // a clip of the user's text is private, like the history: the mode is set on the file
+                    // handle before the first byte lands, so the clip is never briefly world-readable
+                    StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain, HistoryCrypto.SoundAad));
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(plainBuf.AsSpan(0, totalLen));
+                    ArrayPool<byte>.Shared.Return(plainBuf);
+                }
             }
             finally
             {

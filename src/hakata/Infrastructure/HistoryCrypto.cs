@@ -44,34 +44,44 @@ internal static class HistoryCrypto
             && (head.AsSpan().SequenceEqual(MagicV2) || head.AsSpan().SequenceEqual(MagicV1));
     }
 
-    public static byte[] Encrypt(byte[] key, byte[] plaintext) =>
+    public static byte[] Encrypt(byte[] key, ReadOnlySpan<byte> plaintext) =>
         EncryptCore(key, plaintext, MagicV1, ReadOnlySpan<byte>.Empty);
 
-    public static byte[] Encrypt(byte[] key, byte[] plaintext, ReadOnlySpan<byte> aad) =>
+    public static byte[] Encrypt(byte[] key, ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> aad) =>
         EncryptCore(key, plaintext, MagicV2, aad);
 
-    static byte[] EncryptCore(byte[] key, byte[] plaintext, byte[] magic, ReadOnlySpan<byte> aad)
+    static byte[] EncryptCore(byte[] key, ReadOnlySpan<byte> plaintext, byte[] magic, ReadOnlySpan<byte> aad)
     {
-        var nonce = RandomNumberGenerator.GetBytes(NonceSize);
-        var tag = new byte[TagSize];
-        var cipher = new byte[plaintext.Length];
+        var headerLen = magic.Length + NonceSize + TagSize;
+        var file = new byte[headerLen + plaintext.Length];
+        magic.CopyTo(file, 0);
+        var nonce = file.AsSpan(magic.Length, NonceSize);
+        RandomNumberGenerator.Fill(nonce);
+        var tag = file.AsSpan(magic.Length + NonceSize, TagSize);
+        var cipher = file.AsSpan(headerLen, plaintext.Length);
         using var gcm = new AesGcm(key, TagSize);
         gcm.Encrypt(nonce, plaintext, cipher, tag, aad);
-        var file = new byte[magic.Length + NonceSize + TagSize + cipher.Length];
-        magic.CopyTo(file, 0);
-        nonce.CopyTo(file, magic.Length);
-        tag.CopyTo(file, magic.Length + NonceSize);
-        cipher.CopyTo(file, magic.Length + NonceSize + TagSize);
         return file;
     }
 
     /// <summary>Throws <see cref="CryptographicException"/> on a tampered or wrongly-keyed file.</summary>
     public static byte[] Decrypt(byte[] key, byte[] file, ReadOnlySpan<byte> aad = default)
     {
+        var headerLen = MagicV2.Length + NonceSize + TagSize;
+        if (file.Length < headerLen)
+            throw new CryptographicException("not an encrypted history");
+        var plain = new byte[file.Length - headerLen];
+        Decrypt(key, file, plain, aad);
+        return plain;
+    }
+
+    /// <summary>Decrypts <paramref name="file"/> into <paramref name="destination"/> and returns the plaintext byte count.</summary>
+    public static int Decrypt(byte[] key, ReadOnlySpan<byte> file, Span<byte> destination, ReadOnlySpan<byte> aad = default)
+    {
         // a file cut below magic + nonce + tag is a truncated store: report it as a failed
         // decryption, not as a bad argument, so Load treats it like any tampered store
-        var isV2 = file.AsSpan().StartsWith(MagicV2);
-        var isV1 = !isV2 && file.AsSpan().StartsWith(MagicV1);
+        var isV2 = file.StartsWith(MagicV2);
+        var isV1 = !isV2 && file.StartsWith(MagicV1);
         if ((!isV2 && !isV1) || file.Length < MagicV2.Length + NonceSize + TagSize)
             throw new CryptographicException("not an encrypted history");
         // an oversized file is not a store this app wrote (the history is capped at 200 entries):
@@ -80,14 +90,14 @@ internal static class HistoryCrypto
         if (file.Length > StoreFile.MaxStoreBytes)
             throw new CryptographicException("encrypted store is over the size cap");
         var magicLen = MagicV2.Length;
-        var nonce = file.AsSpan(magicLen, NonceSize);
-        var tag = file.AsSpan(magicLen + NonceSize, TagSize);
-        var cipher = file.AsSpan(magicLen + NonceSize + TagSize);
-        var plain = new byte[cipher.Length];
+        var nonce = file.Slice(magicLen, NonceSize);
+        var tag = file.Slice(magicLen + NonceSize, TagSize);
+        var cipher = file.Slice(magicLen + NonceSize + TagSize);
+        var plain = destination[..cipher.Length];
         using var gcm = new AesGcm(key, TagSize);
         if (isV2) gcm.Decrypt(nonce, cipher, tag, plain, aad);
         else gcm.Decrypt(nonce, cipher, tag, plain);
-        return plain;
+        return cipher.Length;
     }
 
     public static string KeyPath(string dir, string fileName = "history.key") => Path.Combine(dir, fileName);
