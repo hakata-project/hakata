@@ -27,8 +27,7 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         settingsService.PricesChanged += OnPricesChanged;
 
         // OpenRouter-style providers publish per-model prices on /models; fill an untouched pair once, quietly.
-        if (settings.InputPricePerMTok <= 0 && settings.OutputPricePerMTok <= 0 && settings.HasProvider)
-            _ = AutoPriceAsync();
+        TryAutoPriceCurrentRoute();
     }
 
     // the settings service outlives a profile swap's view model; an undisposed subscription would leak it
@@ -47,20 +46,30 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     public decimal InputPrice
     {
-        get => (decimal)settings.InputPricePerMTok;
-        set => settingsService.TrySetPrices((double)value, settings.OutputPricePerMTok);
+        get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Input;
+        set
+        {
+            var route = settings.Route(settings.Tier);
+            var (_, output) = settings.PricesFor(route);
+            settingsService.TrySetPrices(route, (double)value, output);
+        }
     }
 
     public decimal OutputPrice
     {
-        get => (decimal)settings.OutputPricePerMTok;
-        set => settingsService.TrySetPrices(settings.InputPricePerMTok, (double)value);
+        get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Output;
+        set
+        {
+            var route = settings.Route(settings.Tier);
+            var (input, _) = settings.PricesFor(route);
+            settingsService.TrySetPrices(route, input, (double)value);
+        }
     }
 
     public void SetUsage(TokenUsage usage)
     {
         lastUsage = usage;
-        UsageLabel = usage.Label(settings);
+        UsageLabel = usage.Label(settings.Route(settings.Tier));
     }
 
     /// <summary>A restored entry renders with the prices frozen on it, not the live ones.</summary>
@@ -68,6 +77,16 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     {
         lastUsage = null;
         UsageLabel = entry.UsageLabel;
+    }
+
+    /// <summary>Refreshes footer price bindings after the active tier or model changes, and auto-prices
+    /// an unconfigured non-local route when the provider publishes a catalog price.</summary>
+    public void RefreshForRoute()
+    {
+        OnPropertyChanged(nameof(InputPrice));
+        OnPropertyChanged(nameof(OutputPrice));
+        RepriceLastRun();
+        TryAutoPriceCurrentRoute();
     }
 
     void OnPricesChanged()
@@ -86,18 +105,26 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     void RepriceLastRun()
     {
-        if (lastUsage is { } usage) UsageLabel = usage.Label(settings);
+        if (lastUsage is { } usage) UsageLabel = usage.Label(settings.Route(settings.Tier));
     }
 
-    async Task AutoPriceAsync()
+    void TryAutoPriceCurrentRoute()
+    {
+        if (!settings.HasProvider) return;
+        var route = settings.Route(settings.Tier);
+        if (SecretGuard.IsLocalEndpoint(route.BaseUrl)) return;
+        var (input, output) = settings.PricesFor(route);
+        if (settings.HasExplicitPrice(route) || input > 0 || output > 0) return;
+        _ = AutoPriceAsync(route);
+    }
+
+    async Task AutoPriceAsync(ProviderRoute route)
     {
         try
         {
-            // the prices of the listing the current tier actually sends to
-            var route = settings.Route(settings.Tier);
             var catalog = await provider.ListModelCatalogAsync(route);
             if (CatalogApi.PublishedPriceFor(catalog, route.Model) is not { } price) return;
-            settingsService.SetPrices(price.Input, price.Output, onlyIfUntouched: true); // the user typed meanwhile wins
+            settingsService.SetPrices(route, price.Input, price.Output, onlyIfUntouched: true); // the user typed meanwhile wins
         }
         catch
         {

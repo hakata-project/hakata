@@ -234,6 +234,8 @@ public sealed class SettingsService
         if (!Enum.IsDefined(settings.QuickTranslateTier)) settings.QuickTranslateTier = QualityTier.Standard;
         settings.InputPricePerMTok = SanitizePrice(settings.InputPricePerMTok);
         settings.OutputPricePerMTok = SanitizePrice(settings.OutputPricePerMTok);
+        SanitizeProviderPrices(settings);
+        MigrateLegacyPrices(settings);
         settings.SpeechPricePerMinute = SanitizePrice(settings.SpeechPricePerMinute);
         settings.SoundPricePerMChars = SanitizePrice(settings.SoundPricePerMChars);
         settings.SoundCacheEntries = Math.Max(0, settings.SoundCacheEntries);
@@ -469,29 +471,102 @@ public sealed class SettingsService
     /// <paramref name="save"/> is false), and tell the bindings.
     /// A view model guarding a value it does not own is what shipped #0068/#0069.
     /// </summary>
-    public void SetPrices(double input, double output, bool onlyIfUntouched = false, bool save = true)
+    public void SetPrices(double input, double output, bool onlyIfUntouched = false, bool save = true) =>
+        SetPrices(Settings.Route(Settings.Tier), input, output, onlyIfUntouched, save);
+
+    /// <summary>Applies a price pair to a specific <paramref name="route"/> (its provider + model),
+    /// or to the legacy global pair when no providers are configured yet.</summary>
+    public void SetPrices(ProviderRoute route, double input, double output, bool onlyIfUntouched = false, bool save = true)
     {
+        input = SanitizePrice(input);
+        output = SanitizePrice(output);
+        if (Settings.Providers.Count == 0)
+        {
+            // a pair the user typed wins over a published one
+            if (onlyIfUntouched && (Settings.InputPricePerMTok > 0 || Settings.OutputPricePerMTok > 0)) return;
+            if (Settings.InputPricePerMTok == input && Settings.OutputPricePerMTok == output) return;
+            Settings.InputPricePerMTok = input;
+            Settings.OutputPricePerMTok = output;
+            if (save) Save();
+            PricesChanged?.Invoke();
+            return;
+        }
+
+        var connection = Settings.Connection(route.Provider);
+        var hasExplicit = connection.TryGetPrice(route.Model, out var existing);
+        var (curIn, curOut) = hasExplicit ? (existing.Input, existing.Output) : Settings.PricesFor(route);
         // a pair the user typed wins over a published one
-        if (onlyIfUntouched && (Settings.InputPricePerMTok > 0 || Settings.OutputPricePerMTok > 0)) return;
-        if (Settings.InputPricePerMTok == input && Settings.OutputPricePerMTok == output) return;
-        Settings.InputPricePerMTok = input;
-        Settings.OutputPricePerMTok = output;
+        if (onlyIfUntouched && (hasExplicit || curIn > 0 || curOut > 0)) return;
+        if (hasExplicit && curIn == input && curOut == output) return;
+        connection.SetPrice(route.Model, input, output);
+        Settings.InputPricePerMTok = 0;
+        Settings.OutputPricePerMTok = 0;
         if (save) Save();
         PricesChanged?.Invoke();
     }
 
-    /// <summary>Sets prices without throwing if saving to disk fails.</summary>
-    public bool TrySetPrices(double input, double output, bool onlyIfUntouched = false)
+    /// <summary>Sets prices for the active tier's route without throwing if saving to disk fails.</summary>
+    public bool TrySetPrices(double input, double output, bool onlyIfUntouched = false) =>
+        TrySetPrices(Settings.Route(Settings.Tier), input, output, onlyIfUntouched);
+
+    /// <summary>Sets prices for <paramref name="route"/> without throwing if saving to disk fails.</summary>
+    public bool TrySetPrices(ProviderRoute route, double input, double output, bool onlyIfUntouched = false)
     {
         try
         {
-            SetPrices(input, output, onlyIfUntouched);
+            SetPrices(route, input, output, onlyIfUntouched);
             return true;
         }
         catch
         {
             return false;
         }
+    }
+
+    static void SanitizeProviderPrices(AppSettings settings)
+    {
+        foreach (var provider in settings.Providers)
+        {
+            var normalized = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+            if (provider.ModelPrices is not null)
+            {
+                foreach (var (rawKey, rawPrice) in provider.ModelPrices)
+                {
+                    if (rawPrice is null) continue;
+                    var key = rawKey?.Trim() ?? "";
+                    normalized[key] = new ModelPrice
+                    {
+                        Input = SanitizePrice(rawPrice.Input),
+                        Output = SanitizePrice(rawPrice.Output),
+                    };
+                }
+            }
+            provider.ModelPrices = normalized;
+        }
+    }
+
+    /// <summary>Moves legacy global InputPricePerMTok/OutputPricePerMTok onto a non-local provider's model
+    /// so local servers (Ollama, LM Studio) never inherit cloud tariffs.</summary>
+    static void MigrateLegacyPrices(AppSettings settings)
+    {
+        if (settings.Providers.Count == 0) return;
+        if (settings.InputPricePerMTok <= 0 && settings.OutputPricePerMTok <= 0) return;
+        if (!settings.HasPerModelPrices)
+        {
+            var activeRoute = settings.Route(settings.Tier);
+            if (!string.IsNullOrWhiteSpace(activeRoute.BaseUrl) && !SecretGuard.IsLocalEndpoint(activeRoute.BaseUrl))
+            {
+                settings.Connection(activeRoute.Provider)
+                    .SetPrice(activeRoute.Model, settings.InputPricePerMTok, settings.OutputPricePerMTok);
+            }
+            else if (settings.Providers.FirstOrDefault(p =>
+                         !string.IsNullOrWhiteSpace(p.BaseUrl) && !SecretGuard.IsLocalEndpoint(p.BaseUrl)) is { } cloud)
+            {
+                cloud.SetPrice(cloud.Model, settings.InputPricePerMTok, settings.OutputPricePerMTok);
+            }
+        }
+        settings.InputPricePerMTok = 0;
+        settings.OutputPricePerMTok = 0;
     }
 
     /// <summary>Applies a live setting and saves it in the same step, so a toggle cannot forget the

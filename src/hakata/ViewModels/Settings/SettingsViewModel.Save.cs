@@ -105,7 +105,7 @@ public sealed partial class SettingsViewModel
         // below then performs a single atomic write of the same file.
         try
         {
-            if (Slots.HasPublishedPrices) settingsService.SetPrices(Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
+            if (Slots.HasPublishedPrices) settingsService.SetPrices(settings.Route(settings.Tier), Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
             settingsService.Save();
         }
         catch (Exception ex)

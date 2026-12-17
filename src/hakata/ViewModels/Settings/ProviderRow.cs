@@ -18,6 +18,7 @@ namespace Hakata.ViewModels;
 public sealed partial class ProviderRow : Observable
 {
     readonly ProvidersViewModel owner;
+    readonly Dictionary<string, ModelPrice> modelPrices;
 
     public ProviderRow(ProvidersViewModel owner, ProviderConfig config)
     {
@@ -26,6 +27,7 @@ public sealed partial class ProviderRow : Observable
         baseUrl = config.BaseUrl;
         apiKey = config.ApiKey;
         model = config.Model;
+        modelPrices = ClonePrices(config.ModelPrices);
         foreach (var id in config.ExtraModels ?? []) ExtraModels.Add(new ExtraModelRow(this, id));
         extraModelsExpanded = ExtraModels.Count > 0;
         // after the seeding loop, so construction itself fires nothing
@@ -133,7 +135,20 @@ public sealed partial class ProviderRow : Observable
         ApiKey = ApiKey?.Trim() ?? "",
         Model = Model?.Trim() ?? "",
         ExtraModels = ParseIds(ExtraModels.Select(r => r.Id)),
+        ModelPrices = ClonePrices(modelPrices),
     };
+
+    static Dictionary<string, ModelPrice> ClonePrices(Dictionary<string, ModelPrice>? source)
+    {
+        var copy = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+        if (source is null) return copy;
+        foreach (var (key, value) in source)
+        {
+            if (value is null) continue;
+            copy[key?.Trim() ?? ""] = new ModelPrice { Input = value.Input, Output = value.Output };
+        }
+        return copy;
+    }
 
     partial void OnNameChanged(string? oldValue, string? newValue) => owner.RenameProvider(this, oldValue, newValue);
     partial void OnBaseUrlChanged(string? value)

@@ -20,6 +20,13 @@ public static class AppJson
     };
 }
 
+/// <summary>Per-1M-token pricing pair for one model on a provider.</summary>
+public sealed class ModelPrice
+{
+    public double Input { get; set; }
+    public double Output { get; set; }
+}
+
 /// <summary>One provider: a named OpenAI-compatible connection with its own default model.</summary>
 public sealed class ProviderConfig
 {
@@ -44,6 +51,46 @@ public sealed class ProviderConfig
     // hand-entered model ids the provider accepts but its /models listing may not show; offered in the
     // model pickers only — nothing retries or falls back to them on its own
     public List<string> ExtraModels { get; set; } = [];
+
+    // per-model prices (per 1M tokens) for models on this provider; empty key ("") applies when a route has no model id
+    public Dictionary<string, ModelPrice> ModelPrices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Looks up a configured price for <paramref name="model"/> on this provider (case-insensitive).</summary>
+    public bool TryGetPrice(string? model, out ModelPrice price)
+    {
+        price = null!;
+        if (ModelPrices is null || ModelPrices.Count == 0) return false;
+        var key = model?.Trim() ?? "";
+        if (ModelPrices.TryGetValue(key, out var direct) && direct is not null)
+        {
+            price = direct;
+            return true;
+        }
+        foreach (var (k, v) in ModelPrices)
+        {
+            if (v is not null && string.Equals(k.Trim(), key, StringComparison.OrdinalIgnoreCase))
+            {
+                price = v;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Sets the price for <paramref name="model"/> on this provider.</summary>
+    public void SetPrice(string? model, double input, double output)
+    {
+        ModelPrices ??= new(StringComparer.OrdinalIgnoreCase);
+        var key = model?.Trim() ?? "";
+        if (ModelPrices.Comparer != StringComparer.OrdinalIgnoreCase)
+        {
+            var normalized = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in ModelPrices)
+                if (v is not null) normalized[k.Trim()] = v;
+            ModelPrices = normalized;
+        }
+        ModelPrices[key] = new ModelPrice { Input = input, Output = output };
+    }
 
     /// <summary>Case-insensitive match on the trimmed name; the one rule every name comparison uses.</summary>
     public static bool SameName(string? a, string? b) =>
@@ -77,7 +124,14 @@ public enum QuickTranslateAction
     PasteResult,
 }
 
-public sealed record ProviderRoute(string Provider, string BaseUrl, string ApiKey, string Model, string Effort);
+public sealed record ProviderRoute(
+    string Provider,
+    string BaseUrl,
+    string ApiKey,
+    string Model,
+    string Effort,
+    double InputPricePerMTok = 0,
+    double OutputPricePerMTok = 0);
 
 /// <summary>User's own providers plus app state that outlives a run.</summary>
 public sealed class AppSettings
@@ -237,11 +291,36 @@ public sealed class AppSettings
     // translation options
     public TranslationOptions Options { get; set; } = new();
 
-    // cost estimate, per 1M tokens, in whatever currency the provider bills; 0 hides the cost
-    // shortcut: one price pair for every provider, so a setup that spreads its tiers over a cheap and a
-    // premium provider prices all of them alike; add per-provider prices when a wrong estimate starts to matter
+    // legacy/fallback cost estimate per 1M tokens; per-model prices live on ProviderConfig.ModelPrices
     public double InputPricePerMTok { get; set; }
     public double OutputPricePerMTok { get; set; }
+
+    /// <summary>True when at least one provider already carries per-model prices.</summary>
+    [JsonIgnore]
+    internal bool HasPerModelPrices =>
+        Providers.Any(p => p.ModelPrices is { Count: > 0 });
+
+    /// <summary>True when <paramref name="route"/> has an explicit entry in its provider's <see cref="ProviderConfig.ModelPrices"/>.</summary>
+    public bool HasExplicitPrice(ProviderRoute route) =>
+        Providers.Count > 0 && Connection(route.Provider).TryGetPrice(route.Model, out _);
+
+    /// <summary>Resolved per-1M-token prices for <paramref name="route"/>: the provider's per-model price when set,
+    /// else (0, 0) once per-model pricing is in use, else the legacy global fallback.</summary>
+    public (double Input, double Output) PricesFor(ProviderRoute route)
+    {
+        if (Providers.Count > 0)
+        {
+            var connection = Connection(route.Provider);
+            if (connection.TryGetPrice(route.Model, out var modelPrice))
+                return (modelPrice.Input, modelPrice.Output);
+            if (HasPerModelPrices)
+                return (0, 0);
+        }
+        return (InputPricePerMTok, OutputPricePerMTok);
+    }
+
+    /// <summary>Resolved per-1M-token prices for <paramref name="tier"/>.</summary>
+    public (double Input, double Output) PricesFor(QualityTier tier) => PricesFor(Route(tier));
 
     /// <summary>True once any provider has a base URL; a first run has none.</summary>
     [JsonIgnore]
@@ -286,9 +365,18 @@ public sealed class AppSettings
         return MakeRoute(Connection(providerName), model?.Trim() ?? "", "");
     }
 
-    private static ProviderRoute MakeRoute(ProviderConfig connection, string model, string effort) =>
-        new(connection.Name?.Trim() ?? "", connection.BaseUrl?.Trim() ?? "",
-            connection.ApiKey?.Trim() ?? "", model, effort);
+    ProviderRoute MakeRoute(ProviderConfig connection, string model, string effort)
+    {
+        double input, output;
+        if (connection.TryGetPrice(model, out var modelPrice))
+            (input, output) = (modelPrice.Input, modelPrice.Output);
+        else if (HasPerModelPrices)
+            (input, output) = (0, 0);
+        else
+            (input, output) = (InputPricePerMTok, OutputPricePerMTok);
+        return new(connection.Name?.Trim() ?? "", connection.BaseUrl?.Trim() ?? "",
+            connection.ApiKey?.Trim() ?? "", model, effort, input, output);
+    }
 
     /// <summary>The model the current quality tier will actually send, overrides included.</summary>
     [JsonIgnore]

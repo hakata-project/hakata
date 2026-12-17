@@ -1077,7 +1077,7 @@ public partial class SelfTest
         var priceRaised = new List<string>();
         usage.PropertyChanged += (_, e) => priceRaised.Add(e.PropertyName!);
         pvm.SaveCommand.Execute(null);
-        Assert.True(priced.Settings.InputPricePerMTok == 2 && priced.Settings.OutputPricePerMTok == 8,
+        Assert.True(priced.Settings.PricesFor(priced.Settings.Route(priced.Settings.Tier)) == (2, 8),
             "routing: Save applies the stashed published price");
         Assert.True(priceRaised.Contains(nameof(UsageViewModel.InputPrice)) && priceRaised.Contains(nameof(UsageViewModel.OutputPrice)),
             "routing: the dialog's SetPrices raises PricesChanged, so the footer VM re-notifies InputPrice/OutputPrice with no RefreshPrices");
@@ -1094,7 +1094,7 @@ public partial class SelfTest
         var typedClosed = false;
         tvm.CloseRequested += (_, _) => typedClosed = true;
         tvm.SaveCommand.Execute(null);
-        Assert.True(typed.Settings.InputPricePerMTok == 5 && typedClosed,
+        Assert.True(typed.Settings.PricesFor(typed.Settings.Route(typed.Settings.Tier)).Input == 5 && typedClosed,
             "routing: Save keeps the user's typed price and closes the dialog");
 
         await ReloadAbortKeepsWalking(); // a row timeout must not abort the provider walk
@@ -1200,7 +1200,7 @@ public partial class SelfTest
             $"save failure: the error says the new config is live but not saved ({vm.Error})");
         Assert.True(republished == 1, "save failure: the header model label republish was attempted");
         Assert.True(!closed, "save failure: the failed save leaves the dialog open");
-        Assert.True(svc.Settings.InputPricePerMTok == 2 && svc.Settings.Providers.Count == 1,
+        Assert.True(svc.Settings.PricesFor(svc.Settings.Route(svc.Settings.Tier)) == (2, 8) && svc.Settings.Providers.Count == 1,
             "save failure: the live settings carry the new values even though the disk write failed");
     });
 
@@ -1258,6 +1258,88 @@ public partial class SelfTest
         usage.InputPrice = 1;
         Assert.True(usage.UsageLabel.EndsWith("~$11.5000"),
             $"prices: a price write re-prices the last run's label ('{usage.UsageLabel}')");
+    });
+
+    /// <summary>Per-(provider, model) pricing: cloud prices never leak onto local providers (Ollama)
+    /// or other models on the same provider, Settings Save preserves them, and legacy global prices
+    /// migrate onto a non-local provider on load.</summary>
+    [AvaloniaFact]
+    public void PerModelPricingIsolatesLocalAndModels() => WithTempHome(_ =>
+    {
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig { Name = "Cloud", BaseUrl = "https://openrouter.ai/api/v1", Model = "gpt-4o-mini" },
+                new ProviderConfig { Name = "Local", BaseUrl = "http://localhost:11434", Model = "translategemma" },
+            ],
+            BasicProvider = "Cloud",
+            BasicModel = "gpt-4o-mini",
+            StandardProvider = "Local",
+            StandardModel = "translategemma",
+            BestProvider = "Cloud",
+            BestModel = "claude-sonnet",
+            Tier = QualityTier.Basic,
+        };
+        var svc = new SettingsService(settings);
+        var usage = new UsageViewModel(svc, new EmptyCatalog());
+
+        // set distinct prices on two models of the same cloud provider
+        usage.InputPrice = 0.15m;
+        usage.OutputPrice = 0.60m;
+
+        settings.Tier = QualityTier.Best;
+        usage.RefreshForRoute();
+        Assert.Equal(0m, usage.InputPrice);
+        Assert.Equal(0m, usage.OutputPrice);
+        usage.InputPrice = 3m;
+        usage.OutputPrice = 15m;
+
+        // local provider stays $0 and never inherits cloud prices
+        settings.Tier = QualityTier.Standard;
+        usage.RefreshForRoute();
+        Assert.Equal(0m, usage.InputPrice);
+        Assert.Equal(0m, usage.OutputPrice);
+        var localRoute = settings.Route(QualityTier.Standard);
+        Assert.Equal((0d, 0d), settings.PricesFor(localRoute));
+        Assert.Null(Pricing.Cost(new TokenUsage(10_000, 2_000, Estimated: false), localRoute));
+
+        // both cloud models retain their independent prices
+        Assert.Equal((0.15, 0.60), settings.PricesFor(QualityTier.Basic));
+        Assert.Equal((3.0, 15.0), settings.PricesFor(QualityTier.Best));
+
+        // Settings dialog Save preserves per-model prices on every provider
+        using var http = new HttpClient();
+        var svm = new SettingsViewModel(svc, http);
+        svm.SaveCommand.Execute(null);
+        var reloaded = SettingsService.Load();
+        Assert.Equal((0.15, 0.60), reloaded.PricesFor(QualityTier.Basic));
+        Assert.Equal((0.0, 0.0), reloaded.PricesFor(QualityTier.Standard));
+        Assert.Equal((3.0, 15.0), reloaded.PricesFor(QualityTier.Best));
+
+        // Legacy global prices migrate onto the non-local provider and never stick to localhost
+        WithTempHome(_ =>
+        {
+            File.WriteAllText(AppSettings.FilePath, """
+            {
+              "Providers": [
+                { "Name": "Local", "BaseUrl": "http://localhost:11434", "Model": "translategemma" },
+                { "Name": "Cloud", "BaseUrl": "https://api.example/v1", "Model": "gpt-4o" }
+              ],
+              "StandardProvider": "Local",
+              "BestProvider": "Cloud",
+              "Tier": "standard",
+              "InputPricePerMTok": 2.5,
+              "OutputPricePerMTok": 10.0
+            }
+            """);
+            var migrated = SettingsService.Load();
+            Assert.Equal(2, migrated.Providers.Count);
+            Assert.Equal(0d, migrated.InputPricePerMTok);
+            Assert.Equal(0d, migrated.OutputPricePerMTok);
+            Assert.Equal((0d, 0d), migrated.PricesFor(QualityTier.Standard));
+            Assert.Equal((2.5, 10.0), migrated.PricesFor(QualityTier.Best));
+        });
     });
 
     [AvaloniaFact]

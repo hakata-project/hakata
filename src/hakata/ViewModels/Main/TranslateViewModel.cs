@@ -182,6 +182,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(HasProvider)); // a provider added in Settings unblocks the run button
         OnPropertyChanged(nameof(ModelName));
         OnPropertyChanged(nameof(IsLongInput));
+        Usage?.RefreshForRoute();
     }
 
     /// <summary>Rebuilds the model menu for the current tier (see <see cref="ModelMenu"/>).</summary>

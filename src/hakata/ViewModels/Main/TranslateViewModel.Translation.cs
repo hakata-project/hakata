@@ -36,19 +36,22 @@ public sealed partial class TranslateViewModel
         else if (ReferenceEquals(entry, History.Current)) Usage.SetUsage(entry);
     }
 
-    /// <summary>An extra request's tokens join the entry's bill at the prices frozen on it; an entry
-    /// that vanished (or none at all) lets them ride the next one at the live prices.</summary>
-    void AddUsage(HistoryEntry? entry, TokenUsage usage)
+    /// <summary>An extra request's tokens join the entry's bill at the route's prices (or the entry's
+    /// frozen prices when no explicit route is given); an entry that vanished (or none at all) lets them
+    /// ride the next one at the live route's prices.</summary>
+    void AddUsage(HistoryEntry? entry, TokenUsage usage, ProviderRoute? route = null)
     {
-        var cost = entry is not null
-            ? Pricing.Cost(usage, entry.InputPricePerMTok, entry.OutputPricePerMTok) ?? 0
-            : Pricing.Cost(usage, settings) ?? 0;
+        var cost = route is not null
+            ? Pricing.Cost(usage, route) ?? 0
+            : entry is not null
+                ? Pricing.Cost(usage, entry.InputPricePerMTok, entry.OutputPricePerMTok) ?? 0
+                : Pricing.Cost(usage, settings) ?? 0;
         if (entry is not null && History.AddUsage(entry, usage, cost))
         {
             if (ReferenceEquals(entry, History.Current)) Usage.SetUsage(entry);
             return;
         }
-        coordinator.AddPendingUsage(usage);
+        coordinator.AddPendingUsage(usage, route);
     }
 
     void ReportProviderError(string status, Exception ex) =>
@@ -520,10 +523,11 @@ public sealed partial class TranslateViewModel
         {
             TokenUsage? usage = null;
             var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
+            var basicRoute = settings.Route(QualityTier.Basic);
             var (translitSource, translitTarget) = await coordinator.TransliterationAsync(source, output, effectiveFrom, to, u => usage = u);
             if (disposed) return;
             // the request was paid even when a newer run has superseded this one
-            AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output));
+            AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), basicRoute);
             if (myRun != shown) return; // the panes show another entry; its transliteration is not theirs to show
             var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
             TranslitSource = romanisedSource;

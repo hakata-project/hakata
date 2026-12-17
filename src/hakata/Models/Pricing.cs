@@ -28,7 +28,9 @@ public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Est
     /// <summary>
     /// "↑123 ↓456 tokens · ~$0.0042" — the price part appears when a price is configured or the provider reported one.
     /// </summary>
-    public string Label(AppSettings settings) => Label(settings.InputPricePerMTok, settings.OutputPricePerMTok);
+    public string Label(AppSettings settings) => Label(settings.Route(settings.Tier));
+
+    public string Label(ProviderRoute route) => Label(route.InputPricePerMTok, route.OutputPricePerMTok);
 
     public string Label(double inputPricePerMTok, double outputPricePerMTok)
     {
@@ -47,7 +49,11 @@ public static class Pricing
 {
     /// <summary>Null when no price is configured, so the UI can stay quiet instead of showing $0.0000.</summary>
     public static double? Cost(TokenUsage usage, AppSettings settings) =>
-        Cost(usage, settings.InputPricePerMTok, settings.OutputPricePerMTok);
+        Cost(usage, settings.Route(settings.Tier));
+
+    /// <summary>Cost for a specific resolved route's prices.</summary>
+    public static double? Cost(TokenUsage usage, ProviderRoute route) =>
+        Cost(usage, route.InputPricePerMTok, route.OutputPricePerMTok);
 
     public static double? Cost(TokenUsage usage, double inputPricePerMTok, double outputPricePerMTok)
     {

@@ -98,13 +98,15 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             var ct = runCts.Token;
             var started = DateTime.UtcNow;
             var resolvedFrom = from;
+            var mainRoute = settings.Route(tier);
             if (from == "auto")
             {
                 TokenUsage? detected = null;
                 var detectSample = text.Length > 4000 ? text[..4000] : text;
+                var detectRoute = settings.Route(QualityTier.Basic);
                 var iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
                 // the detect request is paid even when it answers nothing: it rides the run's entry
-                AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""));
+                AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""), detectRoute);
                 if (iso != "auto")
                 {
                     resolvedFrom = iso;
@@ -134,7 +136,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
                 // providers that never send a usage chunk still get an honest, labelled estimate
                 var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
-                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage, saveToHistory);
+                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage, saveToHistory, mainRoute);
                 return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
             }
 
@@ -176,7 +178,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
 
             onText(completedPrefix);
             var finalUsage = totalUsage ?? TokenUsage.EstimatedFor(text, completedPrefix);
-            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory);
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory, mainRoute);
             return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, finalUsage, anyTruncated);
         }
         finally
@@ -235,10 +237,10 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
         RunExtraAsync(auxSlot, ct => provider.TransliterationAsync(source, output, from, to, ct, onUsage));
 
     /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.</summary>
-    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true)
+    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true, ProviderRoute? route = null)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
-        var entry = NewEntry(from, to, text, output, actual);
+        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier));
         if (saveToHistory)
             history.Add(entry);
         return entry;
@@ -248,16 +250,17 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     public void AddPendingCost(double cost) { lock (pendingLock) pendingCost += cost; }
 
     /// <summary>An extra request (detect, or an extra billed to no entry) rides on the next entry with its tokens.</summary>
-    public void AddPendingUsage(TokenUsage usage)
+    public void AddPendingUsage(TokenUsage usage, ProviderRoute? route = null)
     {
+        var effectiveRoute = route ?? settings.Route(settings.Tier);
         lock (pendingLock)
         {
             pendingUsage = pendingUsage is { } held ? held.AddTokens(usage) : usage;
-            pendingCost += Pricing.Cost(usage, settings) ?? 0;
+            pendingCost += Pricing.Cost(usage, effectiveRoute) ?? 0;
         }
     }
 
-    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage)
+    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route)
     {
         // the detect (and any other unplaced extra) rides the run's own tokens
         double extraCost;
@@ -269,7 +272,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             extraCost = pendingCost;
             pendingCost = 0;
         }
-        var cost = (Pricing.Cost(usage, settings) ?? 0) + extraCost;
+        var cost = (Pricing.Cost(usage, route) ?? 0) + extraCost;
         return new HistoryEntry
         {
             From = from,
@@ -281,8 +284,8 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             PromptTokens = total.PromptTokens,
             CompletionTokens = total.CompletionTokens,
             UsageEstimated = total.Estimated,
-            InputPricePerMTok = settings.InputPricePerMTok,
-            OutputPricePerMTok = settings.OutputPricePerMTok,
+            InputPricePerMTok = route.InputPricePerMTok,
+            OutputPricePerMTok = route.OutputPricePerMTok,
             Cost = cost,
         };
     }
