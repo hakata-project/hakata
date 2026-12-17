@@ -3215,6 +3215,94 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void ActiveOptionsCountAndResetOptionsState()
+    {
+        WithTempHome(_ =>
+        {
+            var settings = new AppSettings();
+            var preset = new TranslationPreset
+            {
+                Name = "Legal",
+                Context = "Contract terms",
+                Formality = Formality.Formal,
+                Complexity = Complexity.Complex,
+                Style = Style.Literal,
+                SpeakerGender = Gender.Female,
+                AddresseeGender = Gender.Male,
+            };
+            settings.Options.Presets.Add(preset);
+
+            var dir = Path.Combine(Path.GetTempPath(), "hakata-opts-test-" + Guid.NewGuid().ToString("n"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var history = new History(dir);
+                var service = new SettingsService(settings);
+                var provider = new OpenAiCompatibleProvider(new HttpClient(), settings);
+                using var vm = new TranslateViewModel(service, history,
+                    new TranslationCoordinator(provider, settings, history), provider,
+                    new FakeRecorder(), new FakePlayer());
+
+                Assert.Equal(0, vm.ActiveOptionsCount);
+                Assert.False(vm.HasActiveOptions);
+                Assert.False(vm.ShowActiveOptionsBadge);
+                Assert.False(vm.CanResetOptions);
+                Assert.False(vm.ResetOptionsCommand.CanExecute(null));
+                Assert.True(vm.Chrome.IsSpeakerUnspecified);
+                Assert.True(vm.Chrome.IsAddresseeUnspecified);
+
+                // Select preset: all 6 dimensions become active (5 non-default options + non-empty context).
+                vm.Presets.SelectedPreset = preset;
+                Assert.Equal(6, vm.ActiveOptionsCount);
+                Assert.True(vm.HasActiveOptions);
+                Assert.True(vm.ShowActiveOptionsBadge);
+                Assert.Equal("6", vm.ActiveOptionsBadgeText);
+                Assert.True(vm.CanResetOptions);
+                Assert.False(vm.Chrome.IsSpeakerUnspecified);
+                Assert.False(vm.Chrome.IsAddresseeUnspecified);
+                Assert.Contains("Formality: Formal", vm.OptionsSummaryTip);
+                Assert.Contains("Context set", vm.OptionsSummaryTip);
+
+                // Opening panel hides collapsed badge; closing brings it back.
+                vm.Chrome.OptionsVisible = true;
+                Assert.False(vm.ShowActiveOptionsBadge);
+                vm.Chrome.OptionsVisible = false;
+                Assert.True(vm.ShowActiveOptionsBadge);
+
+                // Resetting clears active preset & plain options without mutating the saved preset object.
+                vm.ResetOptionsCommand.Execute(null);
+                Assert.Null(vm.Presets.SelectedPreset);
+                Assert.Equal("", settings.Options.Preset);
+                Assert.Equal("", vm.Presets.Context);
+                Assert.Equal(0, vm.ActiveOptionsCount);
+                Assert.False(vm.HasActiveOptions);
+                Assert.False(vm.CanResetOptions);
+                Assert.False(vm.Presets.IsModified);
+                Assert.True(vm.Chrome.IsSpeakerUnspecified);
+                Assert.True(vm.Chrome.IsAddresseeUnspecified);
+                Assert.Equal("Contract terms", preset.Context);
+                Assert.Equal(Formality.Formal, preset.Formality);
+
+                // A selected preset with all-default options and empty context still enables Reset.
+                var emptyPreset = new TranslationPreset { Name = "Plain" };
+                settings.Options.Presets.Add(emptyPreset);
+                vm.Presets.Items.Add(emptyPreset);
+                vm.Presets.SelectedPreset = emptyPreset;
+                Assert.Equal(0, vm.ActiveOptionsCount);
+                Assert.False(vm.HasActiveOptions);
+                Assert.True(vm.CanResetOptions);
+                vm.ResetOptionsCommand.Execute(null);
+                Assert.Null(vm.Presets.SelectedPreset);
+                Assert.False(vm.CanResetOptions);
+            }
+            finally
+            {
+                try { Directory.Delete(dir, recursive: true); } catch { }
+            }
+        });
+    }
+
     sealed class CaptureHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

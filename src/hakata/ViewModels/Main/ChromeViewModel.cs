@@ -159,16 +159,60 @@ public sealed partial class ChromeViewModel : Observable
     [RelayCommand]
     void SetStyle(string index) => ApplyToneIndex(index, i => StyleIndex = i, nameof(StyleIndex));
 
+    public bool IsSpeakerUnspecified => SpeakerIndex == 0;
+    public bool IsAddresseeUnspecified => AddresseeIndex == 0;
+
     public int SpeakerIndex
     {
         get => (int)settings.Options.SpeakerGender;
-        set => SetOption(settings.Options.SpeakerGender == (Gender)value, value, s => s.Options.SpeakerGender = (Gender)value);
+        set
+        {
+            var previous = (int)settings.Options.SpeakerGender;
+            SetOption(previous == value, value, s => s.Options.SpeakerGender = (Gender)value);
+            if (value >= 0 && previous != value)
+            {
+                OnPropertyChanged(nameof(SpeakerIndex));
+                OnPropertyChanged(nameof(IsSpeakerUnspecified));
+            }
+        }
     }
 
     public int AddresseeIndex
     {
         get => (int)settings.Options.AddresseeGender;
-        set => SetOption(settings.Options.AddresseeGender == (Gender)value, value, s => s.Options.AddresseeGender = (Gender)value);
+        set
+        {
+            var previous = (int)settings.Options.AddresseeGender;
+            SetOption(previous == value, value, s => s.Options.AddresseeGender = (Gender)value);
+            if (value >= 0 && previous != value)
+            {
+                OnPropertyChanged(nameof(AddresseeIndex));
+                OnPropertyChanged(nameof(IsAddresseeUnspecified));
+            }
+        }
+    }
+
+    /// <summary>Resets all tone and audience options back to their defaults without firing per-option edits.</summary>
+    internal bool ResetOptions()
+    {
+        var o = settings.Options;
+        if (o.Formality == Formality.Default &&
+            o.Complexity == Complexity.Standard &&
+            o.Style == Style.Natural &&
+            o.SpeakerGender == Gender.Unknown &&
+            o.AddresseeGender == Gender.Unknown)
+            return false;
+
+        Persist(s =>
+        {
+            s.Options.Formality = Formality.Default;
+            s.Options.Complexity = Complexity.Standard;
+            s.Options.Style = Style.Natural;
+            s.Options.SpeakerGender = Gender.Unknown;
+            s.Options.AddresseeGender = Gender.Unknown;
+        });
+        RefreshOptions();
+        return true;
     }
 
     /// <summary>Republishes the five option indices so the combos repaint after a preset applied them.</summary>
@@ -179,6 +223,8 @@ public sealed partial class ChromeViewModel : Observable
         OnPropertyChanged(nameof(StyleIndex));
         OnPropertyChanged(nameof(SpeakerIndex));
         OnPropertyChanged(nameof(AddresseeIndex));
+        OnPropertyChanged(nameof(IsSpeakerUnspecified));
+        OnPropertyChanged(nameof(IsAddresseeUnspecified));
     }
 
     [ObservableProperty] private bool optionsVisible;

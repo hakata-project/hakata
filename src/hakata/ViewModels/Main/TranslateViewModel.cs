@@ -171,7 +171,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel, themeApplier);
         charCount = CountLabel(0);
         Presets = new(settingsService,
-            () => { Chrome.RefreshOptions(); MarkOptionsChanged(); },
+            () => { Chrome.RefreshOptions(); MarkOptionsChanged(); NotifyOptionsStateChanged(); },
             m => Status = m);
         Presets.PropertyChanged += OnPresetsPropertyChanged;
         Chrome.OptionsEdited += OnChromeOptionsEdited;
@@ -201,6 +201,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         Presets.NoteOptionsEdited();
         MarkOptionsChanged();
+        NotifyOptionsStateChanged();
     }
 
     void OnChromePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -210,12 +211,23 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             MarkOptionsChanged();
             RefreshSecretDetection(resetAllowed: true);
         }
+        else if (e.PropertyName == nameof(ChromeViewModel.OptionsVisible))
+        {
+            OnPropertyChanged(nameof(ShowActiveOptionsBadge));
+        }
     }
 
     void OnPresetsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PresetsViewModel.Context))
             MarkOptionsChanged();
+
+        if (e.PropertyName is nameof(PresetsViewModel.Context)
+            or nameof(PresetsViewModel.SelectedPreset)
+            or nameof(PresetsViewModel.HasPreset)
+            or nameof(PresetsViewModel.IsModified)
+            or null or "")
+            NotifyOptionsStateChanged();
     }
 
     void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -252,6 +264,83 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     }
 
     // ---- input / output chrome -------------------------------------------
+
+    /// <summary>Count of non-default translation options currently active (tone, audience, and context).</summary>
+    public int ActiveOptionsCount
+    {
+        get
+        {
+            var o = settings.Options;
+            var count = 0;
+            if (o.Formality != Formality.Default) count++;
+            if (o.Complexity != Complexity.Standard) count++;
+            if (o.Style != Style.Natural) count++;
+            if (o.SpeakerGender != Gender.Unknown) count++;
+            if (o.AddresseeGender != Gender.Unknown) count++;
+            if (!string.IsNullOrWhiteSpace(Presets.Context)) count++;
+            return count;
+        }
+    }
+
+    public bool HasActiveOptions => ActiveOptionsCount > 0;
+    public bool ShowActiveOptionsBadge => HasActiveOptions && !Chrome.OptionsVisible;
+    public string ActiveOptionsBadgeText => ActiveOptionsCount.ToString();
+    public bool CanResetOptions => HasActiveOptions || Presets.HasPreset || Presets.HasContext;
+
+    public string OptionsSummaryTip
+    {
+        get
+        {
+            if (!HasActiveOptions)
+                return "Formality, complexity, style, gender of speaker and addressee, context";
+
+            var parts = new List<string>(6);
+            var o = settings.Options;
+            if (o.Formality != Formality.Default) parts.Add($"Formality: {o.Formality}");
+            if (o.Complexity != Complexity.Standard) parts.Add($"Complexity: {o.Complexity}");
+            if (o.Style != Style.Natural) parts.Add($"Style: {o.Style}");
+            if (o.SpeakerGender != Gender.Unknown) parts.Add($"Speaker: {o.SpeakerGender}");
+            if (o.AddresseeGender != Gender.Unknown) parts.Add($"Addressee: {o.AddresseeGender}");
+            if (!string.IsNullOrWhiteSpace(Presets.Context)) parts.Add("Context set");
+            return "Active options: " + string.Join(" · ", parts);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanResetOptions))]
+    void ResetOptions()
+    {
+        if (!CanResetOptions) return;
+
+        var changed = false;
+        if (Presets.HasPreset)
+        {
+            Presets.ClearPresetCommand.Execute(null);
+            changed = true;
+        }
+        if (Presets.HasContext)
+        {
+            Presets.Context = "";
+            changed = true;
+        }
+        if (Chrome.ResetOptions())
+            changed = true;
+
+        if (!changed) return;
+        Presets.NoteOptionsEdited();
+        MarkOptionsChanged();
+        NotifyOptionsStateChanged();
+    }
+
+    void NotifyOptionsStateChanged()
+    {
+        OnPropertyChanged(nameof(ActiveOptionsCount));
+        OnPropertyChanged(nameof(HasActiveOptions));
+        OnPropertyChanged(nameof(ShowActiveOptionsBadge));
+        OnPropertyChanged(nameof(ActiveOptionsBadgeText));
+        OnPropertyChanged(nameof(OptionsSummaryTip));
+        OnPropertyChanged(nameof(CanResetOptions));
+        ResetOptionsCommand.NotifyCanExecuteChanged();
+    }
 
     public bool InputHintVisible => string.IsNullOrEmpty(InputText);
     public bool OutputHintVisible => string.IsNullOrEmpty(OutputText);

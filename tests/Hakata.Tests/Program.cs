@@ -642,7 +642,10 @@ public class UiTests : SelfTestBase
         Assert.NotNull(darkControlBg);
         Assert.NotNull(darkWorkBg);
         Assert.NotEqual(darkWorkBg, darkControlBg);
-        var tracks = VisualExtensions.GetVisualDescendants(main).OfType<Border>().Where(b => b.Classes.Contains("segTrack")).ToList();
+        var tracks = VisualExtensions.GetVisualDescendants(main)
+            .OfType<Border>()
+            .Where(b => b.Classes.Contains("segTrack") && !b.Classes.Contains("neutral"))
+            .ToList();
         Assert.True(tracks.Count >= 2);
         var oldTheme = Application.Current.RequestedThemeVariant;
         Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
@@ -713,5 +716,126 @@ public class UiTests : SelfTestBase
             Math.Abs(dst!.Bounds.Height - kindBtn.Bounds.Height) < 0.5,
             $"Heights differ: src={src.Bounds.Height}, kind={kind!.Bounds.Height}, kindBtn={kindBtn.Bounds.Height}, dst={dst.Bounds.Height}");
         settings.Close();
+    }
+
+    [AvaloniaFact]
+    public void OptionsPanelVariantAAndResetWork()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+
+            var bar = main.FindControl<Hakata.Views.Main.TranslationOptionsBar>("OptionsBarView");
+            Assert.NotNull(bar);
+
+            var optionsPanel = bar!.FindControl<Border>("OptionsPanel");
+            var optionsToggle = bar.FindControl<ToggleButton>("OptionsToggle");
+            var activeBadge = bar.FindControl<ChipBadge>("ActiveOptionsBadge");
+            var presetBox = bar.FindControl<SearchablePicker>("PresetBox");
+            var savePresetBtn = bar.FindControl<IconButton>("SavePresetButton");
+            var clearPresetBtn = bar.FindControl<IconButton>("ClearPresetButton");
+            var deletePresetBtn = bar.FindControl<IconButton>("DeletePresetButton");
+            var restorePresetBtn = bar.FindControl<IconButton>("RestorePresetButton");
+            var resetBtn = bar.FindControl<IconButton>("ResetOptionsButton");
+            var speakerBox = bar.FindControl<SearchablePicker>("SpeakerBox");
+            var addresseeBox = bar.FindControl<SearchablePicker>("AddresseeBox");
+            var contextBox = bar.FindControl<TextBox>("ContextBox");
+            var clearContextBtn = bar.FindControl<IconButton>("ClearContextButton");
+
+            Assert.NotNull(optionsPanel);
+            Assert.NotNull(optionsToggle);
+            Assert.NotNull(activeBadge);
+            Assert.NotNull(presetBox);
+            Assert.NotNull(savePresetBtn);
+            Assert.NotNull(clearPresetBtn);
+            Assert.NotNull(deletePresetBtn);
+            Assert.NotNull(restorePresetBtn);
+            Assert.NotNull(resetBtn);
+            Assert.NotNull(speakerBox);
+            Assert.NotNull(addresseeBox);
+            Assert.NotNull(contextBox);
+            Assert.NotNull(clearContextBtn);
+
+            // Initially collapsed and all defaults: badge and reset are hidden; speaker/addressee muted.
+            Assert.False(optionsPanel!.IsVisible);
+            Assert.False(activeBadge!.IsVisible);
+            Assert.False(resetBtn!.IsVisible);
+            Assert.Contains("muted", speakerBox!.Classes);
+            Assert.Contains("muted", addresseeBox!.Classes);
+            Assert.Equal(0, main.ViewModel.ActiveOptionsCount);
+
+            // Expand OptionsPanel and verify neutral tracks, default vs override segmented pills, and clear-context button.
+            main.ViewModel.Chrome.OptionsVisible = true;
+            Pump(8);
+            Assert.True(optionsPanel.IsVisible);
+            Assert.False(clearContextBtn!.IsVisible);
+
+            var tracks = VisualExtensions.GetVisualDescendants(optionsPanel)
+                .OfType<Border>()
+                .Where(b => b.Classes.Contains("segTrack"))
+                .ToList();
+            Assert.Equal(3, tracks.Count);
+            var controlBg = Application.Current!.Resources.TryGetResource("ControlBg", main.ActualThemeVariant, out var ctrlRes)
+                ? (ctrlRes as ISolidColorBrush)?.Color : null;
+            Assert.NotNull(controlBg);
+            Assert.All(tracks, t => Assert.Equal(controlBg, (t.Background as ISolidColorBrush)?.Color));
+
+            var radios = VisualExtensions.GetVisualDescendants(optionsPanel).OfType<RadioButton>().ToList();
+            var defaultFormality = radios.First(r => Equals(r.Content, "Default"));
+            var formalFormality = radios.First(r => Equals(r.Content, "Formal"));
+            var defaultSeg = VisualExtensions.GetVisualDescendants(defaultFormality).OfType<Border>().First(b => b.Name == "Seg");
+            var formalSeg = VisualExtensions.GetVisualDescendants(formalFormality).OfType<Border>().First(b => b.Name == "Seg");
+
+            var accent = Application.Current.Resources.TryGetResource("Accent", main.ActualThemeVariant, out var accentRes)
+                ? (accentRes as ISolidColorBrush)?.Color : null;
+            Assert.NotNull(accent);
+
+            Assert.Equal(accent, (defaultSeg.Background as ISolidColorBrush)?.Color);
+            Assert.Equal(Colors.Transparent, (formalSeg.Background as ISolidColorBrush)?.Color);
+
+            // Switch Formality to Formal, Speaker to female, and set Context.
+            main.ViewModel.Chrome.SetFormalityCommand.Execute("1");
+            main.ViewModel.Chrome.SpeakerIndex = 2;
+            main.ViewModel.Presets.Context = "Business email";
+            Pump(8);
+
+            Assert.Equal(accent, (formalSeg.Background as ISolidColorBrush)?.Color);
+            Assert.Equal(Colors.Transparent, (defaultSeg.Background as ISolidColorBrush)?.Color);
+            Assert.DoesNotContain("muted", speakerBox.Classes);
+            Assert.Contains("muted", addresseeBox.Classes);
+            Assert.True(clearContextBtn.IsVisible);
+            Assert.True(resetBtn.IsVisible);
+            Assert.Equal(3, main.ViewModel.ActiveOptionsCount);
+
+            // Collapse panel: collapsed indicator badge shows "3".
+            main.ViewModel.Chrome.OptionsVisible = false;
+            Pump(6);
+            Assert.True(activeBadge.IsVisible);
+            Assert.Equal("3", activeBadge.Text);
+
+            // Expand again, clear context with ClearContextCommand, then Reset all options.
+            main.ViewModel.Chrome.OptionsVisible = true;
+            Pump(6);
+            Assert.False(activeBadge.IsVisible);
+
+            main.ViewModel.Presets.ClearContextCommand.Execute(null);
+            Pump(4);
+            Assert.Equal("", main.ViewModel.Presets.Context);
+            Assert.False(clearContextBtn.IsVisible);
+            Assert.Equal(2, main.ViewModel.ActiveOptionsCount);
+
+            main.ViewModel.ResetOptionsCommand.Execute(null);
+            Pump(6);
+            Assert.Equal(0, main.ViewModel.ActiveOptionsCount);
+            Assert.False(main.ViewModel.HasActiveOptions);
+            Assert.False(resetBtn.IsVisible);
+            Assert.Contains("muted", speakerBox.Classes);
+            Assert.Equal(accent, (defaultSeg.Background as ISolidColorBrush)?.Color);
+
+            main.Close();
+        });
     }
 }

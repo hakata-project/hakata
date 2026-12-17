@@ -33,7 +33,10 @@
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="Bottom" VerticalOffset="5">
-              <StackPanel Width="300" Spacing="2">
+              <Flyout.FlyoutPresenterClasses>
+                <x:String>picker</x:String>
+              </Flyout.FlyoutPresenterClasses>
+              <StackPanel Width="288" Spacing="2">
                 <TextBlock Classes="title" Text="{Binding ModelMenu.ModelMenuTitle}" Margin="8,4,8,2"/>
                 <TextBlock Classes="hint" Text="{Binding ModelMenu.ModelMenuStatus}" IsVisible="{Binding ModelMenu.HasModelMenuStatus}"
                            TextWrapping="Wrap" Margin="8,0,8,2"/>
@@ -74,6 +77,9 @@
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="Bottom" VerticalOffset="5">
+              <Flyout.FlyoutPresenterClasses>
+                <x:String>picker</x:String>
+              </Flyout.FlyoutPresenterClasses>
               <StackPanel Width="260" Spacing="2">
                 <TextBlock Classes="title" Text="Profiles" Margin="8,4,8,2"/>
                 <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">

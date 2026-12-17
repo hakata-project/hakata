@@ -46,6 +46,7 @@ public sealed partial class PresetsViewModel : Observable
     [ObservableProperty] private bool deleteArmed;
 
     public bool HasPreset => SelectedPreset is not null;
+    public bool HasContext => !string.IsNullOrEmpty(Context);
 
     public string DeleteText => DeleteArmed ? "Confirm?" : "Delete";
     public string DeleteTip => DeleteArmed
@@ -77,6 +78,8 @@ public sealed partial class PresetsViewModel : Observable
                 Mutate(s => s.Options.Context = text);
             }
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasContext));
+            ClearContextCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -112,10 +115,12 @@ public sealed partial class PresetsViewModel : Observable
             }
         }
         OnPropertyChanged(nameof(Context));
+        OnPropertyChanged(nameof(HasContext));
         OnPropertyChanged(nameof(ContextLabel));
         OnPropertyChanged(nameof(HasPreset));
         OnPropertyChanged(nameof(IsModified));
         OnPropertyChanged(nameof(DeleteAutomationName));
+        ClearContextCommand.NotifyCanExecuteChanged();
         ClearPresetCommand.NotifyCanExecuteChanged();
         RestorePresetCommand.NotifyCanExecuteChanged();
         DeletePresetCommand.NotifyCanExecuteChanged();
@@ -170,8 +175,11 @@ public sealed partial class PresetsViewModel : Observable
         CollectionSync.InPlace(Items, settings.Options.Presets); // in place: a Reset would null the bound selection (#0049)
         SelectedPreset = settings.Options.ActivePreset;
         // a rename or an edit in the other window leaves the label stale when the selection object is unchanged
+        OnPropertyChanged(nameof(Context));
+        OnPropertyChanged(nameof(HasContext));
         OnPropertyChanged(nameof(ContextLabel));
         OnPropertyChanged(nameof(IsModified));
+        ClearContextCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The chrome edited an option by hand - the marker is computed, so just republish it.</summary>
@@ -250,6 +258,9 @@ public sealed partial class PresetsViewModel : Observable
         DeleteArmed = false;
         SelectedPreset = null;
     }
+
+    [RelayCommand(CanExecute = nameof(HasContext))]
+    void ClearContext() => Context = "";
 
     /// <summary>Re-applies the selected preset's option bundle when options were edited by hand.</summary>
     [RelayCommand(CanExecute = nameof(HasPreset))]

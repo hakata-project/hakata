@@ -475,6 +475,9 @@
         <Style Selector="Button.pickerTrigger:disabled mi|MaterialIcon.pickerStar">
             <Setter Property="Opacity" Value="0.6"/>
         </Style>
+        <Style Selector="c|SearchablePicker.muted Button.pickerTrigger TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        </Style>
         <!-- The starred row star. A class, not Foreground="{DynamicResource Accent}" on the row's button:
              measured in the history row template, a local value that is a DynamicResource loses to a style
              setter on the same property (.quiet's TextMuted won, the star stayed grey), while a local literal
@@ -660,6 +663,10 @@
                 </ControlTemplate>
             </Setter>
         </Style>
+        <Style Selector="c|ChipBadge.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+        </Style>
         <Style Selector="c|DisclosureToggle">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -810,7 +817,17 @@
         <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="CornerRadius" Value="0,5,5,0"/>
         </Style>
-        <!-- Fluent wraps flyout content in 12,11,12,12 of air; the two-row price flyout only needs a rim -->
+        <!-- Match SearchablePicker/LanguagePicker popup chrome across all Flyouts (Model, Profiles, Shortcuts, Price, Preset) -->
+        <Style Selector="FlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style Selector="FlyoutPresenter.picker">
+            <Setter Property="Padding" Value="6"/>
+        </Style>
         <Style Selector="FlyoutPresenter.compact">
             <Setter Property="Padding" Value="10,8"/>
         </Style>
@@ -1000,8 +1017,12 @@
         </Style>
         <!-- right-click menus: Fluent's menu is sized for touch, this app runs at 12px -->
         <Style Selector="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="2"/>
+            <Setter Property="Padding" Value="4"/>
         </Style>
         <Style Selector="MenuItem">
             <Setter Property="FontSize" Value="12"/>
@@ -1046,14 +1067,14 @@
         <Style Selector=":is(Button).providerLabel.unconfigured">
             <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
         </Style>
-        <!-- one row of a flyout menu (the header model switcher): flat, left-aligned, hover line -->
+        <!-- one row of a flyout menu (the header model/profile switchers): flat, left-aligned, hover line -->
         <Style Selector=":is(Button).menuRow">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="8,6"/>
             <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
         <Style Selector=":is(Button).menuRow:pointerover">
