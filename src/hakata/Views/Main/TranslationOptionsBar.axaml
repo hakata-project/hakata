@@ -163,7 +163,7 @@
           <StackPanel Classes="optGroup">
             <TextBlock Classes="field" Text="Speaker" VerticalAlignment="Center"
                        ToolTip.Tip="Gender of the person the text is about"/>
-            <ComboBox x:Name="SpeakerBox" Width="116" AutomationProperties.Name="Speaker gender"
+            <c:SearchablePicker x:Name="SpeakerBox" Width="116" ShowSearch="False" AutomationProperties.Name="Speaker gender"
                       ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                       SelectedIndex="{Binding Chrome.SpeakerIndex, Mode=TwoWay}"/>
           </StackPanel>
@@ -171,7 +171,7 @@
           <StackPanel Classes="optGroup">
             <TextBlock Classes="field" Text="Addressee" VerticalAlignment="Center"
                        ToolTip.Tip="Gender of the person being spoken to"/>
-            <ComboBox x:Name="AddresseeBox" Width="116" AutomationProperties.Name="Addressee gender"
+            <c:SearchablePicker x:Name="AddresseeBox" Width="116" ShowSearch="False" AutomationProperties.Name="Addressee gender"
                       ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                       SelectedIndex="{Binding Chrome.AddresseeIndex, Mode=TwoWay}"/>
           </StackPanel>
@@ -179,16 +179,16 @@
           <StackPanel Classes="optGroup">
             <TextBlock Classes="field" Text="Preset" VerticalAlignment="Center"
                        ToolTip.Tip="“· modified” means the tone options were edited by hand after the preset was applied; click Restore to re-apply the preset"/>
-            <ComboBox x:Name="PresetBox" Width="150" PlaceholderText="no preset"
+            <c:SearchablePicker x:Name="PresetBox" Width="150" ShowSearch="False" PlaceholderText="no preset"
                       AutomationProperties.Name="Translation preset"
                       ItemsSource="{Binding Presets.Items}" SelectedItem="{Binding Presets.SelectedPreset, Mode=TwoWay}"
                       ToolTip.Tip="A preset carries context and tone options, e.g. Minecraft Gaming. The context box below edits the selected preset. Ctrl+1…9 picks a preset, Ctrl+P cycles through them.">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:TranslationPreset">
                   <TextBlock Text="{Binding Name}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
             <c:IconButton x:Name="SavePresetButton" Icon="BookmarkPlus" Label="New…" Classes="optAction"
                           ToolTip.Tip="Save the current context and options as a named preset">
               <c:IconButton.Flyout>

@@ -1876,6 +1876,112 @@ public partial class SelfTest
     }
 
     [AvaloniaFact]
+    public void ModelPickerFavoritesSortFirstAndToggleWithoutClosing()
+    {
+        var favs = new List<string> { "claude-3.7-sonnet" };
+        var picker = new Hakata.Controls.ModelPicker
+        {
+            Width = 220,
+            ItemsSource = new[] { "gpt-4o", "gpt-4o-mini", "claude-3.7-sonnet" },
+            FavoriteModels = favs.ToList(),
+        };
+        picker.ToggleFavoriteCommand = new CommunityToolkit.Mvvm.Input.RelayCommand<string>(id =>
+        {
+            if (id is null) return;
+            if (!favs.Remove(id)) favs.Add(id);
+            picker.FavoriteModels = favs.ToList();
+        });
+
+        var window = new Window { Width = 400, Height = 300, Content = picker };
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            picker.OpenAll();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var popup = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
+                .OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault();
+            var list = popup?.Child is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<ListBox>().FirstOrDefault();
+            Assert.NotNull(list);
+            var shown = list.ItemsSource?.Cast<object?>().Select(x => x?.ToString()).ToList() ?? [];
+            Assert.Equal(["claude-3.7-sonnet", "gpt-4o", "gpt-4o-mini"], shown);
+
+            // Clicking the star button on gpt-4o-mini promotes it to favorites without closing the popup.
+            var starBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(list)
+                .OfType<Button>()
+                .FirstOrDefault(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Star gpt-4o-mini");
+            Assert.NotNull(starBtn);
+            starBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(picker.IsDropDownOpen);
+            var reordered = list.ItemsSource?.Cast<object?>().Select(x => x?.ToString()).ToList() ?? [];
+            Assert.Equal(["gpt-4o-mini", "claude-3.7-sonnet", "gpt-4o"], reordered);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SearchablePickerSupportsItemsSourceAndShowSearchFalse()
+    {
+        var choices = SettingsViewModel.QuickTierChoices;
+        var picker = new Hakata.Controls.SearchablePicker
+        {
+            Width = 200,
+            ShowSearch = false,
+            ItemsSource = choices,
+            SelectedItem = choices[1],
+            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<SettingsViewModel.QualityTierChoice>(
+                (c, _) => new TextBlock { Text = c?.Label ?? "" }),
+        };
+        var window = new Window { Width = 400, Height = 300, Content = picker };
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, picker.SelectedIndex);
+
+            picker.IsDropDownOpen = true;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(picker.IsDropDownOpen);
+
+            var popup = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
+                .OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault();
+            var pickerList = popup?.Child is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<Hakata.Controls.PickerList>().FirstOrDefault();
+            var list = popup?.Child is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<ListBox>().FirstOrDefault();
+            var searchBox = pickerList is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(pickerList)
+                .OfType<TextBox>().FirstOrDefault();
+            Assert.NotNull(pickerList);
+            Assert.NotNull(list);
+            Assert.NotNull(searchBox);
+            Assert.False(searchBox.IsVisible);
+
+            list.SelectedIndex = 2;
+            list.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Enter,
+                Source = list,
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(picker.IsDropDownOpen);
+            Assert.Equal(choices[2], picker.SelectedItem);
+            Assert.Equal(2, picker.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void ModelPickerOpenAllShowsAllItemsAndClearResetsText()
     {
         var picker = new Hakata.Controls.ModelPicker
@@ -1888,24 +1994,38 @@ public partial class SelfTest
         try
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.True(ReferenceEquals(picker.ItemFilter, FuzzyMatch.Predicate));
 
             picker.OpenAll();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.True(picker.IsDropDownOpen);
             var popup = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
                 .OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault();
+            var pickerList = popup?.Child is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
+                .OfType<Hakata.Controls.PickerList>().FirstOrDefault();
             var list = popup?.Child is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popup.Child)
                 .OfType<ListBox>().FirstOrDefault();
+            var searchBox = pickerList is null ? null : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(pickerList)
+                .OfType<TextBox>().FirstOrDefault();
+            Assert.NotNull(pickerList);
             Assert.NotNull(list);
+            Assert.NotNull(searchBox);
             var shown = list.ItemsSource?.Cast<object?>().Select(x => x?.ToString()).ToList() ?? [];
             Assert.Equal(["gpt-4o", "gpt-4o-mini", "claude-3.7-sonnet"], shown);
 
-            // Live typing narrows the list with FuzzyMatch as usual.
-            picker.Text = "sonnet";
+            // Typing in the popup search box narrows the list with FuzzyMatch and Enter commits it.
+            searchBox.Text = "sonnet";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             var filtered = list.ItemsSource?.Cast<object?>().Select(x => x?.ToString()).ToList() ?? [];
             Assert.Equal(["claude-3.7-sonnet"], filtered);
+            searchBox.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Enter,
+                Source = searchBox,
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(picker.IsDropDownOpen);
+            Assert.Equal("claude-3.7-sonnet", picker.Text);
 
             // Clear button resets Text back to empty.
             var clearBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(picker)
@@ -2072,9 +2192,14 @@ public partial class SelfTest
             Assert.NotNull(voiceList);
             Assert.Equal(["voice-shared", "voice-a2"], voiceList.ItemsSource?.Cast<object?>().Select(x => x?.ToString()).ToList());
             voiceList.SelectedIndex = 1;
+            voiceList.RaiseEvent(new Avalonia.Input.KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Enter,
+                Source = voiceList,
+            });
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            voiceBox.IsDropDownOpen = false;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(voiceBox.IsDropDownOpen);
 
             modelBox.Text = "tts-b";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -2327,17 +2452,18 @@ public partial class SelfTest
             var w0 = list.Bounds.Width;
             var pw0 = popup.Child!.Bounds.Width;
 
-            list.ScrollIntoView(models[15]);
+            var rows = list.ItemsSource!.Cast<object>().ToList();
+            list.ScrollIntoView(rows[15]);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             var w15 = list.Bounds.Width;
             var pw15 = popup.Child!.Bounds.Width;
 
-            list.ScrollIntoView(models[25]);
+            list.ScrollIntoView(rows[25]);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             var w25 = list.Bounds.Width;
             var pw25 = popup.Child!.Bounds.Width;
 
-            list.ScrollIntoView(models[39]);
+            list.ScrollIntoView(rows[39]);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             var w39 = list.Bounds.Width;
             var pw39 = popup.Child!.Bounds.Width;

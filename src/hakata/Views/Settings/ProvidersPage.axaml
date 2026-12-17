@@ -78,6 +78,8 @@
                              AutomationProperties.Name="Provider API key"/>
                     <c:ModelPicker Grid.Row="1" Grid.Column="2" Text="{Binding Model, Mode=TwoWay}"
                                    ItemsSource="{Binding Models}"
+                                   FavoriteModels="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).FavoriteModels}"
+                                   ToggleFavoriteCommand="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ToggleFavoriteModelCommand}"
                                    PlaceholderText="leave empty or click Reload"
                                    ToolTip.Tip="This provider's default model: used by any tier routed to this provider without its own model override."
                                    AutomationProperties.Name="Provider default model"/>

@@ -73,7 +73,7 @@
               <TextBox x:Name="SourceTermBox" Text="{Binding DraftSource, Mode=TwoWay}"
                        PlaceholderText="Source term (e.g. API key)"
                        AutomationProperties.Name="Source term"/>
-              <ComboBox Grid.Column="1" x:Name="KindBox" Width="150"
+              <c:SearchablePicker Grid.Column="1" x:Name="KindBox" Width="150" ShowSearch="False"
                         ItemsSource="{x:Static vm:GlossaryViewModel.RuleKinds}"
                         SelectedIndex="{Binding DraftKindIndex, Mode=TwoWay}"
                         AutomationProperties.Name="Rule kind"/>
@@ -85,12 +85,12 @@
 
             <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
               <TextBlock Grid.Column="0" Text="From" Classes="field" VerticalAlignment="Center"/>
-              <ComboBox Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch"
+              <c:SearchablePicker Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch" ShowSearch="False"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftFrom, Mode=TwoWay}"
                         AutomationProperties.Name="Rule source language"/>
               <TextBlock Grid.Column="2" Text="To" Classes="field" VerticalAlignment="Center" Margin="6,0,0,0"/>
-              <ComboBox Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch"
+              <c:SearchablePicker Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch" ShowSearch="False"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftTo, Mode=TwoWay}"
                         AutomationProperties.Name="Rule target language"/>

@@ -183,7 +183,7 @@ public class UiTests : SelfTestBase
             .OfType<TabControl>()
             .FirstOrDefault();
         var icons = new List<HelpDot>();
-        var boxes = new List<AutoCompleteBox>();
+        var boxes = new List<ModelPicker>();
         for (var page = 0; page < (tabs?.ItemCount ?? 1); page++)
         {
             if (tabs is not null) tabs.SelectedIndex = page;
@@ -192,10 +192,9 @@ public class UiTests : SelfTestBase
                 .OfType<HelpDot>()
                 .ToList();
             icons.AddRange(shown);
-            // every picker, including the provider rows built from a template, has to carry the app's filter:
-            // a picker on the default filter demands stricter typing than its neighbours
+            // every model picker, including the provider rows built from a template, uses ModelPicker (backed by PickerList)
             boxes.AddRange(VisualExtensions.GetVisualDescendants(tabs ?? (Visual)window)
-                .OfType<AutoCompleteBox>()
+                .OfType<ModelPicker>()
                 .Where(b => !boxes.Contains(b)));
             Render(window, Scratch($"settings-{page}.png"));
         }
@@ -203,7 +202,6 @@ public class UiTests : SelfTestBase
         Pump(8);
         var silent = icons.Where(i => ToolTip.GetTip(i) is not string { Length: > 8 }
                                         || i.Bounds.Width <= 0).ToList();
-        var unfiltered = boxes.Where(b => !ReferenceEquals(b.ItemFilter, FuzzyMatch.Predicate)).ToList();
         Render(window, Scratch("settings.png"));
         // the tightest size the window allows: the provider card is the first thing to squeeze.
         // A shown window cannot be re-measured here, so this is a second one.
@@ -215,9 +213,9 @@ public class UiTests : SelfTestBase
         Render(tight, Scratch("settings-min.png"));
         tight.Close();
         Console.WriteLine($"settings: {icons.Count} help icon(s), {silent.Count} without a tooltip, " +
-                          $"{boxes.Count} picker(s), {unfiltered.Count} without the fuzzy filter");
-        Assert.True(icons.Count >= 6 && silent.Count == 0 && boxes.Count >= 7 && unfiltered.Count == 0,
-            $"settings: {icons.Count} help icon(s) ({silent.Count} silent), {boxes.Count} picker(s) ({unfiltered.Count} unfiltered)");
+                          $"{boxes.Count} picker(s)");
+        Assert.True(icons.Count >= 6 && silent.Count == 0 && boxes.Count >= 7,
+            $"settings: {icons.Count} help icon(s) ({silent.Count} silent), {boxes.Count} picker(s)");
     }
 
     /// <summary>

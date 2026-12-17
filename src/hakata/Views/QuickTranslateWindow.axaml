@@ -91,19 +91,20 @@
                      Foreground="{DynamicResource TextMuted}"
                      VerticalAlignment="Center" Margin="0,0,6,0"/>
 
-          <ComboBox x:Name="PresetCombo"
+          <c:SearchablePicker x:Name="PresetCombo"
                     Grid.Column="1"
+                    ShowSearch="False"
                     ItemsSource="{Binding PresetChoices}"
                     SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
                     HorizontalAlignment="Left"
                     MinWidth="140" MaxWidth="230" MinHeight="26" Padding="8,2" FontSize="12"
                     AutomationProperties.Name="Quick translate preset">
-            <ComboBox.ItemTemplate>
+            <c:SearchablePicker.ItemTemplate>
               <DataTemplate x:DataType="models:QuickPresetChoice">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
               </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+            </c:SearchablePicker.ItemTemplate>
+          </c:SearchablePicker>
 
           <Border Grid.Column="2" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0">
             <StackPanel Orientation="Horizontal" Spacing="2">

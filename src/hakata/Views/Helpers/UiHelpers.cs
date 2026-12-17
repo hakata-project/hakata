@@ -43,16 +43,21 @@ public static class PickerUi
     static bool Open(object? source)
     {
         if (source is not Visual visual) return false;
+        if (visual.FindAncestorOfType<ModelPicker>(includeSelf: true) is { IsDropDownOpen: false } picker)
+        {
+            if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } pickerBtn &&
+                ReferenceEquals(pickerBtn.FindAncestorOfType<ModelPicker>(), picker))
+                return false;
+            picker.OpenAll();
+            return true;
+        }
         if (visual.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is not { IsDropDownOpen: false } box)
             return false;
         // Let buttons inside InnerRightContent (clear / chevron) handle their own clicks.
         if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } button &&
             ReferenceEquals(button.FindAncestorOfType<AutoCompleteBox>(), box))
             return false;
-        if (box is ModelPicker picker)
-            picker.OpenAll();
-        else
-            box.IsDropDownOpen = true;
+        box.IsDropDownOpen = true;
         return true;
     }
 }

@@ -91,7 +91,7 @@ public partial class QuickTranslateWindow : Window
 
     internal static bool ShouldStartWindowDrag(object? source) =>
         source is not Visual v ||
-        (v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+        (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
          v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
          v.FindAncestorOfType<Button>(includeSelf: true) is null &&
          v.FindAncestorOfType<TextBox>(includeSelf: true) is null);
@@ -123,7 +123,7 @@ public partial class QuickTranslateWindow : Window
             vm.CanInsert &&
             !SourceBox.IsKeyboardFocusWithin &&
             (e.Source is not Visual v ||
-             (v.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+             (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
               v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
               v.FindAncestorOfType<Button>(includeSelf: true) is null)))
         {

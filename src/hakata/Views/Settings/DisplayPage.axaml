@@ -18,16 +18,16 @@
           <StackPanel Spacing="10">
           <c:SettingsRow Title="Theme"
                          Description="Color palette across all windows">
-            <ComboBox x:Name="ThemeBox" MinWidth="180"
+            <c:SearchablePicker x:Name="ThemeBox" MinWidth="180" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
                       SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
                       AutomationProperties.Name="Application theme">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+ThemeChoice">
                   <TextBlock Text="{Binding Label}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
 
           <c:SettingsRow Title="Alternatives count"
@@ -129,76 +129,80 @@
           <c:SettingsRow Title="On trigger"
                          Description="Show the compact popup or translate and paste directly over the selection"
                          ShowDivider="True">
-            <ComboBox x:Name="QuickTranslateActionBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickTranslateActionBox" MinWidth="220" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
                       SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate trigger action">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
                   <TextBlock Text="{Binding Label}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
 
           <c:SettingsRow Title="Default target language"
                          Description="Target language the quick popup starts with (independent from the main window)"
                          ShowDivider="True">
-            <ComboBox x:Name="QuickTargetLangBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickTargetLangBox" MinWidth="220"
                       ItemsSource="{Binding QuickTargetLangChoices}"
                       SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
+                      SearchPlaceholder="Search language…"
+                      SearchAutomationName="Search target language"
                       AutomationProperties.Name="Quick translate default target language">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:LangItem">
                   <TextBlock Text="{Binding Name}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
 
           <c:SettingsRow Title="Fallback language"
                          Description="Used when the selected text is already in your default target language"
                          ShowDivider="True">
-            <ComboBox x:Name="QuickFallbackLangBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickFallbackLangBox" MinWidth="220"
                       ItemsSource="{Binding QuickFallbackLangChoices}"
                       SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
+                      SearchPlaceholder="Search language…"
+                      SearchAutomationName="Search fallback language"
                       AutomationProperties.Name="Quick translate fallback language">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:LangItem">
                   <TextBlock Text="{Binding Name}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
 
           <c:SettingsRow Title="Default preset"
                          Description="Style or preset bundle used by Quick Translate"
                          ShowDivider="True">
-            <ComboBox x:Name="QuickPresetBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickPresetBox" MinWidth="220" ShowSearch="False"
                       ItemsSource="{Binding QuickPresetChoices}"
                       SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate default preset">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:QuickPresetChoice">
                   <TextBlock Text="{Binding Name}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
 
           <c:SettingsRow Title="Quality tier"
                          Description="Model tier used by Quick Translate"
                          ShowDivider="True">
-            <ComboBox x:Name="QuickTierBox" MinWidth="220"
+            <c:SearchablePicker x:Name="QuickTierBox" MinWidth="220" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
                       SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
                       AutomationProperties.Name="Quick translate quality tier">
-              <ComboBox.ItemTemplate>
+              <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
                   <TextBlock Text="{Binding Label}"/>
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>

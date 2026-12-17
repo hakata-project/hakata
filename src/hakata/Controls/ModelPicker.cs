@@ -4,25 +4,40 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material.Icons;
 
 namespace Hakata.Controls;
 
 /// <summary>
-/// Searchable model/voice picker built on <see cref="AutoCompleteBox"/>: adds a clear button and a
-/// dropdown chevron, virtualizes large catalogs, and shows the full item list when opened on demand
-/// instead of filtering down to the already-selected id.
+/// Editable model/voice picker: a text field for custom IDs paired with a <see cref="PickerList"/>
+/// searchable popup, clear button, and dropdown chevron.
 /// </summary>
-public class ModelPicker : AutoCompleteBox
+public class ModelPicker : UserControl
 {
+    public static readonly StyledProperty<string?> TextProperty =
+        AvaloniaProperty.Register<ModelPicker, string?>(
+            nameof(Text),
+            "",
+            defaultBindingMode: BindingMode.TwoWay);
+
+    public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
+        AvaloniaProperty.Register<ModelPicker, IEnumerable?>(nameof(ItemsSource));
+
+    public static readonly StyledProperty<string?> PlaceholderTextProperty =
+        AvaloniaProperty.Register<ModelPicker, string?>(nameof(PlaceholderText));
+
     public static readonly StyledProperty<bool> ShowClearButtonProperty =
         AvaloniaProperty.Register<ModelPicker, bool>(nameof(ShowClearButton), true);
 
@@ -31,15 +46,48 @@ public class ModelPicker : AutoCompleteBox
             nameof(EmptyHint),
             "No models loaded yet. Click Reload above or type a model ID.");
 
+    public static readonly StyledProperty<bool> IsDropDownOpenProperty =
+        AvaloniaProperty.Register<ModelPicker, bool>(
+            nameof(IsDropDownOpen),
+            defaultBindingMode: BindingMode.TwoWay);
+
+    public static readonly StyledProperty<IReadOnlyList<string>?> FavoriteModelsProperty =
+        AvaloniaProperty.Register<ModelPicker, IReadOnlyList<string>?>(nameof(FavoriteModels));
+
+    public static readonly StyledProperty<ICommand?> ToggleFavoriteCommandProperty =
+        AvaloniaProperty.Register<ModelPicker, ICommand?>(nameof(ToggleFavoriteCommand));
+
     const double MaxDropDownWidth = 560;
 
+    readonly TextBox inputBox;
     readonly IconButton clearButton;
     readonly IconButton dropButton;
+    readonly Popup popup;
+    readonly Border popupFrame;
+    readonly PickerList list;
     INotifyCollectionChanged? watchedItems;
     string? lastDropTip;
     double? cachedDropWidth;
+    bool syncingOpenState;
+    bool syncingText;
 
-    protected override Type StyleKeyOverride => typeof(AutoCompleteBox);
+    public string? Text
+    {
+        get => GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
+    }
+
+    public IEnumerable? ItemsSource
+    {
+        get => GetValue(ItemsSourceProperty);
+        set => SetValue(ItemsSourceProperty, value);
+    }
+
+    public string? PlaceholderText
+    {
+        get => GetValue(PlaceholderTextProperty);
+        set => SetValue(PlaceholderTextProperty, value);
+    }
 
     public bool ShowClearButton
     {
@@ -53,12 +101,27 @@ public class ModelPicker : AutoCompleteBox
         set => SetValue(EmptyHintProperty, value);
     }
 
+    public bool IsDropDownOpen
+    {
+        get => GetValue(IsDropDownOpenProperty);
+        set => SetValue(IsDropDownOpenProperty, value);
+    }
+
+    public IReadOnlyList<string>? FavoriteModels
+    {
+        get => GetValue(FavoriteModelsProperty);
+        set => SetValue(FavoriteModelsProperty, value);
+    }
+
+    public ICommand? ToggleFavoriteCommand
+    {
+        get => GetValue(ToggleFavoriteCommandProperty);
+        set => SetValue(ToggleFavoriteCommandProperty, value);
+    }
+
     public ModelPicker()
     {
-        Classes.Add("virtualized");
-        MinimumPrefixLength = 0;
-        MaxDropDownHeight = 300;
-        ItemFilter = FuzzyMatch.Predicate;
+        VerticalAlignment = VerticalAlignment.Center;
 
         clearButton = new IconButton
         {
@@ -83,17 +146,62 @@ public class ModelPicker : AutoCompleteBox
         AutomationProperties.SetName(dropButton, "Browse models");
         dropButton.Click += OnDropClick;
 
-        InnerRightContent = new StackPanel
+        inputBox = new TextBox
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 4, 0),
-            Children = { clearButton, dropButton },
+            InnerRightContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 2,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 4, 0),
+                Children = { clearButton, dropButton },
+            },
+        };
+        inputBox.TextChanged += OnInputTextChanged;
+        inputBox.KeyDown += OnInputKeyDown;
+
+        list = new PickerList
+        {
+            SearchPlaceholder = "Search…",
+            EmptyText = "No matches",
+            SearchAutomationName = "Search models",
+        };
+        list.RowCommitted += (_, row) =>
+        {
+            Text = row.Id;
+            CloseAndFocusInput();
+        };
+        list.RowActionInvoked += (_, row) => ToggleFavoriteCommand?.Execute(row.Id);
+        list.CancelRequested += (_, _) => CloseAndFocusInput();
+
+        popupFrame = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(6),
+            MinWidth = 250,
+            MaxWidth = MaxDropDownWidth,
+            Child = list,
+            [!Border.BackgroundProperty] = this.GetResourceObservable("PageBg").ToBinding(),
+            [!Border.BorderBrushProperty] = this.GetResourceObservable("Line").ToBinding(),
         };
 
-        DropDownOpening += OnDropDownOpening;
-        DropDownOpened += OnDropDownOpened;
+        popup = new Popup
+        {
+            PlacementTarget = inputBox,
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            IsLightDismissEnabled = true,
+            OverlayDismissEventPassThrough = false,
+            Child = popupFrame,
+        };
+        popup.Opened += OnPopupOpened;
+        popup.Closed += OnPopupClosed;
+
+        var root = new Panel();
+        root.Children.Add(inputBox);
+        root.Children.Add(popup);
+        Content = root;
+
         UpdateButtons();
     }
 
@@ -116,25 +224,70 @@ public class ModelPicker : AutoCompleteBox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ItemsSourceProperty)
+        if (change.Property == TextProperty)
+        {
+            if (!syncingText)
+            {
+                syncingText = true;
+                try
+                {
+                    inputBox.Text = change.GetNewValue<string?>() ?? "";
+                }
+                finally
+                {
+                    syncingText = false;
+                }
+            }
+            UpdateButtons();
+        }
+        else if (change.Property == PlaceholderTextProperty)
+        {
+            inputBox.PlaceholderText = change.GetNewValue<string?>();
+        }
+        else if (change.Property == AutomationProperties.NameProperty)
+        {
+            AutomationProperties.SetName(inputBox, change.GetNewValue<string?>() ?? "");
+        }
+        else if (change.Property == ItemsSourceProperty)
         {
             if (watchedItems is not null) watchedItems.CollectionChanged -= OnItemsChanged;
             watchedItems = change.NewValue as INotifyCollectionChanged;
             if (watchedItems is not null) watchedItems.CollectionChanged += OnItemsChanged;
             cachedDropWidth = null;
+            if (IsDropDownOpen) SyncPopupItems();
+            UpdateButtons();
         }
-        if (change.Property == FontSizeProperty ||
-            change.Property == FontFamilyProperty ||
-            change.Property == FontWeightProperty)
+        else if (change.Property == FontSizeProperty ||
+                 change.Property == FontFamilyProperty ||
+                 change.Property == FontWeightProperty)
         {
             cachedDropWidth = null;
         }
-        if (change.Property == TextProperty ||
-            change.Property == ShowClearButtonProperty ||
-            change.Property == ItemsSourceProperty ||
-            change.Property == IsEnabledProperty ||
-            change.Property == IsDropDownOpenProperty)
+        else if (change.Property == ShowClearButtonProperty ||
+                 change.Property == IsEnabledProperty)
         {
+            UpdateButtons();
+        }
+        else if (change.Property == FavoriteModelsProperty ||
+                 change.Property == ToggleFavoriteCommandProperty)
+        {
+            if (IsDropDownOpen) SyncPopupItems();
+        }
+        else if (change.Property == IsDropDownOpenProperty)
+        {
+            if (!syncingOpenState)
+            {
+                var open = change.GetNewValue<bool>();
+                if (open && !HasItems())
+                {
+                    SetDropDownOpenSilent(false);
+                }
+                else
+                {
+                    if (open) SyncPopupItems();
+                    popup.IsOpen = open;
+                }
+            }
             UpdateButtons();
         }
     }
@@ -142,22 +295,38 @@ public class ModelPicker : AutoCompleteBox
     void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         cachedDropWidth = null;
+        if (IsDropDownOpen) SyncPopupItems();
         UpdateButtons();
     }
 
-    /// <summary>Opens the dropdown showing every available item without filtering by the current text.</summary>
-    internal void OpenAll()
+    void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (IsDropDownOpen || !HasItems()) return;
-        FuzzyMatch.ShowAll = true;
+        if (syncingText) return;
+        syncingText = true;
         try
         {
-            IsDropDownOpen = true;
+            Text = inputBox.Text ?? "";
         }
         finally
         {
-            FuzzyMatch.ShowAll = false;
+            syncingText = false;
         }
+    }
+
+    void OnInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F4 || (e.Key == Key.Down && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
+        {
+            OpenAll();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Opens the searchable popup showing every available item.</summary>
+    internal void OpenAll()
+    {
+        if (IsDropDownOpen || !HasItems()) return;
+        IsDropDownOpen = true;
     }
 
     bool HasItems() => ItemsSource switch
@@ -172,7 +341,7 @@ public class ModelPicker : AutoCompleteBox
         e.Handled = true;
         IsDropDownOpen = false;
         Text = "";
-        Focus();
+        inputBox.Focus();
     }
 
     void OnDropClick(object? sender, RoutedEventArgs e)
@@ -198,38 +367,83 @@ public class ModelPicker : AutoCompleteBox
             flyout.ShowAt(dropButton);
             return;
         }
-        if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } tb)
-        {
-            tb.Focus();
-            tb.SelectAll();
-        }
-        else
-        {
-            Focus();
-        }
         OpenAll();
     }
 
-    void OnDropDownOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    void OnPopupOpened(object? sender, EventArgs e)
     {
-        if (!HasItems())
+        SetDropDownOpenSilent(true);
+        SyncDropDownWidth();
+        list.ResetSearch();
+        list.FocusSearch();
+    }
+
+    void OnPopupClosed(object? sender, EventArgs e) => SetDropDownOpenSilent(false);
+
+    void CloseAndFocusInput()
+    {
+        IsDropDownOpen = false;
+        Dispatcher.UIThread.Post(() =>
         {
-            e.Cancel = true;
-            return;
+            inputBox.Focus();
+            inputBox.CaretIndex = inputBox.Text?.Length ?? 0;
+        }, DispatcherPriority.Input);
+    }
+
+    void SetDropDownOpenSilent(bool open)
+    {
+        if (IsDropDownOpen == open) return;
+        syncingOpenState = true;
+        try
+        {
+            IsDropDownOpen = open;
         }
+        finally
+        {
+            syncingOpenState = false;
+        }
+        UpdateButtons();
+    }
+
+    void SyncPopupItems()
+    {
+        var current = Text?.Trim() ?? "";
+        var favs = FavoriteModels is { Count: > 0 } favList
+            ? new HashSet<string>(favList, StringComparer.OrdinalIgnoreCase)
+            : null;
+        var canStar = ToggleFavoriteCommand is not null;
+
+        var favRows = new List<PickerRow>();
+        var otherRows = new List<PickerRow>();
+        if (ItemsSource is IEnumerable items)
+        {
+            foreach (var item in items)
+            {
+                var id = item?.ToString();
+                if (string.IsNullOrEmpty(id)) continue;
+                var isFav = favs?.Contains(id) == true;
+                var row = new PickerRow(
+                    Id: id,
+                    Label: id,
+                    IsSelected: string.Equals(id, current, StringComparison.OrdinalIgnoreCase),
+                    IsStarred: isFav,
+                    HasRowAction: canStar,
+                    RowActionIcon: isFav ? MaterialIconKind.Star : MaterialIconKind.StarOutline,
+                    RowActionTip: isFav ? "Remove from favorites" : "Add to favorites",
+                    RowActionName: isFav ? $"Unstar {id}" : $"Star {id}");
+                if (isFav) favRows.Add(row);
+                else otherRows.Add(row);
+            }
+        }
+        favRows.AddRange(otherRows);
+        list.Items = favRows;
         SyncDropDownWidth();
     }
 
-    void OnDropDownOpened(object? sender, EventArgs e) => SyncDropDownWidth();
-
     void SyncDropDownWidth()
     {
-        var popup = this.GetVisualDescendants().OfType<Popup>().FirstOrDefault();
-        var list = popup?.Child is null ? null : popup.Child.GetVisualDescendants().OfType<ListBox>().FirstOrDefault();
-        if (list is null) return;
         var width = cachedDropWidth ??= MeasureLongestWidth();
-        // Lock Width as well as MinWidth so realizing wider items while scrolling never resizes the popup.
-        var min = Math.Min(Bounds.Width, MaxDropDownWidth);
+        var min = Math.Max(250, Math.Min(Bounds.Width, MaxDropDownWidth));
         var clamped = Math.Clamp(width, min, MaxDropDownWidth);
         list.Width = clamped;
         list.MinWidth = clamped;

@@ -211,6 +211,7 @@ public sealed class SettingsService
             settings.SourceLang = "auto";
         if (string.IsNullOrWhiteSpace(settings.TargetLang)) settings.TargetLang = "en";
         settings.FavoriteLanguages = NormalizeFavoriteLanguages(settings.FavoriteLanguages);
+        settings.FavoriteModels = NormalizeFavoriteModels(settings.FavoriteModels);
         // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
         if (!Enum.IsDefined(settings.Tier)) settings.Tier = QualityTier.Standard;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
@@ -238,14 +239,20 @@ public sealed class SettingsService
         settings.SettingsTab = Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
     }
 
-    static List<string> NormalizeFavoriteLanguages(IEnumerable<string>? favorites)
+    static List<string> NormalizeFavoriteLanguages(IEnumerable<string>? favorites) =>
+        NormalizeFavorites(favorites, Languages.CanonicalIso);
+
+    static List<string> NormalizeFavoriteModels(IEnumerable<string>? favorites) =>
+        NormalizeFavorites(favorites, id => string.IsNullOrWhiteSpace(id) ? null : id.Trim());
+
+    static List<string> NormalizeFavorites(IEnumerable<string>? favorites, Func<string?, string?> normalize)
     {
         var result = new List<string>();
         if (favorites is null) return result;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var iso in favorites)
+        foreach (var raw in favorites)
         {
-            if (Languages.CanonicalIso(iso) is { } canonical && seen.Add(canonical))
+            if (normalize(raw) is { } canonical && seen.Add(canonical))
                 result.Add(canonical);
         }
         return result;
@@ -349,38 +356,84 @@ public sealed class SettingsService
     /// <summary>Raised after favorite languages change, so live pickers rebuild their lists.</summary>
     public event Action? FavoriteLanguagesChanged;
 
+    /// <summary>Raised after favorite models change, so live pickers rebuild their lists.</summary>
+    public event Action? FavoriteModelsChanged;
+
     /// <summary>
     /// Adds or removes <paramref name="iso"/> from <see cref="AppSettings.FavoriteLanguages"/>,
     /// saves, and notifies listeners. Returns whether the language is now a favorite, or null when invalid.
     /// </summary>
     public bool? ToggleFavoriteLanguage(string? iso, Action<string>? report, out bool saveFailed)
     {
-        saveFailed = false;
-        if (Languages.CanonicalIso(iso) is not { } canonical) return null;
+        if (Languages.CanonicalIso(iso) is not { } canonical)
+        {
+            saveFailed = false;
+            return null;
+        }
+        var added = ToggleFavoriteCore(
+            canonical,
+            s => s.FavoriteLanguages,
+            (s, list) => s.FavoriteLanguages = NormalizeFavoriteLanguages(list),
+            "Could not save favorite languages: ",
+            report,
+            out saveFailed);
+        FavoriteLanguagesChanged?.Invoke();
+        return added;
+    }
 
+    /// <summary>
+    /// Adds or removes <paramref name="modelId"/> from <see cref="AppSettings.FavoriteModels"/>,
+    /// saves, and notifies listeners. Returns whether the model is now a favorite, or null when blank.
+    /// </summary>
+    public bool? ToggleFavoriteModel(string? modelId, Action<string>? report, out bool saveFailed)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            saveFailed = false;
+            return null;
+        }
+        var added = ToggleFavoriteCore(
+            modelId.Trim(),
+            s => s.FavoriteModels,
+            (s, list) => s.FavoriteModels = NormalizeFavoriteModels(list),
+            "Could not save favorite models: ",
+            report,
+            out saveFailed);
+        FavoriteModelsChanged?.Invoke();
+        return added;
+    }
+
+    bool ToggleFavoriteCore(
+        string canonical,
+        Func<AppSettings, List<string>> getList,
+        Action<AppSettings, List<string>> setNormalized,
+        string errorPrefix,
+        Action<string>? report,
+        out bool saveFailed)
+    {
         var added = false;
         var failed = false;
         TryMutate(s =>
         {
-            s.FavoriteLanguages = NormalizeFavoriteLanguages(s.FavoriteLanguages);
-            var idx = s.FavoriteLanguages.FindIndex(l => string.Equals(l, canonical, StringComparison.OrdinalIgnoreCase));
+            setNormalized(s, getList(s));
+            var list = getList(s);
+            var idx = list.FindIndex(l => string.Equals(l, canonical, StringComparison.OrdinalIgnoreCase));
             if (idx >= 0)
             {
-                s.FavoriteLanguages.RemoveAt(idx);
+                list.RemoveAt(idx);
                 added = false;
             }
             else
             {
-                s.FavoriteLanguages.Add(canonical);
+                list.Add(canonical);
                 added = true;
             }
-        }, "Could not save favorite languages: ", msg =>
+        }, errorPrefix, msg =>
         {
             failed = true;
             report?.Invoke(msg);
         });
         saveFailed = failed;
-        FavoriteLanguagesChanged?.Invoke();
         return added;
     }
 

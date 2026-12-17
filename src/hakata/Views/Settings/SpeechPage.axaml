@@ -36,7 +36,7 @@
           <c:SettingsRow Title="Provider"
                          Description="Which provider handles transcription requests"
                          IsVisible="{Binding Providers.HasMultipleProviders}">
-            <ComboBox x:Name="SpeechProviderBox" Width="240"
+            <c:SearchablePicker x:Name="SpeechProviderBox" Width="240" ShowSearch="False"
                       ItemsSource="{Binding Slots.SpeechProviders}"
                       SelectedItem="{Binding Slots.SpeechProviderChoice, Mode=TwoWay}"
                       ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
@@ -50,6 +50,8 @@
             <c:ModelPicker x:Name="SpeechModelBox" Width="240"
                            Text="{Binding Slots.SpeechModel, Mode=TwoWay}"
                            ItemsSource="{Binding Slots.SpeechProviderModels}"
+                           FavoriteModels="{Binding FavoriteModels}"
+                           ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
                            PlaceholderText="provider default"
                            AutomationProperties.Name="Speech to text model"/>
           </c:SettingsRow>
@@ -79,7 +81,7 @@
           <c:SettingsRow Title="Provider"
                          Description="Which provider handles read-aloud synthesis"
                          IsVisible="{Binding Providers.HasMultipleProviders}">
-            <ComboBox x:Name="SoundProviderBox" Width="240"
+            <c:SearchablePicker x:Name="SoundProviderBox" Width="240" ShowSearch="False"
                       ItemsSource="{Binding Slots.SoundProviders}"
                       SelectedItem="{Binding Slots.SoundProviderChoice, Mode=TwoWay}"
                       ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
@@ -93,6 +95,8 @@
             <c:ModelPicker x:Name="SoundModelBox" Width="240"
                            Text="{Binding Slots.SoundModel, Mode=TwoWay}"
                            ItemsSource="{Binding Slots.SoundProviderModels}"
+                           FavoriteModels="{Binding FavoriteModels}"
+                           ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
                            PlaceholderText="provider default"
                            AutomationProperties.Name="Text to sound model"/>
           </c:SettingsRow>

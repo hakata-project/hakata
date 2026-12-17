@@ -338,10 +338,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             Slots.OnCatalogsLoaded(reportStatus: false);
             RefreshSoundVoices();
         }
+        settingsService.FavoriteModelsChanged += OnFavoriteModelsChanged;
         // no catalog fetch on open (#0081): it lagged the dialog, and the Refresh button or a
         // connection-field edit loads the pickers on demand
         loading = false;
     }
+
+    public IReadOnlyList<string> FavoriteModels => settingsService.Settings.FavoriteModels.ToList();
+
+    void OnFavoriteModelsChanged() => OnPropertyChanged(nameof(FavoriteModels));
+
+    [RelayCommand]
+    void ToggleFavoriteModel(string? modelId) =>
+        settingsService.ToggleFavoriteModel(modelId, msg => Say(msg), out _);
 
     // ---- callbacks from the providers tab ---------------------------------
 
@@ -403,6 +412,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public void Dispose()
     {
+        settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();
         Glossary.Dispose();
         if (ownsHttp) http.Dispose();
