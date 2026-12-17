@@ -577,7 +577,7 @@
         <Style Selector="c|TierRoutingRow">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,128">
+                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
                             <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
                             <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>

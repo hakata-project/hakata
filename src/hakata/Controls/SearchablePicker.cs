@@ -119,6 +119,7 @@ public class PickerList : UserControl
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<PickerRow>((row, _) => BuildRow(row)),
         };
+        ScrollViewer.SetHorizontalScrollBarVisibility(listBox, ScrollBarVisibility.Disabled);
         listBox.AddHandler(PointerReleasedEvent, OnListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         listBox.KeyDown += OnListKeyDown;
 
@@ -383,6 +384,7 @@ public class PickerList : UserControl
             rows.InsertRange(0, exactId);
 
         listBox.ItemsSource = rows;
+        listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 10, 0);
         emptyLabel.IsVisible = rows.Count == 0;
 
         if (query.Length > 0 && rows.Count > 0)
@@ -806,7 +808,7 @@ public class SearchablePicker : UserControl
             if (open && HasItems())
             {
                 if (ItemsSource is not null) RebuildRowsFromItemsSource();
-                popupFrame.MinWidth = Math.Max(Bounds.Width, ShowSearch ? 250 : 140);
+                popupFrame.MinWidth = Math.Max(Bounds.Width, ShowSearch ? 250 : 120);
                 list.ResetSearch();
                 popup.IsOpen = true;
             }

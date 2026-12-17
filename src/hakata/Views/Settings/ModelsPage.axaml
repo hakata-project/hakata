@@ -40,7 +40,7 @@
                            Description="Leave a model empty to use the provider's default model."
                            Spacing="10">
           <StackPanel Spacing="8">
-            <Grid Classes="fieldRow" ColumnDefinitions="100,*,128">
+            <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
               <TextBlock Grid.Column="0" Classes="field" Text="Tier"/>
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Width="120" Margin="0,0,8,0" Classes="field" Text="Provider"
