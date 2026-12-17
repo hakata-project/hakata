@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Hakata.Controls"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:s="using:Hakata.Views.Settings"
         xmlns:vm="using:Hakata.ViewModels"
         x:Class="Hakata.Views.SettingsWindow"
@@ -14,7 +15,67 @@
         Background="{DynamicResource PageBg}"
         x:CompileBindings="True">
   <Grid RowDefinitions="*,Auto">
-    <TabControl Classes="nav" SelectedIndex="{Binding SettingsTab, Mode=TwoWay}">
+    <TabControl x:Name="Tabs" Classes="nav" SelectedIndex="{Binding SettingsTab, Mode=TwoWay}">
+      <TabControl.Template>
+        <ControlTemplate>
+          <Grid ColumnDefinitions="196,*">
+            <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}"
+                    BorderThickness="0,0,1,0" Padding="10,12">
+              <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                <TextBox Grid.Row="0" Name="PART_SearchBox"
+                         PlaceholderText="Search… (Ctrl+F)"
+                         FontSize="12" MinHeight="28" Padding="6,4"
+                         AutomationProperties.Name="Search settings">
+                  <TextBox.InnerLeftContent>
+                    <mi:MaterialIcon Kind="Magnify" IconSize="14" Margin="8,0,0,0"
+                                     VerticalAlignment="Center" IsHitTestVisible="False"
+                                     Foreground="{DynamicResource TextMuted}"/>
+                  </TextBox.InnerLeftContent>
+                  <TextBox.InnerRightContent>
+                    <c:IconButton Name="PART_ClearSearch" Classes="pickerAction" Focusable="False"
+                                  Icon="Close" IconSize="12" Margin="0,0,4,0"
+                                  VerticalAlignment="Center" IsVisible="False"
+                                  ToolTip.Tip="Clear search" AutomationProperties.Name="Clear search"/>
+                  </TextBox.InnerRightContent>
+                </TextBox>
+
+                <Panel Grid.Row="1">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                  <ListBox Name="PART_SearchResults" IsVisible="False"
+                           Background="Transparent" BorderThickness="0" Padding="0"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerTheme>
+                      <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="Padding" Value="8,6"/>
+                        <Setter Property="CornerRadius" Value="6"/>
+                        <Setter Property="Margin" Value="0,1"/>
+                      </ControlTheme>
+                    </ListBox.ItemContainerTheme>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="s:SettingsSearchEntry">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Medium"
+                                     Foreground="{DynamicResource TextMain}"
+                                     TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding ContextLine}" FontSize="11"
+                                     Foreground="{DynamicResource TextMuted}"
+                                     TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <TextBlock Name="PART_NoResults" IsVisible="False"
+                             Text="No matching settings" Classes="hint"
+                             Margin="4,8" TextWrapping="Wrap"/>
+                </Panel>
+              </Grid>
+            </Border>
+            <ContentPresenter Grid.Column="1" Name="PART_SelectedContentHost"
+                              Content="{TemplateBinding SelectedContent}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+          </Grid>
+        </ControlTemplate>
+      </TabControl.Template>
       <c:NavTabItem Icon="CloudOutline" Label="Providers">
         <s:ProvidersPage x:Name="ProvidersPageView"/>
       </c:NavTabItem>

@@ -29,6 +29,7 @@ public class PropertyTests
         ["models"] = "Hakata.Models",
         ["m"] = "Hakata.Models",
         ["views"] = "Hakata.Views",
+        ["s"] = "Hakata.Views.Settings",
         ["c"] = "Hakata.Controls",
     };
 

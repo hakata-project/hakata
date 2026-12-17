@@ -2942,6 +2942,129 @@ public partial class SelfTest
         Assert.False(vm.IsDirty);
     }
 
+    [AvaloniaFact]
+    public void SettingsSearchBoxFiltersAndJumpsWithHighlightAndExpandsDisclosure()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1" }],
+            };
+            var vm = new SettingsViewModel(new SettingsService(settings), new HttpClient());
+            var closed = false;
+            vm.CloseRequested += (_, _) => closed = true;
+            var window = new SettingsWindow(vm, new History(dir));
+            window.Show();
+            try
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var tabs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
+                    .OfType<TabControl>().First();
+                var searchBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBox>().First(b => b.Name == "PART_SearchBox");
+                var resultsList = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<ListBox>().First(l => l.Name == "PART_SearchResults");
+                var navPresenter = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<Avalonia.Controls.Presenters.ItemsPresenter>().First(p => p.Name == "PART_ItemsPresenter");
+
+                // Ctrl+F focuses the rail search box
+                window.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.F,
+                    KeyModifiers = KeyModifiers.Control,
+                });
+                Assert.True(searchBox.IsFocused);
+                Assert.False(vm.ModelsAdvancedExpanded);
+
+                // Typing a query switches the rail to matching settings
+                searchBox.Text = "Exact temperature";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.False(navPresenter.IsVisible);
+                Assert.True(resultsList.IsVisible);
+                Assert.True(resultsList.ItemCount >= 1);
+                var top = Assert.IsType<Hakata.Views.Settings.SettingsSearchEntry>(resultsList.SelectedItem);
+                Assert.Equal("Exact temperature", top.Title);
+                Assert.Equal(1, top.TabIndex);
+
+                // Enter jumps to the tab, expands collapsed DisclosureToggle, highlights row, and does NOT save/close
+                var enter = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter };
+                searchBox.RaiseEvent(enter);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(enter.Handled);
+                Assert.False(closed);
+                Assert.Equal(1, vm.SettingsTab);
+                Assert.True(vm.ModelsAdvancedExpanded);
+                Assert.Contains("searchMatch", top.Target.Classes);
+
+                // First Escape clears search without closing the window
+                var esc1 = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape };
+                searchBox.RaiseEvent(esc1);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(esc1.Handled);
+                Assert.False(closed);
+                Assert.Equal("", searchBox.Text);
+                Assert.True(navPresenter.IsVisible);
+                Assert.False(resultsList.IsVisible);
+
+                // Second Escape (with empty search) cancels/closes the dialog
+                var esc2 = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape };
+                window.RaiseEvent(esc2);
+                Assert.True(esc2.Handled);
+                Assert.True(closed);
+            }
+            finally { window.Close(); }
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [AvaloniaFact]
+    public void SettingsSearchRespectsFirstRunHiddenTabsAndNoResultsState()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var vm = new SettingsViewModel(new SettingsService(new AppSettings()), new HttpClient());
+            Assert.True(vm.IsFirstRun);
+            var window = new SettingsWindow(vm, new History(dir));
+            window.Show();
+            try
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var tabs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
+                    .OfType<TabControl>().First();
+                var searchBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBox>().First(b => b.Name == "PART_SearchBox");
+                var resultsList = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<ListBox>().First(l => l.Name == "PART_SearchResults");
+                var noResults = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBlock>().First(t => t.Name == "PART_NoResults");
+
+                // About tab is hidden on first run, so its rows must not appear in search results
+                searchBox.Text = "Check for updates at launch";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.False(resultsList.IsVisible);
+                Assert.True(noResults.IsVisible);
+                Assert.Equal(0, resultsList.ItemCount);
+
+                // Visible tab setting still resolves
+                searchBox.Text = "Show transliteration";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(resultsList.IsVisible);
+                Assert.False(noResults.IsVisible);
+                var match = Assert.IsType<Hakata.Views.Settings.SettingsSearchEntry>(resultsList.SelectedItem);
+                Assert.Equal("Show transliteration", match.Title);
+                Assert.Equal(3, match.TabIndex);
+            }
+            finally { window.Close(); }
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     sealed class CaptureHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

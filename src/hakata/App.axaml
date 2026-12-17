@@ -39,6 +39,7 @@
                     <SolidColorBrush x:Key="ControlBg" Color="#F4F4F5"/>
                     <SolidColorBrush x:Key="ChipBg" Color="#F4F4F5"/>
                     <SolidColorBrush x:Key="Accent" Color="#F5C518"/>
+                    <SolidColorBrush x:Key="AccentSoft" Color="#28F5C518"/>
                     <SolidColorBrush x:Key="AccentText" Color="#18181B"/>
                     <SolidColorBrush x:Key="Warn" Color="#B45309"/>
                     <SolidColorBrush x:Key="Danger" Color="#DC2626"/>
@@ -61,6 +62,7 @@
                     <SolidColorBrush x:Key="ControlBg" Color="#24242A"/>
                     <SolidColorBrush x:Key="ChipBg" Color="#2B2B31"/>
                     <SolidColorBrush x:Key="Accent" Color="#F5C518"/>
+                    <SolidColorBrush x:Key="AccentSoft" Color="#22F5C518"/>
                     <SolidColorBrush x:Key="AccentText" Color="#18181B"/>
                     <!-- 11px text needs 4.5:1 on #141416: the light-theme amber and red fall short -->
                     <SolidColorBrush x:Key="Warn" Color="#F59E0B"/>
@@ -577,37 +579,44 @@
         <Style Selector="c|TierRoutingRow">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
-                            <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                            <c:SearchablePicker Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
-                                                IsVisible="{TemplateBinding ShowProvider}"
-                                                ItemsSource="{TemplateBinding Providers}"
-                                                SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                                ItemTemplate="{TemplateBinding ProviderTemplate}"
-                                                ToolTip.Tip="{TemplateBinding ProviderToolTip}"
-                                                AutomationProperties.Name="{TemplateBinding ProviderAutomationName}"/>
-                            <c:ModelPicker Grid.Column="1"
-                                           Text="{Binding ModelText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                           ItemsSource="{TemplateBinding Models}"
-                                           FavoriteModels="{TemplateBinding FavoriteModels}"
-                                           ToggleFavoriteCommand="{TemplateBinding ToggleFavoriteCommand}"
-                                           PlaceholderText="{TemplateBinding ModelPlaceholder}"
-                                           ToolTip.Tip="{TemplateBinding ModelToolTip}"
-                                           AutomationProperties.Name="{TemplateBinding ModelAutomationName}"/>
+                    <Border Name="PART_Highlight" CornerRadius="6" Padding="6,4" Margin="-6,-4"
+                            Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
+                                <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
+                            </StackPanel>
+                            <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                                <c:SearchablePicker Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
+                                                    IsVisible="{TemplateBinding ShowProvider}"
+                                                    ItemsSource="{TemplateBinding Providers}"
+                                                    SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                    ItemTemplate="{TemplateBinding ProviderTemplate}"
+                                                    ToolTip.Tip="{TemplateBinding ProviderToolTip}"
+                                                    AutomationProperties.Name="{TemplateBinding ProviderAutomationName}"/>
+                                <c:ModelPicker Grid.Column="1"
+                                               Text="{Binding ModelText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                               ItemsSource="{TemplateBinding Models}"
+                                               FavoriteModels="{TemplateBinding FavoriteModels}"
+                                               ToggleFavoriteCommand="{TemplateBinding ToggleFavoriteCommand}"
+                                               PlaceholderText="{TemplateBinding ModelPlaceholder}"
+                                               ToolTip.Tip="{TemplateBinding ModelToolTip}"
+                                               AutomationProperties.Name="{TemplateBinding ModelAutomationName}"/>
+                            </Grid>
+                            <c:SearchablePicker Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
+                                                ItemsSource="{TemplateBinding Efforts}"
+                                                SelectedItem="{Binding SelectedEffort, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                ItemTemplate="{TemplateBinding EffortTemplate}"
+                                                ToolTip.Tip="{TemplateBinding EffortToolTip}"
+                                                AutomationProperties.Name="{TemplateBinding EffortAutomationName}"/>
                         </Grid>
-                        <c:SearchablePicker Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
-                                            ItemsSource="{TemplateBinding Efforts}"
-                                            SelectedItem="{Binding SelectedEffort, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                            ItemTemplate="{TemplateBinding EffortTemplate}"
-                                            ToolTip.Tip="{TemplateBinding EffortToolTip}"
-                                            AutomationProperties.Name="{TemplateBinding EffortAutomationName}"/>
-                    </Grid>
+                    </Border>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="c|TierRoutingRow.searchMatch /template/ Border#PART_Highlight">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
         <Style Selector="c|ResultCard">
             <Setter Property="Template">
@@ -975,7 +984,7 @@
         <Style Selector="c|SettingsSection">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Classes="card page">
+                    <Border Name="PART_Card" Classes="card page">
                         <StackPanel Spacing="{TemplateBinding Spacing}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <StackPanel Spacing="2">
@@ -992,6 +1001,10 @@
                 </ControlTemplate>
             </Setter>
         </Style>
+        <Style Selector="c|SettingsSection.searchMatch /template/ Border#PART_Card">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
         <!-- two-column setting row inside a SettingsSection -->
         <Style Selector="c|SettingsRow">
             <Setter Property="Template">
@@ -999,22 +1012,29 @@
                     <StackPanel Spacing="0">
                         <Border Height="1" Background="{DynamicResource LineSoft}" Margin="0,0,0,10"
                                 IsVisible="{TemplateBinding ShowDivider}"/>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="5">
-                                    <TextBlock Text="{TemplateBinding Title}" FontSize="13" FontWeight="Medium"
-                                               Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
-                                    <Panel x:Name="PART_HelpHost" VerticalAlignment="Center"/>
+                        <Border Name="PART_Highlight" CornerRadius="6" Padding="6,4" Margin="-6,-2"
+                                Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock Text="{TemplateBinding Title}" FontSize="13" FontWeight="Medium"
+                                                   Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                                        <Panel x:Name="PART_HelpHost" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{TemplateBinding Description}" Classes="hint"
+                                               IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                                 </StackPanel>
-                                <TextBlock Text="{TemplateBinding Description}" Classes="hint"
-                                           IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
-                            </StackPanel>
-                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
-                                              VerticalAlignment="Center"/>
-                        </Grid>
+                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                                  VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="c|SettingsRow.searchMatch /template/ Border#PART_Highlight">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
         <!-- a caption beside its help dot, or a row of small actions: the settings pages' one horizontal row -->
         <Style Selector="StackPanel.actionRow">
