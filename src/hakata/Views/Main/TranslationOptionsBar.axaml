@@ -163,7 +163,7 @@
           <StackPanel Classes="optGroup">
             <TextBlock Classes="field" Text="Speaker" VerticalAlignment="Center"
                        ToolTip.Tip="Gender of the person the text is about"/>
-            <c:SearchablePicker x:Name="SpeakerBox" Width="116" ShowSearch="False" AutomationProperties.Name="Speaker gender"
+            <c:SearchablePicker x:Name="SpeakerBox" Width="136" ShowSearch="False" AutomationProperties.Name="Speaker gender"
                       ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                       SelectedIndex="{Binding Chrome.SpeakerIndex, Mode=TwoWay}"/>
           </StackPanel>
@@ -171,7 +171,7 @@
           <StackPanel Classes="optGroup">
             <TextBlock Classes="field" Text="Addressee" VerticalAlignment="Center"
                        ToolTip.Tip="Gender of the person being spoken to"/>
-            <c:SearchablePicker x:Name="AddresseeBox" Width="116" ShowSearch="False" AutomationProperties.Name="Addressee gender"
+            <c:SearchablePicker x:Name="AddresseeBox" Width="136" ShowSearch="False" AutomationProperties.Name="Addressee gender"
                       ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                       SelectedIndex="{Binding Chrome.AddresseeIndex, Mode=TwoWay}"/>
           </StackPanel>

@@ -931,7 +931,7 @@
             <Setter Property="Orientation" Value="Horizontal"/>
             <Setter Property="Spacing" Value="5"/>
         </Style>
-        <Style Selector="Border#OptionsPanel ComboBox">
+        <Style Selector="Border#OptionsPanel c|SearchablePicker">
             <Setter Property="MinHeight" Value="26"/>
             <Setter Property="Padding" Value="8,2"/>
             <Setter Property="FontSize" Value="12"/>

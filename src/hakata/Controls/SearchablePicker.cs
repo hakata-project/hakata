@@ -523,12 +523,16 @@ public class SearchablePicker : UserControl
     public event EventHandler<PickerRow>? RowCommitted;
     public event EventHandler? DropDownClosed;
 
+    static SearchablePicker()
+    {
+        VerticalAlignmentProperty.OverrideDefaultValue<SearchablePicker>(VerticalAlignment.Center);
+        MinHeightProperty.OverrideDefaultValue<SearchablePicker>(32);
+        FontSizeProperty.OverrideDefaultValue<SearchablePicker>(13);
+        PaddingProperty.OverrideDefaultValue<SearchablePicker>(new Thickness(10, 4));
+    }
+
     public SearchablePicker()
     {
-        VerticalAlignment = VerticalAlignment.Center;
-        MinHeight = 32;
-        FontSize = 13;
-        Padding = new Thickness(10, 4);
 
         displayLabel = new TextBlock
         {
