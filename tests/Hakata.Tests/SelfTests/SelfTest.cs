@@ -479,6 +479,27 @@ public partial class SelfTest : SelfTestBase
     }
 
     [Fact]
+    public void FuzzyMatchRankingDiacriticsAndPunctuation()
+    {
+        // Prefix and word-start matches must outrank mid-word substrings and scattered subsequences.
+        Assert.True(FuzzyMatch.Rank("ger", "German") < FuzzyMatch.Rank("ger", "Arabic (Algeria)"));
+        Assert.True(FuzzyMatch.Rank("rus", "Russian") < FuzzyMatch.Rank("rus", "Belarusian"));
+        Assert.True(FuzzyMatch.Rank("chi", "Chinese") < FuzzyMatch.Rank("chi", "Acholi"));
+        Assert.True(FuzzyMatch.Rank("o1", "openai/o1") < FuzzyMatch.Rank("o1", "anthropic/claude-3.5-sonnet-20241022"));
+
+        // Diacritic folding
+        Assert.True(FuzzyMatch.Matches("ubersetzung", "Übersetzung"));
+        Assert.True(FuzzyMatch.Matches("securite", "Sécurité"));
+        Assert.True(FuzzyMatch.Matches("traduccion", "Traducción"));
+
+        // Punctuation-only queries must not match everything; empty/whitespace still matches all.
+        Assert.False(FuzzyMatch.Matches("---", "German"));
+        Assert.Equal(FuzzyMatch.NoMatch, FuzzyMatch.Rank("---", "German"));
+        Assert.True(FuzzyMatch.Matches("", "German"));
+        Assert.True(FuzzyMatch.Matches("   ", "German"));
+    }
+
+    [Fact]
     public void LanguageCatalogCases()
     {
         var history = new List<HistoryEntry>

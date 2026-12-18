@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Hakata.Infrastructure;
+using Material.Icons;
 
 namespace Hakata.Views;
 
@@ -15,31 +16,47 @@ public partial class PasswordWindow : Window
     readonly bool setMode;
     readonly Func<string, bool>? tryUnlock;
     readonly string? profileName;
+    readonly string? lockoutScope;
     internal readonly TaskCompletionSource<string?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     bool switchRequested;
     bool resetRequested;
+    bool isChecking;
 
     public PasswordWindow() : this(setMode: false, tryUnlock: null) { }
 
-    PasswordWindow(bool setMode, Func<string, bool>? tryUnlock, string? profileName = null, bool allowSwitchProfile = false, bool allowResetProfile = false)
+    PasswordWindow(
+        bool setMode,
+        Func<string, bool>? tryUnlock,
+        string? profileName = null,
+        bool allowSwitchProfile = false,
+        bool allowResetProfile = false,
+        string? lockoutScope = null,
+        string? titleOverride = null,
+        string? hintOverride = null,
+        string? okLabelOverride = null)
     {
         this.setMode = setMode;
         this.tryUnlock = tryUnlock;
         this.profileName = profileName;
+        this.lockoutScope = lockoutScope;
         InitializeComponent();
         ConfirmBox.IsVisible = setMode;
         SwitchProfileButton.IsVisible = !setMode && allowSwitchProfile;
         ResetProfileButton.IsVisible = !setMode && allowResetProfile;
-        Title = setMode ? Loc.T("Dialog_SetProfilePasswordTitle") : Loc.T("Dialog_UnlockProfileTitle");
-        TitleText.Text = setMode
-            ? Loc.T("Dialog_SetAProfilePasswordTitle")
+        Title = titleOverride ?? (setMode ? Loc.T("Dialog_SetProfilePasswordTitle") : Loc.T("Dialog_UnlockProfileTitle"));
+        TitleText.Text = titleOverride ?? (setMode
+            ? (string.IsNullOrWhiteSpace(profileName)
+                ? Loc.T("Dialog_SetAProfilePasswordTitle")
+                : Loc.T("Dialog_SetNamedProfilePasswordTitle", profileName))
             : string.IsNullOrWhiteSpace(profileName)
                 ? Loc.T("Dialog_UnlockProfileTitle")
-                : Loc.T("Dialog_UnlockNamedProfileTitle", profileName);
-        HintText.Text = setMode
+                : Loc.T("Dialog_UnlockNamedProfileTitle", profileName));
+        HintText.Text = hintOverride ?? (setMode
             ? Loc.T("Dialog_SetPasswordHint")
-            : Loc.T("Dialog_UnlockPasswordHint");
-        OkButton.Content = setMode ? Loc.T("Dialog_SetPasswordButton") : Loc.T("Dialog_Unlock");
+            : allowResetProfile
+                ? $"{Loc.T("Dialog_UnlockPasswordHint")} {Loc.T("Dialog_UnlockForgotHint")}"
+                : Loc.T("Dialog_UnlockPasswordHint"));
+        OkButton.Content = okLabelOverride ?? (setMode ? Loc.T("Dialog_SetPasswordButton") : Loc.T("Dialog_Unlock"));
         PasswordBox.TextChanged += (_, _) => Validate();
         ConfirmBox.TextChanged += (_, _) => Validate();
         Opened += (_, _) =>
@@ -52,6 +69,18 @@ public partial class PasswordWindow : Window
 
     static string LockoutMessage => Loc.T("Dialog_PasswordLockout");
 
+    void OnToggleRevealPassword(object? sender, RoutedEventArgs e)
+    {
+        PasswordBox.RevealPassword = !PasswordBox.RevealPassword;
+        RevealPasswordButton.Icon = PasswordBox.RevealPassword ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
+    }
+
+    void OnToggleRevealConfirm(object? sender, RoutedEventArgs e)
+    {
+        ConfirmBox.RevealPassword = !ConfirmBox.RevealPassword;
+        RevealConfirmButton.Icon = ConfirmBox.RevealPassword ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
+    }
+
     void ApplyLockoutState()
     {
         PasswordBox.IsEnabled = false;
@@ -60,9 +89,27 @@ public partial class PasswordWindow : Window
         ErrorText.IsVisible = true;
     }
 
+    void SetBusy(bool busy)
+    {
+        isChecking = busy;
+        BusyBar.IsVisible = busy;
+        PasswordBox.IsEnabled = !busy && (setMode || !HistoryCrypto.IsUnlockLockedOutFor(lockoutScope));
+        ConfirmBox.IsEnabled = !busy;
+        SwitchProfileButton.IsEnabled = !busy;
+        ResetProfileButton.IsEnabled = !busy;
+        CancelButton.IsEnabled = !busy;
+        if (busy) OkButton.IsEnabled = false;
+        else Validate();
+    }
+
     void Validate()
     {
-        if (!setMode && HistoryCrypto.IsUnlockLockedOut)
+        if (isChecking)
+        {
+            OkButton.IsEnabled = false;
+            return;
+        }
+        if (!setMode && HistoryCrypto.IsUnlockLockedOutFor(lockoutScope))
         {
             ApplyLockoutState();
             return;
@@ -84,8 +131,9 @@ public partial class PasswordWindow : Window
         }
     }
 
-    void OnOk(object? sender, RoutedEventArgs e)
+    async void OnOk(object? sender, RoutedEventArgs e)
     {
+        if (isChecking) return;
         var password = PasswordBox.Text ?? "";
         if (setMode)
         {
@@ -93,20 +141,42 @@ public partial class PasswordWindow : Window
             Close();
             return;
         }
-        if (tryUnlock is not null && !tryUnlock(password))
+        if (tryUnlock is not null)
         {
-            if (HistoryCrypto.IsUnlockLockedOut)
+            SetBusy(true);
+            ErrorText.IsVisible = false;
+            bool ok;
+            try
             {
-                ApplyLockoutState();
+                ok = await Task.Run(() => tryUnlock(password));
             }
-            else
+            catch (Exception)
             {
-                ErrorText.Text = Loc.T("Dialog_WrongPassword");
-                ErrorText.IsVisible = true;
-                PasswordBox.Focus();
-                PasswordBox.SelectAll();
+                ok = false;
             }
-            return;
+            finally
+            {
+                SetBusy(false);
+            }
+            if (!IsVisible) return;
+            if (!ok)
+            {
+                if (HistoryCrypto.IsUnlockLockedOutFor(lockoutScope))
+                {
+                    ApplyLockoutState();
+                }
+                else
+                {
+                    var remaining = HistoryCrypto.RemainingUnlockAttempts(lockoutScope);
+                    ErrorText.Text = remaining > 0
+                        ? Loc.T("Dialog_WrongPasswordRemaining", remaining)
+                        : Loc.T("Dialog_WrongPassword");
+                    ErrorText.IsVisible = true;
+                    PasswordBox.Focus();
+                    PasswordBox.SelectAll();
+                }
+                return;
+            }
         }
         completion.TrySetResult(password);
         Close();
@@ -114,6 +184,7 @@ public partial class PasswordWindow : Window
 
     void OnSwitchProfile(object? sender, RoutedEventArgs e)
     {
+        if (isChecking) return;
         switchRequested = true;
         completion.TrySetResult(null);
         Close();
@@ -121,6 +192,7 @@ public partial class PasswordWindow : Window
 
     async void OnResetProfile(object? sender, RoutedEventArgs e) => await SafeUi.Guard(async () =>
     {
+        if (isChecking) return;
         var label = string.IsNullOrWhiteSpace(profileName) ? Loc.T("Dialog_ThisProfile") : $"'{profileName}'";
         var confirmed = await ConfirmWindow.AskAsync(
             this,
@@ -134,7 +206,11 @@ public partial class PasswordWindow : Window
         Close();
     });
 
-    void OnCancel(object? sender, RoutedEventArgs e) => ModalUi.Cancel(this, completion);
+    void OnCancel(object? sender, RoutedEventArgs e)
+    {
+        if (isChecking) return;
+        ModalUi.Cancel(this, completion);
+    }
 
     void PrepareStartupLocation(Window? owner)
     {
@@ -142,9 +218,23 @@ public partial class PasswordWindow : Window
     }
 
     /// <summary>Unlock mode: the dialog stays open on a wrong password; null when cancelled.</summary>
-    public static Task<string?> PromptUnlockAsync(Window? owner, Func<string, bool> tryUnlock)
+    public static Task<string?> PromptUnlockAsync(
+        Window? owner,
+        Func<string, bool> tryUnlock,
+        string? profileName = null,
+        string? lockoutScope = null,
+        string? titleOverride = null,
+        string? hintOverride = null,
+        string? okLabelOverride = null)
     {
-        var window = new PasswordWindow(setMode: false, tryUnlock);
+        var window = new PasswordWindow(
+            setMode: false,
+            tryUnlock,
+            profileName: profileName,
+            lockoutScope: lockoutScope,
+            titleOverride: titleOverride,
+            hintOverride: hintOverride,
+            okLabelOverride: okLabelOverride);
         window.PrepareStartupLocation(owner);
         return ModalUi.ShowModal(window, window.completion, owner);
     }
@@ -159,16 +249,27 @@ public partial class PasswordWindow : Window
         {
             dek = HistoryCrypto.TryUnwrapPasswordFile(profileDir, pw);
             return dek is not null;
-        }, profileName, allowSwitchProfile, allowResetProfile);
+        }, profileName, allowSwitchProfile, allowResetProfile, lockoutScope: profileDir);
         window.PrepareStartupLocation(owner);
         await ModalUi.ShowModal(window, window.completion, owner);
         return new ProfileUnlockResult(dek, window.switchRequested, window.resetRequested);
     }
 
     /// <summary>Set mode: returns the new password, or null when cancelled.</summary>
-    public static Task<string?> PromptSetAsync(Window? owner)
+    public static Task<string?> PromptSetAsync(
+        Window? owner,
+        string? profileName = null,
+        string? titleOverride = null,
+        string? hintOverride = null,
+        string? okLabelOverride = null)
     {
-        var window = new PasswordWindow(setMode: true, null);
+        var window = new PasswordWindow(
+            setMode: true,
+            tryUnlock: null,
+            profileName: profileName,
+            titleOverride: titleOverride,
+            hintOverride: hintOverride,
+            okLabelOverride: okLabelOverride);
         window.PrepareStartupLocation(owner);
         return ModalUi.ShowModal(window, window.completion, owner);
     }

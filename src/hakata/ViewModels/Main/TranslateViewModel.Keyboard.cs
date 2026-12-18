@@ -50,44 +50,50 @@ public partial class TranslateViewModel
     }
 
     internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
-        bool alt = false, bool meta = false, bool allowPasteShortcut = true)
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true,
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true)
     {
         if (alt || meta) return false;
-        if (ctrl && key is ShortcutKey.Enter or ShortcutKey.K or ShortcutKey.N or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
+        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.N)
+            return allowWorkspaceShortcuts;
+        if (ctrl && !shift && key is ShortcutKey.K or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
             return true;
         if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S)
             return true;
         if (ctrl && shift && key == ShortcutKey.V)
             return allowPasteShortcut;
-        if (ctrl && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
+        if (ctrl && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
             return true;
-        if (key == ShortcutKey.Escape &&
+        if (allowEscapeCancel && !ctrl && !shift && key == ShortcutKey.Escape &&
             (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting))
             return true;
         return false;
     }
 
     public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift,
-        bool alt = false, bool meta = false, bool allowPasteShortcut = true)
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true,
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true)
     {
         if (alt || meta) return false;
 
-        if (ctrl && key == ShortcutKey.Enter)
+        if (ctrl && !shift && key == ShortcutKey.Enter)
         {
+            if (!allowWorkspaceShortcuts) return false;
             // Route through the command so its re-entry guard applies: a second Ctrl+Enter must not start
             // a run that cancels the one already streaming.
             if (TranslateCommand.CanExecute(null)) TranslateCommand.Execute(null);
             return true;
         }
 
-        if (ctrl && key == ShortcutKey.K)
+        if (ctrl && !shift && key == ShortcutKey.K)
         {
             KeyboardHost?.FocusInput();
             return true;
         }
 
-        if (ctrl && key == ShortcutKey.N)
+        if (ctrl && !shift && key == ShortcutKey.N)
         {
+            if (!allowWorkspaceShortcuts) return false;
             ClearAllCommand.Execute(null);
             KeyboardHost?.FocusInput();
             return true;
@@ -112,31 +118,31 @@ public partial class TranslateViewModel
             return true;
         }
 
-        if (ctrl && key == ShortcutKey.B)
+        if (ctrl && !shift && key == ShortcutKey.B)
         {
             Chrome.ToggleSidebarCommand.Execute(null);
             return true;
         }
 
-        if (ctrl && key == ShortcutKey.Comma)
+        if (ctrl && !shift && key == ShortcutKey.Comma)
         {
             if (KeyboardHost is { } host) await host.OpenSettingsAsync();
             return true;
         }
 
         // quick preset switch: the options panel can be hidden, so the picker is not always reachable
-        if (ctrl && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
+        if (ctrl && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
         {
             Presets.SelectIndex(key - ShortcutKey.Digit1);
             return true;
         }
-        if (ctrl && key == ShortcutKey.P)
+        if (ctrl && !shift && key == ShortcutKey.P)
         {
             Presets.CycleNext();
             return true;
         }
 
-        if (key == ShortcutKey.Escape)
+        if (allowEscapeCancel && !ctrl && !shift && key == ShortcutKey.Escape)
         {
             if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting)
             {

@@ -921,6 +921,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     }
 
     internal bool HasExplicitSkipStatus { get; private set; }
+    internal bool SkipTransliteration { get; set; }
 
     async Task<bool> TranslateCoreAsync(
         string textToSend,
@@ -970,7 +971,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 allowRouteRule: !userPickedTargetManually,
                 skipMismatch: skipMismatch,
                 rejectExplicitSameLanguageFirst: true,
-                minLocalConfidence: 0.0,
+                minLocalConfidence: 0.75,
                 canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
                 resolveFallbackTarget: (detected, currentTo) =>
                     QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.Entries));
@@ -1064,7 +1065,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(IsOutputStale));
             Status = formatSuccessStatus(outcome);
             IsError = false;
-            if (settings.Transliteration && saveToHistory && !string.IsNullOrWhiteSpace(OutputText) &&
+            if (!SkipTransliteration && settings.Transliteration && saveToHistory && !string.IsNullOrWhiteSpace(OutputText) &&
                 (settings.TransliterationMaxChars <= 0 || OutputText.Length <= settings.TransliterationMaxChars))
             {
                 var effectiveFrom = from == "auto" && detectedIso.Length > 0 ? detectedIso : from;
@@ -1411,7 +1412,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             SourceSelected?.Iso ?? "auto",
             TargetSelected?.Iso ?? "en",
             matchingEntry);
-        CloseRequested?.Invoke(this, EventArgs.Empty);
+        if (!IsPinned)
+            CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

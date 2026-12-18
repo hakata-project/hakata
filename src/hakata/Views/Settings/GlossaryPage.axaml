@@ -124,14 +124,18 @@
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <WrapPanel Grid.Column="0" ItemSpacing="8" LineSpacing="6">
-                <c:IconButton Classes="settings primary" Icon="PlusThick" Label="{loc:Tr Settings_Glossary_AddRule_Label}"
+                <c:IconButton Classes="settings" Classes.primary="{Binding !HasEntry}" Icon="PlusThick" Label="{loc:Tr Settings_Glossary_AddRule_Label}"
                               Command="{Binding AddEntryCommand}"
                               ToolTip.Tip="{loc:Tr Settings_Glossary_AddRule_Tip}"
                               AutomationProperties.Name="{loc:Tr Settings_Glossary_AddRule_AutoName}"/>
-                <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="{loc:Tr Settings_Glossary_UpdateRule_Label}"
+                <c:IconButton Classes="settings" Classes.primary="{Binding HasEntry}" Icon="ContentSaveOutline" Label="{loc:Tr Settings_Glossary_UpdateRule_Label}"
                               Command="{Binding UpdateEntryCommand}"
                               ToolTip.Tip="{loc:Tr Settings_Glossary_UpdateRule_Tip}"
                               AutomationProperties.Name="{loc:Tr Settings_Glossary_UpdateRule_AutoName}"/>
+                <c:IconButton x:Name="ClearDraftButton" Classes="settings" Icon="Close" Label="{loc:Tr Common_Clear}"
+                              Command="{Binding ClearDraftCommand}"
+                              ToolTip.Tip="{loc:Tr Settings_Glossary_ClearDraft_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Glossary_ClearDraft_Tip}"/>
                 <c:IconButton Classes="settings" Icon="ArrowUp" Label="{loc:Tr Settings_Common_MoveUp_Label}"
                               Command="{Binding MoveUpCommand}"
                               ToolTip.Tip="{loc:Tr Settings_Glossary_MoveUp_Tip}"

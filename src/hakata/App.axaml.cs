@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Avalonia;
@@ -134,7 +135,7 @@ public partial class App : Application, IProfileSwitcher
             {
                 if (window.IsClosed || Application.Current is App { IsTransitioning: true }) return;
                 window.ViewModel.Chrome.ShowUpdate(update.Tag);
-                if (!window.IsVisible) return;
+                if (!window.IsVisible || window.IsSettingsOpen || window.OwnedWindows.Any(w => w.IsVisible)) return;
                 UpdaterWindow.ShowFor(window, update, metadata, tag =>
                 {
                     settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);

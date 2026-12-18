@@ -61,11 +61,19 @@ public sealed partial class TranslateViewModel
     void Restore(HistoryEntry entry)
     {
         CommitOutputEdit();
-        // a selection switch must not kill a speak render or a translation in flight: both finish and
-        // land on the entry they started for, they just stop repainting the panes from here on
-        if (Dictation.IsRecording) Dictation.DiscardRecording();
+        // a selection switch must not kill a speak render or a history-saving translation in flight:
+        // both finish and land on the entry they started for, they just stop repainting the panes.
+        // Non-history masked runs have nowhere to save, so cancel them instead of burning tokens.
+        var wasRecording = Dictation.IsRecording;
+        if (wasRecording) Dictation.DiscardRecording();
         Dictation.Cancel(silent: true);
+        if (IsBusy && !activeRunSavesToHistory)
+        {
+            coordinator.Cancel();
+            IsBusy = false;
+        }
         shown++; // chunks still arriving belong to the replaced view
+        OnPropertyChanged(nameof(IsStreamingToShown));
         History.Current = entry;
         // shownSource first: assigning InputText before it would read as an edit and flicker IsStale
         shownSource = entry.Source.Trim();
@@ -91,10 +99,14 @@ public sealed partial class TranslateViewModel
         OnPropertyChanged(nameof(OriginalOutputText));
         RevertOutputCommand.NotifyCanExecuteChanged();
         ToggleVersionDiffCommand.NotifyCanExecuteChanged();
-        Status = Loc.T("VM_Translate_RestoredFromHistory");
+        Status = wasRecording
+            ? Loc.T("VM_Dictation_RecordingDiscarded")
+            : IsBusy
+                ? Loc.T("VM_Translate_RestoredRunningInBackground")
+                : Loc.T("VM_Translate_RestoredFromHistory");
     }
 
-    internal void LoadFromQuickTranslate(string source, string fromIso, string toIso, HistoryEntry? entry)
+    internal void LoadFromQuickTranslate(string source, string fromIso, string toIso, HistoryEntry? entry, string? outputOverride = null)
     {
         if (entry is not null)
         {
@@ -103,19 +115,23 @@ public sealed partial class TranslateViewModel
         }
 
         CommitOutputEdit();
-        if (Dictation.IsRecording) Dictation.DiscardRecording();
+        var wasRecording = Dictation.IsRecording;
+        if (wasRecording) Dictation.DiscardRecording();
         Dictation.Cancel(silent: true);
         shown++;
+        OnPropertyChanged(nameof(IsStreamingToShown));
         History.Current = null;
-        shownSource = "";
+        History.ClearSelectionCommand.Execute(null);
+        shownSource = source.Trim();
         shownOptions = CurrentOptionsSnapshot();
-        SetOutputSystem("");
+        SetOutputSystem(outputOverride ?? "");
         outputDirty = false;
         SetLanguages(fromIso, toIso);
+        shownLanguages = CurrentLanguageSnapshot();
         InputText = source;
         ResetResult();
         IsStale = false;
-        Status = "";
+        Status = wasRecording ? Loc.T("VM_Dictation_RecordingDiscarded") : "";
     }
 
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>
@@ -143,6 +159,7 @@ public sealed partial class TranslateViewModel
         SetDetectedLang("");
         TranslitSource = "";
         TranslitTarget = "";
+        isPartialFailure = false;
         IsError = false;
     }
 
@@ -161,7 +178,7 @@ public sealed partial class TranslateViewModel
 
     static string SecretPausedStatus => Loc.T("VM_Translate_SecretPaused");
 
-    internal void RefreshSecretDetection(bool resetAllowed = false)
+    internal void RefreshSecretDetection(bool resetAllowed = false, bool ignoreSafeMask = false)
     {
         var source = InputText ?? "";
         var trimmed = source.Trim();
@@ -176,7 +193,8 @@ public sealed partial class TranslateViewModel
             isQuickTranslate: false,
             routeUrl,
             mayUseBasic,
-            resetAllowed: resetAllowed);
+            resetAllowed: resetAllowed,
+            ignoreSafeMask: ignoreSafeMask);
     }
 
     [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
@@ -201,9 +219,22 @@ public sealed partial class TranslateViewModel
         var source = InputText ?? "";
         if (string.IsNullOrWhiteSpace(source)) return;
 
-        RefreshSecretDetection();
+        RefreshSecretDetection(ignoreSafeMask: true);
         if (secretGuard.CreateRoundTripSession(source) is not { } session)
+        {
+            if (secretGuard.ClearSafeMask())
+            {
+                RefreshSecretDetection();
+                if (!IsSecretBlocked)
+                {
+                    await TranslateAsync();
+                    return;
+                }
+            }
+            Status = SecretPausedStatus;
+            IsError = false;
             return;
+        }
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
             Status = Loc.T("VM_Translate_OnlySecrets");
@@ -213,24 +244,75 @@ public sealed partial class TranslateViewModel
 
         var myRun = ++run;
         shown = myRun;
-        var from = ResolveSource("auto");
-        var to = ResolveTarget(settings.TargetLang);
-        if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        OnPropertyChanged(nameof(IsStreamingToShown));
+
+        var detectionText = SecretGuardViewModel.StripSecretPlaceholders(session.MaskedText);
+        var trimmed = source.Trim();
+        var allowRouteRule = manualTargetForText is null || !string.Equals(manualTargetForText, trimmed, StringComparison.Ordinal);
+        var preflight = TranslationRouteResolver.ResolvePreflight(
+            settings,
+            detectionText.Length > 0 ? detectionText : session.MaskedText.Trim(),
+            ResolveSource("auto"),
+            ResolveTarget(settings.TargetLang),
+            isQuickTranslate: false,
+            allowRouteRule: allowRouteRule);
+
+        var from = preflight.From;
+        var to = preflight.To;
+        var mismatchedFrom = preflight.MismatchedFrom;
+        var targetChosenByRule = preflight.TargetChosenByRule;
+        if (mismatchedFrom is not null || preflight.TargetChanged)
+            SetLanguages("auto", to);
+
+        if (preflight.SameLanguageIso is { } sameIso)
         {
-            Status = Loc.T("VM_Translate_SameLanguage", LanguageNames.Label(from));
+            if (preflight.WasDetectedSameLanguage)
+            {
+                SetDetectedLang(sameIso);
+                LanguageHint = Loc.T("VM_Translate_AlreadyInLanguageHint", LanguageNames.Label(sameIso));
+                LanguageHintIsWarn = false;
+                IsError = false;
+                Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(sameIso));
+            }
+            else
+            {
+                LanguageHint = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(sameIso));
+                LanguageHintIsWarn = false;
+                IsError = false;
+                Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(sameIso));
+            }
             return;
         }
 
+        var flipHint = preflight.ChangeKind switch
+        {
+            RouteTargetChangeKind.Ruled => Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to)),
+            RouteTargetChangeKind.FlippedToMismatch => Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to)),
+            _ => null,
+        };
+        settings.SourceLang = mismatchedFrom is not null || preflight.LocalDetectedIso is not null ? "auto" : from;
+        if (!targetChosenByRule)
+            settings.TargetLang = to;
+        var hint = LanguageHintFor();
+        LanguageHint = flipHint is not null
+            ? (hint.Length > 0 ? $"{flipHint} {hint}" : flipHint)
+            : hint;
+        LanguageHintIsWarn = hint.Length > 0;
+
         CommitOutputEdit();
         History.Current = null;
+        History.ClearSelectionCommand.Execute(null);
         SetOutputSystem("");
         outputDirty = false;
         ResetResult();
         NotifyRevertState();
+        if (preflight.LocalDetectedIso is { } localDetectedIso)
+            SetDetectedLang(localDetectedIso);
         IsStale = false;
-        shownSource = source.Trim();
+        shownSource = trimmed;
         shownOptions = CurrentOptionsSnapshot();
         shownLanguages = CurrentLanguageSnapshot();
+        activeRunSavesToHistory = false;
 
         try
         {
@@ -241,21 +323,61 @@ public sealed partial class TranslateViewModel
                 soFar => { if (myRun == shown) SetOutputSystem(session.Restore(soFar)); },
                 iso => { if (myRun == shown) SetDetectedLang(iso); },
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingSafelyChunk", current, total); },
+                resolveTarget: detectedIso =>
+                {
+                    if (disposed || myRun != run)
+                        throw new OperationCanceledException();
+                    var resolved = TranslationRouteResolver.ResolveTargetOrThrow(
+                        settings, detectedIso, to, mismatchedFrom, isQuickTranslate: false, allowRouteRule);
+                    if (resolved.ChosenByRule)
+                        targetChosenByRule = true;
+                    if (resolved.TargetChanged)
+                    {
+                        to = resolved.Target;
+                        if (myRun == shown)
+                        {
+                            SetLanguages("auto", to);
+                            if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
+                                settings.TargetLang = to;
+                            LanguageHint = resolved.ChangeKind == RouteTargetChangeKind.Ruled
+                                ? Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to))
+                                : Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
+                            LanguageHintIsWarn = false;
+                        }
+                    }
+                    return resolved.Target;
+                },
                 saveToHistory: false);
             if (disposed || myRun != run || myRun != shown) return;
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
-            Usage.SetUsage(outcome.Entry);
+            secretGuard.MarkSafeMasked(source);
+            Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated));
             Status = Loc.T("VM_Translate_DoneSafely", outcome.Elapsed.TotalSeconds);
+        }
+        catch (SameLanguageException ex)
+        {
+            if (disposed || myRun != run || myRun != shown) return;
+            IsError = false;
+            Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(ex.Iso));
         }
         catch (OperationCanceledException)
         {
             if (!disposed && myRun == run && myRun == shown) Status = Loc.T("VM_Translate_Cancelled");
         }
+        catch (ChunkTranslationException chunkEx)
+        {
+            if (!disposed && myRun == run && myRun == shown)
+                ReportChunkTranslationFailure(chunkEx);
+        }
         catch (Exception ex)
         {
             if (!disposed && myRun == run && myRun == shown)
+            {
                 ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex), ex);
+                isTranslationError = true;
+                OnPropertyChanged(nameof(CanRetry));
+            }
         }
         finally
         {
@@ -286,6 +408,12 @@ public sealed partial class TranslateViewModel
             return;
         }
 
+        if (secretGuard.MatchesSafeMask(text))
+        {
+            await MaskAndRestoreTranslateAsync();
+            return;
+        }
+
         RefreshSecretDetection();
         if (IsSecretBlocked)
         {
@@ -296,6 +424,7 @@ public sealed partial class TranslateViewModel
 
         var myRun = ++run; // a newer run owns the status line from here on
         shown = myRun; // ...and the panes
+        OnPropertyChanged(nameof(IsStreamingToShown));
         var allowRouteRule = manualTargetForText is null || !string.Equals(manualTargetForText, text, StringComparison.Ordinal);
         var preflight = TranslationRouteResolver.ResolvePreflight(
             settings,
@@ -363,6 +492,7 @@ public sealed partial class TranslateViewModel
         // the run's own partial text: the pane may have changed hands while streaming
         var streamed = "";
         var saveToHistory = !HasSecretWarning;
+        activeRunSavesToHistory = saveToHistory;
         var startedRoute = settings.Route(Chrome.Tier);
         var resolvedFrom = from;
         try
@@ -409,7 +539,7 @@ public sealed partial class TranslateViewModel
             Status = outcome.Truncated
                 ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
                 : Loc.T("VM_Translate_Done", outcome.Elapsed.TotalSeconds);
-            Usage.SetUsage(outcome.Entry); // the entry is authoritative: it already includes detect usage
+            Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated)); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
                 _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun);
@@ -444,6 +574,11 @@ public sealed partial class TranslateViewModel
                 Status = Loc.T("VM_Translate_Cancelled");
             }
         }
+        catch (ChunkTranslationException chunkEx)
+        {
+            if (disposed || myRun != run || myRun != shown) return;
+            ReportChunkTranslationFailure(chunkEx);
+        }
         catch (Exception ex)
         {
             if (disposed || myRun != run) return; // a superseded run's failure belongs to nobody
@@ -457,6 +592,23 @@ public sealed partial class TranslateViewModel
         {
             if (myRun == run) IsBusy = false;
         }
+    }
+
+    void ReportChunkTranslationFailure(ChunkTranslationException chunkEx)
+    {
+        var inner = chunkEx.InnerException ?? chunkEx;
+        var reason = ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), inner);
+        ReportProviderError(Loc.T("VM_Translate_ChunkFailedIncomplete", chunkEx.FailedChunk, chunkEx.TotalChunks, reason), inner);
+        if (chunkEx.BilledUsage is { } billed)
+            Usage.SetUsage(billed);
+        isPartialFailure = true;
+        isTranslationError = true;
+        OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanExportSound));
+        OnPropertyChanged(nameof(CanApplyInsight));
+        OnPropertyChanged(nameof(CanSpeak));
+        OnPropertyChanged(nameof(CanRetry));
+        NotifyExtrasCanExecuteChanged();
     }
 
     void SetDetectedLang(string iso)
@@ -497,40 +649,43 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void Stop() => Cancel();
 
-    /// <summary>Closing a panel dismisses it for good: hidden, and dropped from the entry so a
-    /// restore does not bring it back.</summary>
+    /// <summary>Hides the alternatives card locally while keeping saved results in History; cancels an in-flight request.</summary>
     [RelayCommand]
     void CloseAlternatives()
     {
-        if (activeAlternativesDismiss is { } dismiss) dismiss.Dismissed = true;
+        var wasBusy = alternativesBusy;
+        if (wasBusy && activeAlternativesDismiss is { } dismiss) dismiss.Dismissed = true;
         activeAlternativesDismiss = null;
         alternativesGen++;
-        var wasBusy = alternativesBusy;
+        if (wasBusy) coordinator.CancelAlternatives();
         alternativesBusy = false;
         UpdateExtraBusy();
         AlternativesVisible = false;
         AlternativesFailed = false;
-        Alternatives = [];
         AlternativesDescription = "";
-        History.SaveAlternatives(History.Current, "", []);
         if (wasBusy) Status = Loc.T("VM_Translate_AlternativesCancelled");
     }
 
+    /// <summary>Hides the word-insights card locally while keeping saved results in History; cancels in-flight insights or rewrite.</summary>
     [RelayCommand]
     void CloseInsights()
     {
-        if (activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
+        var wasBusy = insightsBusy;
+        var wasApplying = applyInsightBusy;
+        if (wasBusy && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
         activeInsightsDismiss = null;
         insightsGen++;
-        var wasBusy = insightsBusy;
+        applyInsightGen++;
+        if (wasBusy) coordinator.CancelInsights();
+        if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
+        applyInsightBusy = false;
         UpdateExtraBusy();
         InsightsVisible = false;
-        Insights = [];
         InsightsFailed = false;
         InsightsDescription = "";
-        History.SaveInsights(History.Current, []);
         if (wasBusy) Status = Loc.T("VM_Translate_InsightsCancelled");
+        else if (wasApplying) Status = Loc.T("VM_Translate_VariantApplyCancelled");
     }
 
     [RelayCommand]
@@ -548,12 +703,15 @@ public sealed partial class TranslateViewModel
     void ClearInput()
     {
         CommitOutputEdit();
-        Cancel();
+        var wasRecording = Dictation.IsRecording;
+        Cancel(speak: true, silentDictation: true);
         shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
+        OnPropertyChanged(nameof(IsStreamingToShown));
         secretGuard.ClearCurrent();
         manualTargetForText = null;
         History.Current = null;
+        History.ClearSelectionCommand.Execute(null);
         InputText = "";
         SetOutputSystem("");
         outputDirty = false;
@@ -563,20 +721,18 @@ public sealed partial class TranslateViewModel
         shownOptions = CurrentOptionsSnapshot();
         shownLanguages = CurrentLanguageSnapshot();
         IsStale = false;
+        Usage.Reset();
+        Status = wasRecording ? Loc.T("VM_Dictation_RecordingDiscarded") : "";
+        KeyboardHost?.FocusInput();
     }
 
     [RelayCommand]
-    void ClearAll()
-    {
-        ClearInput();
-        Status = "";
-        Usage.Reset();
-    }
+    void ClearAll() => ClearInput();
 
-    public void Cancel(bool speak = true)
+    public void Cancel(bool speak = true, bool silentDictation = false)
     {
         if (Dictation.IsRecording) Dictation.DiscardRecording();
-        Dictation.Cancel(silent: true);
+        Dictation.Cancel(silent: silentDictation);
         if (speak) Speak.Cancel();
         coordinator.Cancel();
     }

@@ -4673,4 +4673,85 @@
   <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
     <value>Changer quand même</value>
   </data>
+  <data name="Dialog_ChangePasswordNewTitle" xml:space="preserve">
+    <value>Nouveau mot de passe pour « {0} »</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyHint" xml:space="preserve">
+    <value>Saisissez le mot de passe actuel de « {0} » pour en définir un nouveau.</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyTitle" xml:space="preserve">
+    <value>Modifier le mot de passe de « {0} »</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyHint" xml:space="preserve">
+    <value>Saisissez le mot de passe actuel de « {0} » pour supprimer la protection par mot de passe.</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyTitle" xml:space="preserve">
+    <value>Supprimer le mot de passe de « {0} »</value>
+  </data>
+  <data name="Dialog_SetNamedProfilePasswordTitle" xml:space="preserve">
+    <value>Définir un mot de passe pour « {0} »</value>
+  </data>
+  <data name="Dialog_TogglePasswordTip" xml:space="preserve">
+    <value>Afficher ou masquer le mot de passe</value>
+  </data>
+  <data name="Dialog_UnlockForgotHint" xml:space="preserve">
+    <value>Les mots de passe ne peuvent pas être récupérés. En cas d&apos;oubli, changez de profil ou réinitialisez celui-ci.</value>
+  </data>
+  <data name="Dialog_WrongPasswordRemaining" xml:space="preserve">
+    <value>Mot de passe incorrect ({0} essais restants).</value>
+  </data>
+  <data name="Footer_OpenSettingsLink" xml:space="preserve">
+    <value>Ouvrir les paramètres</value>
+  </data>
+  <data name="Hotkey_Error_Empty" xml:space="preserve">
+    <value>Saisissez un raccourci global tel que Ctrl+Alt+T.</value>
+  </data>
+  <data name="Hotkey_Error_MissingKey" xml:space="preserve">
+    <value>Le raccourci global doit inclure une touche principale (par exemple T ou F9).</value>
+  </data>
+  <data name="Hotkey_Error_MissingModifier" xml:space="preserve">
+    <value>Le raccourci global doit inclure au moins un modificateur (Ctrl, Alt, Shift ou Win).</value>
+  </data>
+  <data name="Hotkey_Error_MultipleKeys" xml:space="preserve">
+    <value>Le raccourci global « {0} » ne peut inclure qu&apos;une seule touche principale.</value>
+  </data>
+  <data name="Hotkey_Error_UnknownKey" xml:space="preserve">
+    <value>Touche inconnue « {0} » dans le raccourci global.</value>
+  </data>
+  <data name="Onboarding_Action_SkipExtraProvider" xml:space="preserve">
+    <value>Ignorer ce fournisseur</value>
+  </data>
+  <data name="Onboarding_Provider_ApiKeyRequiredLabel" xml:space="preserve">
+    <value>Clé API</value>
+  </data>
+  <data name="Settings_Glossary_ClearDraft_Tip" xml:space="preserve">
+    <value>Effacer la sélection et les champs</value>
+  </data>
+  <data name="Settings_Profiles_Password_Change" xml:space="preserve">
+    <value>Changer le mot de passe</value>
+  </data>
+  <data name="Settings_Profiles_Password_Remove" xml:space="preserve">
+    <value>Supprimer le mot de passe</value>
+  </data>
+  <data name="Settings_Quick_WindowsOnlyNotice" xml:space="preserve">
+    <value>Les raccourcis globaux, le double Ctrl+C et le collage automatique sont actuellement disponibles uniquement sous Windows.</value>
+  </data>
+  <data name="SettingsVM_About_TimedOut" xml:space="preserve">
+    <value>Délai dépassé lors de la vérification des mises à jour. Réessayez plus tard.</value>
+  </data>
+  <data name="SettingsVM_Glossary_DuplicateRule" xml:space="preserve">
+    <value>Une règle de glossaire identique existe déjà.</value>
+  </data>
+  <data name="VM_Dictation_NoProvider" xml:space="preserve">
+    <value>Aucun fournisseur vocal configuré. Ouvrez les paramètres pour en ajouter un.</value>
+  </data>
+  <data name="VM_Translate_ChunkFailedIncomplete" xml:space="preserve">
+    <value>Arrêté au bloc {0}/{1} (incomplet) : {2}</value>
+  </data>
+  <data name="VM_Translate_RestoredRunningInBackground" xml:space="preserve">
+    <value>Restauré depuis l&apos;historique (traduction en cours en arrière-plan)</value>
+  </data>
+  <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
+    <value>Téléchargement de la mise à jour… {0} %</value>
+  </data>
 </root>

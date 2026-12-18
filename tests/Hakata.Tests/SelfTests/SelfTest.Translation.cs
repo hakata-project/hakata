@@ -387,19 +387,18 @@ public partial class SelfTest
             Assert.True(vm.InsightsVisible && vm.Insights.Count == 1 && vm.Insights[0].Alternatives[0].Text == "hi",
                 "extras: a restore shows the stored insights");
 
-            // closing a panel hides it and drops its extras from the entry and the store
+            // closing a panel hides it locally while keeping paid extras stored on the entry and in SQLite
             vm.History.Current = entry; // reference-compared: the reloaded copy must not swallow the switch
             vm.CloseAlternativesCommand.Execute(null);
-            Assert.True(!vm.AlternativesVisible && vm.Alternatives.Count == 0
-                && entry is { Alternatives.Count: 0, AlternativesDescription: "" },
-                "extras: closing the alternatives panel hides it and drops them from the entry");
+            Assert.True(!vm.AlternativesVisible && entry is { Alternatives.Count: 1, AlternativesDescription: "plain" },
+                "extras: closing the alternatives panel hides it without erasing saved alternatives");
             vm.CloseInsightsCommand.Execute(null);
-            Assert.True(!vm.InsightsVisible && entry is { Insights.Count: 0 },
-                "extras: closing the insights panel hides it and drops them from the entry");
+            Assert.True(!vm.InsightsVisible && entry is { Insights.Count: 1 },
+                "extras: closing the insights panel hides it without erasing saved insights");
             var again = new History(dir);
             again.Load();
-            Assert.True(again.Entries.FirstOrDefault(e => e.Id == entry?.Id) is { Alternatives.Count: 0, Insights.Count: 0 },
-                "extras: closed panels are not stored either");
+            Assert.True(again.Entries.FirstOrDefault(e => e.Id == entry?.Id) is { Alternatives.Count: 1, Insights.Count: 1 },
+                "extras: closed panels stay stored in history");
 
             // the setting keeps new extras off the history entirely while still showing them
             settings.SaveExtras = false;

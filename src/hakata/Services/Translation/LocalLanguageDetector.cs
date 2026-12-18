@@ -266,7 +266,9 @@ public static partial class LocalLanguageDetector
             han * 10 >= totalLetters * 3)
         {
             iso = "zh";
-            confidence = 1.0;
+            // Short pure-Han compounds (e.g. 設定画面, 日本語, 東京駅) are frequently Japanese kanji;
+            // keep their confidence below the auto-route threshold so LLM detection disambiguates ja vs zh.
+            confidence = han <= 12 ? 0.65 : 0.95;
             return true;
         }
 

@@ -86,12 +86,34 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         UsageLabel = usage.Label(settings.Route(settings.Tier));
     }
 
+    /// <summary>A live translation completion: keeps the token usage so editing prices in the flyout reprices it immediately.</summary>
+    public void SetUsage(HistoryEntry entry, TokenUsage liveUsage)
+    {
+        lastUsage = liveUsage;
+        UsageLabel = entry.UsageLabel;
+    }
+
     /// <summary>A restored entry renders with the prices frozen on it, not the live ones.</summary>
     public void SetUsage(HistoryEntry entry)
     {
         lastUsage = null;
         UsageLabel = entry.UsageLabel;
     }
+
+    public string ActiveRouteLabel
+    {
+        get
+        {
+            if (!settings.HasProvider) return "";
+            var route = settings.Route(settings.Tier);
+            if (string.IsNullOrWhiteSpace(route.Model)) return route.Provider ?? "";
+            return string.IsNullOrWhiteSpace(route.Provider)
+                ? route.Model
+                : $"{route.Provider} · {route.Model}";
+        }
+    }
+
+    public bool HasActiveRouteLabel => ActiveRouteLabel.Length > 0;
 
     public string? PricingUrl
     {
@@ -115,6 +137,8 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(InputPrice));
         OnPropertyChanged(nameof(OutputPrice));
+        OnPropertyChanged(nameof(ActiveRouteLabel));
+        OnPropertyChanged(nameof(HasActiveRouteLabel));
         OnPropertyChanged(nameof(PricingUrl));
         OnPropertyChanged(nameof(HasPricingUrl));
         OnPropertyChanged(nameof(PricingLinkText));

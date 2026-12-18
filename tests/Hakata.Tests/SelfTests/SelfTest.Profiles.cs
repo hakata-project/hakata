@@ -1034,8 +1034,10 @@ public partial class SelfTest
             var weakSettingsVm = CreateAndDisposeSettings(settingsFactory);
             for (var i = 0; i < 4 && (weakVm.IsAlive || weakSettingsVm.IsAlive); i++)
             {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
+                GC.Collect();
             }
             Assert.False(weakVm.IsAlive, "QuickTranslateViewModel must not be pinned by root ServiceProvider");
             Assert.False(weakSettingsVm.IsAlive, "SettingsViewModel must not be pinned by root ServiceProvider");

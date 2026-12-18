@@ -164,7 +164,8 @@
                                     AutomationProperties.Name="{loc:Tr Settings_Providers_Test_AutoName}"/>
                       <c:IconButton Classes="quiet" Icon="{Binding ExpandIcon}" IconSize="16"
                                     Command="{Binding ToggleExpandedCommand}"
-                                    ToolTip.Tip="{loc:Tr Settings_Providers_ExpandRow_Tip}"/>
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_ExpandRow_Tip}"
+                                    AutomationProperties.Name="{loc:Tr Settings_Providers_ExpandRow_Tip}"/>
                       <c:IconButton Classes="quiet" Icon="DeleteOutline" IconSize="15"
                                     Command="{Binding RemoveCommand}"
                                     ToolTip.Tip="{loc:Tr Settings_Providers_Remove_Tip}"
@@ -210,9 +211,10 @@
                                AutomationProperties.Name="{loc:Tr Settings_Providers_ApiKey_AutoName}">
                         <TextBox.InnerRightContent>
                           <c:IconButton Classes="pickerAction" Icon="{Binding KeyIcon}" IconSize="14"
-                                        Command="{Binding ToggleKeyCommand}" Focusable="False"
+                                        Command="{Binding ToggleKeyCommand}"
                                         Margin="0,0,4,0"
-                                        ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"/>
+                                        ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"
+                                        AutomationProperties.Name="{loc:Tr Settings_Providers_ToggleKey_Tip}"/>
                         </TextBox.InnerRightContent>
                       </TextBox>
                       <c:ModelPicker Grid.Row="1" Grid.Column="2" Text="{Binding Model, Mode=TwoWay}"

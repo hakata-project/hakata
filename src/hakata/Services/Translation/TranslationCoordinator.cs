@@ -11,6 +11,20 @@ namespace Hakata.Services;
 /// <summary>A finished translation: the history entry it produced, how long the run took and what it cost.</summary>
 public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false);
 
+/// <summary>Thrown when a multi-chunk translation fails on chunk 2+, carrying the already-billed usage and partial output.</summary>
+public sealed class ChunkTranslationException(
+    int failedChunk,
+    int totalChunks,
+    string partialOutput,
+    TokenUsage? billedUsage,
+    Exception inner) : Exception(inner.Message, inner)
+{
+    public int FailedChunk { get; } = failedChunk;
+    public int TotalChunks { get; } = totalChunks;
+    public string PartialOutput { get; } = partialOutput;
+    public TokenUsage? BilledUsage { get; } = billedUsage;
+}
+
 /// <summary>Owns the provider, the cancellation token of the current run, streaming coalescing and history.</summary>
 public sealed class TranslationCoordinator(ITranslationProvider provider, AppSettings settings, History history) : IDisposable
 {
@@ -74,6 +88,17 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
         lock (ctsLock)
             snapshot = [mainSlot.Current, auxSlot.Current, altSlot.Current, insightsSlot.Current, applyInsightSlot.Current, backTranslateSlot.Current];
         Cts.SafeCancel(snapshot);
+    }
+
+    public void CancelAlternatives() => CancelSlot(altSlot);
+    public void CancelInsights() => CancelSlot(insightsSlot);
+    public void CancelApplyInsight() => CancelSlot(applyInsightSlot);
+
+    void CancelSlot(CtsSlot slot)
+    {
+        CancellationTokenSource? current;
+        lock (ctsLock) current = slot.Current;
+        Cts.SafeCancel(current);
     }
 
     public void Dispose() => Cancel();
@@ -171,10 +196,21 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                         u => chunkReported = u, cut => chunkTruncated = cut)
                     : provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct,
                         u => chunkReported = u, cut => chunkTruncated = cut);
-                await StreamSingleAsync(
-                    chunkStream,
-                    chunkBuffer,
-                    () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
+                try
+                {
+                    await StreamSingleAsync(
+                        chunkStream,
+                        chunkBuffer,
+                        () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    if (totalUsage is not null)
+                        AddPendingUsage(totalUsage, mainRoute);
+                    if (i > 0)
+                        throw new ChunkTranslationException(i + 1, chunks.Count, completedPrefix, totalUsage, ex);
+                    throw;
+                }
                 ct.ThrowIfCancellationRequested();
 
                 var chunkText = chunkBuffer.ToString();

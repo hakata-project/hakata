@@ -57,10 +57,10 @@
                            Description="{loc:Tr Settings_Models_Tiers_Desc}"
                            Spacing="10">
           <StackPanel Spacing="8">
-            <Grid Classes="fieldRow" ColumnDefinitions="100,*,180" Margin="0,0,0,2">
+            <Grid Classes="fieldRow" ColumnDefinitions="92,*,140" Margin="0,0,0,2">
               <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
+                <TextBlock Grid.Column="0" Width="116" Margin="0,0,8,0" Classes="field"
                            Text="{loc:Tr Settings_Common_Provider_Label}"
                            IsVisible="{Binding Slots.ShowModelsProviderHeader}"/>
                 <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>

@@ -48,6 +48,8 @@ public class PickerList : UserControl
     readonly TextBlock emptyLabel;
     INotifyCollectionChanged? watchedItems;
     string lastQuery = "";
+    bool preserveScrollOnNextRefresh;
+    Vector? savedScrollOffset;
 
     public event EventHandler<PickerRow>? RowCommitted;
     public event EventHandler<PickerRow>? RowActionInvoked;
@@ -367,8 +369,26 @@ public class PickerList : UserControl
         var target = listBox.SelectedItem as PickerRow
             ?? (listBox.ItemsSource is IReadOnlyList<PickerRow> rows && rows.Count > 0 ? rows[0] : null);
         if (target is not { HasRowAction: true }) return false;
-        RowActionInvoked?.Invoke(this, target);
+        InvokeRowAction(target);
         return true;
+    }
+
+    void InvokeRowAction(PickerRow target)
+    {
+        savedScrollOffset = listBox.FindDescendantOfType<ScrollViewer>()?.Offset;
+        preserveScrollOnNextRefresh = true;
+        try
+        {
+            RowActionInvoked?.Invoke(this, target);
+        }
+        finally
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                preserveScrollOnNextRefresh = false;
+                savedScrollOffset = null;
+            }, DispatcherPriority.Background);
+        }
     }
 
     void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -416,23 +436,36 @@ public class PickerList : UserControl
         var query = searchBox.Text?.Trim() ?? "";
         var sameQuery = string.Equals(query, lastQuery, StringComparison.Ordinal);
         var prevId = sameQuery ? (listBox.SelectedItem as PickerRow)?.Id : null;
+        var preserveScroll = preserveScrollOnNextRefresh && sameQuery;
+        var offsetToRestore = preserveScroll ? savedScrollOffset : null;
         lastQuery = query;
 
         var source = Items ?? [];
-        List<PickerRow>? exactId = null;
-        var rows = new List<PickerRow>(query.Length == 0 ? source.Count : 32);
-
-        foreach (var row in source)
+        List<PickerRow> rows;
+        if (query.Length == 0)
         {
-            if (query.Length > 0 && !MatchesQuery(query, row)) continue;
-            if (query.Length > 0 && string.Equals(row.Id, query, StringComparison.OrdinalIgnoreCase))
-                (exactId ??= []).Add(row);
-            else
-                rows.Add(row);
+            rows = new List<PickerRow>(source.Count);
+            rows.AddRange(source);
         }
-
-        if (exactId is { Count: > 0 })
-            rows.InsertRange(0, exactId);
+        else
+        {
+            var ranked = new List<(PickerRow Row, int Tier, int Index)>(32);
+            for (var i = 0; i < source.Count; i++)
+            {
+                var row = source[i];
+                var tier = RankRow(query, row);
+                if (tier < FuzzyMatch.NoMatch)
+                    ranked.Add((row, tier, i));
+            }
+            ranked.Sort((a, b) =>
+            {
+                var cmp = a.Tier.CompareTo(b.Tier);
+                return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+            });
+            rows = new List<PickerRow>(ranked.Count);
+            foreach (var entry in ranked)
+                rows.Add(entry.Row);
+        }
 
         listBox.ItemsSource = rows;
         listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 10, 0);
@@ -442,32 +475,68 @@ public class PickerList : UserControl
         {
             var idx = rows.FindIndex(r => string.Equals(r.Id, prevId, StringComparison.OrdinalIgnoreCase));
             listBox.SelectedIndex = idx >= 0 ? idx : (query.Length > 0 && rows.Count > 0 ? 0 : -1);
-            if (idx >= 0 && rows.Count > 8) listBox.ScrollIntoView(rows[idx]);
+            if (!preserveScroll && idx >= 0 && rows.Count > 8) listBox.ScrollIntoView(rows[idx]);
         }
         else if (query.Length > 0 && rows.Count > 0)
             listBox.SelectedIndex = 0;
         else
             listBox.SelectedIndex = -1;
+
+        if (offsetToRestore is { } offset)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (listBox.FindDescendantOfType<ScrollViewer>() is { } sv)
+                {
+                    var maxY = Math.Max(0, sv.ScrollBarMaximum.Y);
+                    var maxX = Math.Max(0, sv.ScrollBarMaximum.X);
+                    sv.Offset = new Vector(Math.Clamp(offset.X, 0, maxX), Math.Clamp(offset.Y, 0, maxY));
+                }
+            }, DispatcherPriority.Loaded);
+        }
     }
 
-    static bool MatchesQuery(string query, PickerRow row)
+    static int RankRow(string query, PickerRow row)
     {
-        if (FuzzyMatch.Matches(query, row.Label) ||
-            string.Equals(row.Id, query, StringComparison.OrdinalIgnoreCase))
-            return true;
+        if (string.Equals(row.Id, query, StringComparison.OrdinalIgnoreCase))
+            return 0;
 
-        if (string.IsNullOrEmpty(row.SearchAliases))
-            return false;
+        var labelRank = FuzzyMatch.Rank(query, row.Label);
+        var best = labelRank < FuzzyMatch.NoMatch ? 1 + labelRank * 2 : FuzzyMatch.NoMatch;
 
-        if (!row.SearchAliases.Contains('\n'))
-            return FuzzyMatch.Matches(query, row.SearchAliases);
-
-        foreach (var alias in row.SearchAliases.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        var idRank = FuzzyMatch.Rank(query, row.Id);
+        if (idRank < FuzzyMatch.NoMatch)
         {
-            if (FuzzyMatch.Matches(query, alias))
-                return true;
+            var idTier = 2 + idRank * 2;
+            if (idTier < best) best = idTier;
         }
-        return false;
+
+        if (!string.IsNullOrEmpty(row.SearchAliases))
+        {
+            if (!row.SearchAliases.Contains('\n'))
+            {
+                var aliasRank = FuzzyMatch.Rank(query, row.SearchAliases);
+                if (aliasRank < FuzzyMatch.NoMatch)
+                {
+                    var aliasTier = 2 + aliasRank * 2;
+                    if (aliasTier < best) best = aliasTier;
+                }
+            }
+            else
+            {
+                foreach (var alias in row.SearchAliases.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var aliasRank = FuzzyMatch.Rank(query, alias);
+                    if (aliasRank < FuzzyMatch.NoMatch)
+                    {
+                        var aliasTier = 2 + aliasRank * 2;
+                        if (aliasTier < best) best = aliasTier;
+                    }
+                }
+            }
+        }
+
+        return best;
     }
 
     Control BuildRow(PickerRow? row)
@@ -510,7 +579,7 @@ public class PickerList : UserControl
             actionBtn.Click += (_, e) =>
             {
                 e.Handled = true;
-                RowActionInvoked?.Invoke(this, captured);
+                InvokeRowAction(captured);
             };
         }
 

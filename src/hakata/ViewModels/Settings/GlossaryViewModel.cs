@@ -85,6 +85,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(DeleteAutomationName));
         UpdateEntryCommand.NotifyCanExecuteChanged();
         DeleteEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
     }
@@ -93,12 +94,14 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     {
         AddEntryCommand.NotifyCanExecuteChanged();
         UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnDraftTargetChanged(string value)
     {
         AddEntryCommand.NotifyCanExecuteChanged();
         UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnDraftKindIndexChanged(int value)
@@ -106,6 +109,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(IsTranslateAs));
         AddEntryCommand.NotifyCanExecuteChanged();
         UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnDeleteArmedChanged(bool value)
@@ -121,10 +125,48 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
 
     bool CanAddEntry => IsDraftValid;
     bool CanUpdateEntry => SelectedEntry is not null && IsDraftValid;
+    bool CanClearDraft => SelectedEntry is not null || !string.IsNullOrEmpty(DraftSource) || !string.IsNullOrEmpty(DraftTarget);
+
+    [RelayCommand(CanExecute = nameof(CanClearDraft))]
+    void ClearDraft()
+    {
+        DeleteArmed = false;
+        SelectedEntry = null;
+        DraftSource = "";
+        DraftTarget = "";
+        DraftKindIndex = 0;
+        DraftFrom = LanguageChoices[0];
+        DraftTo = LanguageChoices[0];
+        DraftCaseSensitive = false;
+    }
+
+    bool IsDuplicateDraft(GlossaryEntry? exclude = null)
+    {
+        var kind = DraftKindIndex == 1 ? GlossaryRuleKind.DoNotTranslate : GlossaryRuleKind.TranslateAs;
+        var src = DraftSource.Trim();
+        var tgt = kind == GlossaryRuleKind.DoNotTranslate ? "" : DraftTarget.Trim();
+        var from = DraftFrom?.Iso ?? "";
+        var to = DraftTo?.Iso ?? "";
+        var cs = DraftCaseSensitive;
+
+        return Items.Any(e =>
+            !ReferenceEquals(e, exclude) &&
+            e.Kind == kind &&
+            e.CaseSensitive == cs &&
+            string.Equals(e.From, from, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(e.To, to, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(e.Source, src, cs ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(e.Target, tgt, StringComparison.Ordinal));
+    }
 
     [RelayCommand(CanExecute = nameof(CanAddEntry))]
     void AddEntry()
     {
+        if (IsDuplicateDraft())
+        {
+            report?.Invoke(Loc.T("SettingsVM_Glossary_DuplicateRule"));
+            return;
+        }
         var entry = new GlossaryEntry { Enabled = true };
         ApplyDraft(entry);
         entry.PropertyChanged += OnEntryPropertyChanged;
@@ -142,6 +184,11 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     void UpdateEntry()
     {
         if (SelectedEntry is not { } entry) return;
+        if (IsDuplicateDraft(exclude: entry))
+        {
+            report?.Invoke(Loc.T("SettingsVM_Glossary_DuplicateRule"));
+            return;
+        }
         ApplyDraft(entry);
         DeleteArmed = false;
         TrySave();

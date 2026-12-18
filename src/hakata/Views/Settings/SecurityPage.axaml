@@ -38,7 +38,7 @@
                            Description="{loc:Tr Settings_Security_Sensitivity_Desc}"
                            IsEnabled="{Binding AnySecretProtectionEnabled}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="SecretProtectionLevelBox" Width="380" ShowSearch="False"
+              <c:SearchablePicker x:Name="SecretProtectionLevelBox" Width="310" ShowSearch="False"
                                   ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
                                   SelectedItem="{Binding SelectedSecretProtectionLevel, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Security_Sensitivity_AutoName}">

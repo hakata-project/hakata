@@ -111,21 +111,22 @@ class Program
         }
 
         CrashLogPath = Path.Combine(activeDir, CrashLogFileName);
-        // a relaunched child (profile picker switch) can reach acquire before the parent has exited
-        // and released its guard, so retry briefly before signalling the existing instance
+        // Only retry when launched via an internal profile relaunch that may race the parent's exit;
+        // a normal user shortcut click raises the running window immediately with zero delay.
+        var isRelaunch = Environment.GetEnvironmentVariable("HAKATA_RELAUNCH") == "1";
+        Environment.SetEnvironmentVariable("HAKATA_RELAUNCH", null);
+        var maxRetries = isRelaunch ? 30 : 0;
         for (var i = 0; ; i++)
         {
             if (Guard.TryAcquire(activeDir)) break;
-            if (i >= 30)
+            if (i >= maxRetries)
             {
                 RaiseInstance(activeDir);
                 if (!OperatingSystem.IsWindows())
                     Console.Error.WriteLine("Hakata is already running.");
-                // dir mode: the env path IS the data dir - there is no profiles layer under it, so a
-                // manager would only offer an empty <env>/profiles/default; just exit
-                if (dirMode) return 0;
-                // the active profile is already running: show the profile manager (all profiles
-                // listed, running ones marked) instead of exiting without a window
+                // dir mode or single-profile setup: just raise the running instance and exit cleanly.
+                if (dirMode || Profiles.List(baseDir).Count < 2) return 0;
+                // multiple profiles exist and the active one is already running: show the profile manager
                 Environment.SetEnvironmentVariable("HAKATA_MANAGER_ONLY", "1");
                 return Run(args);
             }

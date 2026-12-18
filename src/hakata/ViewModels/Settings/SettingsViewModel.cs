@@ -23,6 +23,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly bool ownsHttp;
     readonly IThemeApplier? themeApplier;
     readonly ILanguageApplier? languageApplier;
+    readonly GlobalHotkeyService? hotkeyService;
+    readonly Action<string?>? hotkeyStatusHandler;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -251,6 +253,24 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         if (loading || baseline is null) return;
         IsDirty = CaptureSnapshot() != baseline;
+        ClearFooterError();
+    }
+
+    /// <summary>Builds a temporary guarded HttpClient when the draft ProxyUrl differs from the saved one,
+    /// so provider Test / Reload works behind a newly entered proxy before Save.</summary>
+    internal HttpClient? CreateProxyOverrideHttpClient(out string? proxyError)
+    {
+        proxyError = null;
+        var draft = ProxyUrl?.Trim() ?? "";
+        var saved = settingsService.Settings.ProxyUrl?.Trim() ?? "";
+        if (string.Equals(draft, saved, StringComparison.Ordinal))
+            return null;
+        if (draft.Length > 0 && !ProviderHttp.TryParseProxyUri(draft, out _))
+        {
+            proxyError = Loc.T("Validation_ProxyInvalid");
+            return null;
+        }
+        return AppServices.CreateHttpClientForProxy(draft);
     }
 
     /// <summary>One footer status line: red only when <paramref name="error"/> (the default - a
@@ -422,17 +442,35 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// model label is stale until republished the way RefreshProviderLabel does after a successful write.</summary>
     public event Action? LabelRefreshRequested;
 
+    public bool IsGlobalHotkeySupported => OperatingSystem.IsWindows();
+    public bool ShowWindowsOnlyHotkeyNotice => !OperatingSystem.IsWindows();
+    public bool CanEditGlobalHotkey => IsGlobalHotkeySupported && GlobalHotkeyEnabled;
+    public string? HotkeyRegistrationError => hotkeyService?.RegistrationError;
+    public bool HasHotkeyRegistrationError => !string.IsNullOrEmpty(HotkeyRegistrationError);
+
+    partial void OnGlobalHotkeyEnabledChanged(bool value) => OnPropertyChanged(nameof(CanEditGlobalHotkey));
+
+    internal void SuspendGlobalHotkey() => hotkeyService?.SuspendHotkey();
+    internal void ResumeGlobalHotkey() => hotkeyService?.ResumeHotkey();
+
+    void OnHotkeyRegistrationStatusChanged(string? _)
+    {
+        OnPropertyChanged(nameof(HotkeyRegistrationError));
+        OnPropertyChanged(nameof(HasHotkeyRegistrationError));
+    }
+
     public SettingsViewModel(SettingsService settingsService)
         : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
-            themeApplier: null, profileSwitcher: null, languageApplier: null) { }
+            themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http,
         IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null,
-        ILanguageApplier? languageApplier = null)
-        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier) { }
+        ILanguageApplier? languageApplier = null, GlobalHotkeyService? hotkeyService = null)
+        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier, hotkeyService) { }
 
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
-        IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier)
+        IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier,
+        GlobalHotkeyService? hotkeyService)
     {
         loading = true;
         this.settingsService = settingsService;
@@ -440,6 +478,21 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         this.ownsHttp = ownsHttp;
         this.themeApplier = themeApplier;
         this.languageApplier = languageApplier;
+        this.hotkeyService = hotkeyService;
+        if (hotkeyService is not null)
+        {
+            var weakSelf = new WeakReference<SettingsViewModel>(this);
+            Action<string?>? handler = null;
+            handler = _ =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                    self.OnHotkeyRegistrationStatusChanged(null);
+                else
+                    hotkeyService.RegistrationStatusChanged -= handler;
+            };
+            hotkeyStatusHandler = handler;
+            hotkeyService.RegistrationStatusChanged += handler;
+        }
         var settings = settingsService.Settings;
         speechUrl = settings.SpeechUrl;
         soundVoice = settings.SoundVoice;
@@ -691,6 +744,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public void Dispose()
     {
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        if (hotkeyService is not null && hotkeyStatusHandler is not null)
+            hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;
         languageApplier?.Apply(settingsService.Settings.UiLanguage);
         settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();

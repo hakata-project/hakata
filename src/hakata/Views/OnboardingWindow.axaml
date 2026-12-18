@@ -223,7 +223,9 @@
                         </StackPanel>
                       </Button>
                       <c:IconButton Classes="pickerAction" Icon="Close" IconSize="12"
-                                    Click="OnRemoveAddedProviderClick" VerticalAlignment="Center"/>
+                                    Click="OnRemoveAddedProviderClick" VerticalAlignment="Center"
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_Remove_Tip}"
+                                    AutomationProperties.Name="{loc:Tr Settings_Providers_Remove_AutoName}"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
@@ -267,14 +269,16 @@
                 <TextBlock Grid.Row="0" Grid.Column="2" Classes="field"
                            Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
                 <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ProviderName, Mode=TwoWay}"
-                         PlaceholderText="OpenAI"/>
+                         PlaceholderText="OpenAI"
+                         AutomationProperties.Name="{loc:Tr Settings_Providers_Name_AutoName}"/>
                 <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
-                         PlaceholderText="https://api.openai.com/v1"/>
+                         PlaceholderText="https://api.openai.com/v1"
+                         AutomationProperties.Name="{loc:Tr Settings_Providers_BaseUrl_AutoName}"/>
               </Grid>
 
               <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
                 <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="field" Text="{loc:Tr Settings_Providers_ApiKey_Label}" VerticalAlignment="Center"/>
+                  <TextBlock Classes="field" Text="{Binding ApiKeyFieldLabel}" VerticalAlignment="Center"/>
                   <Button Grid.Column="1" Classes="linkButton" Command="{Binding OpenApiKeyPageCommand}"
                           IsVisible="{Binding HasApiKeyUrl}" VerticalAlignment="Center">
                     <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Onboarding_Provider_GetKey}"/>
@@ -286,18 +290,22 @@
                 <TextBox x:Name="ApiKeyBox" Grid.Row="1" Grid.Column="0"
                          Text="{Binding ApiKey, Mode=TwoWay}"
                          PlaceholderText="{Binding KeyPlaceholder}"
-                         PasswordChar="●" RevealPassword="{Binding ShowKey}">
+                         PasswordChar="●" RevealPassword="{Binding ShowKey}"
+                         AutomationProperties.Name="{loc:Tr Settings_Providers_ApiKey_AutoName}">
                   <TextBox.InnerRightContent>
                     <c:IconButton Classes="pickerAction" Icon="{Binding KeyIcon}" IconSize="14"
-                                  Command="{Binding ToggleKeyCommand}" Focusable="False"
-                                  Margin="0,0,4,0"/>
+                                  Command="{Binding ToggleKeyCommand}"
+                                  Margin="0,0,4,0"
+                                  ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Providers_ToggleKey_Tip}"/>
                   </TextBox.InnerRightContent>
                 </TextBox>
 
                 <c:ModelPicker Grid.Row="1" Grid.Column="2"
                                Text="{Binding Model, Mode=TwoWay}"
                                ItemsSource="{Binding Models}"
-                               PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"/>
+                               PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"
+                               AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
               </Grid>
 
               <ProgressBar IsIndeterminate="True" Height="3"
@@ -519,11 +527,18 @@
         <TextBlock Text="{Binding ValidationError}" Classes="hint error"
                    IsVisible="{Binding HasValidationError}" TextWrapping="Wrap"/>
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button Grid.Column="0" Classes="linkButton" Command="{Binding SkipCommand}"
-                  IsVisible="{Binding CanSkipStep}"
-                  VerticalAlignment="Center">
-            <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_Skip}"/>
-          </Button>
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Classes="linkButton" Command="{Binding SkipCommand}"
+                    IsVisible="{Binding CanSkipStep}"
+                    VerticalAlignment="Center">
+              <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_Skip}"/>
+            </Button>
+            <Button Classes="linkButton" Command="{Binding DiscardDraftCommand}"
+                    IsVisible="{Binding CanDiscardDraft}"
+                    VerticalAlignment="Center">
+              <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_SkipExtraProvider}"/>
+            </Button>
+          </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button Content="{loc:Tr Onboarding_Action_Back}" Command="{Binding BackCommand}"
                     IsVisible="{Binding CanGoBack}" Classes="dialogAction"/>

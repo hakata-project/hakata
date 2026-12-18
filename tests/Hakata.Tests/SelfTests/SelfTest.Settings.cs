@@ -711,7 +711,8 @@ public partial class SelfTest
             Directory.CreateDirectory(dir);
             var settings = new AppSettings
             {
-                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1" }],
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1", Model = "m" }],
             };
             var vm = new SettingsViewModel(new SettingsService(settings), new HttpClient());
             var closed = false;
@@ -760,7 +761,8 @@ public partial class SelfTest
             Directory.CreateDirectory(dir);
             var settings = new AppSettings
             {
-                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1" }],
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1", Model = "m" }],
             };
             var vm = new SettingsViewModel(new SettingsService(settings), new HttpClient());
             var closed = false;
@@ -995,6 +997,67 @@ public partial class SelfTest
     }
 
     [Fact]
+    public void GlossaryViewModelRejectsExactDuplicatesAndSupportsClearDraft()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var reported = "";
+        using var vm = new GlossaryViewModel(new SettingsService(settings), report: m => reported = m);
+
+        vm.DraftSource = "Hakata";
+        vm.DraftTarget = "博多";
+        vm.AddEntryCommand.Execute(null);
+        Assert.Single(vm.Items);
+        Assert.Equal("", reported);
+
+        // Exact duplicate is rejected
+        vm.DraftSource = "Hakata";
+        vm.DraftTarget = "博多";
+        vm.AddEntryCommand.Execute(null);
+        Assert.Single(vm.Items);
+        Assert.False(string.IsNullOrEmpty(reported));
+
+        // ClearDraft deselects and wipes draft fields
+        vm.SelectedEntry = vm.Items[0];
+        Assert.True(vm.HasEntry);
+        vm.ClearDraftCommand.Execute(null);
+        Assert.False(vm.HasEntry);
+        Assert.Equal("", vm.DraftSource);
+        Assert.Equal("", vm.DraftTarget);
+    }
+
+    [Fact]
+    public void PresetsViewModelRejectsDuplicateOnAddAndAvoidsMixedContextInManageOnly()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Options =
+            {
+                Context = "live-default-context",
+                Formality = Formality.Formal,
+                Presets = [new TranslationPreset { Name = "Existing", Context = "selected-preset-context", Formality = Formality.Informal }],
+            },
+        };
+        var reported = "";
+        var vm = new PresetsViewModel(new SettingsService(settings), report: m => reported = m, manageOnly: true);
+
+        // Duplicate name is rejected instead of silently overwriting
+        vm.SelectedPreset = vm.Items[0];
+        vm.NewPresetName = "existing";
+        vm.AddPresetCommand.Execute(null);
+        Assert.Single(vm.Items);
+        Assert.Equal("selected-preset-context", vm.Items[0].Context);
+        Assert.False(string.IsNullOrEmpty(reported));
+
+        // Creating a new preset in manageOnly mode uses settings.Options.Context (not SelectedPreset.Context)
+        vm.NewPresetName = "Fresh";
+        vm.AddPresetCommand.Execute(null);
+        Assert.Equal(2, vm.Items.Count);
+        Assert.Equal("live-default-context", vm.Items[1].Context);
+        Assert.Equal(Formality.Formal, vm.Items[1].Formality);
+    }
+
+    [Fact]
     public void SettingsViewModelRevertingChangesClearsDirty()
     {
         var settings = new AppSettings
@@ -1087,7 +1150,8 @@ public partial class SelfTest
             Directory.CreateDirectory(dir);
             var settings = new AppSettings
             {
-                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1" }],
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1", Model = "m" }],
             };
             var vm = new SettingsViewModel(new SettingsService(settings), new HttpClient());
             var closed = false;
@@ -1460,5 +1524,32 @@ public partial class SelfTest
         Assert.Equal(AppSettings.AnyOtherLanguageIso, wildcard.Iso);
         Assert.False(string.IsNullOrWhiteSpace(wildcard.DisplayName));
         Assert.Equal(Loc.T("Settings_Translation_AnyOtherLanguage"), wildcard.DisplayName);
+    }
+
+    [Fact]
+    public void SettingsValidatorDetailedReturnsOffendingTabIndex()
+    {
+        var validProvider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m" };
+
+        var noProvider = SettingsValidator.ValidateDetailed([], [], null, null, null, []);
+        Assert.NotNull(noProvider);
+        Assert.Equal(ProviderErrors.ProvidersTab, noProvider.TabIndex);
+
+        var badSpeech = SettingsValidator.ValidateDetailed([validProvider], [], "not-a-url", null, null, []);
+        Assert.NotNull(badSpeech);
+        Assert.Equal(ProviderErrors.SpeechTab, badSpeech.TabIndex);
+
+        var missingModel = SettingsValidator.ValidateDetailed(
+            [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "" }],
+            [("Basic", null, null, ProviderErrors.ModelsTab)],
+            null, null, null, []);
+        Assert.NotNull(missingModel);
+        Assert.Equal(ProviderErrors.ModelsTab, missingModel.TabIndex);
+
+        var badHotkey = SettingsValidator.ValidateDetailed(
+            [validProvider], [], null, null, null, [],
+            globalHotkeyEnabled: true, globalHotkey: "NotAKey");
+        Assert.NotNull(badHotkey);
+        Assert.Equal(SettingsValidator.QuickTranslateTab, badHotkey.TabIndex);
     }
 }

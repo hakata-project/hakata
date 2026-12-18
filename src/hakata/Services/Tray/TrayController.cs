@@ -165,7 +165,19 @@ public sealed class TrayController : IDisposable
         });
     }
 
-    void OnWindowTrayStateChanged() => RefreshMenuState();
+    void OnWindowTrayStateChanged()
+    {
+        RefreshMenuState();
+        if (trayIcon is not null)
+            trayIcon.ToolTipText = FormatEffectiveToolTip();
+    }
+
+    string FormatEffectiveToolTip()
+    {
+        var baseTip = FormatToolTip(currentProfileName);
+        var err = currentWindow?.ActiveHotkeyError;
+        return string.IsNullOrWhiteSpace(err) ? baseTip : $"{baseTip} — {err}";
+    }
 
     void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
@@ -196,7 +208,7 @@ public sealed class TrayController : IDisposable
         settingsItem.Header = Loc.T("Tray_Settings");
         exitItem.Header = Loc.T("Tray_Exit");
         if (trayIcon is not null)
-            trayIcon.ToolTipText = FormatToolTip(currentProfileName);
+            trayIcon.ToolTipText = FormatEffectiveToolTip();
     }
 
     void SyncIcon()
@@ -204,7 +216,7 @@ public sealed class TrayController : IDisposable
         if (disposed || currentSettings is null) return;
 
         var shouldShow = currentSettings.Settings.ShowTrayIcon || forceShowForSession;
-        var tooltip = FormatToolTip(currentProfileName);
+        var tooltip = FormatEffectiveToolTip();
 
         if (shouldShow)
         {

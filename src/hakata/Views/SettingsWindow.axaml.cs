@@ -42,7 +42,12 @@ public partial class SettingsWindow : Window
             if (!IsVisible) return;
             // both surfaces: the window over this dialog and the main window's header cog, which otherwise stays a plain cog until restart
             if (Owner is MainWindow main) main.ViewModel.Chrome.ShowUpdate(u.Tag);
-            UpdaterWindow.ShowFor(this, u, new AppMetadata(), viewModel.IgnoreUpdate, (settingsService ?? viewModel.Service).Settings);
+            UpdaterWindow.ShowFor(this, u, new AppMetadata(), tag =>
+            {
+                viewModel.IgnoreUpdate(tag);
+                viewModel.About.ClearIgnoredUpdate(tag);
+                if (Owner is MainWindow mainWin) mainWin.ViewModel.Chrome.ShowUpdate("");
+            }, (settingsService ?? viewModel.Service).Settings);
         }
 
         viewModel.CloseRequested += OnCloseRequested;
@@ -62,6 +67,11 @@ public partial class SettingsWindow : Window
             viewModel.CloseRequested -= OnCloseRequested;
             viewModel.About.UpdateFound -= OnUpdateFound;
             search.Dispose();
+            DataContext = null;
+            ProfilesPageView.DataContext = null;
+            PresetsPageView.DataContext = null;
+            GlossaryPageView.DataContext = null;
+            AboutPageView.DataContext = null;
             viewModel.Dispose();
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -185,7 +195,9 @@ public partial class SettingsWindow : Window
             if (focused.FindAncestorOfType<IDropDownControl>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<ComboBox>(includeSelf: true) is not null ||
                 focused.FindAncestorOfType<NumericUpDown>(includeSelf: true) is not null ||
-                focused.FindAncestorOfType<Button>(includeSelf: true) is not null)
+                focused.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<TabItem>(includeSelf: true) is not null ||
+                focused.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
                 return;
             if (focused.FindAncestorOfType<TextBox>(includeSelf: true) is { AcceptsReturn: true })
                 return;

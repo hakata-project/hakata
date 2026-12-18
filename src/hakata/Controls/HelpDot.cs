@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -63,6 +64,11 @@ public class HelpDot : Button
 
     void OnClick(object? sender, RoutedEventArgs e)
     {
+        if (FlyoutBase.GetAttachedFlyout(this) is { IsOpen: true } existing)
+        {
+            existing.Hide();
+            return;
+        }
         if (Explanation is not { Length: > 0 } text) return;
         var flyout = new Flyout
         {
@@ -74,6 +80,7 @@ public class HelpDot : Button
                 FontSize = 12,
             },
         };
+        FlyoutBase.SetAttachedFlyout(this, flyout);
         flyout.ShowAt(this);
     }
 }

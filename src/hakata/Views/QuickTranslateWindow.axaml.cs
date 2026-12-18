@@ -110,7 +110,7 @@ public partial class QuickTranslateWindow : Window
             userInteractedWithSource = true;
             viewModel.ExpandSource();
         }, RoutingStrategies.Tunnel);
-        StatusText.AddHandler(PointerPressedEvent, OnStatusPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        StatusText.AddHandler(PointerReleasedEvent, OnStatusReleased, RoutingStrategies.Bubble, handledEventsToo: true);
 
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
@@ -163,8 +163,16 @@ public partial class QuickTranslateWindow : Window
     void ApplySourceCollapsedHeight(bool collapsed) =>
         SourceBox.MaxHeight = collapsed ? 44 : 130;
 
-    void OnStatusPressed(object? sender, PointerPressedEventArgs e)
+    void OnStatusSettingsClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is not QuickTranslateViewModel vm || !vm.HasStatusSettingsTab) return;
+        vm.OpenSettingsForErrorCommand.Execute(null);
+    }
+
+    void OnStatusReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        if (StatusText.SelectionStart != StatusText.SelectionEnd) return;
         if (DataContext is not QuickTranslateViewModel vm || !vm.HasStatusSettingsTab) return;
         e.Handled = true;
         vm.OpenSettingsForErrorCommand.Execute(null);

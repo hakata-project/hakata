@@ -13,27 +13,27 @@ public sealed partial class SettingsViewModel
     // ---- save ------------------------------------------------------------
 
     /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
-    string? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl)
+    SettingsValidationError? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl)
     {
-        var tierSlots = new List<(string Slot, string? ProviderName, string? Model)>(4)
+        var tierSlots = new List<(string Slot, string? ProviderName, string? Model, int TabIndex)>(4)
         {
-            ("Basic", Slots.BasicProvider, Slots.BasicModel),
-            ("Standard", Slots.StandardProvider, Slots.StandardModel),
-            ("Best", Slots.BestProvider, Slots.BestModel),
+            (Loc.T("Tier_Basic"), Slots.BasicProvider, Slots.BasicModel, ProviderErrors.ModelsTab),
+            (Loc.T("Tier_Standard"), Slots.StandardProvider, Slots.StandardModel, ProviderErrors.ModelsTab),
+            (Loc.T("Tier_Best"), Slots.BestProvider, Slots.BestModel, ProviderErrors.ModelsTab),
         };
         // Quick Translate with no provider override falls back to QuickTranslateTier (already validated above);
         // only validate it directly when an explicit provider override is selected.
         if (!string.IsNullOrWhiteSpace(Slots.QuickTranslateProvider))
-            tierSlots.Add(("Quick Translate", Slots.QuickTranslateProvider, Slots.QuickTranslateModel));
+            tierSlots.Add((Loc.T("Settings_Models_Quick_Title"), Slots.QuickTranslateProvider, Slots.QuickTranslateModel, SettingsValidator.QuickTranslateTab));
 
-        return SettingsValidator.Validate(
+        return SettingsValidator.ValidateDetailed(
             rows.Select(r => r.ToConfig()).ToList(),
             tierSlots,
             speechUrl,
             soundUrl,
             ProxyUrl,
             CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList(),
-            GlobalHotkeyEnabled,
+            OperatingSystem.IsWindows() && GlobalHotkeyEnabled,
             GlobalHotkey);
     }
 
@@ -47,7 +47,8 @@ public sealed partial class SettingsViewModel
         var error = Validate(Providers.Rows, SpeechUrl, SoundUrl);
         if (error != null)
         {
-            Say(error);
+            SettingsTab = error.TabIndex;
+            Say(error.Message);
             return;
         }
 

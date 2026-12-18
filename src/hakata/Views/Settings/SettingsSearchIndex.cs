@@ -55,19 +55,19 @@ public static class SettingsSearchIndex
         return entries;
     }
 
-    /// <summary>Returns matching visible entries ordered by relevance, then tab and page order.</summary>
+    /// <summary>Returns matching entries on visible tabs ordered by relevance, then tab and page order.</summary>
     public static List<SettingsSearchEntry> Search(IReadOnlyList<SettingsSearchEntry> entries, string? query)
     {
         var q = query?.Trim();
         if (string.IsNullOrEmpty(q)) return [];
+        var foldedQuery = FuzzyMatch.FoldText(q);
 
         var scored = new List<(int Score, SettingsSearchEntry Entry)>();
         foreach (var entry in entries)
         {
             if (!entry.Tab.IsVisible) continue;
-            if (!IsSearchTargetAvailable(entry.Target, entry.Tab.Content as Control)) continue;
 
-            var score = ScoreEntry(entry, q);
+            var score = ScoreEntry(entry, q, foldedQuery);
             if (score >= 0) scored.Add((score, entry));
         }
 
@@ -85,49 +85,24 @@ public static class SettingsSearchIndex
         return results;
     }
 
-    static int ScoreEntry(SettingsSearchEntry entry, string query)
+    static int ScoreEntry(SettingsSearchEntry entry, string query, string foldedQuery)
     {
-        if (entry.Title.Contains(query, StringComparison.OrdinalIgnoreCase)) return 0;
+        if (ContainsFolded(entry.Title, foldedQuery)) return 0;
         if (FuzzyMatch.Matches(query, entry.Title)) return 1;
 
-        if (Contains(entry.Section, query) ||
-            Contains(entry.Description, query) ||
-            Contains(entry.HelpExplanation, query) ||
-            entry.TabLabel.Contains(query, StringComparison.OrdinalIgnoreCase))
+        if (ContainsFolded(entry.Section, foldedQuery) ||
+            ContainsFolded(entry.Description, foldedQuery) ||
+            ContainsFolded(entry.HelpExplanation, foldedQuery) ||
+            ContainsFolded(entry.TabLabel, foldedQuery))
             return 2;
 
         var combined = $"{entry.TabLabel} {entry.Section} {entry.Title} {entry.Description}";
         return FuzzyMatch.Matches(query, combined) ? 3 : -1;
     }
 
-    static bool Contains(string? text, string query) =>
-        !string.IsNullOrEmpty(text) && text.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-    static bool IsSearchTargetAvailable(Control target, Control? tabRoot)
-    {
-        if (!target.IsVisible) return false;
-        for (Control? cur = target.Parent as Control; cur is not null && !ReferenceEquals(cur, tabRoot); cur = cur.Parent as Control)
-        {
-            if (!cur.IsVisible && !CanExpandByDisclosure(cur))
-                return false;
-        }
-        return true;
-    }
-
-    static bool CanExpandByDisclosure(Control hiddenControl)
-    {
-        if (hiddenControl.Parent is not Panel parentPanel) return false;
-        foreach (var sibling in parentPanel.Children)
-        {
-            if (ReferenceEquals(sibling, hiddenControl)) continue;
-            if (sibling is DisclosureToggle) return true;
-            foreach (var descendant in sibling.GetLogicalDescendants())
-            {
-                if (descendant is DisclosureToggle) return true;
-            }
-        }
-        return false;
-    }
+    static bool ContainsFolded(string? text, string foldedQuery) =>
+        !string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(foldedQuery) &&
+        FuzzyMatch.FoldText(text).Contains(foldedQuery, StringComparison.Ordinal);
 
     static bool Walk(
         ILogical node,

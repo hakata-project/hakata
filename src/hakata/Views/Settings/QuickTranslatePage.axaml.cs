@@ -10,6 +10,7 @@ namespace Hakata.Views.Settings;
 public partial class QuickTranslatePage : UserControl
 {
     bool isRecordingHotkey;
+    bool recordButtonPressed;
     string? savedHotkeyText;
 
     internal bool IsRecordingHotkey => isRecordingHotkey;
@@ -18,7 +19,15 @@ public partial class QuickTranslatePage : UserControl
     {
         InitializeComponent();
         GlobalHotkeyBox.AddHandler(KeyDownEvent, OnHotkeyBoxKeyDown, RoutingStrategies.Tunnel);
+        RecordHotkeyButton.AddHandler(PointerPressedEvent, (_, _) => recordButtonPressed = true, RoutingStrategies.Tunnel);
+        RecordHotkeyButton.AddHandler(PointerReleasedEvent, (_, _) => recordButtonPressed = false, RoutingStrategies.Tunnel);
         GlobalHotkeyBox.LostFocus += (_, _) =>
+        {
+            if (isRecordingHotkey && !recordButtonPressed &&
+                !RecordHotkeyButton.IsFocused && !RecordHotkeyButton.IsKeyboardFocusWithin)
+                StopRecording(restorePrevious: true);
+        };
+        DetachedFromVisualTree += (_, _) =>
         {
             if (isRecordingHotkey)
                 StopRecording(restorePrevious: true);
@@ -27,6 +36,7 @@ public partial class QuickTranslatePage : UserControl
 
     void OnRecordHotkeyClick(object? sender, RoutedEventArgs e)
     {
+        recordButtonPressed = false;
         if (isRecordingHotkey)
         {
             StopRecording(restorePrevious: true);
@@ -38,6 +48,8 @@ public partial class QuickTranslatePage : UserControl
     void StartRecording()
     {
         isRecordingHotkey = true;
+        if (DataContext is SettingsViewModel vm)
+            vm.SuspendGlobalHotkey();
         savedHotkeyText = GlobalHotkeyBox.Text;
         GlobalHotkeyBox.IsReadOnly = true;
         GlobalHotkeyBox.Text = "";
@@ -49,6 +61,7 @@ public partial class QuickTranslatePage : UserControl
 
     void StopRecording(bool restorePrevious)
     {
+        var wasRecording = isRecordingHotkey;
         isRecordingHotkey = false;
         GlobalHotkeyBox.IsReadOnly = false;
         GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Placeholder");
@@ -57,6 +70,8 @@ public partial class QuickTranslatePage : UserControl
         if (restorePrevious && savedHotkeyText is not null)
             GlobalHotkeyBox.Text = savedHotkeyText;
         savedHotkeyText = null;
+        if (wasRecording && DataContext is SettingsViewModel vm)
+            vm.ResumeGlobalHotkey();
     }
 
     void OnHotkeyBoxKeyDown(object? sender, KeyEventArgs e)

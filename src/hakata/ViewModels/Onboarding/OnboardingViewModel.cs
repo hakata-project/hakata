@@ -129,6 +129,13 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     public bool IsPreferencesStep => Step == 2;
     public bool CanGoBack => Step > 0;
     public bool CanSkipStep => Step == 1 && !HasAddedProviders;
+    public bool CanDiscardDraft => Step == 1 && HasAddedProviders && draftDirty;
+    public bool HasUnsavedProgress =>
+        !Completed && (AddedProviders.Count > 0 || !string.IsNullOrWhiteSpace(ApiKey) || !string.IsNullOrWhiteSpace(Model));
+
+    public string ApiKeyFieldLabel => SelectedPreset.IsLocal || SecretGuard.IsLocalEndpoint(BaseUrl)
+        ? Loc.T("Settings_Providers_ApiKey_Label")
+        : Loc.T("Onboarding_Provider_ApiKeyRequiredLabel");
 
     public bool IsStep0Active => Step == 0;
     public bool IsStep1Active => Step == 1;
@@ -268,6 +275,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(StepIndicatorText),
             nameof(PrimaryButtonText),
             nameof(KeyPlaceholder),
+            nameof(ApiKeyFieldLabel),
             nameof(HttpWarn),
             nameof(HasHttpWarn),
             nameof(GlobalHotkeyTitle),
@@ -286,6 +294,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(IsPreferencesStep),
             nameof(CanGoBack),
             nameof(CanSkipStep),
+            nameof(CanDiscardDraft),
             nameof(IsStep0Active),
             nameof(IsStep1Active),
             nameof(IsStep2Active),
@@ -362,7 +371,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             QueueAutoProbe();
         }
         ValidationError = "";
-        Notify(nameof(KeyPlaceholder), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText));
+        Notify(nameof(KeyPlaceholder), nameof(ApiKeyFieldLabel), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText), nameof(CanDiscardDraft));
     }
 
     partial void OnProviderNameChanged(string value)
@@ -382,6 +391,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         {
             draftDirty = true;
             draftSkipped = false;
+            OnPropertyChanged(nameof(CanDiscardDraft));
             QueueAutoProbe();
         }
         ValidationError = "";
@@ -393,6 +403,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         {
             draftDirty = true;
             draftSkipped = false;
+            OnPropertyChanged(nameof(CanDiscardDraft));
         }
         ValidationError = "";
         OnPropertyChanged(nameof(ReadySummaryText));
@@ -444,7 +455,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         {
             applyingPreset = false;
         }
-        Notify(nameof(KeyPlaceholder), nameof(HasApiKeyUrl), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText));
+        Notify(nameof(KeyPlaceholder), nameof(ApiKeyFieldLabel), nameof(HasApiKeyUrl), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText), nameof(CanDiscardDraft));
         if (markDirty && preset.IsLocal && Step == 1)
             QueueAutoProbe();
     }
@@ -583,7 +594,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             CancelProbe();
             return;
         }
-        _ = RunProbeAsync(AutoProbeDelay);
+        _ = TrackProbe(RunProbeAsync(AutoProbeDelay));
     }
 
     [RelayCommand]
@@ -674,7 +685,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         {
             applyingPreset = false;
         }
-        Notify(nameof(KeyPlaceholder), nameof(HasApiKeyUrl), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText));
+        Notify(nameof(KeyPlaceholder), nameof(ApiKeyFieldLabel), nameof(HasApiKeyUrl), nameof(HttpWarn), nameof(HasHttpWarn), nameof(HasConfiguredProvider), nameof(ReadySummaryText), nameof(CanDiscardDraft));
     }
 
     [RelayCommand]
@@ -695,8 +706,16 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     [RelayCommand]
     void ToggleKey() => ShowKey = !ShowKey;
 
+    Task? activeProbeTask;
+
     [RelayCommand]
-    Task TestConnectionAsync() => RunProbeAsync(TimeSpan.Zero);
+    Task TestConnectionAsync() => TrackProbe(RunProbeAsync(TimeSpan.Zero));
+
+    Task TrackProbe(Task task)
+    {
+        activeProbeTask = task;
+        return task;
+    }
 
     async Task RunProbeAsync(TimeSpan delay)
     {
@@ -798,7 +817,19 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     }
 
     [RelayCommand]
-    void Next()
+    void DiscardDraft()
+    {
+        if (!CanDiscardDraft) return;
+        CancelProbe();
+        draftDirty = false;
+        draftSkipped = true;
+        ValidationError = "";
+        OnPropertyChanged(nameof(CanDiscardDraft));
+        Step = 2;
+    }
+
+    [RelayCommand]
+    async Task Next()
     {
         ValidationError = "";
         if (Step == 0)
@@ -813,6 +844,22 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
                 draftSkipped = true;
                 Step = 2;
                 return;
+            }
+            // Wait for an in-flight connection probe instead of cancelling it and leaving Model blank.
+            if (TestingConnection && activeProbeTask is { IsCompleted: false } pending)
+            {
+                try { await pending; }
+                catch (Exception) { /* handled inside RunProbeAsync */ }
+                if (disposed) return;
+            }
+            if (string.IsNullOrWhiteSpace(Model) &&
+                !SelectedPreset.IsLocal &&
+                !string.IsNullOrWhiteSpace(SelectedPreset.SuggestedModel) &&
+                string.Equals(BaseUrl.Trim(), SelectedPreset.BaseUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                applyingPreset = true;
+                try { Model = SelectedPreset.SuggestedModel; }
+                finally { applyingPreset = false; }
             }
             var error = ValidateProviderStep();
             if (error is not null)
@@ -846,8 +893,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             return Loc.T("Validation_ProviderInvalidBaseUrl", name);
         if (AddedProviders.Any(p => ProviderConfig.SameName(p.Config.Name, name)))
             return Loc.T("Validation_ProviderDuplicateName", name);
-        if (key.Length == 0 && !SelectedPreset.IsLocal && !SecretGuard.IsLocalEndpoint(url))
+        if (key.Length == 0 && !SelectedPreset.IsLocal && !SecretGuard.IsLocalEndpoint(url) && !ConnectionSucceeded)
             return Loc.T("Onboarding_Provider_KeyRequired");
+        if (mod.Length == 0 && !SelectedPreset.IsLocal && !SecretGuard.IsLocalEndpoint(url) &&
+            string.IsNullOrWhiteSpace(SelectedPreset.SuggestedModel))
+            return Loc.T("Validation_TierMissingModel", Loc.T("Settings_Providers_DefaultModel_Label"));
         return null;
     }
 

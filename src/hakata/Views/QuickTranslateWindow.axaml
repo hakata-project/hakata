@@ -10,7 +10,7 @@
         Title="{loc:Tr Quick_Title}"
         Icon="/Assets/app.png"
         Width="600"
-        MinWidth="460" MaxWidth="900"
+        MinWidth="540" MaxWidth="900"
         SizeToContent="Height"
         MinHeight="220" MaxHeight="720"
         CanResize="True"
@@ -64,7 +64,8 @@
                           Icon="ArrowLeftRight"
                           Command="{Binding SwapCommand}"
                           IsEnabled="{Binding CanSwap}"
-                          ToolTip.Tip="{loc:Tr Quick_SwapLanguagesTip}"/>
+                          ToolTip.Tip="{loc:Tr Quick_SwapLanguagesTip}"
+                          AutomationProperties.Name="{loc:Tr Quick_SwapLanguagesTip}"/>
 
             <c:LanguagePicker x:Name="TargetLangCombo"
                               Grid.Column="2"
@@ -376,19 +377,29 @@
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <SelectableTextBlock x:Name="StatusText"
-                                 Grid.Column="0"
-                                 Classes="muted"
-                                 Text="{Binding Status}"
-                                 FontSize="11"
-                                 Margin="0,0,8,0"
-                                 Classes.error="{Binding IsError}"
-                                 Classes.statusLink="{Binding HasStatusSettingsTab}"
-                                 TextTrimming="CharacterEllipsis"
-                                 ToolTip.Tip="{Binding StatusTip}"
-                                 VerticalAlignment="Center"/>
+            <Grid Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,8,0" VerticalAlignment="Center">
+              <SelectableTextBlock x:Name="StatusText"
+                                   Grid.Column="0"
+                                   Classes="muted"
+                                   Text="{Binding Status}"
+                                   FontSize="11"
+                                   Classes.error="{Binding IsError}"
+                                   Classes.statusLink="{Binding HasStatusSettingsTab}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding StatusTip}"
+                                   VerticalAlignment="Center"/>
+              <Button x:Name="StatusSettingsButton"
+                      Grid.Column="1"
+                      Classes="linkButton"
+                      IsVisible="{Binding HasStatusSettingsTab}"
+                      Click="OnStatusSettingsClick"
+                      VerticalAlignment="Center"
+                      AutomationProperties.Name="{loc:Tr Footer_OpenSettingsLink}">
+                <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Footer_OpenSettingsLink}"/>
+              </Button>
+            </Grid>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
               <Button Content="{loc:Tr Common_Translate}"
                       Command="{Binding TranslateCommand}"
                       IsVisible="{Binding !IsBusy}"
@@ -416,7 +427,7 @@
                       IsVisible="{Binding CanInsert}"
                       Padding="10,4" FontSize="12"
                       ToolTip.Tip="{Binding PasteTip}"/>
-            </StackPanel>
+            </WrapPanel>
           </Grid>
         </Grid>
       </Border>

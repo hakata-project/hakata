@@ -61,14 +61,14 @@ public static class GlobalHotkeyParser
         error = null;
         if (string.IsNullOrWhiteSpace(text))
         {
-            error = "Enter a global hotkey such as Ctrl+Alt+T.";
+            error = Loc.T("Hotkey_Error_Empty");
             return false;
         }
 
         var parts = text.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
         {
-            error = "Enter a global hotkey such as Ctrl+Alt+T.";
+            error = Loc.T("Hotkey_Error_Empty");
             return false;
         }
 
@@ -86,13 +86,13 @@ public static class GlobalHotkeyParser
 
             if (vk is not null)
             {
-                error = $"Global hotkey \"{text.Trim()}\" can only include one main key.";
+                error = Loc.T("Hotkey_Error_MultipleKeys", text.Trim());
                 return false;
             }
 
             if (!TryParseKey(raw, out var parsedVk, out var canonicalKey))
             {
-                error = $"Unknown key \"{raw}\" in global hotkey.";
+                error = Loc.T("Hotkey_Error_UnknownKey", raw);
                 return false;
             }
 
@@ -102,13 +102,13 @@ public static class GlobalHotkeyParser
 
         if (modifiers == HotkeyModifiers.None)
         {
-            error = "Global hotkey must include at least one modifier (Ctrl, Alt, Shift, or Win).";
+            error = Loc.T("Hotkey_Error_MissingModifier");
             return false;
         }
 
         if (vk is null || keyName is null)
         {
-            error = "Global hotkey must include a main key (for example T or F9).";
+            error = Loc.T("Hotkey_Error_MissingKey");
             return false;
         }
 

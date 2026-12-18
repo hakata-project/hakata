@@ -29,6 +29,7 @@ public sealed partial class AboutViewModel : Observable
 
     /// <summary>Result of the last check, success or failure. Empty before the first one.</summary>
     [ObservableProperty] private string status = "";
+    [ObservableProperty] private bool statusIsError;
 
     /// <summary>Persisted at Save: quiet check at launch, only a newer release shows itself.</summary>
     [ObservableProperty] private bool autoCheck;
@@ -68,6 +69,12 @@ public sealed partial class AboutViewModel : Observable
         ShowDetailsCommand.NotifyCanExecuteChanged();
     }
 
+    internal void ClearIgnoredUpdate(string tag)
+    {
+        if (update is not null && string.Equals(update.Tag, tag, StringComparison.OrdinalIgnoreCase))
+            SetUpdate(null);
+    }
+
     /// <summary>Reopens the update window for the release the last check found.</summary>
     [RelayCommand(CanExecute = nameof(HasUpdate))]
     void ShowDetails() => UpdateFound?.Invoke(update!);
@@ -79,10 +86,12 @@ public sealed partial class AboutViewModel : Observable
         if (!HasReleaseFeed)
         {
             SetUpdate(null);
+            StatusIsError = false;
             Status = Loc.T("SettingsVM_About_NoReleaseFeed");
             return;
         }
 
+        StatusIsError = false;
         Status = Loc.T("SettingsVM_About_Checking");
         try
         {
@@ -93,21 +102,31 @@ public sealed partial class AboutViewModel : Observable
             // a found release also opens the update window (wired in SettingsWindow)
             if (opensWindow) UpdateFound?.Invoke(found!);
             // a found release explains itself in the card below the button
+            StatusIsError = false;
             Status = update is null ? Loc.T("SettingsVM_About_LatestVersion") : "";
+        }
+        catch (OperationCanceledException)
+        {
+            SetUpdate(null);
+            StatusIsError = true;
+            Status = Loc.T("SettingsVM_About_TimedOut");
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException)
         {
             SetUpdate(null);
+            StatusIsError = true;
             Status = Loc.T("SettingsVM_About_NoInternet");
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             SetUpdate(null);
+            StatusIsError = true;
             Status = Loc.T("SettingsVM_About_RepoUnreachable");
         }
         catch (Exception ex)
         {
             SetUpdate(null);
+            StatusIsError = true;
             Status = Loc.T("SettingsVM_About_CheckFailed", ex.Message);
         }
     }
@@ -127,6 +146,7 @@ public sealed partial class AboutViewModel : Observable
         }
         catch (Exception ex)
         {
+            StatusIsError = true;
             Status = Loc.T("SettingsVM_About_OpenBrowserFailed", ex.Message);
         }
     }

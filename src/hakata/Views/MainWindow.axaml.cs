@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -11,10 +12,12 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
+using Hakata.Views.Main;
 
 namespace Hakata.Views;
 
@@ -27,6 +30,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly QuickTranslateCoordinator quickTranslate;
     internal QuickTranslateWindow? QuickPopup => quickTranslate.QuickPopup;
     string? activeHotkeyError;
+    internal string? ActiveHotkeyError => activeHotkeyError;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
@@ -97,10 +101,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             createQuickTranslateWindow,
             () => Clipboard,
             () => closed,
-            (src, from, to, entry) =>
+            (src, from, to, entry, outputOverride) =>
             {
                 if (closed) return;
-                ViewModel.LoadFromQuickTranslate(src, from, to, entry);
+                ViewModel.LoadFromQuickTranslate(src, from, to, entry, outputOverride);
                 ShowFromTray();
             },
             tab =>
@@ -284,9 +288,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             var allowPasteShortcut = !IsInOtherTextBox(e.Source);
-            if (ViewModel.WillHandleShortcut(shortcut, ctrl, shift, alt, meta, allowPasteShortcut))
+            var allowWorkspaceShortcuts = !IsInAuxiliaryInput(e.Source);
+            var allowEscapeCancel = shortcut != ShortcutKey.Escape || ShouldAllowEscapeCancel(e.Source);
+            if (ViewModel.WillHandleShortcut(shortcut, ctrl, shift, alt, meta, allowPasteShortcut, allowWorkspaceShortcuts, allowEscapeCancel))
                 e.Handled = true;
-            if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift, alt, meta, allowPasteShortcut))
+            if (await ViewModel.HandleShortcutAsync(shortcut, ctrl, shift, alt, meta, allowPasteShortcut, allowWorkspaceShortcuts, allowEscapeCancel))
                 e.Handled = true;
         }
         catch (Exception ex)
@@ -300,6 +306,60 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
         return target?.FindAncestorOfType<TextBox>(includeSelf: true) is { } tb &&
                !ReferenceEquals(tb, WorkspaceView.InputTextBox);
+    }
+
+    bool IsInAuxiliaryInput(object? source)
+    {
+        var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
+        if (target is null) return false;
+        if (target.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null ||
+            target.FindAncestorOfType<PopupRoot>(includeSelf: true) is not null)
+            return true;
+        if (target.FindAncestorOfType<TextBox>(includeSelf: true) is { } tb &&
+            (ReferenceEquals(tb, OptionsBarView.PresetNameInput) ||
+             tb.FindAncestorOfType<HistorySidebar>(includeSelf: true) is not null))
+            return true;
+        return false;
+    }
+
+    bool ShouldAllowEscapeCancel(object? source)
+    {
+        if (HasOpenPopupOrFlyout()) return false;
+        var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
+        if (target is null) return true;
+        if (target.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null ||
+            target.FindAncestorOfType<PopupRoot>(includeSelf: true) is not null)
+            return false;
+        if (target.FindAncestorOfType<HistorySidebar>(includeSelf: true) is not null)
+        {
+            if (target.FindAncestorOfType<TextBox>(includeSelf: true) is not null && ViewModel.History.HasSearchText)
+                return false;
+            if (target.FindAncestorOfType<ListBox>(includeSelf: true) is not null &&
+                (ViewModel.History.ClearArmed || ViewModel.History.DeleteArmed ||
+                 ViewModel.History.Selection.Count > 0 || ViewModel.History.SelectedEntry is not null))
+                return false;
+        }
+        return true;
+    }
+
+    bool HasOpenPopupOrFlyout()
+    {
+        if (ViewModel.History.IsContextMenuOpen) return true;
+        foreach (var visual in this.GetVisualDescendants())
+        {
+            switch (visual)
+            {
+                case IDropDownControl { IsDropDownOpen: true }:
+                case ComboBox { IsDropDownOpen: true }:
+                case Button { Flyout.IsOpen: true }:
+                case Popup { IsOpen: true }:
+                    return true;
+            }
+            if (visual is Control c &&
+                (FlyoutBase.GetAttachedFlyout(c)?.IsOpen == true || c.ContextMenu?.IsOpen == true))
+                return true;
+        }
+        return false;
     }
 
     static ShortcutKey MapShortcutKey(Key key) => key switch
@@ -421,9 +481,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TranslateViewModel.IsBusy) && ViewModel.IsBusy)
+        if (e.PropertyName == nameof(TranslateViewModel.IsBusy) && ViewModel.IsStreamingToShown)
             WorkspaceView.ResetOutputScrollPin();
-        else if (e.PropertyName == nameof(TranslateViewModel.OutputText) && ViewModel.IsBusy)
+        else if (e.PropertyName == nameof(TranslateViewModel.OutputText) && ViewModel.IsStreamingToShown)
             WorkspaceView.ScrollOutputToEndIfPinned();
     }
 
@@ -494,7 +554,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         if (WindowState == WindowState.Minimized)
             WindowState = settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
         Activate();
-        WorkspaceView.FocusInput();
+        var topDialog = OwnedWindows.LastOrDefault(w => w.IsVisible);
+        if (topDialog is not null)
+            topDialog.Activate();
+        else
+            WorkspaceView.FocusInput();
         TrayStateChanged?.Invoke();
     }
 
@@ -523,12 +587,14 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 ViewModel.IsError = false;
             }
             activeHotkeyError = null;
+            TrayStateChanged?.Invoke();
             return;
         }
 
         activeHotkeyError = error;
         ViewModel.Status = error;
         ViewModel.IsError = true;
+        TrayStateChanged?.Invoke();
     }
 
     void OnQuickTranslateRequested(QuickTranslateTrigger trigger)

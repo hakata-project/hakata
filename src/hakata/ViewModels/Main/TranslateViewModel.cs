@@ -30,6 +30,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// <summary>The run whose result the panes currently show. History restore bumps it, so an in-flight
     /// run keeps going but stops repainting the panes; its result still lands in the history list.</summary>
     int shown;
+    bool activeRunSavesToHistory;
+    bool isPartialFailure;
     /// <summary>Why the shown result is stale: the source was edited, or a preset changed the options.</summary>
     string staleReasonKey = "VM_Translate_StaleSourceEdited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
@@ -186,6 +188,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, RefreshProviderLabel);
         Usage = new(settingsService, modelCatalog);
         Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
+        Dictation.PropertyChanged += OnDictationPropertyChanged;
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
             statusSink, AddCost, coordinator, isQuickTranslate: false);
         Speak.PropertyChanged += OnSpeakPropertyChanged;
@@ -273,6 +276,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             return;
         }
         OnPropertyChanged(e.PropertyName);
+    }
+
+    void OnDictationPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DictationViewModel.IsTranscribing))
+            OnPropertyChanged(nameof(ShowProgress));
     }
 
     void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -419,13 +428,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool OutputHintVisible => string.IsNullOrEmpty(OutputText);
     public bool HasOutput => OutputText.Length > 0;
     public bool CanRevertOutput =>
-        !IsBusy && History.Current is { OriginalOutput.Length: > 0 } current && OutputText != current.OriginalOutput;
+        !IsStreamingToShown && History.Current is { OriginalOutput.Length: > 0 } current && OutputText != current.OriginalOutput;
     public bool VersionDiffVisible => ShowVersionDiff && CanRevertOutput;
     public string OriginalOutputText => History.Current?.OriginalOutput ?? "";
     public bool HasDetected => Detected.Length > 0;
     public bool HasLanguageHint => LanguageHint.Length > 0;
     public bool NotBusy => !IsBusy;
-    public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting;
+    public bool IsStreamingToShown => IsBusy && shown == run;
+    public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting || Dictation.IsTranscribing;
     public bool ShowStaleBanner => IsStale && NotBusy;
     public bool ShowStaleStatus => IsStale && !IsBusy && !IsError && showingStaleStatus;
     public bool CanRunSecretAction => HasProvider && NotBusy;
@@ -517,15 +527,15 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     }
 
     /// <summary>Alternatives, insights, and back-translation need a finished, non-stale translation with no extra in flight.</summary>
-    public bool ExtrasEnabled => !IsBusy && !IsExtraBusy && !IsStale && OutputText.Trim().Length > 0;
+    public bool ExtrasEnabled => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0;
 
     public bool CanExportSound => ExtrasEnabled && !Speak.IsExporting;
 
-    public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale;
+    public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
-    public bool CanSpeak => (!IsBusy && !IsStale && OutputText.Trim().Length > 0) || Speak.IsSpeaking;
+    public bool CanSpeak => (!IsBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0) || Speak.IsSpeaking;
 
     /// <summary>Long inputs are automatically split into chunks with context preserved across parts.</summary>
     public bool IsLongInput => settings.ChunkThreshold > 0 && (InputText?.Length ?? 0) > settings.ChunkThreshold;
@@ -542,6 +552,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         // returns the input (and options/languages) to what the shown output was produced from
         UpdateStaleState("VM_Translate_StaleSourceEdited");
         OnPropertyChanged(nameof(CanRetry));
+        secretGuard.ClearSafeMaskIfChanged(value);
         RefreshSecretDetection();
     }
 
@@ -585,12 +596,24 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(CanExportSound));
             NotifyExtrasCanExecuteChanged();
         }
-        if (!suppressOutputEdit && !IsBusy && History.Current is { } current && current.Output != newValue)
+        if (!suppressOutputEdit && !IsStreamingToShown)
         {
-            if (current.OriginalOutput.Length == 0 && current.Output.Length > 0)
-                current.OriginalOutput = current.Output;
-            current.Output = newValue;
-            outputDirty = true;
+            if (isPartialFailure)
+            {
+                isPartialFailure = false;
+                OnPropertyChanged(nameof(ExtrasEnabled));
+                OnPropertyChanged(nameof(CanExportSound));
+                OnPropertyChanged(nameof(CanApplyInsight));
+                OnPropertyChanged(nameof(CanSpeak));
+                NotifyExtrasCanExecuteChanged();
+            }
+            if (History.Current is { } current && current.Output != newValue)
+            {
+                if (current.OriginalOutput.Length == 0 && current.Output.Length > 0)
+                    current.OriginalOutput = current.Output;
+                current.Output = newValue;
+                outputDirty = true;
+            }
         }
         NotifyRevertState();
     }
@@ -606,7 +629,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [RelayCommand(CanExecute = nameof(CanRevertOutput))]
     void RevertOutput()
     {
-        if (IsBusy || History.Current is not { OriginalOutput.Length: > 0 } current) return;
+        if (IsStreamingToShown || History.Current is not { OriginalOutput.Length: > 0 } current) return;
         ApplyOutputChange(current, current.OriginalOutput);
         ShowVersionDiff = false;
         Status = Loc.T("VM_Translate_Reverted");
@@ -669,6 +692,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(NotBusy));
+        OnPropertyChanged(nameof(IsStreamingToShown));
         TranslateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));
@@ -720,6 +744,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Presets.PropertyChanged -= OnPresetsPropertyChanged;
         Chrome.OptionsEdited -= OnChromeOptionsEdited;
         Chrome.PropertyChanged -= OnChromePropertyChanged;
+        Dictation.PropertyChanged -= OnDictationPropertyChanged;
         Speak.PropertyChanged -= OnSpeakPropertyChanged;
         secretGuard.PropertyChanged -= OnSecretGuardPropertyChanged;
         Cts.CancelAndDispose(ref copyStatusCts);

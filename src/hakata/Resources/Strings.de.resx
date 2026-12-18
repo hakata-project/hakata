@@ -4673,4 +4673,85 @@
   <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
     <value>Trotzdem wechseln</value>
   </data>
+  <data name="Dialog_ChangePasswordNewTitle" xml:space="preserve">
+    <value>Neues Passwort für &apos;{0}&apos;</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyHint" xml:space="preserve">
+    <value>Geben Sie das aktuelle Passwort für &apos;{0}&apos; ein, um ein neues festzulegen.</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyTitle" xml:space="preserve">
+    <value>Passwort für &apos;{0}&apos; ändern</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyHint" xml:space="preserve">
+    <value>Geben Sie das aktuelle Passwort für &apos;{0}&apos; ein, um den Passwortschutz zu entfernen.</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyTitle" xml:space="preserve">
+    <value>Passwort für &apos;{0}&apos; entfernen</value>
+  </data>
+  <data name="Dialog_SetNamedProfilePasswordTitle" xml:space="preserve">
+    <value>Passwort für &apos;{0}&apos; festlegen</value>
+  </data>
+  <data name="Dialog_TogglePasswordTip" xml:space="preserve">
+    <value>Passwort anzeigen oder verbergen</value>
+  </data>
+  <data name="Dialog_UnlockForgotHint" xml:space="preserve">
+    <value>Passwörter können nicht wiederhergestellt werden. Falls vergessen, wechseln Sie das Profil oder setzen Sie dieses zurück.</value>
+  </data>
+  <data name="Dialog_WrongPasswordRemaining" xml:space="preserve">
+    <value>Falsches Passwort (noch {0} Versuche).</value>
+  </data>
+  <data name="Footer_OpenSettingsLink" xml:space="preserve">
+    <value>Einstellungen öffnen</value>
+  </data>
+  <data name="Hotkey_Error_Empty" xml:space="preserve">
+    <value>Geben Sie ein globales Tastenkürzel ein, z. B. Ctrl+Alt+T.</value>
+  </data>
+  <data name="Hotkey_Error_MissingKey" xml:space="preserve">
+    <value>Das globale Tastenkürzel muss eine Haupttaste enthalten (z. B. T oder F9).</value>
+  </data>
+  <data name="Hotkey_Error_MissingModifier" xml:space="preserve">
+    <value>Das globale Tastenkürzel muss mindestens eine Modifikatortaste enthalten (Ctrl, Alt, Shift oder Win).</value>
+  </data>
+  <data name="Hotkey_Error_MultipleKeys" xml:space="preserve">
+    <value>Das globale Tastenkürzel &quot;{0}&quot; darf nur eine Haupttaste enthalten.</value>
+  </data>
+  <data name="Hotkey_Error_UnknownKey" xml:space="preserve">
+    <value>Unbekannte Taste &quot;{0}&quot; im globalen Tastenkürzel.</value>
+  </data>
+  <data name="Onboarding_Action_SkipExtraProvider" xml:space="preserve">
+    <value>Diesen Anbieter überspringen</value>
+  </data>
+  <data name="Onboarding_Provider_ApiKeyRequiredLabel" xml:space="preserve">
+    <value>API-Schlüssel</value>
+  </data>
+  <data name="Settings_Glossary_ClearDraft_Tip" xml:space="preserve">
+    <value>Auswahl aufheben und Felder leeren</value>
+  </data>
+  <data name="Settings_Profiles_Password_Change" xml:space="preserve">
+    <value>Passwort ändern</value>
+  </data>
+  <data name="Settings_Profiles_Password_Remove" xml:space="preserve">
+    <value>Passwort entfernen</value>
+  </data>
+  <data name="Settings_Quick_WindowsOnlyNotice" xml:space="preserve">
+    <value>Globale Tastenkürzel, doppeltes Strg+C und automatisches Einfügen sind derzeit nur unter Windows verfügbar.</value>
+  </data>
+  <data name="SettingsVM_About_TimedOut" xml:space="preserve">
+    <value>Zeitüberschreitung bei der Updateprüfung. Bitte später erneut versuchen.</value>
+  </data>
+  <data name="SettingsVM_Glossary_DuplicateRule" xml:space="preserve">
+    <value>Eine identische Glossarregel existiert bereits.</value>
+  </data>
+  <data name="VM_Dictation_NoProvider" xml:space="preserve">
+    <value>Kein Sprachanbieter konfiguriert. Öffnen Sie die Einstellungen, um einen hinzuzufügen.</value>
+  </data>
+  <data name="VM_Translate_ChunkFailedIncomplete" xml:space="preserve">
+    <value>Bei Abschnitt {0}/{1} gestoppt (unvollständig): {2}</value>
+  </data>
+  <data name="VM_Translate_RestoredRunningInBackground" xml:space="preserve">
+    <value>Aus Verlauf wiederhergestellt (Übersetzung läuft im Hintergrund)</value>
+  </data>
+  <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
+    <value>Update wird heruntergeladen… {0}%</value>
+  </data>
 </root>

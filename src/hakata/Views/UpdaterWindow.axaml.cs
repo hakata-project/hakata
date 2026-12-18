@@ -49,15 +49,26 @@ public partial class UpdaterWindow : Window
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CloseRequested += Close;
         // Update.exe is armed and waits for this process: leave the app so it can apply the package
-        vm.ExitRequested += () =>
-        {
-            if (Application.Current is App app) app.IsUpdating = true;
-            Close();
-            (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
-                ?.Shutdown();
-        };
+        vm.ExitRequested += () => _ = SafeUi.Guard(ConfirmExitForUpdateAsync);
         UpdateStateStyle(vm);
         DrawNotes(vm);
+    }
+
+    async System.Threading.Tasks.Task ConfirmExitForUpdateAsync()
+    {
+        if (Owner is SettingsWindow { HasUnsavedChanges: true })
+        {
+            var discard = await ConfirmWindow.AskAsync(this,
+                Loc.T("Settings_Discard_Title"),
+                Loc.T("Settings_Discard_Message"),
+                Loc.T("Updater_RestartNow"),
+                isDanger: true);
+            if (!discard) return;
+        }
+        if (Application.Current is App app) app.IsUpdating = true;
+        Close();
+        (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
+            ?.Shutdown();
     }
 
     void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

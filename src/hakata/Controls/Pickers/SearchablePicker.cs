@@ -14,6 +14,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Hakata.Infrastructure;
+using Hakata.Models;
 using Material.Icons;
 using Material.Icons.Avalonia;
 
@@ -170,7 +171,7 @@ public class SearchablePicker : UserControl, IDropDownControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(4),
-            MaxWidth = 360,
+            MaxWidth = 420,
             Child = list,
             [!Border.BackgroundProperty] = this.GetResourceObservable("PageBg").ToBinding(),
             [!Border.BorderBrushProperty] = this.GetResourceObservable("Line").ToBinding(),
@@ -382,7 +383,7 @@ public class SearchablePicker : UserControl, IDropDownControl
             if (open && HasItems())
             {
                 if (ItemsSource is not null) RebuildRowsFromItemsSource();
-                popupFrame.MinWidth = Math.Max(Bounds.Width, ShowSearch ? 250 : 120);
+                SyncPopupWidth();
                 list.ResetSearch();
                 popup.IsOpen = true;
             }
@@ -461,11 +462,23 @@ public class SearchablePicker : UserControl, IDropDownControl
         {
             if (item is null) continue;
             var label = ExtractLabel(item, template);
-            rows.Add(new PickerRow(
-                Id: label,
-                Label: label,
-                IsSelected: Equals(item, selected),
-                Value: item));
+            if (item is LangItem lang)
+            {
+                rows.Add(new PickerRow(
+                    Id: lang.Iso,
+                    Label: label,
+                    IsSelected: Equals(item, selected),
+                    Value: item,
+                    SearchAliases: string.Equals(lang.Name, label, StringComparison.OrdinalIgnoreCase) ? null : lang.Name));
+            }
+            else
+            {
+                rows.Add(new PickerRow(
+                    Id: label,
+                    Label: label,
+                    IsSelected: Equals(item, selected),
+                    Value: item));
+            }
         }
         list.Items = rows;
     }
@@ -507,10 +520,16 @@ public class SearchablePicker : UserControl, IDropDownControl
         displayStarIcon.IsVisible = IsStarred;
     }
 
+    void SyncPopupWidth()
+    {
+        var triggerWidth = triggerButton.Bounds.Width > 0 ? triggerButton.Bounds.Width : Bounds.Width;
+        popupFrame.MinWidth = ShowSearch ? Math.Max(220, triggerWidth) : triggerWidth;
+        popupFrame.MaxWidth = Math.Max(420, triggerWidth);
+    }
+
     void OnPopupOpened(object? sender, EventArgs e)
     {
-        var triggerWidth = triggerButton.Bounds.Width;
-        popupFrame.MinWidth = ShowSearch ? System.Math.Max(220, triggerWidth) : triggerWidth;
+        SyncPopupWidth();
         SetOpenState(true);
         list.FocusSearch();
     }

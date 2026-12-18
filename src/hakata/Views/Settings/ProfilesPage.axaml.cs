@@ -168,7 +168,7 @@ public partial class ProfilesPage : UserControl
             using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
             if (!row.IsRunning && guard is null) return;
             if (HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
-            var password = await PasswordWindow.PromptSetAsync(owner);
+            var password = await PasswordWindow.PromptSetAsync(owner, profileName: row.Name);
             if (password is null) return;
             var key = DataKeyOrLoad(row);
             if (key is null)
@@ -209,11 +209,17 @@ public partial class ProfilesPage : UserControl
             using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
             if (!row.IsRunning && guard is null) return;
             if (!HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
-            var dek = await UnlockKeyAsync(row);
+            var dek = await UnlockKeyAsync(row,
+                titleOverride: Loc.T("Dialog_ChangePasswordVerifyTitle", row.Name),
+                hintOverride: Loc.T("Dialog_ChangePasswordVerifyHint", row.Name),
+                okLabelOverride: Loc.T("Onboarding_Action_Continue"));
             if (dek is null) return;
             try
             {
-                var password = await PasswordWindow.PromptSetAsync(owner);
+                var password = await PasswordWindow.PromptSetAsync(owner,
+                    profileName: row.Name,
+                    titleOverride: Loc.T("Dialog_ChangePasswordNewTitle", row.Name),
+                    okLabelOverride: Loc.T("Settings_Profiles_Password_Change"));
                 if (password is null) return;
                 WriteKeyFile(HistoryCrypto.KeyPath(row.Dir), Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(dek, password)));
                 if (row.IsRunning)
@@ -253,7 +259,10 @@ public partial class ProfilesPage : UserControl
             profiles.PasswordArmed = false;
             using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
             if (!row.IsRunning && guard is null) return;
-            var dek = await UnlockKeyAsync(row);
+            var dek = await UnlockKeyAsync(row,
+                titleOverride: Loc.T("Dialog_RemovePasswordVerifyTitle", row.Name),
+                hintOverride: Loc.T("Dialog_RemovePasswordVerifyHint", row.Name),
+                okLabelOverride: Loc.T("Settings_Profiles_Password_Remove"));
             if (dek is null) return;
             try
             {
@@ -308,7 +317,11 @@ public partial class ProfilesPage : UserControl
         return HistoryCrypto.LoadOrCreateKey(row.Dir);
     }
 
-    async Task<byte[]?> UnlockKeyAsync(ProfilesViewModel.ProfileRow row)
+    async Task<byte[]?> UnlockKeyAsync(
+        ProfilesViewModel.ProfileRow row,
+        string? titleOverride = null,
+        string? hintOverride = null,
+        string? okLabelOverride = null)
     {
         if (owner is null) return null;
         var keyPath = HistoryCrypto.KeyPath(row.Dir);
@@ -318,14 +331,19 @@ public partial class ProfilesPage : UserControl
             try
             {
                 var header = StoreFile.ReadAllTextCapped(keyPath, StoreFile.MaxStoreBytes);
-                dek = HistoryCrypto.UnwrapPassword(header, pw);
+                dek = HistoryCrypto.UnwrapPassword(header, pw, scope: row.Dir);
                 return dek is not null;
             }
             catch (System.Exception)
             {
                 return false;
             }
-        });
+        },
+        profileName: row.Name,
+        lockoutScope: row.Dir,
+        titleOverride: titleOverride,
+        hintOverride: hintOverride,
+        okLabelOverride: okLabelOverride);
         if (current is null && dek is not null)
         {
             CryptographicOperations.ZeroMemory(dek);

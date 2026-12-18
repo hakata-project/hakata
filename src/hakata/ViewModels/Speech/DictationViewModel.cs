@@ -82,6 +82,11 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             await TranscribeRecordingAsync();
             return;
         }
+        if (!settings.HasProvider && string.IsNullOrWhiteSpace(settings.SpeechUrl))
+        {
+            status.Error(Loc.T("VM_Dictation_NoProvider"), null, ProviderErrors.SpeechTab);
+            return;
+        }
         try
         {
             recorder.Start();

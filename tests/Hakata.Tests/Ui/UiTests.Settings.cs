@@ -237,8 +237,8 @@ public partial class UiTests
                 var box = page.FindControl<TextBox>("GlobalHotkeyBox")!;
                 var button = page.FindControl<IconButton>("RecordHotkeyButton")!;
 
-                // 1. Clicking Cancel on RecordHotkeyButton must not trigger LostFocus -> immediate restart.
-                Assert.False(button.Focusable);
+                // 1. Clicking Cancel on RecordHotkeyButton (even while keyboard-focusable) must not trigger LostFocus -> immediate restart.
+                Assert.True(button.Focusable);
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(4);
                 Assert.True(page.IsRecordingHotkey);

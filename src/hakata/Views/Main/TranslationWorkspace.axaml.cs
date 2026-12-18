@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.ViewModels;
@@ -15,6 +17,8 @@ public partial class TranslationWorkspace : UserControl
 {
     readonly AutoScrollPin outputScrollPin;
     bool isExportingSound;
+    bool hasFreshOutputSelection;
+    bool bringCardIntoViewOnOpen;
 
     internal TextBox InputTextBox => InputBox;
 
@@ -22,7 +26,49 @@ public partial class TranslationWorkspace : UserControl
     {
         InitializeComponent();
         SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
-        outputScrollPin = new AutoScrollPin(OutputScroll);
+        outputScrollPin = new AutoScrollPin(OutputScroll, postToBackground: true);
+
+        OutputBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+            {
+                hasFreshOutputSelection = false;
+            }
+            else if ((e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty) &&
+                     OutputBox.IsFocused && DataContext is TranslateViewModel { InsightsVisible: true })
+            {
+                hasFreshOutputSelection = OutputBox.SelectionStart != OutputBox.SelectionEnd;
+            }
+        };
+
+        AlternativesButton.Click += (_, _) => bringCardIntoViewOnOpen = true;
+        InsightsButton.Click += (_, _) => bringCardIntoViewOnOpen = true;
+        BackTranslateButton.Click += (_, _) => bringCardIntoViewOnOpen = true;
+        VersionDiffButton.Click += (_, _) => bringCardIntoViewOnOpen = true;
+
+        WatchResultCardVisibility(VersionDiffPanel, alwaysBringIntoView: true);
+        WatchResultCardVisibility(BackTranslationPanel, alwaysBringIntoView: true);
+        WatchResultCardVisibility(AlternativesPanel, alwaysBringIntoView: false);
+        WatchResultCardVisibility(InsightsPanel, alwaysBringIntoView: false);
+    }
+
+    void WatchResultCardVisibility(ResultCard card, bool alwaysBringIntoView)
+    {
+        card.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty) return;
+            if (ReferenceEquals(card, InsightsPanel) && !card.IsVisible)
+                hasFreshOutputSelection = false;
+            if (!card.IsVisible) return;
+            var vm = DataContext as TranslateViewModel;
+            if (!alwaysBringIntoView && !bringCardIntoViewOnOpen && vm?.IsExtraBusy != true)
+                return;
+            bringCardIntoViewOnOpen = false;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (card.IsVisible) card.BringIntoView();
+            }, DispatcherPriority.Loaded);
+        };
     }
 
     public void FocusInput() => InputBox.Focus();
@@ -88,8 +134,9 @@ public partial class TranslationWorkspace : UserControl
         var insight = FindInsightContext(control);
         var selStart = OutputBox.SelectionStart;
         var selEnd = OutputBox.SelectionEnd;
-        if (selStart != selEnd)
+        if (selStart != selEnd && CanUseSelectionFastPath(OutputBox.Text, selStart, selEnd, insight))
         {
+            hasFreshOutputSelection = false;
             var newCaret = vm.ApplyInsightVariant(insight, alt.Text, selStart, selEnd);
             if (newCaret < 0) return;
             OutputBox.SelectionStart = newCaret;
@@ -98,6 +145,7 @@ public partial class TranslationWorkspace : UserControl
             OutputBox.Focus();
             return;
         }
+        hasFreshOutputSelection = false;
 
         if (vm.HasProvider)
         {
@@ -111,6 +159,21 @@ public partial class TranslationWorkspace : UserControl
         OutputBox.SelectionEnd = localCaret;
         OutputBox.CaretIndex = localCaret;
         OutputBox.Focus();
+    }
+
+    bool CanUseSelectionFastPath(string? output, int selStart, int selEnd, WordInsight? insight)
+    {
+        if (hasFreshOutputSelection) return true;
+        if (string.IsNullOrEmpty(output) || insight is null) return false;
+        var start = Math.Clamp(Math.Min(selStart, selEnd), 0, output.Length);
+        var end = Math.Clamp(Math.Max(selStart, selEnd), 0, output.Length);
+        if (end <= start) return false;
+        var selected = output[start..end].Trim();
+        if (selected.Length == 0) return false;
+        return (!string.IsNullOrWhiteSpace(insight.Current) &&
+                string.Equals(selected, insight.Current.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+               (!string.IsNullOrWhiteSpace(insight.Word) &&
+                string.Equals(selected, insight.Word.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     static WordInsight? FindInsightContext(Control control)

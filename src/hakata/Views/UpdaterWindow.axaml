@@ -49,7 +49,9 @@
 
     <!-- progress, state and actions -->
     <StackPanel Grid.Row="3" Margin="0,16,0,0" Spacing="10">
-      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding ShowProgress}"
+      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}"
+                   IsIndeterminate="{Binding IsProgressIndeterminate}"
+                   IsVisible="{Binding ShowProgress}"
                    Foreground="{DynamicResource Accent}"/>
       <TextBlock x:Name="StateTextBlock" Classes="small muted" TextWrapping="Wrap" Text="{Binding StateText}" IsVisible="{Binding HasStateText}"/>
       <TextBlock Classes="small error" TextWrapping="Wrap" Text="{Binding Status}"
@@ -62,8 +64,9 @@
         <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                    ItemSpacing="8" LineSpacing="8">
           <Button Content="{Binding IgnoreText}" Classes="dialogAction" Command="{Binding IgnoreOrDiscardCommand}"
+                  IsEnabled="{Binding CanIgnoreOrDiscard}"
                   AutomationProperties.Name="{loc:Tr Updater_IgnoreOrDiscardName}"/>
-          <Button Content="{loc:Tr Common_Close}" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
+          <Button Content="{Binding CloseButtonText}" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
                   AutomationProperties.Name="{loc:Tr Updater_CloseWindowName}"/>
           <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="{loc:Tr Updater_DownloadUpdate}"
                         Command="{Binding DownloadCommand}"

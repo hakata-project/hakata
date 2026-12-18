@@ -434,6 +434,27 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void UsageViewModelLiveCompletionRepricesWhenPricesChange()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-5" }],
+        };
+        var svc = new SettingsService(settings);
+        using var vm = new UsageViewModel(svc, new EmptyCatalog());
+
+        var entry = new HistoryEntry { PromptTokens = 1000, CompletionTokens = 500 };
+        vm.SetUsage(entry, new TokenUsage(1000, 500, Estimated: false));
+        Assert.DoesNotContain("$", vm.UsageLabel, StringComparison.Ordinal);
+
+        vm.InputPrice = 10m;
+        vm.OutputPrice = 20m;
+        Assert.Contains("$", vm.UsageLabel, StringComparison.Ordinal);
+        Assert.Equal("OpenAI · gpt-5", vm.ActiveRouteLabel);
+    }
+
     [AvaloniaFact]
     public void ModelPickerFavoritesSortFirstAndToggleWithoutClosing()
     {

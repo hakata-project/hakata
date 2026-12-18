@@ -4673,4 +4673,85 @@
   <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
     <value>このまま切り替える</value>
   </data>
+  <data name="Dialog_ChangePasswordNewTitle" xml:space="preserve">
+    <value>「{0}」の新しいパスワード</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyHint" xml:space="preserve">
+    <value>新しいパスワードを設定するため、「{0}」の現在のパスワードを入力してください。</value>
+  </data>
+  <data name="Dialog_ChangePasswordVerifyTitle" xml:space="preserve">
+    <value>「{0}」のパスワードを変更</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyHint" xml:space="preserve">
+    <value>パスワード保護を解除するため、「{0}」の現在のパスワードを入力してください。</value>
+  </data>
+  <data name="Dialog_RemovePasswordVerifyTitle" xml:space="preserve">
+    <value>「{0}」のパスワードを削除</value>
+  </data>
+  <data name="Dialog_SetNamedProfilePasswordTitle" xml:space="preserve">
+    <value>「{0}」にパスワードを設定</value>
+  </data>
+  <data name="Dialog_TogglePasswordTip" xml:space="preserve">
+    <value>パスワードを表示または非表示</value>
+  </data>
+  <data name="Dialog_UnlockForgotHint" xml:space="preserve">
+    <value>パスワードは復元できません。忘れた場合は別のプロファイルに切り替えるか、このプロファイルをリセットしてください。</value>
+  </data>
+  <data name="Dialog_WrongPasswordRemaining" xml:space="preserve">
+    <value>パスワードが正しくありません（残り {0} 回）。</value>
+  </data>
+  <data name="Footer_OpenSettingsLink" xml:space="preserve">
+    <value>設定を開く</value>
+  </data>
+  <data name="Hotkey_Error_Empty" xml:space="preserve">
+    <value>Ctrl+Alt+T などのグローバルホットキーを入力してください。</value>
+  </data>
+  <data name="Hotkey_Error_MissingKey" xml:space="preserve">
+    <value>グローバルホットキーにはメインキー（例: T または F9）を含めてください。</value>
+  </data>
+  <data name="Hotkey_Error_MissingModifier" xml:space="preserve">
+    <value>グローバルホットキーには少なくとも1つの修飾キー（Ctrl、Alt、Shift、Win）を含めてください。</value>
+  </data>
+  <data name="Hotkey_Error_MultipleKeys" xml:space="preserve">
+    <value>グローバルホットキー「{0}」に含められるメインキーは1つだけです。</value>
+  </data>
+  <data name="Hotkey_Error_UnknownKey" xml:space="preserve">
+    <value>グローバルホットキーに不明なキー「{0}」が含まれています。</value>
+  </data>
+  <data name="Onboarding_Action_SkipExtraProvider" xml:space="preserve">
+    <value>このプロバイダーをスキップ</value>
+  </data>
+  <data name="Onboarding_Provider_ApiKeyRequiredLabel" xml:space="preserve">
+    <value>APIキー</value>
+  </data>
+  <data name="Settings_Glossary_ClearDraft_Tip" xml:space="preserve">
+    <value>選択と入力欄をクリア</value>
+  </data>
+  <data name="Settings_Profiles_Password_Change" xml:space="preserve">
+    <value>パスワードを変更</value>
+  </data>
+  <data name="Settings_Profiles_Password_Remove" xml:space="preserve">
+    <value>パスワードを削除</value>
+  </data>
+  <data name="Settings_Quick_WindowsOnlyNotice" xml:space="preserve">
+    <value>グローバルホットキー、Ctrl+C 2回押し、自動貼り付けは現在 Windows のみ対応しています。</value>
+  </data>
+  <data name="SettingsVM_About_TimedOut" xml:space="preserve">
+    <value>アップデートの確認がタイムアウトしました。後でもう一度お試しください。</value>
+  </data>
+  <data name="SettingsVM_Glossary_DuplicateRule" xml:space="preserve">
+    <value>同じ用語集ルールがすでに存在します。</value>
+  </data>
+  <data name="VM_Dictation_NoProvider" xml:space="preserve">
+    <value>音声プロバイダーが設定されていません。設定を開いて追加してください。</value>
+  </data>
+  <data name="VM_Translate_ChunkFailedIncomplete" xml:space="preserve">
+    <value>チャンク {0}/{1} で停止しました（不完全）: {2}</value>
+  </data>
+  <data name="VM_Translate_RestoredRunningInBackground" xml:space="preserve">
+    <value>履歴から復元しました（バックグラウンドで翻訳中）</value>
+  </data>
+  <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
+    <value>アップデートをダウンロード中… {0}%</value>
+  </data>
 </root>

@@ -1103,8 +1103,9 @@ public partial class SelfTest
 
     sealed class NonEmptyRecorder : IAudioRecorder
     {
+        public int StartCalls { get; private set; }
         public bool IsRecording { get; private set; }
-        public void Start() => IsRecording = true;
+        public void Start() { StartCalls++; IsRecording = true; }
         public byte[] Stop()
         {
             IsRecording = false;
@@ -1134,7 +1135,11 @@ public partial class SelfTest
         Directory.CreateDirectory(dir);
         try
         {
-            var settings = new AppSettings { PersistenceDisabled = true };
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://mock/v1", Model = "m" }],
+            };
             using var history = new History(dir);
             using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
 
@@ -1191,5 +1196,30 @@ public partial class SelfTest
         {
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    public async Task DictationBlocksRecordingWhenNoProviderConfigured()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+        var recorder = new NonEmptyRecorder();
+        var gotError = false;
+        int? gotTab = null;
+        using var vm = new DictationViewModel(
+            recorder,
+            new CancellableTranscribeProvider(new TaskCompletionSource(), _ => { }),
+            coordinator,
+            settings,
+            new StatusSink(_ => { }, err => gotError = err, null, t => gotTab = t),
+            _ => { },
+            _ => { });
+
+        await vm.ToggleMicCommand.ExecuteAsync(null);
+        Assert.False(vm.IsRecording);
+        Assert.Equal(0, recorder.StartCalls);
+        Assert.True(gotError);
+        Assert.Equal(ProviderErrors.SpeechTab, gotTab);
     }
 }

@@ -15,6 +15,7 @@ public static class Relaunch
         try
         {
             var start = new ProcessStartInfo(ResolveExecutablePath()) { UseShellExecute = false };
+            start.Environment["HAKATA_RELAUNCH"] = "1";
             if (noPicker) start.Environment["HAKATA_NO_PICKER"] = "1";
             if (profile is not null)
                 start.ArgumentList.Add("--profile=" + profile);

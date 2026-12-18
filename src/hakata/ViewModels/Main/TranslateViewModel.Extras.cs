@@ -45,6 +45,14 @@ public partial class TranslateViewModel
     public async Task AlternativesAsync()
     {
         if (IsBusy || IsExtraBusy) return;
+        if (!AlternativesVisible && !IsStale && History.Current is { Alternatives.Count: > 0 } cached)
+        {
+            AlternativesDescription = cached.AlternativesDescription;
+            Alternatives = cached.Alternatives;
+            AlternativesFailed = false;
+            AlternativesVisible = true;
+            return;
+        }
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatAlternatives"), out var source, out var output, out var from, out var to)) return;
         // the entry whose translation these describe: billed and stored on it even if the panes move on
         var entry = History.Current;
@@ -89,6 +97,14 @@ public partial class TranslateViewModel
     public async Task InsightsAsync()
     {
         if (IsBusy || IsExtraBusy) return;
+        if (!InsightsVisible && !IsStale && History.Current is { Insights.Count: > 0 } cached)
+        {
+            InsightsDescription = "";
+            Insights = cached.Insights;
+            InsightsFailed = false;
+            InsightsVisible = true;
+            return;
+        }
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
@@ -271,7 +287,15 @@ public partial class TranslateViewModel
 
         if (!secretGuard.IsAllowed(source))
         {
-            var outputDetection = SecretGuard.Detect(output, settings.BuildSecretGuardOptions());
+            var opts = settings.BuildSecretGuardOptions();
+            var sourceDetection = SecretGuard.Detect(source, opts);
+            if (sourceDetection is not null)
+            {
+                Status = Loc.T("VM_Translate_ExtrasSecretBlocked", what, sourceDetection.FormatSummary());
+                IsError = false;
+                return true;
+            }
+            var outputDetection = SecretGuard.Detect(output, opts);
             if (outputDetection is not null)
             {
                 Status = Loc.T("VM_Translate_ExtrasOutputSecretBlocked", what, outputDetection.FormatSummary());

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -11,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hakata.Controls;
 using Hakata.Infrastructure;
+using Hakata.ViewModels;
 
 namespace Hakata.Views.Settings;
 
@@ -176,14 +178,39 @@ internal sealed class SettingsSearchController : IDisposable
     {
         tabs.SelectedIndex = entry.TabIndex;
         ExpandCollapsedAncestors(entry.Target);
+        if (entry.Target.Name == "ProviderList" &&
+            tabs.DataContext is SettingsViewModel vm &&
+            vm.Providers.Rows.Count > 0 &&
+            vm.Providers.Rows.All(r => !r.IsExpanded))
+        {
+            vm.Providers.Rows[0].IsExpanded = true;
+        }
         ClearHighlight();
 
         Dispatcher.UIThread.Post(() =>
         {
             if (disposed) return;
-            entry.Target.BringIntoView();
-            ApplyHighlight(entry.Target);
+            var target = ResolveVisibleHighlightTarget(entry.Target);
+            target.BringIntoView();
+            ApplyHighlight(target);
         }, DispatcherPriority.Loaded);
+    }
+
+    static Control ResolveVisibleHighlightTarget(Control target)
+    {
+        if (target.IsEffectivelyVisible)
+            return target;
+        for (Control? cur = target.Parent as Control; cur is not null; cur = cur.Parent as Control)
+        {
+            if (cur is SettingsSection && cur.IsEffectivelyVisible)
+                return cur;
+        }
+        for (Control? cur = target.Parent as Control; cur is not null; cur = cur.Parent as Control)
+        {
+            if (cur.IsEffectivelyVisible)
+                return cur;
+        }
+        return target;
     }
 
     static void ExpandCollapsedAncestors(Control target)

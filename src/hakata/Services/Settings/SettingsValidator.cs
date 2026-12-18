@@ -6,9 +6,14 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
+/// <summary>Validation failure paired with the Settings tab that fixes it.</summary>
+internal sealed record SettingsValidationError(string Message, int TabIndex);
+
 /// <summary>Pure validation rules for the settings dialog before persistence.</summary>
 internal static class SettingsValidator
 {
+    internal const int QuickTranslateTab = 4;
+
     /// <summary>True when <paramref name="url"/> is an absolute http or https URI.</summary>
     internal static bool IsHttp(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https");
@@ -17,6 +22,21 @@ internal static class SettingsValidator
     internal static string? Validate(
         IReadOnlyList<ProviderConfig> rawProviders,
         IReadOnlyList<(string Slot, string? ProviderName, string? Model)> tierSlots,
+        string? speechUrl,
+        string? soundUrl,
+        string? proxyUrl,
+        IReadOnlyList<(string Name, string Value)> customHeaders,
+        bool globalHotkeyEnabled = false,
+        string? globalHotkey = null) =>
+        ValidateDetailed(
+            rawProviders,
+            tierSlots.Select(t => (t.Slot, t.ProviderName, t.Model, ProviderErrors.ModelsTab)).ToList(),
+            speechUrl, soundUrl, proxyUrl, customHeaders, globalHotkeyEnabled, globalHotkey)?.Message;
+
+    /// <summary>Like <see cref="Validate"/>, also returning the Settings tab index where the invalid field lives.</summary>
+    internal static SettingsValidationError? ValidateDetailed(
+        IReadOnlyList<ProviderConfig> rawProviders,
+        IReadOnlyList<(string Slot, string? ProviderName, string? Model, int TabIndex)> tierSlots,
         string? speechUrl,
         string? soundUrl,
         string? proxyUrl,
@@ -35,20 +55,20 @@ internal static class SettingsValidator
             {
                 // nothing to connect to: an untouched row is dropped, a half-typed one is an error
                 if (apiKey.Length > 0 || model.Length > 0)
-                    return Loc.T("Validation_ProviderMissingBaseUrl");
+                    return new(Loc.T("Validation_ProviderMissingBaseUrl"), ProviderErrors.ProvidersTab);
                 continue;
             }
             if (name.Length == 0)
-                return Loc.T("Validation_ProviderMissingName");
+                return new(Loc.T("Validation_ProviderMissingName"), ProviderErrors.ProvidersTab);
             if (!IsHttp(baseUrl))
-                return Loc.T("Validation_ProviderInvalidBaseUrl", name);
+                return new(Loc.T("Validation_ProviderInvalidBaseUrl", name), ProviderErrors.ProvidersTab);
             if (providers.Any(p => ProviderConfig.SameName(p.Name, name)))
-                return Loc.T("Validation_ProviderDuplicateName", name);
+                return new(Loc.T("Validation_ProviderDuplicateName", name), ProviderErrors.ProvidersTab);
             providers.Add(provider);
         }
 
         if (providers.Count == 0)
-            return Loc.T("Validation_NoProviders");
+            return new(Loc.T("Validation_NoProviders"), ProviderErrors.ProvidersTab);
 
         // the two speech overrides are pasted by hand, so they need the same check the base URLs get
         foreach (var (label, url) in new[]
@@ -58,23 +78,23 @@ internal static class SettingsValidator
                  })
         {
             if (url.Length == 0 || IsHttp(url)) continue;
-            return Loc.T("Validation_SpeechUrlInvalid", label);
+            return new(Loc.T("Validation_SpeechUrlInvalid", label), ProviderErrors.SpeechTab);
         }
 
         // a slot naming a provider (or defaulting to providers[0]) with no model inherits that
         // provider's default model; if neither carries a model, it is a validation error
-        foreach (var (slot, providerName, model) in tierSlots)
+        foreach (var (slot, providerName, model, tabIndex) in tierSlots)
         {
             if (!string.IsNullOrWhiteSpace(model)) continue;
             var connection = string.IsNullOrWhiteSpace(providerName)
                 ? providers[0]
                 : providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
             if (connection?.Model?.Trim() is { Length: > 0 }) continue;
-            return Loc.T("Validation_TierMissingModel", slot);
+            return new(Loc.T("Validation_TierMissingModel", slot), tabIndex);
         }
 
         if (!string.IsNullOrWhiteSpace(proxyUrl) && !ProviderHttp.TryParseProxyUri(proxyUrl, out _))
-            return Loc.T("Validation_ProxyInvalid");
+            return new(Loc.T("Validation_ProxyInvalid"), ProviderErrors.ProvidersTab);
 
         foreach (var header in customHeaders)
         {
@@ -82,15 +102,15 @@ internal static class SettingsValidator
             var value = header.Value ?? "";
             if (name.Length == 0)
             {
-                if (value.Length > 0) return Loc.T("Validation_CustomHeaderMissingName");
+                if (value.Length > 0) return new(Loc.T("Validation_CustomHeaderMissingName"), ProviderErrors.ProvidersTab);
                 continue;
             }
             if (!ProviderHttp.IsValidCustomHeader(name, value))
-                return Loc.T("Validation_CustomHeaderInvalid", name);
+                return new(Loc.T("Validation_CustomHeaderInvalid", name), ProviderErrors.ProvidersTab);
         }
 
         if (globalHotkeyEnabled && !GlobalHotkeyParser.TryParse(globalHotkey, out _, out var hotkeyError))
-            return hotkeyError;
+            return new(hotkeyError ?? "", QuickTranslateTab);
 
         return null;
     }

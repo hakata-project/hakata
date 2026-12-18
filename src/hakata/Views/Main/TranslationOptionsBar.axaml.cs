@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Hakata.Controls;
 using Hakata.ViewModels;
 
@@ -17,6 +18,14 @@ public partial class TranslationOptionsBar : UserControl
         DataContextChanged += (_, _) => SyncPresetSubscription();
         AttachedToVisualTree += (_, _) => SyncPresetSubscription();
         DetachedFromVisualTree += (_, _) => DetachPresets();
+        if (SavePresetButton.Flyout is { } flyout)
+        {
+            flyout.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                NewPresetBox.Focus();
+                NewPresetBox.SelectAll();
+            }, DispatcherPriority.Input);
+        }
     }
 
     void SyncPresetSubscription()

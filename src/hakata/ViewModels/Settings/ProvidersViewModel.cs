@@ -342,10 +342,21 @@ public sealed partial class ProvidersViewModel : Observable
         row.RowStatus = Loc.T("SettingsVM_Providers_Connecting");
 
         var apiKey = row.ApiKey?.Trim() ?? "";
+        using var proxyHttp = owner.CreateProxyOverrideHttpClient(out var proxyError);
+        if (proxyError is not null)
+        {
+            row.IsTesting = false;
+            row.RowStatusOk = false;
+            row.RowStatus = proxyError;
+            rowTestCts.Remove(row);
+            cts.Dispose();
+            return;
+        }
+        var probeHttp = proxyHttp ?? http;
         try
         {
             var result = await ProviderProbeService.ProbeAsync(
-                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, cts.Token);
+                probeHttp, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, cts.Token);
 
             // Ignore stale results if the probe was cancelled, the row was removed, or URL/key changed mid-flight.
             if (cts.IsCancellationRequested || !Rows.Contains(row) ||
@@ -414,6 +425,13 @@ public sealed partial class ProvidersViewModel : Observable
     {
         var failures = new List<string>();
         var fetched = new List<RowCatalogs>();
+        using var proxyHttp = owner.CreateProxyOverrideHttpClient(out var proxyError);
+        if (proxyError is not null)
+        {
+            failures.Add(proxyError);
+            return (failures, fetched);
+        }
+        var probeHttp = proxyHttp ?? http;
         foreach (var row in Rows.ToList()) // a provider added mid-load must not break the walk
         {
             var url = Url(row);
@@ -425,7 +443,7 @@ public sealed partial class ProvidersViewModel : Observable
             }
             var apiKey = row.ApiKey?.Trim() ?? "";
             var result = await ProviderProbeService.ProbeAsync(
-                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, ct);
+                probeHttp, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, ct);
 
             if (result.TimedOut)
                 failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label));

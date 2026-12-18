@@ -221,4 +221,18 @@ public partial class SelfTest
         Assert.False(LocalLanguageDetector.IsScriptIncompatible("Zdravo, kako si danas? Hvala puno!", "sr"));
         Assert.False(LocalLanguageDetector.IsScriptIncompatible("Salom, bugun qalaysiz? Katta rahmat!", "uz"));
     }
+
+    [Fact]
+    public void LocalLanguageDetectorCapsShortPureHanConfidenceBelowAutoRouteThreshold()
+    {
+        var kanji = LocalLanguageDetector.Detect("設定画面");
+        Assert.NotNull(kanji);
+        Assert.Equal("zh", kanji.Iso);
+        Assert.True(kanji.Confidence < 0.75, $"Short pure-Han compound should defer to LLM (got {kanji.Confidence})");
+
+        var longChinese = LocalLanguageDetector.Detect("今天天气非常好，我们一起去公园散步然后吃午饭吧");
+        Assert.NotNull(longChinese);
+        Assert.Equal("zh", longChinese.Iso);
+        Assert.True(longChinese.Confidence >= 0.9);
+    }
 }

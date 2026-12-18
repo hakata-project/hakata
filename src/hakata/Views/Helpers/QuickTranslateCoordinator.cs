@@ -19,7 +19,7 @@ internal sealed class QuickTranslateCoordinator
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     readonly Func<IClipboard?> getClipboard;
     readonly Func<bool> isClosed;
-    readonly Action<string, string, string, HistoryEntry?> openInMain;
+    readonly Action<string, string, string, HistoryEntry?, string?> openInMain;
     readonly Action<int?> openSettings;
 
     QuickTranslateWindow? quickPopup;
@@ -34,7 +34,7 @@ internal sealed class QuickTranslateCoordinator
         Func<QuickTranslateWindow>? createQuickTranslateWindow,
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
-        Action<string, string, string, HistoryEntry?> openInMain,
+        Action<string, string, string, HistoryEntry?, string?> openInMain,
         Action<int?> openSettings)
     {
         this.settingsService = settingsService;
@@ -44,6 +44,19 @@ internal sealed class QuickTranslateCoordinator
         this.isClosed = isClosed;
         this.openInMain = openInMain;
         this.openSettings = openSettings;
+    }
+
+    public QuickTranslateCoordinator(
+        SettingsService settingsService,
+        GlobalHotkeyService? hotkeyService,
+        Func<QuickTranslateWindow>? createQuickTranslateWindow,
+        Func<IClipboard?> getClipboard,
+        Func<bool> isClosed,
+        Action<string, string, string, HistoryEntry?> openInMain,
+        Action<int?> openSettings)
+        : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
+            (src, from, to, entry, _) => openInMain(src, from, to, entry), openSettings)
+    {
     }
 
     internal QuickTranslateWindow? QuickPopup => quickPopup;
@@ -136,6 +149,15 @@ internal sealed class QuickTranslateCoordinator
     {
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
+        // Pressing the global hotkey inside Hakata with nothing captured should focus an already-open popup instead of wiping it.
+        if (trigger.TargetWindow == IntPtr.Zero &&
+            string.IsNullOrWhiteSpace(trigger.Text) &&
+            quickPopup is { IsVisible: true } openPopup)
+        {
+            openPopup.Activate();
+            return;
+        }
+
         var gen = ++quickTriggerGen;
         activeHeadlessVm?.CancelCommand.Execute(null);
         quickToast?.Close();
@@ -181,9 +203,11 @@ internal sealed class QuickTranslateCoordinator
                 toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
 
                 activeHeadlessVm = vm;
+                vm.SkipTransliteration = true;
                 vm.SourceText = trigger.Text;
                 vm.TargetWindow = trigger.TargetWindow;
                 var ok = await vm.TranslateAsync();
+                vm.SkipTransliteration = false;
                 if (ReferenceEquals(activeHeadlessVm, vm))
                     activeHeadlessVm = null;
                 if (gen != quickTriggerGen || !CanOpen)
@@ -274,7 +298,8 @@ internal sealed class QuickTranslateCoordinator
             return hotkeyService.PasteToWindowAsync(hwnd, text, getClipboard() ?? popup.Clipboard,
                 expectedPid: quickTargetPid, sensitive: sensitive);
         };
-        vm.OpenInMainRequested += (src, from, to, entry) => openInMain(src, from, to, entry);
+        vm.OpenInMainRequested += (src, from, to, entry) =>
+            openInMain(src, from, to, entry, entry is null ? vm.OutputText : null);
         vm.OpenSettingsRequested += tab => openSettings(tab);
         popup.Closed += (_, _) =>
         {

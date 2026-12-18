@@ -126,13 +126,13 @@
             <ControlTemplate>
                 <Border Name="PART_Highlight" CornerRadius="6" Padding="5,3" Margin="-6,-4"
                         Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,180">
+                    <Grid Classes="fieldRow" ColumnDefinitions="92,*,140">
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
                             <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
                             <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
                         </StackPanel>
                         <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                            <c:SearchablePicker Grid.Column="0" Width="140" Margin="0,0,8,0" ShowSearch="False"
+                            <c:SearchablePicker Grid.Column="0" Width="116" Margin="0,0,8,0" ShowSearch="False"
                                                 IsVisible="{TemplateBinding ShowProvider}"
                                                 ItemsSource="{TemplateBinding Providers}"
                                                 SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
@@ -287,11 +287,12 @@
                             Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="5">
-                                    <TextBlock Text="{TemplateBinding Title}" FontSize="13" FontWeight="Medium"
-                                               Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
-                                    <Panel x:Name="PART_HelpHost" VerticalAlignment="Center"/>
-                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5" HorizontalAlignment="Left">
+                                    <TextBlock Grid.Column="0" Text="{TemplateBinding Title}" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"
+                                               TextWrapping="Wrap"/>
+                                    <Panel Grid.Column="1" x:Name="PART_HelpHost" VerticalAlignment="Center"/>
+                                </Grid>
                                 <TextBlock Text="{TemplateBinding Description}" Classes="hint"
                                            IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
@@ -304,6 +305,24 @@
         </Setter>
     </Style>
     <Style Selector="c|SettingsRow.searchMatch /template/ Border#PART_Highlight">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Panel.searchMatch">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+    </Style>
+    <Style Selector="ItemsControl.searchMatch">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+    </Style>
+    <Style Selector="Border.searchMatch">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Button.searchMatch">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="c|IconButton.searchMatch">
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>

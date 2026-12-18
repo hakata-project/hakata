@@ -389,6 +389,7 @@ public class ModelPicker : UserControl, IDropDownControl
         {
             Content = hintBlock,
         };
+        FlyoutBase.SetAttachedFlyout(dropButton, flyout);
         flyout.Opened += (_, _) => hintBlock.Focus();
         flyout.ShowAt(dropButton);
     }

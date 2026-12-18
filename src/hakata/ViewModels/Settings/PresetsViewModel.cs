@@ -189,27 +189,31 @@ public sealed partial class PresetsViewModel : Observable
     bool CanAddPreset => !string.IsNullOrWhiteSpace(NewPresetName);
     bool CanRenamePreset => SelectedPreset is not null && !string.IsNullOrWhiteSpace(NewPresetName);
 
-    /// <summary>Stores the context box and the current tone options under a name; an existing name is
-    /// overwritten instead of duplicated. The live options go in, not the preset defaults: selecting the
-    /// new row applies its bundle, so defaults here would wipe the user's settings (#0078).</summary>
+    /// <summary>Stores the live context and tone options under a new unique name. The live options go in,
+    /// not the preset defaults: selecting the new row applies its bundle, so defaults here would wipe
+    /// the user's settings (#0078).</summary>
     [RelayCommand(CanExecute = nameof(CanAddPreset))]
     void AddPreset()
     {
         var name = NewPresetName.Trim();
-        var preset = Items.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (preset is null)
+        if (Items.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            preset = new TranslationPreset { Name = name };
-            Items.Add(preset);
-            settings.Options.Presets.Add(preset);
+            report?.Invoke(Loc.T("SettingsVM_Presets_DuplicateName"));
+            return;
         }
         var o = settings.Options;
-        preset.Context = Context ?? "";
-        preset.Formality = o.Formality;
-        preset.Complexity = o.Complexity;
-        preset.Style = o.Style;
-        preset.SpeakerGender = o.SpeakerGender;
-        preset.AddresseeGender = o.AddresseeGender;
+        var preset = new TranslationPreset
+        {
+            Name = name,
+            Context = manageOnly ? (o.Context ?? "") : (Context ?? ""),
+            Formality = o.Formality,
+            Complexity = o.Complexity,
+            Style = o.Style,
+            SpeakerGender = o.SpeakerGender,
+            AddresseeGender = o.AddresseeGender,
+        };
+        Items.Add(preset);
+        settings.Options.Presets.Add(preset);
         NewPresetName = "";
         DeleteArmed = false;
         SelectedPreset = preset;

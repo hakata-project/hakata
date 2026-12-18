@@ -175,7 +175,7 @@
           <StackPanel Classes.stale="{Binding IsStale}" Margin="14,12,14,14" Spacing="12">
             <Grid>
               <TextBox x:Name="OutputBox" Classes="bare body" Text="{Binding OutputText, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" IsReadOnly="{Binding IsBusy}"
+                       TextWrapping="Wrap" IsReadOnly="{Binding IsStreamingToShown}"
                        Background="Transparent"
                        VerticalContentAlignment="Top"
                        LostFocus="OnOutputLostFocus"
@@ -242,7 +242,7 @@
                           Description="{Binding AlternativesDescription}"
                           DescriptionIsError="{Binding AlternativesFailed}"
                           CloseCommand="{Binding CloseAlternativesCommand}"
-                          CloseTip="{loc:Tr Workspace_CloseNotKeptTip}"
+                          CloseTip="{loc:Tr Workspace_CloseAlternativesName}"
                           CloseAutomationName="{loc:Tr Workspace_CloseAlternativesName}">
               <c:ResultCard.HeaderActions>
                 <ToggleButton x:Name="AlternativesDiffToggle" Content="{loc:Tr Workspace_AlternativesDiff}"
@@ -286,7 +286,7 @@
                           Description="{Binding InsightsDescription}"
                           DescriptionIsError="{Binding InsightsFailed}"
                           CloseCommand="{Binding CloseInsightsCommand}"
-                          CloseTip="{loc:Tr Workspace_CloseNotKeptTip}"
+                          CloseTip="{loc:Tr Workspace_CloseInsightsName}"
                           CloseAutomationName="{loc:Tr Workspace_CloseInsightsName}">
               <ItemsControl x:Name="InsightsList" ItemsSource="{Binding Insights}">
                 <ItemsControl.ItemTemplate>

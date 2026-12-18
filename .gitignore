@@ -1,5 +1,7 @@
 bin/
 obj/
+TestResults/
+*.dmp
 .vs/
 .playwright-mcp/
 *.user

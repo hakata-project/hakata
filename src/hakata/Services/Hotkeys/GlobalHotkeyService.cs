@@ -35,6 +35,7 @@ public sealed class GlobalHotkeyService : IDisposable
     Window? hostWindow;
     IntPtr hostHandle;
     bool hotkeyRegistered;
+    bool hotkeySuspended;
     bool clipboardListenerAttached;
     bool rawInputRegistered;
     bool hookAttached;
@@ -126,7 +127,7 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
 
-        if (!settings.GlobalHotkeyEnabled)
+        if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
         {
             RegistrationStatusChanged?.Invoke(null);
             return;
@@ -146,6 +147,23 @@ public sealed class GlobalHotkeyService : IDisposable
             hotkeyRegistered = true;
 
         RegistrationStatusChanged?.Invoke(RegistrationError);
+    }
+
+    /// <summary>Temporarily unregisters the active OS hotkey while the user records a replacement in Settings.</summary>
+    public void SuspendHotkey()
+    {
+        if (disposed || !OperatingSystem.IsWindows()) return;
+        hotkeySuspended = true;
+        UnregisterCurrentHotkey();
+    }
+
+    /// <summary>Restores the configured OS hotkey after hotkey recording finishes or cancels.</summary>
+    public void ResumeHotkey()
+    {
+        if (!hotkeySuspended) return;
+        hotkeySuspended = false;
+        if (!disposed && OperatingSystem.IsWindows() && hostHandle != IntPtr.Zero)
+            ApplySettings();
     }
 
     public void SuppressClipboardMonitoring(TimeSpan? duration = null)
@@ -315,7 +333,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var captured = "";
         var clipboard = hostWindow?.Clipboard;
-        if (clipboard is not null && foreground != IntPtr.Zero && Win32Input.IsWindow(foreground))
+        if (!ownWindow && clipboard is not null && foreground != IntPtr.Zero && Win32Input.IsWindow(foreground))
             captured = await CaptureSelectedTextAsync(clipboard, gen);
 
         if (disposed || hotkeyCaptureGen != gen) return;
@@ -326,7 +344,11 @@ public sealed class GlobalHotkeyService : IDisposable
     async Task<string> CaptureSelectedTextAsync(IClipboard clipboard, int gen)
     {
         var wasEmpty = Win32Input.CountClipboardFormats() == 0;
+        var previousWasSensitive = !wasEmpty && Win32Input.IsClipboardMonitoringExcluded();
         var previousText = wasEmpty ? null : await TryReadClipboardTextOnceAsync(clipboard);
+        var previousSnapshot = !wasEmpty && previousText is null
+            ? Win32Input.TrySnapshotNonTextClipboard(hostHandle)
+            : null;
         if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
@@ -334,9 +356,15 @@ public sealed class GlobalHotkeyService : IDisposable
         if (!Win32Input.SendCopyShortcut())
             return "";
 
-        if (!await WaitForClipboardChangeAsync(seqBefore, maxAttempts: 10,
-                () => disposed || hotkeyCaptureGen != gen || hostWindow is null))
+        var changed = await WaitForClipboardChangeAsync(seqBefore, maxAttempts: 10,
+            () => disposed || hotkeyCaptureGen != gen || hostWindow is null);
+        if (!changed)
+        {
+            // Even if wait timed out or was superseded, restore prior clipboard if the copy actually landed late.
+            if (!disposed && hostWindow is not null && Win32Input.GetClipboardSequenceNumber() != seqBefore)
+                await RestoreClipboardAsync(clipboard, previousText, previousWasSensitive, previousSnapshot, wasEmpty, copied: "", Win32Input.GetClipboardSequenceNumber());
             return "";
+        }
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
         var copied = (await TryReadClipboardTextAsync(clipboard))?.Trim() ?? "";
@@ -344,16 +372,33 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var seqAfterCopy = Win32Input.GetClipboardSequenceNumber();
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        await RestoreClipboardAsync(clipboard, previousText, previousWasSensitive, previousSnapshot, wasEmpty, copied, seqAfterCopy);
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+        return copied;
+    }
+
+    [SupportedOSPlatform("windows")]
+    async Task RestoreClipboardAsync(
+        IClipboard clipboard,
+        string? previousText,
+        bool previousWasSensitive,
+        Win32Input.ClipboardSnapshot? previousSnapshot,
+        bool wasEmpty,
+        string copied,
+        uint seqAfterCopy)
+    {
         if (!string.IsNullOrEmpty(previousText))
         {
-            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, hostHandle);
+            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: previousWasSensitive, hostHandle);
+        }
+        else if (previousSnapshot is { Entries.Count: > 0 })
+        {
+            Win32Input.TryRestoreClipboardSnapshot(hostHandle, previousSnapshot, seqAfterCopy);
         }
         else if (wasEmpty || Win32Input.IsClipboardMonitoringExcluded() || ContainsDetectedSecret(copied))
         {
             Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterCopy);
         }
-        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
-        return copied;
     }
 
     static async Task<string?> TryReadClipboardTextOnceAsync(IClipboard clipboard)

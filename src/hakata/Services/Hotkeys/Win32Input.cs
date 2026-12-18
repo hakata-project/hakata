@@ -18,7 +18,14 @@ internal static class Win32Input
     internal const ushort RI_KEY_BREAK = 0x0001;
 
     const uint INPUT_KEYBOARD = 1;
+    const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     const uint KEYEVENTF_KEYUP = 0x0002;
+    const ushort VK_MENU_SUPPRESS = 0xE8; // unassigned VK used to suppress bare-Alt menu activation
+    const uint CF_DIB = 8;
+    const uint CF_HDROP = 15;
+    const uint CF_DIBV5 = 17;
+    const long MaxSnapshotTotalBytes = 16L * 1024 * 1024;
+    static readonly uint FmtPng = RegisterClipboardFormat("PNG");
     const uint RIM_TYPEKEYBOARD = 1;
     const uint RID_INPUT = 0x10000003;
     const uint RIDEV_REMOVE = 0x00000001;
@@ -316,6 +323,73 @@ internal static class Win32Input
             _ = GlobalFree(hMem);
     }
 
+    internal sealed record ClipboardSnapshot(List<(uint Format, byte[] Data)> Entries);
+
+    [DllImport("user32.dll")]
+    static extern uint EnumClipboardFormats(uint format);
+
+    [DllImport("kernel32.dll")]
+    static extern UIntPtr GlobalSize(IntPtr hMem);
+
+    internal static ClipboardSnapshot? TrySnapshotNonTextClipboard(IntPtr ownerHwnd)
+    {
+        if (!OpenClipboard(ownerHwnd)) return null;
+        try
+        {
+            var entries = new List<(uint Format, byte[] Data)>();
+            long totalBytes = 0;
+            uint fmt = 0;
+            while ((fmt = EnumClipboardFormats(fmt)) != 0)
+            {
+                if (fmt != CF_HDROP && fmt != CF_DIB && fmt != CF_DIBV5 && (FmtPng == 0 || fmt != FmtPng))
+                    continue;
+                var hData = GetClipboardData(fmt);
+                if (hData == IntPtr.Zero) continue;
+                var size = (long)GlobalSize(hData);
+                if (size <= 0 || size + totalBytes > MaxSnapshotTotalBytes) continue;
+                var ptr = GlobalLock(hData);
+                if (ptr == IntPtr.Zero) continue;
+                try
+                {
+                    var buf = new byte[(int)size];
+                    Marshal.Copy(ptr, buf, 0, buf.Length);
+                    entries.Add((fmt, buf));
+                    totalBytes += buf.Length;
+                }
+                finally { _ = GlobalUnlock(hData); }
+            }
+            return entries.Count > 0 ? new ClipboardSnapshot(entries) : null;
+        }
+        finally { _ = CloseClipboard(); }
+    }
+
+    internal static void TryRestoreClipboardSnapshot(IntPtr ownerHwnd, ClipboardSnapshot snapshot, uint expectedSeq)
+    {
+        if (snapshot.Entries.Count == 0 || GetClipboardSequenceNumber() != expectedSeq) return;
+        if (!OpenClipboard(ownerHwnd)) return;
+        try
+        {
+            if (GetClipboardSequenceNumber() != expectedSeq) return;
+            if (!EmptyClipboard()) return;
+            foreach (var (fmt, data) in snapshot.Entries)
+            {
+                var hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)data.Length);
+                if (hMem == IntPtr.Zero) continue;
+                var ptr = GlobalLock(hMem);
+                if (ptr == IntPtr.Zero)
+                {
+                    _ = GlobalFree(hMem);
+                    continue;
+                }
+                try { Marshal.Copy(data, 0, ptr, data.Length); }
+                finally { _ = GlobalUnlock(hMem); }
+                if (SetClipboardData(fmt, hMem) == IntPtr.Zero)
+                    _ = GlobalFree(hMem);
+            }
+        }
+        finally { _ = CloseClipboard(); }
+    }
+
     internal static void TryClearClipboardIfSequenceUnchanged(IntPtr ownerHwnd, uint expectedSeq)
     {
         if (GetClipboardSequenceNumber() != expectedSeq) return;
@@ -467,7 +541,15 @@ internal static class Win32Input
 
     static bool SendCtrlShortcut(ushort keyVk)
     {
-        var inputs = new List<INPUT>(12);
+        var inputs = new List<INPUT>(16);
+
+        // If Alt is held from the global hotkey, tap an unassigned VK before releasing Alt so
+        // Windows does not interpret the bare Alt key-up as menu-bar activation in the target app.
+        if (IsKeyDown(VK_MENU) || IsKeyDown(VK_LMENU) || IsKeyDown(VK_RMENU))
+        {
+            inputs.Add(Key(VK_MENU_SUPPRESS, keyUp: false));
+            inputs.Add(Key(VK_MENU_SUPPRESS, keyUp: true));
+        }
 
         // Release any held modifiers from the global hotkey so the target app sees a clean Ctrl+C / Ctrl+V.
         ReleaseIfDown(inputs, VK_MENU, VK_LMENU, VK_RMENU, VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
@@ -490,16 +572,22 @@ internal static class Win32Input
         }
     }
 
-    static INPUT Key(ushort vk, bool keyUp) => new()
+    static INPUT Key(ushort vk, bool keyUp)
     {
-        Type = INPUT_KEYBOARD,
-        U = new INPUTUNION
+        var flags = keyUp ? KEYEVENTF_KEYUP : 0u;
+        if (vk is VK_RMENU or VK_RCONTROL or VK_LWIN or VK_RWIN)
+            flags |= KEYEVENTF_EXTENDEDKEY;
+        return new INPUT
         {
-            ki = new KEYBDINPUT
+            Type = INPUT_KEYBOARD,
+            U = new INPUTUNION
             {
-                wVk = vk,
-                dwFlags = keyUp ? KEYEVENTF_KEYUP : 0,
+                ki = new KEYBDINPUT
+                {
+                    wVk = vk,
+                    dwFlags = flags,
+                },
             },
-        },
-    };
+        };
+    }
 }

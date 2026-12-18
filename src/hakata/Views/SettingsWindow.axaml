@@ -10,7 +10,7 @@
         Title="{Binding WindowTitle}"
         Icon="/Assets/app.png"
         Width="880" Height="600"
-        MinWidth="760" MinHeight="460"
+        MinWidth="820" MinHeight="460"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource PageBg}"

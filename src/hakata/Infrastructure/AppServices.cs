@@ -76,7 +76,8 @@ public static class AppServices
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
             sp.GetRequiredService<IProfileSwitcher>(),
-            sp.GetRequiredService<ILanguageApplier>());
+            sp.GetRequiredService<ILanguageApplier>(),
+            sp.GetService<GlobalHotkeyService>());
         static OnboardingViewModel CreateOnboardingViewModel(IServiceProvider sp) => new(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
@@ -124,6 +125,13 @@ public static class AppServices
 
     public static ServiceProvider Create(byte[]? profileDek = null) =>
         new ServiceCollection().AddHakata(profileDek).BuildServiceProvider();
+
+    /// <summary>Creates a temporary guarded client honoring an unsaved draft proxy URL for Settings provider probing.</summary>
+    internal static HttpClient CreateHttpClientForProxy(string proxyUrl) =>
+        new(new CredentialGuardedHandler(new AppSettings { ProxyUrl = proxyUrl }))
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+        };
 
     /// <summary>Splits credentialed and keyless traffic into two separate connection pools and
     /// validates destination scheme/host on every request before connection pooling.</summary>

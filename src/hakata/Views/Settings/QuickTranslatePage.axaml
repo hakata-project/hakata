@@ -28,8 +28,19 @@
                            Header="{loc:Tr Settings_Quick_Triggers_Header}"
                            Spacing="10">
           <StackPanel Spacing="10">
+            <Border Classes="infoCallout" IsVisible="{Binding ShowWindowsOnlyHotkeyNotice}">
+              <TextBlock Classes="hint" TextWrapping="Wrap"
+                         Text="{loc:Tr Settings_Quick_WindowsOnlyNotice}"/>
+            </Border>
+
+            <Border Classes="infoCallout" IsVisible="{Binding HasHotkeyRegistrationError}">
+              <TextBlock Classes="hint error" TextWrapping="Wrap"
+                         Text="{Binding HotkeyRegistrationError}"/>
+            </Border>
+
             <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
-                           Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}">
+                           Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}"
+                           IsEnabled="{Binding IsGlobalHotkeySupported}">
               <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
                             ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>
@@ -37,7 +48,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
                            Description="{loc:Tr Settings_Display_Shortcut_Desc}"
-                           IsEnabled="{Binding GlobalHotkeyEnabled}"
+                           IsEnabled="{Binding CanEditGlobalHotkey}"
                            ShowDivider="True">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBox x:Name="GlobalHotkeyBox"
@@ -47,7 +58,6 @@
                          AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
                 <c:IconButton x:Name="RecordHotkeyButton"
                               Classes="settings fieldRow"
-                              Focusable="False"
                               Icon="KeyboardOutline"
                               Label="{loc:Tr Settings_Display_Shortcut_Record}"
                               Click="OnRecordHotkeyClick"
@@ -58,6 +68,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
                            Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
+                           IsEnabled="{Binding IsGlobalHotkeySupported}"
                            ShowDivider="True">
               <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
@@ -66,6 +77,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
                            Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
+                           IsEnabled="{Binding IsGlobalHotkeySupported}"
                            ShowDivider="True">
               <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="280" ShowSearch="False"
                                   ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
@@ -164,10 +176,10 @@
 
             <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
-            <Grid Classes="fieldRow" ColumnDefinitions="100,*,180" Margin="0,0,0,2">
+            <Grid Classes="fieldRow" ColumnDefinitions="92,*,140" Margin="0,0,0,2">
               <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
+                <TextBlock Grid.Column="0" Width="116" Margin="0,0,8,0" Classes="field"
                            Text="{loc:Tr Settings_Common_Provider_Label}"
                            IsVisible="{Binding Slots.ShowQuickTranslateProvider}"/>
                 <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>

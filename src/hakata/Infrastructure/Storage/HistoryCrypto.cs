@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -136,7 +137,7 @@ internal static class HistoryCrypto
         try
         {
             var header = StoreFile.ReadAllTextCapped(KeyPath(dir, fileName), StoreFile.MaxStoreBytes);
-            return UnwrapPassword(header, password);
+            return UnwrapPassword(header, password, scope: dir);
         }
         catch (Exception)
         {
@@ -226,13 +227,31 @@ internal static class HistoryCrypto
     // or changing a password rewrites only this small file, and a copied folder + the password unlocks
     // the store on any machine
     const int Pbkdf2Iterations = 600_000;
-    // the unlock dialog stays open on a wrong password, so failed attempts are counted and,
-    // past this cap, refused outright until the process restarts - a planted key file must
-    // not get unlimited retries
+    // the unlock dialog stays open on a wrong password, so failed attempts are counted per profile
+    // directory and, past this cap, refused outright until the process restarts - locking out one
+    // profile must not lock out unrelated profiles.
     const int MaxUnlockAttempts = 10;
-    static int failedUnlockAttempts;
+    static readonly ConcurrentDictionary<string, int> failedUnlockAttemptsByScope = new(StringComparer.OrdinalIgnoreCase);
 
-    internal static bool IsUnlockLockedOut => Volatile.Read(ref failedUnlockAttempts) >= MaxUnlockAttempts;
+    static string NormalizeScope(string? scope)
+    {
+        if (string.IsNullOrWhiteSpace(scope)) return "";
+        try { return Path.GetFullPath(scope).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
+        catch { return scope.Trim(); }
+    }
+
+    internal static bool IsUnlockLockedOut => IsUnlockLockedOutFor(null);
+
+    internal static bool IsUnlockLockedOutFor(string? scope) =>
+        failedUnlockAttemptsByScope.TryGetValue(NormalizeScope(scope), out var count) && count >= MaxUnlockAttempts;
+
+    internal static int RemainingUnlockAttempts(string? scope)
+    {
+        var count = failedUnlockAttemptsByScope.TryGetValue(NormalizeScope(scope), out var existing) ? existing : 0;
+        return Math.Max(0, MaxUnlockAttempts - count);
+    }
+
+    internal static void ResetUnlockAttempts() => failedUnlockAttemptsByScope.Clear();
 
     /// <summary>pwd:v2:salt:iterations:nonce:tag:wrapped - PBKDF2-SHA256 derives the KEK, AES-GCM wraps the DEK with header AAD.</summary>
     public static string WrapPassword(byte[] dek, string password)
@@ -263,9 +282,11 @@ internal static class HistoryCrypto
 
     /// <summary>The data key, or null on a wrong password (the GCM tag fails), a malformed header,
     /// or once too many unlock attempts have failed in this process (lockout until restart).</summary>
-    public static byte[]? UnwrapPassword(string header, string password)
+    public static byte[]? UnwrapPassword(string header, string password, string? scope = null)
     {
-        if (Volatile.Read(ref failedUnlockAttempts) >= MaxUnlockAttempts) return null;
+        var key = NormalizeScope(scope);
+        if (failedUnlockAttemptsByScope.TryGetValue(key, out var existing) && existing >= MaxUnlockAttempts)
+            return null;
         byte[]? dek = null;
         byte[]? pwBytes = null;
         byte[]? kek = null;
@@ -305,8 +326,10 @@ internal static class HistoryCrypto
             if (pwBytes is not null) CryptographicOperations.ZeroMemory(pwBytes);
             if (kek is not null) CryptographicOperations.ZeroMemory(kek);
         }
-        if (dek is null) Interlocked.Increment(ref failedUnlockAttempts);
-        else Interlocked.Exchange(ref failedUnlockAttempts, 0);
+        if (dek is null)
+            failedUnlockAttemptsByScope.AddOrUpdate(key, 1, (_, prev) => prev + 1);
+        else
+            failedUnlockAttemptsByScope[key] = 0;
         return dek;
     }
 }

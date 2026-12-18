@@ -550,8 +550,7 @@ public partial class SelfTest
         var flags = BindingFlags.NonPublic | BindingFlags.Static;
         var pbkdf2 = (int)typeof(HistoryCrypto).GetField("Pbkdf2Iterations", flags)!.GetValue(null)!;
         var maxAttempts = (int)typeof(HistoryCrypto).GetField("MaxUnlockAttempts", flags)!.GetValue(null)!;
-        var counter = typeof(HistoryCrypto).GetField("failedUnlockAttempts", flags)!;
-        void ResetAttempts() => counter.SetValue(null, 0);
+        static void ResetAttempts() => HistoryCrypto.ResetUnlockAttempts();
 
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         try
@@ -635,6 +634,38 @@ public partial class SelfTest
         {
             ResetAttempts();
             try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    [Fact]
+    public void HistoryUnlockLockoutIsScopedPerProfileDirectory()
+    {
+        HistoryCrypto.ResetUnlockAttempts();
+        try
+        {
+            var dek = new byte[32];
+            Array.Fill(dek, (byte)0x42);
+            var header = HistoryCrypto.WrapPassword(dek, "correct");
+
+            var dirA = Path.Combine(Path.GetTempPath(), "hakata-lockout-a-" + Guid.NewGuid().ToString("n"));
+            var dirB = Path.Combine(Path.GetTempPath(), "hakata-lockout-b-" + Guid.NewGuid().ToString("n"));
+
+            for (var i = 0; i < 10; i++)
+                Assert.Null(HistoryCrypto.UnwrapPassword(header, "wrong", scope: dirA));
+
+            Assert.True(HistoryCrypto.IsUnlockLockedOutFor(dirA));
+            Assert.Equal(0, HistoryCrypto.RemainingUnlockAttempts(dirA));
+
+            // Profile B must remain completely unaffected by Profile A's lockout.
+            Assert.False(HistoryCrypto.IsUnlockLockedOutFor(dirB));
+            Assert.Equal(10, HistoryCrypto.RemainingUnlockAttempts(dirB));
+            var unlockedB = HistoryCrypto.UnwrapPassword(header, "correct", scope: dirB);
+            Assert.NotNull(unlockedB);
+            Assert.Equal(dek, unlockedB);
+        }
+        finally
+        {
+            HistoryCrypto.ResetUnlockAttempts();
         }
     }
 
