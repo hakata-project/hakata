@@ -27,7 +27,7 @@
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel Spacing="12">
         <!-- Saved presets list card -->
-        <Border Classes="card page" Padding="14,12">
+        <Border Classes="card page" Padding="3,12">
           <StackPanel Spacing="0">
             <Border Classes="emptyState" IsVisible="{Binding !Items.Count}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
