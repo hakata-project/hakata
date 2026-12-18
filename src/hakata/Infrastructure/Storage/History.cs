@@ -500,6 +500,7 @@ public sealed class History : IDisposable
             File.Move(tmpEnc, path, overwrite: true);
             // the snapshot is the user's private text: the file and its key stay owner-only
             StoreFile.RestrictFile(path);
+            SaveNotice = null;
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode is 5 or 6)
         {

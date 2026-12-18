@@ -1205,4 +1205,123 @@ public partial class SelfTest
     {
         public Task<UpdateResponse?> CheckForUpdates() => Task.FromResult(result);
     }
+
+    sealed class BlockingCatalog(TaskCompletionSource<List<ModelListing>> result, Action<CancellationToken> onCall) : IModelCatalog
+    {
+        public Task<List<ModelListing>> ListModelCatalogAsync(ProviderRoute route, CancellationToken ct = default)
+        {
+            onCall(ct);
+            return result.Task;
+        }
+    }
+
+    [Fact]
+    public async Task NormalizationCaseInsensitivityRouteRulesReleaseNotesAndCleanup()
+    {
+        // 1. SettingsNormalizer: trims Preset.Name, drops undefined GlossaryEntry.Kind with empty Target, case-insensitive "auto"
+        var settings = new AppSettings { PersistenceDisabled = true };
+        settings.Options.Presets.Add(new TranslationPreset { Name = "  Spaced  ", Context = "ctx" });
+        settings.Options.Glossary.Add(new GlossaryEntry { Source = "bad", Target = "", Kind = (GlossaryRuleKind)99 });
+        settings.Options.Glossary.Add(new GlossaryEntry { Source = "ok", Target = "ok-t", From = "AUTO", To = "  AuTo " });
+        SettingsNormalizer.Normalize(settings);
+        Assert.Equal("Spaced", settings.Options.Presets[0].Name);
+        Assert.Single(settings.Options.Glossary);
+        Assert.Equal("ok", settings.Options.Glossary[0].Source);
+        Assert.Equal("", settings.Options.Glossary[0].From);
+        Assert.Equal("", settings.Options.Glossary[0].To);
+
+        // 2. GlossaryTransfer & PresetTransfer: trim whitespace IDs, normalize "AUTO", trim existing preset names
+        var importedGlossary = GlossaryTransfer.ParseNewEntries(
+            """[{"Id":"   ","Source":"term","Target":"t","From":"AUTO","To":"Auto"}]""",
+            []);
+        Assert.Single(importedGlossary);
+        Assert.False(string.IsNullOrWhiteSpace(importedGlossary[0].Id));
+        Assert.Equal("", importedGlossary[0].From);
+        Assert.Equal("", importedGlossary[0].To);
+
+        var importedPresets = PresetTransfer.ParseNewEntries(
+            """[{"Id":"   ","Name":"Formal"},{"Id":"  ","Name":"Fresh"}]""",
+            [new TranslationPreset { Id = "p1", Name = "  Formal  " }]);
+        Assert.Single(importedPresets);
+        Assert.Equal("Fresh", importedPresets[0].Name);
+        Assert.False(string.IsNullOrWhiteSpace(importedPresets[0].Id));
+
+        // 3. Languages.NameOf & LanguageCatalog.Build: case-insensitive ISO lookup and counting
+        Assert.Equal("English", Languages.NameOf("EN"));
+        Assert.Equal("Chinese (Traditional)", Languages.NameOf(" zh_TW "));
+        var catalogList = LanguageCatalog.Build(
+            [
+                new HistoryEntry { From = "AUTO", To = "FR" },
+                new HistoryEntry { From = "FR", To = "EN" },
+            ],
+            includeAuto: false);
+        Assert.Equal("fr", catalogList[0].Iso);
+
+        // 4. SettingsViewModel: BuildLanguageRouteRules prefers enabled duplicate over disabled; OnProvidersChanged notifies hints
+        var svm = new SettingsViewModel(new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p1", BaseUrl = "https://one.example/v1", Model = "m1" }],
+        }));
+        var langJa = svm.RouteRuleSourceLanguages.First(l => l.Iso == "ja");
+        var langEn = svm.RouteRuleLanguages.First(l => l.Iso == "en");
+        var langDe = svm.RouteRuleLanguages.First(l => l.Iso == "de");
+        svm.LanguageRouteRules.Add(new SettingsViewModel.LanguageRouteRuleRow(svm, langJa, langEn, enabled: false));
+        svm.LanguageRouteRules.Add(new SettingsViewModel.LanguageRouteRuleRow(svm, langJa, langDe, enabled: true));
+        var builtRules = svm.BuildLanguageRouteRules();
+        Assert.Single(builtRules);
+        Assert.True(builtRules[0].Enabled);
+        Assert.Equal("de", builtRules[0].TargetIso);
+
+        var changedProps = new List<string>();
+        svm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) changedProps.Add(e.PropertyName); };
+        svm.OnProvidersChanged();
+        Assert.Contains(nameof(SettingsViewModel.SpeechUrlHint), changedProps);
+        Assert.Contains(nameof(SettingsViewModel.SoundUrlHint), changedProps);
+        svm.Dispose();
+
+        // 5. ReleaseNotesFormatter: HTML-decodes image alt text and renders mailto autolinks as non-clickable text
+        var blocks = ReleaseNotesFormatter.Parse("![Tom &amp; Jerry](https://example.com/a.png) <mailto:a@b.com> <https://example.com>");
+        var runs = blocks.SelectMany(b => b.Runs).ToList();
+        Assert.Contains(runs, r => r.Text == "Tom & Jerry" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "mailto:a@b.com" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "https://example.com" && r.Url == "https://example.com");
+
+        // 6. History clears stale SaveNotice after a subsequent save succeeds
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var blocker = Path.Combine(dir, "history.db");
+            Directory.CreateDirectory(blocker);
+            using var history = new History(dir);
+            history.Add(new HistoryEntry { From = "en", To = "de", Source = "a", Output = "b" });
+            Assert.NotNull(history.SaveNotice);
+            Directory.Delete(blocker);
+            history.Save();
+            Assert.Null(history.SaveNotice);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        // 7. UsageViewModel.Dispose cancels in-flight auto-price fetch and does not write prices afterwards
+        var tcs = new TaskCompletionSource<List<ModelListing>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken capturedCt = default;
+        var priceSettings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m1" }],
+        };
+        var priceSvc = new SettingsService(priceSettings);
+        var uvm = new UsageViewModel(priceSvc, new BlockingCatalog(tcs, ct => capturedCt = ct));
+        uvm.Dispose();
+        Assert.True(capturedCt.IsCancellationRequested);
+        tcs.TrySetResult([new ModelListing("m1", 2.5, 5.0)]);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        var (inPrice, outPrice) = priceSettings.PricesFor(priceSettings.Route(QualityTier.Standard));
+        Assert.Equal(0, inPrice);
+        Assert.Equal(0, outPrice);
+    }
 }

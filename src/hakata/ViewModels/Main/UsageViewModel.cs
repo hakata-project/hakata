@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,8 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     readonly IModelCatalog provider;
     readonly AppSettings settings;
     TokenUsage? lastUsage;
+    CancellationTokenSource? autoPriceCts;
+    bool disposed;
 
     public UsageViewModel(SettingsService settingsService, IModelCatalog provider)
     {
@@ -35,6 +38,9 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     // the settings service outlives a profile swap's view model; an undisposed subscription would leak it
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
+        Cts.CancelAndDispose(ref autoPriceCts);
         settingsService.PricesChanged -= OnPricesChanged;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
     }
@@ -137,19 +143,23 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     void TryAutoPriceCurrentRoute()
     {
-        if (!settings.HasProvider) return;
+        if (disposed || !settings.HasProvider) return;
         var route = settings.Route(settings.Tier);
         if (SecretGuard.IsLocalEndpoint(route.BaseUrl)) return;
         var (input, output) = settings.PricesFor(route);
         if (settings.HasExplicitPrice(route) || input > 0 || output > 0) return;
-        _ = AutoPriceAsync(route);
+        Cts.CancelAndDispose(ref autoPriceCts);
+        var cts = new CancellationTokenSource();
+        autoPriceCts = cts;
+        _ = AutoPriceAsync(route, cts.Token);
     }
 
-    async Task AutoPriceAsync(ProviderRoute route)
+    async Task AutoPriceAsync(ProviderRoute route, CancellationToken ct)
     {
         try
         {
-            var catalog = await provider.ListModelCatalogAsync(route);
+            var catalog = await provider.ListModelCatalogAsync(route, ct);
+            if (disposed || ct.IsCancellationRequested) return;
             if (CatalogApi.PublishedPriceFor(catalog, route.Model) is not { } price) return;
             settingsService.SetPrices(route, price.Input, price.Output, onlyIfUntouched: true); // the user typed meanwhile wins
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Text;
@@ -116,7 +117,7 @@ internal static partial class ReleaseNotesFormatter
             if (match.Groups["alt"].Success)
             {
                 // an image is a picture this dialog cannot show, so only its description survives
-                AddText(runs, match.Groups["alt"].Value);
+                AddText(runs, WebUtility.HtmlDecode(match.Groups["alt"].Value));
             }
             else if (match.Groups["label"].Success)
             {
@@ -124,7 +125,10 @@ internal static partial class ReleaseNotesFormatter
             }
             else if (match.Groups["auto"].Success)
             {
-                runs.Add(new NoteRun(match.Groups["auto"].Value, Url: match.Groups["auto"].Value));
+                var autoUrl = match.Groups["auto"].Value;
+                var isHttp = autoUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || autoUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                runs.Add(new NoteRun(autoUrl, Url: isHttp ? autoUrl : null));
             }
             else if (match.Groups["br"].Success)
             {

@@ -41,7 +41,7 @@ internal static class PresetTransfer
             .ToHashSet(StringComparer.Ordinal);
         var existingNames = existing
             .Where(p => !string.IsNullOrWhiteSpace(p.Name))
-            .Select(p => p.Name)
+            .Select(p => p.Name.Trim())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var result = new List<TranslationPreset>();
@@ -73,7 +73,7 @@ internal static class PresetTransfer
 
                 entry.Name = Truncate(entry.Name.Trim(), MaxNameLength);
                 entry.Context = Truncate(entry.Context, MaxContextLength);
-                var id = Truncate(entry.Id, MaxIdLength);
+                var id = Truncate(entry.Id?.Trim(), MaxIdLength);
                 if (id.Length > 0 && existingIds.Contains(id)) continue;
                 if (!existingNames.Add(entry.Name)) continue;
                 if (id.Length == 0) id = Guid.NewGuid().ToString("n");

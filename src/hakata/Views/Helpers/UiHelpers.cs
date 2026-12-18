@@ -52,7 +52,7 @@ public static class PickerUi
             ReferenceEquals(pickerBtn.FindAncestorOfType<ModelPicker>(), picker))
             return false;
         picker.OpenAll();
-        return true;
+        return picker.IsDropDownOpen;
     }
 }
 

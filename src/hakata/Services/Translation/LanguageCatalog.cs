@@ -25,11 +25,20 @@ public static class LanguageCatalog
             }
         }
 
-        var counts = new Dictionary<string, int>();
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in history)
         {
-            counts[e.To] = counts.GetValueOrDefault(e.To) + 1;
-            if (e.From != "auto") counts[e.From] = counts.GetValueOrDefault(e.From) + 1;
+            if (!string.IsNullOrWhiteSpace(e.To))
+            {
+                var toKey = Languages.CanonicalIso(e.To) ?? e.To.Trim();
+                counts[toKey] = counts.GetValueOrDefault(toKey) + 1;
+            }
+            if (!string.IsNullOrWhiteSpace(e.From) &&
+                !string.Equals(e.From.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
+            {
+                var fromKey = Languages.CanonicalIso(e.From) ?? e.From.Trim();
+                counts[fromKey] = counts.GetValueOrDefault(fromKey) + 1;
+            }
         }
 
         var list = new List<LangItem>(Languages.All.Length + (includeAuto ? 1 : 0));

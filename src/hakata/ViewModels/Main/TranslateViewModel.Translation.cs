@@ -363,13 +363,15 @@ public sealed partial class TranslateViewModel
         // the run's own partial text: the pane may have changed hands while streaming
         var streamed = "";
         var saveToHistory = !HasSecretWarning;
+        var startedRoute = settings.Route(Chrome.Tier);
+        var resolvedFrom = from;
         try
         {
             IsBusy = true;
             Status = Loc.T("VM_Translate_Translating");
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
-                iso => { if (myRun == shown) SetDetectedLang(iso); },
+                iso => { resolvedFrom = iso; if (myRun == shown) SetDetectedLang(iso); },
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
@@ -395,7 +397,8 @@ public sealed partial class TranslateViewModel
                     }
                     return resolved.Target;
                 },
-                saveToHistory: saveToHistory);
+                saveToHistory: saveToHistory,
+                routeOverride: startedRoute);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown) return; // the panes show another entry now - leave them alone
@@ -423,7 +426,7 @@ public sealed partial class TranslateViewModel
             var usage = new TokenUsage(TokenUsage.Estimate(text), TokenUsage.Estimate(streamed), Estimated: true);
             if (streamed.Trim().Length > 0 && saveToHistory)
             {
-                var entry = coordinator.Commit(text, streamed, from, to, usage);
+                var entry = coordinator.Commit(text, streamed, resolvedFrom, to, usage, saveToHistory: true, route: startedRoute);
                 History.Refresh(); // the partial is in the list even if the user moved on
                 if (myRun != shown) return;
                 History.Current = entry;
@@ -499,6 +502,8 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void CloseAlternatives()
     {
+        if (activeAlternativesDismiss is { } dismiss) dismiss.Dismissed = true;
+        activeAlternativesDismiss = null;
         alternativesGen++;
         var wasBusy = alternativesBusy;
         alternativesBusy = false;
@@ -514,6 +519,8 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void CloseInsights()
     {
+        if (activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
+        activeInsightsDismiss = null;
         insightsGen++;
         var wasBusy = insightsBusy;
         insightsBusy = false;

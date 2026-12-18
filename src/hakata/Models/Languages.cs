@@ -396,7 +396,7 @@ public static class Languages
     ];
 
     static readonly FrozenDictionary<string, string> ByIso =
-        All.ToFrozenDictionary(l => l.Iso, l => l.Name, StringComparer.Ordinal);
+        All.ToFrozenDictionary(l => l.Iso, l => l.Name, StringComparer.OrdinalIgnoreCase);
 
     static readonly FrozenDictionary<string, string> CanonicalByIso =
         All.ToFrozenDictionary(l => l.Iso, l => l.Iso, StringComparer.OrdinalIgnoreCase);
@@ -407,6 +407,10 @@ public static class Languages
     public static string? CanonicalIso(string? iso) =>
         string.IsNullOrWhiteSpace(iso) ? null : CanonicalByIso.GetValueOrDefault(iso.Trim());
 
-    public static string NameOf(string? iso) =>
-        string.IsNullOrEmpty(iso) ? "" : ByIso.GetValueOrDefault(iso, iso);
+    public static string NameOf(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso)) return "";
+        var trimmed = iso.Trim();
+        return ByIso.GetValueOrDefault(trimmed, trimmed);
+    }
 }

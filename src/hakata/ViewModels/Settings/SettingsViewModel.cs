@@ -590,7 +590,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     // ---- callbacks from the providers tab ---------------------------------
 
     /// <summary>A row was added or removed: the pickers and effort lists read the list.</summary>
-    internal void OnProvidersChanged() { MarkDirty(); Slots.OnProvidersChanged(); }
+    internal void OnProvidersChanged()
+    {
+        MarkDirty();
+        Slots.OnProvidersChanged();
+        OnPropertyChanged(nameof(SpeechUrlHint));
+        OnPropertyChanged(nameof(SoundUrlHint));
+    }
 
     /// <summary>A row's extra-models line changed: the pickers widen, the slot labels follow.</summary>
     internal void OnExtraModelsChanged() { MarkDirty(); Slots.OnExtraModelsChanged(); }

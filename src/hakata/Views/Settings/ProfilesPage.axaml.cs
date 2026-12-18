@@ -5,9 +5,11 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Hakata.Infrastructure;
 using Hakata.Services;
 using Hakata.ViewModels;
@@ -112,6 +114,9 @@ public partial class ProfilesPage : UserControl
 
     void OnProfileDoubleTapped(object? sender, TappedEventArgs e)
     {
+        if (e.Source is not Visual visual ||
+            visual.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null)
+            return;
         if (DataContext is not ProfilesViewModel profiles) return;
         if (profiles.Selected is { IsRunning: false } && profiles.SwitchToCommand.CanExecute(profiles.Selected))
             profiles.SwitchToCommand.Execute(profiles.Selected);

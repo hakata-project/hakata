@@ -102,8 +102,9 @@ public sealed partial class ModelMenuViewModel : Observable
         catch (Exception ex)
         {
             // Mutate applies before it saves, so the pick is already live - only the persist
-            // failed; say so and still republish the header label
+            // failed; say so and still republish the header label and menu selection
             refreshHeaderLabel();
+            FillModelChoices();
             setStatus(Loc.T("VM_ModelMenu_PickSaveFailed", ex.Message));
             return;
         }

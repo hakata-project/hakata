@@ -218,8 +218,12 @@ public static class CatalogApi
                 yield return nested;
     }
 
-    static double? PerMillion(JsonElement pricing, string name) =>
-        Jsons.Num(pricing, name) is { } perToken && perToken > 0 ? perToken * 1_000_000 : null;
+    static double? PerMillion(JsonElement pricing, string name)
+    {
+        if (Jsons.Num(pricing, name) is not { } perToken || perToken <= 0) return null;
+        var perMillion = perToken * 1_000_000;
+        return double.IsFinite(perMillion) && perMillion <= 1_000_000_000d ? perMillion : null;
+    }
 
     /// <summary>The speech-to-text entries of the audio catalog; throws HttpRequestException when the provider has none.</summary>
     public static Task<List<ModelListing>> ListAudioModelsAsync(HttpClient http, string baseUrl, string? apiKey, CancellationToken ct,

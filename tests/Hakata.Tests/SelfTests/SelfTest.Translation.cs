@@ -1250,4 +1250,173 @@ public partial class SelfTest
         var tail = TextChunker.Tail(emojis, maxChars: 5);
         Assert.Equal(4, tail.Length);
     }
+
+    [Fact]
+    public async Task ProviderHttpReadLinesEnforcesCapAndCatalogBoundsPricing()
+    {
+        // Single-buffer line exceeding cap, multi-chunk line whose trailing chunk pushes over cap,
+        // and exact-cap CRLF line.
+        var singleOver = new string('a', 12) + "\n";
+        var exactCrlf = new string('b', 10) + "\r\n";
+        var okShort = "ok\n";
+        using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(singleOver + exactCrlf + okShort)))
+        using (var reader = new StreamReader(ms, Encoding.UTF8))
+        {
+            var lines = new List<string?>();
+            await foreach (var line in ProviderHttp.ReadLines(reader, cap: 10, TestContext.Current.CancellationToken))
+                lines.Add(line);
+            Assert.Equal([null, new string('b', 10), "ok"], lines);
+        }
+
+        // Line spanning the 8192-char read buffer where pending + tail > cap on the newline chunk.
+        var splitOver = new string('x', 8190) + "12345\n" + "after\n";
+        using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(splitOver)))
+        using (var reader = new StreamReader(ms, Encoding.UTF8))
+        {
+            var lines = new List<string?>();
+            await foreach (var line in ProviderHttp.ReadLines(reader, cap: 8192, TestContext.Current.CancellationToken))
+                lines.Add(line);
+            Assert.Equal([null, "after"], lines);
+        }
+
+        // CatalogApi.ParseCatalog rejects extreme/overflowing per-token pricing while accepting valid prices.
+        var catalog = CatalogApi.ParseCatalog("""
+            {
+              "data": [
+                { "id": "overflow", "pricing": { "prompt": "1e308", "completion": "1e308" } },
+                { "id": "huge", "pricing": { "prompt": "5000", "completion": "5000" } },
+                { "id": "normal", "pricing": { "prompt": "0.000003", "completion": "0.000015" } }
+              ]
+            }
+            """);
+        var overflow = catalog.Single(m => m.Id == "overflow");
+        var huge = catalog.Single(m => m.Id == "huge");
+        var normal = catalog.Single(m => m.Id == "normal");
+        Assert.Null(overflow.PromptPerMTok);
+        Assert.Null(overflow.CompletionPerMTok);
+        Assert.Null(huge.PromptPerMTok);
+        Assert.Null(huge.CompletionPerMTok);
+        Assert.Equal(3.0, normal.PromptPerMTok!.Value, 6);
+        Assert.Equal(15.0, normal.CompletionPerMTok!.Value, 6);
+    }
+
+    sealed class ControllableExtrasStub : ITranslationProvider
+    {
+        public TaskCompletionSource AlternativesStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<(string, List<Alternative>)> AlternativesResult { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource StreamChunkEmitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource StreamWait { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            yield return "Bon";
+            await Task.Delay(80, ct);
+            yield return "j";
+            StreamChunkEmitted.TrySetResult();
+            await StreamWait.Task.WaitAsync(ct);
+            yield return "our";
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("fr");
+
+        public async Task<(string Description, List<Alternative> Items)> AlternativesAsync(
+            string source, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            AlternativesStarted.TrySetResult();
+            return await AlternativesResult.Task;
+        }
+
+        public Task<List<WordInsight>> InsightsAsync(string source, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(new List<WordInsight>());
+
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase,
+            string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(existing);
+
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(source);
+
+        public Task<(string Source, string Translation)> TransliterationAsync(string source, string translation,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", ""));
+    }
+
+    [Fact]
+    public async Task DismissedExtrasDoNotPersistAndCancelledPartialUsesStartedRouteAndDetectedSource()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var providerConfig = new ProviderConfig
+            {
+                Name = "p",
+                BaseUrl = "http://stub/v1",
+                ApiKey = "test-key",
+                Model = "std-model",
+                ExtraModels = ["best-model"],
+            };
+            providerConfig.SetPrice("std-model", 10.0, 20.0);
+            providerConfig.SetPrice("best-model", 1000.0, 2000.0);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SaveExtras = true,
+                SourceLang = "auto",
+                TargetLang = "en",
+                Tier = QualityTier.Standard,
+                BestModel = "best-model",
+                Providers = [providerConfig],
+            };
+            using var history = new History(dir);
+            var entryA = new HistoryEntry { From = "en", To = "de", Source = "alpha", Output = "alfa" };
+            var entryB = new HistoryEntry { From = "en", To = "de", Source = "beta", Output = "beta-de" };
+            history.Add(entryA);
+            history.Add(entryB);
+
+            var stub = new ControllableExtrasStub();
+            using var http = new HttpClient();
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(stub, settings, history), provider,
+                new FakeRecorder(), new FakePlayer());
+
+            // 1. Start Alternatives on entryA, dismiss panel via X, switch to entryB, then resolve request.
+            vm.History.SelectedEntry = entryA;
+            var altTask = vm.AlternativesAsync();
+            await stub.AlternativesStarted.Task;
+            vm.CloseAlternativesCommand.Execute(null);
+            vm.History.SelectedEntry = entryB;
+            stub.AlternativesResult.TrySetResult(("desc", [new Alternative { Text = "alt-1", Explanation = "exp" }]));
+            await altTask;
+            Assert.Empty(entryA.Alternatives);
+            Assert.Equal("", entryA.AlternativesDescription);
+
+            // 2. Start Translate on Standard tier with auto source (provider detects "fr"),
+            // switch tier to Best mid-flight, then cancel: partial entry keeps From="fr" and Standard billing.
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "auto");
+            vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "en");
+            vm.InputText = "abc";
+            var translateTask = vm.TranslateAsync();
+            await stub.StreamChunkEmitted.Task;
+            settings.Tier = QualityTier.Best;
+            vm.Cancel();
+            await translateTask;
+
+            var partial = history.Entries[0];
+            Assert.Equal("Bonj", partial.Output);
+            Assert.Equal("fr", partial.From);
+            Assert.True(partial.Cost < 0.001, $"Expected Standard-tier cost, got {partial.Cost}");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

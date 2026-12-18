@@ -67,7 +67,7 @@ internal static class GlossaryTransfer
                 if (!Enum.IsDefined(entry.Kind)) entry.Kind = GlossaryRuleKind.TranslateAs;
                 if (entry.Kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(entry.Target)) continue;
 
-                var id = Truncate(entry.Id, MaxIdLength);
+                var id = Truncate(entry.Id?.Trim(), MaxIdLength);
                 if (id.Length > 0 && existingIds.Contains(id)) continue;
                 if (id.Length == 0) id = Guid.NewGuid().ToString("n");
 
@@ -95,6 +95,8 @@ internal static class GlossaryTransfer
     static string NormalizeLang(string? value)
     {
         var trimmed = value?.Trim();
-        return trimmed is "auto" or "*" or null ? "" : trimmed;
+        return trimmed is null or "*" || string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase)
+            ? ""
+            : trimmed;
     }
 }

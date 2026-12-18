@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.Versioning;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -28,6 +29,7 @@ public sealed class GlobalHotkeyService : IDisposable
     readonly SettingsService settingsService;
     readonly DoubleCopyDetector doubleCopy = new();
     readonly DoubleCtrlCTracker ctrlCTracker = new();
+    readonly SemaphoreSlim clipboardUpdateGate = new(1, 1);
     Window? hostWindow;
     IntPtr hostHandle;
     bool hotkeyRegistered;
@@ -448,18 +450,27 @@ public sealed class GlobalHotkeyService : IDisposable
         if (clipboard is null) return;
 
         var now = DateTimeOffset.UtcNow;
-        var text = await TryReadClipboardTextAsync(clipboard);
-        if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
-        if (!doubleCopy.OnClipboardText(text, now)) return;
+        await clipboardUpdateGate.WaitAsync();
+        try
+        {
+            if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
+            var text = await TryReadClipboardTextAsync(clipboard);
+            if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
+            if (!doubleCopy.OnClipboardText(text, now)) return;
 
-        ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
-        var pid = Win32Input.GetWindowProcessId(foreground);
-        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
-            text!.Trim(),
-            foreground,
-            Win32Input.GetCursorPosition(),
-            FromDoubleCopy: true,
-            TargetPid: pid));
+            ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
+            var pid = Win32Input.GetWindowProcessId(foreground);
+            QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+                text!.Trim(),
+                foreground,
+                Win32Input.GetCursorPosition(),
+                FromDoubleCopy: true,
+                TargetPid: pid));
+        }
+        finally
+        {
+            clipboardUpdateGate.Release();
+        }
     }
 
     static bool IsOwnProcessWindow(IntPtr hwnd)

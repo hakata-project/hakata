@@ -240,14 +240,37 @@ internal static class ProviderHttp
                     else if (pending.Length == 0)
                     {
                         var span = buffer.AsSpan(start, i - start).TrimEnd('\r');
-                        yield return span.IsEmpty ? "" : new string(span);
+                        yield return span.Length > cap ? null : span.IsEmpty ? "" : new string(span);
                     }
                     else
                     {
-                        pending.Append(buffer, start, i - start);
-                        while (pending.Length > 0 && pending[^1] == '\r') pending.Length--;
-                        yield return pending.ToString();
-                        pending.Clear();
+                        var sliceLen = i - start;
+                        if (pending.Length + sliceLen > cap)
+                        {
+                            var span = buffer.AsSpan(start, sliceLen).TrimEnd('\r');
+                            if (span.IsEmpty)
+                            {
+                                while (pending.Length > 0 && pending[^1] == '\r') pending.Length--;
+                                yield return pending.Length > cap ? null : pending.ToString();
+                            }
+                            else if (pending.Length + span.Length > cap)
+                            {
+                                yield return null;
+                            }
+                            else
+                            {
+                                pending.Append(span);
+                                yield return pending.ToString();
+                            }
+                            pending.Clear();
+                        }
+                        else
+                        {
+                            pending.Append(buffer, start, sliceLen);
+                            while (pending.Length > 0 && pending[^1] == '\r') pending.Length--;
+                            yield return pending.ToString();
+                            pending.Clear();
+                        }
                     }
                     dropped = false;
                     start = i + 1;

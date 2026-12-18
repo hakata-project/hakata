@@ -31,18 +31,23 @@ internal static class SettingsNormalizer
         foreach (var preset in settings.Options.Presets)
         {
             if (string.IsNullOrEmpty(preset.Id)) preset.Id = Guid.NewGuid().ToString("n");
+            preset.Name = preset.Name.Trim();
             preset.Context ??= "";
         }
         // a preset deleted since the last save leaves a dangling id here: clear it
         settings.Options.Preset = settings.Options.ActivePreset?.Id ?? "";
-        // glossary entries without a source term (or TranslateAs without a target) are dropped here
+        // glossary entries without a source term (or TranslateAs without a target) are dropped here;
+        // coerce undefined kinds first so an undefined kind with an empty target does not survive as TranslateAs
+        settings.Options.Glossary.RemoveAll(g => g is null || string.IsNullOrWhiteSpace(g.Source));
+        foreach (var entry in settings.Options.Glossary)
+        {
+            if (!Enum.IsDefined(entry.Kind)) entry.Kind = GlossaryRuleKind.TranslateAs;
+        }
         settings.Options.Glossary.RemoveAll(g =>
-            g is null || string.IsNullOrWhiteSpace(g.Source) ||
-            (g.Kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(g.Target)));
+            g.Kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(g.Target));
         foreach (var entry in settings.Options.Glossary)
         {
             if (string.IsNullOrEmpty(entry.Id)) entry.Id = Guid.NewGuid().ToString("n");
-            if (!Enum.IsDefined(entry.Kind)) entry.Kind = GlossaryRuleKind.TranslateAs;
             entry.Source = entry.Source.Trim();
             entry.Target = entry.Kind == GlossaryRuleKind.DoNotTranslate ? "" : entry.Target.Trim();
             entry.From = NormalizeGlossaryLang(entry.From);
@@ -136,7 +141,7 @@ internal static class SettingsNormalizer
     static string NormalizeGlossaryLang(string? iso)
     {
         var trimmed = iso?.Trim() ?? "";
-        return trimmed is "auto" or "*" ? "" : trimmed;
+        return string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) || trimmed == "*" ? "" : trimmed;
     }
 
     static string NormalizeQuickLang(string? iso)

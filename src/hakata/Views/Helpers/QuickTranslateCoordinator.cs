@@ -93,7 +93,8 @@ internal sealed class QuickTranslateCoordinator
             {
                 var pinnedCursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
                 var pinnedTrigger = new QuickTranslateTrigger(text, IntPtr.Zero, pinnedCursor, FromDoubleCopy: false);
-                ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, startTranslation: !string.IsNullOrWhiteSpace(text));
+                var hasText = !string.IsNullOrWhiteSpace(text);
+                ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, preserveExisting: fromClipboard && !hasText);
                 return;
             }
         }
@@ -147,7 +148,7 @@ internal sealed class QuickTranslateCoordinator
 
         if (!usePasteResult && TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
         {
-            ReusePinnedPopup(pinnedPopup, pinnedVm, trigger, startTranslation: true);
+            ReusePinnedPopup(pinnedPopup, pinnedVm, trigger, preserveExisting: false);
             return;
         }
 
@@ -230,10 +231,10 @@ internal sealed class QuickTranslateCoordinator
     }
 
     void ReusePinnedPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
-        bool startTranslation)
+        bool preserveExisting)
     {
         quickTargetPid = trigger.TargetPid;
-        if (startTranslation)
+        if (!preserveExisting)
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
         if (!popup.IsVisible)
             popup.Show();

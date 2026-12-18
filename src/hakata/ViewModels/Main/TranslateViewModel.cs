@@ -109,6 +109,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     int insightsGen;
     int backTranslationGen;
     int applyInsightGen;
+    ExtraDismissFlag? activeAlternativesDismiss;
+    ExtraDismissFlag? activeInsightsDismiss;
+    sealed class ExtraDismissFlag { public bool Dismissed; }
     bool showingStaleStatus;
     bool isTranslationError;
     [ObservableProperty] private bool isError;

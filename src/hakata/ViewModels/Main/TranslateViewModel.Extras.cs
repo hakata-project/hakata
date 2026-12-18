@@ -49,6 +49,8 @@ public partial class TranslateViewModel
         // the entry whose translation these describe: billed and stored on it even if the panes move on
         var entry = History.Current;
         var myGen = ++alternativesGen;
+        var dismiss = new ExtraDismissFlag();
+        activeAlternativesDismiss = dismiss;
         AlternativesVisible = true;
         AlternativesFailed = false;
         Alternatives = [];
@@ -59,7 +61,7 @@ public partial class TranslateViewModel
             var (description, items) = await BilledAsync(entry, source, output, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
-            if (settings.SaveExtras && (!sameEntry || myGen == alternativesGen))
+            if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == alternativesGen))
                 History.SaveAlternatives(entry, description, items);
             if (!sameEntry || myGen != alternativesGen) return; // the panes show another entry or the card was closed
             AlternativesDescription = description;
@@ -91,6 +93,8 @@ public partial class TranslateViewModel
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
         var myGen = ++insightsGen;
+        var dismiss = new ExtraDismissFlag();
+        activeInsightsDismiss = dismiss;
         InsightsVisible = true;
         InsightsFailed = false;
         Insights = [];
@@ -102,7 +106,7 @@ public partial class TranslateViewModel
             var insights = await BilledAsync(entry, source, output, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
-            if (settings.SaveExtras && (!sameEntry || myGen == insightsGen))
+            if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
                 History.SaveInsights(entry, insights);
             if (!sameEntry || myGen != insightsGen) return; // the panes show another entry or the card was closed
             InsightsDescription = "";
