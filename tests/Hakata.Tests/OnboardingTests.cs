@@ -1,0 +1,320 @@
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Xunit;
+
+namespace Hakata;
+
+public sealed class OnboardingTests : SelfTestBase
+{
+    sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
+    }
+
+    [Fact]
+    public void NeedsOnboarding_TrueOnlyWhenFreshAndNoProvider()
+    {
+        var fresh = new AppSettings();
+        Assert.True(fresh.NeedsOnboarding);
+
+        fresh.OnboardingCompleted = true;
+        Assert.False(fresh.NeedsOnboarding);
+
+        var withProvider = new AppSettings();
+        withProvider.Providers.Add(new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1" });
+        Assert.False(withProvider.NeedsOnboarding);
+    }
+
+    [Fact]
+    public void Wizard_CloudPresetRequiresKey_LocalPresetAllowsKeylessAndSaves()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+        var closed = false;
+        vm.CloseRequested += (_, _) => closed = true;
+
+        Assert.Equal(0, vm.Step);
+        vm.NextCommand.Execute(null);
+        Assert.Equal(1, vm.Step);
+
+        // OpenAI preset selected by default: empty API key is blocked
+        vm.NextCommand.Execute(null);
+        Assert.Equal(1, vm.Step);
+        Assert.True(vm.HasValidationError);
+
+        // Switching to Ollama (local) clears error and lets the user advance without an API key
+        var ollama = Assert.Single(vm.Presets, p => p.Id == "ollama");
+        vm.SelectPresetCommand.Execute(ollama);
+        Assert.False(vm.HasValidationError);
+
+        vm.NextCommand.Execute(null);
+        Assert.Equal(2, vm.Step);
+
+        vm.GlobalHotkeyEnabled = false;
+        vm.DoubleCopyEnabled = true;
+        vm.NextCommand.Execute(null);
+
+        Assert.True(closed);
+        Assert.True(vm.Completed);
+        Assert.True(settings.OnboardingCompleted);
+        Assert.True(settings.HasProvider);
+        Assert.Single(settings.Providers);
+        Assert.Equal("Ollama", settings.Providers[0].Name);
+        Assert.Equal("http://localhost:11434/v1", settings.Providers[0].BaseUrl);
+        Assert.False(settings.GlobalHotkeyEnabled);
+        Assert.True(settings.DoubleCopyEnabled);
+    }
+
+    [Fact]
+    public void Wizard_SkipOnlyOnProviderStep_BackThenNextSavesProvider()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+        var closed = false;
+        vm.CloseRequested += (_, _) => closed = true;
+
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices[2]; // Dark
+
+        // Step 0: no redundant Skip button (Get started already advances)
+        Assert.False(vm.CanSkipStep);
+        vm.NextCommand.Execute(null);
+        Assert.Equal(1, vm.Step);
+        Assert.True(vm.CanSkipStep);
+
+        // Step 1: Skip skips provider draft and moves to Step 2
+        var ollama = Assert.Single(vm.Presets, p => p.Id == "ollama");
+        vm.SelectPresetCommand.Execute(ollama);
+        vm.SkipCommand.Execute(null);
+        Assert.False(closed);
+        Assert.Equal(2, vm.Step);
+        Assert.False(vm.CanSkipStep);
+        Assert.False(vm.HasConfiguredProvider);
+
+        // Go Back to Step 1 and explicitly Continue -> draftSkipped must clear so Ollama is saved
+        vm.BackCommand.Execute(null);
+        Assert.Equal(1, vm.Step);
+        vm.NextCommand.Execute(null);
+        Assert.Equal(2, vm.Step);
+        Assert.True(vm.HasConfiguredProvider);
+
+        vm.NextCommand.Execute(null);
+        Assert.True(closed);
+        Assert.True(vm.Completed);
+        Assert.True(settings.OnboardingCompleted);
+        Assert.Single(settings.Providers);
+        Assert.Equal("Ollama", settings.Providers[0].Name);
+        Assert.Equal(ThemeMode.Dark, settings.Theme);
+    }
+
+    [Fact]
+    public void Wizard_SwitchingPresetClearsApiKey_AndHttpWarnFlagsPlainRemoteHttp()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+
+        vm.NextCommand.Execute(null); // -> Step 1
+        vm.ApiKey = "sk-openai-secret";
+
+        var openrouter = Assert.Single(vm.Presets, p => p.Id == "openrouter");
+        vm.SelectPresetCommand.Execute(openrouter);
+        Assert.Equal("", vm.ApiKey);
+
+        vm.BaseUrl = "http://api.example.com/v1";
+        Assert.True(vm.HasHttpWarn);
+
+        vm.BaseUrl = "http://localhost:11434/v1";
+        Assert.False(vm.HasHttpWarn);
+    }
+
+    [Fact]
+    public async Task Wizard_TestConnectionLoadsModelsAndPicksSuggestedDefault()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"data":[{"id":"gpt-6.3-astra"},{"id":"gpt-6.2-sol"}]}""", Encoding.UTF8, "application/json"),
+        }));
+        using var vm = new OnboardingViewModel(service, http);
+
+        vm.ApiKey = "sk-test-123";
+        vm.Model = "";
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+
+        Assert.True(vm.ConnectionSucceeded);
+        Assert.False(vm.ConnectionFailed);
+        Assert.Equal(2, vm.Models.Count);
+        Assert.Equal("gpt-6.2-sol", vm.Model);
+    }
+
+    [Fact]
+    public void Wizard_AddMultipleProviders_SavesAllAndAllowsAdvancingWithoutSecondDraft()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+
+        vm.NextCommand.Execute(null); // -> Step 1
+
+        // Add OpenAI
+        vm.ApiKey = "sk-openai";
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Single(vm.AddedProviders);
+        Assert.True(vm.HasAddedProviders);
+        Assert.Equal("", vm.ApiKey);
+        Assert.Equal("OpenRouter", vm.ProviderName); // auto-advanced to next unused preset
+
+        // Duplicate name is rejected
+        vm.ProviderName = "OpenAI";
+        vm.ApiKey = "sk-dup";
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.True(vm.HasValidationError);
+        Assert.Single(vm.AddedProviders);
+
+        // Add Ollama as second provider
+        var ollama = Assert.Single(vm.Presets, p => p.Id == "ollama");
+        vm.SelectPresetCommand.Execute(ollama);
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Equal(2, vm.AddedProviders.Count);
+
+        // Next without touching the 3rd draft advances cleanly to Step 2 with the 2 added providers
+        vm.NextCommand.Execute(null);
+        Assert.Equal(2, vm.Step);
+
+        // Finish saves both providers in order
+        vm.NextCommand.Execute(null);
+        Assert.True(vm.Completed);
+        Assert.Equal(2, settings.Providers.Count);
+        Assert.Equal("OpenAI", settings.Providers[0].Name);
+        Assert.Equal("sk-openai", settings.Providers[0].ApiKey);
+        Assert.Equal("Ollama", settings.Providers[1].Name);
+        Assert.Equal("http://localhost:11434/v1", settings.Providers[1].BaseUrl);
+    }
+
+    [Fact]
+    public void Wizard_EditAndRemoveAddedProvider()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+
+        vm.NextCommand.Execute(null);
+        vm.ApiKey = "sk-first";
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Single(vm.AddedProviders);
+
+        // Edit chip loads it back into the form
+        vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+        Assert.Empty(vm.AddedProviders);
+        Assert.Equal("OpenAI", vm.ProviderName);
+        Assert.Equal("sk-first", vm.ApiKey);
+
+        // Add again and remove
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Single(vm.AddedProviders);
+        vm.RemoveAddedProviderCommand.Execute(vm.AddedProviders[0]);
+        Assert.Empty(vm.AddedProviders);
+    }
+
+    [Fact]
+    public void Wizard_ExtraModels_PersistAcrossEditAndFinish()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+
+        vm.NextCommand.Execute(null); // -> Step 1
+        vm.ApiKey = "sk-openai";
+        vm.AddExtraModelCommand.Execute(null);
+        vm.ExtraModels[0].Id = "gpt-6.3-astra";
+        vm.AddExtraModelCommand.Execute(null);
+        vm.ExtraModels[1].Id = "gpt-6.1-terra";
+
+        // Stash via AddAnotherProvider and reload via EditAddedProvider
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Empty(vm.ExtraModels);
+        Assert.False(vm.ExtraModelsExpanded);
+
+        vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+        Assert.Equal(2, vm.ExtraModels.Count);
+        Assert.True(vm.ExtraModelsExpanded);
+
+        vm.NextCommand.Execute(null); // -> Step 2
+        vm.NextCommand.Execute(null); // -> Finish
+
+        Assert.Single(settings.Providers);
+        Assert.Equal(["gpt-6.3-astra", "gpt-6.1-terra"], settings.Providers[0].ExtraModels);
+    }
+
+    [Fact]
+    public async Task Wizard_LocalServerDetection_SmartTargetLang_AndLiveSampleTranslation()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true, UiLanguage = "en", TargetLang = "en" };
+        var service = new SettingsService(settings);
+        using var http = new HttpClient(new StubHandler(req =>
+        {
+            var url = req.RequestUri!.AbsoluteUri;
+            if (url.Contains("11434") && url.EndsWith("/models"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"id":"gemma4:12b"}]}""", Encoding.UTF8, "application/json"),
+                };
+            }
+            if (url.EndsWith("/chat/completions"))
+            {
+                var sse = "data: {\"choices\":[{\"delta\":{\"content\":\"Привет! \"}}]}\n\n" +
+                          "data: {\"choices\":[{\"delta\":{\"content\":\"Hakata готова.\"}}]}\n\n" +
+                          "data: [DONE]\n\n";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(sse, Encoding.UTF8, "text/event-stream"),
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }));
+
+        using var vm = new OnboardingViewModel(service, http);
+
+        // Switching UI language to Russian auto-updates default TargetLang to Russian
+        var ruUi = Assert.Single(SettingsViewModel.UiLanguageChoices, c => c.Code == "ru");
+        vm.SelectedUiLanguage = ruUi;
+        Assert.Equal("ru", vm.SelectedTargetLang.Iso);
+
+        // Cloud preset exposes API key URL; local Ollama does not
+        Assert.True(vm.HasApiKeyUrl);
+        await vm.DetectLocalServersAsync();
+        var ollama = Assert.Single(vm.Presets, p => p.Id == "ollama");
+        var lmstudio = Assert.Single(vm.Presets, p => p.Id == "lmstudio");
+        Assert.True(ollama.IsDetected);
+        Assert.False(lmstudio.IsDetected);
+
+        // Select detected Ollama, pick model, run live sample translation on Step 2
+        vm.NextCommand.Execute(null); // -> Step 1
+        vm.SelectPresetCommand.Execute(ollama);
+        Assert.False(vm.HasApiKeyUrl);
+        vm.Model = "gemma4:12b";
+        vm.NextCommand.Execute(null); // -> Step 2
+
+        await vm.RunSampleTranslationCommand.ExecuteAsync(null);
+        Assert.Equal("Привет! Hakata готова.", vm.SampleOutput);
+        Assert.False(vm.HasSampleError);
+
+        // Quick Translate action persists on Finish
+        vm.SelectedQuickTranslateAction = SettingsViewModel.QuickTranslateActionChoices[1]; // PasteResult
+        vm.NextCommand.Execute(null); // -> Finish
+        Assert.Equal(QuickTranslateAction.PasteResult, settings.QuickTranslateAction);
+        Assert.Equal("ru", settings.TargetLang);
+    }
+}

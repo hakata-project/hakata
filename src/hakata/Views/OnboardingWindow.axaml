@@ -1,0 +1,537 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Hakata.Controls"
+        xmlns:loc="using:Hakata.Infrastructure"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:vm="using:Hakata.ViewModels"
+        x:Class="Hakata.Views.OnboardingWindow"
+        x:DataType="vm:OnboardingViewModel"
+        Title="{loc:Tr Onboarding_WindowTitle}"
+        Icon="/Assets/app.png"
+        Width="620" Height="540"
+        MinWidth="560" MinHeight="480"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PageBg}"
+        x:CompileBindings="True">
+
+  <Window.Styles>
+    <Style Selector="Border.stepPill">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="5"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="Border.stepPill.active">
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.stepPill.done">
+      <Setter Property="Background" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="Border.onboardCard">
+      <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="16,14"/>
+    </Style>
+    <Style Selector="Button.presetChip">
+      <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="11,7"/>
+      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+    </Style>
+    <Style Selector="Button.presetChip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="Button.presetChip.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.presetChip.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="TextBlock.connStatus">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.connStatus.ok">
+      <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <Style Selector="TextBlock.connStatus.fail">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="Border.addedChip">
+      <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="10,4,4,4"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+    </Style>
+    <Style Selector="Border.keycap">
+      <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="Margin" Value="0,0,4,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.detectedBadge">
+      <Setter Property="Background" Value="{DynamicResource DiffAddedBg}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="5,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <!-- Top bar: brand + step progress -->
+    <Border Grid.Row="0" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,0,0,1" Padding="24,13">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Image Source="/Assets/app.png" Width="22" Height="22" Stretch="Uniform"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <TextBlock Text="Hakata" FontSize="14" FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+          <TextBlock Text="·" FontSize="14" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding StepIndicatorText}" FontSize="12"
+                     Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Border Classes="stepPill" Classes.active="{Binding IsStep0Active}" Classes.done="{Binding IsStep0Done}"/>
+          <Border Classes="stepPill" Classes.active="{Binding IsStep1Active}" Classes.done="{Binding IsStep1Done}"/>
+          <Border Classes="stepPill" Classes.active="{Binding IsStep2Active}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main step content -->
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Panel Margin="28,22,28,18">
+
+        <!-- STEP 0: Welcome & Look -->
+        <StackPanel Spacing="16" IsVisible="{Binding IsWelcomeStep}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,2,0,2">
+            <Image Source="/Assets/app.png" Width="52" Height="52" Stretch="Uniform"
+                   VerticalAlignment="Center"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Text="{loc:Tr Onboarding_Welcome_Title}" FontSize="20" FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextMain}"/>
+              <TextBlock Text="{loc:Tr Onboarding_Welcome_Subtitle}" FontSize="13"
+                         Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+
+          <!-- Key highlights -->
+          <Border Classes="onboardCard">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <mi:MaterialIcon Kind="KeyOutline" Width="18" Height="18"
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Welcome_FeatureKey}"
+                           FontSize="12.5" Foreground="{DynamicResource TextMain}"
+                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <mi:MaterialIcon Kind="LightningBoltOutline" Width="18" Height="18"
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Welcome_FeatureQuick}"
+                           FontSize="12.5" Foreground="{DynamicResource TextMain}"
+                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <mi:MaterialIcon Kind="ShieldCheckOutline" Width="18" Height="18"
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Welcome_FeaturePrivacy}"
+                           FontSize="12.5" Foreground="{DynamicResource TextMain}"
+                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Appearance quick-pick -->
+          <Border Classes="onboardCard">
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+              <TextBlock Grid.Row="0" Grid.Column="0" Classes="field"
+                         Text="{loc:Tr Onboarding_Welcome_Language}"/>
+              <TextBlock Grid.Row="0" Grid.Column="2" Classes="field"
+                         Text="{loc:Tr Onboarding_Welcome_Theme}"/>
+
+              <c:SearchablePicker Grid.Row="1" Grid.Column="0" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.UiLanguageChoices}"
+                                  SelectedItem="{Binding SelectedUiLanguage, Mode=TwoWay}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+UiLanguageChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+
+              <c:SearchablePicker Grid.Row="1" Grid.Column="2" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
+                                  SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+ThemeChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- STEP 1: Connect a Provider -->
+        <StackPanel Spacing="14" IsVisible="{Binding IsProviderStep}">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{loc:Tr Onboarding_Provider_Title}" FontSize="17" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextMain}"/>
+            <TextBlock Text="{loc:Tr Onboarding_Provider_Subtitle}" FontSize="12.5"
+                       Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+          </StackPanel>
+
+          <!-- Added providers chips (shown only after clicking "+ Add another") -->
+          <StackPanel Spacing="6" IsVisible="{Binding HasAddedProviders}">
+            <TextBlock Text="{loc:Tr Onboarding_Provider_AddedHeader}" Classes="field"/>
+            <ItemsControl ItemsSource="{Binding AddedProviders}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OnboardingViewModel+AddedProviderItem">
+                  <Border Classes="addedChip">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Button Classes="linkButton" Click="OnEditAddedProviderClick" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                          <mi:MaterialIcon Kind="CheckCircleOutline" Width="13" Height="13"
+                                           Foreground="{DynamicResource DiffAddedFg}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding DisplayLabel}" FontSize="12" FontWeight="Medium"
+                                     Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                      <c:IconButton Classes="pickerAction" Icon="Close" IconSize="12"
+                                    Click="OnRemoveAddedProviderClick" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Provider presets -->
+          <ItemsControl ItemsSource="{Binding Presets}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OnboardingViewModel+ProviderPreset">
+                <Button Classes="presetChip" Classes.selected="{Binding IsSelected}" Click="OnPresetClick">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <mi:MaterialIcon Kind="{Binding Icon}" Width="15" Height="15"
+                                     Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                    <Border Classes="detectedBadge" IsVisible="{Binding IsDetected}">
+                      <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource DiffAddedFg}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Provider_LocalDetected}" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DiffAddedFg}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Connection details card -->
+          <Border Classes="onboardCard">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,12,2*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                <TextBlock Grid.Row="0" Grid.Column="0" Classes="field"
+                           Text="{loc:Tr Settings_Providers_Name_Label}"/>
+                <TextBlock Grid.Row="0" Grid.Column="2" Classes="field"
+                           Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
+                <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ProviderName, Mode=TwoWay}"
+                         PlaceholderText="OpenAI"/>
+                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
+                         PlaceholderText="https://api.openai.com/v1"/>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="field" Text="{loc:Tr Settings_Providers_ApiKey_Label}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="linkButton" Command="{Binding OpenApiKeyPageCommand}"
+                          IsVisible="{Binding HasApiKeyUrl}" VerticalAlignment="Center">
+                    <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Onboarding_Provider_GetKey}"/>
+                  </Button>
+                </Grid>
+                <TextBlock Grid.Row="0" Grid.Column="2" Classes="field"
+                           Text="{loc:Tr Settings_Providers_DefaultModel_Label}"/>
+
+                <TextBox x:Name="ApiKeyBox" Grid.Row="1" Grid.Column="0"
+                         Text="{Binding ApiKey, Mode=TwoWay}"
+                         PlaceholderText="{Binding KeyPlaceholder}"
+                         PasswordChar="●" RevealPassword="{Binding ShowKey}">
+                  <TextBox.InnerRightContent>
+                    <c:IconButton Classes="pickerAction" Icon="{Binding KeyIcon}" IconSize="14"
+                                  Command="{Binding ToggleKeyCommand}" Focusable="False"
+                                  Margin="0,0,4,0"/>
+                  </TextBox.InnerRightContent>
+                </TextBox>
+
+                <c:ModelPicker Grid.Row="1" Grid.Column="2"
+                               Text="{Binding Model, Mode=TwoWay}"
+                               ItemsSource="{Binding Models}"
+                               PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"/>
+              </Grid>
+
+              <ProgressBar IsIndeterminate="True" Height="3"
+                           IsVisible="{Binding TestingConnection}"
+                           Background="Transparent" Foreground="{DynamicResource Accent}"/>
+
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <c:IconButton Grid.Column="0" Classes="settings" Icon="TestTube"
+                              Label="{loc:Tr Onboarding_Provider_TestButton}"
+                              Command="{Binding TestConnectionCommand}"
+                              IsEnabled="{Binding !TestingConnection}"/>
+                <TextBlock Grid.Column="1" Classes="connStatus"
+                           Classes.ok="{Binding ConnectionSucceeded}"
+                           Classes.fail="{Binding ConnectionFailed}"
+                           Text="{Binding ConnectionStatus}"
+                           ToolTip.Tip="{Binding ConnectionStatusDetail}"
+                           IsVisible="{Binding HasConnectionStatus}"
+                           VerticalAlignment="Center"/>
+              </Grid>
+
+              <TextBlock Text="{Binding HttpWarn}"
+                         IsVisible="{Binding HasHttpWarn}"
+                         Classes="hint error"/>
+
+              <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+              <!-- Additional models disclosure (parity with Settings -> Providers) -->
+              <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
+                                      Label="{Binding ExtraModelsHeader}"
+                                      AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModels_AutoName}"/>
+                  <c:HelpDot Explanation="{loc:Tr Settings_Providers_ExtraModels_Help}"/>
+                </StackPanel>
+                <StackPanel Spacing="6" IsVisible="{Binding ExtraModelsExpanded}">
+                  <TextBlock Classes="hint"
+                             Text="{loc:Tr Settings_Providers_ExtraModels_Desc}"/>
+                  <ItemsControl ItemsSource="{Binding ExtraModels}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="4"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:OnboardingViewModel+ExtraModelRow">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
+                                         ItemsSource="{Binding Models}"
+                                         ShowClearButton="False"
+                                         PlaceholderText="{loc:Tr Settings_Providers_ExtraModel_Placeholder}"
+                                         ToolTip.Tip="{loc:Tr Settings_Providers_ExtraModel_Tip}"
+                                         AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModel_AutoName}"/>
+                          <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Command="{Binding RemoveCommand}"
+                                        Margin="6,0,0,0"
+                                        ToolTip.Tip="{loc:Tr Settings_Providers_RemoveExtraModel_Tip}"
+                                        AutomationProperties.Name="{loc:Tr Settings_Providers_RemoveExtraModel_AutoName}"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_AddExtraModel_Label}"
+                                Command="{Binding AddExtraModelCommand}" HorizontalAlignment="Left"
+                                ToolTip.Tip="{loc:Tr Settings_Providers_AddExtraModel_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Providers_AddExtraModel_AutoName}"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <c:IconButton Classes="settings" Icon="PlusThick"
+                        Label="{loc:Tr Onboarding_Provider_AddAnother}"
+                        Command="{Binding AddAnotherProviderCommand}"
+                        IsEnabled="{Binding !TestingConnection}"
+                        HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <!-- STEP 2: Preferences & Ready -->
+        <StackPanel Spacing="14" IsVisible="{Binding IsPreferencesStep}">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{loc:Tr Onboarding_Prefs_Title}" FontSize="17" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextMain}"/>
+            <TextBlock Text="{loc:Tr Onboarding_Prefs_Subtitle}" FontSize="12.5"
+                       Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+          </StackPanel>
+
+          <!-- Target language card -->
+          <Border Classes="onboardCard">
+            <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_TargetLangTitle}"
+                           Description="{loc:Tr Onboarding_Prefs_TargetLangDesc}">
+              <c:LanguagePicker Width="210"
+                                ItemsSource="{Binding TargetLangChoices}"
+                                SelectedItem="{Binding SelectedTargetLang, Mode=TwoWay}"/>
+            </c:SettingsRow>
+          </Border>
+
+          <!-- Quick Translate card -->
+          <Border Classes="onboardCard">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Tr Onboarding_Prefs_QuickHeader}" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                  <ItemsControl ItemsSource="{Binding HotkeyKeycaps}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="keycap">
+                          <TextBlock Text="{Binding}" FontSize="10.5" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextMain}"/>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Grid>
+              <c:SettingsRow Title="{Binding GlobalHotkeyTitle}"
+                             Description="{loc:Tr Onboarding_Prefs_HotkeyDesc}">
+                <ToggleSwitch IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"/>
+              </c:SettingsRow>
+              <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_DoubleCopyTitle}"
+                             Description="{loc:Tr Onboarding_Prefs_DoubleCopyDesc}"
+                             ShowDivider="True">
+                <ToggleSwitch IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"/>
+              </c:SettingsRow>
+              <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_ActionTitle}"
+                             Description="{loc:Tr Onboarding_Prefs_ActionDesc}"
+                             ShowDivider="True">
+                <c:SearchablePicker Width="200" ShowSearch="False"
+                                    ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
+                                    SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}">
+                  <c:SearchablePicker.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
+                      <TextBlock Text="{Binding Label}"/>
+                    </DataTemplate>
+                  </c:SearchablePicker.ItemTemplate>
+                </c:SearchablePicker>
+              </c:SettingsRow>
+            </StackPanel>
+          </Border>
+
+          <!-- Live sample translation card (shown when a provider is configured) -->
+          <Border Classes="onboardCard" IsVisible="{Binding HasConfiguredProvider}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <mi:MaterialIcon Kind="Translate" Width="15" Height="15"
+                                   Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{loc:Tr Onboarding_Sample_Title}" FontSize="12.5" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <c:IconButton Grid.Column="1" Classes="settings" Icon="Play"
+                              Label="{loc:Tr Onboarding_Sample_TryButton}"
+                              Command="{Binding RunSampleTranslationCommand}"
+                              IsEnabled="{Binding !SampleRunning}"/>
+              </Grid>
+              <TextBlock Text="{Binding SampleSourceText}" FontSize="12"
+                         Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+              <ProgressBar IsIndeterminate="True" Height="2"
+                           IsVisible="{Binding SampleRunning}"
+                           Background="Transparent" Foreground="{DynamicResource Accent}"/>
+              <Border Background="{DynamicResource PageBg}" BorderBrush="{DynamicResource LineSoft}"
+                      BorderThickness="1" CornerRadius="6" Padding="10,8">
+                <Panel>
+                  <TextBlock Text="{loc:Tr Onboarding_Sample_Placeholder}" FontSize="12"
+                             Foreground="{DynamicResource TextFaint}" TextWrapping="Wrap"
+                             IsVisible="{Binding ShowSamplePlaceholder}"/>
+                  <TextBlock Text="{loc:Tr Onboarding_Sample_Translating}" FontSize="12"
+                             Foreground="{DynamicResource TextMuted}"
+                             IsVisible="{Binding ShowSampleTranslating}"/>
+                  <TextBlock Text="{Binding SampleOutput}" FontSize="12.5"
+                             Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"
+                             IsVisible="{Binding HasSampleOutput}"/>
+                  <TextBlock Text="{Binding SampleError}" FontSize="12"
+                             Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                             ToolTip.Tip="{Binding SampleErrorDetail}"
+                             IsVisible="{Binding HasSampleError}"/>
+                </Panel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- Ready summary: accent card when a provider is configured, neutral info card when skipped -->
+          <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}"
+                  BorderThickness="1" CornerRadius="8" Padding="14,10"
+                  IsVisible="{Binding HasConfiguredProvider}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <mi:MaterialIcon Kind="CheckCircleOutline" Width="18" Height="18"
+                               Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{Binding ReadySummaryText}"
+                         FontSize="12.5" FontWeight="Medium"
+                         Foreground="{DynamicResource TextMain}"
+                         TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+          <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}"
+                  BorderThickness="1" CornerRadius="8" Padding="14,10"
+                  IsVisible="{Binding !HasConfiguredProvider}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <mi:MaterialIcon Kind="InformationOutline" Width="18" Height="18"
+                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{Binding ReadySummaryText}"
+                         FontSize="12.5"
+                         Foreground="{DynamicResource TextMuted}"
+                         TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+
+    <!-- Footer: error + Skip / Back / Next -->
+    <Border Grid.Row="2" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,1,0,0" Padding="24,12">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding ValidationError}" Classes="hint error"
+                   IsVisible="{Binding HasValidationError}" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Grid.Column="0" Classes="linkButton" Command="{Binding SkipCommand}"
+                  IsVisible="{Binding CanSkipStep}"
+                  VerticalAlignment="Center">
+            <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_Skip}"/>
+          </Button>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button Content="{loc:Tr Onboarding_Action_Back}" Command="{Binding BackCommand}"
+                    IsVisible="{Binding CanGoBack}" Classes="dialogAction"/>
+            <Button Content="{Binding PrimaryButtonText}" Command="{Binding NextCommand}"
+                    Classes="dialogPrimary"/>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

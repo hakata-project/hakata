@@ -23,6 +23,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 {
     readonly SettingsService settingsService;
     readonly Func<SettingsWindow> createSettingsWindow;
+    readonly Func<OnboardingWindow>? createOnboardingWindow;
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     QuickTranslateWindow? quickPopup;
@@ -67,17 +68,20 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         services.GetRequiredService<TranslateViewModel>(),
         services.GetRequiredService<Func<SettingsWindow>>(),
         services.GetRequiredService<GlobalHotkeyService>(),
-        services.GetRequiredService<Func<QuickTranslateWindow>>()) { }
+        services.GetRequiredService<Func<QuickTranslateWindow>>(),
+        services.GetRequiredService<Func<OnboardingWindow>>()) { }
 
     public MainWindow(
         SettingsService settingsService,
         TranslateViewModel viewModel,
         Func<SettingsWindow> createSettingsWindow,
         GlobalHotkeyService? hotkeyService = null,
-        Func<QuickTranslateWindow>? createQuickTranslateWindow = null)
+        Func<QuickTranslateWindow>? createQuickTranslateWindow = null,
+        Func<OnboardingWindow>? createOnboardingWindow = null)
     {
         this.settingsService = settingsService;
         this.createSettingsWindow = createSettingsWindow;
+        this.createOnboardingWindow = createOnboardingWindow;
         this.hotkeyService = hotkeyService;
         this.createQuickTranslateWindow = createQuickTranslateWindow;
         ViewModel = viewModel;
@@ -123,8 +127,13 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             WorkspaceView.FocusInput();
             AttachHotkeys();
             TrayStateChanged?.Invoke();
-            if (!settingsService.Settings.HasProvider)
-                Dispatcher.UIThread.Post(() => _ = SafeUi.Guard(() => OpenSettingsAsync()), DispatcherPriority.Background);
+            if (settingsService.Settings.NeedsOnboarding)
+            {
+                if (createOnboardingWindow is not null)
+                    Dispatcher.UIThread.Post(() => _ = SafeUi.Guard(OpenOnboardingAsync), DispatcherPriority.Background);
+                else
+                    Dispatcher.UIThread.Post(() => _ = SafeUi.Guard(() => OpenSettingsAsync()), DispatcherPriority.Background);
+            }
         };
         Closing += (_, e) =>
         {
@@ -328,10 +337,35 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     // ---- settings & drag/drop --------------------------------------------
 
+    async Task OpenOnboardingAsync()
+    {
+        if (closed || settingsOpen || createOnboardingWindow is null) return;
+        settingsOpen = true;
+        try
+        {
+            var window = createOnboardingWindow();
+            await window.ShowDialog(this);
+            if (closed) return;
+            ViewModel.Chrome.SyncTheme();
+            ViewModel.RefreshProviderLabel();
+            ViewModel.RefreshLanguageCatalogs();
+            if (ViewModel.TargetLanguages.FirstOrDefault(l =>
+                    string.Equals(l.Iso, settingsService.Settings.TargetLang, StringComparison.OrdinalIgnoreCase)) is { } target)
+                ViewModel.TargetSelected = target;
+            ViewModel.RefreshSecretDetection(resetAllowed: true);
+            WorkspaceView.FocusInput();
+        }
+        finally
+        {
+            settingsOpen = false;
+        }
+    }
+
     async Task OpenSettingsAsync(int? tab = null)
     {
         if (closed || settingsOpen) return;
         settingsOpen = true;
+        var launchOnboarding = false;
         try
         {
             var window = createSettingsWindow();
@@ -340,6 +374,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             // A hot profile swap closes this window while Settings is open; never re-apply the old
             // profile's theme over the newly active window's theme.
             if (closed) return;
+            launchOnboarding = window.OnboardingRequested;
             ViewModel.Chrome.SyncTheme();
             ViewModel.Chrome.SidebarWidth = settingsService.Settings.SidebarWidth;
             ViewModel.RefreshProviderLabel();
@@ -352,6 +387,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         {
             settingsOpen = false;
         }
+        if (launchOnboarding && !closed && createOnboardingWindow is not null)
+            await OpenOnboardingAsync();
     }
 
     /// <summary>One MB of text is plenty for the source box (it warns past 20 000 chars); a bigger file is refused, not loaded.</summary>

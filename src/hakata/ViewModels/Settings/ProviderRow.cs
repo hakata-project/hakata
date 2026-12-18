@@ -31,7 +31,11 @@ public sealed partial class ProviderRow : Observable
         foreach (var id in config.ExtraModels ?? []) ExtraModels.Add(new ExtraModelRow(this, id));
         extraModelsExpanded = ExtraModels.Count > 0;
         // after the seeding loop, so construction itself fires nothing
-        Models.CollectionChanged += (_, _) => allChatIds = null; // a refilled listing invalidates the cache
+        Models.CollectionChanged += (_, _) =>
+        {
+            allChatIds = null; // a refilled listing invalidates the cache
+            Notify(nameof(ModelCountBadge), nameof(HasModelCountBadge));
+        };
         ExtraModels.CollectionChanged += (_, _) =>
         {
             allChatIds = null;
@@ -47,6 +51,65 @@ public sealed partial class ProviderRow : Observable
     /// <summary>This provider's default model: what a slot naming it and no model sends.</summary>
     [ObservableProperty] private string? model;
     [ObservableProperty] private bool extraModelsExpanded;
+    [ObservableProperty] private bool isExpanded = true;
+    [ObservableProperty] private bool isTesting;
+    [ObservableProperty] private string rowStatus = "";
+    [ObservableProperty] private string rowStatusDetail = "";
+    [ObservableProperty] private bool rowStatusOk;
+
+    public MaterialIconKind ExpandIcon => IsExpanded ? MaterialIconKind.ChevronUp : MaterialIconKind.ChevronDown;
+    public bool IsPrimary => owner.Rows.Count > 0 && ReferenceEquals(owner.Rows[0], this);
+    public bool IsLocalEndpoint => SecretGuard.IsLocalEndpoint(BaseUrl);
+    public bool HasModelCountBadge => Models.Count > 0;
+    public string ModelCountBadge => Models.Count > 0 ? Loc.T("Settings_Providers_ModelsBadge", Models.Count) : "";
+    public bool HasRowStatus => !string.IsNullOrEmpty(RowStatus);
+    public bool RowStatusFailed => HasRowStatus && !RowStatusOk;
+
+    public string KeyPlaceholder => IsLocalEndpoint
+        ? Loc.T("Onboarding_Provider_KeyPlaceholderLocal")
+        : Loc.T("Onboarding_Provider_KeyPlaceholderCloud");
+
+    public MaterialIconKind ProviderIcon
+    {
+        get
+        {
+            var url = BaseUrl?.Trim() ?? "";
+            var n = Name?.Trim() ?? "";
+            if (url.Contains("openai.com", StringComparison.OrdinalIgnoreCase) ||
+                n.Contains("openai", StringComparison.OrdinalIgnoreCase))
+                return MaterialIconKind.CreationOutline;
+            if (url.Contains("openrouter.ai", StringComparison.OrdinalIgnoreCase) ||
+                n.Contains("openrouter", StringComparison.OrdinalIgnoreCase))
+                return MaterialIconKind.Routes;
+            if (url.Contains("googleapis.com", StringComparison.OrdinalIgnoreCase) ||
+                n.Contains("gemini", StringComparison.OrdinalIgnoreCase))
+                return MaterialIconKind.AutoAwesome;
+            if (url.Contains("deepseek.com", StringComparison.OrdinalIgnoreCase) ||
+                n.Contains("deepseek", StringComparison.OrdinalIgnoreCase))
+                return MaterialIconKind.CompassOutline;
+            if (IsLocalEndpoint || n.Contains("ollama", StringComparison.OrdinalIgnoreCase))
+                return MaterialIconKind.Laptop;
+            return MaterialIconKind.CloudOutline;
+        }
+    }
+
+    public string HostSummary
+    {
+        get
+        {
+            var url = BaseUrl?.Trim() ?? "";
+            if (url.Length == 0) return Loc.T("Settings_Providers_NotConfigured");
+            var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : url;
+            var m = Model?.Trim() ?? "";
+            return m.Length > 0 ? $"{host} · {m}" : host;
+        }
+    }
+
+    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(ExpandIcon));
+    partial void OnRowStatusChanged(string value) => Notify(nameof(HasRowStatus), nameof(RowStatusFailed));
+    partial void OnRowStatusOkChanged(bool value) => OnPropertyChanged(nameof(RowStatusFailed));
+
+    internal void RefreshPrimary() => OnPropertyChanged(nameof(IsPrimary));
 
     /// <summary>What this provider's /models listing answered; the pickers offer these ids.</summary>
     public BatchObservableCollection<string> Models { get; } = [];
@@ -125,7 +188,8 @@ public sealed partial class ProviderRow : Observable
 
     /// <summary>Refreshes localized display labels when the active UI language changes.</summary>
     internal void RefreshLocalized() =>
-        Notify(nameof(ExtraModelsHeader), nameof(Label), nameof(KeyToggleText), nameof(HttpWarn));
+        Notify(nameof(ExtraModelsHeader), nameof(Label), nameof(KeyToggleText), nameof(HttpWarn),
+            nameof(HostSummary), nameof(ModelCountBadge), nameof(KeyPlaceholder));
 
     /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted.</summary>
     public string HttpWarn =>
@@ -154,14 +218,32 @@ public sealed partial class ProviderRow : Observable
         return copy;
     }
 
-    partial void OnNameChanged(string? oldValue, string? newValue) => owner.RenameProvider(this, oldValue, newValue);
+    partial void OnNameChanged(string? oldValue, string? newValue)
+    {
+        owner.RenameProvider(this, oldValue, newValue);
+        Notify(nameof(Label), nameof(ProviderIcon));
+    }
+
     partial void OnBaseUrlChanged(string? value)
     {
         owner.ProviderConnectionChanged();
-        OnPropertyChanged(nameof(HttpWarn));
+        RowStatus = "";
+        RowStatusDetail = "";
+        Notify(nameof(HttpWarn), nameof(IsLocalEndpoint), nameof(ProviderIcon), nameof(HostSummary), nameof(KeyPlaceholder));
     }
-    partial void OnApiKeyChanged(string? value) => owner.ProviderConnectionChanged();
-    partial void OnModelChanged(string? value) => owner.ProviderModelChanged();
+
+    partial void OnApiKeyChanged(string? value)
+    {
+        owner.ProviderConnectionChanged();
+        RowStatus = "";
+        RowStatusDetail = "";
+    }
+
+    partial void OnModelChanged(string? value)
+    {
+        owner.ProviderModelChanged();
+        OnPropertyChanged(nameof(HostSummary));
+    }
 
     // extras only widen the pickers: not a connection change, so no reload of the listings.
     // An Id edit is not a collection change, so it invalidates and notifies here; add/remove of a
@@ -173,6 +255,12 @@ public sealed partial class ProviderRow : Observable
     }
 
     internal void RemoveExtraModel(ExtraModelRow row) => ExtraModels.Remove(row);
+
+    [RelayCommand]
+    void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    [RelayCommand]
+    void TestRow() => owner.TestSingleRow(this);
 
     [RelayCommand]
     void AddExtraModel() => ExtraModels.Add(new ExtraModelRow(this, ""));

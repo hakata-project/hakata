@@ -71,12 +71,19 @@ public static class AppServices
             sp.GetRequiredService<IThemeApplier>(),
             sp.GetRequiredService<IProfileSwitcher>(),
             sp.GetRequiredService<ILanguageApplier>()));
+        services.AddTransient(sp => new OnboardingViewModel(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<HttpClient>(),
+            sp.GetRequiredService<IThemeApplier>(),
+            sp.GetRequiredService<ILanguageApplier>()));
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
+        services.AddTransient<OnboardingWindow>();
         services.AddTransient<QuickTranslateViewModel>();
         services.AddTransient<QuickTranslateWindow>();
         services.AddSingleton<Func<SettingsWindow>>(sp => () => sp.GetRequiredService<SettingsWindow>());
+        services.AddSingleton<Func<OnboardingWindow>>(sp => () => sp.GetRequiredService<OnboardingWindow>());
         services.AddSingleton<Func<QuickTranslateWindow>>(sp => () => sp.GetRequiredService<QuickTranslateWindow>());
         return services;
     }

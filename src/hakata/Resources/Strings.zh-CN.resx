@@ -4220,4 +4220,181 @@
   <data name="Workspace_VersionDiffTip" xml:space="preserve">
     <value>将当前译文与初始译文进行对比</value>
   </data>
+  <data name="Onboarding_WindowTitle" xml:space="preserve">
+    <value>欢迎使用 Hakata</value>
+  </data>
+  <data name="Onboarding_StepIndicator" xml:space="preserve">
+    <value>第 {0} 步，共 {1} 步</value>
+  </data>
+  <data name="Onboarding_Welcome_Title" xml:space="preserve">
+    <value>欢迎使用 Hakata</value>
+  </data>
+  <data name="Onboarding_Welcome_Subtitle" xml:space="preserve">
+    <value>使用您自己的 API 密钥或本地模型，享受快速、私密的 AI 翻译体验。</value>
+  </data>
+  <data name="Onboarding_Welcome_FeatureKey" xml:space="preserve">
+    <value>支持 OpenAI、OpenRouter、Gemini、DeepSeek、Ollama 及任何 OpenAI 兼容 API</value>
+  </data>
+  <data name="Onboarding_Welcome_FeatureQuick" xml:space="preserve">
+    <value>通过全局快捷键或双击复制，在任意应用中即时快速翻译</value>
+  </data>
+  <data name="Onboarding_Welcome_FeaturePrivacy" xml:space="preserve">
+    <value>API 密钥本地加密存储，内置发送前敏感信息检测保护</value>
+  </data>
+  <data name="Onboarding_Welcome_Language" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="Onboarding_Welcome_Theme" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="Onboarding_Provider_Title" xml:space="preserve">
+    <value>连接服务商</value>
+  </data>
+  <data name="Onboarding_Provider_Subtitle" xml:space="preserve">
+    <value>选择常用预设或输入任意 OpenAI 兼容地址。之后可随时添加更多服务商。</value>
+  </data>
+  <data name="Onboarding_Provider_PresetCustom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="Onboarding_Provider_PresetOllama" xml:space="preserve">
+    <value>Ollama（本地）</value>
+  </data>
+  <data name="Onboarding_Provider_KeyPlaceholderCloud" xml:space="preserve">
+    <value>sk-...</value>
+  </data>
+  <data name="Onboarding_Provider_KeyPlaceholderLocal" xml:space="preserve">
+    <value>本地模型可留空</value>
+  </data>
+  <data name="Onboarding_Provider_TestButton" xml:space="preserve">
+    <value>测试并加载模型</value>
+  </data>
+  <data name="Onboarding_Provider_Testing" xml:space="preserve">
+    <value>正在连接…</value>
+  </data>
+  <data name="Onboarding_Provider_Connected" xml:space="preserve">
+    <value>已连接 · 可用模型 {0} 个</value>
+  </data>
+  <data name="Onboarding_Provider_ConnectedNoModels" xml:space="preserve">
+    <value>已连接，但未返回模型列表 — 请手动输入模型 ID。</value>
+  </data>
+  <data name="Onboarding_Provider_KeyRequired" xml:space="preserve">
+    <value>请输入 API 密钥、选择本地 Ollama，或点击暂时跳过。</value>
+  </data>
+  <data name="Onboarding_Provider_Timeout" xml:space="preserve">
+    <value>连接超时，请检查地址和网络。</value>
+  </data>
+  <data name="Onboarding_Provider_Failed" xml:space="preserve">
+    <value>连接失败：{0}</value>
+  </data>
+  <data name="Onboarding_Prefs_Title" xml:space="preserve">
+    <value>自定义默认选项</value>
+  </data>
+  <data name="Onboarding_Prefs_Subtitle" xml:space="preserve">
+    <value>设置默认目标语言和快速翻译方式，之后可随时在设置中修改。</value>
+  </data>
+  <data name="Onboarding_Prefs_TargetLangTitle" xml:space="preserve">
+    <value>默认目标语言</value>
+  </data>
+  <data name="Onboarding_Prefs_TargetLangDesc" xml:space="preserve">
+    <value>Hakata 默认翻译成的目标语言。</value>
+  </data>
+  <data name="Onboarding_Prefs_QuickHeader" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Onboarding_Prefs_HotkeyTitle" xml:space="preserve">
+    <value>全局快捷键（{0}）</value>
+  </data>
+  <data name="Onboarding_Prefs_HotkeyDesc" xml:space="preserve">
+    <value>在任意应用中选中文本后按下快捷键即可翻译。</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle" xml:space="preserve">
+    <value>双击复制（连按两次 Ctrl+C）</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc" xml:space="preserve">
+    <value>快速连按两次 Ctrl+C 即可翻译选中的文本。</value>
+  </data>
+  <data name="Onboarding_Prefs_ReadyProvider" xml:space="preserve">
+    <value>已就绪：{0}</value>
+  </data>
+  <data name="Onboarding_Prefs_NoProviderNote" xml:space="preserve">
+    <value>尚未连接服务商 — 您可以随时在设置中添加。</value>
+  </data>
+  <data name="Onboarding_Action_Skip" xml:space="preserve">
+    <value>暂时跳过</value>
+  </data>
+  <data name="Onboarding_Action_Back" xml:space="preserve">
+    <value>上一步</value>
+  </data>
+  <data name="Onboarding_Action_GetStarted" xml:space="preserve">
+    <value>开始设置</value>
+  </data>
+  <data name="Onboarding_Action_Continue" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="Onboarding_Action_Finish" xml:space="preserve">
+    <value>开始翻译</value>
+  </data>
+  <data name="Onboarding_Provider_AddAnother" xml:space="preserve">
+    <value>添加其他服务商</value>
+  </data>
+  <data name="Onboarding_Provider_AddedHeader" xml:space="preserve">
+    <value>已添加的服务商</value>
+  </data>
+  <data name="Onboarding_Prefs_ReadyProvidersMore" xml:space="preserve">
+    <value>已就绪：{0}（另有 {1} 个）</value>
+  </data>
+  <data name="Settings_Providers_QuickAdd_Label" xml:space="preserve">
+    <value>快速添加</value>
+  </data>
+  <data name="Settings_Providers_PrimaryBadge" xml:space="preserve">
+    <value>主服务商</value>
+  </data>
+  <data name="Settings_Providers_LocalBadge" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="Settings_Providers_ModelsBadge" xml:space="preserve">
+    <value>{0} 个模型</value>
+  </data>
+  <data name="Settings_Providers_NotConfigured" xml:space="preserve">
+    <value>尚未配置</value>
+  </data>
+  <data name="Settings_Providers_TestRow_Tip" xml:space="preserve">
+    <value>测试此服务商并加载模型列表</value>
+  </data>
+  <data name="Settings_Providers_ExpandRow_Tip" xml:space="preserve">
+    <value>展开或收起详情</value>
+  </data>
+  <data name="Onboarding_Provider_GetKey" xml:space="preserve">
+    <value>获取 API 密钥 ↗</value>
+  </data>
+  <data name="Onboarding_Provider_PresetLmStudio" xml:space="preserve">
+    <value>LM Studio（本地）</value>
+  </data>
+  <data name="Onboarding_Provider_LocalDetected" xml:space="preserve">
+    <value>已运行</value>
+  </data>
+  <data name="Onboarding_Prefs_ActionTitle" xml:space="preserve">
+    <value>快速翻译动作</value>
+  </data>
+  <data name="Onboarding_Prefs_ActionDesc" xml:space="preserve">
+    <value>显示弹窗或直接替换选中的文本。</value>
+  </data>
+  <data name="Onboarding_Sample_Title" xml:space="preserve">
+    <value>试用实时翻译</value>
+  </data>
+  <data name="Onboarding_Sample_TryButton" xml:space="preserve">
+    <value>翻译示例</value>
+  </data>
+  <data name="Onboarding_Sample_Translating" xml:space="preserve">
+    <value>正在翻译…</value>
+  </data>
+  <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
+    <value>点击“翻译示例”以端到端验证您的服务商。</value>
+  </data>
+  <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
+    <value>配置向导</value>
+  </data>
+  <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
+    <value>打开引导式配置向导</value>
+  </data>
 </root>

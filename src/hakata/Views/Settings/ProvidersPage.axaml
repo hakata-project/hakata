@@ -3,47 +3,119 @@
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ProvidersPage"
              x:DataType="vm:SettingsViewModel"
              x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="Button.quickPreset">
+      <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Button.quickPreset:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.providerIconBadge">
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.primaryBadge">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="7,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.metaBadge">
+      <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="7,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.rowConnStatus">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.rowConnStatus.ok">
+      <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <Style Selector="TextBlock.rowConnStatus.fail">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
                           Title="{loc:Tr Settings_Providers_Title}"
                           Subtitle="{loc:Tr Settings_Providers_Subtitle}"
                           HelpExplanation="{loc:Tr Settings_Providers_Help}">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <c:IconButton Classes="settings" Icon="{Binding Providers.KeyIcon}" Label="{Binding Providers.KeyToggleText}"
-                      Command="{Binding Providers.ToggleKeyCommand}"
-                      ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"
-                      AutomationProperties.Name="{Binding Providers.KeyToggleAutomationName}"/>
-        <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_Common_Reload_Label}"
-                      Command="{Binding Providers.RefreshModelsCommand}"
-                      ToolTip.Tip="{loc:Tr Settings_Providers_Reload_Tip}"
-                      AutomationProperties.Name="{loc:Tr Settings_Common_ReloadModels_AutoName}"/>
+        <c:IconButton Classes="settings" Icon="CreationOutline" Label="{loc:Tr Settings_Providers_Wizard_Label}"
+                      Click="OnSetupWizardClick"
+                      ToolTip.Tip="{loc:Tr Settings_Providers_Wizard_Tip}"/>
         <c:IconButton Classes="settings" Icon="TestTube" Label="{loc:Tr Settings_Providers_Test_Label}"
                       Command="{Binding Providers.TestConnectionCommand}"
                       ToolTip.Tip="{loc:Tr Settings_Providers_Test_Tip}"
                       AutomationProperties.Name="{loc:Tr Settings_Providers_Test_AutoName}"/>
-        <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_Add_Label}"
-                      Command="{Binding Providers.AddProviderCommand}"
-                      ToolTip.Tip="{loc:Tr Settings_Providers_Add_Tip}"
-                      AutomationProperties.Name="{loc:Tr Settings_Providers_Add_AutoName}"/>
       </StackPanel>
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
+      <StackPanel Spacing="12">
         <Border Classes="card page" IsVisible="{Binding IsFirstRun}">
-          <TextBlock Classes="hint"
-                     Text="{loc:Tr Settings_Providers_FirstRunHint}"/>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <mi:MaterialIcon Kind="InformationOutline" Width="16" Height="16"
+                             Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Classes="hint"
+                       Text="{loc:Tr Settings_Providers_FirstRunHint}" VerticalAlignment="Center"/>
+          </Grid>
         </Border>
 
+        <!-- Quick-add provider presets -->
+        <StackPanel Spacing="6">
+          <TextBlock Classes="field" Text="{loc:Tr Settings_Providers_QuickAdd_Label}"/>
+          <ItemsControl ItemsSource="{Binding Providers.QuickPresets}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProvidersViewModel+QuickPreset">
+                <Button Classes="quickPreset" Click="OnQuickPresetClick">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <mi:MaterialIcon Kind="{Binding Icon}" Width="14" Height="14"
+                                     Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Global reload/test progress & status -->
         <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Providers.ModelsLoading}"
                      Background="Transparent" Foreground="{DynamicResource Accent}"/>
         <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
+        <!-- Provider cards -->
         <ItemsControl x:Name="ProviderList" ItemsSource="{Binding Providers.Rows}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -53,82 +125,151 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ProviderRow">
               <Border Classes="card page">
-                <StackPanel Spacing="10">
-                  <!-- Card header row: Name + Base URL + Remove -->
-                  <Grid ColumnDefinitions="*,12,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_Name_Label}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
-                    <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
-                             ToolTip.Tip="{loc:Tr Settings_Providers_Name_Tip}"
-                             AutomationProperties.Name="{loc:Tr Settings_Providers_Name_AutoName}"/>
-                    <TextBox x:Name="BaseUrlBox" Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
-                             PlaceholderText="https://host/v1"
-                             AutomationProperties.Name="{loc:Tr Settings_Providers_BaseUrl_AutoName}"/>
-                    <c:IconButton Grid.Row="1" Grid.Column="3" Icon="Close" Classes="quiet"
-                                  Command="{Binding RemoveCommand}" VerticalAlignment="Center" Margin="6,0,0,0"
-                                  ToolTip.Tip="{loc:Tr Settings_Providers_Remove_Tip}" AutomationProperties.Name="{loc:Tr Settings_Providers_Remove_AutoName}"/>
-                  </Grid>
+                <StackPanel Spacing="12">
+                  <!-- Card header: icon + title + badges + quick actions -->
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Grid.Column="0" Classes="providerIconBadge">
+                      <mi:MaterialIcon Kind="{Binding ProviderIcon}" Width="18" Height="18"
+                                       Foreground="{DynamicResource AccentForeground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
 
-                  <!-- API key + Default model -->
-                  <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_ApiKey_Label}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_DefaultModel_Label}"/>
-                    <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ApiKey, Mode=TwoWay}"
-                             PasswordChar="●" RevealPassword="{Binding KeyRevealed}"
-                             AutomationProperties.Name="{loc:Tr Settings_Providers_ApiKey_AutoName}"/>
-                    <c:ModelPicker Grid.Row="1" Grid.Column="2" Text="{Binding Model, Mode=TwoWay}"
-                                   ItemsSource="{Binding Models}"
-                                   FavoriteModels="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).FavoriteModels}"
-                                   ToggleFavoriteCommand="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ToggleFavoriteModelCommand}"
-                                   PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"
-                                   ToolTip.Tip="{loc:Tr Settings_Providers_DefaultModel_Tip}"
-                                   AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
-                  </Grid>
-
-                  <TextBlock Text="{Binding HttpWarn}"
-                             IsVisible="{Binding HttpWarn, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
-                             Classes="hint error"
-                             AutomationProperties.Name="{loc:Tr Settings_Providers_HttpWarn_AutoName}"/>
-
-                  <Border Height="1" Background="{DynamicResource LineSoft}"/>
-
-                  <!-- Additional models disclosure -->
-                  <StackPanel Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
-                                          Label="{Binding ExtraModelsHeader}"
-                                          AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModels_AutoName}"/>
-                      <c:HelpDot Explanation="{loc:Tr Settings_Providers_ExtraModels_Help}"/>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                        <Border Classes="primaryBadge" IsVisible="{Binding IsPrimary}">
+                          <TextBlock Text="{loc:Tr Settings_Providers_PrimaryBadge}" FontSize="10.5" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentForeground}"/>
+                        </Border>
+                        <Border Classes="metaBadge" IsVisible="{Binding IsLocalEndpoint}">
+                          <TextBlock Text="{loc:Tr Settings_Providers_LocalBadge}" FontSize="10.5"
+                                     Foreground="{DynamicResource TextMuted}"/>
+                        </Border>
+                        <Border Classes="metaBadge" IsVisible="{Binding HasModelCountBadge}">
+                          <TextBlock Text="{Binding ModelCountBadge}" FontSize="10.5"
+                                     Foreground="{DynamicResource TextMuted}"/>
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding HostSummary}" FontSize="11.5"
+                                 Foreground="{DynamicResource TextMuted}"
+                                 TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <StackPanel Spacing="6" IsVisible="{Binding ExtraModelsExpanded}">
-                      <TextBlock Classes="hint"
-                                 Text="{loc:Tr Settings_Providers_ExtraModels_Desc}"/>
-                      <ItemsControl ItemsSource="{Binding ExtraModels}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <StackPanel Spacing="4"/>
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:ProviderRow+ExtraModelRow">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
-                                             ItemsSource="{Binding Models}"
-                                             ShowClearButton="False"
-                                             PlaceholderText="{loc:Tr Settings_Providers_ExtraModel_Placeholder}"
-                                             ToolTip.Tip="{loc:Tr Settings_Providers_ExtraModel_Tip}"
-                                             AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModel_AutoName}"/>
-                              <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Command="{Binding RemoveCommand}"
-                                            Margin="6,0,0,0"
-                                            ToolTip.Tip="{loc:Tr Settings_Providers_RemoveExtraModel_Tip}" AutomationProperties.Name="{loc:Tr Settings_Providers_RemoveExtraModel_AutoName}"/>
-                            </Grid>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_AddExtraModel_Label}"
-                                    Command="{Binding AddExtraModelCommand}" HorizontalAlignment="Left"
-                                    ToolTip.Tip="{loc:Tr Settings_Providers_AddExtraModel_Tip}"
-                                    AutomationProperties.Name="{loc:Tr Settings_Providers_AddExtraModel_AutoName}"/>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                      <c:IconButton Classes="quiet" Icon="TestTube" IconSize="15"
+                                    Command="{Binding TestRowCommand}"
+                                    IsEnabled="{Binding !IsTesting}"
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_TestRow_Tip}"
+                                    AutomationProperties.Name="{loc:Tr Settings_Providers_Test_AutoName}"/>
+                      <c:IconButton Classes="quiet" Icon="{Binding ExpandIcon}" IconSize="16"
+                                    Command="{Binding ToggleExpandedCommand}"
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_ExpandRow_Tip}"/>
+                      <c:IconButton Classes="quiet" Icon="DeleteOutline" IconSize="15"
+                                    Command="{Binding RemoveCommand}"
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_Remove_Tip}"
+                                    AutomationProperties.Name="{loc:Tr Settings_Providers_Remove_AutoName}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <ProgressBar IsIndeterminate="True" Height="2"
+                               IsVisible="{Binding IsTesting}"
+                               Background="Transparent" Foreground="{DynamicResource Accent}"/>
+
+                  <!-- Per-row connection test result -->
+                  <TextBlock Classes="rowConnStatus"
+                             Classes.ok="{Binding RowStatusOk}"
+                             Classes.fail="{Binding RowStatusFailed}"
+                             Text="{Binding RowStatus}"
+                             ToolTip.Tip="{Binding RowStatusDetail}"
+                             IsVisible="{Binding HasRowStatus}"/>
+
+                  <!-- Expandable card body -->
+                  <StackPanel Spacing="10" IsVisible="{Binding IsExpanded}">
+                    <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+                    <!-- Name + Base URL -->
+                    <Grid ColumnDefinitions="*,12,2*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                      <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_Name_Label}"/>
+                      <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
+                      <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
+                               ToolTip.Tip="{loc:Tr Settings_Providers_Name_Tip}"
+                               AutomationProperties.Name="{loc:Tr Settings_Providers_Name_AutoName}"/>
+                      <TextBox x:Name="BaseUrlBox" Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
+                               PlaceholderText="https://host/v1"
+                               AutomationProperties.Name="{loc:Tr Settings_Providers_BaseUrl_AutoName}"/>
+                    </Grid>
+
+                    <!-- API key (with inline eye reveal) + Default model -->
+                    <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                      <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_ApiKey_Label}"/>
+                      <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_DefaultModel_Label}"/>
+                      <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ApiKey, Mode=TwoWay}"
+                               PlaceholderText="{Binding KeyPlaceholder}"
+                               PasswordChar="●" RevealPassword="{Binding KeyRevealed}"
+                               AutomationProperties.Name="{loc:Tr Settings_Providers_ApiKey_AutoName}">
+                        <TextBox.InnerRightContent>
+                          <c:IconButton Classes="pickerAction" Icon="{Binding KeyIcon}" IconSize="14"
+                                        Command="{Binding ToggleKeyCommand}" Focusable="False"
+                                        Margin="0,0,4,0"
+                                        ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"/>
+                        </TextBox.InnerRightContent>
+                      </TextBox>
+                      <c:ModelPicker Grid.Row="1" Grid.Column="2" Text="{Binding Model, Mode=TwoWay}"
+                                     ItemsSource="{Binding Models}"
+                                     FavoriteModels="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).FavoriteModels}"
+                                     ToggleFavoriteCommand="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ToggleFavoriteModelCommand}"
+                                     PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"
+                                     ToolTip.Tip="{loc:Tr Settings_Providers_DefaultModel_Tip}"
+                                     AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
+                    </Grid>
+
+                    <TextBlock Text="{Binding HttpWarn}"
+                               IsVisible="{Binding HttpWarn, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
+                               Classes="hint error"
+                               AutomationProperties.Name="{loc:Tr Settings_Providers_HttpWarn_AutoName}"/>
+
+                    <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+                    <!-- Additional models disclosure -->
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
+                                            Label="{Binding ExtraModelsHeader}"
+                                            AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModels_AutoName}"/>
+                        <c:HelpDot Explanation="{loc:Tr Settings_Providers_ExtraModels_Help}"/>
+                      </StackPanel>
+                      <StackPanel Spacing="6" IsVisible="{Binding ExtraModelsExpanded}">
+                        <TextBlock Classes="hint"
+                                   Text="{loc:Tr Settings_Providers_ExtraModels_Desc}"/>
+                        <ItemsControl ItemsSource="{Binding ExtraModels}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="4"/>
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProviderRow+ExtraModelRow">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
+                                               ItemsSource="{Binding Models}"
+                                               ShowClearButton="False"
+                                               PlaceholderText="{loc:Tr Settings_Providers_ExtraModel_Placeholder}"
+                                               ToolTip.Tip="{loc:Tr Settings_Providers_ExtraModel_Tip}"
+                                               AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModel_AutoName}"/>
+                                <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Command="{Binding RemoveCommand}"
+                                              Margin="6,0,0,0"
+                                              ToolTip.Tip="{loc:Tr Settings_Providers_RemoveExtraModel_Tip}"
+                                              AutomationProperties.Name="{loc:Tr Settings_Providers_RemoveExtraModel_AutoName}"/>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_AddExtraModel_Label}"
+                                      Command="{Binding AddExtraModelCommand}" HorizontalAlignment="Left"
+                                      ToolTip.Tip="{loc:Tr Settings_Providers_AddExtraModel_Tip}"
+                                      AutomationProperties.Name="{loc:Tr Settings_Providers_AddExtraModel_AutoName}"/>
+                      </StackPanel>
                     </StackPanel>
                   </StackPanel>
                 </StackPanel>
@@ -137,9 +278,12 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <!-- Network & custom headers -->
         <Border Classes="card page">
           <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <mi:MaterialIcon Kind="Earth" Width="16" Height="16"
+                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
               <c:DisclosureToggle IsChecked="{Binding NetworkAdvancedExpanded, Mode=TwoWay}"
                                   Label="{loc:Tr Settings_Providers_NetworkAdvanced_Title}"
                                   AutomationProperties.Name="{loc:Tr Settings_Providers_NetworkAdvanced_AutoName}"/>
@@ -147,6 +291,8 @@
             </StackPanel>
 
             <StackPanel Spacing="10" IsVisible="{Binding NetworkAdvancedExpanded}">
+              <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
               <c:SettingsRow Title="{loc:Tr Settings_Providers_Proxy_Title}"
                              Description="{loc:Tr Settings_Providers_Proxy_Desc}">
                 <TextBox x:Name="ProxyUrlBox" Width="280"

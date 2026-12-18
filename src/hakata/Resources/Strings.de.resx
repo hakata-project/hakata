@@ -4220,4 +4220,181 @@
   <data name="Workspace_VersionDiffTip" xml:space="preserve">
     <value>Aktuelle Übersetzung mit dem Original vergleichen</value>
   </data>
+  <data name="Onboarding_WindowTitle" xml:space="preserve">
+    <value>Willkommen bei Hakata</value>
+  </data>
+  <data name="Onboarding_StepIndicator" xml:space="preserve">
+    <value>Schritt {0} von {1}</value>
+  </data>
+  <data name="Onboarding_Welcome_Title" xml:space="preserve">
+    <value>Willkommen bei Hakata</value>
+  </data>
+  <data name="Onboarding_Welcome_Subtitle" xml:space="preserve">
+    <value>Schnelle, private KI-Übersetzung mit eigenen API-Schlüsseln oder lokalen Modellen.</value>
+  </data>
+  <data name="Onboarding_Welcome_FeatureKey" xml:space="preserve">
+    <value>Funktioniert mit OpenAI, OpenRouter, Gemini, DeepSeek, Ollama und jeder OpenAI-kompatiblen API</value>
+  </data>
+  <data name="Onboarding_Welcome_FeatureQuick" xml:space="preserve">
+    <value>Sofortige Schnellübersetzung aus jeder App per Tastenkürzel oder Doppel-Kopieren</value>
+  </data>
+  <data name="Onboarding_Welcome_FeaturePrivacy" xml:space="preserve">
+    <value>API-Schlüssel werden lokal verschlüsselt; integrierter Schutz vor Geheimnis-Leaks</value>
+  </data>
+  <data name="Onboarding_Welcome_Language" xml:space="preserve">
+    <value>Oberflächensprache</value>
+  </data>
+  <data name="Onboarding_Welcome_Theme" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="Onboarding_Provider_Title" xml:space="preserve">
+    <value>Anbieter verbinden</value>
+  </data>
+  <data name="Onboarding_Provider_Subtitle" xml:space="preserve">
+    <value>Wählen Sie eine Vorlage oder geben Sie einen OpenAI-kompatiblen Endpunkt ein. Weitere Anbieter können später hinzugefügt werden.</value>
+  </data>
+  <data name="Onboarding_Provider_PresetCustom" xml:space="preserve">
+    <value>Benutzerdefiniert</value>
+  </data>
+  <data name="Onboarding_Provider_PresetOllama" xml:space="preserve">
+    <value>Ollama (Lokal)</value>
+  </data>
+  <data name="Onboarding_Provider_KeyPlaceholderCloud" xml:space="preserve">
+    <value>sk-...</value>
+  </data>
+  <data name="Onboarding_Provider_KeyPlaceholderLocal" xml:space="preserve">
+    <value>Optional für lokale Modelle</value>
+  </data>
+  <data name="Onboarding_Provider_TestButton" xml:space="preserve">
+    <value>Testen &amp; Modelle laden</value>
+  </data>
+  <data name="Onboarding_Provider_Testing" xml:space="preserve">
+    <value>Verbinde…</value>
+  </data>
+  <data name="Onboarding_Provider_Connected" xml:space="preserve">
+    <value>Verbunden · {0} Modelle verfügbar</value>
+  </data>
+  <data name="Onboarding_Provider_ConnectedNoModels" xml:space="preserve">
+    <value>Verbunden, aber keine Modelle gelistet — Modell-ID manuell eingeben.</value>
+  </data>
+  <data name="Onboarding_Provider_KeyRequired" xml:space="preserve">
+    <value>Geben Sie einen API-Schlüssel ein, wählen Sie Ollama für lokale Modelle oder klicken Sie auf Überspringen.</value>
+  </data>
+  <data name="Onboarding_Provider_Timeout" xml:space="preserve">
+    <value>Zeitüberschreitung. Prüfen Sie URL und Netzwerk.</value>
+  </data>
+  <data name="Onboarding_Provider_Failed" xml:space="preserve">
+    <value>Verbindung fehlgeschlagen: {0}</value>
+  </data>
+  <data name="Onboarding_Prefs_Title" xml:space="preserve">
+    <value>Standardwerte festlegen</value>
+  </data>
+  <data name="Onboarding_Prefs_Subtitle" xml:space="preserve">
+    <value>Legen Sie Ihre Zielsprache und Tastenkürzel fest. Alles lässt sich später in den Einstellungen ändern.</value>
+  </data>
+  <data name="Onboarding_Prefs_TargetLangTitle" xml:space="preserve">
+    <value>Standard-Zielsprache</value>
+  </data>
+  <data name="Onboarding_Prefs_TargetLangDesc" xml:space="preserve">
+    <value>Die Sprache, in die Hakata standardmäßig übersetzt.</value>
+  </data>
+  <data name="Onboarding_Prefs_QuickHeader" xml:space="preserve">
+    <value>Schnellübersetzung</value>
+  </data>
+  <data name="Onboarding_Prefs_HotkeyTitle" xml:space="preserve">
+    <value>Globales Tastenkürzel ({0})</value>
+  </data>
+  <data name="Onboarding_Prefs_HotkeyDesc" xml:space="preserve">
+    <value>Text in einer beliebigen App markieren und Tastenkürzel drücken.</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle" xml:space="preserve">
+    <value>Doppel-Kopieren (Strg+C zweimal)</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc" xml:space="preserve">
+    <value>Strg+C zweimal schnell drücken, um markierten Text zu übersetzen.</value>
+  </data>
+  <data name="Onboarding_Prefs_ReadyProvider" xml:space="preserve">
+    <value>Bereit mit {0}</value>
+  </data>
+  <data name="Onboarding_Prefs_NoProviderNote" xml:space="preserve">
+    <value>Noch kein Anbieter verbunden — Sie können jederzeit einen in den Einstellungen hinzufügen.</value>
+  </data>
+  <data name="Onboarding_Action_Skip" xml:space="preserve">
+    <value>Überspringen</value>
+  </data>
+  <data name="Onboarding_Action_Back" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="Onboarding_Action_GetStarted" xml:space="preserve">
+    <value>Loslegen</value>
+  </data>
+  <data name="Onboarding_Action_Continue" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="Onboarding_Action_Finish" xml:space="preserve">
+    <value>Übersetzen starten</value>
+  </data>
+  <data name="Onboarding_Provider_AddAnother" xml:space="preserve">
+    <value>Weiteren Anbieter hinzufügen</value>
+  </data>
+  <data name="Onboarding_Provider_AddedHeader" xml:space="preserve">
+    <value>Hinzugefügte Anbieter</value>
+  </data>
+  <data name="Onboarding_Prefs_ReadyProvidersMore" xml:space="preserve">
+    <value>Bereit mit {0} (+{1} weitere)</value>
+  </data>
+  <data name="Settings_Providers_QuickAdd_Label" xml:space="preserve">
+    <value>Schnell hinzufügen</value>
+  </data>
+  <data name="Settings_Providers_PrimaryBadge" xml:space="preserve">
+    <value>Primär</value>
+  </data>
+  <data name="Settings_Providers_LocalBadge" xml:space="preserve">
+    <value>Lokal</value>
+  </data>
+  <data name="Settings_Providers_ModelsBadge" xml:space="preserve">
+    <value>{0} Modelle</value>
+  </data>
+  <data name="Settings_Providers_NotConfigured" xml:space="preserve">
+    <value>Noch nicht konfiguriert</value>
+  </data>
+  <data name="Settings_Providers_TestRow_Tip" xml:space="preserve">
+    <value>Diesen Anbieter testen und Modelle laden</value>
+  </data>
+  <data name="Settings_Providers_ExpandRow_Tip" xml:space="preserve">
+    <value>Details ein- oder ausklappen</value>
+  </data>
+  <data name="Onboarding_Provider_GetKey" xml:space="preserve">
+    <value>API-Schlüssel holen ↗</value>
+  </data>
+  <data name="Onboarding_Provider_PresetLmStudio" xml:space="preserve">
+    <value>LM Studio (Lokal)</value>
+  </data>
+  <data name="Onboarding_Provider_LocalDetected" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="Onboarding_Prefs_ActionTitle" xml:space="preserve">
+    <value>Schnellübersetzung-Aktion</value>
+  </data>
+  <data name="Onboarding_Prefs_ActionDesc" xml:space="preserve">
+    <value>Popup anzeigen oder markierten Text direkt ersetzen.</value>
+  </data>
+  <data name="Onboarding_Sample_Title" xml:space="preserve">
+    <value>Live-Übersetzung testen</value>
+  </data>
+  <data name="Onboarding_Sample_TryButton" xml:space="preserve">
+    <value>Beispiel übersetzen</value>
+  </data>
+  <data name="Onboarding_Sample_Translating" xml:space="preserve">
+    <value>Übersetze…</value>
+  </data>
+  <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
+    <value>Klicken Sie auf „Beispiel übersetzen“, um den Anbieter zu testen.</value>
+  </data>
+  <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
+    <value>Einrichtungsassistent</value>
+  </data>
+  <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
+    <value>Geführten Einrichtungsassistenten öffnen</value>
+  </data>
 </root>

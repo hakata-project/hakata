@@ -31,6 +31,7 @@ public partial class SettingsWindow : Window
     bool closeConfirmed;
     bool confirmingDiscard;
     bool skipInitialActivate;
+    internal bool OnboardingRequested { get; private set; }
     TextBox? searchBox;
     IconButton? clearSearchButton;
     ItemsPresenter? navItemsPresenter;
@@ -74,6 +75,11 @@ public partial class SettingsWindow : Window
         PickerUi.EnableOnDemand(this);
 
         // wire child pages to their respective view models and window context
+        ProvidersPageView.SetupWizardRequested += (_, _) =>
+        {
+            OnboardingRequested = true;
+            Close();
+        };
         PresetsPageView.Initialize(viewModel, this);
         GlossaryPageView.Initialize(viewModel, this);
         ProfilesPageView.Initialize(history, settingsService ?? viewModel.Service, this);

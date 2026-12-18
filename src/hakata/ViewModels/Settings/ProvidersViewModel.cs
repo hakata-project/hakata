@@ -29,6 +29,47 @@ public sealed partial class ProvidersViewModel : Observable
     readonly HttpClient http;
     CancellationTokenSource? modelsCts;
 
+    /// <summary>One quick-add preset chip shown on the Providers page.</summary>
+    public sealed class QuickPreset : Observable
+    {
+        readonly string? labelKey;
+        readonly string fixedLabel;
+
+        internal QuickPreset(string id, string defaultName, string baseUrl, string suggestedModel,
+            MaterialIconKind icon, string? labelKey = null)
+        {
+            Id = id;
+            DefaultName = defaultName;
+            BaseUrl = baseUrl;
+            SuggestedModel = suggestedModel;
+            Icon = icon;
+            this.labelKey = labelKey;
+            fixedLabel = defaultName;
+        }
+
+        public string Id { get; }
+        public string DefaultName { get; }
+        public string BaseUrl { get; }
+        public string SuggestedModel { get; }
+        public MaterialIconKind Icon { get; }
+        public string Label => labelKey is not null ? Loc.T(labelKey) : fixedLabel;
+
+        internal void RefreshLocalized()
+        {
+            if (labelKey is not null) OnPropertyChanged(nameof(Label));
+        }
+    }
+
+    public IReadOnlyList<QuickPreset> QuickPresets { get; } =
+    [
+        new("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6.2-sol", MaterialIconKind.CreationOutline),
+        new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-3.8-flash", MaterialIconKind.Routes),
+        new("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", MaterialIconKind.AutoAwesome),
+        new("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-flash", MaterialIconKind.CompassOutline),
+        new("ollama", "Ollama", "http://localhost:11434/v1", "gemma4:12b", MaterialIconKind.Laptop, labelKey: "Onboarding_Provider_PresetOllama"),
+        new("custom", "", "", "", MaterialIconKind.Plus, labelKey: "Onboarding_Provider_PresetCustom"),
+    ];
+
     [ObservableProperty] private string modelStatus = "";
     [ObservableProperty] private bool modelsLoading;
     [ObservableProperty] private bool showKey;
@@ -85,6 +126,7 @@ public sealed partial class ProvidersViewModel : Observable
     void RefreshLocalized()
     {
         Notify(nameof(KeyToggleText), nameof(KeyToggleAutomationName));
+        foreach (var preset in QuickPresets) preset.RefreshLocalized();
         foreach (var row in Rows) row.RefreshLocalized();
     }
 
@@ -133,8 +175,82 @@ public sealed partial class ProvidersViewModel : Observable
     {
         var row = new ProviderRow(this, new ProviderConfig { Name = NextProviderName() });
         Rows.Add(row);
+        RefreshPrimaryBadges();
         NotifyCatalogState();
         owner.OnProvidersChanged();
+    }
+
+    [RelayCommand]
+    void AddFromPreset(QuickPreset? preset)
+    {
+        if (preset is null) return;
+        if (preset.Id == "custom")
+        {
+            AddProvider();
+            return;
+        }
+
+        var name = UniqueProviderName(preset.DefaultName);
+        ProviderRow target;
+        // If there is only a single untouched empty row, fill it instead of leaving a blank row above
+        if (Rows.Count == 1 &&
+            string.IsNullOrWhiteSpace(Rows[0].BaseUrl) &&
+            string.IsNullOrWhiteSpace(Rows[0].ApiKey) &&
+            string.IsNullOrWhiteSpace(Rows[0].Model))
+        {
+            target = Rows[0];
+            target.Name = name;
+            target.BaseUrl = preset.BaseUrl;
+            target.Model = "";
+            target.IsExpanded = true;
+        }
+        else
+        {
+            target = new ProviderRow(this, new ProviderConfig
+            {
+                Name = name,
+                BaseUrl = preset.BaseUrl,
+                Model = "",
+            });
+            Rows.Add(target);
+        }
+
+        RefreshPrimaryBadges();
+        NotifyCatalogState();
+        owner.OnProvidersChanged();
+        if (SecretGuard.IsLocalEndpoint(preset.BaseUrl))
+            TestSingleRow(target);
+    }
+
+    string? PickDefaultModel(ProviderRow row, IReadOnlyList<ModelListing> catalog)
+    {
+        if (catalog.Count == 0) return null;
+        var url = Url(row);
+        var preset = QuickPresets.FirstOrDefault(p =>
+            p.BaseUrl.Length > 0 &&
+            string.Equals(p.BaseUrl, url, StringComparison.OrdinalIgnoreCase));
+        if (preset is { SuggestedModel.Length: > 0 })
+        {
+            var match = catalog.FirstOrDefault(m =>
+                string.Equals(m.Id, preset.SuggestedModel, StringComparison.OrdinalIgnoreCase));
+            if (match is not null) return match.Id;
+        }
+        return catalog[0].Id;
+    }
+
+    string UniqueProviderName(string baseName)
+    {
+        if (!Rows.Any(r => ProviderConfig.SameName(r.Name, baseName))) return baseName;
+        for (var i = 2; ; i++)
+        {
+            var candidate = $"{baseName} {i}";
+            if (!Rows.Any(r => ProviderConfig.SameName(r.Name, candidate))) return candidate;
+        }
+    }
+
+    void RefreshPrimaryBadges()
+    {
+        foreach (var row in Rows) row.RefreshPrimary();
     }
 
     string NextProviderName()
@@ -149,6 +265,7 @@ public sealed partial class ProvidersViewModel : Observable
     internal void RemoveProvider(ProviderRow row)
     {
         Rows.Remove(row);
+        RefreshPrimaryBadges();
         NotifyCatalogState();
         owner.OnProvidersChanged();
         QueueModelsReload();
@@ -207,6 +324,79 @@ public sealed partial class ProvidersViewModel : Observable
     [RelayCommand]
     void TestConnection() => Reload(TimeSpan.Zero, probe: true);
 
+    /// <summary>Probes a single provider card and reports the result inline on that card.</summary>
+    internal void TestSingleRow(ProviderRow row)
+    {
+        _ = TestSingleRowAsync(row);
+    }
+
+    async Task TestSingleRowAsync(ProviderRow row)
+    {
+        var url = Url(row);
+        if (url.Length == 0)
+        {
+            row.RowStatusOk = false;
+            row.RowStatusDetail = "";
+            row.RowStatus = Loc.T("SettingsVM_Providers_EnterApiLinkFirst");
+            return;
+        }
+        if (!SettingsValidator.IsHttp(url))
+        {
+            row.RowStatusOk = false;
+            row.RowStatusDetail = "";
+            row.RowStatus = Loc.T("Validation_ProviderInvalidBaseUrl", row.Label);
+            return;
+        }
+
+        row.IsTesting = true;
+        row.RowStatusOk = false;
+        row.RowStatusDetail = "";
+        row.RowStatus = Loc.T("SettingsVM_Providers_Connecting");
+
+        var apiKey = row.ApiKey?.Trim() ?? "";
+        using var cts = new CancellationTokenSource(RequestTimeout);
+        try
+        {
+            var chat = await CatalogApi.ListModelCatalogAsync(http, url, apiKey, cts.Token, owner.BuildCustomHeaders());
+            var speech = await AudioCatalogAsync(url, apiKey, type: null, cts.Token);
+            var sound = await AudioCatalogAsync(url, apiKey, type: "tts", cts.Token);
+
+            row.ChatCatalog = chat;
+            Fill(row.Models, chat.Select(m => m.Id));
+            row.SpeechCatalog = speech;
+            row.SoundCatalog = sound;
+            owner.Service.SetCachedCatalogs(url, apiKey,
+                new SettingsService.CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
+
+            if (string.IsNullOrWhiteSpace(row.Model) && chat.Count > 0)
+                row.Model = PickDefaultModel(row, chat) ?? chat[0].Id;
+
+            row.RowStatusOk = true;
+            row.RowStatus = chat.Count == 0
+                ? Loc.T("SettingsVM_Providers_ConnectedNoModels")
+                : Loc.T("SettingsVM_Providers_ConnectedCount", chat.Count);
+
+            NotifyCatalogState();
+            owner.OnCatalogsLoaded();
+        }
+        catch (OperationCanceledException)
+        {
+            row.RowStatusOk = false;
+            row.RowStatus = Loc.T("SettingsVM_Providers_ConnectionFailedTimedOut");
+        }
+        catch (Exception ex)
+        {
+            row.RowStatusOk = false;
+            var requestUrl = ProviderErrors.SafeUrl(() => ProviderUrls.ModelsUrl(url));
+            row.RowStatus = ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':'), requestUrl);
+            row.RowStatusDetail = ex.Message;
+        }
+        finally
+        {
+            row.IsTesting = false;
+        }
+    }
+
     /// <summary>One row's fetch outcome: null chat means the chat call failed and the row keeps its old list.</summary>
     readonly record struct RowCatalogs(ProviderRow Row, IReadOnlyList<ModelListing>? Chat,
         IReadOnlyList<ModelListing> Speech, IReadOnlyList<ModelListing> Sound, string? PickedDefault);
@@ -234,9 +424,9 @@ public sealed partial class ProvidersViewModel : Observable
             {
                 var catalog = await CatalogApi.ListModelCatalogAsync(http, url, apiKey, rowCts.Token, owner.BuildCustomHeaders());
                 chat = catalog;
-                // a pasted link is enough: the provider's own first model fills an empty field
+                // a pasted link is enough: pick the preset's suggested model if present, else the first listed
                 if (string.IsNullOrWhiteSpace(row.Model) && catalog.Count > 0)
-                    pickedDefault = catalog[0].Id;
+                    pickedDefault = PickDefaultModel(row, catalog);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (OperationCanceledException) { failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label)); }

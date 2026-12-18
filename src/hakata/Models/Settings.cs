@@ -209,6 +209,7 @@ public sealed class AppSettings
     public double SidebarWidth { get; set; } = DefaultSidebarWidth; // dragged width of the history sidebar
     public const int SettingsTabCount = 9; // the TabItems of SettingsWindow.axaml
     public int SettingsTab { get; set; } // the tab the settings dialog opens on, remembered across runs
+    public bool OnboardingCompleted { get; set; } // true once the user completes or skips the first-run wizard
     public QualityTier Tier { get; set; } = QualityTier.Standard;
 
     // a Latin-letter line under texts in a non-Latin script, one extra request per run
@@ -327,6 +328,10 @@ public sealed class AppSettings
     [JsonIgnore]
     public bool HasProvider =>
         Providers.Any(p => !string.IsNullOrWhiteSpace(p.BaseUrl));
+
+    /// <summary>True when this profile should show the first-run onboarding wizard on launch.</summary>
+    [JsonIgnore]
+    public bool NeedsOnboarding => !OnboardingCompleted && !HasProvider;
 
     /// <summary>
     /// Where a quality tier sends: its own provider and model when set, else the shared defaults.
