@@ -12,7 +12,7 @@
       <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
     </DataTemplate>
     <DataTemplate x:Key="EffortChoiceTemplate" x:DataType="vm:SlotsViewModel+EffortChoice">
-      <TextBlock Text="{Binding Label}"/>
+      <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
     </DataTemplate>
   </UserControl.Resources>
 
@@ -174,38 +174,41 @@
               </c:SearchablePicker>
             </c:SettingsRow>
 
-            <Border Height="1" Background="{DynamicResource LineSoft}"/>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                           Description="{loc:Tr Settings_Quick_Provider_Desc}"
+                           IsVisible="{Binding Slots.ShowQuickTranslateProvider}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTranslateProviderBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.QuickTranslateProviders}"
+                                  SelectedItem="{Binding Slots.QuickTranslateProviderChoice, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource ProviderChoiceTemplate}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_Quick_ProviderTip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_Quick_ProviderAutoName}"/>
+            </c:SettingsRow>
 
-            <Grid Classes="fieldRow" ColumnDefinitions="92,*,140" Margin="0,0,0,2">
-              <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
-              <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Width="116" Margin="0,0,8,0" Classes="field"
-                           Text="{loc:Tr Settings_Common_Provider_Label}"
-                           IsVisible="{Binding Slots.ShowQuickTranslateProvider}"/>
-                <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
-              </Grid>
-              <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
-            </Grid>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                           Description="{loc:Tr Settings_Models_Quick_Subtitle}"
+                           ShowDivider="True">
+              <c:ModelPicker x:Name="QuickTranslateModelBox" Width="280"
+                             Text="{Binding Slots.QuickTranslateModel, Mode=TwoWay}"
+                             ItemsSource="{Binding Slots.QuickTranslateProviderModels}"
+                             FavoriteModels="{Binding FavoriteModels}"
+                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                             PlaceholderText="{Binding Slots.QuickTranslateFallbackHint}"
+                             ToolTip.Tip="{Binding Slots.QuickTranslateRouteTip}"
+                             AutomationProperties.Name="{loc:Tr Settings_Models_Quick_ModelAutoName}"/>
+            </c:SettingsRow>
 
-            <c:TierRoutingRow Title="{loc:Tr Settings_Models_Quick_Title}" Subtitle="{loc:Tr Settings_Models_Quick_Subtitle}"
-                              ShowProvider="{Binding Slots.ShowQuickTranslateProvider}"
-                              Providers="{Binding Slots.QuickTranslateProviders}"
-                              SelectedProvider="{Binding Slots.QuickTranslateProviderChoice, Mode=TwoWay}"
-                              ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
-                              ProviderToolTip="{loc:Tr Settings_Models_Quick_ProviderTip}"
-                              ProviderAutomationName="{loc:Tr Settings_Models_Quick_ProviderAutoName}"
-                              ModelText="{Binding Slots.QuickTranslateModel, Mode=TwoWay}"
-                              Models="{Binding Slots.QuickTranslateProviderModels}"
-                              FavoriteModels="{Binding FavoriteModels}"
-                              ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                              ModelPlaceholder="{Binding Slots.QuickTranslateFallbackHint}"
-                              ModelToolTip="{Binding Slots.QuickTranslateRouteTip}"
-                              ModelAutomationName="{loc:Tr Settings_Models_Quick_ModelAutoName}"
-                              Efforts="{Binding Slots.QuickTranslateEfforts}"
-                              SelectedEffort="{Binding Slots.QuickTranslateEffortChoice, Mode=TwoWay}"
-                              EffortTemplate="{StaticResource EffortChoiceTemplate}"
-                              EffortToolTip="{loc:Tr Settings_Models_Quick_EffortTip}"
-                              EffortAutomationName="{loc:Tr Settings_Models_Quick_EffortAutoName}"/>
+            <c:SettingsRow Title="{loc:Tr Settings_Quick_Effort_Title}"
+                           Description="{loc:Tr Settings_Quick_Effort_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTranslateEffortBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.QuickTranslateEfforts}"
+                                  SelectedItem="{Binding Slots.QuickTranslateEffortChoice, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource EffortChoiceTemplate}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_Quick_EffortTip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_Quick_EffortAutoName}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

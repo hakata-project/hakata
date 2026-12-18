@@ -4754,4 +4754,13 @@
   <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
     <value>アップデートをダウンロード中… {0}%</value>
   </data>
+  <data name="Settings_Quick_Provider_Desc" xml:space="preserve">
+    <value>クイック翻訳専用のプロバイダー（任意）</value>
+  </data>
+  <data name="Settings_Quick_Effort_Title" xml:space="preserve">
+    <value>推論レベル</value>
+  </data>
+  <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
+    <value>クイック翻訳の推論レベル（任意）</value>
+  </data>
 </root>

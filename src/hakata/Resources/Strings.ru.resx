@@ -4754,4 +4754,13 @@
   <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
     <value>Загрузка обновления… {0}%</value>
   </data>
+  <data name="Settings_Quick_Provider_Desc" xml:space="preserve">
+    <value>Отдельный провайдер для Quick Translate (опционально)</value>
+  </data>
+  <data name="Settings_Quick_Effort_Title" xml:space="preserve">
+    <value>Уровень рассуждения</value>
+  </data>
+  <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
+    <value>Уровень рассуждения для Quick Translate (опционально)</value>
+  </data>
 </root>

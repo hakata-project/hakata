@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -338,6 +339,65 @@ public partial class UiTests
             finally
             {
                 win.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void QuickTranslateModelControlsAlignInStandardSettingsRows()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settings = services.GetRequiredService<SettingsService>().Settings;
+            settings.Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-5-mini" },
+                new ProviderConfig { Name = "OpenRouter", BaseUrl = "https://openrouter.ai/api/v1", Model = "openai/gpt-5-mini" },
+            ];
+
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var quickTab = window.FindControl<Control>("QuickTranslateTab")!;
+                tabs.SelectedItem = quickTab;
+                Pump(10);
+
+                var page = window.FindControl<Hakata.Views.Settings.QuickTranslatePage>("QuickTranslatePageView")!;
+                Assert.Empty(VisualExtensions.GetVisualDescendants(page).OfType<TierRoutingRow>());
+
+                var tier = page.FindControl<SearchablePicker>("QuickTierBox")!;
+                var provider = page.FindControl<SearchablePicker>("QuickTranslateProviderBox")!;
+                var model = page.FindControl<ModelPicker>("QuickTranslateModelBox")!;
+                var effort = page.FindControl<SearchablePicker>("QuickTranslateEffortBox")!;
+
+                Control[] controls = [tier, provider, model, effort];
+                foreach (var c in controls)
+                {
+                    Assert.True(c.IsEffectivelyVisible);
+                    Assert.Equal(280.0, c.Bounds.Width, precision: 1);
+                }
+
+                var tierLeft = tier.TranslatePoint(new Point(0, 0), page)!.Value.X;
+                var tierRight = tier.TranslatePoint(new Point(tier.Bounds.Width, 0), page)!.Value.X;
+                foreach (var c in controls)
+                {
+                    var left = c.TranslatePoint(new Point(0, 0), page)!.Value.X;
+                    var right = c.TranslatePoint(new Point(c.Bounds.Width, 0), page)!.Value.X;
+                    Assert.True(System.Math.Abs(left - tierLeft) <= 0.5, $"Left mismatch for {c.Name}: {left} vs {tierLeft}");
+                    Assert.True(System.Math.Abs(right - tierRight) <= 0.5, $"Right mismatch for {c.Name}: {right} vs {tierRight}");
+                }
+
+                var index = SettingsSearchIndex.Build(tabs);
+                Assert.Contains(SettingsSearchIndex.Search(index, Loc.T("Settings_Quick_Effort_Title")),
+                    e => e.Target is SettingsRow r && r.Title == Loc.T("Settings_Quick_Effort_Title"));
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
             }
         });
     }

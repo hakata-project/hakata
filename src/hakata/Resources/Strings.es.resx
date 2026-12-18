@@ -4754,4 +4754,13 @@
   <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
     <value>Descargando actualización… {0}%</value>
   </data>
+  <data name="Settings_Quick_Provider_Desc" xml:space="preserve">
+    <value>Proveedor dedicado opcional para traducción rápida</value>
+  </data>
+  <data name="Settings_Quick_Effort_Title" xml:space="preserve">
+    <value>Esfuerzo de razonamiento</value>
+  </data>
+  <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
+    <value>Esfuerzo de razonamiento opcional para traducción rápida</value>
+  </data>
 </root>

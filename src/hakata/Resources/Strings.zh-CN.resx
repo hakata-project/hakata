@@ -4754,4 +4754,13 @@
   <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
     <value>正在下载更新… {0}%</value>
   </data>
+  <data name="Settings_Quick_Provider_Desc" xml:space="preserve">
+    <value>快速翻译专用服务商（可选）</value>
+  </data>
+  <data name="Settings_Quick_Effort_Title" xml:space="preserve">
+    <value>推理强度</value>
+  </data>
+  <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
+    <value>快速翻译的推理强度（可选）</value>
+  </data>
 </root>
