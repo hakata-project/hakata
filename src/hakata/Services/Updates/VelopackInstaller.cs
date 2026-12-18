@@ -202,6 +202,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         const int MaxStringBytes = 4 * 1024 * 1024;
         const int MaxBufferBytes = 64 * 1024 * 1024;
         const long MaxPackageBytes = 512L * 1024 * 1024;
+        internal const double MaxTimeoutMinutes = 24 * 60;
 
         readonly string userAgent;
         readonly HttpClient http;
@@ -224,50 +225,71 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         public async Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30)
         {
             using var cts = TimeoutCts(timeout, CancellationToken.None);
-            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
-            var bytes = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxStringBytes, cts.Token).ConfigureAwait(false);
-            return Encoding.UTF8.GetString(bytes);
+            try
+            {
+                using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+                var bytes = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxStringBytes, cts.Token).ConfigureAwait(false);
+                return Encoding.UTF8.GetString(bytes);
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new TimeoutException("Update request timed out.", ex);
+            }
         }
 
         public async Task<byte[]> DownloadBytes(string url, IDictionary<string, string>? headers = null, double timeout = 30)
         {
             using var cts = TimeoutCts(timeout, CancellationToken.None);
-            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
-            return await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxBufferBytes, cts.Token).ConfigureAwait(false);
+            try
+            {
+                using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+                return await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxBufferBytes, cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new TimeoutException("Update request timed out.", ex);
+            }
         }
 
         public async Task DownloadFile(string url, string targetFile, Action<int> progress,
             IDictionary<string, string>? headers = null, double timeout = 30, CancellationToken cancelToken = default)
         {
             using var cts = TimeoutCts(timeout, cancelToken);
-            using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
-            var total = res.Content.Headers.ContentLength;
-            if (total is > MaxPackageBytes)
-                throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
-
-            await using var src = await res.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
-            await using var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            var buffer = new byte[81920];
-            long written = 0;
-            var lastPercent = -1;
-            int read;
-            while ((read = await src.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
+            try
             {
-                written += read;
-                if (written > MaxPackageBytes)
+                using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
+                var total = res.Content.Headers.ContentLength;
+                if (total is > MaxPackageBytes)
                     throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
-                await dst.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
-                if (total is > 0)
+
+                await using var src = await res.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+                await using var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                var buffer = new byte[81920];
+                long written = 0;
+                var lastPercent = -1;
+                int read;
+                while ((read = await src.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
                 {
-                    var pct = (int)Math.Clamp(written * 100L / total.Value, 0, 100);
-                    if (pct != lastPercent)
+                    written += read;
+                    if (written > MaxPackageBytes)
+                        throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
+                    await dst.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                    if (total is > 0)
                     {
-                        lastPercent = pct;
-                        progress?.Invoke(pct);
+                        var pct = (int)Math.Clamp(written * 100L / total.Value, 0, 100);
+                        if (pct != lastPercent)
+                        {
+                            lastPercent = pct;
+                            progress?.Invoke(pct);
+                        }
                     }
                 }
+                if (lastPercent < 100) progress?.Invoke(100);
             }
-            if (lastPercent < 100) progress?.Invoke(100);
+            catch (OperationCanceledException ex) when (!cancelToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("Update download timed out.", ex);
+            }
         }
 
         async Task<HttpResponseMessage> SendFollowingHttpsRedirectsAsync(
@@ -311,11 +333,19 @@ internal sealed class VelopackInstaller : IUpdateInstaller
             throw new HttpRequestException("Too many redirects while downloading update.");
         }
 
-        static CancellationTokenSource TimeoutCts(double timeoutSeconds, CancellationToken ct)
+        // Velopack's IFileDownloader timeout parameter is expressed in minutes (default 30 min).
+        internal static TimeSpan? TimeoutDuration(double timeoutMinutes)
+        {
+            if (timeoutMinutes <= 0 || double.IsNaN(timeoutMinutes) || double.IsInfinity(timeoutMinutes))
+                return null;
+            return TimeSpan.FromMinutes(Math.Min(timeoutMinutes, MaxTimeoutMinutes));
+        }
+
+        static CancellationTokenSource TimeoutCts(double timeoutMinutes, CancellationToken ct)
         {
             var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            if (timeoutSeconds > 0 && !double.IsInfinity(timeoutSeconds) && !double.IsNaN(timeoutSeconds))
-                cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+            if (TimeoutDuration(timeoutMinutes) is { } delay)
+                cts.CancelAfter(delay);
             return cts;
         }
 

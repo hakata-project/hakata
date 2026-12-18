@@ -141,7 +141,7 @@ internal sealed partial class UpdateViewModel : Observable
             }
             Render(UpdateViewState.DownloadFailed);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
             if (!token.IsCancellationRequested) Render(UpdateViewState.DownloadFailed);

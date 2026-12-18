@@ -344,7 +344,8 @@ public partial class SelfTest
     }
 
     sealed class FakeInstaller(bool available, bool canStage, string? pending = null, string? downloads = "9.9.9",
-        bool arms = true, UpdateOutcome discard = UpdateOutcome.Succeeded) : IUpdateInstaller
+        bool arms = true, UpdateOutcome discard = UpdateOutcome.Succeeded,
+        Func<CancellationToken, Task<string?>>? downloadOverride = null) : IUpdateInstaller
     {
         public bool IsAvailable => available;
         public bool CanStage => canStage;
@@ -353,6 +354,7 @@ public partial class SelfTest
         public Task<string?> CheckAsync(CancellationToken cancellationToken = default) => Task.FromResult(downloads);
         public Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default)
         {
+            if (downloadOverride is not null) return downloadOverride(cancellationToken);
             progress.Report(0.5);
             return Task.FromResult(downloads);
         }
@@ -406,6 +408,53 @@ public partial class SelfTest
         var ready = new UpdateViewModel(release, meta, new FakeInstaller(true, true), ignore: t => ignored = t);
         ready.IgnoreOrDiscardCommand.Execute(null);
         Assert.True(ignored == "9.9.9", "ignore records the release tag");
+    }
+
+    /// <summary>Velopack's downloader timeout is specified in minutes, and an unrequested timeout/cancellation
+    /// during download must surface DownloadFailed rather than freezing the window in Downloading.</summary>
+    [Fact]
+    public async Task UpdateDownloaderTimeoutMinutesAndFailureRecovery()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(30), VelopackInstaller.GuardedFileDownloader.TimeoutDuration(30));
+        Assert.Equal(TimeSpan.FromSeconds(30), VelopackInstaller.GuardedFileDownloader.TimeoutDuration(0.5));
+        Assert.Null(VelopackInstaller.GuardedFileDownloader.TimeoutDuration(0));
+        Assert.Null(VelopackInstaller.GuardedFileDownloader.TimeoutDuration(-5));
+        Assert.Null(VelopackInstaller.GuardedFileDownloader.TimeoutDuration(double.NaN));
+        Assert.Null(VelopackInstaller.GuardedFileDownloader.TimeoutDuration(double.PositiveInfinity));
+        Assert.Equal(
+            TimeSpan.FromMinutes(VelopackInstaller.GuardedFileDownloader.MaxTimeoutMinutes),
+            VelopackInstaller.GuardedFileDownloader.TimeoutDuration(1e9));
+
+        var meta = new AppMetadata();
+        var release = new UpdateResponse("9.9.9", "https://example.test/r", "notes");
+
+        // Internal timeout/cancellation while the window is still open must recover to DownloadFailed.
+        var unrequestedCancel = new UpdateViewModel(release, meta, new FakeInstaller(true, true,
+            downloadOverride: _ => Task.FromException<string?>(new TaskCanceledException("timed out"))));
+        await unrequestedCancel.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateViewState.DownloadFailed, unrequestedCancel.State);
+        Assert.True(unrequestedCancel.CanDownload);
+
+        var timedOut = new UpdateViewModel(release, meta, new FakeInstaller(true, true,
+            downloadOverride: _ => Task.FromException<string?>(new TimeoutException("timed out"))));
+        await timedOut.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateViewState.DownloadFailed, timedOut.State);
+        Assert.True(timedOut.CanDownload);
+
+        // Explicit window-close cancellation must stay quiet without flipping to DownloadFailed.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var userCancelled = new UpdateViewModel(release, meta, new FakeInstaller(true, true,
+            downloadOverride: async ct =>
+            {
+                started.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return "9.9.9";
+            }));
+        var task = userCancelled.DownloadCommand.ExecuteAsync(null);
+        await started.Task;
+        userCancelled.Cancel();
+        await task;
+        Assert.Equal(UpdateViewState.Downloading, userCancelled.State);
     }
 
     /// <summary>A base URL that already ends in /chat/completions must still lose any query string
