@@ -123,7 +123,7 @@
 
                     <!-- Name, status pills, and subtitle -->
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="3">
                         <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
                         <c:ChipBadge Text="{loc:Tr Settings_Profiles_Badge_Current}"
@@ -140,7 +140,7 @@
                                          Foreground="{DynamicResource AccentForeground}"
                                          IsVisible="{Binding IsProtected}"
                                          VerticalAlignment="Center"/>
-                      </StackPanel>
+                      </WrapPanel>
                       <TextBlock Text="{Binding Subtitle}" Classes="hint"
                                  TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>

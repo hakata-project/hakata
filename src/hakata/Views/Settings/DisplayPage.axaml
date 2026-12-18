@@ -153,7 +153,7 @@
             <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
                            Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="280" ShowSearch="False"
+              <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="320" ShowSearch="False"
                                   ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
                                   SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Display_OnTrigger_AutoName}">
@@ -168,7 +168,7 @@
             <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTarget_Title}"
                            Description="{loc:Tr Settings_Display_QuickTarget_Desc}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="QuickTargetLangBox" Width="280"
+              <c:SearchablePicker x:Name="QuickTargetLangBox" Width="320"
                                   ItemsSource="{Binding QuickTargetLangChoices}"
                                   SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
                                   SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
@@ -185,7 +185,7 @@
             <c:SettingsRow Title="{loc:Tr Settings_Display_QuickFallback_Title}"
                            Description="{loc:Tr Settings_Display_QuickFallback_Desc}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="280"
+              <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="320"
                                   ItemsSource="{Binding QuickFallbackLangChoices}"
                                   SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
                                   SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
@@ -202,7 +202,7 @@
             <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPreset_Title}"
                            Description="{loc:Tr Settings_Display_QuickPreset_Desc}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="QuickPresetBox" Width="280" ShowSearch="False"
+              <c:SearchablePicker x:Name="QuickPresetBox" Width="320" ShowSearch="False"
                                   ItemsSource="{Binding QuickPresetChoices}"
                                   SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Display_QuickPreset_AutoName}">
@@ -217,7 +217,7 @@
             <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTier_Title}"
                            Description="{loc:Tr Settings_Display_QuickTier_Desc}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="QuickTierBox" Width="280" ShowSearch="False"
+              <c:SearchablePicker x:Name="QuickTierBox" Width="320" ShowSearch="False"
                                   ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
                                   SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Display_QuickTier_AutoName}">

@@ -1227,8 +1227,9 @@
                 <ControlTemplate>
                     <Border Name="PART_Card" Classes="card page">
                         <StackPanel Spacing="{TemplateBinding Spacing}">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
                                 <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                        Margin="0,0,10,0"
                                         Background="{DynamicResource AccentSoft}"
                                         VerticalAlignment="Center"
                                         IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
@@ -1241,7 +1242,8 @@
                                     <TextBlock Text="{TemplateBinding Description}" Classes="hint"
                                                IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                                 </StackPanel>
-                                <ContentPresenter Grid.Column="2" Content="{TemplateBinding HeaderAction}"
+                                <ContentPresenter Grid.Column="2" Margin="10,0,0,0"
+                                                  Content="{TemplateBinding HeaderAction}"
                                                   VerticalAlignment="Center"/>
                             </Grid>
                             <Border Height="1" Background="{DynamicResource LineSoft}"

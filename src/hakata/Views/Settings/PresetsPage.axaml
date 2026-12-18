@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:m="using:Hakata.Models"
              xmlns:mi="using:Material.Icons.Avalonia"
@@ -55,7 +56,8 @@
                       <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
                                  Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
                       <TextBlock Text="{Binding Context}" Classes="hint"
-                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding Context, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                     </StackPanel>
                   </Grid>
                 </DataTemplate>
