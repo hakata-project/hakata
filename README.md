@@ -39,7 +39,8 @@
 ## Features
 
 - **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
-- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection and a system tray icon.
+- **Auto-detect language routing** - with *Detect Language* as the source, rules map the detected language to a target (exact match or a `*` wildcard), separately for the main window and Quick Translate.
+- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection, its own provider, model and effort routing in a dedicated settings tab, and a system tray icon.
 - **Model routing** - a model and reasoning effort per tier, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
 - **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
 - **Glossary** - per-language-pair and case-sensitivity rules to keep domain terms consistent.
@@ -52,6 +53,7 @@
 - **Voice** - dictate instead of typing, or have the finished text read back to you.
 - **Transliteration** - a Latin-letter line under Cyrillic, Arabic, CJK and other non-Latin scripts.
 - **Profiles** - separate data folders with history, settings and keys, switchable without restart.
+- **Multi-language UI** - the interface itself in English, German, Spanish, French, Japanese, Russian and Chinese, switchable live in Settings → Display.
 
 ## Requirements
 
@@ -89,6 +91,8 @@ Anything that speaks `/chat/completions` works. These two are the ones Hakata is
 | OpenRouter | `https://openrouter.ai/api/v1` | `google/gemini-3.8-flash` |
 
 ## Quick start
+
+On the first run a three-step onboarding wizard walks you through adding a provider, picking models and setting preferences. Afterwards:
 
 1. Open **Settings** with <kbd>Ctrl</kbd>+<kbd>,</kbd> and fill in a base URL, an API key and a model - or point it at a local server and leave the key empty.
 2. Choose the language pair, or leave the source on *Detect Language*.
