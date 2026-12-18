@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Avalonia;
@@ -311,24 +309,17 @@ public sealed class GlobalHotkeyService : IDisposable
     [SupportedOSPlatform("windows")]
     async Task<string> CaptureSelectedTextAsync(IClipboard clipboard, int gen)
     {
-        var wasEmpty = Win32Copy.CountClipboardFormats() == 0;
+        var wasEmpty = Win32Input.CountClipboardFormats() == 0;
         var previousText = wasEmpty ? null : await TryReadClipboardTextOnceAsync(clipboard);
         if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
         var seqBefore = Win32Input.GetClipboardSequenceNumber();
-        if (!Win32Copy.SendCopyShortcut())
+        if (!Win32Input.SendCopyShortcut())
             return "";
 
-        for (var i = 0; i < 10; i++)
-        {
-            if (Win32Input.GetClipboardSequenceNumber() != seqBefore)
-                break;
-            await Task.Delay(20);
-            if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
-        }
-
-        if (Win32Input.GetClipboardSequenceNumber() == seqBefore)
+        if (!await WaitForClipboardChangeAsync(seqBefore, maxAttempts: 10,
+                () => disposed || hotkeyCaptureGen != gen || hostWindow is null))
             return "";
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
@@ -364,112 +355,6 @@ public sealed class GlobalHotkeyService : IDisposable
 
     internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor, uint targetPid = 0, string text = "") =>
         new(text, ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false, TargetPid: targetPid);
-
-    [SupportedOSPlatform("windows")]
-    static class Win32Copy
-    {
-        const uint INPUT_KEYBOARD = 1;
-        const uint KEYEVENTF_KEYUP = 0x0002;
-        const ushort VK_SHIFT = 0x10;
-        const ushort VK_CONTROL = 0x11;
-        const ushort VK_MENU = 0x12;
-        const ushort VK_LSHIFT = 0xA0;
-        const ushort VK_RSHIFT = 0xA1;
-        const ushort VK_LCONTROL = 0xA2;
-        const ushort VK_RCONTROL = 0xA3;
-        const ushort VK_LMENU = 0xA4;
-        const ushort VK_RMENU = 0xA5;
-        const ushort VK_LWIN = 0x5B;
-        const ushort VK_RWIN = 0x5C;
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct INPUT
-        {
-            public uint Type;
-            public INPUTUNION U;
-        }
-
-        [StructLayout(LayoutKind.Explicit)]
-        struct INPUTUNION
-        {
-            [FieldOffset(0)] public MOUSEINPUT mi;
-            [FieldOffset(0)] public KEYBDINPUT ki;
-            [FieldOffset(0)] public HARDWAREINPUT hi;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct MOUSEINPUT
-        {
-            public int dx;
-            public int dy;
-            public uint mouseData;
-            public uint dwFlags;
-            public uint time;
-            public IntPtr dwExtraInfo;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct KEYBDINPUT
-        {
-            public ushort wVk;
-            public ushort wScan;
-            public uint dwFlags;
-            public uint time;
-            public IntPtr dwExtraInfo;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct HARDWAREINPUT
-        {
-            public uint uMsg;
-            public ushort wParamL;
-            public ushort wParamH;
-        }
-
-        [DllImport("user32.dll")]
-        internal static extern int CountClipboardFormats();
-
-        [DllImport("user32.dll")]
-        static extern short GetAsyncKeyState(int vKey);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
-
-        internal static bool SendCopyShortcut()
-        {
-            var inputs = new List<INPUT>(16);
-            ReleaseIfDown(inputs, VK_MENU, VK_LMENU, VK_RMENU, VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
-            inputs.Add(Key(VK_CONTROL, keyUp: false));
-            inputs.Add(Key(Win32Input.VK_C, keyUp: false));
-            inputs.Add(Key(Win32Input.VK_C, keyUp: true));
-            inputs.Add(Key(VK_CONTROL, keyUp: true));
-
-            var arr = inputs.ToArray();
-            return SendInput((uint)arr.Length, arr, Marshal.SizeOf<INPUT>()) == (uint)arr.Length;
-        }
-
-        static void ReleaseIfDown(List<INPUT> inputs, params ushort[] keys)
-        {
-            foreach (var vk in keys)
-            {
-                if ((GetAsyncKeyState(vk) & 0x8000) != 0)
-                    inputs.Add(Key(vk, keyUp: true));
-            }
-        }
-
-        static INPUT Key(ushort vk, bool keyUp) => new()
-        {
-            Type = INPUT_KEYBOARD,
-            U = new INPUTUNION
-            {
-                ki = new KEYBDINPUT
-                {
-                    wVk = vk,
-                    dwFlags = keyUp ? KEYEVENTF_KEYUP : 0,
-                },
-            },
-        };
-    }
 
     void HandleRawInput(IntPtr lParam)
     {
@@ -515,15 +400,8 @@ public sealed class GlobalHotkeyService : IDisposable
         var clipboard = hostWindow?.Clipboard;
         if (clipboard is null) return;
 
-        for (var i = 0; i < 6; i++)
-        {
-            if (Win32Input.GetClipboardSequenceNumber() != seqBeforeFirst)
-                break;
-            await Task.Delay(20);
-            if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
-        }
-
-        if (Win32Input.GetClipboardSequenceNumber() == seqBeforeFirst)
+        if (!await WaitForClipboardChangeAsync(seqBeforeFirst, maxAttempts: 6,
+                () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled))
             return;
 
         if (Win32Input.IsClipboardMonitoringExcluded())
@@ -539,6 +417,21 @@ public sealed class GlobalHotkeyService : IDisposable
             cursor,
             FromDoubleCopy: true,
             TargetPid: targetPid));
+    }
+
+    [SupportedOSPlatform("windows")]
+    static async Task<bool> WaitForClipboardChangeAsync(uint baselineSeq, int maxAttempts, Func<bool> shouldCancel)
+    {
+        for (var i = 0; i < maxAttempts; i++)
+        {
+            if (Win32Input.GetClipboardSequenceNumber() != baselineSeq)
+                return true;
+            await Task.Delay(20);
+            if (shouldCancel())
+                return false;
+        }
+
+        return Win32Input.GetClipboardSequenceNumber() != baselineSeq;
     }
 
     async Task HandleClipboardUpdateAsync()

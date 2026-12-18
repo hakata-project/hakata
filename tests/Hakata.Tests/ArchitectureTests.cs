@@ -9,6 +9,7 @@ using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
+using Material.Icons;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -144,12 +145,12 @@ public sealed class ArchitectureTests : SelfTestBase
             Assert.Null(cache.Get("https://api.example.com/v1", "secret"));
 
             var now = DateTimeOffset.UtcNow;
-            var fresh = new SettingsService.CachedCatalogs(
+            var fresh = new CachedCatalogs(
                 [new ModelListing("gpt-4o", 2.5, 10.0)],
                 [],
                 [],
                 now - TimeSpan.FromMinutes(5));
-            var expired = new SettingsService.CachedCatalogs(
+            var expired = new CachedCatalogs(
                 [new ModelListing("old-model", 1.0, 2.0)],
                 [],
                 [],
@@ -784,5 +785,62 @@ public sealed class ArchitectureTests : SelfTestBase
 
         var deduplicatedKnown = SlotRouting.BuildEffortValues(["low", "high"], storedEffort: "HIGH", ["medium"]);
         Assert.Equal(["", "low", "high"], deduplicatedKnown);
+    }
+
+    [Fact]
+    public void SettingsViewModel_QuickTranslateSlotEdits_MarkIsDirty()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig
+                {
+                    Name = "OpenAI",
+                    BaseUrl = "https://api.example.com/v1",
+                    Model = "gpt-4o",
+                    ExtraModels = ["gpt-4o-mini"],
+                }
+            ],
+        };
+
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        Assert.False(vm.IsDirty);
+
+        vm.Slots.QuickTranslateModel = "gpt-4o-mini";
+        Assert.True(vm.IsDirty);
+        vm.Slots.QuickTranslateModel = "";
+        Assert.False(vm.IsDirty);
+
+        vm.Slots.QuickTranslateProvider = "OpenAI";
+        Assert.True(vm.IsDirty);
+        vm.Slots.QuickTranslateProvider = "";
+        Assert.False(vm.IsDirty);
+
+        vm.Slots.QuickTranslateEffort = "high";
+        Assert.True(vm.IsDirty);
+        vm.Slots.QuickTranslateEffort = "";
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public void ProviderPresetCatalog_AllAndIconFor_IncludeLmStudioAndExpectedIcons()
+    {
+        var lmStudio = Assert.Single(ProviderPresetCatalog.All, p => p.Id == "lmstudio");
+        Assert.Equal("LM Studio", lmStudio.Name);
+        Assert.Equal("http://localhost:1234/v1", lmStudio.BaseUrl);
+        Assert.True(lmStudio.IsLocal);
+        Assert.Equal(MaterialIconKind.Laptop, lmStudio.Icon);
+
+        Assert.Equal(MaterialIconKind.CreationOutline, ProviderPresetCatalog.IconFor("OpenAI", "https://api.openai.com/v1"));
+        Assert.Equal(MaterialIconKind.Routes, ProviderPresetCatalog.IconFor("OpenRouter", "https://openrouter.ai/api/v1"));
+        Assert.Equal(MaterialIconKind.AutoAwesome, ProviderPresetCatalog.IconFor("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"));
+        Assert.Equal(MaterialIconKind.CompassOutline, ProviderPresetCatalog.IconFor("DeepSeek", "https://api.deepseek.com/v1"));
+        Assert.Equal(MaterialIconKind.Laptop, ProviderPresetCatalog.IconFor("LM Studio", "http://localhost:1234/v1"));
+        Assert.Equal(MaterialIconKind.Laptop, ProviderPresetCatalog.IconFor("Ollama", "http://localhost:11434/v1"));
+        Assert.Equal(MaterialIconKind.Laptop, ProviderPresetCatalog.IconFor("Custom Local", "http://127.0.0.1:8080/v1"));
+        Assert.Equal(MaterialIconKind.TuneVariant, ProviderPresetCatalog.IconFor("My Gateway", "https://gateway.example.com/v1"));
     }
 }

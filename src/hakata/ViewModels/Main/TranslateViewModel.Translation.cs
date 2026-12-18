@@ -11,10 +11,6 @@ namespace Hakata.ViewModels;
 /// split out of <see cref="TranslateViewModel"/>.</summary>
 public sealed partial class TranslateViewModel
 {
-    sealed class SameLanguageException(string iso) : Exception
-    {
-        public string Iso { get; } = iso;
-    }
 
     /// <summary>
     /// The provider bills speech too. The amount joins the entry the panel is showing; a dictation made
@@ -165,8 +161,6 @@ public sealed partial class TranslateViewModel
 
     internal void RefreshSecretDetection(bool resetAllowed = false)
     {
-        if (resetAllowed)
-            allowedSecretText = null;
         var source = InputText ?? "";
         var trimmed = source.Trim();
         var routeUrl = settings.Route(Chrome.Tier).BaseUrl;
@@ -175,76 +169,12 @@ public sealed partial class TranslateViewModel
             (resolvedFrom == "auto" ||
              LocalLanguageDetector.CheckScriptAndDetect(trimmed, resolvedFrom, out _) ||
              settings.WantsTransliteration(source));
-        var protect = mayUseBasic
-            ? settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl, settings.Route(QualityTier.Basic).BaseUrl)
-            : settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl);
-        if (!protect || trimmed.Length == 0)
-        {
-            allowedSecretText = null;
-            currentSecretDetection = null;
-            lastScannedInput = source;
-            lastScannedProtected = protect;
-            lastScannedLevel = settings.SecretProtectionLevel;
-            lastScannedDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-            return;
-        }
-
-        var options = settings.BuildSecretGuardOptions();
-        SecretDetection? detection;
-        if (lastScannedProtected &&
-            lastScannedLevel == options.Level &&
-            string.Equals(lastScannedInput, source, StringComparison.Ordinal))
-        {
-            detection = lastScannedDetection;
-        }
-        else
-        {
-            detection = SecretGuard.Detect(source, options);
-            lastScannedInput = source;
-            lastScannedProtected = true;
-            lastScannedLevel = options.Level;
-            lastScannedDetection = detection;
-        }
-
-        if (detection is null)
-        {
-            allowedSecretText = null;
-            currentSecretDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-            return;
-        }
-
-        var allowed = string.Equals(allowedSecretText, trimmed, StringComparison.Ordinal);
-        if (!allowed)
-            allowedSecretText = null;
-
-        var hasSurroundingText = SecretGuard.HasTranslatableTextOutsideSpans(source, detection);
-        currentSecretDetection = detection;
-        HasSecretWarning = true;
-        IsSecretBlocked = !allowed;
-        CanMaskSecret = !allowed && detection.CanMask && hasSurroundingText;
-
-        if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
-        {
-            SecretWarningText = allowed
-                ? Loc.T("VM_Translate_SecretIncompleteAllowed")
-                : Loc.T("VM_Translate_SecretIncompleteBlocked");
-            return;
-        }
-
-        var label = detection.FormatSummary();
-        SecretWarningText = allowed
-            ? Loc.T("VM_Translate_SecretDetectedAllowed", label)
-            : hasSurroundingText
-                ? Loc.T("VM_Translate_SecretDetectedBlocked", label)
-                : Loc.T("VM_Translate_SecretDetectedOnly", label);
+        secretGuard.RefreshSecretDetection(
+            source,
+            isQuickTranslate: false,
+            routeUrl,
+            mayUseBasic,
+            resetAllowed: resetAllowed);
     }
 
     [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
@@ -254,8 +184,7 @@ public sealed partial class TranslateViewModel
         var source = InputText ?? "";
         if (string.IsNullOrWhiteSpace(source)) return Task.CompletedTask;
 
-        var masked = SecretGuard.Mask(source, currentSecretDetection, settings.BuildSecretGuardOptions());
-        allowedSecretText = null;
+        var masked = secretGuard.MaskInPlace(source);
         InputText = masked;
         RefreshSecretDetection();
         if (IsSecretBlocked)
@@ -271,10 +200,8 @@ public sealed partial class TranslateViewModel
         if (string.IsNullOrWhiteSpace(source)) return;
 
         RefreshSecretDetection();
-        if (currentSecretDetection is not { CanMask: true })
+        if (secretGuard.CreateRoundTripSession(source) is not { } session)
             return;
-
-        var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
             Status = Loc.T("VM_Translate_OnlySecrets");
@@ -338,7 +265,7 @@ public sealed partial class TranslateViewModel
         if (disposed || !CanRunSecretAction) return Task.CompletedTask;
         var trimmed = InputText?.Trim() ?? "";
         if (trimmed.Length == 0) return Task.CompletedTask;
-        allowedSecretText = trimmed;
+        secretGuard.AllowOnce(trimmed);
         RefreshSecretDetection();
         return TranslateAsync();
     }
@@ -365,71 +292,50 @@ public sealed partial class TranslateViewModel
 
         var myRun = ++run; // a newer run owns the status line from here on
         shown = myRun; // ...and the panes
-        var from = ResolveSource("auto");
-        var to = ResolveTarget(settings.TargetLang);
-        string? mismatchedFrom = null;
-        string? flipHint = null;
         var allowRouteRule = manualTargetForText is null || !string.Equals(manualTargetForText, text, StringComparison.Ordinal);
-        var targetChosenByRule = false;
-        LanguageDetectionResult? localDet = null;
-        if (from != "auto")
-        {
-            if (LocalLanguageDetector.CheckScriptAndDetect(text, from, out localDet))
-            {
-                mismatchedFrom = from;
-                from = "auto";
-                SetLanguages("auto", to);
-            }
-        }
-        else
-        {
-            localDet = LocalLanguageDetector.Detect(text);
-        }
+        var preflight = TranslationRouteResolver.ResolvePreflight(
+            settings,
+            text,
+            ResolveSource("auto"),
+            ResolveTarget(settings.TargetLang),
+            isQuickTranslate: false,
+            allowRouteRule: allowRouteRule);
 
-        string? localDetectedIso = null;
-        if (from == "auto" && localDet is { Confidence: >= 0.80 })
+        var from = preflight.From;
+        var to = preflight.To;
+        var mismatchedFrom = preflight.MismatchedFrom;
+        var targetChosenByRule = preflight.TargetChosenByRule;
+        if (mismatchedFrom is not null || preflight.TargetChanged)
+            SetLanguages("auto", to);
+
+        if (preflight.SameLanguageIso is { } sameIso)
         {
-            from = localDet.Iso;
-            localDetectedIso = localDet.Iso;
-            if (allowRouteRule && settings.ResolveLanguageRouteRule(localDet.Iso, isQuickTranslate: false) is { } ruledTarget)
+            if (preflight.WasDetectedSameLanguage)
             {
-                targetChosenByRule = true;
-                if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
-                {
-                    to = ruledTarget;
-                    SetLanguages("auto", to);
-                    flipHint = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(localDet.Iso), LanguageNames.Label(to));
-                }
+                SetDetectedLang(sameIso);
+                LanguageHint = Loc.T("VM_Translate_AlreadyInLanguageHint", LanguageNames.Label(sameIso));
+                LanguageHintIsWarn = false;
+                IsError = false;
+                Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(sameIso));
             }
-            else if (string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
+            else
             {
-                if (mismatchedFrom is not null && !string.Equals(mismatchedFrom, localDet.Iso, StringComparison.OrdinalIgnoreCase))
-                {
-                    to = mismatchedFrom;
-                    SetLanguages("auto", to);
-                    flipHint = Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(localDet.Iso), LanguageNames.Label(to));
-                }
-                else
-                {
-                    SetDetectedLang(localDet.Iso);
-                    LanguageHint = Loc.T("VM_Translate_AlreadyInLanguageHint", LanguageNames.Label(localDet.Iso));
-                    LanguageHintIsWarn = false;
-                    IsError = false;
-                    Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(localDet.Iso));
-                    return;
-                }
+                LanguageHint = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(sameIso));
+                LanguageHintIsWarn = false;
+                IsError = false;
+                Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(sameIso));
             }
-        }
-        else if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
-        {
-            LanguageHint = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
-            LanguageHintIsWarn = false;
-            IsError = false;
-            Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
             return;
         }
 
-        settings.SourceLang = mismatchedFrom is not null || localDetectedIso is not null ? "auto" : from;
+        var flipHint = preflight.ChangeKind switch
+        {
+            RouteTargetChangeKind.Ruled => Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to)),
+            RouteTargetChangeKind.FlippedToMismatch => Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to)),
+            _ => null,
+        };
+
+        settings.SourceLang = mismatchedFrom is not null || preflight.LocalDetectedIso is not null ? "auto" : from;
         if (!targetChosenByRule)
             settings.TargetLang = to;
         var hint = LanguageHintFor();
@@ -444,7 +350,7 @@ public sealed partial class TranslateViewModel
         outputDirty = false;
         ResetResult();
         NotifyRevertState();
-        if (localDetectedIso is not null)
+        if (preflight.LocalDetectedIso is { } localDetectedIso)
             SetDetectedLang(localDetectedIso);
         IsStale = false;
         shownSource = text; // the run's source: edits away from it go stale, edits back clear it
@@ -461,28 +367,22 @@ public sealed partial class TranslateViewModel
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
-                    if (allowRouteRule && settings.ResolveLanguageRouteRule(detectedIso, isQuickTranslate: false) is { } ruledTarget)
-                    {
+                    var resolved = TranslationRouteResolver.ResolveTargetOrThrow(
+                        settings, detectedIso, to, mismatchedFrom, isQuickTranslate: false, allowRouteRule);
+                    if (resolved.ChosenByRule)
                         targetChosenByRule = true;
-                        if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
-                        {
-                            to = ruledTarget;
-                            SetLanguages("auto", to);
-                            LanguageHint = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
-                            LanguageHintIsWarn = false;
-                        }
-                        return to;
+                    if (resolved.TargetChanged)
+                    {
+                        to = resolved.Target;
+                        SetLanguages("auto", to);
+                        if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
+                            settings.TargetLang = to;
+                        LanguageHint = resolved.ChangeKind == RouteTargetChangeKind.Ruled
+                            ? Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to))
+                            : Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
+                        LanguageHintIsWarn = false;
                     }
-                    if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
-                        return to;
-                    if (mismatchedFrom is null || string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase))
-                        throw new SameLanguageException(detectedIso);
-                    to = mismatchedFrom;
-                    SetLanguages("auto", to);
-                    settings.TargetLang = to;
-                    LanguageHint = Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
-                    LanguageHintIsWarn = false;
-                    return to;
+                    return resolved.Target;
                 },
                 saveToHistory: saveToHistory);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
@@ -634,8 +534,7 @@ public sealed partial class TranslateViewModel
         Cancel();
         shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
-        allowedSecretText = null;
-        currentSecretDetection = null;
+        secretGuard.ClearCurrent();
         manualTargetForText = null;
         History.Current = null;
         InputText = "";

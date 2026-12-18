@@ -23,7 +23,6 @@ namespace Hakata.ViewModels;
 public sealed partial class OnboardingViewModel : Observable, IDisposable
 {
     public const int TotalSteps = 3;
-    static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
     static readonly TimeSpan LocalDetectTimeout = TimeSpan.FromMilliseconds(450);
     static readonly TimeSpan AutoProbeDelay = TimeSpan.FromMilliseconds(500);
 
@@ -43,27 +42,6 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     bool syncingTargetLang;
     bool userPickedTargetLang;
 
-    /// <summary>One hand-entered optional model id on Step 2, matching <see cref="ProviderRow.ExtraModelRow"/>.</summary>
-    public sealed partial class ExtraModelRow : Observable
-    {
-        readonly OnboardingViewModel owner;
-
-        internal ExtraModelRow(OnboardingViewModel owner, string? id)
-        {
-            this.owner = owner;
-            this.id = id;
-        }
-
-        [ObservableProperty] private string? id;
-
-        public ObservableCollection<string> Models => owner.Models;
-
-        partial void OnIdChanged(string? value) => owner.OnExtraModelEdited();
-
-        [RelayCommand]
-        void Remove() => owner.RemoveExtraModel(this);
-    }
-
     /// <summary>A provider already queued on Step 2 when the user adds more than one.</summary>
     public sealed class AddedProviderItem
     {
@@ -71,61 +49,34 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
 
         public ProviderConfig Config { get; }
 
-        public string DisplayLabel
-        {
-            get
-            {
-                var name = Config.Name.Trim();
-                var model = Config.Model.Trim();
-                return name.Length > 0 && model.Length > 0 ? $"{name} · {model}"
-                    : name.Length > 0 ? name
-                    : Config.BaseUrl.Trim();
-            }
-        }
+        public string DisplayLabel =>
+            Config.Name.Trim().Length > 0
+                ? ProviderPresetCatalog.FormatLabel(Config.Name, Config.Model)
+                : Config.BaseUrl.Trim();
     }
 
     /// <summary>One selectable provider preset card on Step 2.</summary>
     public sealed partial class ProviderPreset : Observable
     {
-        readonly string? labelKey;
-        readonly string fixedLabel;
+        readonly Services.ProviderPreset preset;
 
-        internal ProviderPreset(
-            string id,
-            string defaultName,
-            string baseUrl,
-            string suggestedModel,
-            MaterialIconKind icon,
-            bool isLocal = false,
-            string? labelKey = null,
-            string? apiKeyUrl = null)
-        {
-            Id = id;
-            DefaultName = defaultName;
-            BaseUrl = baseUrl;
-            SuggestedModel = suggestedModel;
-            Icon = icon;
-            IsLocal = isLocal;
-            ApiKeyUrl = apiKeyUrl;
-            this.labelKey = labelKey;
-            fixedLabel = defaultName;
-        }
+        internal ProviderPreset(Services.ProviderPreset preset) => this.preset = preset;
 
-        public string Id { get; }
-        public string DefaultName { get; }
-        public string BaseUrl { get; }
-        public string SuggestedModel { get; }
-        public MaterialIconKind Icon { get; }
-        public bool IsLocal { get; }
-        public string? ApiKeyUrl { get; }
-        public string Label => labelKey is not null ? Loc.T(labelKey) : fixedLabel;
+        public string Id => preset.Id;
+        public string DefaultName => preset.Name;
+        public string BaseUrl => preset.BaseUrl;
+        public string SuggestedModel => preset.SuggestedModel;
+        public MaterialIconKind Icon => preset.Icon;
+        public bool IsLocal => preset.IsLocal;
+        public string? ApiKeyUrl => preset.ApiKeyUrl;
+        public string Label => preset.Label;
 
         [ObservableProperty] private bool isSelected;
         [ObservableProperty] private bool isDetected;
 
         internal void RefreshLocalized()
         {
-            if (labelKey is not null) OnPropertyChanged(nameof(Label));
+            if (preset.LabelKey is not null) OnPropertyChanged(nameof(Label));
         }
     }
 
@@ -241,10 +192,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             if (providers.Count == 0)
                 return Loc.T("Onboarding_Prefs_NoProviderNote");
             var first = providers[0];
-            var name = first.Name.Trim();
-            var m = first.Model.Trim();
-            var label = name.Length > 0 && m.Length > 0 ? $"{name} · {m}"
-                : name.Length > 0 ? name
+            var label = first.Name.Trim().Length > 0
+                ? ProviderPresetCatalog.FormatLabel(first.Name, first.Model)
                 : first.BaseUrl.Trim();
             return providers.Count == 1
                 ? Loc.T("Onboarding_Prefs_ReadyProvider", label)
@@ -266,27 +215,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
 
         var settings = settingsService.Settings;
 
-        selectedUiLanguage = ResolveUiLanguageChoice(settings.UiLanguage);
+        selectedUiLanguage = SettingsViewModel.ResolveUiLanguageChoice(settings.UiLanguage);
         selectedTheme = SettingsViewModel.ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme)
             ?? SettingsViewModel.ThemeChoices[0];
 
-        Presets =
-        [
-            new("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6.2-sol", MaterialIconKind.CreationOutline,
-                apiKeyUrl: "https://platform.openai.com/api-keys"),
-            new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-3.8-flash", MaterialIconKind.Routes,
-                apiKeyUrl: "https://openrouter.ai/keys"),
-            new("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", MaterialIconKind.AutoAwesome,
-                apiKeyUrl: "https://aistudio.google.com/apikey"),
-            new("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-flash", MaterialIconKind.CompassOutline,
-                apiKeyUrl: "https://platform.deepseek.com/api_keys"),
-            new("ollama", "Ollama", "http://localhost:11434/v1", "gemma4:12b", MaterialIconKind.Laptop,
-                isLocal: true, labelKey: "Onboarding_Provider_PresetOllama"),
-            new("lmstudio", "LM Studio", "http://localhost:1234/v1", "", MaterialIconKind.Laptop,
-                isLocal: true, labelKey: "Onboarding_Provider_PresetLmStudio"),
-            new("custom", "", "", "", MaterialIconKind.TuneVariant,
-                isLocal: false, labelKey: "Onboarding_Provider_PresetCustom"),
-        ];
+        Presets = ProviderPresetCatalog.All.Select(p => new ProviderPreset(p)).ToList();
 
         selectedPreset = Presets[0];
         ApplyPreset(selectedPreset, markDirty: false);
@@ -318,14 +251,6 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         HotkeyKeycaps = hotkeyText.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
-    }
-
-    static SettingsViewModel.UiLanguageChoice ResolveUiLanguageChoice(string? code)
-    {
-        var normalized = string.IsNullOrWhiteSpace(code) ? Loc.SystemCode : code.Trim();
-        return SettingsViewModel.UiLanguageChoices.FirstOrDefault(c =>
-                   string.Equals(c.Code, normalized, StringComparison.OrdinalIgnoreCase))
-               ?? SettingsViewModel.UiLanguageChoices[0];
     }
 
     void RefreshLocalized()
@@ -544,7 +469,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             var catalog = await CatalogApi.ListModelCatalogAsync(http, preset.BaseUrl, "", timeoutCts.Token);
             if (disposed || ct.IsCancellationRequested) return;
             preset.IsDetected = true;
-            settingsService.SetCachedCatalogs(preset.BaseUrl, "", new SettingsService.CachedCatalogs(
+            settingsService.SetCachedCatalogs(preset.BaseUrl, "", new CachedCatalogs(
                 catalog, Array.Empty<ModelListing>(), Array.Empty<ModelListing>(), DateTimeOffset.UtcNow));
         }
         catch (Exception)
@@ -723,7 +648,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
                 CollectionSync.ReplaceIfChanged(Models, cached.Chat.Select(m => m.Id).ToList());
             ExtraModels.Clear();
             foreach (var extra in item.Config.ExtraModels ?? [])
-                ExtraModels.Add(new ExtraModelRow(this, extra));
+                ExtraModels.Add(new ExtraModelRow(extra, Models, RemoveExtraModel, OnExtraModelEdited));
             ExtraModelsExpanded = ExtraModels.Count > 0;
             draftDirty = true;
             draftSkipped = false;
@@ -739,7 +664,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     void AddExtraModel()
     {
         ExtraModelsExpanded = true;
-        ExtraModels.Add(new ExtraModelRow(this, ""));
+        ExtraModels.Add(new ExtraModelRow("", Models, RemoveExtraModel, OnExtraModelEdited));
     }
 
     internal void RemoveExtraModel(ExtraModelRow row) => ExtraModels.Remove(row);
@@ -759,27 +684,17 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     async Task RunProbeAsync(TimeSpan delay)
     {
         ValidationError = "";
-        var url = BaseUrl.Trim();
-        if (url.Length == 0)
+        var label = string.IsNullOrWhiteSpace(ProviderName) ? BaseUrl.Trim() : ProviderName.Trim();
+        if (!ProviderProbeService.ValidateBaseUrl(BaseUrl, label, out var url, out var error))
         {
             if (delay == TimeSpan.Zero)
-                ValidationError = Loc.T("Validation_ProviderMissingBaseUrl");
-            return;
-        }
-        if (!SettingsValidator.IsHttp(url))
-        {
-            if (delay == TimeSpan.Zero)
-            {
-                var label = string.IsNullOrWhiteSpace(ProviderName) ? url : ProviderName.Trim();
-                ValidationError = Loc.T("Validation_ProviderInvalidBaseUrl", label);
-            }
+                ValidationError = error!;
             return;
         }
 
         CancelProbe();
         var cts = new CancellationTokenSource();
         probeCts = cts;
-        var key = ApiKey.Trim();
         try
         {
             if (delay > TimeSpan.Zero)
@@ -791,14 +706,21 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             ConnectionStatusDetail = "";
             ConnectionStatus = Loc.T("Onboarding_Provider_Testing");
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-            timeoutCts.CancelAfter(RequestTimeout);
-            var catalog = await CatalogApi.ListModelCatalogAsync(http, url, key, timeoutCts.Token);
+            var result = await ProviderProbeService.ProbeAsync(
+                http, settingsService, url, ApiKey, includeAudio: false, ct: cts.Token);
             if (disposed || cts.IsCancellationRequested) return;
 
-            settingsService.SetCachedCatalogs(url, key, new SettingsService.CachedCatalogs(
-                catalog, Array.Empty<ModelListing>(), Array.Empty<ModelListing>(), DateTimeOffset.UtcNow));
+            if (!result.Succeeded)
+            {
+                ConnectionSucceeded = false;
+                ConnectionStatus = result.TimedOut
+                    ? Loc.T("Onboarding_Provider_Timeout")
+                    : result.ErrorStatus ?? "";
+                ConnectionStatusDetail = result.ErrorDetail ?? "";
+                return;
+            }
 
+            var catalog = result.Chat!;
             CollectionSync.ReplaceIfChanged(Models, catalog.Select(m => m.Id).ToList());
 
             if (catalog.Count > 0)
@@ -817,16 +739,10 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         {
             return;
         }
-        catch (OperationCanceledException)
-        {
-            ConnectionSucceeded = false;
-            ConnectionStatus = Loc.T("Onboarding_Provider_Timeout");
-        }
         catch (Exception ex)
         {
             ConnectionSucceeded = false;
-            var requestUrl = ProviderErrors.SafeUrl(() => ProviderUrls.ModelsUrl(url));
-            ConnectionStatus = ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':'), requestUrl);
+            ConnectionStatus = ProviderProbeService.FormatFailureStatus(url, ex);
             ConnectionStatusDetail = ex.Message;
         }
         finally
@@ -845,11 +761,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         var current = Model.Trim();
         if (current.Length > 0 && catalog.Any(m => string.Equals(m.Id, current, StringComparison.OrdinalIgnoreCase)))
             return;
-        string? picked = null;
         var suggested = SelectedPreset.SuggestedModel;
-        if (!string.IsNullOrWhiteSpace(suggested))
-            picked = catalog.FirstOrDefault(m => string.Equals(m.Id, suggested, StringComparison.OrdinalIgnoreCase))?.Id;
-        picked ??= current.Length == 0 ? catalog[0].Id : null;
+        var picked = ProviderPresetCatalog.PickDefaultModel(catalog, suggested);
+        // Preserve a custom typed model id when the preset's suggested model is absent from the catalog
+        if (current.Length > 0 && !string.Equals(picked, suggested.Trim(), StringComparison.OrdinalIgnoreCase))
+            return;
         if (picked is null) return;
 
         applyingPreset = true;

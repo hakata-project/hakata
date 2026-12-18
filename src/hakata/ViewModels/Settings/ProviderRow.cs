@@ -28,7 +28,8 @@ public sealed partial class ProviderRow : Observable
         apiKey = config.ApiKey;
         model = config.Model;
         modelPrices = ClonePrices(config.ModelPrices);
-        foreach (var id in config.ExtraModels ?? []) ExtraModels.Add(new ExtraModelRow(this, id));
+        foreach (var id in config.ExtraModels ?? [])
+            ExtraModels.Add(new ExtraModelRow(id, Models, RemoveExtraModel, OnExtraModelEdited));
         extraModelsExpanded = ExtraModels.Count > 0;
         // after the seeding loop, so construction itself fires nothing
         Models.CollectionChanged += (_, _) =>
@@ -69,29 +70,7 @@ public sealed partial class ProviderRow : Observable
         ? Loc.T("Onboarding_Provider_KeyPlaceholderLocal")
         : Loc.T("Onboarding_Provider_KeyPlaceholderCloud");
 
-    public MaterialIconKind ProviderIcon
-    {
-        get
-        {
-            var url = BaseUrl?.Trim() ?? "";
-            var n = Name?.Trim() ?? "";
-            if (url.Contains("openai.com", StringComparison.OrdinalIgnoreCase) ||
-                n.Contains("openai", StringComparison.OrdinalIgnoreCase))
-                return MaterialIconKind.CreationOutline;
-            if (url.Contains("openrouter.ai", StringComparison.OrdinalIgnoreCase) ||
-                n.Contains("openrouter", StringComparison.OrdinalIgnoreCase))
-                return MaterialIconKind.Routes;
-            if (url.Contains("googleapis.com", StringComparison.OrdinalIgnoreCase) ||
-                n.Contains("gemini", StringComparison.OrdinalIgnoreCase))
-                return MaterialIconKind.AutoAwesome;
-            if (url.Contains("deepseek.com", StringComparison.OrdinalIgnoreCase) ||
-                n.Contains("deepseek", StringComparison.OrdinalIgnoreCase))
-                return MaterialIconKind.CompassOutline;
-            if (IsLocalEndpoint || n.Contains("ollama", StringComparison.OrdinalIgnoreCase))
-                return MaterialIconKind.Laptop;
-            return MaterialIconKind.CloudOutline;
-        }
-    }
+    public MaterialIconKind ProviderIcon => ProviderPresetCatalog.IconFor(Name, BaseUrl);
 
     public string HostSummary
     {
@@ -100,8 +79,7 @@ public sealed partial class ProviderRow : Observable
             var url = BaseUrl?.Trim() ?? "";
             if (url.Length == 0) return Loc.T("Settings_Providers_NotConfigured");
             var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : url;
-            var m = Model?.Trim() ?? "";
-            return m.Length > 0 ? $"{host} · {m}" : host;
+            return ProviderPresetCatalog.FormatLabel(host, Model);
         }
     }
 
@@ -113,28 +91,6 @@ public sealed partial class ProviderRow : Observable
 
     /// <summary>What this provider's /models listing answered; the pickers offer these ids.</summary>
     public BatchObservableCollection<string> Models { get; } = [];
-
-    /// <summary>One hand-entered optional model id, edited in its own box on the provider card.</summary>
-    public sealed partial class ExtraModelRow : Observable
-    {
-        readonly ProviderRow owner;
-
-        public ExtraModelRow(ProviderRow owner, string? id)
-        {
-            this.owner = owner;
-            this.id = id;
-        }
-
-        [ObservableProperty] private string? id;
-
-        /// <summary>The catalog the box completes against: this provider's /models ids.</summary>
-        public BatchObservableCollection<string> Models => owner.Models;
-
-        partial void OnIdChanged(string? value) => owner.OnExtraModelEdited();
-
-        [RelayCommand]
-        void Remove() => owner.RemoveExtraModel(this);
-    }
 
     /// <summary>The hand-entered optional models: the pickers offer them even when /models doesn't list them.</summary>
     public ObservableCollection<ExtraModelRow> ExtraModels { get; } = [];
@@ -191,9 +147,10 @@ public sealed partial class ProviderRow : Observable
         Notify(nameof(ExtraModelsHeader), nameof(Label), nameof(KeyToggleText), nameof(HttpWarn),
             nameof(HostSummary), nameof(ModelCountBadge), nameof(KeyPlaceholder));
 
-    /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted.</summary>
+    /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted (except loopback).</summary>
     public string HttpWarn =>
-        BaseUrl?.TrimStart().StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true
+        BaseUrl?.TrimStart().StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true &&
+        !SecretGuard.IsLocalEndpoint(BaseUrl)
             ? Loc.T("SettingsVM_ProviderRow_HttpWarn") : "";
 
     public ProviderConfig ToConfig() => new()
@@ -263,7 +220,7 @@ public sealed partial class ProviderRow : Observable
     void TestRow() => owner.TestSingleRow(this);
 
     [RelayCommand]
-    void AddExtraModel() => ExtraModels.Add(new ExtraModelRow(this, ""));
+    void AddExtraModel() => ExtraModels.Add(new ExtraModelRow("", Models, RemoveExtraModel, OnExtraModelEdited));
 
     [RelayCommand]
     void Remove() => owner.RemoveProvider(this);

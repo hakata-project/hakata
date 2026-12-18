@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,20 +39,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     CancellationTokenSource? debounceCts;
     HistoryEntry? lastEntry;
     string? targetAppName;
-    string? allowedSecretText;
-    string? safeMaskedSource;
-    SecretDetection? currentSecretDetection;
-    string? lastScannedSource;
-    SecretProtectionLevel lastScannedLevel;
-    bool lastScannedProtected;
-    SecretDetection? lastScannedDetection;
+    readonly SecretGuardViewModel secretGuard;
 
     internal int AutoRetranslateDelayMs { get; set; } = 550;
-
-    sealed class SameLanguageException(string iso) : Exception
-    {
-        public string Iso { get; } = iso;
-    }
 
     AppSettings settings => settingsService.Settings;
 
@@ -79,11 +69,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool isInserting;
     [ObservableProperty] private bool isPinned;
     [ObservableProperty] private bool isSourceCollapsed;
-    [ObservableProperty] private bool hasSecretWarning;
-    [ObservableProperty] private string secretWarningText = "";
-    [ObservableProperty] private bool isSecretBlocked;
-    [ObservableProperty] private bool canMaskSecret;
     [ObservableProperty] private IntPtr targetWindow;
+
+    public bool HasSecretWarning => secretGuard.HasSecretWarning;
+    public string SecretWarningText => secretGuard.SecretWarningText;
+    public bool IsSecretBlocked => secretGuard.IsSecretBlocked;
+    public bool CanMaskSecret => secretGuard.CanMaskSecret;
 
     public string DetectedBadgeText => string.IsNullOrEmpty(Detected) ? "" : Loc.T("Quick_DetectedBadge", Detected);
     public bool HasRuleBadge => RuleBadgeText.Length > 0;
@@ -169,6 +160,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         this.settingsService = settingsService;
         this.coordinator = coordinator;
         this.history = history;
+        secretGuard = new SecretGuardViewModel(settings);
+        secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
         SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
         TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
         PresetChoices = QuickTranslatePresets.BuildChoices(settings);
@@ -180,17 +173,11 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 () => OutputText,
                 msg => Status = msg,
                 err => IsError = err,
-                (entry, cost) =>
-                {
-                    if (entry is not null && cost > 0 && history.Entries.Contains(entry))
-                    {
-                        entry.Cost += cost;
-                        try { history.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
-                    }
-                },
+                (entry, cost) => history.AddCost(entry, cost),
                 coordinator,
                 statusDetail: detail => StatusDetail = detail,
-                settingsTab: tab => StatusSettingsTab = tab);
+                settingsTab: tab => StatusSettingsTab = tab,
+                isQuickTranslate: true);
             Speak.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
@@ -209,6 +196,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         tier = settings.QuickTranslateTier;
         useQuickModelOverride = settings.HasQuickTranslateModelOverride;
         status = Loc.T("VM_Quick_EnterTextPrompt");
+    }
+
+    void OnSecretGuardPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            Notify(nameof(HasSecretWarning), nameof(SecretWarningText), nameof(IsSecretBlocked), nameof(CanMaskSecret));
+            return;
+        }
+        OnPropertyChanged(e.PropertyName);
     }
 
     void OnLanguageChanged()
@@ -285,8 +282,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             IsSourceCollapsed = false;
 
         var trimmed = (value ?? "").Trim();
-        if (safeMaskedSource is not null && !string.Equals(trimmed, safeMaskedSource, StringComparison.Ordinal))
-            safeMaskedSource = null;
+        secretGuard.ClearSafeMaskIfChanged(trimmed);
 
         var wasBlocked = IsSecretBlocked;
         RefreshSecretDetection();
@@ -358,98 +354,22 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         var source = SourceText ?? "";
         var trimmed = source.Trim();
-        if (!ignoreSafeMask && !string.IsNullOrEmpty(safeMaskedSource) &&
-            string.Equals(trimmed, safeMaskedSource, StringComparison.Ordinal))
-        {
-            allowedSecretText = null;
-            currentSecretDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-            return;
-        }
         var routeUrl = ActiveRoute.BaseUrl;
         var sourceIso = SourceSelected?.Iso ?? "auto";
         var mayUseBasic = (IsQuickModelTier || Tier != QualityTier.Basic) &&
             (sourceIso == "auto" ||
              (!skipMismatchOnce && LocalLanguageDetector.CheckScriptAndDetect(trimmed, sourceIso, out _)));
-        var protect = mayUseBasic
-            ? settings.ShouldProtectSecrets(isQuickTranslate: true, routeUrl, settings.Route(QualityTier.Basic).BaseUrl)
-            : settings.ShouldProtectSecrets(isQuickTranslate: true, routeUrl);
-        if (!protect || trimmed.Length == 0)
-        {
-            allowedSecretText = null;
-            currentSecretDetection = null;
-            lastScannedSource = source;
-            lastScannedProtected = protect;
-            lastScannedLevel = settings.SecretProtectionLevel;
-            lastScannedDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-            return;
-        }
-
-        var options = settings.BuildSecretGuardOptions();
-        SecretDetection? detection;
-        if (lastScannedProtected &&
-            lastScannedLevel == options.Level &&
-            string.Equals(lastScannedSource, source, StringComparison.Ordinal))
-        {
-            detection = lastScannedDetection;
-        }
-        else
-        {
-            detection = SecretGuard.Detect(source, options);
-            lastScannedSource = source;
-            lastScannedProtected = true;
-            lastScannedLevel = options.Level;
-            lastScannedDetection = detection;
-        }
-
-        if (detection is null)
-        {
-            allowedSecretText = null;
-            currentSecretDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-            return;
-        }
-
-        var allowed = string.Equals(allowedSecretText, trimmed, StringComparison.Ordinal);
-        if (!allowed)
-            allowedSecretText = null;
-
-        var hasSurroundingText = SecretGuard.HasTranslatableTextOutsideSpans(source, detection);
-        currentSecretDetection = detection;
-        HasSecretWarning = true;
-        IsSecretBlocked = !allowed;
-        CanMaskSecret = !allowed && detection.CanMask && hasSurroundingText;
-
-        if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
-        {
-            SecretWarningText = allowed
-                ? Loc.T("VM_Translate_SecretIncompleteAllowed")
-                : Loc.T("VM_Translate_SecretIncompleteBlocked");
-            return;
-        }
-
-        var label = detection.FormatSummary();
-        SecretWarningText = allowed
-            ? Loc.T("VM_Translate_SecretDetectedAllowed", label)
-            : hasSurroundingText
-                ? Loc.T("VM_Translate_SecretDetectedBlocked", label)
-                : Loc.T("VM_Translate_SecretDetectedOnly", label);
+        secretGuard.RefreshSecretDetection(
+            source,
+            isQuickTranslate: true,
+            routeUrl,
+            mayUseBasic,
+            ignoreSafeMask: ignoreSafeMask);
     }
 
     void RunTranslate()
     {
-        if (!string.IsNullOrEmpty(safeMaskedSource) &&
-            string.Equals(SourceText?.Trim(), safeMaskedSource, StringComparison.Ordinal))
+        if (secretGuard.MatchesSafeMask(SourceText))
         {
             _ = RunActionGuardedAsync(MaskAndRestoreTranslateAsync);
             return;
@@ -566,8 +486,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         lastTranslatedSource = null;
         sessionModelOverride = null;
         userPickedTargetManually = false;
-        safeMaskedSource = null;
-        allowedSecretText = null;
+        secretGuard.ClearCurrent();
         suppressAutoRetranslate = true;
         try
         {
@@ -809,15 +728,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     void OnSettingsSaved()
     {
         if (disposed) return;
-        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        UiThread.PostOrRun(() =>
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (!disposed) ApplySettingsChanged();
-            });
-            return;
-        }
-        ApplySettingsChanged();
+            if (!disposed) ApplySettingsChanged();
+        });
     }
 
     void ApplySettingsChanged()
@@ -837,15 +751,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     void OnFavoriteLanguagesChanged()
     {
         if (disposed) return;
-        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        UiThread.PostOrRun(() =>
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (!disposed) RefreshLanguageCatalogs();
-            });
-            return;
-        }
-        RefreshLanguageCatalogs();
+            if (!disposed) RefreshLanguageCatalogs();
+        });
     }
 
     void RefreshLanguageCatalogs()
@@ -901,7 +810,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             IsError = false;
             return false;
         }
-        if (!string.IsNullOrEmpty(safeMaskedSource) && string.Equals(text, safeMaskedSource, StringComparison.Ordinal))
+        if (secretGuard.MatchesSafeMask(text))
             return await MaskAndRestoreTranslateAsync();
 
         RefreshSecretDetection();
@@ -971,78 +880,59 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
         try
         {
-            var from = SourceSelected?.Iso ?? "auto";
-            var to = TargetSelected?.Iso ?? "en";
-            if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+            var skipMismatch = skipMismatchOnce;
+            skipMismatchOnce = false;
+            var preflight = TranslationRouteResolver.ResolvePreflight(
+                settings,
+                detectionText,
+                SourceSelected?.Iso ?? "auto",
+                TargetSelected?.Iso ?? "en",
+                isQuickTranslate: true,
+                allowRouteRule: !userPickedTargetManually,
+                skipMismatch: skipMismatch,
+                rejectExplicitSameLanguageFirst: true,
+                minLocalConfidence: 0.0,
+                canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
+                resolveFallbackTarget: (detected, currentTo) =>
+                    QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.Entries));
+
+            var mismatchedFrom = preflight.MismatchedFrom;
+            if (mismatchedFrom is not null)
+            {
+                suppressAutoRetranslate = true;
+                try
+                {
+                    if (FindByIso(SourceLanguages, "auto") is { } autoItem)
+                        SourceSelected = autoItem;
+                }
+                finally
+                {
+                    suppressAutoRetranslate = false;
+                }
+                Status = Loc.T("VM_Quick_AutoDetecting", LanguageNames.Label(mismatchedFrom));
+            }
+
+            if (preflight.LocalDetectedIso is { } localIso)
+                SetDetectedIso(localIso);
+
+            if (preflight.SameLanguageIso is { } sameIso)
             {
                 coordinator.Cancel();
-                Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
+                Status = preflight.WasDetectedSameLanguage
+                    ? Loc.T("VM_Quick_AlreadyInLanguage", LanguageNames.Label(sameIso))
+                    : Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(sameIso));
                 HasExplicitSkipStatus = true;
                 IsError = false;
                 return false;
             }
-            var skipMismatch = skipMismatchOnce;
-            skipMismatchOnce = false;
-            string? mismatchedFrom = null;
 
-            // If the user left a fixed source language whose script cannot represent the input
-            // (e.g. Russian selected while Japanese text is entered), auto-detect in the same pass.
-            // Skip the extra LLM detect call completely when local detection identifies the language.
-            string? localIso = null;
-            if (!skipMismatch && from != "auto")
+            var from = preflight.From;
+            var to = preflight.To;
+            if (preflight.TargetChanged)
             {
-                if (LocalLanguageDetector.CheckScriptAndDetect(detectionText, from, out var mismatchDet))
-                {
-                    mismatchedFrom = from;
-                    from = "auto";
-                    suppressAutoRetranslate = true;
-                    try
-                    {
-                        if (FindByIso(SourceLanguages, "auto") is { } autoItem)
-                            SourceSelected = autoItem;
-                    }
-                    finally
-                    {
-                        suppressAutoRetranslate = false;
-                    }
-                    Status = Loc.T("VM_Quick_AutoDetecting", LanguageNames.Label(mismatchedFrom));
-                    localIso = mismatchDet?.Iso;
-                }
-            }
-            else if (from == "auto")
-            {
-                localIso = LocalLanguageDetector.DetectUnambiguous(detectionText);
-            }
-
-            if (from == "auto" && localIso is not null)
-            {
-                from = localIso;
-                SetDetectedIso(localIso);
-                if (!userPickedTargetManually &&
-                    settings.ResolveLanguageRouteRule(localIso, isQuickTranslate: true) is { } ruledTarget &&
-                    FindByIso(TargetLanguages, ruledTarget) is not null)
-                {
-                    if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
-                        RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(localIso), LanguageNames.Label(ruledTarget));
-                    to = ruledTarget;
-                    SetTargetSelection(ruledTarget);
-                }
-                else if (string.Equals(localIso, to, StringComparison.OrdinalIgnoreCase))
-                {
-                    var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, localIso, StringComparison.OrdinalIgnoreCase)
-                        ? mismatchedFrom
-                        : QuickTranslatePresets.ResolveFallbackTargetIso(localIso, to, settings, history?.Entries);
-                    if (smartTarget is null)
-                    {
-                        coordinator.Cancel();
-                        Status = Loc.T("VM_Quick_AlreadyInLanguage", LanguageNames.Label(localIso));
-                        HasExplicitSkipStatus = true;
-                        IsError = false;
-                        return false;
-                    }
-                    to = smartTarget;
-                    SetTargetSelection(smartTarget);
-                }
+                if (preflight.ChangeKind == RouteTargetChangeKind.Ruled)
+                    RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to));
+                SetTargetSelection(to);
             }
 
             var routeOverride = sessionModelOverride ?? (IsQuickModelTier ? ActiveRoute : null);
@@ -1065,26 +955,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 {
                     if (myRun != run || disposed)
                         throw new OperationCanceledException();
-                    if (!userPickedTargetManually &&
-                        settings.ResolveLanguageRouteRule(detectedIso, isQuickTranslate: true) is { } ruledTarget &&
-                        FindByIso(TargetLanguages, ruledTarget) is not null)
+                    var resolved = TranslationRouteResolver.ResolveTargetOrThrow(
+                        settings,
+                        detectedIso,
+                        to,
+                        mismatchedFrom,
+                        isQuickTranslate: true,
+                        allowRouteRule: !userPickedTargetManually,
+                        canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
+                        resolveFallbackTarget: (detected, currentTo) =>
+                            QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.Entries));
+                    if (resolved.TargetChanged)
                     {
-                        if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
-                            RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(ruledTarget));
-                        to = ruledTarget;
-                        SetTargetSelection(ruledTarget);
-                        return ruledTarget;
+                        if (resolved.ChangeKind == RouteTargetChangeKind.Ruled)
+                            RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(resolved.Target));
+                        to = resolved.Target;
+                        SetTargetSelection(to);
                     }
-                    if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
-                        return to;
-                    var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase)
-                        ? mismatchedFrom
-                        : QuickTranslatePresets.ResolveFallbackTargetIso(detectedIso, to, settings, history?.Entries);
-                    if (smartTarget is null)
-                        throw new SameLanguageException(detectedIso);
-                    to = smartTarget;
-                    SetTargetSelection(smartTarget);
-                    return smartTarget;
+                    return resolved.Target;
                 },
                 optionsOverride: SelectedPreset?.Options ?? PresetChoices[0].Options,
                 saveToHistory: saveToHistory,
@@ -1153,11 +1041,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             if (!string.IsNullOrWhiteSpace(translit))
             {
                 TranslitTarget = translit;
-                if (entry is not null && history is not null && history.Entries.Contains(entry))
-                {
-                    entry.TranslitTarget = translit;
-                    try { history.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
-                }
+                history?.SaveTransliteration(entry, source: null, translit);
             }
         }
         catch (OperationCanceledException) { }
@@ -1263,9 +1147,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             coordinator.Cancel();
             IsBusy = false;
         }
-        allowedSecretText = null;
-        safeMaskedSource = null;
-        currentSecretDetection = null;
+        secretGuard.ClearCurrent();
         lastTranslatedSource = null;
         SourceText = "";
         OutputText = "";
@@ -1285,9 +1167,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var source = SourceText ?? "";
         if (string.IsNullOrWhiteSpace(source)) return Task.FromResult(false);
 
-        var masked = SecretGuard.Mask(source, currentSecretDetection, settings.BuildSecretGuardOptions());
-        allowedSecretText = null;
-        safeMaskedSource = null;
+        var masked = secretGuard.MaskInPlace(source);
         SourceText = masked;
         RefreshSecretDetection();
         if (IsSecretBlocked)
@@ -1303,11 +1183,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (string.IsNullOrWhiteSpace(source)) return false;
 
         RefreshSecretDetection(ignoreSafeMask: true);
-        if (currentSecretDetection is not { CanMask: true })
+        if (secretGuard.CreateRoundTripSession(source) is not { } session)
         {
-            if (safeMaskedSource is not null)
+            if (secretGuard.ClearSafeMask())
             {
-                safeMaskedSource = null;
                 RefreshSecretDetection();
                 if (!IsSecretBlocked)
                     return await TranslateAsync();
@@ -1315,7 +1194,6 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             return false;
         }
 
-        var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
             Status = Loc.T("VM_Translate_OnlySecrets");
@@ -1323,7 +1201,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             return false;
         }
 
-        var detectionText = StripSecretPlaceholders(session.MaskedText);
+        var detectionText = SecretGuardViewModel.StripSecretPlaceholders(session.MaskedText);
         var ok = await TranslateCoreAsync(
             textToSend: session.MaskedText.Trim(),
             detectionText: detectionText.Length > 0 ? detectionText : session.MaskedText.Trim(),
@@ -1333,42 +1211,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             formatSuccessStatus: outcome => Loc.T("VM_Quick_DoneSafe", outcome.Elapsed.TotalSeconds));
 
         if (ok && !disposed)
-        {
-            safeMaskedSource = source.Trim();
-            currentSecretDetection = null;
-            HasSecretWarning = false;
-            SecretWarningText = "";
-            IsSecretBlocked = false;
-            CanMaskSecret = false;
-        }
+            secretGuard.MarkSafeMasked(source);
         return ok;
-    }
-
-    static string StripSecretPlaceholders(string maskedText)
-    {
-        var start = maskedText.IndexOf("⟪SECRET_", StringComparison.Ordinal);
-        if (start < 0) return maskedText.Trim();
-        var sb = new System.Text.StringBuilder(maskedText.Length);
-        var cursor = 0;
-        while (cursor < maskedText.Length)
-        {
-            var tokenStart = maskedText.IndexOf("⟪SECRET_", cursor, StringComparison.Ordinal);
-            if (tokenStart < 0)
-            {
-                sb.Append(maskedText, cursor, maskedText.Length - cursor);
-                break;
-            }
-            var tokenEnd = maskedText.IndexOf('⟫', tokenStart);
-            if (tokenEnd < 0)
-            {
-                sb.Append(maskedText, cursor, maskedText.Length - cursor);
-                break;
-            }
-            sb.Append(maskedText, cursor, tokenStart - cursor);
-            sb.Append(' ');
-            cursor = tokenEnd + 1;
-        }
-        return sb.ToString().Trim();
     }
 
     [RelayCommand]
@@ -1377,8 +1221,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (disposed) return Task.FromResult(false);
         var trimmed = SourceText?.Trim() ?? "";
         if (trimmed.Length == 0) return Task.FromResult(false);
-        safeMaskedSource = null;
-        allowedSecretText = trimmed;
+        secretGuard.AllowOnce(trimmed);
         RefreshSecretDetection();
         return TranslateAsync();
     }
@@ -1476,6 +1319,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         disposed = true;
         CancelDebounce();
         Speak?.Dispose();
+        secretGuard.PropertyChanged -= OnSecretGuardPropertyChanged;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;

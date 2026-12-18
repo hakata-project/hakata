@@ -13,8 +13,7 @@ namespace Hakata.Views.Main;
 
 public partial class TranslationWorkspace : UserControl
 {
-    bool outputPinned = true;
-    double lastOutputOffset;
+    readonly AutoScrollPin outputScrollPin;
     bool isExportingSound;
 
     internal TextBox InputTextBox => InputBox;
@@ -23,21 +22,12 @@ public partial class TranslationWorkspace : UserControl
     {
         InitializeComponent();
         SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
-        OutputScroll.ScrollChanged += (_, _) =>
-        {
-            var offset = OutputScroll.Offset.Y;
-            if (Math.Abs(offset - lastOutputOffset) < 0.5) return;
-            lastOutputOffset = offset;
-            outputPinned = OutputScroll.Extent.Height - OutputScroll.Viewport.Height - offset <= 24;
-        };
+        outputScrollPin = new AutoScrollPin(OutputScroll);
     }
 
     public void FocusInput() => InputBox.Focus();
 
-    public void ScrollOutputToEndIfPinned()
-    {
-        if (outputPinned) OutputScroll.ScrollToEnd();
-    }
+    public void ScrollOutputToEndIfPinned() => outputScrollPin.ScrollToEndIfPinned();
 
     void OnInputAreaClick(object? sender, PointerPressedEventArgs e) => InputBox.Focus();
 

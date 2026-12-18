@@ -1,0 +1,124 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="using:Material.Icons.Avalonia"
+        xmlns:c="using:Hakata.Controls">
+    <!-- the settings dialog's section rail is a TabControl, not a stack of buttons: it keeps the
+         keyboard and selection behaviour of a tab strip with the look of a nav list -->
+    <Style Selector="TabControl.nav">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="3"/>
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector=":is(TabItem).nav">
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <!-- the left stripe is the selection mark: a grey fill alone is faint in the dark theme -->
+                <Border Name="Rail" Background="Transparent" CornerRadius="7" Padding="10,8,10,8"
+                        BorderThickness="3,0,0,0" BorderBrush="Transparent">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector=":is(TabItem).nav:pointerover /template/ Border#Rail">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(TabItem).nav:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector=":is(TabItem).nav:selected /template/ Border#Rail">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(TabItem).nav:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- one page inside the rail: keeps the form off the scrollbar and away from the window edge; right 20 clears the floating scrollbar -->
+    <Style Selector="ScrollViewer.page">
+        <Setter Property="Padding" Value="20,16,20,20"/>
+    </Style>
+    <!-- the settings page body rhythm: generous vertical separation between cards -->
+    <Style Selector="ScrollViewer.page > StackPanel">
+        <Setter Property="Spacing" Value="12"/>
+    </Style>
+    <!-- settings page cards: generous padding and 6px radius -->
+    <Style Selector="Border.card.page">
+        <Setter Property="Padding" Value="16,14"/>
+        <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="Border.card.page > StackPanel">
+        <Setter Property="Spacing" Value="10"/>
+    </Style>
+    <!-- settings action buttons: wider than the compact row buttons (6,2 default) -->
+    <Style Selector="c|IconButton.settings">
+        <Setter Property="Padding" Value="10,4"/>
+    </Style>
+    <!-- headers that sit outside their page's scroll (Providers): same inset as ScrollViewer.page, minus the top the header carries itself -->
+    <Style Selector="Grid.pageHead">
+        <Setter Property="Margin" Value="16,14,16,0"/>
+    </Style>
+    <!-- shared settings-page primitives: accent-striped lists, info callouts, status banners, empty states -->
+    <Style Selector="ListBox.accentList">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0,0,8,0"/>
+    </Style>
+    <Style Selector="ListBox.accentList ListBoxItem">
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="Border.statusBanner">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="11,8"/>
+    </Style>
+    <Style Selector="Border.statusBanner.error">
+        <Setter Property="Background" Value="{DynamicResource DiffRemovedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="mi|MaterialIcon.statusBannerIcon">
+        <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="mi|MaterialIcon.statusBannerIcon.error">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="Border.infoCallout">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <Style Selector="Border.emptyState">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <!-- a caption beside its help dot, or a row of small actions: the settings pages' one horizontal row -->
+    <Style Selector="StackPanel.actionRow">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="6"/>
+    </Style>
+    <!-- the label column in front of a settings field -->
+    <Style Selector="Grid.fieldRow">
+        <Setter Property="ColumnSpacing" Value="8"/>
+    </Style>
+</Styles>

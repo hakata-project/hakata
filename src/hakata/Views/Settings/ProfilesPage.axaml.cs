@@ -22,7 +22,20 @@ public partial class ProfilesPage : UserControl
     public ProfilesPage()
     {
         InitializeComponent();
+        OnEnterKey(NewProfileNameBox, () =>
+        {
+            if (DataContext is ProfilesViewModel profiles && profiles.CreateCommand.CanExecute(null))
+                profiles.CreateCommand.Execute(null);
+        });
+        OnEnterKey(RenameProfileNameBox, () =>
+        {
+            if (DataContext is ProfilesViewModel profiles && profiles.RenameCommand.CanExecute(null))
+                profiles.RenameCommand.Execute(null);
+        });
+        OnEnterKey(CloneProfileNameBox, () => _ = ExecuteCloneAsync());
     }
+
+    internal TextBox RenameProfileBox => RenameProfileNameBox;
 
     public void Initialize(History historyStore, SettingsService? settings, Window ownerWindow)
     {
@@ -31,9 +44,13 @@ public partial class ProfilesPage : UserControl
         owner = ownerWindow;
     }
 
-    public TextBox NewProfileBox => NewProfileNameBox;
-    public TextBox RenameProfileBox => RenameProfileNameBox;
-    public TextBox CloneProfileBox => CloneProfileNameBox;
+    static void OnEnterKey(TextBox box, Action action) =>
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            action();
+        };
 
     void OnStartCloneClick(object? sender, RoutedEventArgs e)
     {

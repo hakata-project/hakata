@@ -22,8 +22,6 @@ namespace Hakata.ViewModels;
 public sealed partial class ProvidersViewModel : Observable
 {
     static readonly TimeSpan TypeDebounce = TimeSpan.FromMilliseconds(400);
-    // the shared client's own timeout is 5 minutes; a hanging endpoint must not pin the dialog that long
-    static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     readonly SettingsViewModel owner;
     readonly HttpClient http;
@@ -32,43 +30,25 @@ public sealed partial class ProvidersViewModel : Observable
     /// <summary>One quick-add preset chip shown on the Providers page.</summary>
     public sealed class QuickPreset : Observable
     {
-        readonly string? labelKey;
-        readonly string fixedLabel;
+        readonly ProviderPreset preset;
 
-        internal QuickPreset(string id, string defaultName, string baseUrl, string suggestedModel,
-            MaterialIconKind icon, string? labelKey = null)
-        {
-            Id = id;
-            DefaultName = defaultName;
-            BaseUrl = baseUrl;
-            SuggestedModel = suggestedModel;
-            Icon = icon;
-            this.labelKey = labelKey;
-            fixedLabel = defaultName;
-        }
+        internal QuickPreset(ProviderPreset preset) => this.preset = preset;
 
-        public string Id { get; }
-        public string DefaultName { get; }
-        public string BaseUrl { get; }
-        public string SuggestedModel { get; }
-        public MaterialIconKind Icon { get; }
-        public string Label => labelKey is not null ? Loc.T(labelKey) : fixedLabel;
+        public string Id => preset.Id;
+        public string DefaultName => preset.Name;
+        public string BaseUrl => preset.BaseUrl;
+        public string SuggestedModel => preset.SuggestedModel;
+        public MaterialIconKind Icon => preset.Icon;
+        public string Label => preset.Label;
 
         internal void RefreshLocalized()
         {
-            if (labelKey is not null) OnPropertyChanged(nameof(Label));
+            if (preset.LabelKey is not null) OnPropertyChanged(nameof(Label));
         }
     }
 
     public IReadOnlyList<QuickPreset> QuickPresets { get; } =
-    [
-        new("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6.2-sol", MaterialIconKind.CreationOutline),
-        new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-3.8-flash", MaterialIconKind.Routes),
-        new("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", MaterialIconKind.AutoAwesome),
-        new("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-flash", MaterialIconKind.CompassOutline),
-        new("ollama", "Ollama", "http://localhost:11434/v1", "gemma4:12b", MaterialIconKind.Laptop, labelKey: "Onboarding_Provider_PresetOllama"),
-        new("custom", "", "", "", MaterialIconKind.Plus, labelKey: "Onboarding_Provider_PresetCustom"),
-    ];
+        ProviderPresetCatalog.All.Select(p => new QuickPreset(p)).ToList();
 
     [ObservableProperty] private string modelStatus = "";
     [ObservableProperty] private bool modelsLoading;
@@ -161,9 +141,8 @@ public sealed partial class ProvidersViewModel : Observable
     }
 
     /// <summary>What a slot shows: the id alone when one provider offers it, "provider · id" when several do.</summary>
-    internal static string Label(string? provider, string? model) => provider?.Trim() is { Length: > 0 } name
-        ? model?.Trim() is { Length: > 0 } id ? name + " · " + id : name
-        : model?.Trim() ?? "";
+    internal static string Label(string? provider, string? model) =>
+        ProviderPresetCatalog.FormatLabel(provider, model);
 
     internal static void Fill(ObservableCollection<string> target, IEnumerable<string> wanted) =>
         CollectionSync.ReplaceIfChanged(target, wanted as IReadOnlyList<string> ?? wanted.ToList());
@@ -222,21 +201,8 @@ public sealed partial class ProvidersViewModel : Observable
             TestSingleRow(target);
     }
 
-    string? PickDefaultModel(ProviderRow row, IReadOnlyList<ModelListing> catalog)
-    {
-        if (catalog.Count == 0) return null;
-        var url = Url(row);
-        var preset = QuickPresets.FirstOrDefault(p =>
-            p.BaseUrl.Length > 0 &&
-            string.Equals(p.BaseUrl, url, StringComparison.OrdinalIgnoreCase));
-        if (preset is { SuggestedModel.Length: > 0 })
-        {
-            var match = catalog.FirstOrDefault(m =>
-                string.Equals(m.Id, preset.SuggestedModel, StringComparison.OrdinalIgnoreCase));
-            if (match is not null) return match.Id;
-        }
-        return catalog[0].Id;
-    }
+    static string? PickDefaultModel(string url, IReadOnlyList<ModelListing> catalog) =>
+        ProviderPresetCatalog.PickDefaultModel(catalog, ProviderPresetCatalog.FindByBaseUrl(url)?.SuggestedModel);
 
     string UniqueProviderName(string baseName)
     {
@@ -332,19 +298,12 @@ public sealed partial class ProvidersViewModel : Observable
 
     async Task TestSingleRowAsync(ProviderRow row)
     {
-        var url = Url(row);
-        if (url.Length == 0)
+        if (!ProviderProbeService.ValidateBaseUrl(row.BaseUrl, row.Label, out var url, out var error,
+                Loc.T("SettingsVM_Providers_EnterApiLinkFirst")))
         {
             row.RowStatusOk = false;
             row.RowStatusDetail = "";
-            row.RowStatus = Loc.T("SettingsVM_Providers_EnterApiLinkFirst");
-            return;
-        }
-        if (!SettingsValidator.IsHttp(url))
-        {
-            row.RowStatusOk = false;
-            row.RowStatusDetail = "";
-            row.RowStatus = Loc.T("Validation_ProviderInvalidBaseUrl", row.Label);
+            row.RowStatus = error!;
             return;
         }
 
@@ -354,22 +313,29 @@ public sealed partial class ProvidersViewModel : Observable
         row.RowStatus = Loc.T("SettingsVM_Providers_Connecting");
 
         var apiKey = row.ApiKey?.Trim() ?? "";
-        using var cts = new CancellationTokenSource(RequestTimeout);
         try
         {
-            var chat = await CatalogApi.ListModelCatalogAsync(http, url, apiKey, cts.Token, owner.BuildCustomHeaders());
-            var speech = await AudioCatalogAsync(url, apiKey, type: null, cts.Token);
-            var sound = await AudioCatalogAsync(url, apiKey, type: "tts", cts.Token);
+            var result = await ProviderProbeService.ProbeAsync(
+                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true);
 
+            if (!result.Succeeded)
+            {
+                row.RowStatusOk = false;
+                row.RowStatus = result.TimedOut
+                    ? Loc.T("SettingsVM_Providers_ConnectionFailedTimedOut")
+                    : result.ErrorStatus ?? "";
+                row.RowStatusDetail = result.ErrorDetail ?? "";
+                return;
+            }
+
+            var chat = result.Chat!;
             row.ChatCatalog = chat;
             Fill(row.Models, chat.Select(m => m.Id));
-            row.SpeechCatalog = speech;
-            row.SoundCatalog = sound;
-            owner.Service.SetCachedCatalogs(url, apiKey,
-                new SettingsService.CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
+            row.SpeechCatalog = result.Speech;
+            row.SoundCatalog = result.Sound;
 
             if (string.IsNullOrWhiteSpace(row.Model) && chat.Count > 0)
-                row.Model = PickDefaultModel(row, chat) ?? chat[0].Id;
+                row.Model = PickDefaultModel(url, chat) ?? chat[0].Id;
 
             row.RowStatusOk = true;
             row.RowStatus = chat.Count == 0
@@ -378,18 +344,6 @@ public sealed partial class ProvidersViewModel : Observable
 
             NotifyCatalogState();
             owner.OnCatalogsLoaded();
-        }
-        catch (OperationCanceledException)
-        {
-            row.RowStatusOk = false;
-            row.RowStatus = Loc.T("SettingsVM_Providers_ConnectionFailedTimedOut");
-        }
-        catch (Exception ex)
-        {
-            row.RowStatusOk = false;
-            var requestUrl = ProviderErrors.SafeUrl(() => ProviderUrls.ModelsUrl(url));
-            row.RowStatus = ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':'), requestUrl);
-            row.RowStatusDetail = ex.Message;
         }
         finally
         {
@@ -416,43 +370,26 @@ public sealed partial class ProvidersViewModel : Observable
                 continue;
             }
             var apiKey = row.ApiKey?.Trim() ?? "";
-            using var rowCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            rowCts.CancelAfter(RequestTimeout);
-            IReadOnlyList<ModelListing>? chat = null;
+            var result = await ProviderProbeService.ProbeAsync(
+                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, ct);
+
+            if (result.TimedOut)
+                failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label));
+            else if (!result.Succeeded && result.ErrorDetail is { } detail)
+                failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, detail));
+
             string? pickedDefault = null;
-            try
-            {
-                var catalog = await CatalogApi.ListModelCatalogAsync(http, url, apiKey, rowCts.Token, owner.BuildCustomHeaders());
-                chat = catalog;
-                // a pasted link is enough: pick the preset's suggested model if present, else the first listed
-                if (string.IsNullOrWhiteSpace(row.Model) && catalog.Count > 0)
-                    pickedDefault = PickDefaultModel(row, catalog);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (OperationCanceledException) { failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label)); }
-            catch (Exception ex) { failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, ex.Message)); }
-            IReadOnlyList<ModelListing> speech, sound;
-            try
-            {
-                speech = await AudioCatalogAsync(url, apiKey, type: null, rowCts.Token);
-                sound = await AudioCatalogAsync(url, apiKey, type: "tts", rowCts.Token);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (OperationCanceledException)
-            {
-                // the row's own timeout fired after its chat catalog answered, so rowCts is already
-                // expired: record the failure and keep walking instead of aborting the other providers
-                var timeout = Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label);
-                if (!failures.Contains(timeout)) failures.Add(timeout); // the chat call may have recorded it already
-                speech = sound = Array.Empty<ModelListing>();
-            }
-            fetched.Add(new RowCatalogs(row, chat, speech, sound, pickedDefault));
+            // a pasted link is enough: pick the preset's suggested model if present, else the first listed
+            if (result.Chat is { Count: > 0 } catalog && string.IsNullOrWhiteSpace(row.Model))
+                pickedDefault = PickDefaultModel(url, catalog);
+
+            fetched.Add(new RowCatalogs(row, result.Chat, result.Speech, result.Sound, pickedDefault));
         }
         return (failures, fetched);
     }
 
     /// <summary>Puts the fetched catalogs on the rows; returns the labels of the defaults picked for empty model fields.</summary>
-    List<string> ApplyCatalogs(List<RowCatalogs> fetched)
+    static List<string> ApplyCatalogs(List<RowCatalogs> fetched)
     {
         var picked = new List<string>();
         foreach (var f in fetched)
@@ -461,9 +398,6 @@ public sealed partial class ProvidersViewModel : Observable
             {
                 f.Row.ChatCatalog = chat;
                 Fill(f.Row.Models, chat.Select(m => m.Id));
-                if (Url(f.Row) is { Length: > 0 } url)
-                    owner.Service.SetCachedCatalogs(url, f.Row.ApiKey?.Trim() ?? "",
-                        new SettingsService.CachedCatalogs(chat, f.Speech, f.Sound, DateTimeOffset.UtcNow));
                 if (f.PickedDefault is { Length: > 0 } id)
                 {
                     f.Row.Model = id;
@@ -545,20 +479,6 @@ public sealed partial class ProvidersViewModel : Observable
                 modelsCts = null;
             }
             myCts.Dispose();
-        }
-    }
-
-    /// <summary>An audio listing, or an empty one: a provider without those routes (OpenAI, Groq) answers 404.</summary>
-    async Task<IReadOnlyList<ModelListing>> AudioCatalogAsync(string url, string apiKey, string? type, CancellationToken ct)
-    {
-        try
-        {
-            return await CatalogApi.ListAudioModelsAsync(http, url, apiKey, ct, type, owner.BuildCustomHeaders());
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception)
-        {
-            return Array.Empty<ModelListing>();
         }
     }
 }

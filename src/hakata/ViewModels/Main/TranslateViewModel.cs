@@ -35,12 +35,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
     string shownSource = "";
     string lastPresetContext = "";
-    string? allowedSecretText;
-    SecretDetection? currentSecretDetection;
-    string? lastScannedInput;
-    SecretProtectionLevel lastScannedLevel;
-    bool lastScannedProtected;
-    SecretDetection? lastScannedDetection;
+    readonly SecretGuardViewModel secretGuard;
 
     AppSettings settings => settingsService.Settings;
 
@@ -140,10 +135,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool languageHintIsWarn;
     [ObservableProperty] private string translitSource = "";
     [ObservableProperty] private string translitTarget = "";
-    [ObservableProperty] private bool hasSecretWarning;
-    [ObservableProperty] private string secretWarningText = "";
-    [ObservableProperty] private bool isSecretBlocked;
-    [ObservableProperty] private bool canMaskSecret;
+
+    public bool HasSecretWarning => secretGuard.HasSecretWarning;
+    public string SecretWarningText => secretGuard.SecretWarningText;
+    public bool IsSecretBlocked => secretGuard.IsSecretBlocked;
+    public bool CanMaskSecret => secretGuard.CanMaskSecret;
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
         ISpeechProvider speechProvider, IModelCatalog modelCatalog, IAudioRecorder recorder, ISpeechPlayer player,
@@ -152,6 +148,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         this.settingsService = settingsService;
         this.historyStore = history;
         this.coordinator = coordinator;
+        secretGuard = new SecretGuardViewModel(settings);
+        secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
         statusSink = new(message => Status = message, error => IsError = error,
             detail => StatusDetail = detail, tab => StatusSettingsTab = tab);
 
@@ -183,7 +181,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Usage = new(settingsService, modelCatalog);
         Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
-            statusSink, AddCost, coordinator);
+            statusSink, AddCost, coordinator, isQuickTranslate: false);
         Speak.PropertyChanged += OnSpeakPropertyChanged;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
@@ -257,6 +255,16 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             or nameof(PresetsViewModel.IsModified)
             or null or "")
             NotifyOptionsStateChanged();
+    }
+
+    void OnSecretGuardPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            Notify(nameof(HasSecretWarning), nameof(SecretWarningText), nameof(IsSecretBlocked), nameof(CanMaskSecret));
+            return;
+        }
+        OnPropertyChanged(e.PropertyName);
     }
 
     void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -652,6 +660,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Chrome.OptionsEdited -= OnChromeOptionsEdited;
         Chrome.PropertyChanged -= OnChromePropertyChanged;
         Speak.PropertyChanged -= OnSpeakPropertyChanged;
+        secretGuard.PropertyChanged -= OnSecretGuardPropertyChanged;
         Cts.CancelAndDispose(ref copyStatusCts);
         Speak.Dispose();
         Dictation.Dispose();

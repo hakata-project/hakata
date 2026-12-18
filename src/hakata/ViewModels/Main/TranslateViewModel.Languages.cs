@@ -266,15 +266,10 @@ public sealed partial class TranslateViewModel
     void OnFavoriteLanguagesChanged()
     {
         if (disposed) return;
-        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        UiThread.PostOrRun(() =>
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (!disposed) RefreshLanguageCatalogs();
-            });
-            return;
-        }
-        RefreshLanguageCatalogs();
+            if (!disposed) RefreshLanguageCatalogs();
+        });
     }
 
     public void RefreshLanguageCatalogs()

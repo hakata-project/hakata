@@ -1,0 +1,961 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Input;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Xunit;
+
+namespace Hakata;
+
+/// <summary>Dependency-free checks for the parts that break silently: endpoints, SSE, prompts, JSON parsing, history.</summary>
+public partial class SelfTest
+{
+    [Fact]
+    public void ViewModelCases()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var settings = new AppSettings
+        {
+            TargetLang = "de",
+            Options = new TranslationOptions { Complexity = Complexity.Complex, Style = Style.Creative },
+        };
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var coordinator = new TranslationCoordinator(new OpenAiCompatibleProvider(http, settings), settings, history);
+        var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+            new OpenAiCompatibleProvider(http, settings), new MicrophoneRecorder(), new FakePlayer());
+
+        vm.InputText = "hello";
+        Assert.True(vm.CharCount == "5 characters" && !vm.InputHintVisible, "viewmodel: char count follows the input");
+        vm.InputText = "a";
+        Assert.True(vm.CharCount == "1 character", "viewmodel: one character stays singular");
+        vm.InputText = "";
+        Assert.True(vm.CharCount == "0 characters" && vm.InputHintVisible, "viewmodel: empty input shows the hint");
+
+        Assert.True(vm.Chrome.ComplexityIndex == (int)Complexity.Complex && vm.Chrome.StyleIndex == (int)Style.Creative,
+            "viewmodel: options initialise from the stored settings");
+        vm.Chrome.ComplexityIndex = (int)Complexity.Simple;
+        Assert.True(settings.Options.Complexity == Complexity.Simple, "viewmodel: option change is persisted");
+
+        // a plain-HTTP speech/sound endpoint carries the bearer key in the clear: the hint says so
+        var svm = new SettingsViewModel(new SettingsService(new AppSettings()));
+        svm.SpeechUrl = "http://gateway.internal/v1/audio";
+        Assert.True(svm.SpeechUrlHint.Contains("unencrypted"), "settings: a plain-HTTP speech URL warns about the key");
+        svm.SoundUrl = "https://gateway.internal/v1/audio";
+        Assert.True(!svm.SoundUrlHint.Contains("unencrypted"), "settings: an HTTPS sound URL stays unwarned");
+
+        history.Add(new HistoryEntry { From = "en", To = "de", Source = "hello", Output = "hallo" });
+        history.Add(new HistoryEntry { From = "auto", To = "fr", Source = "world", Output = "monde", Favorite = true });
+        vm.History.Refresh();
+        Assert.True(vm.History.Entries.Count == 2 && !vm.History.IsEmpty, "viewmodel: history lists every entry");
+        vm.History.ShowFavoritesCommand.Execute(null);
+        Assert.True(vm.History.Entries.Count == 1 && vm.History.Entries[0].Favorite && vm.History.IsFavoritesFilter,
+            "viewmodel: favorites filter drops the rest");
+        vm.History.ShowAllCommand.Execute(null);
+        Assert.True(vm.History.Entries.Count == 2 && vm.History.IsAllFilter, "viewmodel: all-entries filter restores the list");
+
+        Assert.True(!vm.ExtrasEnabled, "viewmodel: extras disabled before a translation");
+        vm.OutputText = "hallo";
+        Assert.True(vm.ExtrasEnabled, "viewmodel: extras enabled once there is output");
+        vm.Detected = "Detected (German)";
+        vm.InputText = "new text";
+        Assert.True(vm.Detected.Length == 0, "viewmodel: editing the source drops the stale detection");
+        Assert.True(vm.IsStale && !vm.ExtrasEnabled, "viewmodel: editing the source marks the output stale and disables extras");
+        Assert.True(vm.StatusDisplay.Contains("Ctrl+Enter"), "viewmodel: the status line points at retranslation while stale");
+        vm.IsStale = false;
+        vm.InputText = new string('a', 20001);
+        Assert.True(vm.IsLongInput, "viewmodel: long input is flagged");
+
+        var partial = coordinator.Commit("hi", "halb", "en", "de");
+        Assert.True(history.Entries[0] == partial && partial.Output == "halb", "viewmodel: cancelled run keeps its partial output");
+        try { Directory.Delete(dir, true); } catch (Exception) { }
+
+        // a key travels as a bearer header: an http endpoint sends it in the clear, and the row says so (except localhost)
+        var dialog = new SettingsViewModel(new SettingsService(new AppSettings()), http);
+        var row = dialog.Providers.Rows[0];
+        row.BaseUrl = "http://api.example/v1";
+        Assert.True(row.HttpWarn.Length > 0, "settings: an http provider is flagged");
+        row.BaseUrl = "http://localhost:11434/v1";
+        Assert.True(row.HttpWarn.Length == 0, "settings: a local http provider is exempt");
+        row.BaseUrl = "https://api.example/v1";
+        Assert.True(row.HttpWarn.Length == 0, "settings: an https provider is not flagged");
+    }
+
+    [Fact]
+    public async Task PricedRun()
+    {
+        var prefix = LocalPrefix();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+
+        _ = Task.Run(async () =>
+        {
+            var ctx = await listener.GetContextAsync();
+            await WriteSse(ctx,
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n",
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500}}\n\n",
+                "data: [DONE]\n\n");
+        }, TestContext.Current.CancellationToken);
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", Model = "mock" }],
+            InputPricePerMTok = 3,
+            OutputPricePerMTok = 15,
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var coordinator = new TranslationCoordinator(new OpenAiCompatibleProvider(http, settings), settings, history);
+        try
+        {
+            var outcome = await coordinator.TranslateAsync("Hello", "en", "de", QualityTier.Standard, _ => { });
+            Assert.True(outcome.Usage is { PromptTokens: 1000, CompletionTokens: 500 }, "priced run: reported usage is kept");
+            Assert.True(Math.Abs(outcome.Entry.Cost - 0.0105) < 0.000001, $"priced run: cost is 1000×3 + 500×15 per 1M ({outcome.Entry.Cost})");
+            Assert.True(outcome.Entry.CostLabel == "~$0.0105", "priced run: the history row carries its own cost");
+            Assert.True(history.Entries[0].PromptTokens == 1000 && history.Entries[0].CompletionTokens == 500,
+                "priced run: token counts are stored with the entry");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>A provider that states its own bill (usage.cost) wins over the token×price math,
+    /// streamed and non-streamed alike.</summary>
+    [Fact]
+    public async Task ReportedCostWins()
+    {
+        var prefix = LocalPrefix();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+
+        _ = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                var ctx = await listener.GetContextAsync();
+                string req;
+                using (var sr = new StreamReader(ctx.Request.InputStream)) req = await sr.ReadToEndAsync();
+                if (req.Contains("\"stream\":true"))
+                {
+                    ctx.Response.ContentType = "text/event-stream";
+                    ctx.Response.SendChunked = true;
+                    var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
+                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n");
+                    await w.WriteAsync("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500,\"cost\":0.0042}}\n\n");
+                    await w.WriteAsync("data: [DONE]\n\n");
+                    w.Close();
+                }
+                else
+                {
+                    ctx.Response.ContentType = "application/json";
+                    var body = "{\"choices\":[{\"message\":{\"content\":\"{\\\"iso\\\":\\\"de\\\"}\"}}],\"usage\":{" +
+                               "\"prompt_tokens\":10,\"completion_tokens\":2,\"cost\":0.0042}}";
+                    await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(body));
+                    ctx.Response.Close();
+                }
+            }
+        }, TestContext.Current.CancellationToken);
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", Model = "mock" }],
+            InputPricePerMTok = 3,
+            OutputPricePerMTok = 15,
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        var coordinator = new TranslationCoordinator(provider, settings, history);
+        try
+        {
+            var outcome = await coordinator.TranslateAsync("Hello", "en", "de", QualityTier.Standard, _ => { });
+            Assert.True(Math.Abs(outcome.Entry.Cost - 0.0042) < 1e-9,
+                $"reported cost: the streamed usage.cost beats the token math ({outcome.Entry.Cost})");
+            Assert.True(outcome.Entry.CostLabel == "~$0.0042", "reported cost: the history row carries the reported money");
+            Assert.True(outcome.Usage.PromptTokens == 1000 && outcome.Usage.CompletionTokens == 500,
+                "reported cost: the reported counters are kept beside the cost");
+
+            TokenUsage? seen = null;
+            await provider.DetectAsync("こんにちは", TestContext.Current.CancellationToken, u => seen = u);
+            Assert.True(seen is { ReportedCost: 0.0042 }, $"reported cost: a non-streaming usage.cost rides the usage ({seen})");
+            Assert.True(seen is not null && Pricing.Cost(seen, 3, 15) == 0.0042,
+                "reported cost: pricing uses the reported amount over the token math");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>#0033: the label renders the stored Cost (authoritative - it includes speech and
+    /// reported usage.cost), never a tokens×prices recomputation; the cost shows iff Cost > 0.</summary>
+    [Fact]
+    public void UsageLabelFallback()
+    {
+        var old = new HistoryEntry { PromptTokens = 1000, CompletionTokens = 500, Cost = 0.0105 };
+        Assert.True(old.UsageLabel == "↑1000 ↓500 tokens · ~$0.0105",
+            $"usage label: an old entry shows its frozen cost ('{old.UsageLabel}')");
+
+        // the stored cost wins even when prices are recorded; the prices stay persisted for the record
+        var priced = new HistoryEntry { PromptTokens = 1000, CompletionTokens = 500, Cost = 0.5, InputPricePerMTok = 3, OutputPricePerMTok = 15 };
+        Assert.True(priced.UsageLabel.EndsWith("~$0.5000"),
+            $"usage label: a priced entry shows its frozen cost, not the token math ('{priced.UsageLabel}')");
+
+        var tokens = new HistoryEntry { PromptTokens = 12, CompletionTokens = 7 };
+        Assert.True(tokens.UsageLabel == "↑12 ↓7 tokens" && !tokens.UsageLabel.Contains('$'),
+            $"usage label: no cost, tokens only ('{tokens.UsageLabel}')");
+    }
+
+    /// <summary>Detect, alternatives, insights and transliteration are requests too: they land on the bill.</summary>
+    [Fact]
+    public async Task ExtraCosts()
+    {
+        var prefix = LocalPrefix();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+
+        // streams answer the translation; everything else gets a JSON body that carries its own usage
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var ctx = await listener.GetContextAsync();
+                string body;
+                using (var sr = new StreamReader(ctx.Request.InputStream)) body = await sr.ReadToEndAsync();
+                if (body.Contains("\"stream\":true"))
+                {
+                    ctx.Response.ContentType = "text/event-stream";
+                    ctx.Response.SendChunked = true;
+                    var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
+                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n");
+                    await w.WriteAsync("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500}}\n\n");
+                    await w.WriteAsync("data: [DONE]\n\n");
+                    await w.FlushAsync();
+                    w.Close();
+                    continue;
+                }
+                var usage = "\"prompt_tokens\":10,\"completion_tokens\":2";
+                string content;
+                if (body.Contains("Identify the language"))
+                    content = "{\\\"iso\\\":\\\"ja\\\",\\\"label\\\":\\\"Japanese\\\",\\\"is_mixed\\\":false}";
+                else if (body.Contains("alternative translations"))
+                {
+                    usage = "\"prompt_tokens\":200,\"completion_tokens\":100";
+                    content = "{\\\"original_description\\\":\\\"plain\\\",\\\"alternatives\\\":[{\\\"text\\\":\\\"Hi\\\",\\\"explanation\\\":\\\"shorter\\\"}]}";
+                }
+                else if (body.Contains("carry nuance"))
+                {
+                    usage = "\"prompt_tokens\":300,\"completion_tokens\":200";
+                    content = "{\\\"insights\\\":[{\\\"word\\\":\\\"こんにちは\\\",\\\"kind\\\":\\\"greeting\\\",\\\"alternatives\\\":[{\\\"text\\\":\\\"hi\\\",\\\"explanation\\\":\\\"casual\\\"}]}]}";
+                }
+                else // the romanisation answer
+                {
+                    usage = "\"prompt_tokens\":50,\"completion_tokens\":30";
+                    content = "{\\\"source\\\":\\\"konnichiwa\\\",\\\"translation\\\":\\\"hello\\\"}";
+                }
+                ctx.Response.ContentType = "application/json";
+                var json = "{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}],\"usage\":{" + usage + "}}";
+                await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(json));
+                ctx.Response.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", Model = "mock" }],
+            InputPricePerMTok = 3,
+            OutputPricePerMTok = 15,
+            SourceLang = "auto",
+            TargetLang = "en",
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        try
+        {
+            // provider level: a complete answer reports the provider's own counters, not an estimate
+            TokenUsage? seen = null;
+            await provider.DetectAsync("こんにちは", TestContext.Current.CancellationToken, u => seen = u);
+            Assert.True(seen is { PromptTokens: 10, CompletionTokens: 2, Estimated: false },
+                $"extras: a body with usage reports those tokens ({seen})");
+
+            // a body without usage bills an estimate instead
+            var (plainListener, plainUrl, _) = await StartMock("de");
+            var plain = new OpenAiCompatibleProvider(new HttpClient(),
+                new AppSettings { Providers = [new ProviderConfig { Name = "p", BaseUrl = plainUrl, Model = "mock" }] });
+            TokenUsage? est = null;
+            await plain.DetectAsync("Hello", TestContext.Current.CancellationToken, u => est = u);
+            Assert.True(est is { Estimated: true, PromptTokens: > 0, CompletionTokens: > 0 },
+                $"extras: a body without usage is estimated ({est})");
+            plainListener.Stop();
+
+            // VM level: detect + run + all three extras land on the same entry's bill
+            var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+            // Use an ambiguous 2-letter non-Latin input so DetectAsync runs (local detector defers) and transliteration still applies.
+            vm.InputText = "йц";
+            await vm.TranslateAsync();
+            var entry = vm.History.Current;
+            Assert.True(!vm.IsStale, "stale: a finished run is fresh");
+            vm.InputText = "йц!";
+            Assert.True(vm.IsStale && !vm.ExtrasEnabled, "stale: adding a letter marks the output stale");
+            vm.InputText = "йц";
+            Assert.True(!vm.IsStale && vm.ExtrasEnabled && vm.StatusDisplay.Contains("Done"),
+                "stale: deleting the letter back to the translated source clears the flag");
+            // detect 10/2 (0.00006) rides the entry that also carries the run's 1000/500 (0.0105)
+            Assert.True(entry is not null && Math.Abs(entry.Cost - 0.01056) < 0.000001,
+                $"extras: the detect cost rides the new entry ({entry?.Cost})");
+            // #0033: the footer re-renders from the entry after every paid action; the fire-and-forget
+            // transliteration may land in between, so wait for every tracked request and then poll
+            await vm.WhenIdleAsync(); // the transliteration is tracked too, so the entry's bill is settled here
+            for (var i = 0; i < 50 && entry is not null && vm.Usage.UsageLabel != entry.UsageLabel; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+            Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel,
+                $"extras: the footer mirrors the current entry after the run ('{vm.Usage.UsageLabel}')");
+            // transliteration is fire-and-forget and may already have landed (the poll above can take
+            // a second), so assert against the entry's current cost, not the run-only ~$0.0106 - the
+            // exact post-transliteration numbers are pinned by the checks below
+            Assert.True(entry is not null && vm.Usage.UsageLabel.Contains(Pricing.CostLabel(entry.Cost)),
+                $"extras: the footer carries the entry's cost ('{vm.Usage.UsageLabel}')");
+
+            // the transliteration runs beside the finished run: wait for it before the stepwise extras
+            for (var i = 0; i < 60 && !vm.HasTranslitTarget; i++) await Task.Delay(50, TestContext.Current.CancellationToken); // 50/30 = 0.0006
+            Assert.True(entry is not null && Math.Abs(entry.Cost - 0.01116) < 0.000001,
+                $"extras: transliteration adds its cost ({entry?.Cost})");
+            Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel && vm.Usage.UsageLabel.Contains("~$0.0112"),
+                $"extras: the footer follows the entry after transliteration ('{vm.Usage.UsageLabel}')");
+            // detect 10/2 rode the run's 1000/500, translit added 50/30 - both at the run's frozen prices
+            Assert.True(entry is { PromptTokens: 1060, CompletionTokens: 532, InputPricePerMTok: 3, OutputPricePerMTok: 15, UsageEstimated: false },
+                $"extras: detect and transliteration tokens ride the entry, at the run's prices ({entry?.PromptTokens}/{entry?.CompletionTokens})");
+
+            await vm.AlternativesAsync(); // 200/100 = 0.0021
+            Assert.True(entry is not null && entry.AlternativesDescription == "plain"
+                && entry.Alternatives is [{ Text: "Hi", Explanation: "shorter" }],
+                "extras: alternatives are stored on the entry");
+            Assert.True(entry is not null && Math.Abs(entry.Cost - 0.01326) < 0.000001,
+                $"extras: alternatives add their cost ({entry?.Cost})");
+            Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel && vm.Usage.UsageLabel.Contains("~$0.0133"),
+                $"extras: the footer follows the entry after alternatives ('{vm.Usage.UsageLabel}')");
+            Assert.True(entry is { PromptTokens: 1260, CompletionTokens: 632 },
+                $"extras: alternatives add their tokens ({entry?.PromptTokens}/{entry?.CompletionTokens})");
+            await vm.InsightsAsync(); // 300/200 = 0.0039
+            Assert.True(entry is not null && entry.Insights is [{ Word: "こんにちは", Kind: "greeting" }]
+                && entry.Insights[0].Alternatives is [{ Text: "hi" }],
+                "extras: insights are stored on the entry");
+            Assert.True(entry is not null && Math.Abs(entry.Cost - 0.01716) < 0.000001,
+                $"extras: insights add their cost ({entry?.Cost})");
+            Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel && vm.Usage.UsageLabel.Contains("~$0.0172"),
+                $"extras: the footer follows the entry after insights ('{vm.Usage.UsageLabel}')");
+            Assert.True(entry is { PromptTokens: 1560, CompletionTokens: 832 },
+                $"extras: insights add their tokens ({entry?.PromptTokens}/{entry?.CompletionTokens})");
+            Assert.True(entry is not null && entry.UsageLabel.EndsWith(entry.CostLabel),
+                $"extras: the entry's usage label ends with its own frozen cost ('{entry?.UsageLabel}')");
+            Assert.True(vm.History.SpendLabel.Contains("0.0172"),
+                $"extras: the spend label carries the total ('{vm.History.SpendLabel}')");
+
+            // the stored extras survive a reload and a restore shows them without a new request
+            var reloaded = new History(dir);
+            reloaded.Load();
+            var persisted = reloaded.Entries.FirstOrDefault(e => e.Id == entry?.Id);
+            Assert.True(persisted is { Alternatives.Count: 1, Insights.Count: 1 }
+                && persisted.Alternatives[0].Text == "Hi" && persisted.Insights[0].Word == "こんにちは",
+                "extras: stored alternatives and insights survive a reload");
+            vm.History.SelectedEntry = persisted; // restore fires on selection change
+            Assert.True(vm.AlternativesVisible && vm.Alternatives.Count == 1 && vm.AlternativesDescription == "plain",
+                $"extras: a restore shows the stored alternatives ('{vm.AlternativesDescription}')");
+            Assert.True(vm.InsightsVisible && vm.Insights.Count == 1 && vm.Insights[0].Alternatives[0].Text == "hi",
+                "extras: a restore shows the stored insights");
+
+            // closing a panel hides it and drops its extras from the entry and the store
+            vm.History.Current = entry; // reference-compared: the reloaded copy must not swallow the switch
+            vm.CloseAlternativesCommand.Execute(null);
+            Assert.True(!vm.AlternativesVisible && vm.Alternatives.Count == 0
+                && entry is { Alternatives.Count: 0, AlternativesDescription: "" },
+                "extras: closing the alternatives panel hides it and drops them from the entry");
+            vm.CloseInsightsCommand.Execute(null);
+            Assert.True(!vm.InsightsVisible && entry is { Insights.Count: 0 },
+                "extras: closing the insights panel hides it and drops them from the entry");
+            var again = new History(dir);
+            again.Load();
+            Assert.True(again.Entries.FirstOrDefault(e => e.Id == entry?.Id) is { Alternatives.Count: 0, Insights.Count: 0 },
+                "extras: closed panels are not stored either");
+
+            // the setting keeps new extras off the history entirely while still showing them
+            settings.SaveExtras = false;
+            var vm2 = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+            vm2.InputText = "こんにちは";
+            await vm2.TranslateAsync();
+            var entry2 = vm2.History.Current;
+            await vm2.AlternativesAsync();
+            await vm2.InsightsAsync();
+            Assert.True(entry2 is { Alternatives.Count: 0, Insights.Count: 0 } && vm2.AlternativesVisible && vm2.InsightsVisible,
+                "extras: with keeping off, extras show on screen but stay off the entry");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>An extras request started for one entry bills that entry even when another entry is
+    /// restored while the request is in flight; the restored entry keeps its own bill and its panes.</summary>
+    [Fact]
+    public async Task ExtrasBillTheCapturedEntry()
+    {
+        var prefix = LocalPrefix();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var ctx = await listener.GetContextAsync();
+                string body;
+                using (var sr = new StreamReader(ctx.Request.InputStream)) body = await sr.ReadToEndAsync();
+                if (body.Contains("\"stream\":true"))
+                {
+                    ctx.Response.ContentType = "text/event-stream";
+                    ctx.Response.SendChunked = true;
+                    var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
+                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"hallo\"}}]}\n\n");
+                    await w.WriteAsync("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500}}\n\n");
+                    await w.WriteAsync("data: [DONE]\n\n");
+                    await w.FlushAsync();
+                    w.Close();
+                    continue;
+                }
+                string usage;
+                string content;
+                if (body.Contains("alternative translations"))
+                {
+                    await gate.Task; // hold the request until the test has restored another entry
+                    usage = "\"prompt_tokens\":200,\"completion_tokens\":100";
+                    content = "{\\\"original_description\\\":\\\"plain\\\",\\\"alternatives\\\":[{\\\"text\\\":\\\"Hi\\\",\\\"explanation\\\":\\\"shorter\\\"}]}";
+                }
+                else // the romanisation answer, nothing to bill
+                {
+                    usage = "\"prompt_tokens\":0,\"completion_tokens\":0";
+                    content = "{\\\"source\\\":\\\"\\\",\\\"translation\\\":\\\"\\\"}";
+                }
+                ctx.Response.ContentType = "application/json";
+                var json = "{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}],\"usage\":{" + usage + "}}";
+                await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(json));
+                ctx.Response.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", Model = "mock" }],
+            InputPricePerMTok = 3,
+            OutputPricePerMTok = 15,
+            SourceLang = "en",
+            TargetLang = "de",
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        var coordinator = new TranslationCoordinator(provider, settings, history);
+        try
+        {
+            var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, provider, new FakeRecorder(), new FakePlayer());
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync(); // the fire-and-forget transliteration is tracked too
+            var entry = vm.History.Current;
+            Assert.True(entry is not null && entry.Cost > 0.0105 - 0.000001,
+                $"extras entry: the run's own bill ({entry?.Cost})");
+            var other = coordinator.Commit("bye", "tschuess", "en", "de");
+            vm.History.Refresh();
+            var runCost = entry!.Cost;
+            var otherCost = other.Cost;
+
+            var request = vm.AlternativesAsync(); // 200/100 = 0.0021 at the run's frozen prices
+            await Task.Delay(150, TestContext.Current.CancellationToken); // the request is in flight, blocked on the mock's gate
+            vm.History.SelectedEntry = other; // restore another entry mid-flight
+            gate.SetResult();
+            await request;
+
+            Assert.True(Math.Abs(entry.Cost - (runCost + 0.0021)) < 0.000001,
+                $"extras entry: a mid-flight restore still bills the captured entry ({entry.Cost} vs {runCost}+0.0021)");
+            Assert.True(Math.Abs(other.Cost - otherCost) < 0.000001,
+                $"extras entry: the restored entry keeps its own bill ({other.Cost})");
+            Assert.True(entry.Alternatives is [{ Text: "Hi", Explanation: "shorter" }],
+                "extras entry: the alternatives are stored on the captured entry");
+            Assert.True(vm.Alternatives.Count == 0 && !vm.AlternativesVisible,
+                "extras entry: the restored entry's panes are not overwritten");
+            Assert.True(vm.Usage.UsageLabel == other.UsageLabel,
+                $"extras entry: the footer still mirrors the restored entry ('{vm.Usage.UsageLabel}')");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// The eraser empties the source and the translation it produced. A chunk or a romanisation that was
+    /// still in flight must not repaint the cleared panes afterwards.
+    /// </summary>
+    [Fact]
+    public async Task ClearDropsResults()
+    {
+        var prefix = LocalPrefix();
+
+
+        using var listener = StartMock(prefix, async ctx =>
+        {
+            var path = ctx.Request.Url?.AbsolutePath ?? "";
+            string body;
+            using (var sr = new StreamReader(ctx.Request.InputStream)) body = await sr.ReadToEndAsync();
+            // a streaming request is a translation, anything else is the romanisation that follows it
+            if (body.Contains("\"stream\":true", StringComparison.Ordinal))
+            {
+                ctx.Response.ContentType = "text/event-stream";
+                ctx.Response.SendChunked = true;
+                var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
+                try
+                {
+                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n");
+                    await w.FlushAsync();
+                    // the slow route holds the last chunk back until after the clear, and keeps the
+                    // first two long enough apart for the coalescer to flush them
+                    if (path.StartsWith("/slow/", StringComparison.Ordinal))
+                    {
+                        await Task.Delay(200);
+                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" Welt\"}}]}\n\n");
+                        await w.FlushAsync();
+                        await Task.Delay(900);
+                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"!\"}}]}\n\n");
+                    }
+                    else
+                    {
+                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" Welt\"}}]}\n\n");
+                    }
+                    await w.WriteAsync("data: [DONE]\n\n");
+                    await w.FlushAsync();
+                    w.Close();
+                }
+                catch (Exception) { /* the client hung up: the clear dropped the run */ }
+                return;
+            }
+
+            // the romanisation answer is held back so the clear lands while it is in flight
+            await Task.Delay(600);
+            ctx.Response.ContentType = "application/json";
+            const string answer = "{\\\"source\\\":\\\"konnichiwa sekai\\\",\\\"translation\\\":\\\"hello world\\\"}";
+            var json = "{\"choices\":[{\"message\":{\"content\":\"" + answer + "\"}}]}";
+            try { await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(json)); }
+            catch (Exception) { /* the client hung up */ }
+            ctx.Response.Close();
+        }, "clear: mock server start: ");
+        if (listener is null) return;
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", ApiKey = "test-key", Model = "mock" }],
+            SourceLang = "ja", TargetLang = "en",
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var vm = NewTranslateVm(settings, dir, http);
+        try
+        {
+            // the baseline: a finished run carries its romanisation on both panes
+            vm.InputText = "こんにちは世界";
+            await vm.TranslateAsync();
+            for (var i = 0; i < 60 && !vm.HasTranslitTarget; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.True(vm.OutputText == "Hallo Welt" && vm.HasTranslitSource && vm.HasTranslitTarget,
+                $"clear: a finished run shows its transliteration ('{vm.TranslitSource}' / '{vm.TranslitTarget}')");
+
+            // the entry keeps it: restoring from history brings the line back instead of paying again
+            vm.History.SelectedEntry = vm.History.Current;
+            Assert.True(vm.HasTranslitSource && vm.TranslitTarget == "hello world",
+                $"translit: a restored entry shows its saved romanisation ('{vm.TranslitTarget}')");
+            Assert.True(vm.History.Current?.TranslitTarget == "hello world",
+                "translit: the finished entry stores its romanisation");
+
+            vm.ClearInputCommand.Execute(null);
+            Assert.True(vm.InputText == "" && vm.OutputText == "" && !vm.HasTranslitSource && !vm.HasTranslitTarget,
+                $"clear: the eraser empties the source, the translation and both transliterations ('{vm.OutputText}')");
+
+            // the romanisation of the next run is still in flight when the clear lands
+            vm.InputText = "こんにちは世界";
+            await vm.TranslateAsync();
+            vm.ClearInputCommand.Execute(null);
+            await Task.Delay(1000, TestContext.Current.CancellationToken);
+            Assert.True(vm.OutputText == "" && !vm.HasTranslitSource && !vm.HasTranslitTarget,
+                $"clear: a romanisation in flight does not repaint the cleared panes ('{vm.TranslitTarget}')");
+
+            // the same for a run that is still streaming: its remaining chunks belong to the erased text
+            settings.Providers[0].BaseUrl = prefix + "slow";
+            vm.InputText = "こんにちは世界";
+            var running = vm.TranslateAsync();
+            // generous budget: the first chunk must survive server delay + coalescer flush on a loaded machine
+            for (var i = 0; i < 300 && vm.OutputText.Length == 0; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.True(vm.OutputText == "Hallo Welt", $"clear: the run streams into the pane first ('{vm.OutputText}')");
+            vm.ClearInputCommand.Execute(null);
+            await running;
+            await Task.Delay(1200, TestContext.Current.CancellationToken);
+            Assert.True(vm.InputText == "" && vm.OutputText == "" && !vm.IsBusy,
+                $"clear: a chunk still in flight stays out of the cleared panes ('{vm.OutputText}')");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// Restoring a history entry while a run is still streaming takes the panes away from it: its
+    /// remaining chunks, status and romanisation belong to the replaced text, not the restored one.
+    /// </summary>
+    [Fact]
+    public async Task RestoreKeepsInFlightRun()
+    {
+        var prefix = LocalPrefix();
+
+
+        // the stream sends one chunk, then holds the rest until the test releases it
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = StartMock(prefix, async ctx =>
+        {
+            string body;
+            using (var sr = new StreamReader(ctx.Request.InputStream)) body = await sr.ReadToEndAsync();
+            if (!body.Contains("\"stream\":true", StringComparison.Ordinal)) { ctx.Response.Close(); return; }
+            ctx.Response.ContentType = "text/event-stream";
+            ctx.Response.SendChunked = true;
+            var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
+            try
+            {
+                await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n");
+                await w.FlushAsync();
+                // a gap long enough for the coalescer to flush the first chunk into the pane
+                await Task.Delay(200);
+                await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" Welt\"}}]}\n\n");
+                await w.FlushAsync();
+                await gate.Task; // the restore lands while the rest of the stream is held back
+                await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"!\"}}]}\n\n");
+                await w.WriteAsync("data: [DONE]\n\n");
+                await w.FlushAsync();
+                w.Close();
+            }
+            catch (Exception) { /* the client hung up */ }
+        }, "restore: mock server start: ");
+        if (listener is null) return;
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", ApiKey = "test-key", Model = "mock" }],
+            SourceLang = "ja", TargetLang = "en",
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        var pre = new HistoryEntry { Source = "Guten Tag", Output = "Good day", From = "ja", To = "en" };
+        history.Add(pre);
+        using var http = new HttpClient();
+        var vm = NewTranslateVm(settings, dir, http, history);
+        try
+        {
+            vm.InputText = "こんにちは世界";
+            var task = vm.TranslateAsync();
+            // generous budget: the first chunk must survive server delay + coalescer flush on a loaded machine
+            for (var i = 0; i < 300 && vm.OutputText.Length == 0; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.True(vm.OutputText == "Hallo Welt", $"restore: the run streams its first chunks in ('{vm.OutputText}')");
+
+            vm.History.SelectedEntry = pre; // the restore takes the panes, but must not cancel the run
+            Assert.True(vm.OutputText == "Good day", "restore: the panes switch to the restored entry");
+            Assert.True(vm.IsBusy, "restore: the in-flight run keeps the busy flag set");
+            gate.TrySetResult(); // the late chunks and DONE arrive now, after the panes changed hands
+            await task;
+            Assert.True(!vm.IsBusy, "restore: the finished run leaves the busy flag clear");
+            Assert.True(history.Entries.Any(e => e.Source == "こんにちは世界" && e.Output == "Hallo Welt!"),
+                "restore: the finished run lands in the history list");
+            await Task.Delay(1200, TestContext.Current.CancellationToken); // give any late chunk or romanisation the chance to misfire
+            Assert.True(vm.OutputText == "Good day", $"restore: a late chunk does not repaint the restored panes ('{vm.OutputText}')");
+            Assert.True(vm.History.Current == pre, "restore: the panel stays on the restored entry");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// Restoring an entry loads its frozen usage (tokens plus the prices of that run) into the footer,
+    /// not the prices that are live by now.
+    /// </summary>
+    [Fact]
+    public async Task RestoreLoadsUsageIntoFooter()
+    {
+        var prefix = LocalPrefix();
+
+
+        using var listener = StartMock(prefix, async ctx =>
+        {
+            await WriteSse(ctx,
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n",
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500}}\n\n",
+                "data: [DONE]\n\n");
+        }, "restore usage: mock server start: ");
+        if (listener is null) return;
+
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", Model = "mock" }],
+            InputPricePerMTok = 3, OutputPricePerMTok = 15,
+            SourceLang = "ja", TargetLang = "en",
+        };
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var history = new History(dir);
+        using var http = new HttpClient();
+        var vm = NewTranslateVm(settings, dir, http);
+        try
+        {
+            vm.InputText = "こんにちは";
+            await vm.TranslateAsync();
+            var entry = vm.History.Current;
+            Assert.True(entry is { PromptTokens: 1000, CompletionTokens: 500, Cost: > 0 },
+                $"restore usage: the entry carries the run's usage and cost ({entry?.PromptTokens}/{entry?.CompletionTokens}, {entry?.Cost})");
+
+            settings.InputPricePerMTok = 30; // the live price moves after the run: the restore must not follow it
+            vm.History.SelectedEntry = entry;
+            Assert.True(vm.History.Current == entry, "restore usage: the restored entry is current");
+            Assert.True(entry is not null && vm.Usage.UsageLabel == entry.UsageLabel,
+                $"restore usage: the footer shows the entry's frozen usage ('{vm.Usage.UsageLabel}')");
+            Assert.True(vm.Usage.UsageLabel.Contains("0.0105"),
+                $"restore usage: the footer label carries the frozen cost ('{vm.Usage.UsageLabel}')");
+        }
+        finally
+        {
+            listener.Stop();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    // the settings profiles tab VM: the row markers (launch default vs running here) and the
+    // delete refusals must carry a reason - "set B as default, still running in A, can't remove A"
+    // was a silent dead end before the markers were split
+
+    [Fact]
+    public async Task TranslateViewModelErrorResetsOnNormalStatus()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var settings = new AppSettings
+        {
+            TargetLang = "de",
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "test-key", Model = "mock" }],
+        };
+        var history = new History(dir);
+        using var http = new HttpClient(new FailingHttpHandler(HttpStatusCode.InternalServerError, "translate boom"));
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        var vm = new TranslateViewModel(new SettingsService(settings), history,
+            new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+        try
+        {
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            Assert.True(vm.IsError, "error reset: failed translation sets IsError");
+            Assert.True(!string.IsNullOrEmpty(vm.StatusDetail), "error reset: failed translation sets StatusDetail");
+
+            // a subsequent non-error status must clear IsError and StatusDetail
+            vm.InputText = "";
+            await vm.TranslateAsync();
+            Assert.True(vm.Status == "Nothing to translate", $"error reset: got status '{vm.Status}'");
+            Assert.True(!vm.IsError, "error reset: Nothing to translate clears IsError");
+            Assert.True(vm.StatusDetail is null, "error reset: Nothing to translate clears StatusDetail");
+        }
+        finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+    }
+
+    [Fact]
+    public async Task TranslateViewModelEscapeWhenIdleDoesNotHandleKey()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings();
+            var history = new History(dir);
+            var provider = new OpenAiCompatibleProvider(new HttpClient(), settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider,
+                new FakeRecorder(), new FakePlayer());
+
+            var handled = await vm.HandleShortcutAsync(ShortcutKey.Escape, ctrl: false, shift: false);
+
+            Assert.False(handled);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void CanSpeakStaysEnabledWhileSpeakingWhenSourceBecomesStale()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "test-key", Model = "mock" }],
+            };
+            var history = new History(dir);
+            var provider = new OpenAiCompatibleProvider(new HttpClient(), settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "hello";
+            vm.OutputText = "bonjour";
+            vm.IsStale = false;
+            Assert.True(vm.ExtrasEnabled);
+            Assert.True(vm.CanSpeak);
+
+            vm.Speak.IsSpeaking = true;
+            vm.IsStale = true;
+            Assert.False(vm.ExtrasEnabled);
+            Assert.True(vm.CanSpeak);
+
+            vm.Speak.IsSpeaking = false;
+            Assert.False(vm.CanSpeak);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    sealed class SlowSpeechProvider(TaskCompletionSource started, TaskCompletionSource release) : ISpeechProvider
+    {
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("");
+
+        public async Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            started.TrySetResult();
+            await release.Task;
+            return ([1, 2, 3], "audio/mpeg", 0);
+        }
+    }
+
+    [Fact]
+    public async Task CancelledSpeakRenderDoesNotPlayAudio()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings { CacheSound = false };
+            var history = new History(dir);
+            var player = new FakePlayer();
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var speech = new SlowSpeechProvider(started, release);
+            var coordinator = new TranslationCoordinator(new BlockingStub(), settings, history);
+            using var speak = new SpeakViewModel(speech, settings, player, history, () => null, () => "hello",
+                _ => { }, _ => { }, (_, _) => { }, coordinator);
+
+            var runTask = speak.ToggleCommand.ExecuteAsync(null);
+            await started.Task;
+            await speak.ToggleCommand.ExecuteAsync(null); // second press = Stop
+            release.TrySetResult(); // provider ignores ct and returns audio anyway
+            await runTask;
+
+            Assert.Null(player.LastClip);
+            Assert.False(speak.IsSpeaking);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void DisposedHistoryDoesNotThrowOnLateSave()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var history = new History(dir);
+            history.Dispose();
+            history.Add(new HistoryEntry { Source = "hi", Output = "hallo" });
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistoryLoadsLegacyDbWithoutOriginalOutputColumn()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using (var seed = new History(dir))
+            {
+                seed.Add(new HistoryEntry { Source = "hi", Output = "hallo", OriginalOutput = "hallo", From = "en", To = "de" });
+            }
+            var dbPath = Path.Combine(dir, "history.db");
+            var key = HistoryCrypto.LoadKey(dir)!;
+            var plain = HistoryCrypto.Decrypt(key, File.ReadAllBytes(dbPath), HistoryCrypto.HistoryAad);
+            var tmp = Path.Combine(dir, "legacy.db");
+            File.WriteAllBytes(tmp, plain);
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tmp};Pooling=false"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "ALTER TABLE \"Entries\" DROP COLUMN \"OriginalOutput\";";
+                cmd.ExecuteNonQuery();
+            }
+            File.WriteAllBytes(dbPath, HistoryCrypto.Encrypt(key, File.ReadAllBytes(tmp), HistoryCrypto.HistoryAad));
+            File.Delete(tmp);
+
+            using var loaded = new History(dir);
+            loaded.Load();
+            Assert.Null(loaded.RecoveryNotice);
+            Assert.Single(loaded.Entries);
+            Assert.Equal("hallo", loaded.Entries[0].Output);
+            Assert.Equal("", loaded.Entries[0].OriginalOutput);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+}

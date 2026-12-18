@@ -6,7 +6,7 @@ using Hakata.Infrastructure;
 
 namespace Hakata.ViewModels;
 
-/// <summary>UI-framework-agnostic key identifiers for main-window shortcuts.</summary>
+/// <summary>UI-framework-agnostic key identifiers for main and quick-translate shortcuts.</summary>
 public enum ShortcutKey
 {
     None,
@@ -17,9 +17,11 @@ public enum ShortcutKey
     C,
     S,
     B,
+    O,
     Comma,
     P,
     Escape,
+    Digit0,
     Digit1,
     Digit2,
     Digit3,

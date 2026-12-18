@@ -1,0 +1,343 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Hakata.Controls">
+    <!-- An icon button is a compact square by default. Inside a Grid row it would otherwise
+         stretch: full row height, and as wide as the widest button in that Auto column, which
+         made the X and show buttons in the settings provider rows twice the size of the rest. -->
+    <Style Selector="c|IconButton">
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- "More options" opens a panel, it is not a fourth quality tier: no pill, no accent when open -->
+    <Style Selector="ToggleButton.disclosure">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="4,2"/>
+    </Style>
+    <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="ToggleButton.disclosure:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="ToggleButton.disclosure:checked:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="ToggleButton.disclosure:pressed /template/ ContentPresenter,
+                     ToggleButton.disclosure:checked:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="ToggleButton.disclosure:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- three-value options draw as pills. A RadioButton, not a ToggleButton: pressing the chosen
+         value again must not leave the row with nothing chosen while the setting keeps its value. -->
+    <Style Selector="RadioButton.pill">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Pill" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.pill:pointerover /template/ Border#Pill">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="RadioButton.pill:checked">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <!-- the accent fill needs a dark label: the app-wide TextBlock style otherwise leaves it white on yellow -->
+    <Style Selector="RadioButton.pill:checked /template/ ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector="RadioButton.pill:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- segmented control track and options: ControlBg surface with Line border for contrast in both themes -->
+    <Style Selector="Border.segTrack">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="2"/>
+    </Style>
+    <!-- Segmented controls inside a segTrack (RadioButton and ToggleButton share template/states) -->
+    <Style Selector=":is(ToggleButton).seg">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Seg" Background="Transparent"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.seg">
+        <Setter Property="Padding" Value="7,2"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:pointerover /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:pressed /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked">
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked:pointerover /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked:pressed /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(ToggleButton).seg:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(ToggleButton).seg:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(ToggleButton).seg:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <!-- neutral segmented control inside Settings: PageBg track with ControlBg active pill matching Settings buttons -->
+    <Style Selector="Border.segTrack.neutral">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:pointerover /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:pressed /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:checked">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:checked /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:checked:pointerover /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:checked:pressed /template/ Border#Seg">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg.neutral:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- compact diff toggle inside translation result cards -->
+    <Style Selector="ToggleButton.cardToggle">
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- a button that sets its own accent brushes loses the theme's disabled look, so dim it here without double-fading against Fluent's disabled foreground -->
+    <Style Selector="c|IconButton:disabled">
+        <Setter Property="Opacity" Value="0.7"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="c|IconButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="c|IconButton.quiet">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <Style Selector="c|IconButton.quiet:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="c|IconButton.pickerAction">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="3,2"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Opacity" Value="0.7"/>
+    </Style>
+    <Style Selector="c|IconButton.pickerAction:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.pickerAction:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- The starred row star. A class, not Foreground="{DynamicResource Accent}" on the row's button:
+         measured in the history row template, a local value that is a DynamicResource loses to a style
+         setter on the same property (.quiet's TextMuted won, the star stayed grey), while a local literal
+         and this style-setter resource both apply. Kept as a class so the colour follows the theme resource. -->
+    <Style Selector="c|IconButton.starred">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.starred:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.starred:pressed">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.starred /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="c|IconButton.starred:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="c|IconButton.starred:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <!-- a history row keeps one star: faint, so it is discoverable, and full strength on hover,
+         selection or keyboard focus. Opacity 0 left an invisible but clickable and focusable
+         button in every row. -->
+    <Style Selector="c|IconButton.rowAction">
+        <Setter Property="Opacity" Value="0.35"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover c|IconButton.rowAction">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected c|IconButton.rowAction">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.rowAction:focus">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- a destructive action that has been clicked once: it now deletes on the next click -->
+    <Style Selector=":is(Button).armed">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).armed:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).armed:pressed">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).armed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).armed:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).armed:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="MenuItem.armed">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector=":is(Button).primary, :is(Button).dialogPrimary">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector=":is(Button).dialogPrimary">
+        <Setter Property="Padding" Value="14,4"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector=":is(Button).primary:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogPrimary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector=":is(Button).primary:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogPrimary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentPressed}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentPressed}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector=":is(Button).primary:disabled /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogPrimary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector=":is(Button).danger, :is(Button).dialogDanger">
+        <Setter Property="Background" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="Foreground" Value="{DynamicResource DangerText}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector=":is(Button).dialogDanger">
+        <Setter Property="Padding" Value="14,4"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector=":is(Button).danger:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogDanger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerHover}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource DangerText}"/>
+    </Style>
+    <Style Selector=":is(Button).danger:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogDanger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerPressed}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerPressed}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource DangerText}"/>
+    </Style>
+    <Style Selector=":is(Button).danger:disabled /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).dialogDanger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+</Styles>

@@ -260,12 +260,12 @@ public partial class TranslateViewModel
         RefreshSecretDetection();
         if (IsSecretBlocked)
         {
-            Status = Loc.T("VM_Translate_ExtrasSecretBlocked", what, currentSecretDetection?.FormatSummary() ?? Loc.T("VM_Translate_SecretFallback"));
+            Status = Loc.T("VM_Translate_ExtrasSecretBlocked", what, secretGuard.CurrentDetection?.FormatSummary() ?? Loc.T("VM_Translate_SecretFallback"));
             IsError = false;
             return true;
         }
 
-        if (!string.Equals(allowedSecretText, source.Trim(), StringComparison.Ordinal))
+        if (!secretGuard.IsAllowed(source))
         {
             var outputDetection = SecretGuard.Detect(output, settings.BuildSecretGuardOptions());
             if (outputDetection is not null)

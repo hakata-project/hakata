@@ -1,0 +1,110 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Hakata.Controls">
+    <!-- an edited source leaves the previous result visibly stale until the next run -->
+    <Style Selector="StackPanel.stale">
+        <Setter Property="Opacity" Value="0.55"/>
+    </Style>
+    <!-- history sidebar rows: 3px left Accent stripe + subtle highlight on selected, matching TabItem.nav -->
+    <Style Selector="ListBox.historyList ListBoxItem">
+        <Setter Property="Padding" Value="8,7"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <!-- the endpoint label in the header opens Settings; warn when nothing is connected yet -->
+    <Style Selector=":is(Button).providerLabel">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="2,0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector=":is(Button).providerLabel:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(Button).providerLabel:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(Button).providerLabel.unconfigured">
+        <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
+    </Style>
+    <!-- one row of a flyout menu (the header model/profile switchers): flat, left-aligned, hover line -->
+    <Style Selector=":is(Button).menuRow">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(Button).menuRow:pointerover">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(Button).menuRow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <!-- the strip above each translation pane -->
+    <Style Selector="Border.paneHead">
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="12,7,12,6"/>
+    </Style>
+    <Style Selector="Border.paneCard">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="GridSplitter.paneSplitter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="GridSplitter.paneSplitter:pointerover">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <!-- pane toolbar icon buttons: one metric instead of eight copies -->
+    <Style Selector="c|IconButton.paneAction">
+        <Setter Property="IconSize" Value="15"/>
+        <Setter Property="Padding" Value="6,3"/>
+        <Setter Property="Margin" Value="2,0"/>
+    </Style>
+    <!-- footer action buttons beside the primary Translate button -->
+    <Style Selector="c|IconButton.footerAction">
+        <Setter Property="Padding" Value="8,3"/>
+        <Setter Property="MinHeight" Value="28"/>
+    </Style>
+    <!-- icon buttons that sit inside an option row: compact height to match the More options deck. -->
+    <Style Selector="c|IconButton.optAction">
+        <Setter Property="IconSize" Value="14"/>
+        <Setter Property="Padding" Value="5,2"/>
+        <Setter Property="MinHeight" Value="26"/>
+    </Style>
+    <!-- as tall as a field row (the app's 32px standard) -->
+    <Style Selector="c|IconButton.fieldRow">
+        <Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <!-- one inline option group in the More options panel -->
+    <Style Selector="StackPanel.optGroup">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Spacing" Value="5"/>
+    </Style>
+    <Style Selector="Border#OptionsPanel c|SearchablePicker">
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <!-- the two price fields in the footer flyout: identical twins, one style -->
+    <Style Selector="NumericUpDown.price">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Width" Value="96"/>
+        <Setter Property="ShowButtonSpinner" Value="False"/>
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Increment" Value="0.01"/>
+        <Setter Property="FormatString" Value="0.####"/>
+    </Style>
+</Styles>

@@ -28,10 +28,12 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     readonly Func<string> textToSpeak;
     readonly StatusSink status;
     readonly Action<HistoryEntry?, double> addCost;
+    readonly bool isQuickTranslate;
 
     public SpeakViewModel(ISpeechProvider provider, AppSettings settings, ISpeechPlayer player, History history,
         Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, StatusSink status,
-        Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null)
+        Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null,
+        bool isQuickTranslate = false)
     {
         this.provider = provider;
         this.settings = settings;
@@ -48,6 +50,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         this.textToSpeak = textToSpeak;
         this.status = status;
         this.addCost = addCost;
+        this.isQuickTranslate = isQuickTranslate;
         // deleting, starring or clearing an entry changes which clips are allowed to stay
         history.Changed += Prune;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
@@ -58,9 +61,9 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     public SpeakViewModel(ISpeechProvider provider, AppSettings settings, ISpeechPlayer player, History history,
         Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, Action<string> status, Action<bool> setError,
         Action<HistoryEntry?, double> addCost, TranslationCoordinator coordinator, SoundCache? cache = null,
-        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null, bool isQuickTranslate = false)
         : this(provider, settings, player, history, currentEntry, textToSpeak,
-            new StatusSink(status, setError, statusDetail, settingsTab), addCost, coordinator, cache)
+            new StatusSink(status, setError, statusDetail, settingsTab), addCost, coordinator, cache, isQuickTranslate)
     {
     }
 
@@ -188,7 +191,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     /// <summary>Blocks cloud TTS when secrets are detected in the text to be spoken.</summary>
     bool CheckSecretBlocked(string text)
     {
-        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, RequestUrl()))
+        if (!settings.ShouldProtectSecrets(isQuickTranslate, RequestUrl()))
             return false;
         var detection = SecretGuard.Detect(text, settings.BuildSecretGuardOptions());
         if (detection is null)

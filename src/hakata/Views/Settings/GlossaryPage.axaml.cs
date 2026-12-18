@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Hakata.Infrastructure;
@@ -20,10 +21,25 @@ public partial class GlossaryPage : UserControl
     public GlossaryPage()
     {
         InitializeComponent();
+        SourceTermBox.KeyDown += OnTermKeyDown;
+        TargetTermBox.KeyDown += OnTermKeyDown;
     }
 
-    public TextBox SourceBox => SourceTermBox;
-    public TextBox TargetBox => TargetTermBox;
+    void OnTermKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        if (DataContext is not GlossaryViewModel glossary) return;
+        if (glossary.SelectedEntry is not null)
+        {
+            if (glossary.UpdateEntryCommand.CanExecute(null))
+                glossary.UpdateEntryCommand.Execute(null);
+        }
+        else if (glossary.AddEntryCommand.CanExecute(null))
+        {
+            glossary.AddEntryCommand.Execute(null);
+        }
+    }
 
     public void Initialize(SettingsViewModel rootViewModel, Window ownerWindow)
     {

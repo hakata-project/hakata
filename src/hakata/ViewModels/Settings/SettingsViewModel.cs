@@ -220,15 +220,18 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(ShowTrayIcon), nameof(MinimizeToTray), nameof(StartInTray),
     };
 
-    // the persisted slot pickers on the Models tab (EffortHint and friends are computed, not edits)
+    // the persisted slot pickers on the Models and Quick Translate tabs (EffortHint and friends are computed, not edits)
     static readonly HashSet<string> EditableSlotProperties = new(StringComparer.Ordinal)
     {
         nameof(SlotsViewModel.BasicModel), nameof(SlotsViewModel.StandardModel), nameof(SlotsViewModel.BestModel),
+        nameof(SlotsViewModel.QuickTranslateModel),
         nameof(SlotsViewModel.BasicProvider), nameof(SlotsViewModel.StandardProvider), nameof(SlotsViewModel.BestProvider),
+        nameof(SlotsViewModel.QuickTranslateProvider),
         nameof(SlotsViewModel.SpeechProvider), nameof(SlotsViewModel.SoundProvider),
         nameof(SlotsViewModel.SpeechModel), nameof(SlotsViewModel.SoundModel),
         nameof(SlotsViewModel.ReasoningEffort), nameof(SlotsViewModel.BasicEffort),
         nameof(SlotsViewModel.StandardEffort), nameof(SlotsViewModel.BestEffort),
+        nameof(SlotsViewModel.QuickTranslateEffort),
     };
 
     /// <summary>Any edit to a persisted field updates the dirty state against the baseline memento.</summary>
@@ -536,7 +539,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         baseline = CaptureSnapshot();
     }
 
-    static UiLanguageChoice ResolveUiLanguageChoice(string? code)
+    internal static UiLanguageChoice ResolveUiLanguageChoice(string? code)
     {
         var normalized = string.IsNullOrWhiteSpace(code) ? Loc.SystemCode : code.Trim();
         return UiLanguageChoices.FirstOrDefault(c => string.Equals(c.Code, normalized, StringComparison.OrdinalIgnoreCase))

@@ -361,6 +361,65 @@ public sealed class History : IDisposable
         if (saved) Changed?.Invoke();
     }
 
+    /// <summary>Adds <paramref name="cost"/> to <paramref name="entry"/> and saves; returns false if
+    /// <paramref name="cost"/> &lt;= 0 or the entry is no longer in history.</summary>
+    public bool AddCost(HistoryEntry? entry, double cost) =>
+        cost > 0 && MutateEntry(entry, e => e.Cost += cost);
+
+    /// <summary>Adds token usage and optional <paramref name="cost"/> to <paramref name="entry"/> and saves;
+    /// returns false if the entry is no longer in history.</summary>
+    public bool AddUsage(HistoryEntry? entry, TokenUsage usage, double cost) =>
+        MutateEntry(entry, e =>
+        {
+            e.PromptTokens += usage.PromptTokens;
+            e.CompletionTokens += usage.CompletionTokens;
+            if (usage.Estimated) e.UsageEstimated = true;
+            e.Cost += cost;
+        });
+
+    /// <summary>Stores romanisation on <paramref name="entry"/> and saves when still in history.</summary>
+    public void SaveTransliteration(HistoryEntry? entry, string? source, string target) =>
+        MutateEntry(entry, e =>
+        {
+            if (source is not null) e.TranslitSource = source;
+            e.TranslitTarget = target;
+        });
+
+    /// <summary>Stores alternatives on <paramref name="entry"/> and saves when still in history.</summary>
+    public void SaveAlternatives(HistoryEntry? entry, string description, List<Alternative> items) =>
+        MutateEntry(entry, e =>
+        {
+            e.AlternativesDescription = description;
+            e.Alternatives = items;
+        });
+
+    /// <summary>Stores word insights on <paramref name="entry"/> and saves when still in history.</summary>
+    public void SaveInsights(HistoryEntry? entry, List<WordInsight> insights) =>
+        MutateEntry(entry, e => e.Insights = insights);
+
+    /// <summary>Persists a post-edited or variant-substituted translation onto <paramref name="entry"/>.</summary>
+    public void SaveOutput(HistoryEntry? entry, string output) =>
+        MutateEntry(entry, e =>
+        {
+            if (e.OriginalOutput.Length == 0 && e.Output.Length > 0)
+                e.OriginalOutput = e.Output;
+            e.Output = output;
+        });
+
+    bool MutateEntry(HistoryEntry? entry, Action<HistoryEntry> mutate)
+    {
+        if (entry is null) return false;
+        bool saved;
+        lock (gate)
+        {
+            if (!Entries.Contains(entry)) return false;
+            mutate(entry);
+            saved = SaveCore();
+        }
+        if (saved) Changed?.Invoke();
+        return true;
+    }
+
     bool SaveCore()
     {
         if (disposed) return false;

@@ -329,6 +329,9 @@ internal static class Win32Input
     }
 
     [DllImport("user32.dll")]
+    internal static extern int CountClipboardFormats();
+
+    [DllImport("user32.dll")]
     internal static extern uint GetClipboardSequenceNumber();
 
     [DllImport("user32.dll")]
@@ -457,6 +460,8 @@ internal static class Win32Input
     }
 
     static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+    internal static bool SendCopyShortcut() => SendCtrlShortcut(VK_C);
 
     internal static bool SendPasteShortcut() => SendCtrlShortcut(VK_V);
 

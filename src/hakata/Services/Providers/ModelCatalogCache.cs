@@ -11,6 +11,16 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
+/// <summary>Cached model catalog lists for a provider endpoint and key, with freshness timestamp.</summary>
+internal sealed record CachedCatalogs(
+    IReadOnlyList<ModelListing> Chat,
+    IReadOnlyList<ModelListing> Speech,
+    IReadOnlyList<ModelListing> Sound,
+    DateTimeOffset FetchedAtUtc)
+{
+    internal bool IsFresh(DateTimeOffset now) => now - FetchedAtUtc < ModelCatalogCache.CatalogCacheTtl;
+}
+
 /// <summary>
 /// Thread-safe in-memory and on-disk cache (<c>models-cache.json</c>) for fetched provider model catalogs.
 /// </summary>
@@ -26,7 +36,7 @@ internal sealed class ModelCatalogCache
     readonly Func<byte[]?>? getProfileDek;
     readonly Lock cacheLock = new();
     readonly Lock diskWriteLock = new();
-    readonly Dictionary<(string Url, string KeyHash), SettingsService.CachedCatalogs> catalogCache = new();
+    readonly Dictionary<(string Url, string KeyHash), CachedCatalogs> catalogCache = new();
     bool cacheLoaded;
 
     sealed class DiskCatalogCache
@@ -55,7 +65,7 @@ internal sealed class ModelCatalogCache
     }
 
     /// <summary>Returns the cached catalog entry for <paramref name="url"/> and <paramref name="apiKey"/>, or null if absent.</summary>
-    internal SettingsService.CachedCatalogs? Get(string url, string apiKey)
+    internal CachedCatalogs? Get(string url, string apiKey)
     {
         var catalogKey = ResolveCatalogKey(out _);
         try
@@ -74,7 +84,7 @@ internal sealed class ModelCatalogCache
     }
 
     /// <summary>Stores a catalog entry in memory and persists the bounded cache to disk.</summary>
-    internal void Set(string url, string apiKey, SettingsService.CachedCatalogs catalogs)
+    internal void Set(string url, string apiKey, CachedCatalogs catalogs)
     {
         var catalogKey = ResolveCatalogKey(out var isLockedPassword);
         try
@@ -162,7 +172,7 @@ internal sealed class ModelCatalogCache
             {
                 if (string.IsNullOrWhiteSpace(entry.Url)) continue;
                 var key = (NormalizeCacheUrl(entry.Url), entry.KeyHash ?? "");
-                catalogCache[key] = new SettingsService.CachedCatalogs(
+                catalogCache[key] = new CachedCatalogs(
                     entry.Chat ?? [],
                     entry.Speech ?? [],
                     entry.Sound ?? [],

@@ -1,0 +1,310 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="using:Avalonia.Data.Converters"
+        xmlns:mi="using:Material.Icons.Avalonia"
+        xmlns:c="using:Hakata.Controls">
+    <!-- Picker trigger button, placeholder, chevron, and favorite star -->
+    <Style Selector=":is(c|SearchablePicker)">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Content="{TemplateBinding Content}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.pickerTrigger">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.pickerTrigger:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="Button.pickerTrigger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="TextBlock.placeholder">
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="mi|MaterialIcon.pickerChevron">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <Style Selector="Button.pickerTrigger:disabled mi|MaterialIcon.pickerChevron">
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <Style Selector="mi|MaterialIcon.pickerStar">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="Button.pickerTrigger:disabled mi|MaterialIcon.pickerStar">
+        <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="c|SearchablePicker.muted Button.pickerTrigger TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- status pills beside a row title (default / built-in / running) -->
+    <Style Selector="Border.pill">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="6,1"/>
+    </Style>
+    <Style Selector="c|ChipBadge">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="6,1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <mi:MaterialIcon Kind="{TemplateBinding Icon}"
+                                         IconSize="{TemplateBinding IconSize}"
+                                         Foreground="{TemplateBinding Foreground}"
+                                         IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
+                                         VerticalAlignment="Center"/>
+                        <TextBlock Classes="chip"
+                                   Text="{TemplateBinding Text}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|ChipBadge.accent">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="c|DisclosureToggle">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="0,2"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Label, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <mi:MaterialIcon x:Name="PART_CollapsedIcon" Kind="ChevronRight" IconSize="15"
+                                         Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                        <mi:MaterialIcon x:Name="PART_ExpandedIcon" Kind="ChevronDown" IconSize="15"
+                                         Foreground="{TemplateBinding Foreground}" IsVisible="False" VerticalAlignment="Center"/>
+                        <TextBlock Classes="field" Text="{TemplateBinding Label}"
+                                   Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|DisclosureToggle:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="c|DisclosureToggle:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="c|DisclosureToggle:checked /template/ mi|MaterialIcon#PART_CollapsedIcon">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="c|DisclosureToggle:checked /template/ mi|MaterialIcon#PART_ExpandedIcon">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="c|TierRoutingRow">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Highlight" CornerRadius="6" Padding="5,3" Margin="-6,-4"
+                        Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                    <Grid Classes="fieldRow" ColumnDefinitions="100,*,180">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
+                            <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
+                        </StackPanel>
+                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                            <c:SearchablePicker Grid.Column="0" Width="140" Margin="0,0,8,0" ShowSearch="False"
+                                                IsVisible="{TemplateBinding ShowProvider}"
+                                                ItemsSource="{TemplateBinding Providers}"
+                                                SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                ItemTemplate="{TemplateBinding ProviderTemplate}"
+                                                ToolTip.Tip="{TemplateBinding ProviderToolTip}"
+                                                AutomationProperties.Name="{TemplateBinding ProviderAutomationName}"/>
+                            <c:ModelPicker Grid.Column="1"
+                                           Text="{Binding ModelText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                           ItemsSource="{TemplateBinding Models}"
+                                           FavoriteModels="{TemplateBinding FavoriteModels}"
+                                           ToggleFavoriteCommand="{TemplateBinding ToggleFavoriteCommand}"
+                                           PlaceholderText="{TemplateBinding ModelPlaceholder}"
+                                           ToolTip.Tip="{TemplateBinding ModelToolTip}"
+                                           AutomationProperties.Name="{TemplateBinding ModelAutomationName}"/>
+                        </Grid>
+                        <c:SearchablePicker Grid.Column="2" HorizontalAlignment="Stretch" ShowSearch="False"
+                                            ItemsSource="{TemplateBinding Efforts}"
+                                            SelectedItem="{Binding SelectedEffort, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                            ItemTemplate="{TemplateBinding EffortTemplate}"
+                                            ToolTip.Tip="{TemplateBinding EffortToolTip}"
+                                            AutomationProperties.Name="{TemplateBinding EffortAutomationName}"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|TierRoutingRow.searchMatch /template/ Border#PART_Highlight">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="c|ResultCard">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Classes="card" Padding="12,10">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="{TemplateBinding Header}" Classes="title" VerticalAlignment="Center"/>
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding HeaderActions}" VerticalAlignment="Center"/>
+                            <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
+                                          Command="{TemplateBinding CloseCommand}"
+                                          ToolTip.Tip="{TemplateBinding CloseTip}"
+                                          AutomationProperties.Name="{TemplateBinding CloseAutomationName}"/>
+                        </Grid>
+                        <TextBlock Text="{TemplateBinding Description}"
+                                   Classes="small muted"
+                                   Classes.error="{TemplateBinding DescriptionIsError}"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                        <ContentPresenter Content="{TemplateBinding Content}"/>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <!-- settings help: a muted ? that shows the explanation on hover, on click and to a screen
+         reader. A button, not a bare glyph, so the keyboard can reach it too. -->
+    <Style Selector="c|HelpDot">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="MinWidth" Value="24"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0,-4"/>
+        <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="c|HelpDot:pointerover,
+                     c|HelpDot:focus">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="c|HelpDot:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     c|HelpDot:focus /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <!-- pinned header bar at the top of every settings page -->
+    <Style Selector="c|SettingsPageHeader">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Highlight" Background="{DynamicResource PageBg}" BorderBrush="{DynamicResource LineSoft}"
+                        BorderThickness="0,0,0,1" Padding="20,14,20,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{TemplateBinding Title}" FontSize="16" FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                                <c:HelpDot Explanation="{TemplateBinding HelpExplanation}"/>
+                            </StackPanel>
+                            <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"
+                                       IsVisible="{TemplateBinding Subtitle, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                          VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|SettingsPageHeader.searchMatch /template/ Border#PART_Highlight">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <!-- a settings card with an optional icon badge, section title, optional description, and optional right-aligned action -->
+    <Style Selector="c|SettingsSection">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Card" Classes="card page">
+                    <StackPanel Spacing="{TemplateBinding Spacing}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                    Margin="0,0,10,0"
+                                    Background="{DynamicResource AccentSoft}"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+                                <mi:MaterialIcon Kind="{TemplateBinding Icon}" IconSize="17"
+                                                 Foreground="{DynamicResource AccentForeground}"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Header}" Classes="title"/>
+                                <TextBlock Text="{TemplateBinding Description}" Classes="hint"
+                                           IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="2" Margin="10,0,0,0"
+                                              Content="{TemplateBinding HeaderAction}"
+                                              VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{DynamicResource LineSoft}"
+                                IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}"/>
+                        <ContentPresenter Content="{TemplateBinding Content}"/>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|SettingsSection.searchMatch /template/ Border#PART_Card">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <!-- two-column setting row inside a SettingsSection -->
+    <Style Selector="c|SettingsRow">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="0">
+                    <Border Height="1" Background="{DynamicResource LineSoft}" Margin="0,0,0,10"
+                            IsVisible="{TemplateBinding ShowDivider}"/>
+                    <Border Name="PART_Highlight" CornerRadius="6" Padding="6,4" Margin="-6,-2"
+                            Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="{TemplateBinding Title}" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                                    <Panel x:Name="PART_HelpHost" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Text="{TemplateBinding Description}" Classes="hint"
+                                           IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                              VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="c|SettingsRow.searchMatch /template/ Border#PART_Highlight">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+</Styles>

@@ -43,24 +43,15 @@ public static class PickerUi
     static bool Open(object? source, bool fromPointer)
     {
         if (source is not Visual visual) return false;
-        if (visual.FindAncestorOfType<ModelPicker>(includeSelf: true) is { IsDropDownOpen: false } picker)
-        {
-            // Clicking directly inside ModelPicker's editable text field should place the caret
-            // for custom ID entry instead of stealing focus into the popup search box.
-            if (fromPointer) return false;
-            if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } pickerBtn &&
-                ReferenceEquals(pickerBtn.FindAncestorOfType<ModelPicker>(), picker))
-                return false;
-            picker.OpenAll();
-            return true;
-        }
-        if (visual.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is not { IsDropDownOpen: false } box)
+        if (visual.FindAncestorOfType<ModelPicker>(includeSelf: true) is not { IsDropDownOpen: false } picker)
             return false;
-        // Let buttons inside InnerRightContent (clear / chevron) handle their own clicks.
-        if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } button &&
-            ReferenceEquals(button.FindAncestorOfType<AutoCompleteBox>(), box))
+        // Clicking directly inside ModelPicker's editable text field should place the caret
+        // for custom ID entry instead of stealing focus into the popup search box.
+        if (fromPointer) return false;
+        if (visual.FindAncestorOfType<Button>(includeSelf: true) is { } pickerBtn &&
+            ReferenceEquals(pickerBtn.FindAncestorOfType<ModelPicker>(), picker))
             return false;
-        box.IsDropDownOpen = true;
+        picker.OpenAll();
         return true;
     }
 }

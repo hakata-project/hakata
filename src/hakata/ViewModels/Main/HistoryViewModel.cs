@@ -52,15 +52,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     void OnHistoryChanged()
     {
         if (disposed || selfMutating) return;
-        if (Avalonia.Application.Current is not null && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        UiThread.PostOrRun(() =>
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (!disposed) Refresh();
-            });
-            return;
-        }
-        Refresh();
+            if (!disposed) Refresh();
+        });
     }
 
     void RunMutation(Action action)
@@ -452,15 +447,9 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     /// <summary>Adds the amount to the given entry; false when it is gone from the history by now.</summary>
     public bool AddCost(HistoryEntry entry, double cost)
     {
-        if (cost <= 0 || !history.Entries.Contains(entry)) return false;
-        return CommitCost(entry, cost);
-    }
-
-    /// <summary>Shared tail of AddCost/AddUsage: the entry is already validated and updated.</summary>
-    bool CommitCost(HistoryEntry entry, double cost)
-    {
-        entry.Cost += cost; // the setter raises Cost/CostShort/HasCost for the row's chip
-        RunMutation(history.Save);
+        var updated = false;
+        RunMutation(() => updated = history.AddCost(entry, cost));
+        if (!updated) return false;
         Refresh(); // the spend label follows; the chip follows through the setter's raise
         return true;
     }
@@ -469,52 +458,33 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     /// when no price is configured, so the cost may stay 0. False when the entry is gone by now.</summary>
     public bool AddUsage(HistoryEntry entry, TokenUsage usage, double cost)
     {
-        if (!history.Entries.Contains(entry)) return false;
-        entry.PromptTokens += usage.PromptTokens;
-        entry.CompletionTokens += usage.CompletionTokens;
-        if (usage.Estimated) entry.UsageEstimated = true;
-        return CommitCost(entry, cost);
+        var updated = false;
+        RunMutation(() => updated = history.AddUsage(entry, usage, cost));
+        if (!updated) return false;
+        Refresh(); // the spend label follows; the chip follows through the setter's raise
+        return true;
     }
 
     /// <summary>
     /// The romanisation arrives after the entry is stored, so the row is written again with it. Nobody
     /// else sees this text: the sidebar row shows the source, the panes read it back on restore.
     /// </summary>
-    public void SaveTransliteration(HistoryEntry entry, string source, string target)
-    {
-        entry.TranslitSource = source;
-        entry.TranslitTarget = target;
-        RunMutation(history.Save);
-    }
+    public void SaveTransliteration(HistoryEntry entry, string source, string target) =>
+        RunMutation(() => history.SaveTransliteration(entry, source, target));
 
     /// <summary>Alternatives arrive after the entry is stored, so the row is written again with them;
     /// a restored entry shows them without paying for the same request twice. No-op when the entry
     /// is gone from the history by now.</summary>
-    public void SaveAlternatives(HistoryEntry? entry, string description, List<Alternative> items)
-    {
-        if (entry is null || !history.Entries.Contains(entry)) return;
-        entry.AlternativesDescription = description;
-        entry.Alternatives = items;
-        RunMutation(history.Save);
-    }
+    public void SaveAlternatives(HistoryEntry? entry, string description, List<Alternative> items) =>
+        RunMutation(() => history.SaveAlternatives(entry, description, items));
 
     /// <summary>Word insights likewise ride the entry they were read from.</summary>
-    public void SaveInsights(HistoryEntry? entry, List<WordInsight> insights)
-    {
-        if (entry is null || !history.Entries.Contains(entry)) return;
-        entry.Insights = insights;
-        RunMutation(history.Save);
-    }
+    public void SaveInsights(HistoryEntry? entry, List<WordInsight> insights) =>
+        RunMutation(() => history.SaveInsights(entry, insights));
 
     /// <summary>Persists a post-edited or variant-substituted translation onto the entry.</summary>
-    public void SaveOutput(HistoryEntry? entry, string output)
-    {
-        if (entry is null || !history.Entries.Contains(entry)) return;
-        if (entry.OriginalOutput.Length == 0 && entry.Output.Length > 0)
-            entry.OriginalOutput = entry.Output;
-        entry.Output = output;
-        RunMutation(history.Save);
-    }
+    public void SaveOutput(HistoryEntry? entry, string output) =>
+        RunMutation(() => history.SaveOutput(entry, output));
 
     void Toggle(HistoryEntry entry)
     {

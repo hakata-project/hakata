@@ -1,0 +1,268 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="using:Material.Icons.Avalonia">
+    <!-- Fluent's surfaces are near-white; keep controls legible on our own palette. -->
+    <!-- :is() so subclasses such as IconButton keep the same look as a plain Button -->
+    <Style Selector=":is(Button)">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Padding" Value="10,4"/>
+    </Style>
+    <Style Selector="ToggleButton:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector="ToggleButton:checked:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <Style Selector="ToggleButton:checked:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentPressed}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
+    </Style>
+    <!-- a CheckBox is a ToggleButton: the button surface above drew a grey pill around every
+         unchecked checkbox. Only the label size is wanted here. The padding is the gap between
+         the box and its label (the template binds it to the label margin), so it stays 8. -->
+    <Style Selector="CheckBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="8,0,0,0"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="CheckBox /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <!-- ToggleSwitch inherits from ToggleButton/Button in Avalonia, so reset :is(Button)'s box -->
+    <Style Selector="ToggleSwitch">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="OnContent" Value=""/>
+        <Setter Property="OffContent" Value=""/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleSwitch /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ToggleSwitch:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <!-- The Fluent template gives the drop-down a MinWidth of the field and no upper bound, so it
+         takes the width of the widest row the list has realized: scrolling a virtualized model list
+         stretched it to the long ids and shrank it back to the short ones. With every row measured
+         the drop-down is as wide as the longest id and stays there. -->
+    <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel/>
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <!-- One field look across both windows: same text size and same 32px row height for a plain
+         text box, an autocomplete picker and a combo box. -->
+    <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource AccentText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox[AcceptsReturn=True]">
+        <Setter Property="Height" Value="NaN"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+    </Style>
+    <!-- Bare editor pane: the Fluent theme re-adds a 2px accent border on focus,
+         which made the source box look like a heavy framed block next to the plain result text. -->
+    <Style Selector="TextBox.bare">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Height" Value="NaN"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="TextBox.bare /template/ Border#PART_BorderElement,
+                     TextBox.bare:pointerover /template/ Border#PART_BorderElement,
+                     TextBox.bare:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="NumericUpDown">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="MinWidth" Value="150"/>
+        <Setter Property="ClipToBounds" Value="False"/>
+    </Style>
+    <Style Selector="NumericUpDown ButtonSpinner">
+        <Setter Property="ClipToBounds" Value="False"/>
+    </Style>
+    <Style Selector="NumericUpDown DataValidationErrors">
+        <Setter Property="ClipToBounds" Value="False"/>
+    </Style>
+    <Style Selector="NumericUpDown TextBox">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Height" Value="NaN"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="NumericUpDown TextBox /template/ Border#PART_BorderElement,
+                     NumericUpDown TextBox:pointerover /template/ Border#PART_BorderElement,
+                     NumericUpDown TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="NumericUpDown RepeatButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+    </Style>
+    <Style Selector="NumericUpDown RepeatButton /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton">
+        <Setter Property="CornerRadius" Value="0,5,5,0"/>
+    </Style>
+    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="CornerRadius" Value="0,5,5,0"/>
+    </Style>
+    <!-- Match SearchablePicker/LanguagePicker popup chrome across all Flyouts (Model, Profiles, Shortcuts, Price, Preset) -->
+    <Style Selector="FlyoutPresenter">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.picker">
+        <Setter Property="Padding" Value="6"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.compact">
+        <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <!-- Set the text colour once on the window and let it inherit: a global TextBlock setter
+         overrode inheritance, so disabled content never dimmed and icon labels needed their
+         own Foreground binding. -->
+    <Style Selector="Window">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <!-- right gutter: Fluent's scrollbar floats over the content, so the row highlight must stop short of it -->
+        <Setter Property="Padding" Value="0,0,10,0"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <!-- one step stronger than the settings rail: a highlighted row here is a list selection, not a section -->
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <!-- shared accent-striped list item template & states (historyList, accentList) -->
+    <Style Selector="ListBox.historyList ListBoxItem, ListBox.accentList ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Row" Background="Transparent"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        BorderThickness="3,0,0,0" BorderBrush="Transparent">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.historyList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.historyList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.historyList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.accentList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.accentList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.accentList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.historyList ListBoxItem:pointerover /template/ Border#Row,
+                     ListBox.accentList ListBoxItem:pointerover /template/ Border#Row">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector="ListBox.historyList ListBoxItem:selected /template/ Border#Row,
+                     ListBox.accentList ListBoxItem:selected /template/ Border#Row,
+                     ListBox.historyList ListBoxItem:selected:pointerover /template/ Border#Row,
+                     ListBox.accentList ListBoxItem:selected:pointerover /template/ Border#Row">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Expander">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <!-- icons inherit the button's text colour; keep them a hair smaller than the label -->
+    <Style Selector="mi|MaterialIcon">
+        <Setter Property="IconSize" Value="16"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- right-click menus: Fluent's menu is sized for touch, this app runs at 12px -->
+    <Style Selector="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style Selector="MenuItem">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="10,4"/>
+    </Style>
+    <!-- the bordered panel the result cards and the settings pages build on -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource PaneBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="10"/>
+    </Style>
+</Styles>

@@ -1,0 +1,140 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- one chrome for the two small modal dialogs (history password, profile picker):
+         they differ only in title, content and code-behind -->
+    <Style Selector="Window.dialog">
+        <Setter Property="Icon" Value="/Assets/app.png"/>
+        <Setter Property="Width" Value="400"/>
+        <Setter Property="SizeToContent" Value="Height"/>
+        <Setter Property="MinWidth" Value="320"/>
+        <Setter Property="CanResize" Value="False"/>
+        <Setter Property="WindowStartupLocation" Value="CenterOwner"/>
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+    </Style>
+    <Style Selector="Border.dialog">
+        <Setter Property="Padding" Value="20,18,20,16"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Border.dialogFooter">
+        <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="20,12"/>
+    </Style>
+    <Style Selector="StackPanel.dialog">
+        <Setter Property="Spacing" Value="12"/>
+    </Style>
+    <Style Selector="TextBlock.dialogTitle">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(Button).dialogAction">
+        <Setter Property="Padding" Value="14,5"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="MinWidth" Value="76"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- status line: muted normally, red when the run failed -->
+    <Style Selector="SelectableTextBlock.status">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <Style Selector="SelectableTextBlock.status.error">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <!-- the status line turns into a link when the error names a settings tab to open -->
+    <Style Selector="SelectableTextBlock.statusLink">
+        <Setter Property="TextDecorations" Value="Underline"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <!-- one heading size: settings sections, result cards, flyout titles, sidebar title -->
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <!-- the heading of a settings page: one per tab, above every card -->
+    <Style Selector="TextBlock.pageTitle">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <!-- the two pane headers: structure labels, a step above the muted field captions -->
+    <Style Selector="TextBlock.paneTitle">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <!-- the row name in front of a routing picker: Basic, Standard, Best, All tiers -->
+    <Style Selector="TextBlock.tier">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <!-- the two text roles that repeat in every window: a field label and a muted hint -->
+    <Style Selector="TextBlock.field">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <Style Selector="TextBlock.hint">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <!-- the two text roles that must not fight a local colour: they set no Foreground, so an element
+         can tint itself without a class setter winning (the #0070 trap) -->
+    <Style Selector="TextBlock.chip">
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <!-- muted stays declared before .error: a bound error class must win over it -->
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <!-- a failed result card explains itself in red, like the status line -->
+    <Style Selector="TextBlock.error">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="TextBlock.warn">
+        <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
+    </Style>
+    <!-- the faint footer action that opens a price flyout: still a button, so it must read as one -->
+    <Style Selector="TextBlock.link">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="TextDecorations" Value="Underline"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector=":is(Button).linkButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector=":is(Button).linkButton:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     :is(Button).linkButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector=":is(Button).linkButton:pointerover TextBlock.link">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector=":is(Button).linkButton:pointerover Border.pill">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector=":is(Button).linkButton:pointerover TextBlock.chip">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <!-- text roles: body = translation text, small = secondary content, title = a card row title -->
+    <Style Selector="TextBlock.body">
+        <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="TextBox.body">
+        <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="TextBlock.small">
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="TextBox.small">
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+</Styles>

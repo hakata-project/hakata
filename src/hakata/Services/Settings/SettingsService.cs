@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Hakata.Infrastructure;
@@ -23,17 +22,6 @@ public sealed class SettingsService
     readonly string filePath = AppSettings.FilePath;
     readonly ModelCatalogCache catalogCache;
     byte[]? dek;
-
-    internal static readonly TimeSpan CatalogCacheTtl = ModelCatalogCache.CatalogCacheTtl;
-
-    internal sealed record CachedCatalogs(
-        IReadOnlyList<ModelListing> Chat,
-        IReadOnlyList<ModelListing> Speech,
-        IReadOnlyList<ModelListing> Sound,
-        DateTimeOffset FetchedAtUtc)
-    {
-        internal bool IsFresh(DateTimeOffset now) => now - FetchedAtUtc < CatalogCacheTtl;
-    }
 
     public SettingsService(AppSettings settings) : this(settings, dek: null) { }
 
@@ -72,6 +60,84 @@ public sealed class SettingsService
         }
     }
 
+    internal enum SettingsReadStatus
+    {
+        Ok,
+        NotFound,
+        PlaintextRefused,
+        PasswordProtected,
+        KeyUnreadable,
+        KeyMismatch,
+        Corrupt,
+        IoError,
+    }
+
+    internal readonly record struct SettingsReadResult(
+        SettingsReadStatus Status,
+        AppSettings? Settings,
+        bool IsEncrypted,
+        HistoryCrypto.KeyRead? KeyRead,
+        Exception? Error = null);
+
+    /// <summary>
+    /// Reads, decrypts (or refuses plaintext when a key exists), deserializes, and normalizes
+    /// <c>settings.json</c> in <paramref name="dir"/>, enforcing symlink and size caps without
+    /// modifying files on disk.
+    /// </summary>
+    internal static SettingsReadResult ReadFromDir(string dir, byte[]? dek = null)
+    {
+        var path = Path.Combine(dir, "settings.json");
+        if (!File.Exists(path))
+            return new(SettingsReadStatus.NotFound, null, false, default);
+        try
+        {
+            // settings.json is KB-scale; a huge one (or symlink) is refused before it is read
+            var bytes = StoreFile.ReadAllBytesCapped(path, StoreFile.MaxStoreBytes);
+            var isEncrypted = HistoryCrypto.IsEncrypted(bytes);
+            var diskKeyRead = !isEncrypted || dek is null ? HistoryCrypto.ReadKey(dir) : null;
+            var keyRead = dek is not null
+                ? new HistoryCrypto.KeyRead(HistoryCrypto.KeyKind.Machine, dek)
+                : diskKeyRead;
+
+            if (!isEncrypted && diskKeyRead is not null && diskKeyRead.Kind != HistoryCrypto.KeyKind.Missing)
+                return new(SettingsReadStatus.PlaintextRefused, null, false, keyRead);
+
+            if (isEncrypted)
+            {
+                var key = dek ?? (keyRead?.Kind == HistoryCrypto.KeyKind.Machine ? keyRead.Dek : null);
+                if (key is null)
+                {
+                    var status = keyRead?.Kind == HistoryCrypto.KeyKind.Password
+                        ? SettingsReadStatus.PasswordProtected
+                        : SettingsReadStatus.KeyUnreadable;
+                    return new(status, null, true, keyRead);
+                }
+                try
+                {
+                    bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.SettingsAad);
+                }
+                catch (CryptographicException ex)
+                {
+                    return new(SettingsReadStatus.KeyMismatch, null, true, keyRead, ex);
+                }
+            }
+
+            var settings = JsonSerializer.Deserialize<AppSettings>(bytes, AppJson.Options);
+            if (settings is null)
+                return new(SettingsReadStatus.Corrupt, null, isEncrypted, keyRead);
+            Normalize(settings);
+            return new(SettingsReadStatus.Ok, settings, isEncrypted, keyRead);
+        }
+        catch (JsonException ex)
+        {
+            return new(SettingsReadStatus.Corrupt, null, false, default, ex);
+        }
+        catch (Exception ex)
+        {
+            return new(SettingsReadStatus.IoError, null, false, default, ex);
+        }
+    }
+
     public static AppSettings Load() => Load(dek: null);
 
     internal static AppSettings Load(byte[]? dek)
@@ -81,261 +147,62 @@ public sealed class SettingsService
         // every direct load) - defaults plus a notice, and nothing is ever written back
         if (StoreFile.DirNotWritableByCurrentUser(AppSettings.Dir))
             return Transient(Loc.T("Services_Settings_DirNotWritable", AppSettings.Dir));
-        if (!File.Exists(AppSettings.FilePath)) return FreshInstall();
+
+        var result = ReadFromDir(AppSettings.Dir, dek);
+        switch (result.Status)
+        {
+            case SettingsReadStatus.NotFound:
+                return SettingsNormalizer.FreshInstall();
+            case SettingsReadStatus.PlaintextRefused:
+                return Transient(Loc.T("Services_Settings_PlaintextRefused"));
+            case SettingsReadStatus.PasswordProtected:
+                return Transient(Loc.T("Services_Settings_PasswordProtected"));
+            case SettingsReadStatus.KeyUnreadable:
+                return Transient(Loc.T("Services_Settings_KeyUnreadable"));
+            case SettingsReadStatus.KeyMismatch:
+                return Transient(Loc.T("Services_Settings_KeyMismatch"));
+            case SettingsReadStatus.Corrupt:
+                return Corrupt();
+            case SettingsReadStatus.IoError:
+                // locked or denied right now: the file is the user's, so it stays untouched and
+                // writing is disabled for this run instead of overwriting it with defaults
+                return Transient();
+        }
+
+        var settings = result.Settings!;
         try
         {
-            // settings.json is KB-scale; a huge one is refused before it is read, and the
-            // transient posture below keeps it untouched (writing disabled this run)
-            var bytes = StoreFile.ReadAllBytesCapped(AppSettings.FilePath, StoreFile.MaxStoreBytes);
-            var diskKeyRead = HistoryCrypto.ReadKey(AppSettings.Dir);
-            var keyRead = dek is not null
-                ? new HistoryCrypto.KeyRead(HistoryCrypto.KeyKind.Machine, dek)
-                : diskKeyRead;
-
-            var isEncrypted = HistoryCrypto.IsEncrypted(bytes);
-            if (!isEncrypted && diskKeyRead.Kind != HistoryCrypto.KeyKind.Missing)
-            {
-                return Transient(Loc.T("Services_Settings_PlaintextRefused"));
-            }
-            if (isEncrypted)
-            {
-                var key = dek ?? (keyRead.Kind == HistoryCrypto.KeyKind.Machine ? keyRead.Dek : null);
-                if (key is null)
-                {
-                    return Transient(keyRead.Kind == HistoryCrypto.KeyKind.Password
-                        ? Loc.T("Services_Settings_PasswordProtected")
-                        : Loc.T("Services_Settings_KeyUnreadable"));
-                }
-                try
-                {
-                    bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.SettingsAad);
-                }
-                catch (CryptographicException)
-                {
-                    return Transient(Loc.T("Services_Settings_KeyMismatch"));
-                }
-            }
-
-            var settings = JsonSerializer.Deserialize<AppSettings>(bytes, AppJson.Options) ?? Corrupt();
-            Normalize(settings);
             StoreFile.RestrictFile(AppSettings.FilePath);
-            if (isEncrypted) return settings;
-
-            // legacy plaintext settings.json: load seamlessly and migrate in-place to encrypted storage
-            if (!settings.PersistenceDisabled)
-            {
-                try
-                {
-                    var key = dek ?? (keyRead.Kind == HistoryCrypto.KeyKind.Machine
-                        ? keyRead.Dek
-                        : keyRead.Kind == HistoryCrypto.KeyKind.Missing
-                            ? HistoryCrypto.LoadOrCreateKey(AppSettings.Dir)
-                            : null);
-                    if (key is not null)
-                        WriteEncrypted(AppSettings.FilePath, key, settings);
-                }
-                catch (Exception)
-                {
-                    // read-only or locked file during silent migration: keep loaded settings for this run
-                }
-            }
-            return settings;
-        }
-        catch (JsonException)
-        {
-            return Corrupt();
         }
         catch (Exception)
         {
-            // locked or denied right now: the file is the user's, so it stays untouched and
-            // writing is disabled for this run instead of overwriting it with defaults
             return Transient();
         }
+        if (result.IsEncrypted) return settings;
+
+        // legacy plaintext settings.json: load seamlessly and migrate in-place to encrypted storage
+        if (!settings.PersistenceDisabled)
+        {
+            try
+            {
+                var key = dek ?? (result.KeyRead?.Kind == HistoryCrypto.KeyKind.Machine
+                    ? result.KeyRead.Dek
+                    : result.KeyRead?.Kind == HistoryCrypto.KeyKind.Missing
+                        ? HistoryCrypto.LoadOrCreateKey(AppSettings.Dir)
+                        : null);
+                if (key is not null)
+                    WriteEncrypted(AppSettings.FilePath, key, settings);
+            }
+            catch (Exception)
+            {
+                // read-only or locked file during silent migration: keep loaded settings for this run
+            }
+        }
+        return settings;
     }
 
     /// <summary>Issue #0015: a valid file can still carry null graphs; normalize so consumers cannot NRE.</summary>
-    internal static void Normalize(AppSettings settings)
-    {
-        settings.Providers ??= [];
-        settings.Providers.RemoveAll(p => p is null);
-        foreach (var provider in settings.Providers)
-        {
-            provider.Name ??= "";
-            provider.BaseUrl ??= "";
-            provider.Model ??= "";
-            provider.ExtraModels ??= [];
-            provider.ExtraModels = provider.ExtraModels.Where(m => !string.IsNullOrWhiteSpace(m))
-                .Select(m => m.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        }
-        settings.Options ??= new TranslationOptions();
-        settings.Options.Context ??= "";
-        settings.Options.Preset ??= "";
-        // nameless presets cannot be shown in the picker and are dropped here
-        settings.Options.Presets.RemoveAll(p => p is null || string.IsNullOrWhiteSpace(p.Name));
-        foreach (var preset in settings.Options.Presets)
-        {
-            if (string.IsNullOrEmpty(preset.Id)) preset.Id = Guid.NewGuid().ToString("n");
-            preset.Context ??= "";
-        }
-        // a preset deleted since the last save leaves a dangling id here: clear it
-        settings.Options.Preset = settings.Options.ActivePreset?.Id ?? "";
-        // glossary entries without a source term (or TranslateAs without a target) are dropped here
-        settings.Options.Glossary.RemoveAll(g =>
-            g is null || string.IsNullOrWhiteSpace(g.Source) ||
-            (g.Kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(g.Target)));
-        foreach (var entry in settings.Options.Glossary)
-        {
-            if (string.IsNullOrEmpty(entry.Id)) entry.Id = Guid.NewGuid().ToString("n");
-            if (!Enum.IsDefined(entry.Kind)) entry.Kind = GlossaryRuleKind.TranslateAs;
-            entry.Source = entry.Source.Trim();
-            entry.Target = entry.Kind == GlossaryRuleKind.DoNotTranslate ? "" : entry.Target.Trim();
-            entry.From = NormalizeGlossaryLang(entry.From);
-            entry.To = NormalizeGlossaryLang(entry.To);
-        }
-        // null strings in hand-edited json must not NRE consumers
-        settings.BasicModel ??= "";
-        settings.StandardModel ??= "";
-        settings.BestModel ??= "";
-        settings.BasicProvider ??= "";
-        settings.StandardProvider ??= "";
-        settings.BestProvider ??= "";
-        settings.SpeechProvider ??= "";
-        settings.SoundProvider ??= "";
-        settings.SpeechModel ??= "";
-        settings.SpeechUrl ??= "";
-        settings.SoundModel ??= "";
-        settings.SoundVoice ??= "";
-        settings.SoundUrl ??= "";
-        settings.ReasoningEffort ??= "";
-        settings.BasicEffort ??= "";
-        settings.StandardEffort ??= "";
-        settings.BestEffort ??= "";
-        settings.IgnoredUpdateTag ??= "";
-        if (string.IsNullOrWhiteSpace(settings.SourceLang) ||
-            string.Equals(settings.SourceLang, "url", StringComparison.OrdinalIgnoreCase))
-            settings.SourceLang = "auto";
-        if (string.IsNullOrWhiteSpace(settings.TargetLang)) settings.TargetLang = "en";
-        settings.FavoriteLanguages = NormalizeFavoriteLanguages(settings.FavoriteLanguages);
-        settings.FavoriteModels = NormalizeFavoriteModels(settings.FavoriteModels);
-        // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
-        if (!Enum.IsDefined(settings.Tier)) settings.Tier = QualityTier.Standard;
-        if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
-        settings.GlobalHotkey ??= AppSettings.DefaultGlobalHotkey;
-        settings.QuickTranslateTargetLang = NormalizeQuickLang(settings.QuickTranslateTargetLang);
-        settings.QuickTranslateFallbackLang = NormalizeQuickLang(settings.QuickTranslateFallbackLang);
-        settings.QuickTranslatePresetId ??= "";
-        if (settings.QuickTranslatePresetId.Length > 0 &&
-            settings.QuickTranslatePresetId is not (QuickTranslatePresets.ConciseId or QuickTranslatePresets.FormalId or QuickTranslatePresets.CasualId) &&
-            !settings.Options.Presets.Any(p => string.Equals(p.Id, settings.QuickTranslatePresetId, StringComparison.Ordinal)))
-        {
-            settings.QuickTranslatePresetId = "";
-        }
-        if (!Enum.IsDefined(settings.QuickTranslateAction)) settings.QuickTranslateAction = QuickTranslateAction.ShowPopup;
-        if (!Enum.IsDefined(settings.QuickTranslateTier)) settings.QuickTranslateTier = QualityTier.Standard;
-        settings.InputPricePerMTok = SanitizePrice(settings.InputPricePerMTok);
-        settings.OutputPricePerMTok = SanitizePrice(settings.OutputPricePerMTok);
-        SanitizeProviderPrices(settings);
-        MigrateLegacyPrices(settings);
-        settings.SpeechPricePerMinute = SanitizePrice(settings.SpeechPricePerMinute);
-        settings.SoundPricePerMChars = SanitizePrice(settings.SoundPricePerMChars);
-        settings.SoundCacheEntries = Math.Max(0, settings.SoundCacheEntries);
-        settings.TransliterationMaxChars = Math.Max(0, settings.TransliterationMaxChars);
-        settings.Temperature = AppSettings.ClampTemperature(settings.Temperature);
-        settings.MaxTokens = Math.Max(0, settings.MaxTokens);
-        settings.ChunkThreshold = settings.ChunkThreshold <= 0 ? 0 : Math.Clamp(settings.ChunkThreshold, 500, 1_000_000);
-        settings.ProxyUrl = settings.ProxyUrl?.Trim() ?? "";
-        settings.CustomHeaders ??= [];
-        settings.CustomHeaders.RemoveAll(h => h is null || string.IsNullOrWhiteSpace(h.Name));
-        foreach (var header in settings.CustomHeaders)
-        {
-            header.Name = header.Name.Trim();
-            header.Value = header.Value ?? "";
-        }
-        if (!double.IsFinite(settings.SidebarWidth)) settings.SidebarWidth = AppSettings.DefaultSidebarWidth;
-        settings.SidebarWidth = Math.Clamp(settings.SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
-        if (!double.IsFinite(settings.WindowWidth) || settings.WindowWidth <= 0) settings.WindowWidth = AppSettings.DefaultWindowWidth;
-        if (!double.IsFinite(settings.WindowHeight) || settings.WindowHeight <= 0) settings.WindowHeight = AppSettings.DefaultWindowHeight;
-        settings.SettingsTab = Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
-    }
-
-    static List<string> NormalizeFavoriteLanguages(IEnumerable<string>? favorites) =>
-        NormalizeFavorites(favorites, Languages.CanonicalIso);
-
-    static List<string> NormalizeFavoriteModels(IEnumerable<string>? favorites) =>
-        NormalizeFavorites(favorites, id => string.IsNullOrWhiteSpace(id) ? null : id.Trim());
-
-    static List<string> NormalizeFavorites(IEnumerable<string>? favorites, Func<string?, string?> normalize)
-    {
-        var result = new List<string>();
-        if (favorites is null) return result;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in favorites)
-        {
-            if (normalize(raw) is { } canonical && seen.Add(canonical))
-                result.Add(canonical);
-        }
-        return result;
-    }
-
-    static string NormalizeGlossaryLang(string? iso)
-    {
-        var trimmed = iso?.Trim() ?? "";
-        return trimmed is "auto" or "*" ? "" : trimmed;
-    }
-
-    static string NormalizeQuickLang(string? iso)
-    {
-        var trimmed = iso?.Trim() ?? "";
-        if (trimmed.Length == 0 ||
-            string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(trimmed, "url", StringComparison.OrdinalIgnoreCase))
-            return "";
-        return Languages.CanonicalIso(trimmed) ?? trimmed;
-    }
-
-    static double SanitizePrice(double value) =>
-        double.IsFinite(value) && value > 0 ? Math.Min(value, 1_000_000_000d) : 0;
-
-    /// <summary>A first start seeds four deletable presets so the picker is not empty; they are ordinary
-    /// presets and land in settings.json on the first save like anything else. A file that exists - even
-    /// without presets - is never seeded.</summary>
-    static AppSettings FreshInstall()
-    {
-        var settings = new AppSettings();
-        settings.Options.Presets.AddRange(
-        [
-            new TranslationPreset
-            {
-                Name = Loc.T("Services_Preset_InGameChat_Name"),
-                Context = Loc.T("Services_Preset_InGameChat_Context"),
-                Formality = Formality.Informal,
-                Complexity = Complexity.Simple,
-            },
-            new TranslationPreset
-            {
-                Name = Loc.T("Services_Preset_LegalContract_Name"),
-                Context = Loc.T("Services_Preset_LegalContract_Context"),
-                Formality = Formality.Formal,
-                Complexity = Complexity.Complex,
-                Style = Style.Literal,
-            },
-            new TranslationPreset
-            {
-                Name = Loc.T("Services_Preset_AcademicAbstract_Name"),
-                Context = Loc.T("Services_Preset_AcademicAbstract_Context"),
-                Formality = Formality.Formal,
-                Complexity = Complexity.Complex,
-            },
-            new TranslationPreset
-            {
-                Name = Loc.T("Services_Preset_CustomerSupport_Name"),
-                Context = Loc.T("Services_Preset_CustomerSupport_Context"),
-                Formality = Formality.Formal,
-                Complexity = Complexity.Simple,
-            },
-        ]);
-        return settings;
-    }
+    internal static void Normalize(AppSettings settings) => SettingsNormalizer.Normalize(settings);
 
     static AppSettings Corrupt()
     {
@@ -402,7 +269,7 @@ public sealed class SettingsService
         var added = ToggleFavoriteCore(
             canonical,
             s => s.FavoriteLanguages,
-            (s, list) => s.FavoriteLanguages = NormalizeFavoriteLanguages(list),
+            (s, list) => s.FavoriteLanguages = SettingsNormalizer.NormalizeFavoriteLanguages(list),
             Loc.T("Services_Settings_SaveFavoriteLanguagesFailed"),
             report,
             out saveFailed);
@@ -424,7 +291,7 @@ public sealed class SettingsService
         var added = ToggleFavoriteCore(
             modelId.Trim(),
             s => s.FavoriteModels,
-            (s, list) => s.FavoriteModels = NormalizeFavoriteModels(list),
+            (s, list) => s.FavoriteModels = SettingsNormalizer.NormalizeFavoriteModels(list),
             Loc.T("Services_Settings_SaveFavoriteModelsFailed"),
             report,
             out saveFailed);
@@ -478,8 +345,8 @@ public sealed class SettingsService
     /// or to the legacy global pair when no providers are configured yet.</summary>
     public void SetPrices(ProviderRoute route, double input, double output, bool onlyIfUntouched = false, bool save = true)
     {
-        input = SanitizePrice(input);
-        output = SanitizePrice(output);
+        input = SettingsNormalizer.SanitizePrice(input);
+        output = SettingsNormalizer.SanitizePrice(output);
         if (Settings.Providers.Count == 0)
         {
             // a pair the user typed wins over a published one
@@ -521,52 +388,6 @@ public sealed class SettingsService
         {
             return false;
         }
-    }
-
-    static void SanitizeProviderPrices(AppSettings settings)
-    {
-        foreach (var provider in settings.Providers)
-        {
-            var normalized = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
-            if (provider.ModelPrices is not null)
-            {
-                foreach (var (rawKey, rawPrice) in provider.ModelPrices)
-                {
-                    if (rawPrice is null) continue;
-                    var key = rawKey?.Trim() ?? "";
-                    normalized[key] = new ModelPrice
-                    {
-                        Input = SanitizePrice(rawPrice.Input),
-                        Output = SanitizePrice(rawPrice.Output),
-                    };
-                }
-            }
-            provider.ModelPrices = normalized;
-        }
-    }
-
-    /// <summary>Moves legacy global InputPricePerMTok/OutputPricePerMTok onto a non-local provider's model
-    /// so local servers (Ollama, LM Studio) never inherit cloud tariffs.</summary>
-    static void MigrateLegacyPrices(AppSettings settings)
-    {
-        if (settings.Providers.Count == 0) return;
-        if (settings.InputPricePerMTok <= 0 && settings.OutputPricePerMTok <= 0) return;
-        if (!settings.HasPerModelPrices)
-        {
-            var activeRoute = settings.Route(settings.Tier);
-            if (!string.IsNullOrWhiteSpace(activeRoute.BaseUrl) && !SecretGuard.IsLocalEndpoint(activeRoute.BaseUrl))
-            {
-                settings.Connection(activeRoute.Provider)
-                    .SetPrice(activeRoute.Model, settings.InputPricePerMTok, settings.OutputPricePerMTok);
-            }
-            else if (settings.Providers.FirstOrDefault(p =>
-                         !string.IsNullOrWhiteSpace(p.BaseUrl) && !SecretGuard.IsLocalEndpoint(p.BaseUrl)) is { } cloud)
-            {
-                cloud.SetPrice(cloud.Model, settings.InputPricePerMTok, settings.OutputPricePerMTok);
-            }
-        }
-        settings.InputPricePerMTok = 0;
-        settings.OutputPricePerMTok = 0;
     }
 
     /// <summary>Applies a live setting and saves it in the same step, so a toggle cannot forget the

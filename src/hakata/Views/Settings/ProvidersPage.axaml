@@ -249,7 +249,7 @@
                             </ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ProviderRow+ExtraModelRow">
+                            <DataTemplate x:DataType="vm:ExtraModelRow">
                               <Grid ColumnDefinitions="*,Auto">
                                 <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
                                                ItemsSource="{Binding Models}"

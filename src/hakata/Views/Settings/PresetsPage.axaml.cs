@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Hakata.Infrastructure;
@@ -20,9 +21,14 @@ public partial class PresetsPage : UserControl
     public PresetsPage()
     {
         InitializeComponent();
+        NewPresetNameBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            if (DataContext is PresetsViewModel presets && presets.AddPresetCommand.CanExecute(null))
+                presets.AddPresetCommand.Execute(null);
+        };
     }
-
-    public TextBox PresetNameBox => NewPresetNameBox;
 
     public void Initialize(SettingsViewModel rootViewModel, Window ownerWindow)
     {

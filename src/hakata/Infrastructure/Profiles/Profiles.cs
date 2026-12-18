@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -212,34 +213,32 @@ public static class Profiles
         EnsureNewNameAvailable(baseDir, targetName);
 
         AppSettings? clonedSettings = null;
-        var sourceSettingsPath = Path.Combine(source.Dir, "settings.json");
-        if (File.Exists(sourceSettingsPath))
+        var read = SettingsService.ReadFromDir(source.Dir, sourceDek);
+        switch (read.Status)
         {
-            var bytes = StoreFile.ReadAllBytesCapped(sourceSettingsPath, StoreFile.MaxStoreBytes);
-            if (HistoryCrypto.IsEncrypted(bytes))
-            {
-                var read = sourceDek is not null
-                    ? new HistoryCrypto.KeyRead(HistoryCrypto.KeyKind.Machine, sourceDek)
-                    : HistoryCrypto.ReadKey(source.Dir);
-                if (read.Kind == HistoryCrypto.KeyKind.Password)
-                    throw new InvalidOperationException($"'{source.Name}' is password-protected - unlock it to clone");
-                if (read.Dek is null)
-                    throw new InvalidOperationException($"could not read key for '{source.Name}'");
-                bytes = HistoryCrypto.Decrypt(read.Dek, bytes, HistoryCrypto.SettingsAad);
-            }
-            else if (HistoryCrypto.ReadKey(source.Dir).Kind != HistoryCrypto.KeyKind.Missing)
-            {
+            case SettingsService.SettingsReadStatus.Ok:
+                clonedSettings = read.Settings;
+                break;
+            case SettingsService.SettingsReadStatus.NotFound:
+                if (fallbackSourceSettings is not null)
+                {
+                    var json = JsonSerializer.SerializeToUtf8Bytes(fallbackSourceSettings, AppJson.Options);
+                    clonedSettings = JsonSerializer.Deserialize<AppSettings>(json, AppJson.Options);
+                    if (clonedSettings is not null) SettingsService.Normalize(clonedSettings);
+                }
+                break;
+            case SettingsService.SettingsReadStatus.PasswordProtected:
+                throw new InvalidOperationException($"'{source.Name}' is password-protected - unlock it to clone");
+            case SettingsService.SettingsReadStatus.KeyUnreadable:
+                throw new InvalidOperationException($"could not read key for '{source.Name}'");
+            case SettingsService.SettingsReadStatus.PlaintextRefused:
                 throw new InvalidOperationException($"refusing plaintext settings.json for '{source.Name}' while a profile key exists");
-            }
-            clonedSettings = JsonSerializer.Deserialize<AppSettings>(bytes, AppJson.Options)
-                ?? throw new InvalidOperationException($"could not read settings from '{source.Name}'");
-            SettingsService.Normalize(clonedSettings);
-        }
-        else if (fallbackSourceSettings is not null)
-        {
-            var json = JsonSerializer.SerializeToUtf8Bytes(fallbackSourceSettings, AppJson.Options);
-            clonedSettings = JsonSerializer.Deserialize<AppSettings>(json, AppJson.Options);
-            if (clonedSettings is not null) SettingsService.Normalize(clonedSettings);
+            case SettingsService.SettingsReadStatus.Corrupt when read.Error is null:
+                throw new InvalidOperationException($"could not read settings from '{source.Name}'");
+            default:
+                if (read.Error is not null)
+                    ExceptionDispatchInfo.Capture(read.Error).Throw();
+                throw new InvalidOperationException($"could not read settings from '{source.Name}'");
         }
 
         var targetDir = Create(baseDir, targetName);

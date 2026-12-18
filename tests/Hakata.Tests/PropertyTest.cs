@@ -33,6 +33,15 @@ public class PropertyTests
         ["c"] = "Hakata.Controls",
     };
 
+    // built-in XAML primitives under the x: namespace (http://schemas.microsoft.com/winfx/2006/xaml)
+    static readonly Dictionary<string, Type> XamlPrimitives = new(StringComparer.Ordinal)
+    {
+        ["x:String"] = typeof(string),
+        ["x:Boolean"] = typeof(bool),
+        ["x:Int32"] = typeof(int),
+        ["x:Object"] = typeof(object),
+    };
+
     // Headless builders for the bound types that have no parameterless constructor. Each one
     // mirrors how SelfTest constructs the same view model without a running app: real settings
     // services over throwaway AppSettings, fakes for the audio hardware, no network calls. The
@@ -47,8 +56,11 @@ public class PropertyTests
             new AppMetadata { APILink = "" }, new UpdateService(new AppMetadata { APILink = "" }, new HttpClient()),
             new AppSettings { CheckUpdatesOnLaunch = false }),
         [typeof(ProviderRow)] = () => new ProviderRow(NewProvidersOwner(), new ProviderConfig { Name = "propertytest" }),
-        [typeof(ProviderRow.ExtraModelRow)] = () =>
-            new ProviderRow.ExtraModelRow(new ProviderRow(NewProvidersOwner(), new ProviderConfig { Name = "propertytest" }), "extra-model"),
+        [typeof(ExtraModelRow)] = () =>
+        {
+            var row = new ProviderRow(NewProvidersOwner(), new ProviderConfig { Name = "propertytest" });
+            return new ExtraModelRow("extra-model", row.Models, row.RemoveExtraModel, row.OnExtraModelEdited);
+        },
         [typeof(ModelChoice)] = () => new ModelChoice("model-id", "model label", false),
         [typeof(ProfileMenuChoice)] = () => new ProfileMenuChoice("default", "dir", true, false, true),
         [typeof(ProfilesViewModel.ProfileRow)] = () => new ProfilesViewModel.ProfileRow("name", "dir", false, false, false, false),
@@ -214,6 +226,7 @@ public class PropertyTests
 
     static Type? Resolve(string dataType, Assembly asm)
     {
+        if (XamlPrimitives.TryGetValue(dataType, out var primitive)) return primitive;
         var colon = dataType.IndexOf(':');
         if (colon <= 0 || !Prefixes.TryGetValue(dataType[..colon], out var ns)) return null;
         return asm.GetType(ns + "." + dataType[(colon + 1)..].Replace(':', '+'));

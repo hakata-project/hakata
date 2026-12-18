@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Hakata.Services;
@@ -14,6 +15,12 @@ public static partial class SecretGuard
         LuhnCard = 3,
     }
 
+    sealed class PrefixSet(params string[] terms)
+    {
+        public string[] Terms { get; } = terms;
+        public SearchValues<string> Search { get; } = SearchValues.Create(terms, StringComparison.Ordinal);
+    }
+
     readonly record struct Rule(
         Regex Pattern,
         string Kind,
@@ -25,38 +32,14 @@ public static partial class SecretGuard
         bool IgnoreCodeExpressions = false,
         bool MaskGroup1 = false,
         string? SingleSubstring = null,
-        SearchValues<string>? MultiSubstring = null,
+        PrefixSet? MultiSubstring = null,
         StringComparison SubstringComparison = StringComparison.Ordinal,
         ExtraValidator Validator = ExtraValidator.None,
         SecretProtectionLevel MinLevel = SecretProtectionLevel.Standard,
         int MinLength = 8);
 
-    static SearchValues<string> Ord(params string[] values) =>
-        SearchValues.Create(values, StringComparison.Ordinal);
-
-    static SearchValues<string> OrdIgnoreCase(params string[] values) =>
-        SearchValues.Create(values, StringComparison.OrdinalIgnoreCase);
-
-    // Case-sensitive SIMD/Aho-Corasick gate covering all ordinal rare-prefix rules in one vectorized pass.
-    static readonly SearchValues<string> GlobalRarePrefixOrdinal = Ord(
-        "-----BEGIN ", "PuTTY-User-Key-File-", "AGE-SECRET-KEY-1", "gAAAAA", ".local.", ".public.", "hvs.", "hvb.",
-        "sk-ant-", "sk-or-", "sk-", "AIza", "ya29.", "hf_", "gsk_", "r8_", "pplx-", "xai-", "pa-", "nvapi-",
-        "pcsk_", "csk-", "dapi", "lsv2_", "wandb_v1_", "tvly-", "fc-", "op-", "sess-", "sk_",
-        "eyJ",
-        "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
-        "glpat-", "gloas-", "glimt-", "gldt-", "glptt-", "glrt-",
-        "ATATT3xFfGF0", "xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-", ":AA",
-        "AKIA", "ASIA", "AROA", "AIDA", "ANPA", "ANVA", "APKA", "IQoJb3JpZ2lu", "FwoGZXIvYXdz",
-        "cfut_", "cfat_", "sk_live_", "sk_test_", "rk_live_", "rk_test_", "whsec_",
-        "npm_", "pypi-", "oy2", "dckr_pat_", "rubygems_", "cio",
-        "SG.", "re_", "key-", "-us", "SK", "pat-na1-", "pat-eu1-",
-        "sbp_", "sb_secret_", "lin_api_", "ntn_", "secret_", "_v1_", "vck_", "vercel_",
-        "fo1_", "fm1_", "fm2_", "pscale_", "napi_", "rnd_", "glc_", "glsa_", "sntrys_", "sntryu_",
-        "NRAK-", "shpat_", "shpca_", "shppa_", "shpss_", "PMAK-", "ops_eyJ", "dp.", "tskey-");
-
-    // Case-insensitive SIMD gate for the few rare-prefix rules that match case-insensitively.
-    static readonly SearchValues<string> GlobalRarePrefixIgnoreCase = OrdIgnoreCase(
-        "bearer", "curl", "hooks.slack.com", "webhooks/", "machine");
+    static PrefixSet Ord(params string[] values) => new(values);
+    static SearchValues<string> OrdIgnoreCase(params string[] values) => SearchValues.Create(values, StringComparison.OrdinalIgnoreCase);
 
     static readonly Rule[] RarePrefixOrdinalRules =
     [
@@ -142,6 +125,35 @@ public static partial class SecretGuard
         new(NetrcPasswordRegex(), "netrc password", "Services_Secret_NetrcPassword", true, false, MaskGroup1: true, SingleSubstring: "machine", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 24),
     ];
 
+    // Case-sensitive SIMD/Aho-Corasick gate covering all ordinal rare-prefix rules in one vectorized pass.
+    static readonly SearchValues<string> GlobalRarePrefixOrdinal =
+        BuildGlobalPrefixes(RarePrefixOrdinalRules, StringComparison.Ordinal);
+
+    // Case-insensitive SIMD gate for the few rare-prefix rules that match case-insensitively.
+    static readonly SearchValues<string> GlobalRarePrefixIgnoreCase =
+        BuildGlobalPrefixes(RarePrefixIgnoreCaseRules, StringComparison.OrdinalIgnoreCase);
+
+    static SearchValues<string> BuildGlobalPrefixes(Rule[] rules, StringComparison comparison)
+    {
+        var comparer = comparison == StringComparison.OrdinalIgnoreCase
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        var prefixes = new HashSet<string>(comparer);
+        foreach (var rule in rules)
+        {
+            if (rule.SingleSubstring is { } sub)
+                prefixes.Add(sub);
+            if (rule.MultiSubstring is { } multi)
+            {
+                foreach (var term in multi.Terms)
+                    prefixes.Add(term);
+            }
+        }
+        var arr = new string[prefixes.Count];
+        prefixes.CopyTo(arr);
+        return SearchValues.Create(arr, comparison);
+    }
+
     static readonly Rule[] KeyValueRules =
     [
         new(AuthHeaderRegex(), "Authorization header token", "Services_Secret_AuthHeaderToken", true, false, MaskGroup1: true, SingleSubstring: "authorization", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 26),
@@ -177,7 +189,7 @@ public static partial class SecretGuard
         if (rule.SingleSubstring is { } sub)
             return scan.Contains(sub.AsSpan(), rule.SubstringComparison);
         if (rule.MultiSubstring is { } multi)
-            return scan.ContainsAny(multi);
+            return scan.ContainsAny(multi.Search);
         return true;
     }
 

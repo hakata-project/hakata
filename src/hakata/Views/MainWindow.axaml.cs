@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -25,11 +24,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly Func<SettingsWindow> createSettingsWindow;
     readonly Func<OnboardingWindow>? createOnboardingWindow;
     readonly GlobalHotkeyService? hotkeyService;
-    readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
-    QuickTranslateWindow? quickPopup;
-    QuickStatusToastWindow? quickToast;
-    internal QuickTranslateWindow? QuickPopup => quickPopup;
-    int quickTriggerGen;
+    readonly QuickTranslateCoordinator quickTranslate;
+    internal QuickTranslateWindow? QuickPopup => quickTranslate.QuickPopup;
     string? activeHotkeyError;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
@@ -84,9 +80,26 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         this.createSettingsWindow = createSettingsWindow;
         this.createOnboardingWindow = createOnboardingWindow;
         this.hotkeyService = hotkeyService;
-        this.createQuickTranslateWindow = createQuickTranslateWindow;
         ViewModel = viewModel;
         ViewModel.KeyboardHost = this;
+        quickTranslate = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService,
+            createQuickTranslateWindow,
+            () => Clipboard,
+            () => closed,
+            (src, from, to, entry) =>
+            {
+                if (closed) return;
+                ViewModel.LoadFromQuickTranslate(src, from, to, entry);
+                ShowFromTray();
+            },
+            tab =>
+            {
+                if (closed) return;
+                ShowFromTray();
+                _ = SafeUi.Guard(() => OpenSettingsAsync(tab));
+            });
 
         InitializeComponent();
         DataContext = ViewModel;
@@ -117,14 +130,17 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         };
         FooterView.StatusLinkRequested += async (_, tab) => await SafeUi.Guard(() => OpenSettingsAsync(tab));
 
-        RestoreGeometry();
+        WindowGeometryHelper.RestoreGeometry(this, settingsService.Settings);
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+
+        agoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        agoTimer.Tick += (_, _) => ViewModel.History.RefreshAgo();
 
         Opened += (_, _) =>
         {
             hasOpened = true;
             if (!agoTimer.IsEnabled) agoTimer.Start();
-            RestorePosition();
+            WindowGeometryHelper.RestorePosition(this, settingsService.Settings);
             WorkspaceView.FocusInput();
             AttachHotkeys();
             TrayStateChanged?.Invoke();
@@ -146,7 +162,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             }
 
             ViewModel.CommitOutputEdit();
-            if (hasOpened && IsVisible) SaveGeometry();
+            if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
             try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
         };
 
@@ -156,9 +172,6 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
-
-        agoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-        agoTimer.Tick += (_, _) => ViewModel.History.RefreshAgo();
 
         recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         recordingTimer.Tick += (_, _) => ViewModel.Dictation.TickRecording();
@@ -205,10 +218,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             disarmTimer.Stop();
             recordingTimer.Stop();
             DetachHotkeys();
-            quickPopup?.Close();
-            quickPopup = null;
-            quickToast?.Close();
-            quickToast = null;
+            quickTranslate.CloseAll();
         };
     }
 
@@ -249,44 +259,6 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     internal Task TranslateNow() => ViewModel.TranslateAsync();
 
     internal Task RunExtrasForTest() => ViewModel.RunExtrasAsync();
-
-    // ---- window geometry -------------------------------------------------
-
-    void RestoreGeometry()
-    {
-        var settings = settingsService.Settings;
-        if (settings.WindowWidth >= MinWidth) Width = settings.WindowWidth;
-        if (settings.WindowHeight >= MinHeight) Height = settings.WindowHeight;
-    }
-
-    /// <summary>Reapplies a saved position only when it still lands on a connected screen, then the
-    /// maximized state with it.</summary>
-    void RestorePosition()
-    {
-        var settings = settingsService.Settings;
-        if (settings.WindowX is { } x && settings.WindowY is { } y)
-        {
-            var point = new PixelPoint(x, y);
-            if (Screens.ScreenFromPoint(point) is not null)
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Position = point;
-            }
-        }
-
-        if (settings.WindowMaximized) WindowState = WindowState.Maximized;
-    }
-
-    void SaveGeometry()
-    {
-        var settings = settingsService.Settings;
-        settings.WindowMaximized = WindowState == WindowState.Maximized;
-        if (WindowState != WindowState.Normal) return;
-        settings.WindowWidth = Width;
-        settings.WindowHeight = Height;
-        settings.WindowX = Position.X;
-        settings.WindowY = Position.Y;
-    }
 
     // ---- keyboard --------------------------------------------------------
 
@@ -349,13 +321,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             var window = createOnboardingWindow();
             await window.ShowDialog(this);
             if (closed) return;
-            ViewModel.Chrome.SyncTheme();
-            ViewModel.RefreshProviderLabel();
-            ViewModel.RefreshLanguageCatalogs();
-            if (ViewModel.TargetLanguages.FirstOrDefault(l =>
-                    string.Equals(l.Iso, settingsService.Settings.TargetLang, StringComparison.OrdinalIgnoreCase)) is { } target)
-                ViewModel.TargetSelected = target;
-            ViewModel.RefreshSecretDetection(resetAllowed: true);
+            RefreshAfterSettingsChanged(selectDefaultTarget: true);
             WorkspaceView.FocusInput();
         }
         finally
@@ -378,13 +344,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             // profile's theme over the newly active window's theme.
             if (closed) return;
             launchOnboarding = window.OnboardingRequested;
-            ViewModel.Chrome.SyncTheme();
-            ViewModel.Chrome.SidebarWidth = settingsService.Settings.SidebarWidth;
-            ViewModel.RefreshProviderLabel();
-            ViewModel.Presets.Reload();
-            ViewModel.RefreshGlossary();
-            ViewModel.RefreshLanguageCatalogs();
-            ViewModel.RefreshSecretDetection(resetAllowed: true);
+            RefreshAfterSettingsChanged();
         }
         finally
         {
@@ -394,8 +354,19 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             await OpenOnboardingAsync();
     }
 
-    /// <summary>One MB of text is plenty for the source box (it warns past 20 000 chars); a bigger file is refused, not loaded.</summary>
-    const long MaxDropBytes = 1024 * 1024;
+    void RefreshAfterSettingsChanged(bool selectDefaultTarget = false)
+    {
+        ViewModel.Chrome.SyncTheme();
+        ViewModel.Chrome.SidebarWidth = settingsService.Settings.SidebarWidth;
+        ViewModel.RefreshProviderLabel();
+        ViewModel.Presets.Reload();
+        ViewModel.RefreshGlossary();
+        ViewModel.RefreshLanguageCatalogs();
+        if (selectDefaultTarget && ViewModel.TargetLanguages.FirstOrDefault(l =>
+                string.Equals(l.Iso, settingsService.Settings.TargetLang, StringComparison.OrdinalIgnoreCase)) is { } target)
+            ViewModel.TargetSelected = target;
+        ViewModel.RefreshSecretDetection(resetAllowed: true);
+    }
 
     void OnDragOver(object? sender, DragEventArgs e)
     {
@@ -418,53 +389,23 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             }
             else if (data.TryGetFiles() is { Length: > 0 } files)
             {
-                await LoadDroppedFileAsync(files[0]);
+                if (await DropFileLoader.LoadDroppedFileAsync(files[0]) is { } result)
+                {
+                    if (result.Text is not null)
+                    {
+                        ViewModel.InputText = result.Text;
+                        WorkspaceView.FocusInput();
+                    }
+                    else if (result.StatusMessage is not null)
+                    {
+                        ViewModel.Status = result.StatusMessage;
+                        if (result.IsError) ViewModel.IsError = true;
+                    }
+                }
             }
             else return;
             e.Handled = true;
         });
-    }
-
-    async Task LoadDroppedFileAsync(IStorageItem item)
-    {
-        if (item is not IStorageFile file) return;
-        try
-        {
-            string text;
-            var localPath = file.TryGetLocalPath();
-            if (localPath is not null)
-            {
-                if (StoreFile.IsSymlinkOrHasSymlinkParent(localPath))
-                {
-                    ViewModel.Status = Loc.T("Main_DropSymlinkError", file.Name);
-                    ViewModel.IsError = true;
-                    return;
-                }
-                text = await StoreFile.ReadAllTextCappedAsync(localPath, MaxDropBytes, rejectSymlinks: true);
-            }
-            else
-            {
-                await using var stream = await file.OpenReadAsync();
-                text = await StoreFile.ReadAllTextCappedAsync(stream, MaxDropBytes);
-            }
-            if (text.Length == 0)
-            {
-                ViewModel.Status = Loc.T("Main_DropEmptyError", file.Name);
-                return;
-            }
-            ViewModel.InputText = text;
-            WorkspaceView.FocusInput();
-        }
-        catch (InvalidDataException)
-        {
-            ViewModel.Status = Loc.T("Main_DropTooLargeError", file.Name);
-            ViewModel.IsError = true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ViewModel.Status = Loc.T("Main_DropReadError", file.Name);
-            ViewModel.IsError = true;
-        }
     }
 
     // ---- streaming -------------------------------------------------------
@@ -506,7 +447,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     internal bool ShouldHideToTrayOnClose(WindowCloseReason reason)
     {
         if (allowClose || closed) return false;
-        if (Application.Current is App { IsSwitching: true } or App { IsUpdating: true } or App { IsExiting: true })
+        if (Application.Current is App { IsTransitioning: true })
             return false;
         if (reason is not (WindowCloseReason.WindowClosing or WindowCloseReason.Undefined))
             return false;
@@ -526,7 +467,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         if (closed || settingsOpen) return;
         ViewModel.CommitOutputEdit();
-        if (hasOpened && IsVisible) SaveGeometry();
+        if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
         try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
         agoTimer.Stop();
         Hide();
@@ -553,57 +494,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         _ = SafeUi.Guard(() => OpenSettingsAsync());
     }
 
-    bool CanOpenQuickTranslate
-    {
-        get
-        {
-            if (closed || createQuickTranslateWindow is null) return false;
-            return Application.Current is not App app || (!app.IsSwitching && !app.IsUpdating && !app.IsExiting);
-        }
-    }
-
     internal void OpenQuickTranslateFromTray(bool fromClipboard)
     {
-        if (!CanOpenQuickTranslate) return;
-        _ = SafeUi.Guard(() => HandleTrayQuickTranslateAsync(fromClipboard));
-    }
-
-    async Task HandleTrayQuickTranslateAsync(bool fromClipboard)
-    {
-        if (!CanOpenQuickTranslate || createQuickTranslateWindow is null) return;
-
-        var gen = ++quickTriggerGen;
-        quickPopup?.Close();
-        var popup = createQuickTranslateWindow();
-        if (popup.DataContext is not QuickTranslateViewModel vm)
-        {
-            popup.Close();
-            return;
-        }
-
-        var showed = false;
-        try
-        {
-            var text = "";
-            if (fromClipboard && (Clipboard ?? popup.Clipboard) is { } cb)
-                text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
-
-            if (gen != quickTriggerGen || !CanOpenQuickTranslate)
-                return;
-
-            var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
-            var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
-            ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
-            showed = true;
-        }
-        finally
-        {
-            if (!showed)
-            {
-                vm.Dispose();
-                popup.Close();
-            }
-        }
+        if (!quickTranslate.CanOpen) return;
+        _ = SafeUi.Guard(() => quickTranslate.HandleTrayQuickTranslateAsync(fromClipboard));
     }
 
     void OnHotkeyRegistrationStatusChanged(string? error)
@@ -628,144 +522,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     void OnQuickTranslateRequested(QuickTranslateTrigger trigger)
     {
-        if (!CanOpenQuickTranslate) return;
-        _ = SafeUi.Guard(() => HandleQuickTranslateAsync(trigger));
+        if (!quickTranslate.CanOpen) return;
+        _ = SafeUi.Guard(() => quickTranslate.HandleQuickTranslateAsync(trigger));
     }
 
-    internal async Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger)
-    {
-        if (!CanOpenQuickTranslate || createQuickTranslateWindow is null) return;
-
-        var gen = ++quickTriggerGen;
-        quickPopup?.Close();
-        quickToast?.Close();
-        quickToast = null;
-        var popup = createQuickTranslateWindow();
-        if (popup.DataContext is not QuickTranslateViewModel vm)
-        {
-            popup.Close();
-            return;
-        }
-
-        var showed = false;
-        QuickStatusToastWindow? toast = null;
-        var keepToast = false;
-        try
-        {
-            if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
-                !string.IsNullOrWhiteSpace(trigger.Text) &&
-                trigger.TargetWindow != IntPtr.Zero &&
-                settingsService.Settings.HasProvider &&
-                hotkeyService is not null)
-            {
-                toast = new QuickStatusToastWindow();
-                quickToast = toast;
-                toast.Closed += (_, _) =>
-                {
-                    if (ReferenceEquals(quickToast, toast))
-                        quickToast = null;
-                };
-                toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
-
-                vm.SourceText = trigger.Text;
-                vm.TargetWindow = trigger.TargetWindow;
-                var ok = await vm.TranslateAsync();
-                if (gen != quickTriggerGen || !CanOpenQuickTranslate)
-                    return;
-
-                if (ok)
-                {
-                    var sensitive = vm.HasSecretWarning ||
-                        SecretGuard.Detect(vm.OutputText, settingsService.Settings.BuildSecretGuardOptions()) is not null;
-                    var pasted = await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
-                        expectedPid: trigger.TargetPid, sensitive: sensitive);
-                    if (pasted)
-                    {
-                        keepToast = true;
-                        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
-                        return;
-                    }
-                    vm.Status = Loc.T("Main_QuickPasteFailed");
-                    vm.IsError = true;
-                }
-                else if (!vm.IsError &&
-                    !vm.IsSecretBlocked &&
-                    string.IsNullOrWhiteSpace(vm.OutputText) &&
-                    !vm.HasExplicitSkipStatus)
-                {
-                    vm.Status = Loc.T("Main_QuickNoTranslation");
-                }
-                // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
-                toast.Close();
-                toast = null;
-                ShowQuickPopup(popup, vm, trigger, startTranslation: false);
-                showed = true;
-                return;
-            }
-
-            ShowQuickPopup(popup, vm, trigger, startTranslation: true);
-            showed = true;
-        }
-        finally
-        {
-            if (!keepToast && toast is not null)
-                toast.Close();
-            if (!showed)
-            {
-                vm.Dispose();
-                popup.Close();
-            }
-        }
-    }
-
-    void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
-        bool startTranslation, bool centerWhenNoCursor = false)
-    {
-        vm.CopyRequested += text =>
-        {
-            var cb = Clipboard ?? popup.Clipboard;
-            var sensitive = vm.HasSecretWarning ||
-                SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
-            if (hotkeyService is not null)
-                _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb, sensitive));
-            else if (cb is not null)
-                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive));
-        };
-        vm.InsertAsync = (hwnd, text) =>
-        {
-            if (hotkeyService is null)
-                return Task.FromResult(false);
-            var sensitive = vm.HasSecretWarning ||
-                SecretGuard.Detect(text, settingsService.Settings.BuildSecretGuardOptions()) is not null;
-            return hotkeyService.PasteToWindowAsync(hwnd, text, Clipboard ?? popup.Clipboard,
-                expectedPid: trigger.TargetPid, sensitive: sensitive);
-        };
-        vm.OpenInMainRequested += (src, from, to, entry) =>
-        {
-            if (closed) return;
-            ViewModel.LoadFromQuickTranslate(src, from, to, entry);
-            ShowFromTray();
-        };
-        vm.OpenSettingsRequested += tab =>
-        {
-            if (closed) return;
-            ShowFromTray();
-            _ = SafeUi.Guard(() => OpenSettingsAsync(tab));
-        };
-        popup.Closed += (_, _) =>
-        {
-            if (ReferenceEquals(quickPopup, popup))
-                quickPopup = null;
-        };
-
-        quickPopup = popup;
-        if (centerWhenNoCursor)
-            popup.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        else
-            popup.PositionNearCursor(trigger.CursorPosition);
-        if (startTranslation)
-            vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
-        popup.Show();
-        popup.Activate();
-    }
+    internal Task HandleQuickTranslateAsync(QuickTranslateTrigger trigger) =>
+        quickTranslate.HandleQuickTranslateAsync(trigger);
 }

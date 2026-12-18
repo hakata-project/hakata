@@ -18,10 +18,10 @@ public sealed partial class SlotsViewModel
 
     /// <summary>Effort values for the shared "all tiers" choice and one list per tier, each from its own model.</summary>
     public ObservableCollection<EffortChoice> EffortChoices { get; } = [];
-    public ObservableCollection<EffortChoice> BasicEfforts { get; } = [];
-    public ObservableCollection<EffortChoice> StandardEfforts { get; } = [];
-    public ObservableCollection<EffortChoice> BestEfforts { get; } = [];
-    public ObservableCollection<EffortChoice> QuickTranslateEfforts { get; } = [];
+    public ObservableCollection<EffortChoice> BasicEfforts => Basic.Efforts;
+    public ObservableCollection<EffortChoice> StandardEfforts => Standard.Efforts;
+    public ObservableCollection<EffortChoice> BestEfforts => Best.Efforts;
+    public ObservableCollection<EffortChoice> QuickTranslateEfforts => QuickTranslate.Efforts;
 
     static readonly string[] FallbackEfforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
@@ -34,14 +34,10 @@ public sealed partial class SlotsViewModel
     }
 
     /// <summary>What one provider publishes about efforts for one model: the list, and whether it takes ours.</summary>
-    readonly record struct EffortSupport(IReadOnlyList<string> Declared, bool Accepted)
+    internal readonly record struct EffortSupport(IReadOnlyList<string> Declared, bool Accepted)
     {
         public static EffortSupport Unknown { get; } = new([], true);
     }
-
-    /// <summary>The model a slot actually sends: its own pick, else the provider row's default.</summary>
-    static string SentModel(string? own, ProviderRow row) =>
-        SlotRouting.SentModel(own, row.Model);
 
     /// <summary>
     /// What the provider behind a slot says about the model that slot sends to. A published parameter list
@@ -52,7 +48,7 @@ public sealed partial class SlotsViewModel
     {
         var row = owner.Providers.Row(providerName);
         if (row is null) return EffortSupport.Unknown;
-        var id = SentModel(model, row);
+        var id = SlotRouting.SentModel(model, row.Model);
         if (Listing(row, id) is not { } listing) return EffortSupport.Unknown;
         var declared = listing.Efforts is { Count: > 0 } efforts ? (IReadOnlyList<string>)efforts : [];
         var accepted = listing.Parameters is not { Count: > 0 } ||
@@ -61,7 +57,7 @@ public sealed partial class SlotsViewModel
     }
 
     /// <summary>Builds one effort dropdown: the provider default first, then what that model accepts.</summary>
-    static void FillEfforts(ObservableCollection<EffortChoice> target, EffortSupport support, string? stored)
+    internal static void FillEfforts(ObservableCollection<EffortChoice> target, EffortSupport support, string? stored)
     {
         var wanted = support.Accepted
             ? SlotRouting.BuildEffortValues(support.Declared, stored, FallbackEfforts)
@@ -73,16 +69,17 @@ public sealed partial class SlotsViewModel
     }
 
     /// <summary>
-    /// Fills the four effort dropdowns. Basic, Standard and Best each read the listing of the provider and
-    /// model they route to, so a tier never offers an effort its own provider does not accept; the shared
-    /// "all tiers" list is the union of every provider's published lists, so a value one provider declares stays pickable everywhere.
+    /// Fills the effort dropdowns. Basic, Standard, Best and Quick Translate each read the listing of the
+    /// provider and model they route to, so a tier never offers an effort its own provider does not accept; the
+    /// shared "all tiers" list is the union of every provider's published lists, so a value one provider declares
+    /// stays pickable everywhere.
     /// </summary>
-    void RefreshEfforts()
+    internal void RefreshEfforts()
     {
-        var basic = EffortsFor(BasicProvider, BasicModel);
-        var standard = EffortsFor(StandardProvider, StandardModel);
-        var best = EffortsFor(BestProvider, BestModel);
-        var quick = EffortsFor(QuickTranslateProvider, QuickTranslateModel);
+        var basic = EffortsFor(Basic.Provider, Basic.Model);
+        var standard = EffortsFor(Standard.Provider, Standard.Model);
+        var best = EffortsFor(Best.Provider, Best.Model);
+        var quick = EffortsFor(QuickTranslate.Provider, QuickTranslate.Model);
         var shared = new EffortSupport(
             basic.Declared.Concat(standard.Declared).Concat(best.Declared).Concat(quick.Declared)
                 .Concat(owner.Providers.Rows.SelectMany(r => EffortsFor(r.Name, r.Model).Declared))
@@ -91,32 +88,31 @@ public sealed partial class SlotsViewModel
             basic.Accepted || standard.Accepted || best.Accepted || quick.Accepted);
 
         FillEfforts(EffortChoices, shared, ReasoningEffort);
-        FillEfforts(BasicEfforts, basic, BasicEffort);
-        FillEfforts(StandardEfforts, standard, StandardEffort);
-        FillEfforts(BestEfforts, best, BestEffort);
-        FillEfforts(QuickTranslateEfforts, quick, QuickTranslateEffort);
+        Basic.RefreshEfforts(basic);
+        Standard.RefreshEfforts(standard);
+        Best.RefreshEfforts(best);
+        QuickTranslate.RefreshEfforts(quick);
 
         // the whole explanation lives in the tooltip beside the label: the dialog stays a form
         EffortHint = Loc.T("SettingsVM_Slots_EffortHint");
-        RaiseEffortChoices();
+        OnPropertyChanged(nameof(ReasoningEffortChoice));
+    }
+
+    internal static void RebuildEffortItems(ObservableCollection<EffortChoice> target)
+    {
+        if (target.Count == 0) return;
+        var items = target.ToList();
+        target.Clear();
+        foreach (var item in items) target.Add(item);
     }
 
     void RefreshEffortLabels()
     {
-        foreach (var target in new[] { EffortChoices, BasicEfforts, StandardEfforts, BestEfforts, QuickTranslateEfforts })
-        {
-            if (target.Count == 0) continue;
-            var items = target.ToList();
-            target.Clear();
-            foreach (var item in items) target.Add(item);
-        }
-        RaiseEffortChoices();
+        RebuildEffortItems(EffortChoices);
+        OnPropertyChanged(nameof(ReasoningEffortChoice));
+        foreach (var slot in chatSlots)
+            slot.RefreshEffortLabels();
     }
-
-    /// <summary>Rebuilds the items, so every dropdown repoints at the choice that matches its stored string.</summary>
-    void RaiseEffortChoices() =>
-        Notify(nameof(ReasoningEffortChoice), nameof(BasicEffortChoice), nameof(StandardEffortChoice),
-            nameof(BestEffortChoice), nameof(QuickTranslateEffortChoice));
 
     static EffortChoice FindEffort(ObservableCollection<EffortChoice> choices, string? value)
     {
@@ -132,33 +128,10 @@ public sealed partial class SlotsViewModel
         set { if (value is not null) ReasoningEffort = value.Value; }
     }
 
-    public EffortChoice BasicEffortChoice
-    {
-        get => FindEffort(BasicEfforts, BasicEffort);
-        set { if (value is not null) BasicEffort = value.Value; }
-    }
-
-    public EffortChoice StandardEffortChoice
-    {
-        get => FindEffort(StandardEfforts, StandardEffort);
-        set { if (value is not null) StandardEffort = value.Value; }
-    }
-
-    public EffortChoice BestEffortChoice
-    {
-        get => FindEffort(BestEfforts, BestEffort);
-        set { if (value is not null) BestEffort = value.Value; }
-    }
-
-    public EffortChoice QuickTranslateEffortChoice
-    {
-        get => FindEffort(QuickTranslateEfforts, QuickTranslateEffort);
-        set { if (value is not null) QuickTranslateEffort = value.Value; }
-    }
+    public EffortChoice BasicEffortChoice { get => Basic.EffortChoice; set => Basic.EffortChoice = value; }
+    public EffortChoice StandardEffortChoice { get => Standard.EffortChoice; set => Standard.EffortChoice = value; }
+    public EffortChoice BestEffortChoice { get => Best.EffortChoice; set => Best.EffortChoice = value; }
+    public EffortChoice QuickTranslateEffortChoice { get => QuickTranslate.EffortChoice; set => QuickTranslate.EffortChoice = value; }
 
     partial void OnReasoningEffortChanged(string? value) => OnPropertyChanged(nameof(ReasoningEffortChoice));
-    partial void OnBasicEffortChanged(string? value) => OnPropertyChanged(nameof(BasicEffortChoice));
-    partial void OnStandardEffortChanged(string? value) => OnPropertyChanged(nameof(StandardEffortChoice));
-    partial void OnBestEffortChanged(string? value) => OnPropertyChanged(nameof(BestEffortChoice));
-    partial void OnQuickTranslateEffortChanged(string? value) => OnPropertyChanged(nameof(QuickTranslateEffortChoice));
 }

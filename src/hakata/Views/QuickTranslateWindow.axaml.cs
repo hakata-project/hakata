@@ -15,6 +15,7 @@ namespace Hakata.Views;
 
 public partial class QuickTranslateWindow : Window
 {
+    readonly AutoScrollPin outputScrollPin;
     bool hasBeenActivated;
     bool isClosed;
     bool userInteractedWithSource;
@@ -28,6 +29,7 @@ public partial class QuickTranslateWindow : Window
     public QuickTranslateWindow(QuickTranslateViewModel viewModel)
     {
         InitializeComponent();
+        outputScrollPin = new AutoScrollPin(OutputScroll, threshold: 36, postToBackground: true, canScroll: () => !isClosed);
         if (viewModel is null) return;
 
         DataContext = viewModel;
@@ -43,6 +45,7 @@ public partial class QuickTranslateWindow : Window
         {
             userInteractedWithSource = false;
             hasStartedStreaming = false;
+            outputScrollPin.Reset();
             ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
             ScheduleInitialFocus();
         }
@@ -63,7 +66,7 @@ public partial class QuickTranslateWindow : Window
             {
                 if (!string.IsNullOrEmpty(viewModel.OutputText))
                     hasStartedStreaming = true;
-                ScrollOutputToEndIfPinned();
+                outputScrollPin.ScrollToEndIfPinned();
             }
         }
 
@@ -75,6 +78,7 @@ public partial class QuickTranslateWindow : Window
         Closed += (_, _) =>
         {
             isClosed = true;
+            outputScrollPin.Detach();
             viewModel.CloseRequested -= OnCloseRequested;
             viewModel.ActivateRequested -= OnActivateRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
@@ -133,19 +137,6 @@ public partial class QuickTranslateWindow : Window
 
     void ApplySourceCollapsedHeight(bool collapsed) =>
         SourceBox.MaxHeight = collapsed ? 44 : 130;
-
-    void ScrollOutputToEndIfPinned()
-    {
-        var maxOffset = Math.Max(0, OutputScroll.Extent.Height - OutputScroll.Viewport.Height);
-        if (maxOffset - OutputScroll.Offset.Y <= 36)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!isClosed)
-                    OutputScroll.ScrollToEnd();
-            }, DispatcherPriority.Background);
-        }
-    }
 
     void OnStatusPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -239,34 +230,9 @@ public partial class QuickTranslateWindow : Window
     public void PositionNearCursor(PixelPoint cursor)
     {
         anchorCursor = cursor;
-        placedAboveCursor = false;
-
-        var screen = Screens.ScreenFromPoint(cursor) ?? Screens.Primary;
-        if (screen is null)
-        {
-            Position = new PixelPoint(cursor.X + 12, cursor.Y + 18);
-            return;
-        }
-
-        var area = screen.WorkingArea;
-        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-        var popupWidth = (int)Math.Ceiling((Width > 0 ? Width : 600) * scaling);
-        var popupHeight = (int)Math.Ceiling((Bounds.Height > 0 ? Bounds.Height : 280) * scaling);
-
-        var x = cursor.X + (int)(12 * scaling);
-        var y = cursor.Y + (int)(18 * scaling);
-
-        if (x + popupWidth > area.Right)
-            x = Math.Max(area.X, area.Right - popupWidth - (int)(12 * scaling));
-        if (y + popupHeight > area.Bottom)
-        {
-            placedAboveCursor = true;
-            y = Math.Max(area.Y, cursor.Y - popupHeight - (int)(12 * scaling));
-        }
-
-        x = Math.Clamp(x, area.X, Math.Max(area.X, area.Right - popupWidth));
-        y = Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - popupHeight));
-        Position = new PixelPoint(x, y);
+        var logicalWidth = Width > 0 ? Width : 600;
+        var logicalHeight = Bounds.Height > 0 ? Bounds.Height : 280;
+        placedAboveCursor = CursorPopupPositioner.PositionNearCursor(this, cursor, logicalWidth, logicalHeight);
     }
 
     void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -302,107 +268,55 @@ public partial class QuickTranslateWindow : Window
          v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null &&
          v.FindAncestorOfType<TextBox>(includeSelf: true) is null);
 
-    void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not QuickTranslateViewModel vm) return;
-
-        // Let open dropdowns or flyouts handle Escape / Enter natively.
-        if (IsAnyDropDownOpen) return;
-
-        if (e.Key == Key.Escape)
+        try
         {
-            vm.CancelCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
+            if (DataContext is not QuickTranslateViewModel vm) return;
 
-        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-        var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        if (alt || meta) return;
+            // Let open dropdowns or flyouts handle Escape / Enter natively.
+            if (IsAnyDropDownOpen) return;
 
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            var shortcut = MapShortcutKey(e.Key);
+            if (shortcut == ShortcutKey.None) return;
 
-        if (ctrl && !shift && e.Key == Key.Enter)
-        {
-            _ = SafeUi.Guard(vm.TranslateAsync);
-            e.Handled = true;
-            return;
-        }
+            var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+            var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+            var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            var allowBareEnter = CanBareEnterSubmit(e.Source);
 
-        if (ctrl && shift && e.Key == Key.C)
-        {
-            if (vm.HasOutput)
-                vm.CopyCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && shift && e.Key == Key.S)
-        {
-            if (vm.CanSwap)
-                vm.SwapCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && !shift && e.Key == Key.O)
-        {
-            if (vm.CanOpenInMain)
-                vm.OpenInMainCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && !shift && (e.Key == Key.D0 || e.Key == Key.NumPad0))
-        {
-            if (vm.HasQuickModelOverride)
-                vm.SelectQuickModelTierCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && !shift && (e.Key == Key.D1 || e.Key == Key.NumPad1))
-        {
-            vm.SelectBasicTierCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && !shift && (e.Key == Key.D2 || e.Key == Key.NumPad2))
-        {
-            vm.SelectStandardTierCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (ctrl && !shift && (e.Key == Key.D3 || e.Key == Key.NumPad3))
-        {
-            vm.SelectBestTierCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Enter &&
-            e.KeyModifiers == KeyModifiers.None &&
-            !SourceBox.IsKeyboardFocusWithin &&
-            !OutputBox.IsKeyboardFocusWithin &&
-            (e.Source is not Visual v ||
-             (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
-              v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
-              v.FindAncestorOfType<Button>(includeSelf: true) is null &&
-              v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null)))
-        {
-            if (vm.CanInsert)
-            {
-                vm.InsertCommand.Execute(null);
+            if (vm.WillHandleShortcut(shortcut, ctrl, shift, alt, meta, allowBareEnter))
                 e.Handled = true;
-            }
-            else if (vm.HasOutput)
-            {
-                vm.CopyCommand.Execute(null);
+            if (await vm.HandleShortcutAsync(shortcut, ctrl, shift, alt, meta, allowBareEnter))
                 e.Handled = true;
-            }
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
         }
     }
+
+    bool CanBareEnterSubmit(object? source) =>
+        !SourceBox.IsKeyboardFocusWithin &&
+        !OutputBox.IsKeyboardFocusWithin &&
+        (source is not Visual v ||
+         (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
+          v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
+          v.FindAncestorOfType<Button>(includeSelf: true) is null &&
+          v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null));
+
+    static ShortcutKey MapShortcutKey(Key key) => key switch
+    {
+        Key.Escape => ShortcutKey.Escape,
+        Key.Enter => ShortcutKey.Enter,
+        Key.C => ShortcutKey.C,
+        Key.S => ShortcutKey.S,
+        Key.O => ShortcutKey.O,
+        Key.D0 or Key.NumPad0 => ShortcutKey.Digit0,
+        Key.D1 or Key.NumPad1 => ShortcutKey.Digit1,
+        Key.D2 or Key.NumPad2 => ShortcutKey.Digit2,
+        Key.D3 or Key.NumPad3 => ShortcutKey.Digit3,
+        _ => ShortcutKey.None,
+    };
 }

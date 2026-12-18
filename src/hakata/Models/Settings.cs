@@ -358,18 +358,8 @@ public sealed class AppSettings
 
     /// <summary>Resolved per-1M-token prices for <paramref name="route"/>: the provider's per-model price when set,
     /// else (0, 0) once per-model pricing is in use, else the legacy global fallback.</summary>
-    public (double Input, double Output) PricesFor(ProviderRoute route)
-    {
-        if (Providers.Count > 0)
-        {
-            var connection = Connection(route.Provider);
-            if (connection.TryGetPrice(route.Model, out var modelPrice))
-                return (modelPrice.Input, modelPrice.Output);
-            if (HasPerModelPrices)
-                return (0, 0);
-        }
-        return (InputPricePerMTok, OutputPricePerMTok);
-    }
+    public (double Input, double Output) PricesFor(ProviderRoute route) =>
+        ResolvePrices(Providers.Count > 0 ? Connection(route.Provider) : null, route.Model);
 
     /// <summary>Resolved per-1M-token prices for <paramref name="tier"/>.</summary>
     public (double Input, double Output) PricesFor(QualityTier tier) => PricesFor(Route(tier));
@@ -447,15 +437,16 @@ public sealed class AppSettings
         return MakeRoute(Connection(providerName), model?.Trim() ?? "", "");
     }
 
+    (double Input, double Output) ResolvePrices(ProviderConfig? connection, string? model)
+    {
+        if (connection is not null && connection.TryGetPrice(model, out var modelPrice))
+            return (modelPrice.Input, modelPrice.Output);
+        return HasPerModelPrices ? (0, 0) : (InputPricePerMTok, OutputPricePerMTok);
+    }
+
     ProviderRoute MakeRoute(ProviderConfig connection, string model, string effort)
     {
-        double input, output;
-        if (connection.TryGetPrice(model, out var modelPrice))
-            (input, output) = (modelPrice.Input, modelPrice.Output);
-        else if (HasPerModelPrices)
-            (input, output) = (0, 0);
-        else
-            (input, output) = (InputPricePerMTok, OutputPricePerMTok);
+        var (input, output) = ResolvePrices(connection, model);
         return new(connection.Name?.Trim() ?? "", connection.BaseUrl?.Trim() ?? "",
             connection.ApiKey?.Trim() ?? "", model, effort, input, output);
     }
