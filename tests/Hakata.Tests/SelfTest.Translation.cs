@@ -2617,6 +2617,40 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void PresetsReloadDoesNotMarkStaleWhenContextUnchanged()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var preset = new TranslationPreset { Id = "p1", Name = "Legal", Context = "contract" };
+            var settings = new AppSettings();
+            settings.Options.Presets.Add(preset);
+            settings.Options.Preset = preset.Id;
+
+            var history = new History(dir);
+            using var http = new HttpClient();
+            using var vm = NewTranslateVm(settings, dir, http, history);
+
+            vm.InputText = "hello";
+            vm.OutputText = "hallo";
+            vm.IsStale = false;
+
+            // Simulates closing Settings without editing the active preset's context
+            vm.Presets.Reload();
+            Assert.False(vm.IsStale);
+
+            // Editing the active preset's context in Settings and reloading marks the output stale
+            preset.Context = "medical";
+            vm.Presets.Reload();
+            Assert.True(vm.IsStale);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
     sealed class DelayedExtraProvider(
         TaskCompletionSource? translitStarted = null,
         TaskCompletionSource<(string Source, string Target)>? translitRelease = null,

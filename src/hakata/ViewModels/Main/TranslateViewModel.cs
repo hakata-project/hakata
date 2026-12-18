@@ -33,6 +33,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     string staleReasonKey = "VM_Translate_StaleSourceEdited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
     string shownSource = "";
+    string lastPresetContext = "";
     string? allowedSecretText;
     SecretDetection? currentSecretDetection;
     string? lastScannedInput;
@@ -173,6 +174,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Presets = new(settingsService,
             () => { Chrome.RefreshOptions(); MarkOptionsChanged(); NotifyOptionsStateChanged(); },
             m => Status = m);
+        lastPresetContext = Presets.Context ?? "";
         Presets.PropertyChanged += OnPresetsPropertyChanged;
         Chrome.OptionsEdited += OnChromeOptionsEdited;
         Chrome.PropertyChanged += OnChromePropertyChanged;
@@ -239,7 +241,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     void OnPresetsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PresetsViewModel.Context))
-            MarkOptionsChanged();
+        {
+            var currentContext = Presets.Context ?? "";
+            if (!string.Equals(currentContext, lastPresetContext, StringComparison.Ordinal))
+            {
+                lastPresetContext = currentContext;
+                MarkOptionsChanged();
+            }
+        }
 
         if (e.PropertyName is nameof(PresetsViewModel.Context)
             or nameof(PresetsViewModel.SelectedPreset)
