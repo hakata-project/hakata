@@ -26,6 +26,7 @@ public sealed partial class ProvidersViewModel : Observable
     readonly SettingsViewModel owner;
     readonly HttpClient http;
     CancellationTokenSource? modelsCts;
+    readonly Dictionary<ProviderRow, CancellationTokenSource> rowTestCts = new();
 
     /// <summary>One quick-add preset chip shown on the Providers page.</summary>
     public sealed class QuickPreset : Observable
@@ -230,6 +231,7 @@ public sealed partial class ProvidersViewModel : Observable
 
     internal void RemoveProvider(ProviderRow row)
     {
+        CancelRowTest(row);
         Rows.Remove(row);
         RefreshPrimaryBadges();
         NotifyCatalogState();
@@ -276,8 +278,20 @@ public sealed partial class ProvidersViewModel : Observable
         _ = ReloadModelsAsync(delay, probe, cts);
     }
 
-    /// <summary>Cancels a pending reload - closing the dialog must not leave its probe running.</summary>
-    internal void CancelPending() => CancelCurrent();
+    /// <summary>Cancels a pending reload and any in-flight per-card probes - closing the dialog must not leave probes running.</summary>
+    internal void CancelPending()
+    {
+        CancelCurrent();
+        foreach (var cts in rowTestCts.Values.ToList())
+            Cts.SafeCancel(cts);
+        rowTestCts.Clear();
+    }
+
+    void CancelRowTest(ProviderRow row)
+    {
+        if (rowTestCts.Remove(row, out var existing))
+            Cts.SafeCancel(existing);
+    }
 
     void CancelCurrent() => Cts.SafeCancel(modelsCts);
 
@@ -308,6 +322,10 @@ public sealed partial class ProvidersViewModel : Observable
             return;
         }
 
+        CancelRowTest(row);
+        var cts = new CancellationTokenSource();
+        rowTestCts[row] = cts;
+
         row.IsTesting = true;
         row.RowStatusOk = false;
         row.RowStatusDetail = "";
@@ -317,7 +335,13 @@ public sealed partial class ProvidersViewModel : Observable
         try
         {
             var result = await ProviderProbeService.ProbeAsync(
-                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true);
+                http, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, cts.Token);
+
+            // Ignore stale results if the probe was cancelled, the row was removed, or URL/key changed mid-flight.
+            if (cts.IsCancellationRequested || !Rows.Contains(row) ||
+                !string.Equals(Url(row), url, StringComparison.Ordinal) ||
+                !string.Equals(row.ApiKey?.Trim() ?? "", apiKey, StringComparison.Ordinal))
+                return;
 
             if (!result.Succeeded)
             {
@@ -347,9 +371,27 @@ public sealed partial class ProvidersViewModel : Observable
             NotifyCatalogState();
             owner.OnCatalogsLoaded();
         }
+        catch (OperationCanceledException)
+        {
+            // Cancelled by close, row removal, or a newer probe on the same row.
+        }
+        catch (Exception ex)
+        {
+            if (!cts.IsCancellationRequested && Rows.Contains(row))
+            {
+                row.RowStatusOk = false;
+                row.RowStatus = ProviderErrors.StatusMessage(ex, row.Label, url);
+                row.RowStatusDetail = ex.Message;
+            }
+        }
         finally
         {
-            row.IsTesting = false;
+            if (rowTestCts.TryGetValue(row, out var active) && ReferenceEquals(active, cts))
+            {
+                rowTestCts.Remove(row);
+                row.IsTesting = false;
+            }
+            cts.Dispose();
         }
     }
 
@@ -401,14 +443,14 @@ public sealed partial class ProvidersViewModel : Observable
                 f.Row.ChatCatalog = chat;
                 f.Row.RefreshPriceHint();
                 Fill(f.Row.Models, chat.Select(m => m.Id));
-                if (f.PickedDefault is { Length: > 0 } id)
+                f.Row.SpeechCatalog = f.Speech;
+                f.Row.SoundCatalog = f.Sound;
+                if (f.PickedDefault is { Length: > 0 } id && string.IsNullOrWhiteSpace(f.Row.Model))
                 {
                     f.Row.Model = id;
                     picked.Add(Label(f.Row.Label, f.Row.Model));
                 }
             }
-            f.Row.SpeechCatalog = f.Speech;
-            f.Row.SoundCatalog = f.Sound;
         }
         return picked;
     }

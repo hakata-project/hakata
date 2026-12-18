@@ -111,7 +111,9 @@ public partial class QuickTranslateWindow : Window
 
     bool IsAnyDropDownOpen =>
         SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen ||
-        PresetCombo.IsDropDownOpen || ModelButton.Flyout?.IsOpen == true;
+        PresetCombo.IsDropDownOpen || ModelButton.Flyout?.IsOpen == true ||
+        SourceBox.ContextFlyout?.IsOpen == true || OutputBox.ContextFlyout?.IsOpen == true ||
+        StatusText.ContextFlyout?.IsOpen == true;
 
     void OnModelButtonClick(object? sender, RoutedEventArgs e)
     {

@@ -518,7 +518,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public bool CanExportSound => ExtrasEnabled && !Speak.IsExporting;
 
-    public bool CanApplyInsight => !IsBusy && !IsExtraBusy;
+    public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
@@ -548,6 +548,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
+        OnPropertyChanged(nameof(CanApplyInsight));
         OnPropertyChanged(nameof(CanSpeak));
         NotifyStatusPresentation();
         NotifyExtrasCanExecuteChanged();
@@ -665,6 +666,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(NotBusy));
+        TranslateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));

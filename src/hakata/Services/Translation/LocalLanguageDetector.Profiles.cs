@@ -532,8 +532,7 @@ public static partial class LocalLanguageDetector
                 "ать", "ени", "ние", "ие_", "ия_", "сть", "ост", "пож", "ожа", "жал",
                 "алу", "луй", "уйс", "йст", "хоро", "оро", "рош", "ошо", "оче", "чен",
             ],
-            UniqueChars: "ёыэ",
-            PreferredChars: "ъ"),
+            PreferredChars: "ъёыэ"),
 
         new("uk", ScriptFamily.Cyrillic,
             Stopwords:
@@ -643,7 +642,7 @@ public static partial class LocalLanguageDetector
                 "است", "ست_", "می", "های", "ای_", "ان_", "برای", "رای", "این", "ین_",
                 "سلام", "ممن", "خوب", "خیلی", "چند",
             ],
-            UniqueChars: "پچژگ"),
+            PreferredChars: "پچژگ"),
 
         new("ur", ScriptFamily.Arabic,
             Stopwords:

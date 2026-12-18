@@ -78,12 +78,12 @@ public static class CollectionSync
         var index = items.IndexOf(item);
         var next = index + delta;
         if (index < 0 || next < 0 || next >= items.Count) return false;
-        items.Move(index, next);
         if ((uint)index < (uint)backing.Count && (uint)next < (uint)backing.Count)
         {
             backing.RemoveAt(index);
             backing.Insert(next, item);
         }
+        items.Move(index, next);
         return true;
     }
 }

@@ -90,7 +90,8 @@ internal static class ProviderProbeService
             failure = ex;
         }
 
-        if (includeAudio && !timedOut && !ct.IsCancellationRequested)
+        var audioTimedOut = false;
+        if (includeAudio && failure is null && !timedOut && !ct.IsCancellationRequested)
         {
             try
             {
@@ -103,11 +104,13 @@ internal static class ProviderProbeService
             }
             catch (OperationCanceledException)
             {
-                timedOut = true;
+                // Optional audio routes timing out must not turn a successful /models probe into a failure
+                // or cache empty audio lists for 24h.
+                audioTimedOut = true;
             }
         }
 
-        if (chat is not null)
+        if (chat is not null && !audioTimedOut)
         {
             settingsService.SetCachedCatalogs(url, key,
                 new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));

@@ -145,8 +145,12 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     void Cancel()
     {
-        languageApplier?.Apply(settingsService.Settings.UiLanguage);
-        CloseRequested?.Invoke(this, EventArgs.Empty);
+        // When hosted in SettingsWindow, defer language revert until the window actually closes
+        // (Dispose) so declining the "Discard unsaved changes?" prompt keeps the live UI consistent.
+        if (CloseRequested is null)
+            languageApplier?.Apply(settingsService.Settings.UiLanguage);
+        else
+            CloseRequested.Invoke(this, EventArgs.Empty);
     }
 
     internal List<CustomHeader> BuildCustomHeaders() => CustomHeaders

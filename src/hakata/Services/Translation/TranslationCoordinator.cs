@@ -103,11 +103,12 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             if (from == "auto")
             {
                 TokenUsage? detected = null;
-                var detectSample = text.Length > 4000 ? text[..4000] : text;
+                var detectSample = TextRules.SafePrefix(text, 4000);
                 var detectRoute = settings.Route(QualityTier.Basic);
                 var iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
                 // the detect request is paid even when it answers nothing: it rides the run's entry
                 AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""), detectRoute);
+                ct.ThrowIfCancellationRequested();
                 if (iso != "auto")
                 {
                     resolvedFrom = iso;
@@ -115,6 +116,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 }
             }
 
+            ct.ThrowIfCancellationRequested();
             if (resolveTarget is not null && resolvedFrom != "auto")
                 to = resolveTarget(resolvedFrom);
 
@@ -137,6 +139,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                     singleStream,
                     buffer,
                     () => onText(buffer.ToString()));
+                ct.ThrowIfCancellationRequested();
 
                 // providers that never send a usage chunk still get an honest, labelled estimate
                 var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
@@ -172,6 +175,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                     chunkStream,
                     chunkBuffer,
                     () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
+                ct.ThrowIfCancellationRequested();
 
                 var chunkText = chunkBuffer.ToString();
                 var chunkUsage = chunkReported ?? TokenUsage.EstimatedFor(chunk.Text, chunkText);
@@ -184,6 +188,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 completedPrefix = glued.ToString();
             }
 
+            ct.ThrowIfCancellationRequested();
             onText(completedPrefix);
             var finalUsage = totalUsage ?? TokenUsage.EstimatedFor(text, completedPrefix);
             var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory, mainRoute);

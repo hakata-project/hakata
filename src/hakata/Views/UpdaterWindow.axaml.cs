@@ -124,6 +124,8 @@ public partial class UpdaterWindow : Window
     internal static void ShowFor(Window? owner, UpdateResponse update, AppMetadata metadata, Action<string>? ignore = null,
         AppSettings? settings = null)
     {
+        if (owner is not null && !owner.IsVisible)
+            return;
         var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings));
         if (owner is null)
         {
@@ -131,7 +133,7 @@ public partial class UpdaterWindow : Window
             window.ShowInTaskbar = true;
             window.Show();
         }
-        else if (owner.IsVisible)
+        else
         {
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             window.ShowInTaskbar = false;

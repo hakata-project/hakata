@@ -9,13 +9,49 @@ public static class Wav
 {
     public const int HeaderBytes = 44;
 
-    /// <summary>Playback seconds of a WAV file, read from its own header. 0 when the header is not one.</summary>
+    /// <summary>Playback seconds of a WAV file, read by walking its RIFF/WAVE chunks. 0 when invalid.</summary>
     public static double Seconds(byte[] wav)
     {
-        if (wav.Length < HeaderBytes || Encoding.ASCII.GetString(wav, 0, 4) != "RIFF") return 0;
-        var byteRate = BitConverter.ToInt32(wav, 28);
-        var dataBytes = BitConverter.ToInt32(wav, 40);
-        return byteRate > 0 && dataBytes > 0 ? dataBytes / (double)byteRate : 0;
+        if (wav is null || wav.Length < 12) return 0;
+        if (wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F' ||
+            wav[8] != 'W' || wav[9] != 'A' || wav[10] != 'V' || wav[11] != 'E')
+            return 0;
+
+        uint byteRate = 0;
+        uint dataBytes = 0;
+        var foundFmt = false;
+        var foundData = false;
+        long pos = 12;
+        while (pos + 8 <= wav.Length)
+        {
+            var id0 = wav[pos];
+            var id1 = wav[pos + 1];
+            var id2 = wav[pos + 2];
+            var id3 = wav[pos + 3];
+            uint size = BitConverter.ToUInt32(wav, (int)(pos + 4));
+            var payload = pos + 8;
+
+            if (id0 == 'f' && id1 == 'm' && id2 == 't' && id3 == ' ')
+            {
+                if (size >= 16 && payload + 12 <= wav.Length)
+                {
+                    byteRate = BitConverter.ToUInt32(wav, (int)(payload + 8));
+                    foundFmt = true;
+                }
+            }
+            else if (id0 == 'd' && id1 == 'a' && id2 == 't' && id3 == 'a')
+            {
+                dataBytes = size;
+                foundData = true;
+            }
+
+            if (foundFmt && foundData) break;
+            long padded = size + (size & 1L);
+            long next = payload + padded;
+            if (next <= pos || next > wav.Length) break;
+            pos = next;
+        }
+        return foundFmt && foundData && byteRate > 0 && dataBytes > 0 ? dataBytes / (double)byteRate : 0;
     }
 
     public static byte[] FromPcm(byte[] pcm, int sampleRate, int channels, int bits)

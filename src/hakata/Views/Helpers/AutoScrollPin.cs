@@ -52,7 +52,7 @@ internal sealed class AutoScrollPin
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (canScroll is null || canScroll())
+            if (isPinned && (canScroll is null || canScroll()))
                 scrollViewer.ScrollToEnd();
         }, DispatcherPriority.Background);
     }

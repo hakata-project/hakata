@@ -104,9 +104,11 @@ public static class Prompts
     static string CleanPromptField(string? text, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
-        var sb = new System.Text.StringBuilder(System.Math.Min(text.Length, maxLength));
-        foreach (var ch in text.Trim())
+        var trimmed = text.Trim();
+        var sb = new System.Text.StringBuilder(System.Math.Min(trimmed.Length, maxLength));
+        for (var i = 0; i < trimmed.Length; i++)
         {
+            var ch = trimmed[i];
             if (ch is '\r' or '\n' or '\t')
             {
                 if (sb.Length > 0 && sb[^1] != ' ') sb.Append(' ');
@@ -120,6 +122,12 @@ public static class Prompts
                 if (sb.Length + 2 > maxLength) break;
                 sb.Append("\\\"");
                 continue;
+            }
+            else if (char.IsHighSurrogate(ch) && i + 1 < trimmed.Length && char.IsLowSurrogate(trimmed[i + 1]))
+            {
+                if (sb.Length + 2 > maxLength) break;
+                sb.Append(ch);
+                sb.Append(trimmed[++i]);
             }
             else
             {

@@ -29,6 +29,8 @@ public partial class TranslationWorkspace : UserControl
 
     public void ScrollOutputToEndIfPinned() => outputScrollPin.ScrollToEndIfPinned();
 
+    public void ResetOutputScrollPin() => outputScrollPin.Reset();
+
     void OnInputAreaClick(object? sender, PointerPressedEventArgs e) => InputBox.Focus();
 
     void OnSpeakForcePressed(object? sender, PointerPressedEventArgs e)

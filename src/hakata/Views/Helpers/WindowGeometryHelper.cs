@@ -20,7 +20,10 @@ internal static class WindowGeometryHelper
         if (settings.WindowX is { } x && settings.WindowY is { } y)
         {
             var point = new PixelPoint(x, y);
-            if (window.Screens.ScreenFromPoint(point) is not null)
+            // Probe slightly inside the window's top-left so Windows DWM left-snapped coordinates (e.g. X = -7)
+            // still match the primary monitor while rejecting windows pushed mostly off the bottom-right edge.
+            var interiorProbe = new PixelPoint(x + 16, y + 16);
+            if (window.Screens.ScreenFromPoint(interiorProbe) is not null)
             {
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Position = point;
@@ -32,6 +35,8 @@ internal static class WindowGeometryHelper
 
     public static void SaveGeometry(Window window, AppSettings settings)
     {
+        // Closing/exiting while minimized must not erase a previously maximized window state.
+        if (window.WindowState == WindowState.Minimized) return;
         settings.WindowMaximized = window.WindowState == WindowState.Maximized;
         if (window.WindowState != WindowState.Normal) return;
         settings.WindowWidth = window.Width;

@@ -237,10 +237,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 status.Info(Loc.T("VM_Speak_SpeakingCached"));
-                await coordinator.TrackAsync(() => Task.Run(() =>
-                {
-                    if (!ct.IsCancellationRequested) player.Play(hit.Audio, hit.MimeType);
-                }));
+                await coordinator.TrackAsync(() => Task.Run(() => player.PlayCancellable(hit.Audio, hit.MimeType, ct)));
             }
             else
             {
@@ -249,10 +246,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                 var (audio, mimeType) = await RenderAsync(text, entry, key, ct);
                 ct.ThrowIfCancellationRequested();
                 status.Info(Loc.T("VM_Speak_Speaking"));
-                await coordinator.TrackAsync(() => Task.Run(() =>
-                {
-                    if (!ct.IsCancellationRequested) player.Play(audio, mimeType);
-                }));
+                await coordinator.TrackAsync(() => Task.Run(() => player.PlayCancellable(audio, mimeType, ct)));
             }
             if (!disposed)
             {

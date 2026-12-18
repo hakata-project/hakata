@@ -207,6 +207,11 @@ public static class TextDiff
                 while (i < text.Length && IsWordChar(text[i]) && !IsCjkChar(text[i])) i++;
                 tokens.Add(text[start..i]);
             }
+            else if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                tokens.Add(text[i..(i + 2)]);
+                i += 2;
+            }
             else
             {
                 tokens.Add(text[i..(i + 1)]);

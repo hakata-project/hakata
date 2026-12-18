@@ -93,7 +93,7 @@ internal sealed class QuickTranslateCoordinator
             {
                 var pinnedCursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
                 var pinnedTrigger = new QuickTranslateTrigger(text, IntPtr.Zero, pinnedCursor, FromDoubleCopy: false);
-                ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, startTranslation: true);
+                ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, startTranslation: !string.IsNullOrWhiteSpace(text));
                 return;
             }
         }

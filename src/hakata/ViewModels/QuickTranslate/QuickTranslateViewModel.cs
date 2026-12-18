@@ -805,6 +805,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     void ApplySettingsChanged()
     {
+        if (sessionModelOverride is { } currentOverride)
+        {
+            var stillExists = settings.Providers.Any(p => ProviderConfig.SameName(p.Name, currentOverride.Provider));
+            sessionModelOverride = stillExists
+                ? settings.RouteFor(currentOverride.Provider, currentOverride.Model, currentOverride.Effort)
+                : null;
+        }
         if (!settings.HasQuickTranslateModelOverride && UseQuickModelOverride)
         {
             suppressAutoRetranslate = true;
@@ -1105,7 +1112,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         try
         {
-            var (_, translit) = await coordinator.TransliterationAsync(source, output, fromIso, toIso);
+            var basicRoute = settings.Route(QualityTier.Basic);
+            TokenUsage? reported = null;
+            var (_, translit) = await coordinator.TransliterationAsync(source, output, fromIso, toIso, u => reported = u);
+            if (reported is not null || !string.IsNullOrWhiteSpace(translit))
+            {
+                var usage = reported ?? TokenUsage.EstimatedFor(source + output, translit);
+                var cost = Pricing.Cost(usage, basicRoute) ?? 0;
+                if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
+                    coordinator.AddPendingUsage(usage, basicRoute);
+            }
             if (myRun != run || disposed) return;
             if (!string.IsNullOrWhiteSpace(translit))
             {

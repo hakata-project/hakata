@@ -61,13 +61,14 @@ internal static class SettingsValidator
             return Loc.T("Validation_SpeechUrlInvalid", label);
         }
 
-        // a slot naming a provider but no model inherits that provider's default model; a name no
-        // row carries has nothing to inherit, so it is always a validation error
+        // a slot naming a provider (or defaulting to providers[0]) with no model inherits that
+        // provider's default model; if neither carries a model, it is a validation error
         foreach (var (slot, providerName, model) in tierSlots)
         {
-            // an unnamed slot routes to the first provider at runtime, so it is never this error
-            if (string.IsNullOrWhiteSpace(providerName) || !string.IsNullOrWhiteSpace(model)) continue;
-            var connection = providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
+            if (!string.IsNullOrWhiteSpace(model)) continue;
+            var connection = string.IsNullOrWhiteSpace(providerName)
+                ? providers[0]
+                : providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
             if (connection?.Model?.Trim() is { Length: > 0 }) continue;
             return Loc.T("Validation_TierMissingModel", slot);
         }

@@ -64,7 +64,7 @@ public sealed partial class TranslateViewModel
         // a selection switch must not kill a speak render or a translation in flight: both finish and
         // land on the entry they started for, they just stop repainting the panes from here on
         if (Dictation.IsRecording) Dictation.DiscardRecording();
-        Dictation.Cancel();
+        Dictation.Cancel(silent: true);
         shown++; // chunks still arriving belong to the replaced view
         History.Current = entry;
         // shownSource first: assigning InputText before it would read as an edit and flicker IsStale
@@ -104,7 +104,7 @@ public sealed partial class TranslateViewModel
 
         CommitOutputEdit();
         if (Dictation.IsRecording) Dictation.DiscardRecording();
-        Dictation.Cancel();
+        Dictation.Cancel(silent: true);
         shown++;
         History.Current = null;
         shownSource = "";
@@ -276,7 +276,7 @@ public sealed partial class TranslateViewModel
 
     // ---- translation -----------------------------------------------------
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(NotBusy))]
     public async Task TranslateAsync()
     {
         var text = InputText?.Trim() ?? "";
@@ -373,6 +373,8 @@ public sealed partial class TranslateViewModel
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
+                    if (disposed || myRun != run)
+                        throw new OperationCanceledException();
                     var resolved = TranslationRouteResolver.ResolveTargetOrThrow(
                         settings, detectedIso, to, mismatchedFrom, isQuickTranslate: false, allowRouteRule);
                     if (resolved.ChosenByRule)
@@ -380,13 +382,16 @@ public sealed partial class TranslateViewModel
                     if (resolved.TargetChanged)
                     {
                         to = resolved.Target;
-                        SetLanguages("auto", to);
-                        if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
-                            settings.TargetLang = to;
-                        LanguageHint = resolved.ChangeKind == RouteTargetChangeKind.Ruled
-                            ? Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to))
-                            : Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
-                        LanguageHintIsWarn = false;
+                        if (myRun == shown)
+                        {
+                            SetLanguages("auto", to);
+                            if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
+                                settings.TargetLang = to;
+                            LanguageHint = resolved.ChangeKind == RouteTargetChangeKind.Ruled
+                                ? Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to))
+                                : Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
+                            LanguageHintIsWarn = false;
+                        }
                     }
                     return resolved.Target;
                 },
@@ -397,8 +402,7 @@ public sealed partial class TranslateViewModel
             History.Current = saveToHistory ? outcome.Entry : null;
             NotifyRevertState();
             // A fresh result is what the panes and the star now show, so a row picked before the run no longer keeps the focus.
-            History.SelectedEntry = null;
-            History.SetSelection([]);
+            History.ClearSelectionCommand.Execute(null);
             Status = outcome.Truncated
                 ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
                 : Loc.T("VM_Translate_Done", outcome.Elapsed.TotalSeconds);
@@ -426,8 +430,7 @@ public sealed partial class TranslateViewModel
                 OnPropertyChanged(nameof(CanRevertOutput));
                 RevertOutputCommand.NotifyCanExecuteChanged();
                 // The kept partial is the new current entry, so the previous list selection no longer matches the panes.
-                History.SelectedEntry = null;
-                History.SetSelection([]);
+                History.ClearSelectionCommand.Execute(null);
                 Usage.SetUsage(entry);
                 Status = Loc.T("VM_Translate_CancelledPartial");
             }
@@ -537,6 +540,7 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void ClearInput()
     {
+        CommitOutputEdit();
         Cancel();
         shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
@@ -565,7 +569,7 @@ public sealed partial class TranslateViewModel
     public void Cancel(bool speak = true)
     {
         if (Dictation.IsRecording) Dictation.DiscardRecording();
-        Dictation.Cancel();
+        Dictation.Cancel(silent: true);
         if (speak) Speak.Cancel();
         coordinator.Cancel();
     }

@@ -306,6 +306,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     {
         if (!syncingTargetLang)
             userPickedTargetLang = true;
+        CancelSample();
         SampleOutput = "";
         SampleError = "";
         SampleErrorDetail = "";
@@ -541,6 +542,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
+            if (disposed || cts.IsCancellationRequested) return;
             var route = previewSettings.Route(QualityTier.Standard);
             var reqUrl = ProviderErrors.SafeUrl(() => ProviderUrls.Endpoint(route.BaseUrl));
             SampleError = ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':'), reqUrl);
@@ -561,9 +563,17 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     {
         if (disposed || Step != 1) return;
         var url = BaseUrl.Trim();
-        if (!SettingsValidator.IsHttp(url)) return;
+        if (!SettingsValidator.IsHttp(url))
+        {
+            CancelProbe();
+            return;
+        }
         var isLocal = SelectedPreset.IsLocal || SecretGuard.IsLocalEndpoint(url);
-        if (!isLocal && string.IsNullOrWhiteSpace(ApiKey)) return;
+        if (!isLocal && string.IsNullOrWhiteSpace(ApiKey))
+        {
+            CancelProbe();
+            return;
+        }
         _ = RunProbeAsync(AutoProbeDelay);
     }
 
@@ -741,6 +751,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
+            if (disposed || cts.IsCancellationRequested) return;
             ConnectionSucceeded = false;
             ConnectionStatus = ProviderProbeService.FormatFailureStatus(url, ex);
             ConnectionStatusDetail = ex.Message;
@@ -873,7 +884,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
         settings.OnboardingCompleted = true;
 
-        settingsService.Save();
+        try
+        {
+            settingsService.Save();
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+        }
         Completed = true;
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -896,7 +914,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         var settings = settingsService.Settings;
         ApplyAppearanceTo(settings);
         settings.OnboardingCompleted = true;
-        settingsService.Save();
+        try
+        {
+            settingsService.Save();
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+        }
     }
 
     void ApplyAppearanceTo(AppSettings settings)

@@ -37,6 +37,9 @@ internal sealed class ModelCatalogCache
     readonly Lock cacheLock = new();
     readonly Lock diskWriteLock = new();
     readonly Dictionary<(string Url, string KeyHash), CachedCatalogs> catalogCache = new();
+    // Tracks entries written before a profile DEK existed (e.g. during onboarding) so they can be
+    // re-keyed from SHA-256 to HMAC-SHA256 and encrypted once a DEK is created.
+    readonly Dictionary<(string Url, string Sha256Hash), string> keylessKeys = new();
     bool cacheLoaded;
 
     sealed class DiskCatalogCache
@@ -74,6 +77,8 @@ internal sealed class ModelCatalogCache
             lock (cacheLock)
             {
                 LoadDiskCache(catalogKey);
+                if (catalogKey is not null)
+                    MigrateKeylessEntriesLocked(catalogKey);
                 return catalogCache.TryGetValue(key, out var cached) ? cached : null;
             }
         }
@@ -89,10 +94,16 @@ internal sealed class ModelCatalogCache
         var catalogKey = ResolveCatalogKey(out var isLockedPassword);
         try
         {
-            var key = (NormalizeCacheUrl(url), HashKey(apiKey, catalogKey));
+            var normUrl = NormalizeCacheUrl(url);
+            var hash = HashKey(apiKey, catalogKey);
+            var key = (normUrl, hash);
             lock (cacheLock)
             {
                 LoadDiskCache(catalogKey);
+                if (catalogKey is not null)
+                    MigrateKeylessEntriesLocked(catalogKey);
+                else if (!isLockedPassword)
+                    keylessKeys[key] = apiKey.Trim();
                 catalogCache[key] = catalogs;
             }
             if (!isLockedPassword) SaveDiskCache(catalogKey);
@@ -103,24 +114,45 @@ internal sealed class ModelCatalogCache
         }
     }
 
-    /// <summary>Flushes cached entries to disk if entries exist in memory and the cache file is missing.</summary>
+    /// <summary>Flushes cached entries to disk if entries exist in memory and the cache file is missing
+    /// or still plaintext after a DEK was created.</summary>
     internal void SaveIfMissing()
     {
-        bool shouldSave;
-        lock (cacheLock)
-        {
-            shouldSave = catalogCache.Count > 0 && !File.Exists(cachePath);
-        }
-        if (!shouldSave) return;
         var catalogKey = ResolveCatalogKey(out var isLockedPassword);
         try
         {
-            if (!isLockedPassword) SaveDiskCache(catalogKey);
+            if (isLockedPassword) return;
+            bool shouldSave;
+            lock (cacheLock)
+            {
+                var migrated = catalogKey is not null && MigrateKeylessEntriesLocked(catalogKey);
+                var exists = File.Exists(cachePath);
+                var needsEncryption = exists && catalogKey is not null && !HistoryCrypto.IsEncryptedAt(cachePath);
+                shouldSave = catalogCache.Count > 0 && (!exists || migrated || needsEncryption);
+            }
+            if (shouldSave) SaveDiskCache(catalogKey);
         }
         finally
         {
             if (catalogKey is not null) CryptographicOperations.ZeroMemory(catalogKey);
         }
+    }
+
+    bool MigrateKeylessEntriesLocked(byte[] catalogKey)
+    {
+        if (keylessKeys.Count == 0) return false;
+        var migrated = false;
+        foreach (var (oldKey, rawApiKey) in keylessKeys)
+        {
+            if (catalogCache.Remove(oldKey, out var cached))
+            {
+                var newKey = (oldKey.Url, HashKey(rawApiKey, catalogKey));
+                catalogCache.TryAdd(newKey, cached);
+                migrated = true;
+            }
+        }
+        keylessKeys.Clear();
+        return migrated;
     }
 
     byte[]? ResolveCatalogKey(out bool isLockedPassword)
@@ -152,20 +184,26 @@ internal sealed class ModelCatalogCache
     void LoadDiskCache(byte[]? catalogKey)
     {
         if (cacheLoaded) return;
-        cacheLoaded = true;
-        if (!File.Exists(cachePath)) return;
+        if (!File.Exists(cachePath))
+        {
+            cacheLoaded = true;
+            return;
+        }
         try
         {
             var bytes = StoreFile.ReadAllBytesCapped(cachePath, MaxCatalogCacheBytes);
             if (HistoryCrypto.IsEncrypted(bytes))
             {
+                // Keep cacheLoaded = false while locked so the encrypted cache loads once unlocked.
                 if (catalogKey is null) return;
                 bytes = HistoryCrypto.Decrypt(catalogKey, bytes, HistoryCrypto.CatalogAad);
             }
             else if (HistoryCrypto.IsPasswordProtected(dir))
             {
+                cacheLoaded = true;
                 return;
             }
+            cacheLoaded = true;
             var disk = JsonSerializer.Deserialize<DiskCatalogCache>(bytes, AppJson.Options);
             if (disk?.Entries is null) return;
             foreach (var entry in disk.Entries)
@@ -181,6 +219,7 @@ internal sealed class ModelCatalogCache
         }
         catch (Exception)
         {
+            cacheLoaded = true;
             // A corrupt or unreadable cache is ignored and rebuilt on the next fetch.
         }
     }

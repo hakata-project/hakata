@@ -1080,4 +1080,24 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void WavSecondsWalksNonCanonicalChunksAndGuardAllowsUnpaddedOddTrailingChunk()
+    {
+        using var ms = new MemoryStream();
+        using (var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true))
+        {
+            // JUNK (8) + fmt (16) + data (32000 = 1s at 16kHz 16-bit mono) + unpadded odd INFO (5 bytes, no trailing pad)
+            uint riffSize = 4 + (8 + 8) + (8 + 16) + (8 + 32000) + (8 + 5);
+            w.Write("RIFF"u8); w.Write(riffSize); w.Write("WAVE"u8);
+            w.Write("JUNK"u8); w.Write(8u); w.Write(new byte[8]);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)1); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            w.Write("data"u8); w.Write(32000u); w.Write(new byte[32000]);
+            w.Write("INFO"u8); w.Write(5u); w.Write("hello"u8);
+        }
+        var bytes = ms.ToArray();
+        SpeechPlayer.ThrowIfHostileWav(bytes, bytes.Length);
+        Assert.Equal(1.0, Wav.Seconds(bytes), 3);
+    }
 }

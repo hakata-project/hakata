@@ -105,11 +105,15 @@ public static partial class TextChunker
 
         if (regex is null)
         {
-            // Hard split when a single unbroken token exceeds maxChunkChars.
-            for (var i = 0; i < text.Length; i += maxChunkChars)
+            // Hard split when a single unbroken token exceeds maxChunkChars, never splitting a surrogate pair.
+            for (var i = 0; i < text.Length;)
             {
                 var len = Math.Min(maxChunkChars, text.Length - i);
+                if (len > 1 && i + len < text.Length &&
+                    char.IsHighSurrogate(text[i + len - 1]) && char.IsLowSurrogate(text[i + len]))
+                    len--;
                 output.Add(new TextChunk(text.Substring(i, len), ""));
+                i += len;
             }
             return;
         }
@@ -211,6 +215,8 @@ public static partial class TextChunker
     {
         if (string.IsNullOrEmpty(text) || text.Length <= maxChars) return text;
         var start = text.Length - maxChars;
+        if (start > 0 && char.IsLowSurrogate(text[start]) && char.IsHighSurrogate(text[start - 1]))
+            start++;
         var limit = Math.Min(text.Length, start + maxChars / 2);
         for (var i = start; i < limit; i++)
         {

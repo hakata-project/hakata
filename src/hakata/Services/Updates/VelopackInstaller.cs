@@ -60,6 +60,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     // shared by every instance, so the window downloads exactly what the check announced;
     // guarded by gate because startup check and UI actions run on different threads
     static readonly object gate = new();
+    static readonly SemaphoreSlim downloadGate = new(1, 1);
     static UpdateManager? manager;
     static UpdateInfo? lastInfo;
     static volatile AppSettings? configuredSettings;
@@ -109,29 +110,37 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     {
         // an elevated process never stages: the update applies on the next normal launch
         if (Manager is not { } m || IsElevated()) return null;
-        UpdateInfo? info;
-        lock (gate) info = lastInfo;
-        if (info is null)
-        {
-            info = await WaitWithFaultObservation(m.CheckForUpdatesAsync(), cancellationToken).ConfigureAwait(false);
-            if (info is null) return null;
-            lock (gate) lastInfo = info;
-        }
+        await downloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            // Velopack verifies each package against the SHA-256 in RELEASES over HTTPS here;
-            // it reports 0-100, the window works in 0-1
-            await m.DownloadUpdatesAsync(info, p => progress.Report(p / 100.0), cancellationToken).ConfigureAwait(false);
-            return info.TargetFullRelease.Version.ToString();
-        }
-        catch (Exception)
-        {
-            // clear a potentially stale UpdateInfo so a retry queries fresh release metadata
-            lock (gate)
+            UpdateInfo? info;
+            lock (gate) info = lastInfo;
+            if (info is null)
             {
-                if (ReferenceEquals(lastInfo, info)) lastInfo = null;
+                info = await WaitWithFaultObservation(m.CheckForUpdatesAsync(), cancellationToken).ConfigureAwait(false);
+                if (info is null) return null;
+                lock (gate) lastInfo = info;
             }
-            throw;
+            try
+            {
+                // Velopack verifies each package against the SHA-256 in RELEASES over HTTPS here;
+                // it reports 0-100, the window works in 0-1
+                await m.DownloadUpdatesAsync(info, p => progress.Report(p / 100.0), cancellationToken).ConfigureAwait(false);
+                return info.TargetFullRelease.Version.ToString();
+            }
+            catch (Exception)
+            {
+                // clear a potentially stale UpdateInfo so a retry queries fresh release metadata
+                lock (gate)
+                {
+                    if (ReferenceEquals(lastInfo, info)) lastInfo = null;
+                }
+                throw;
+            }
+        }
+        finally
+        {
+            downloadGate.Release();
         }
     }
 
@@ -255,6 +264,8 @@ internal sealed class VelopackInstaller : IUpdateInstaller
             IDictionary<string, string>? headers = null, double timeout = 30, CancellationToken cancelToken = default)
         {
             using var cts = TimeoutCts(timeout, cancelToken);
+            var createdFile = false;
+            var completed = false;
             try
             {
                 using var res = await SendFollowingHttpsRedirectsAsync(url, headers, cts.Token).ConfigureAwait(false);
@@ -263,32 +274,43 @@ internal sealed class VelopackInstaller : IUpdateInstaller
                     throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
 
                 await using var src = await res.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
-                await using var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-                var buffer = new byte[81920];
-                long written = 0;
-                var lastPercent = -1;
-                int read;
-                while ((read = await src.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
+                await using (var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                 {
-                    written += read;
-                    if (written > MaxPackageBytes)
-                        throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
-                    await dst.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
-                    if (total is > 0)
+                    createdFile = true;
+                    var buffer = new byte[81920];
+                    long written = 0;
+                    var lastPercent = -1;
+                    int read;
+                    while ((read = await src.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
                     {
-                        var pct = (int)Math.Clamp(written * 100L / total.Value, 0, 100);
-                        if (pct != lastPercent)
+                        written += read;
+                        if (written > MaxPackageBytes)
+                            throw new HttpRequestException($"Update package exceeds the {MaxPackageBytes / (1024 * 1024)} MB limit.");
+                        await dst.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                        if (total is > 0)
                         {
-                            lastPercent = pct;
-                            progress?.Invoke(pct);
+                            var pct = (int)Math.Clamp(written * 100L / total.Value, 0, 100);
+                            if (pct != lastPercent)
+                            {
+                                lastPercent = pct;
+                                progress?.Invoke(pct);
+                            }
                         }
                     }
+                    if (total is > 0 && written < total.Value)
+                        throw new HttpRequestException($"Update download truncated ({written} of {total.Value} bytes).");
+                    completed = true;
+                    if (lastPercent < 100) progress?.Invoke(100);
                 }
-                if (lastPercent < 100) progress?.Invoke(100);
             }
             catch (OperationCanceledException ex) when (!cancelToken.IsCancellationRequested)
             {
                 throw new TimeoutException("Update download timed out.", ex);
+            }
+            finally
+            {
+                if (createdFile && !completed)
+                    StoreFile.DeleteQuietly(targetFile);
             }
         }
 

@@ -1368,4 +1368,31 @@ public partial class SelfTest
             Assert.Equal("voice-a2", vm.SoundVoice);
         }
     }
+
+    [Fact]
+    public void PresetsDeleteAndMoveKeepQuickPresetChoicesInSync()
+    {
+        var p1 = new TranslationPreset { Id = "p1", Name = "First" };
+        var p2 = new TranslationPreset { Id = "p2", Name = "Second" };
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+            Options = new TranslationOptions { Presets = [p1, p2] },
+            QuickTranslatePresetId = "p2",
+        };
+        using var service = new SettingsService(settings);
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(service, http);
+
+        // Move p2 up: QuickPresetChoices must reflect the new order immediately (p2 before p1).
+        vm.Presets.SelectedPreset = p2;
+        vm.Presets.MoveUpCommand.Execute(null);
+        Assert.Equal(["p2", "p1"], vm.QuickPresetChoices.Where(c => c.Id is "p1" or "p2").Select(c => c.Id).ToList());
+
+        // Delete p2 (double-click arm + confirm): QuickPresetChoices drops p2 immediately and falls back to Default.
+        vm.Presets.DeletePresetCommand.Execute(null);
+        vm.Presets.DeletePresetCommand.Execute(null);
+        Assert.Equal(["p1"], vm.QuickPresetChoices.Where(c => c.Id is "p1" or "p2").Select(c => c.Id).ToList());
+        Assert.Equal("", vm.SelectedQuickPreset.Id);
+    }
 }

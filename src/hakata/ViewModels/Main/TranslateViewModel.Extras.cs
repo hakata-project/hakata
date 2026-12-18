@@ -213,7 +213,7 @@ public partial class TranslateViewModel
     /// is configured.</summary>
     public async Task<bool> ApplyInsightVariantAsync(WordInsight? insight, string text)
     {
-        if (IsBusy || IsExtraBusy || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
+        if (IsBusy || IsExtraBusy || IsStale || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
         if (!settings.HasProvider) return ApplyInsightVariant(insight, text, 0, 0) >= 0;
 
         var source = InputText?.Trim() ?? "";

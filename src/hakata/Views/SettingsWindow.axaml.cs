@@ -131,6 +131,10 @@ public partial class SettingsWindow : Window
                 closeConfirmed = true;
                 Close();
             }
+            else
+            {
+                OnboardingRequested = false;
+            }
         }
         finally
         {

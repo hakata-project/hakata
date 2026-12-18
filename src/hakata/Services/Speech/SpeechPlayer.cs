@@ -19,6 +19,15 @@ public interface ISpeechPlayer : IDisposable
     /// <summary>Plays the audio and returns when the clip ends or <see cref="Stop"/> cuts it short.</summary>
     void Play(byte[] audio, string mimeType);
 
+    /// <summary>Plays the audio while observing <paramref name="cancellationToken"/> so a cancellation
+    /// racing against <see cref="Play(byte[], string)"/> entry cannot miss stopping playback.</summary>
+    void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken)
+    {
+        using var reg = cancellationToken.Register(Stop);
+        if (!cancellationToken.IsCancellationRequested)
+            Play(audio, mimeType);
+    }
+
     void Stop();
 }
 
@@ -45,12 +54,15 @@ public sealed class SpeechPlayer : ISpeechPlayer
 
     public bool IsPlaying { get { lock (gate) return device is not null; } }
 
-    public void Play(byte[] audio, string mimeType)
+    public void Play(byte[] audio, string mimeType) => PlayCancellable(audio, mimeType, CancellationToken.None);
+
+    public void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken)
     {
         long myGen;
+        using var cancelReg = cancellationToken.Register(Stop);
         lock (gate)
         {
-            if (disposed) return;
+            if (disposed || cancellationToken.IsCancellationRequested) return;
             myGen = ++generation;
             StopLocked();
         }
@@ -256,9 +268,14 @@ public sealed class SpeechPlayer : ISpeechPlayer
                 dataDeclared = size;
                 if (nextPos > walkLimit) break;
             }
-            else if (nextPos > walkLimit || nextPos <= payloadStart && size > 0)
+            else if (payloadStart + size > walkLimit || (nextPos <= payloadStart && size > 0))
             {
                 throw new InvalidDataException(Loc.T("Services_Speech_WavChunkPastEnd", id));
+            }
+            else if (nextPos > walkLimit)
+            {
+                // Valid unpadded odd-length trailing metadata chunk at exact EOF.
+                break;
             }
 
             pos = nextPos;

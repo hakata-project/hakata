@@ -111,8 +111,8 @@ public static class ProviderUrls
     static string AudioBase(string baseUrl)
     {
         // a `/compat` surface mirrors chat completions only; the audio routes sit on the native base
-        // beside it, so the segment has to go before anything is appended
-        var b = CompatBase(baseUrl);
+        // beside it, so strip any query/fragment first and drop `/compat` before appending audio paths
+        var b = CompatBase(StripQuery(baseUrl));
         if (b.EndsWith("/compat", StringComparison.OrdinalIgnoreCase)) b = b[..^"/compat".Length];
         return CompatUrl(b, "");
     }

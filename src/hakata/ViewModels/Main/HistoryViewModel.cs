@@ -231,13 +231,15 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         RaiseActionState();
     }
 
-    public void Refresh()
+    public bool Refresh()
     {
         // a save that failed (disk full, denied) is reported once, exactly like a failed load
+        var reportedSaveNotice = false;
         if (history.SaveNotice is { } saveNotice)
         {
             history.ClearSaveNotice();
             report(saveNotice);
+            reportedSaveNotice = true;
         }
 
         TotalCount = history.Entries.Count;
@@ -262,6 +264,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         ClearCommand.NotifyCanExecuteChanged();
         CopyTranslationCommand.NotifyCanExecuteChanged();
         CopySourceCommand.NotifyCanExecuteChanged();
+        return reportedSaveNotice;
     }
 
     void ApplyFilter()
@@ -360,8 +363,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         RunMutation(history.Clear);
         Current = null;
         SetSelection([]); // ghost rows must not stay actionable after the clear
-        Refresh();
-        report(Loc.T("VM_History_ClearedStatus"));
+        if (!Refresh())
+            report(Loc.T("VM_History_ClearedStatus"));
     }
 
     [RelayCommand]
@@ -377,10 +380,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         // One drive for the whole batch: anything still unstarred means star them all, else unstar all.
         var star = entries.Any(e => !e.Favorite);
         foreach (var entry in entries) entry.Favorite = star;
-        AfterFavoriteChange();
-        report(entries.Count == 1
-            ? star ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite")
-            : star ? Loc.T("VM_History_AddedFavoritesMany", entries.Count) : Loc.T("VM_History_RemovedFavoritesMany", entries.Count));
+        if (!AfterFavoriteChange())
+            report(entries.Count == 1
+                ? star ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite")
+                : star ? Loc.T("VM_History_AddedFavoritesMany", entries.Count) : Loc.T("VM_History_RemovedFavoritesMany", entries.Count));
     }
 
     [RelayCommand(CanExecute = nameof(HasCurrent))]
@@ -489,15 +492,16 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     void Toggle(HistoryEntry entry)
     {
         entry.Favorite = !entry.Favorite;
-        AfterFavoriteChange();
-        report(entry.Favorite ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite"));
+        if (!AfterFavoriteChange())
+            report(entry.Favorite ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite"));
     }
 
-    void AfterFavoriteChange()
+    bool AfterFavoriteChange()
     {
         RunMutation(history.Save);
-        Refresh();
+        var reportedSaveNotice = Refresh();
         RaiseActionState();
+        return reportedSaveNotice;
     }
 
     /// <summary>The rows the star and delete buttons act on: the whole selection, else the picked row.</summary>
@@ -534,7 +538,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         RunMutation(history.Save);
         SelectedEntry = null;
         SetSelection([]); // notify: CanAct must not stay true on the deleted rows
-        Refresh();
-        report(entries.Count == 1 ? Loc.T("VM_History_DeletedOne") : Loc.T("VM_History_DeletedMany", entries.Count));
+        if (!Refresh())
+            report(entries.Count == 1 ? Loc.T("VM_History_DeletedOne") : Loc.T("VM_History_DeletedMany", entries.Count));
     }
 }

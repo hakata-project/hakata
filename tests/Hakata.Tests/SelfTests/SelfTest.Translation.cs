@@ -1219,4 +1219,35 @@ public partial class SelfTest
         var enInsight = new WordInsight { Word = "cat", Current = "cat" };
         Assert.False(InsightMatcher.TryApplyVariant("category", enInsight, "dog", 0, 0, out _));
     }
+
+    [Fact]
+    public void NeedsRomanisationSkipsVietnameseAndSurrogatePairsStayIntact()
+    {
+        Assert.False(TextRules.NeedsRomanisation("Tiếng Việt có dấu ế ệ ộ ả ữ"));
+        Assert.False(TextRules.NeedsRomanisation("Große Straße"));
+        Assert.True(TextRules.NeedsRomanisation("Ελληνικά"));
+        Assert.True(TextRules.NeedsRomanisation("日本語"));
+
+        // TextDiff must not split astral emoji sharing a high surrogate into broken lone surrogates.
+        var diff = TextDiff.Compute("Hello 😀", "Hello 😁");
+        foreach (var seg in diff)
+        {
+            for (var i = 0; i < seg.Text.Length; i++)
+            {
+                if (char.IsHighSurrogate(seg.Text[i]))
+                    Assert.True(i + 1 < seg.Text.Length && char.IsLowSurrogate(seg.Text[++i]), "Unpaired high surrogate in diff");
+                else
+                    Assert.False(char.IsLowSurrogate(seg.Text[i]), "Unpaired low surrogate in diff");
+            }
+        }
+
+        // Hard chunking, Tail, and SafePrefix never leave lone surrogates.
+        var emojis = string.Concat(Enumerable.Repeat("😀", 10)); // 20 UTF-16 code units
+        var prefix = TextRules.SafePrefix(emojis, 5);
+        Assert.Equal(4, prefix.Length);
+        var chunks = TextChunker.Split(emojis, maxChunkChars: 5);
+        Assert.All(chunks, c => Assert.Equal(0, c.Text.Length % 2));
+        var tail = TextChunker.Tail(emojis, maxChars: 5);
+        Assert.Equal(4, tail.Length);
+    }
 }

@@ -122,6 +122,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         }
 
         var ct = Cts.Replace(ref cts).Token;
+        silentCancel = false;
         try
         {
             IsTranscribing = true;
@@ -130,6 +131,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
                 ? Loc.T("VM_Dictation_TranscribingWithModel", model)
                 : Loc.T("VM_Dictation_Transcribing"));
             var text = await coordinator.TrackAsync(() => provider.TranscribeAsync(wav, ct, addCost));
+            if (disposed || ct.IsCancellationRequested) return;
             if (text.Length == 0)
             {
                 status.Info(Loc.T("VM_Dictation_NoSpeech"));
@@ -141,22 +143,25 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         }
         catch (OperationCanceledException)
         {
-            status.Info(ct.IsCancellationRequested ? Loc.T("VM_Dictation_Cancelled") : Loc.T("VM_Dictation_TimedOut"));
+            if (!disposed && !silentCancel)
+                status.Info(ct.IsCancellationRequested ? Loc.T("VM_Dictation_Cancelled") : Loc.T("VM_Dictation_TimedOut"));
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
+            if (disposed || ct.IsCancellationRequested) return;
             // the provider answered: it just has no transcription route there, so name it and point at the fix
             status.Error(Loc.T("VM_Dictation_NoEndpoint", RequestUrl()),
                 ex.Message, ProviderErrors.SpeechTab);
         }
         catch (Exception ex)
         {
+            if (disposed || ct.IsCancellationRequested) return;
             // a status line that names the fix; the raw provider detail stays on the tooltip
             status.ReportProviderError(ProviderErrors.StatusMessage(ex, Loc.T("VM_Dictation_WhatTranscription"), RequestUrl()), ex);
         }
         finally
         {
-            IsTranscribing = false;
+            if (!disposed) IsTranscribing = false;
         }
     }
 
@@ -176,11 +181,20 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         status.Info(Loc.T("VM_Dictation_RecordingDiscarded"));
     }
 
+    bool disposed;
+    bool silentCancel;
+
     /// <summary>Drops an upload already in flight, so its transcript cannot land after the box was cleared.</summary>
-    public void Cancel() => Cts.SafeCancel(cts);
+    public void Cancel(bool silent = false)
+    {
+        if (silent) silentCancel = true;
+        Cts.SafeCancel(cts);
+    }
 
     public void Dispose()
     {
+        disposed = true;
+        silentCancel = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         Cts.CancelAndDispose(ref cts);
     }

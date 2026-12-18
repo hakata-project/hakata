@@ -90,6 +90,5 @@ internal static class PresetTransfer
         return result;
     }
 
-    static string Truncate(string? value, int maxLen) =>
-        string.IsNullOrEmpty(value) ? "" : value.Length <= maxLen ? value : value[..maxLen];
+    static string Truncate(string? value, int maxLen) => TextRules.SafePrefix(value, maxLen);
 }

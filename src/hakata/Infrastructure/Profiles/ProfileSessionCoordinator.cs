@@ -22,6 +22,10 @@ internal sealed class ProfileSessionCoordinator
     /// returning the initialized DI container or <c>null</c> when startup should exit.</summary>
     public async Task<ServiceProvider?> StartupAsync(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        // Defer persisting active-profile until unlock succeeds so cancelling a password prompt never
+        // switches the persisted default profile to a locked profile the user didn't unlock.
+        string? pendingActiveProfile = null;
+
         // a second launch lands here when the active profile is already running elsewhere: show the
         // profile manager (running profiles marked). Picking a free profile switches this process into
         // it in-process - no relaunch; the manager flag is cleared so the fall-through runs the app.
@@ -39,7 +43,9 @@ internal sealed class ProfileSessionCoordinator
                 if (newDir is not null) Program.RaiseInstance(newDir); // taken meanwhile: raise that instance
                 return null;
             }
-            await ActivateProfileDirAsync(Profiles.BaseDir, picked!, newDir);
+            AppSettings.DirOverride = newDir;
+            Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+            pendingActiveProfile = picked!;
             Environment.SetEnvironmentVariable("HAKATA_NO_PICKER", "1"); // the picker already ran
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
@@ -66,7 +72,9 @@ internal sealed class ProfileSessionCoordinator
                 {
                     // switch in-process: no services or main window exist yet, so there is nothing to
                     // tear down and no second process to wait for - continue below with the new profile
-                    await ActivateProfileDirAsync(Profiles.BaseDir, chosen, newDir);
+                    AppSettings.DirOverride = newDir;
+                    Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+                    pendingActiveProfile = chosen;
                 }
                 else if (newDir is not null)
                 {
@@ -103,7 +111,9 @@ internal sealed class ProfileSessionCoordinator
             if (newDir is null || Profiles.SameDir(newDir, AppSettings.Dir)) continue;
             if (Program.Guard.TrySwitch(newDir))
             {
-                await ActivateProfileDirAsync(Profiles.BaseDir, chosen, newDir);
+                AppSettings.DirOverride = newDir;
+                Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+                pendingActiveProfile = chosen;
             }
             else
             {
@@ -112,7 +122,10 @@ internal sealed class ProfileSessionCoordinator
             }
         }
 
-        return await CreateServicesAndUnlockAsync(null, profileDek);
+        var sp = await CreateServicesAndUnlockAsync(null, profileDek);
+        if (sp is not null && pendingActiveProfile is not null)
+            await SetActivePointerAsync(Profiles.BaseDir, pendingActiveProfile);
+        return sp;
     }
 
     /// <summary>Hot profile switch, no restart: swaps the data dir, the single-instance guard and the

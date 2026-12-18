@@ -1503,4 +1503,76 @@ public partial class SelfTest
         await Task.Delay(50, TestContext.Current.CancellationToken);
         Assert.Equal(callsBefore + 3, stub.TranslateCalls);
     }
+
+    [Fact]
+    public void ModelCatalogCacheMigratesKeylessEntriesAndRespectsLockedProfile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-cache-m1-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string url = "https://api.example.com/v1";
+            const string apiKey = "sk-cache-test-key";
+            var catalogs = new CachedCatalogs([new ModelListing("m1", null, null)], [], [], DateTimeOffset.UtcNow);
+
+            // 1. Keyless Set (onboarding before DEK exists) -> DEK created -> SaveIfMissing encrypts & re-keys to HMAC.
+            byte[]? liveDek = null;
+            var cache = new ModelCatalogCache(dir, () => false, () => liveDek);
+            cache.Set(url, apiKey, catalogs);
+            var cachePath = Path.Combine(dir, "models-cache.json");
+            Assert.True(File.Exists(cachePath));
+            Assert.False(HistoryCrypto.IsEncryptedAt(cachePath));
+
+            liveDek = HistoryCrypto.LoadOrCreateKey(dir);
+            Assert.NotNull(liveDek);
+            cache.SaveIfMissing();
+            Assert.True(HistoryCrypto.IsEncryptedAt(cachePath));
+            Assert.NotNull(cache.Get(url, apiKey));
+
+            // 2. Password-protected profile: Get while locked must NOT poison cacheLoaded so post-unlock Get succeeds.
+            File.WriteAllText(HistoryCrypto.KeyPath(dir), HistoryCrypto.WrapPassword(liveDek!, "secret-pw"));
+            byte[]? unlockedDek = null;
+            var lockedCache = new ModelCatalogCache(dir, () => false, () => unlockedDek);
+            Assert.Null(lockedCache.Get(url, apiKey)); // locked
+            unlockedDek = liveDek;
+            var hit = lockedCache.Get(url, apiKey);
+            Assert.NotNull(hit);
+            Assert.Single(hit!.Chat);
+            Assert.Equal("m1", hit.Chat[0].Id);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task ProviderUrlsAudioBaseStripsQueryAndProbeSkipsAudioAfterChatFailure()
+    {
+        Assert.Equal("https://api.example.com/v1/audio/speech",
+            ProviderUrls.SpeakUrl("https://api.example.com/v1/compat?token=abc"));
+        Assert.Equal("https://api.example.com/v1/audio/transcriptions",
+            ProviderUrls.AudioUrl("https://api.example.com/v1/compat/chat/completions?key=1#frag"));
+        Assert.Equal("https://api.example.com/v1/audio/models?type=tts",
+            ProviderUrls.AudioModelsUrl("https://api.example.com/v1/compat?token=abc", "tts"));
+
+        var requestedPaths = new List<string>();
+        using var http = new HttpClient(new RecordingStatusHandler(HttpStatusCode.Unauthorized, requestedPaths));
+        using var service = new SettingsService(new AppSettings());
+        var result = await ProviderProbeService.ProbeAsync(
+            http, service, "https://api.example.com/v1", "bad-key", includeAudio: true, ct: TestContext.Current.CancellationToken);
+        Assert.False(result.Succeeded);
+        Assert.False(result.TimedOut);
+        Assert.Single(requestedPaths);
+        Assert.DoesNotContain(requestedPaths, p => p.Contains("/audio/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    sealed class RecordingStatusHandler(HttpStatusCode status, List<string> paths) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            paths.Add(request.RequestUri?.AbsolutePath ?? "");
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent("{\"error\":\"denied\"}") });
+        }
+    }
 }

@@ -412,7 +412,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TranslateViewModel.OutputText) && ViewModel.IsBusy)
+        if (e.PropertyName == nameof(TranslateViewModel.IsBusy) && ViewModel.IsBusy)
+            WorkspaceView.ResetOutputScrollPin();
+        else if (e.PropertyName == nameof(TranslateViewModel.OutputText) && ViewModel.IsBusy)
             WorkspaceView.ScrollOutputToEndIfPinned();
     }
 

@@ -51,13 +51,26 @@ public static class TextRules
         foreach (var c in text)
         {
             if (c < '\u0370') continue;
-            if (c is (>= '\u0370' and <= '\u1FFF') // Greek, Cyrillic, Hebrew, Arabic, Indic, Thai
+            if (c is (>= '\u0370' and <= '\u1CFF') // Greek, Cyrillic, Hebrew, Arabic, Indic, Thai, Georgian, Ethiopic, etc. (excludes U+1D00..U+1EFF Phonetic & Latin Extended Additional)
+                  or (>= '\u1F00' and <= '\u1FFF') // Greek Extended
                   or (>= '\u2E80' and <= '\u9FFF') // CJK, kana
                   or (>= '\uAC00' and <= '\uD7AF') // Hangul
                   or (>= '\uF900' and <= '\uFAFF')) // CJK compatibility
                 return true;
         }
         return false;
+    }
+
+    /// <summary>Truncates <paramref name="text"/> to at most <paramref name="maxLength"/> UTF-16 code units
+    /// without splitting a surrogate pair.</summary>
+    internal static string SafePrefix(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text) || maxLength <= 0) return "";
+        if (text.Length <= maxLength) return text;
+        var cut = maxLength;
+        if (cut > 0 && char.IsHighSurrogate(text[cut - 1]) && char.IsLowSurrogate(text[cut]))
+            cut--;
+        return text[..cut];
     }
 
 }

@@ -465,15 +465,18 @@ public class ModelPicker : UserControl, IDropDownControl
 
     void SyncDropDownWidth()
     {
+        // Account for popupFrame's 1px border + 6px padding on each side so PickerList never clips on the right.
+        const double FrameChromeWidth = 14;
+        var maxInner = MaxDropDownWidth - FrameChromeWidth;
         var width = cachedDropWidth ??= PickerWidthMeasurer.MeasureLongestWidth(
             ItemsSource,
             new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
             Foreground);
-        var min = Math.Max(250, Math.Min(Bounds.Width, MaxDropDownWidth));
-        var clamped = Math.Clamp(width, min, MaxDropDownWidth);
+        var min = Math.Max(250, Math.Min(Bounds.Width - FrameChromeWidth, maxInner));
+        var clamped = Math.Clamp(width, min, maxInner);
         list.Width = clamped;
         list.MinWidth = clamped;
-        list.MaxWidth = MaxDropDownWidth;
+        list.MaxWidth = maxInner;
     }
 
     void UpdateButtons()
