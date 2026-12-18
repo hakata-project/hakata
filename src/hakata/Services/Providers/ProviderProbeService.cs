@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,8 +13,8 @@ namespace Hakata.Services;
 internal sealed record ProviderProbeResult(
     bool Succeeded,
     IReadOnlyList<ModelListing>? Chat,
-    IReadOnlyList<ModelListing> Speech,
-    IReadOnlyList<ModelListing> Sound,
+    IReadOnlyList<ModelListing>? Speech,
+    IReadOnlyList<ModelListing>? Sound,
     bool TimedOut,
     string? ErrorStatus,
     string? ErrorDetail);
@@ -68,8 +69,8 @@ internal static class ProviderProbeService
         timeoutCts.CancelAfter(RequestTimeout);
 
         IReadOnlyList<ModelListing>? chat = null;
-        IReadOnlyList<ModelListing> speech = Array.Empty<ModelListing>();
-        IReadOnlyList<ModelListing> sound = Array.Empty<ModelListing>();
+        IReadOnlyList<ModelListing>? speech = includeAudio ? null : Array.Empty<ModelListing>();
+        IReadOnlyList<ModelListing>? sound = includeAudio ? null : Array.Empty<ModelListing>();
         var timedOut = false;
         Exception? failure = null;
 
@@ -90,13 +91,12 @@ internal static class ProviderProbeService
             failure = ex;
         }
 
-        var audioTimedOut = false;
         if (includeAudio && failure is null && !timedOut && !ct.IsCancellationRequested)
         {
             try
             {
-                speech = await AudioCatalogAsync(http, url, key, type: null, headers, timeoutCts.Token);
-                sound = await AudioCatalogAsync(http, url, key, type: "tts", headers, timeoutCts.Token);
+                speech = await AudioCatalogAsync(http, url, key, type: null, headers, timeoutCts.Token, ct);
+                sound = await AudioCatalogAsync(http, url, key, type: "tts", headers, timeoutCts.Token, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -105,12 +105,11 @@ internal static class ProviderProbeService
             catch (OperationCanceledException)
             {
                 // Optional audio routes timing out must not turn a successful /models probe into a failure
-                // or cache empty audio lists for 24h.
-                audioTimedOut = true;
+                // or wipe/cache empty audio lists.
             }
         }
 
-        if (chat is not null && !audioTimedOut)
+        if (chat is not null && speech is not null && sound is not null)
         {
             settingsService.SetCachedCatalogs(url, key,
                 new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
@@ -131,23 +130,29 @@ internal static class ProviderProbeService
         return new ProviderProbeResult(true, chat, speech, sound, TimedOut: false, ErrorStatus: null, ErrorDetail: null);
     }
 
-    /// <summary>An audio listing, or an empty one: a provider without those routes (OpenAI, Groq) answers 404.</summary>
-    static async Task<IReadOnlyList<ModelListing>> AudioCatalogAsync(
+    /// <summary>An audio listing, empty when the provider has no such route (404/405/501), or null on transient failure.</summary>
+    static async Task<IReadOnlyList<ModelListing>?> AudioCatalogAsync(
         HttpClient http,
         string url,
         string apiKey,
         string? type,
         IReadOnlyList<CustomHeader>? headers,
-        CancellationToken ct)
+        CancellationToken timeoutCt,
+        CancellationToken outerCt)
     {
         try
         {
-            return await CatalogApi.ListAudioModelsAsync(http, url, apiKey, ct, type, headers);
+            return await CatalogApi.ListAudioModelsAsync(http, url, apiKey, timeoutCt, type, headers);
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception)
+        catch (OperationCanceledException) when (outerCt.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return null; }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
         {
             return Array.Empty<ModelListing>();
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 }

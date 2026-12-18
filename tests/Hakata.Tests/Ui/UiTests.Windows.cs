@@ -139,4 +139,68 @@ public partial class UiTests
             }
         });
     }
+
+    [AvaloniaFact]
+    public void WindowGeometryAutoScrollPinAndUpdaterHiddenOwnerGuards()
+    {
+        // 1. WindowGeometryHelper.SaveGeometry preserves normal bounds and maximized flag when minimized.
+        var settings = new AppSettings
+        {
+            WindowMaximized = true,
+            WindowWidth = 1100,
+            WindowHeight = 760,
+            WindowX = 120,
+            WindowY = 80,
+        };
+        var win = new Window { Width = 300, Height = 200, WindowState = WindowState.Minimized };
+        WindowGeometryHelper.SaveGeometry(win, settings);
+        Assert.True(settings.WindowMaximized);
+        Assert.Equal(1100, settings.WindowWidth);
+        Assert.Equal(760, settings.WindowHeight);
+        Assert.Equal(120, settings.WindowX);
+        Assert.Equal(80, settings.WindowY);
+
+        // 2. AutoScrollPin: scrolling up unpins; Reset() re-enables pinning; background post re-checks isPinned.
+        var scrollViewer = new ScrollViewer
+        {
+            Width = 200,
+            Height = 100,
+            Content = new Border { Height = 800, Width = 180 },
+        };
+        var host = new Window { Width = 240, Height = 160, Content = scrollViewer };
+        host.Show();
+        Pump(8);
+        try
+        {
+            var pin = new AutoScrollPin(scrollViewer, threshold: 24, postToBackground: false);
+            scrollViewer.ScrollToEnd();
+            Pump(4);
+            var endOffset = scrollViewer.Offset.Y;
+            Assert.True(endOffset > 100);
+
+            // Scroll up away from bottom -> unpinned
+            scrollViewer.Offset = new Vector(0, 50);
+            Pump(4);
+            pin.ScrollToEndIfPinned();
+            Pump(4);
+            Assert.True(scrollViewer.Offset.Y < 100, "Unpinned AutoScrollPin must not jump back to bottom");
+
+            // Reset() re-pins and scrolls to end again
+            pin.Reset();
+            pin.ScrollToEndIfPinned();
+            Pump(4);
+            Assert.True(scrollViewer.Offset.Y >= endOffset - 1, "Reset() must re-enable pinning");
+            pin.Detach();
+        }
+        finally
+        {
+            host.Close();
+        }
+
+        // 3. UpdaterWindow.ShowFor returns early without throwing when owner is not visible.
+        var hiddenOwner = new Window();
+        Assert.False(hiddenOwner.IsVisible);
+        UpdaterWindow.ShowFor(hiddenOwner, new UpdateResponse("v9.9.9", "https://example.com", "notes"), new AppMetadata());
+        Assert.Empty(hiddenOwner.OwnedWindows);
+    }
 }

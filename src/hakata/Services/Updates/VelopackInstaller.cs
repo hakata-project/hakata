@@ -217,9 +217,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         readonly HttpClient http;
 
         internal GuardedFileDownloader(string userAgent)
-        {
-            this.userAgent = string.IsNullOrWhiteSpace(userAgent) ? "Hakata" : userAgent;
-            http = new HttpClient(new SocketsHttpHandler
+            : this(userAgent, new HttpClient(new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 UseProxy = true,
@@ -228,7 +226,14 @@ internal sealed class VelopackInstaller : IUpdateInstaller
             })
             {
                 Timeout = Timeout.InfiniteTimeSpan,
-            };
+            })
+        {
+        }
+
+        internal GuardedFileDownloader(string userAgent, HttpClient http)
+        {
+            this.userAgent = string.IsNullOrWhiteSpace(userAgent) ? "Hakata" : userAgent;
+            this.http = http;
         }
 
         public async Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30)

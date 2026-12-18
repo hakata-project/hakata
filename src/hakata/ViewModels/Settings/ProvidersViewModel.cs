@@ -357,8 +357,8 @@ public sealed partial class ProvidersViewModel : Observable
             row.ChatCatalog = chat;
             row.RefreshPriceHint();
             Fill(row.Models, chat.Select(m => m.Id));
-            row.SpeechCatalog = result.Speech;
-            row.SoundCatalog = result.Sound;
+            if (result.Speech is not null) row.SpeechCatalog = result.Speech;
+            if (result.Sound is not null) row.SoundCatalog = result.Sound;
 
             if (string.IsNullOrWhiteSpace(row.Model) && chat.Count > 0)
                 row.Model = PickDefaultModel(url, chat) ?? chat[0].Id;
@@ -397,7 +397,7 @@ public sealed partial class ProvidersViewModel : Observable
 
     /// <summary>One row's fetch outcome: null chat means the chat call failed and the row keeps its old list.</summary>
     readonly record struct RowCatalogs(ProviderRow Row, IReadOnlyList<ModelListing>? Chat,
-        IReadOnlyList<ModelListing> Speech, IReadOnlyList<ModelListing> Sound, string? PickedDefault);
+        IReadOnlyList<ModelListing>? Speech, IReadOnlyList<ModelListing>? Sound, string? PickedDefault);
 
     /// <summary>Fetches and parses every configured row's catalogs, failures included; throws as the walk does.</summary>
     async Task<(List<string> failures, List<RowCatalogs> fetched)> FetchCatalogsAsync(CancellationToken ct)
@@ -443,8 +443,8 @@ public sealed partial class ProvidersViewModel : Observable
                 f.Row.ChatCatalog = chat;
                 f.Row.RefreshPriceHint();
                 Fill(f.Row.Models, chat.Select(m => m.Id));
-                f.Row.SpeechCatalog = f.Speech;
-                f.Row.SoundCatalog = f.Sound;
+                if (f.Speech is not null) f.Row.SpeechCatalog = f.Speech;
+                if (f.Sound is not null) f.Row.SoundCatalog = f.Sound;
                 if (f.PickedDefault is { Length: > 0 } id && string.IsNullOrWhiteSpace(f.Row.Model))
                 {
                     f.Row.Model = id;

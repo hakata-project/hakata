@@ -1419,4 +1419,60 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public async Task TranslateViewModelNotBusyClearInputCommitAndStaleInsightGuard()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            using var http = new HttpClient();
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(new EchoTranslationStub(), settings, history), provider,
+                new FakeRecorder(), new FakePlayer());
+
+            var notBusyNotified = 0;
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TranslateViewModel.NotBusy)) notBusyNotified++; };
+            var selectionClearedCount = 0;
+            vm.History.SelectionCleared += () => selectionClearedCount++;
+
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            Assert.True(notBusyNotified >= 2);
+            Assert.True(vm.NotBusy);
+            Assert.True(selectionClearedCount >= 1);
+
+            // Manual post-edit to OutputText must be committed to History on ClearInput before History.Current is nulled.
+            var entry = vm.History.Current;
+            Assert.NotNull(entry);
+            vm.OutputText = "edited output";
+            vm.ClearInputCommand.Execute(null);
+            Assert.Null(vm.History.Current);
+            using var reloaded = new History(dir);
+            reloaded.Load();
+            Assert.Equal("edited output", reloaded.Entries[0].Output);
+
+            // CanApplyInsight is disabled when IsStale is true.
+            vm.History.SelectedEntry = entry;
+            Assert.False(vm.IsStale);
+            Assert.True(vm.CanApplyInsight);
+            vm.InputText = "hello changed";
+            Assert.True(vm.IsStale);
+            Assert.False(vm.CanApplyInsight);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

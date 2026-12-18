@@ -1575,4 +1575,124 @@ public partial class SelfTest
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent("{\"error\":\"denied\"}") });
         }
     }
+
+    sealed class PartialDownloadContent(byte[] data, long declaredLength, TaskCompletionSource? blockAfterFirstChunk = null) : HttpContent
+    {
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(data);
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<Stream>(new PartialStream(data, blockAfterFirstChunk));
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = declaredLength;
+            return true;
+        }
+
+        sealed class PartialStream(byte[] data, TaskCompletionSource? blockAfterFirstChunk) : Stream
+        {
+            int pos;
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => data.Length;
+            public override long Position { get => pos; set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (pos == 0 && data.Length > 0)
+                {
+                    var take = Math.Min(buffer.Length, data.Length);
+                    data.AsMemory(0, take).CopyTo(buffer);
+                    pos += take;
+                    return take;
+                }
+                if (blockAfterFirstChunk is not null)
+                {
+                    blockAfterFirstChunk.TrySetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+                return 0;
+            }
+        }
+    }
+
+    sealed class FuncHttpHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request, cancellationToken);
+    }
+
+    [Fact]
+    public async Task GuardedFileDownloaderRejectsTruncatedAndCleansUpPartialFiles()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. Truncated stream (declares 100 bytes, delivers 10) must throw and delete the partial file.
+            var truncatedPath = Path.Combine(dir, "truncated.nupkg");
+            using (var http = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new PartialDownloadContent(new byte[10], declaredLength: 100),
+                }))))
+            {
+                var downloader = new VelopackInstaller.GuardedFileDownloader("Hakata", http);
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                    downloader.DownloadFile("https://example.com/pkg.nupkg", truncatedPath, _ => { },
+                        cancelToken: TestContext.Current.CancellationToken));
+                Assert.Contains("truncated", ex.Message, StringComparison.OrdinalIgnoreCase);
+                Assert.False(File.Exists(truncatedPath));
+            }
+
+            // 2. Cancelled mid-download must throw OperationCanceledException and delete the partial file.
+            var cancelledPath = Path.Combine(dir, "cancelled.nupkg");
+            var firstChunkWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (var http = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new PartialDownloadContent(new byte[16], declaredLength: 1000, firstChunkWritten),
+                }))))
+            {
+                var downloader = new VelopackInstaller.GuardedFileDownloader("Hakata", http);
+                using var cts = new CancellationTokenSource();
+                var downloadTask = downloader.DownloadFile("https://example.com/pkg.nupkg", cancelledPath, _ => { },
+                    cancelToken: cts.Token);
+                await firstChunkWritten.Task;
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => downloadTask);
+                Assert.False(File.Exists(cancelledPath));
+            }
+
+            // 3. Complete download writes full bytes and reports 100% progress.
+            var okPath = Path.Combine(dir, "complete.nupkg");
+            var lastPct = -1;
+            using (var http = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent("payload-ok"u8.ToArray()),
+                }))))
+            {
+                var downloader = new VelopackInstaller.GuardedFileDownloader("Hakata", http);
+                await downloader.DownloadFile("https://example.com/pkg.nupkg", okPath, pct => lastPct = pct,
+                    cancelToken: TestContext.Current.CancellationToken);
+                Assert.True(File.Exists(okPath));
+                Assert.Equal("payload-ok", File.ReadAllText(okPath));
+                Assert.Equal(100, lastPct);
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

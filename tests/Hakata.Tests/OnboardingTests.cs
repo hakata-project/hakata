@@ -317,4 +317,54 @@ public sealed class OnboardingTests : SelfTestBase
         Assert.Equal(QuickTranslateAction.PasteResult, settings.QuickTranslateAction);
         Assert.Equal("ru", settings.TargetLang);
     }
+
+    sealed class CancellableSampleHandler(TaskCompletionSource started, Action<CancellationToken> onToken) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsoluteUri.EndsWith("/chat/completions", StringComparison.Ordinal))
+            {
+                onToken(cancellationToken);
+                started.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task Wizard_CancelsInFlightSampleOnTargetChangeAndGuardsSave()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken sampleCt = default;
+        var settings = new AppSettings { PersistenceDisabled = true, UiLanguage = "en", TargetLang = "en" };
+        var service = new SettingsService(settings);
+        using var http = new HttpClient(new CancellableSampleHandler(started, ct => sampleCt = ct));
+        using var vm = new OnboardingViewModel(service, http);
+
+        // Configure a provider and move to Step 2
+        vm.NextCommand.Execute(null); // -> Step 1
+        vm.BaseUrl = "https://api.example.com/v1";
+        vm.ProviderName = "Custom";
+        vm.ApiKey = "test-key";
+        vm.Model = "m1";
+        vm.NextCommand.Execute(null); // -> Step 2
+
+        // Start sample translation, then switch target language -> cancels in-flight sample cleanly.
+        var sampleTask = vm.RunSampleTranslationCommand.ExecuteAsync(null);
+        await started.Task;
+        vm.SelectedTargetLang = System.Linq.Enumerable.First(vm.TargetLangChoices, l => l.Iso == "de");
+        Assert.True(sampleCt.IsCancellationRequested);
+        await sampleTask;
+        Assert.False(vm.SampleRunning);
+        Assert.Equal("", vm.SampleOutput);
+        Assert.Equal("", vm.SampleError);
+
+        // Finish saves once cleanly; calling Finish again after close/save does not duplicate providers.
+        var closedCount = 0;
+        vm.CloseRequested += (_, _) => closedCount++;
+        vm.NextCommand.Execute(null); // Finish
+        Assert.Equal(1, closedCount);
+        Assert.Single(settings.Providers);
+    }
 }

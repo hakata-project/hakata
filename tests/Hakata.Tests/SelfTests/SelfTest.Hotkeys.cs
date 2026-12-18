@@ -2053,4 +2053,121 @@ public partial class SelfTest
             onCut?.Invoke(false);
         }
     }
+
+    sealed class TranslitBillingStub : StubTranslationProvider
+    {
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(100, 100, Estimated: false));
+            yield return "こんにちは";
+            onCut?.Invoke(false);
+        }
+
+        public override Task<(string Source, string Translation)> TransliterationAsync(string source, string translation,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            onUsage?.Invoke(new TokenUsage(500, 500, Estimated: false));
+            return Task.FromResult(("", "konnichiwa"));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateTranslitBillingSessionOverrideAndPinnedEmptyClipboardPreserve()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-qt-extra-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var providerConfig = new ProviderConfig
+            {
+                Name = "p",
+                BaseUrl = "https://api.example.com/v1",
+                ApiKey = "k",
+                Model = "std-model",
+                ExtraModels = ["basic-model", "alt-model"],
+            };
+            providerConfig.SetPrice("std-model", 0, 0);
+            providerConfig.SetPrice("basic-model", 10.0, 20.0);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "ja",
+                QuickTranslateTargetLang = "ja",
+                Transliteration = true,
+                BasicModel = "basic-model",
+                Providers = [providerConfig],
+            };
+            var svc = new SettingsService(settings);
+            using var history = new History(dir);
+            var stub = new TranslitBillingStub();
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+
+            // 1. Transliteration bills tokens/cost onto the Quick Translate history entry.
+            using (var vm = new QuickTranslateViewModel(svc, coordinator, history) { AutoRetranslateDelayMs = 0 })
+            {
+                vm.SourceText = "hello";
+                Assert.True(await vm.TranslateAsync());
+                for (var i = 0; i < 40 && string.IsNullOrEmpty(vm.TranslitTarget); i++)
+                    await Task.Delay(20, TestContext.Current.CancellationToken);
+                Assert.Equal("konnichiwa", vm.TranslitTarget);
+                Assert.Single(history.Entries);
+                Assert.True(history.Entries[0].Cost > 0, "Expected transliteration cost to be billed on history entry");
+
+                // 2. Picking a session model override refreshes ModelLabel and updates when settings change.
+                vm.LoadModelMenu();
+                vm.PickModel(vm.ModelChoices.Single(c => c.Model == "alt-model"));
+                Assert.Contains("alt-model", vm.ModelLabel);
+                providerConfig.Model = "std-model-v2";
+                vm.SelectStandardTierCommand.Execute(null);
+                Assert.Contains("std-model-v2", vm.ModelLabel);
+            }
+
+            // 3. Pinned popup preserves existing text when tray "fromClipboard: true" finds empty clipboard.
+            var emptyClipWindow = new Avalonia.Controls.Window();
+            var qtCoord = new QuickTranslateCoordinator(
+                svc,
+                hotkeyService: null,
+                createQuickTranslateWindow: () =>
+                {
+                    var vm = new QuickTranslateViewModel(svc, coordinator, history) { AutoRetranslateDelayMs = 0 };
+                    return new QuickTranslateWindow(vm);
+                },
+                getClipboard: () => emptyClipWindow.Clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+
+            try
+            {
+                await qtCoord.HandleQuickTranslateAsync(new QuickTranslateTrigger(
+                    "Keep me", (IntPtr)1, new Avalonia.PixelPoint(100, 100), FromDoubleCopy: false));
+                var popup = qtCoord.QuickPopup!;
+                var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+                for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+                    await Task.Delay(15, TestContext.Current.CancellationToken);
+
+                vm.TogglePinWindowCommand.Execute(null);
+                Assert.True(vm.IsPinned);
+                var prevOutput = vm.OutputText;
+
+                // Tray trigger fromClipboard=true with empty clipboard must preserve pinned text.
+                await qtCoord.HandleTrayQuickTranslateAsync(fromClipboard: true);
+                Assert.Same(popup, qtCoord.QuickPopup);
+                Assert.Equal("Keep me", vm.SourceText);
+                Assert.Equal(prevOutput, vm.OutputText);
+            }
+            finally
+            {
+                qtCoord.CloseAll();
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

@@ -1221,5 +1221,36 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void HistoryViewModelPreservesSaveNoticeOnMutation()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var e1 = new HistoryEntry { From = "en", To = "de", Source = "one", Output = "eins" };
+            using var history = new History(dir);
+            history.Add(e1);
+            // Block subsequent saves by replacing history.db with a directory.
+            File.Delete(Path.Combine(dir, "history.db"));
+            Directory.CreateDirectory(Path.Combine(dir, "history.db"));
+
+            var reported = new List<string>();
+            var vm = new HistoryViewModel(history, msg => reported.Add(msg), _ => { });
+            vm.Refresh();
+            vm.SetSelection([e1]);
+            reported.Clear();
+
+            vm.ToggleFavoriteCommand.Execute(null);
+            // The save-failure notice must be the final reported message, not overwritten by a routine status.
+            Assert.NotEmpty(reported);
+            Assert.Contains("could not be saved", reported[^1], StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
     // ---- end to end against a local mock endpoint ------------------------
 }

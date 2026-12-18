@@ -1100,4 +1100,96 @@ public partial class SelfTest
         SpeechPlayer.ThrowIfHostileWav(bytes, bytes.Length);
         Assert.Equal(1.0, Wav.Seconds(bytes), 3);
     }
+
+    sealed class NonEmptyRecorder : IAudioRecorder
+    {
+        public bool IsRecording { get; private set; }
+        public void Start() => IsRecording = true;
+        public byte[] Stop()
+        {
+            IsRecording = false;
+            return new byte[Wav.HeaderBytes + 64];
+        }
+        public void Dispose() => IsRecording = false;
+    }
+
+    sealed class CancellableTranscribeProvider(TaskCompletionSource started, Action<CancellationToken> onToken) : ISpeechProvider
+    {
+        public async Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null)
+        {
+            onToken(ct);
+            started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return "never";
+        }
+
+        public Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct) =>
+            Task.FromResult((Array.Empty<byte>(), "audio/mpeg", 0d));
+    }
+
+    [Fact]
+    public async Task DictationSilentCancelAndSpeechPlayerPreCancelledToken()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-dictation-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings { PersistenceDisabled = true };
+            using var history = new History(dir);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+
+            // 1. Silent cancel cancels transcription without overwriting status.
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken observedCt = default;
+            var lastStatus = "";
+            using var vm = new DictationViewModel(
+                new NonEmptyRecorder(),
+                new CancellableTranscribeProvider(started, ct => observedCt = ct),
+                coordinator,
+                settings,
+                s => lastStatus = s,
+                _ => { },
+                _ => { },
+                _ => { });
+
+            await vm.ToggleMicCommand.ExecuteAsync(null); // start recording
+            var transcribeTask = vm.ToggleMicCommand.ExecuteAsync(null); // stop & transcribe
+            await started.Task;
+            lastStatus = "custom-keep";
+            vm.Cancel(silent: true);
+            await transcribeTask;
+            Assert.True(observedCt.IsCancellationRequested);
+            Assert.Equal("custom-keep", lastStatus);
+            Assert.False(vm.IsTranscribing);
+
+            // 2. Non-silent cancel reports cancelled status.
+            var started2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var vm2 = new DictationViewModel(
+                new NonEmptyRecorder(),
+                new CancellableTranscribeProvider(started2, _ => { }),
+                coordinator,
+                settings,
+                s => lastStatus = s,
+                _ => { },
+                _ => { },
+                _ => { });
+            await vm2.ToggleMicCommand.ExecuteAsync(null);
+            var task2 = vm2.ToggleMicCommand.ExecuteAsync(null);
+            await started2.Task;
+            vm2.Cancel(silent: false);
+            await task2;
+            Assert.Contains("cancel", lastStatus, StringComparison.OrdinalIgnoreCase);
+
+            // 3. SpeechPlayer.PlayCancellable with an already-cancelled token returns immediately without opening audio.
+            using var player = new SpeechPlayer(settings);
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            player.PlayCancellable([1, 2, 3], "audio/wav", cts.Token);
+            Assert.False(player.IsPlaying);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

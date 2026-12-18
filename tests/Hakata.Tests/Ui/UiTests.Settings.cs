@@ -283,4 +283,72 @@ public partial class UiTests
             }
         });
     }
+
+    [AvaloniaFact]
+    public void EmptyModelPickerDownArrowAndProfilesBlankDoubleTapGuards()
+    {
+        // 1. PickerUi.EnableOnDemand must not mark Key.Down handled when an empty ModelPicker stays closed.
+        var picker = new ModelPicker { ItemsSource = System.Array.Empty<string>() };
+        var host = new Window { Width = 400, Height = 200, Content = picker };
+        PickerUi.EnableOnDemand(host);
+        host.Show();
+        Pump(8);
+        try
+        {
+            var inputBox = VisualExtensions.GetVisualDescendants(picker).OfType<TextBox>().First();
+            var down = new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Down,
+                Source = inputBox,
+            };
+            inputBox.RaiseEvent(down);
+            Pump(4);
+            Assert.False(picker.IsDropDownOpen);
+        }
+        finally
+        {
+            host.Close();
+        }
+
+        // 2. ProfilesPage double-tapping empty ListBox space (not a ListBoxItem) must not switch profiles.
+        WithTempHome(_ =>
+        {
+            var switchedTo = new System.Collections.Generic.List<string>();
+            var switcher = new RecordingProfileSwitcher(id => switchedTo.Add(id));
+            var vm = new ProfilesViewModel(switcher);
+            vm.NewName = "Work";
+            vm.CreateCommand.Execute(null);
+            var workRow = vm.Rows.First(p => p.Name == "Work");
+            vm.SetSelection([workRow]);
+            Assert.True(vm.SwitchToCommand.CanExecute(workRow));
+
+            var page = new Hakata.Views.Settings.ProfilesPage { DataContext = vm };
+            var win = new Window { Width = 600, Height = 500, Content = page };
+            win.Show();
+            Pump(8);
+            try
+            {
+                var list = VisualExtensions.GetVisualDescendants(page).OfType<ListBox>().First();
+                var tap = new TappedEventArgs(InputElement.DoubleTappedEvent, null!) { Source = list };
+                list.RaiseEvent(tap);
+                Pump(4);
+                Assert.Empty(switchedTo);
+            }
+            finally
+            {
+                win.Close();
+            }
+        });
+    }
+
+    sealed class RecordingProfileSwitcher(System.Action<string> onSwitch) : IProfileSwitcher
+    {
+        public bool IsSwitching => false;
+        public System.Threading.Tasks.Task<bool> SwitchProfileAsync(string name)
+        {
+            onSwitch(name);
+            return System.Threading.Tasks.Task.FromResult(true);
+        }
+    }
 }

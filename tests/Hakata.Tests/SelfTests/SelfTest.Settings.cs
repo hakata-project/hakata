@@ -1324,4 +1324,124 @@ public partial class SelfTest
         Assert.Equal(0, inPrice);
         Assert.Equal(0, outPrice);
     }
+
+    sealed class RecordingLanguageApplier : ILanguageApplier
+    {
+        public List<string> Applied { get; } = [];
+        public void Apply(string? code) => Applied.Add(code ?? "");
+    }
+
+    sealed class RowTestSequenceHandler(
+        TaskCompletionSource firstStarted,
+        TaskCompletionSource releaseFirst,
+        Action<CancellationToken> onFirstToken) : HttpMessageHandler
+    {
+        int chatCalls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath ?? "";
+            if (path.EndsWith("/audio/models", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+            var call = Interlocked.Increment(ref chatCalls);
+            if (call == 1)
+            {
+                onFirstToken(cancellationToken);
+                firstStarted.TrySetResult();
+                await releaseFirst.Task.WaitAsync(cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[{"id":"stale-model"}]}""", Encoding.UTF8, "application/json"),
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":[{"id":"fresh-model"}]}""", Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    [Fact]
+    public async Task SettingsValidatorProvidersRowTestModelMenuFallbackAndCancelLanguageDefer()
+    {
+        // 1. SettingsValidator rejects unnamed default provider with empty model when slot inherits default.
+        var validationError = SettingsValidator.Validate(
+            [new ProviderConfig { Name = "Primary", BaseUrl = "https://api.example.com/v1", Model = "" }],
+            [("Standard", "", "")],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: []);
+        Assert.NotNull(validationError);
+
+        // 2. ProvidersViewModel.TestSingleRow cancels superseded probe and preserves audio catalog on audio error.
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken firstCt = default;
+        using var http = new HttpClient(new RowTestSequenceHandler(firstStarted, releaseFirst, ct => firstCt = ct));
+        var svc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m0" }],
+        });
+        using var svm = new SettingsViewModel(svc, http);
+        var row = svm.Providers.Rows[0];
+        row.SpeechCatalog = [new ModelListing("existing-stt", null, null)];
+        row.SoundCatalog = [new ModelListing("existing-tts", null, null)];
+
+        svm.Providers.TestSingleRow(row);
+        await firstStarted.Task;
+        svm.Providers.TestSingleRow(row); // supersedes first test
+        Assert.True(firstCt.IsCancellationRequested);
+        releaseFirst.TrySetResult();
+        for (var i = 0; i < 60 && (row.IsTesting || !row.Models.Contains("fresh-model")); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Assert.Equal(["fresh-model"], row.Models);
+        Assert.Single(row.SpeechCatalog);
+        Assert.Equal("existing-stt", row.SpeechCatalog[0].Id);
+        Assert.Single(row.SoundCatalog);
+        Assert.Equal("existing-tts", row.SoundCatalog[0].Id);
+
+        // 3. ModelMenuViewModel.PickModel refreshes ModelChoices even when persisting settings throws.
+        await WithTempHomeAsync(async dir =>
+        {
+            var blocker = Path.Combine(dir, "settings.json");
+            Directory.CreateDirectory(blocker); // forces SettingsService.Save to fail
+            var failSettings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m1", ExtraModels = ["m2"] }],
+            };
+            var failSvc = new SettingsService(failSettings);
+            var status = "";
+            var menu = new ModelMenuViewModel(failSvc, () => QualityTier.Standard, s => status = s, () => { });
+            await menu.LoadModelMenuAsync();
+            menu.PickModel("m2");
+            Assert.Contains("m2", failSettings.StandardModel);
+            Assert.True(menu.ModelChoices.Single(c => c.Id == "m2").IsCurrent);
+            Assert.False(menu.ModelChoices.Single(c => c.Id == "").IsCurrent);
+            Assert.False(string.IsNullOrEmpty(status));
+        });
+
+        // 4. SettingsViewModel.Cancel defers language revert when CloseRequested has a host subscriber,
+        //    and reverts immediately when unhosted.
+        var applierHosted = new RecordingLanguageApplier();
+        using (var hostedVm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true, UiLanguage = "en" }),
+            http, languageApplier: applierHosted))
+        {
+            hostedVm.CloseRequested += (_, _) => { };
+            hostedVm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ru");
+            applierHosted.Applied.Clear();
+            hostedVm.CancelCommand.Execute(null);
+            Assert.Empty(applierHosted.Applied);
+        }
+        Assert.Equal(["en"], applierHosted.Applied);
+
+        var applierUnhosted = new RecordingLanguageApplier();
+        using var unhostedVm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true, UiLanguage = "en" }),
+            http, languageApplier: applierUnhosted);
+        unhostedVm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ru");
+        applierUnhosted.Applied.Clear();
+        unhostedVm.CancelCommand.Execute(null);
+        Assert.Equal(["en"], applierUnhosted.Applied);
+    }
 }
