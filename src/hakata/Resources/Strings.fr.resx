@@ -1071,6 +1071,9 @@
   <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
     <value>clé API OpenRouter</value>
   </data>
+  <data name="Services_Secret_OpperKey" xml:space="preserve">
+    <value>clé API Opper</value>
+  </data>
   <data name="Services_Secret_PackageToken" xml:space="preserve">
     <value>jeton de registre de paquets</value>
   </data>

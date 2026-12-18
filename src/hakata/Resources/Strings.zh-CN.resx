@@ -1071,6 +1071,9 @@
   <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
     <value>OpenRouter API 密钥</value>
   </data>
+  <data name="Services_Secret_OpperKey" xml:space="preserve">
+    <value>Opper API 密钥</value>
+  </data>
   <data name="Services_Secret_PackageToken" xml:space="preserve">
     <value>包管理器仓库令牌</value>
   </data>

@@ -534,6 +534,8 @@ public partial class SelfTest
             Tok("123456789", ":AA", "HdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"),
             Tok("AK", "IA", "IOSFODNN7EXAMPLE"),
             Tok("sk_", "live_", "51AbCdEfGhIjKlMnOpQrStUvWx"),
+            Tok("op-", "A1B2C3D4E5F6G7H8J9K0"),
+            Tok("op-mak-", "A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6"),
             Tok("whsec", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz123456"),
             Tok("sntrys", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890"),
             Tok("tskey-", "auth-", "k123456789CNTRL-AbCdEfGhIjKlMnOp"),
@@ -577,6 +579,8 @@ public partial class SelfTest
             "OPENAI_API_KEY=<your-api-key>",
             "OPENAI_API_KEY=your_api_key_here",
             "sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "op-xxxxxxxxxxxxxxxxxxxx",
+            "op-internationalization",
             "Bearer placeholder",
         ];
 

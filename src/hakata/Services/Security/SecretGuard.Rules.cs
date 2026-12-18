@@ -41,7 +41,7 @@ public static partial class SecretGuard
     static readonly SearchValues<string> GlobalRarePrefixOrdinal = Ord(
         "-----BEGIN ", "PuTTY-User-Key-File-", "AGE-SECRET-KEY-1", "gAAAAA", ".local.", ".public.", "hvs.", "hvb.",
         "sk-ant-", "sk-or-", "sk-", "AIza", "ya29.", "hf_", "gsk_", "r8_", "pplx-", "xai-", "pa-", "nvapi-",
-        "pcsk_", "csk-", "dapi", "lsv2_", "wandb_v1_", "tvly-", "fc-", "sess-", "sk_",
+        "pcsk_", "csk-", "dapi", "lsv2_", "wandb_v1_", "tvly-", "fc-", "op-", "sess-", "sk_",
         "eyJ",
         "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
         "glpat-", "gloas-", "glimt-", "gldt-", "glptt-", "glrt-",
@@ -88,6 +88,7 @@ public static partial class SecretGuard
         new(WandbKeyRegex(), "Weights & Biases key", "Services_Secret_WandbKey", true, true, SingleSubstring: "wandb_v1_", MinLength: 29),
         new(TavilyKeyRegex(), "Tavily API key", "Services_Secret_TavilyKey", true, true, SingleSubstring: "tvly-", MinLength: 25),
         new(FirecrawlKeyRegex(), "Firecrawl API key", "Services_Secret_FirecrawlKey", false, false, SingleSubstring: "fc-", MinLength: 27),
+        new(OpperKeyRegex(), "Opper API key", "Services_Secret_OpperKey", true, true, SingleSubstring: "op-", MinLength: 23),
         new(SessionSkKeyRegex(), "AI session token", "Services_Secret_AiSessionToken", true, true, SingleSubstring: "sess-", MinLength: 25),
         new(UnderscoreSkKeyRegex(), "API key", "Services_Secret_ApiKey", true, false, SingleSubstring: "sk_", MinLength: 35),
 
@@ -257,6 +258,9 @@ public static partial class SecretGuard
 
     [GeneratedRegex(@"\bfc-[0-9a-fA-F]{24,}\b", RegexOptions.CultureInvariant, 50)]
     private static partial Regex FirecrawlKeyRegex();
+
+    [GeneratedRegex(@"\b(op-(?:mak-)?[A-Za-z0-9]{20,})\b", RegexOptions.CultureInvariant, 50)]
+    private static partial Regex OpperKeyRegex();
 
     [GeneratedRegex(@"\b(sess-[A-Za-z0-9]{20,})\b", RegexOptions.CultureInvariant, 50)]
     private static partial Regex SessionSkKeyRegex();
