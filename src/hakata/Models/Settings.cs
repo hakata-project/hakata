@@ -281,6 +281,7 @@ public sealed class AppSettings
         return false;
     }
     public QuickTranslateAction QuickTranslateAction { get; set; } = QuickTranslateAction.ShowPopup;
+    public bool QuickTranslatePinByDefault { get; set; }
     public string QuickTranslateTargetLang { get; set; } = "";
     public string QuickTranslateFallbackLang { get; set; } = "";
     public string QuickTranslatePresetId { get; set; } = "";

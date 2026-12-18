@@ -25,6 +25,7 @@ internal sealed class QuickTranslateCoordinator
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
     int quickTriggerGen;
+    uint quickTargetPid;
 
     public QuickTranslateCoordinator(
         SettingsService settingsService,
@@ -59,11 +60,44 @@ internal sealed class QuickTranslateCoordinator
         quickToast = null;
     }
 
+    bool TryGetPinnedPopup(out QuickTranslateWindow popup, out QuickTranslateViewModel vm)
+    {
+        if (quickPopup is { DataContext: QuickTranslateViewModel { IsPinned: true } existingVm } existing)
+        {
+            popup = existing;
+            vm = existingVm;
+            return true;
+        }
+        popup = null!;
+        vm = null!;
+        return false;
+    }
+
     internal async Task HandleTrayQuickTranslateAsync(bool fromClipboard)
     {
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
+        var text = "";
+        var clipboardRead = false;
+        if (TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
+        {
+            if (fromClipboard && (getClipboard() ?? pinnedPopup.Clipboard) is { } cb)
+                text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
+            clipboardRead = true;
+
+            if (gen != quickTriggerGen || !CanOpen)
+                return;
+
+            if (ReferenceEquals(quickPopup, pinnedPopup) && pinnedVm.IsPinned)
+            {
+                var pinnedCursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
+                var pinnedTrigger = new QuickTranslateTrigger(text, IntPtr.Zero, pinnedCursor, FromDoubleCopy: false);
+                ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, startTranslation: true);
+                return;
+            }
+        }
+
         quickPopup?.Close();
         var popup = createQuickTranslateWindow();
         if (popup.DataContext is not QuickTranslateViewModel vm)
@@ -75,8 +109,7 @@ internal sealed class QuickTranslateCoordinator
         var showed = false;
         try
         {
-            var text = "";
-            if (fromClipboard && (getClipboard() ?? popup.Clipboard) is { } cb)
+            if (!clipboardRead && fromClipboard && (getClipboard() ?? popup.Clipboard) is { } cb)
                 text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
 
             if (gen != quickTriggerGen || !CanOpen)
@@ -102,9 +135,25 @@ internal sealed class QuickTranslateCoordinator
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
-        quickPopup?.Close();
         quickToast?.Close();
         quickToast = null;
+
+        var usePasteResult =
+            settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
+            !string.IsNullOrWhiteSpace(trigger.Text) &&
+            trigger.TargetWindow != IntPtr.Zero &&
+            settingsService.Settings.HasProvider &&
+            hotkeyService is not null;
+
+        if (!usePasteResult && TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
+        {
+            ReusePinnedPopup(pinnedPopup, pinnedVm, trigger, startTranslation: true);
+            return;
+        }
+
+        if (!TryGetPinnedPopup(out _, out _))
+            quickPopup?.Close();
+
         var popup = createQuickTranslateWindow();
         if (popup.DataContext is not QuickTranslateViewModel vm)
         {
@@ -117,11 +166,7 @@ internal sealed class QuickTranslateCoordinator
         var keepToast = false;
         try
         {
-            if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
-                !string.IsNullOrWhiteSpace(trigger.Text) &&
-                trigger.TargetWindow != IntPtr.Zero &&
-                settingsService.Settings.HasProvider &&
-                hotkeyService is not null)
+            if (usePasteResult)
             {
                 toast = new QuickStatusToastWindow();
                 quickToast = toast;
@@ -141,7 +186,7 @@ internal sealed class QuickTranslateCoordinator
                 if (ok)
                 {
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
-                    var pasted = await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, getClipboard() ?? popup.Clipboard,
+                    var pasted = await hotkeyService!.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, getClipboard() ?? popup.Clipboard,
                         expectedPid: trigger.TargetPid, sensitive: sensitive);
                     if (pasted)
                     {
@@ -182,9 +227,24 @@ internal sealed class QuickTranslateCoordinator
         }
     }
 
+    void ReusePinnedPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
+        bool startTranslation)
+    {
+        quickTargetPid = trigger.TargetPid;
+        if (startTranslation)
+            vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
+        if (!popup.IsVisible)
+            popup.Show();
+        popup.Activate();
+    }
+
     void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
         bool startTranslation, bool centerWhenNoCursor = false)
     {
+        if (quickPopup is not null && !ReferenceEquals(quickPopup, popup))
+            quickPopup.Close();
+
+        quickTargetPid = trigger.TargetPid;
         vm.CopyRequested += text =>
         {
             var cb = getClipboard() ?? popup.Clipboard;
@@ -200,7 +260,7 @@ internal sealed class QuickTranslateCoordinator
                 return Task.FromResult(false);
             var sensitive = IsSensitiveText(vm, text);
             return hotkeyService.PasteToWindowAsync(hwnd, text, getClipboard() ?? popup.Clipboard,
-                expectedPid: trigger.TargetPid, sensitive: sensitive);
+                expectedPid: quickTargetPid, sensitive: sensitive);
         };
         vm.OpenInMainRequested += (src, from, to, entry) => openInMain(src, from, to, entry);
         vm.OpenSettingsRequested += tab => openSettings(tab);

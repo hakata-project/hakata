@@ -4619,4 +4619,16 @@
   <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
     <value>在主窗口中应用语言路由规则</value>
   </data>
+  <data name="Settings_Display_QuickPinByDefault_Title" xml:space="preserve">
+    <value>默认固定窗口</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Desc" xml:space="preserve">
+    <value>打开快速翻译时默认保持固定，后续触发时将复用同一窗口。</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_AutoName" xml:space="preserve">
+    <value>默认固定快速翻译窗口</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
+    <value>新建快速翻译弹窗时默认处于固定状态</value>
+  </data>
 </root>

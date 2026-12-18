@@ -4619,4 +4619,16 @@
   <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
     <value>Aplicar reglas de idiomas en la ventana principal</value>
   </data>
+  <data name="Settings_Display_QuickPinByDefault_Title" xml:space="preserve">
+    <value>Fijar ventana por defecto</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Desc" xml:space="preserve">
+    <value>Abre Quick Translate ya fijado para que permanezca abierto y reutilice la misma ventana en los siguientes disparos.</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_AutoName" xml:space="preserve">
+    <value>Fijar ventana de Quick Translate por defecto</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
+    <value>Mantener fijadas por defecto las nuevas ventanas de Quick Translate</value>
+  </data>
 </root>

@@ -4619,4 +4619,16 @@
   <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
     <value>メイン画面で言語ルーティングルールを適用</value>
   </data>
+  <data name="Settings_Display_QuickPinByDefault_Title" xml:space="preserve">
+    <value>ウィンドウを既定でピン留め</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Desc" xml:space="preserve">
+    <value>クイック翻訳を最初からピン留め状態で開き、次回の呼び出し時も同じウィンドウを再利用します。</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_AutoName" xml:space="preserve">
+    <value>クイック翻訳ウィンドウを既定でピン留め</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
+    <value>新しいクイック翻訳ポップアップを既定でピン留め状態にする</value>
+  </data>
 </root>

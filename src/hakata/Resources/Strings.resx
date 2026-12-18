@@ -4619,4 +4619,16 @@
   <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
     <value>Apply language routing rules in main window</value>
   </data>
+  <data name="Settings_Display_QuickPinByDefault_Title" xml:space="preserve">
+    <value>Pin window by default</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Desc" xml:space="preserve">
+    <value>Open Quick Translate already pinned so it stays open and reuses the same window on subsequent triggers.</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_AutoName" xml:space="preserve">
+    <value>Pin Quick Translate window by default</value>
+  </data>
+  <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
+    <value>Keep new Quick Translate popups pinned by default</value>
+  </data>
 </root>

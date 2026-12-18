@@ -99,6 +99,7 @@ public sealed partial class SettingsViewModel
         settings.SecretProtectionLevel = SelectedSecretProtectionLevel.Value;
         settings.SkipSecretCheckForLocalProviders = SkipSecretCheckForLocalProviders;
         settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
+        settings.QuickTranslatePinByDefault = QuickTranslatePinByDefault;
         settings.QuickTranslateTargetLang = SelectedQuickTargetLang.Iso;
         settings.QuickTranslateFallbackLang = SelectedQuickFallbackLang.Iso;
         settings.QuickTranslatePresetId = SelectedQuickPreset.Id;

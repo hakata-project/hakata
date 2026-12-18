@@ -1730,6 +1730,233 @@ public partial class SelfTest
         Assert.Null(settings.ResolveLanguageRouteRule("ru", isQuickTranslate: true));
     }
 
+    [Fact]
+    public async Task QuickTranslatePinnedInsertKeepsWindowOpenAndPreserveSessionKeepsUserOverrides()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m-default", ExtraModels = ["m-custom"] }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateTier = QualityTier.Standard,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new RouteRecordingStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+
+        var closed = 0;
+        vm.CloseRequested += (_, _) => closed++;
+        vm.InsertAsync = (_, _) => Task.FromResult(true);
+
+        vm.LoadTrigger("First text", (IntPtr)111);
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+
+        // Pin window and customize preset, tier, model, and manual source/target languages.
+        vm.TogglePinWindowCommand.Execute(null);
+        Assert.True(vm.IsPinned);
+
+        // Insert while pinned keeps the window open and reports Pasted.
+        await vm.InsertCommand.ExecuteAsync(null);
+        Assert.Equal(0, closed);
+        Assert.Equal(Loc.T("Quick_ToastPasted"), vm.Status);
+        Assert.False(vm.IsError);
+
+        var defaultPresetId = vm.SelectedPreset.Id;
+        var nonDefaultPreset = vm.PresetChoices.First(p => p.Id != defaultPresetId);
+        vm.SelectedPreset = nonDefaultPreset;
+        vm.SelectBestTierCommand.Execute(null);
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "fr");
+        vm.LoadModelMenu();
+        var customModel = vm.ModelChoices.First(m => m.Model == "m-custom");
+        vm.PickModel(customModel);
+        for (var i = 0; i < 40 && (vm.IsBusy || !vm.OutputText.Contains("[m-custom]")); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        var callsBeforeReload = stub.Calls;
+
+        // Reloading with preserveSession keeps pin, preset, tier, session model, and manual source/target.
+        vm.LoadTrigger("Second text", (IntPtr)222, preserveSession: true);
+        for (var i = 0; i < 40 && (vm.IsBusy || !vm.OutputText.Contains("Second text")); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+
+        Assert.True(vm.IsPinned);
+        Assert.Equal((IntPtr)222, vm.TargetWindow);
+        Assert.Equal(nonDefaultPreset.Id, vm.SelectedPreset.Id);
+        Assert.Equal(QualityTier.Best, vm.Tier);
+        Assert.Equal("en", vm.SourceSelected?.Iso);
+        Assert.Equal("fr", vm.TargetSelected?.Iso);
+        Assert.True(stub.Calls > callsBeforeReload);
+        Assert.Equal("m-custom", stub.LastRoute?.Model);
+        Assert.Contains("Second text", vm.OutputText);
+
+        // Unpinning restores close-on-Insert behavior.
+        vm.TogglePinWindowCommand.Execute(null);
+        await vm.InsertCommand.ExecuteAsync(null);
+        Assert.Equal(1, closed);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateCoordinatorReusesPinnedWindowInPlaceAndRecreatesWhenUnpinned()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateTier = QualityTier.Standard,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var translationCoord = new TranslationCoordinator(stub, settings, history);
+
+        var createdCount = 0;
+        QuickTranslateWindow CreateWindow()
+        {
+            createdCount++;
+            var vm = new QuickTranslateViewModel(settingsService, translationCoord, history)
+            {
+                AutoRetranslateDelayMs = 0,
+            };
+            return new QuickTranslateWindow(vm);
+        }
+
+        var coord = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService: null,
+            createQuickTranslateWindow: CreateWindow,
+            getClipboard: () => null,
+            isClosed: () => false,
+            openInMain: (_, _, _, _) => { },
+            openSettings: _ => { });
+
+        try
+        {
+            await coord.HandleQuickTranslateAsync(new QuickTranslateTrigger("Hello one", (IntPtr)101, new Avalonia.PixelPoint(100, 100), FromDoubleCopy: false, TargetPid: 1001));
+            var firstPopup = coord.QuickPopup;
+            Assert.NotNull(firstPopup);
+            Assert.Equal(1, createdCount);
+            var firstVm = Assert.IsType<QuickTranslateViewModel>(firstPopup!.DataContext);
+            for (var i = 0; i < 40 && (firstVm.IsBusy || string.IsNullOrEmpty(firstVm.OutputText)); i++)
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+
+            // Pin window, move it to a custom location, and pick a non-default tier & target.
+            firstVm.TogglePinWindowCommand.Execute(null);
+            var pinnedPos = new Avalonia.PixelPoint(420, 260);
+            firstPopup.Position = pinnedPos;
+            firstVm.SelectBestTierCommand.Execute(null);
+            firstVm.TargetSelected = firstVm.TargetLanguages.First(l => l.Iso == "de");
+            for (var i = 0; i < 40 && firstVm.IsBusy; i++)
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+
+            // Next trigger reuses the same pinned window in place without creating a new one.
+            await coord.HandleQuickTranslateAsync(new QuickTranslateTrigger("Hello two", (IntPtr)202, new Avalonia.PixelPoint(10, 10), FromDoubleCopy: false, TargetPid: 2002));
+            Assert.Equal(1, createdCount);
+            Assert.Same(firstPopup, coord.QuickPopup);
+            Assert.True(firstVm.IsPinned);
+            Assert.Equal(pinnedPos, firstPopup.Position);
+            Assert.Equal(QualityTier.Best, firstVm.Tier);
+            Assert.Equal("de", firstVm.TargetSelected?.Iso);
+            Assert.Equal((IntPtr)202, firstVm.TargetWindow);
+            for (var i = 0; i < 40 && (firstVm.IsBusy || !firstVm.OutputText.Contains("Hello two")); i++)
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+            Assert.Contains("Hello two", firstVm.OutputText);
+
+            // Tray trigger without clipboard also reuses the pinned window and clears old text.
+            await coord.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            Assert.Equal(1, createdCount);
+            Assert.Same(firstPopup, coord.QuickPopup);
+            Assert.True(firstVm.IsPinned);
+            Assert.Equal("", firstVm.SourceText);
+            Assert.Equal("", firstVm.OutputText);
+            Assert.Equal(QualityTier.Best, firstVm.Tier);
+
+            // Once unpinned, the next trigger closes the old window and creates a fresh one.
+            firstVm.TogglePinWindowCommand.Execute(null);
+            await coord.HandleQuickTranslateAsync(new QuickTranslateTrigger("Hello three", (IntPtr)303, new Avalonia.PixelPoint(120, 120), FromDoubleCopy: false, TargetPid: 3003));
+            Assert.Equal(2, createdCount);
+            Assert.NotNull(coord.QuickPopup);
+            Assert.NotSame(firstPopup, coord.QuickPopup);
+            var secondVm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            Assert.False(secondVm.IsPinned);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslatePinByDefaultSettingPersistsAndStartsPopupPinned()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        using var http = new System.Net.Http.HttpClient();
+        using var settingsVm = new SettingsViewModel(settingsService, http);
+
+        Assert.False(settingsVm.QuickTranslatePinByDefault);
+        Assert.False(settingsVm.IsDirty);
+
+        settingsVm.QuickTranslatePinByDefault = true;
+        Assert.True(settingsVm.IsDirty);
+        settingsVm.SaveCommand.Execute(null);
+        Assert.True(settings.QuickTranslatePinByDefault);
+
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var translationCoord = new TranslationCoordinator(stub, settings, history);
+
+        var createdCount = 0;
+        QuickTranslateWindow CreateWindow()
+        {
+            createdCount++;
+            var vm = new QuickTranslateViewModel(settingsService, translationCoord, history)
+            {
+                AutoRetranslateDelayMs = 0,
+            };
+            return new QuickTranslateWindow(vm);
+        }
+
+        var coord = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService: null,
+            createQuickTranslateWindow: CreateWindow,
+            getClipboard: () => null,
+            isClosed: () => false,
+            openInMain: (_, _, _, _) => { },
+            openSettings: _ => { });
+
+        try
+        {
+            await coord.HandleQuickTranslateAsync(new QuickTranslateTrigger("First", (IntPtr)10, new Avalonia.PixelPoint(50, 50), FromDoubleCopy: false));
+            var popup = coord.QuickPopup;
+            Assert.NotNull(popup);
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup!.DataContext);
+            Assert.True(vm.IsPinned);
+
+            // Second trigger reuses the default-pinned window automatically.
+            await coord.HandleQuickTranslateAsync(new QuickTranslateTrigger("Second", (IntPtr)20, new Avalonia.PixelPoint(200, 200), FromDoubleCopy: false));
+            Assert.Equal(1, createdCount);
+            Assert.Same(popup, coord.QuickPopup);
+            Assert.True(vm.IsPinned);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
     sealed class RouteRecordingStub : StubTranslationProvider, ITranslationProvider
     {
         public int Calls { get; private set; }

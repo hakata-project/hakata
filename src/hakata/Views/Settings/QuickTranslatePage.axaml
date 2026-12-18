@@ -77,6 +77,14 @@
                 </c:SearchablePicker.ItemTemplate>
               </c:SearchablePicker>
             </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPinByDefault_Title}"
+                           Description="{loc:Tr Settings_Display_QuickPinByDefault_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="QuickPinByDefaultToggle" IsChecked="{Binding QuickTranslatePinByDefault, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_QuickPinByDefault_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_QuickPinByDefault_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 

@@ -54,6 +54,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private SecretProtectionLevelChoice selectedSecretProtectionLevel;
     [ObservableProperty] private bool skipSecretCheckForLocalProviders;
     [ObservableProperty] private QuickTranslateActionChoice selectedQuickTranslateAction;
+    [ObservableProperty] private bool quickTranslatePinByDefault;
     [ObservableProperty] private LangItem selectedQuickTargetLang;
     [ObservableProperty] private LangItem selectedQuickFallbackLang;
     [ObservableProperty] private QuickPresetChoice selectedQuickPreset;
@@ -215,7 +216,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
         nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
-        nameof(SelectedQuickTranslateAction),
+        nameof(SelectedQuickTranslateAction), nameof(QuickTranslatePinByDefault),
         nameof(SelectedQuickTargetLang), nameof(SelectedQuickFallbackLang), nameof(SelectedQuickPreset), nameof(SelectedQuickTier),
         nameof(ShowTrayIcon), nameof(MinimizeToTray), nameof(StartInTray),
     };
@@ -487,6 +488,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             ?? SecretProtectionLevelChoices[0];
         skipSecretCheckForLocalProviders = settings.SkipSecretCheckForLocalProviders;
         selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
+        quickTranslatePinByDefault = settings.QuickTranslatePinByDefault;
         var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
         QuickTargetLangChoices = [new LangItem("", "Follow main window", "Settings_Display_QuickTargetFollow"), .. langs];
         QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)", "Settings_Display_QuickFallbackAuto"), .. langs];
