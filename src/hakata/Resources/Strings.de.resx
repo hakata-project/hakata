@@ -1147,7 +1147,7 @@
     <value>Telegram-Bot-Token</value>
   </data>
   <data name="Services_Secret_TokenInUrl" xml:space="preserve">
-    <value>Token in URL</value>
+    <value>Token in der URL</value>
   </data>
   <data name="Services_Secret_TwilioKey" xml:space="preserve">
     <value>Twilio-API-Schlüssel</value>
@@ -3927,13 +3927,13 @@
     <value>Optionen geändert</value>
   </data>
   <data name="VM_Translate_StaleRetranslateFirst" xml:space="preserve">
-    <value>{0} – Ctrl+Enter zum zuerst neu Übersetzen</value>
+    <value>{0} – zuerst mit Ctrl+Enter erneut übersetzen</value>
   </data>
   <data name="VM_Translate_StaleSourceEdited" xml:space="preserve">
     <value>Quelle bearbeitet</value>
   </data>
   <data name="VM_Translate_StaleStatus" xml:space="preserve">
-    <value>{0} – Ctrl+Enter zum neu Übersetzen</value>
+    <value>{0} – Ctrl+Enter zum erneuten Übersetzen</value>
   </data>
   <data name="VM_Translate_TranslateFirstThenAsk" xml:space="preserve">
     <value>Zuerst übersetzen, dann {0} abrufen</value>

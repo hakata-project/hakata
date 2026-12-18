@@ -4173,13 +4173,13 @@
     <value>拖动以调整窗格大小</value>
   </data>
   <data name="Workspace_StaleText" xml:space="preserve">
-    <value>已过期 - 原文或选项已更改</value>
+    <value>已过时 - 原文或选项已更改</value>
   </data>
   <data name="Workspace_StaleUpdate" xml:space="preserve">
     <value>更新</value>
   </data>
   <data name="Workspace_StaleUpdateName" xml:space="preserve">
-    <value>重新翻译过期的译文</value>
+    <value>重新翻译过时的译文</value>
   </data>
   <data name="Workspace_StaleUpdateTip" xml:space="preserve">
     <value>重新翻译 (Ctrl+Enter)</value>
