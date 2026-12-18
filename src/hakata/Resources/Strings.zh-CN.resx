@@ -1,0 +1,4220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Common_Clear" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="Common_ClearSourceName" xml:space="preserve">
+    <value>清空源文本</value>
+  </data>
+  <data name="Common_ClearSourceTip" xml:space="preserve">
+    <value>清空源文本</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Common_LockDetectedName" xml:space="preserve">
+    <value>锁定检测到的源语言</value>
+  </data>
+  <data name="Common_LockDetectedTip" xml:space="preserve">
+    <value>点击将此语言锁定为源语言</value>
+  </data>
+  <data name="Common_MaskAndTranslate" xml:space="preserve">
+    <value>脱敏并翻译</value>
+  </data>
+  <data name="Common_MaskAndTranslateName" xml:space="preserve">
+    <value>脱敏并翻译</value>
+  </data>
+  <data name="Common_MaskAndTranslateTip" xml:space="preserve">
+    <value>将检测到的敏感信息替换为 [REDACTED] 后再翻译</value>
+  </data>
+  <data name="Common_Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="Common_Preset" xml:space="preserve">
+    <value>预设</value>
+  </data>
+  <data name="Common_Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Common_SourceLanguage" xml:space="preserve">
+    <value>源语言</value>
+  </data>
+  <data name="Common_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Common_TargetLanguage" xml:space="preserve">
+    <value>目标语言</value>
+  </data>
+  <data name="Common_Translate" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="Common_TranslateAnyway" xml:space="preserve">
+    <value>仍然翻译</value>
+  </data>
+  <data name="Common_TranslateSafely" xml:space="preserve">
+    <value>安全翻译</value>
+  </data>
+  <data name="Common_TranslateSafelyName" xml:space="preserve">
+    <value>安全翻译（不发送敏感信息）</value>
+  </data>
+  <data name="Common_TranslateSafelyTip" xml:space="preserve">
+    <value>向提供商发送占位符，并在译文中于本地还原敏感信息</value>
+  </data>
+  <data name="Controls_HelpDot_Help" xml:space="preserve">
+    <value>帮助</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteName" xml:space="preserve">
+    <value>将 {0} 添加到常用语言</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteTip" xml:space="preserve">
+    <value>添加到常用语言</value>
+  </data>
+  <data name="Controls_LanguagePicker_NoMatches" xml:space="preserve">
+    <value>没有匹配的语言</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteName" xml:space="preserve">
+    <value>从常用语言中移除 {0}</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>从常用语言中移除</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchName" xml:space="preserve">
+    <value>搜索语言</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchPlaceholder" xml:space="preserve">
+    <value>搜索语言…</value>
+  </data>
+  <data name="Controls_ModelPicker_AddFavoriteTip" xml:space="preserve">
+    <value>添加到收藏</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseName" xml:space="preserve">
+    <value>浏览模型</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseTip" xml:space="preserve">
+    <value>浏览可用模型</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearName" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearTip" xml:space="preserve">
+    <value>清除（使用默认模型）</value>
+  </data>
+  <data name="Controls_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>尚未加载模型。点击上方的“重新加载”或手动输入模型 ID。</value>
+  </data>
+  <data name="Controls_ModelPicker_NoModelsTip" xml:space="preserve">
+    <value>尚未加载模型 - 点击“重新加载”或输入模型 ID</value>
+  </data>
+  <data name="Controls_ModelPicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>取消收藏</value>
+  </data>
+  <data name="Controls_ModelPicker_SearchName" xml:space="preserve">
+    <value>搜索模型</value>
+  </data>
+  <data name="Controls_ModelPicker_StarName" xml:space="preserve">
+    <value>收藏 {0}</value>
+  </data>
+  <data name="Controls_ModelPicker_UnstarName" xml:space="preserve">
+    <value>取消收藏 {0}</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchName" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchTip" xml:space="preserve">
+    <value>清空搜索 (Ctrl+L)</value>
+  </data>
+  <data name="Controls_Picker_NoMatches" xml:space="preserve">
+    <value>无匹配项</value>
+  </data>
+  <data name="Controls_Picker_SearchName" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Controls_Picker_SearchPlaceholder" xml:space="preserve">
+    <value>搜索…</value>
+  </data>
+  <data name="Dialog_ChooseProfileHint" xml:space="preserve">
+    <value>选择本次会话要打开的工作区。</value>
+  </data>
+  <data name="Dialog_ChooseProfileTitle" xml:space="preserve">
+    <value>选择配置文件</value>
+  </data>
+  <data name="Dialog_FocusWindow" xml:space="preserve">
+    <value>前置窗口</value>
+  </data>
+  <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
+    <value>历史记录密码</value>
+  </data>
+  <data name="Dialog_OpenHere" xml:space="preserve">
+    <value>在此窗口打开</value>
+  </data>
+  <data name="Dialog_OpenInNewWindow" xml:space="preserve">
+    <value>在新窗口中打开</value>
+  </data>
+  <data name="Dialog_PasswordLockout" xml:space="preserve">
+    <value>尝试失败次数过多 - 请重启应用后再试</value>
+  </data>
+  <data name="Dialog_PasswordPlaceholder" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Dialog_PasswordsDoNotMatch" xml:space="preserve">
+    <value>两次输入的密码不一致</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
+    <value>“{0}”已在另一个窗口中打开。您可以前置该窗口，或打开其他工作区。</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
+    <value>配置文件已打开</value>
+  </data>
+  <data name="Dialog_ProfileBadgeOpen" xml:space="preserve">
+    <value>已打开</value>
+  </data>
+  <data name="Dialog_ProfileBadgeStartupDefault" xml:space="preserve">
+    <value>默认启动</value>
+  </data>
+  <data name="Dialog_ProfilesListName" xml:space="preserve">
+    <value>配置文件</value>
+  </data>
+  <data name="Dialog_ProfileStatusBuiltIn" xml:space="preserve">
+    <value>内置工作区</value>
+  </data>
+  <data name="Dialog_ProfileStatusCustom" xml:space="preserve">
+    <value>自定义工作区</value>
+  </data>
+  <data name="Dialog_ProfileStatusOpen" xml:space="preserve">
+    <value>已在其他窗口打开</value>
+  </data>
+  <data name="Dialog_ProfileStatusProtected" xml:space="preserve">
+    <value>受密码保护</value>
+  </data>
+  <data name="Dialog_RepeatPasswordName" xml:space="preserve">
+    <value>再次输入密码</value>
+  </data>
+  <data name="Dialog_RepeatPasswordPlaceholder" xml:space="preserve">
+    <value>重复密码</value>
+  </data>
+  <data name="Dialog_ResetProfileButton" xml:space="preserve">
+    <value>重置配置文件</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmMessage" xml:space="preserve">
+    <value>此操作将永久删除该配置文件中的所有设置、API 密钥和加密翻译历史，以便重新开始，且无法撤销。</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmTitle" xml:space="preserve">
+    <value>重置 {0}？</value>
+  </data>
+  <data name="Dialog_ResetProfileEllipsis" xml:space="preserve">
+    <value>重置配置文件…</value>
+  </data>
+  <data name="Dialog_SetAProfilePasswordTitle" xml:space="preserve">
+    <value>设置配置文件密码</value>
+  </data>
+  <data name="Dialog_SetPasswordButton" xml:space="preserve">
+    <value>设置密码</value>
+  </data>
+  <data name="Dialog_SetPasswordHint" xml:space="preserve">
+    <value>密码用于保护该配置文件的设置、API 密钥和历史记录，以便在不同设备间迁移文件夹。如果忘记密码，将无法访问加密数据。</value>
+  </data>
+  <data name="Dialog_SetProfilePasswordTitle" xml:space="preserve">
+    <value>设置配置文件密码</value>
+  </data>
+  <data name="Dialog_SwitchProfile" xml:space="preserve">
+    <value>切换配置文件…</value>
+  </data>
+  <data name="Dialog_ThisProfile" xml:space="preserve">
+    <value>此配置文件</value>
+  </data>
+  <data name="Dialog_Unlock" xml:space="preserve">
+    <value>解锁</value>
+  </data>
+  <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
+    <value>解锁历史记录</value>
+  </data>
+  <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
+    <value>解锁“{0}”</value>
+  </data>
+  <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
+    <value>此配置文件受密码保护，请输入密码以打开。</value>
+  </data>
+  <data name="Dialog_UnlockProfileTitle" xml:space="preserve">
+    <value>解锁配置文件</value>
+  </data>
+  <data name="Dialog_WrongPassword" xml:space="preserve">
+    <value>密码错误</value>
+  </data>
+  <data name="Errors_LinkConnectFailed" xml:space="preserve">
+    <value>无法连接到 {0}</value>
+  </data>
+  <data name="Errors_LinkLocalOrPrivateHost" xml:space="preserve">
+    <value>文件主机 {0} 仅解析到本地或私有地址</value>
+  </data>
+  <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
+    <value>提供商基础 URL“{0}”不是绝对 URL</value>
+  </data>
+  <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
+    <value>提供商响应被截断：共 {1} 字节，仅收到 {0} 字节</value>
+  </data>
+  <data name="Errors_ProviderBodyTimeout" xml:space="preserve">
+    <value>提供商响应在 {0:0.#} 分钟后超时</value>
+  </data>
+  <data name="Errors_ProviderBodyTooBig" xml:space="preserve">
+    <value>提供商响应超过了 {0} 字节的限制</value>
+  </data>
+  <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
+    <value>提供商返回了空音频</value>
+  </data>
+  <data name="Errors_ProviderGeneric" xml:space="preserve">
+    <value>{0}失败：{1}</value>
+  </data>
+  <data name="Errors_ProviderHttpStatus" xml:space="preserve">
+    <value>提供商返回状态码 {0} - 请检查该提供商的设置</value>
+  </data>
+  <data name="Errors_ProviderNoDetails" xml:space="preserve">
+    <value>提供商未返回详细信息</value>
+  </data>
+  <data name="Errors_ProviderNotFound" xml:space="preserve">
+    <value>提供商处不存在此接口路径 - 请检查 设置 → 提供商 中的基础 URL</value>
+  </data>
+  <data name="Errors_ProviderNotFoundUrl" xml:space="preserve">
+    <value>{0} 处不存在此接口路径 - 请检查 设置 → 提供商 中的基础 URL</value>
+  </data>
+  <data name="Errors_ProviderRateLimited" xml:space="preserve">
+    <value>提供商触发速率限制 - 请稍候再试，或切换模型/档位</value>
+  </data>
+  <data name="Errors_ProviderServerError" xml:space="preserve">
+    <value>提供商服务器出错 ({0}) - 请稍后重试</value>
+  </data>
+  <data name="Errors_ProviderStreamDeadline" xml:space="preserve">
+    <value>流式传输已超过 {0:0.##} 秒的时限</value>
+  </data>
+  <data name="Errors_ProviderStreamStalled" xml:space="preserve">
+    <value>流式传输停滞：已有 {0:0.##} 秒未收到数据</value>
+  </data>
+  <data name="Errors_ProviderUnauthorized" xml:space="preserve">
+    <value>提供商拒绝了 API 密钥 - 请在 设置 → 提供商 中检查</value>
+  </data>
+  <data name="Errors_ProviderUnreachable" xml:space="preserve">
+    <value>无法连接到提供商 - 请检查网络连接及 设置 → 提供商 中的基础 URL</value>
+  </data>
+  <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
+    <value>无法连接到 {0} - 请检查网络连接及 设置 → 提供商 中的基础 URL</value>
+  </data>
+  <data name="Footer_LongInput" xml:space="preserve">
+    <value>输入较长 - 将分段翻译</value>
+  </data>
+  <data name="Footer_New" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="Footer_NewName" xml:space="preserve">
+    <value>开始新翻译</value>
+  </data>
+  <data name="Footer_NewTip" xml:space="preserve">
+    <value>开始新翻译 - 清空两侧文本框并将光标置于源输入框 (Ctrl+N)</value>
+  </data>
+  <data name="Footer_PriceFormulaHint" xml:space="preserve">
+    <value>费用 = token 数 × 单价。设为 0 则仅显示数量。</value>
+  </data>
+  <data name="Footer_PricePerMillionTitle" xml:space="preserve">
+    <value>每百万 token 单价</value>
+  </data>
+  <data name="Footer_PriceRequest" xml:space="preserve">
+    <value>请求</value>
+  </data>
+  <data name="Footer_PriceRequestName" xml:space="preserve">
+    <value>请求每百万 token 单价</value>
+  </data>
+  <data name="Footer_PriceResponse" xml:space="preserve">
+    <value>响应</value>
+  </data>
+  <data name="Footer_PriceResponseName" xml:space="preserve">
+    <value>响应每百万 token 单价</value>
+  </data>
+  <data name="Footer_ProgressName" xml:space="preserve">
+    <value>请求进行中</value>
+  </data>
+  <data name="Footer_Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Footer_RetryName" xml:space="preserve">
+    <value>重试翻译</value>
+  </data>
+  <data name="Footer_RetryTip" xml:space="preserve">
+    <value>重新运行当前翻译</value>
+  </data>
+  <data name="Footer_SetTokenPrice" xml:space="preserve">
+    <value>设置 token 单价</value>
+  </data>
+  <data name="Footer_StatusName" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Footer_StopName" xml:space="preserve">
+    <value>停止当前请求</value>
+  </data>
+  <data name="Footer_StopTip" xml:space="preserve">
+    <value>停止当前请求 (Esc)</value>
+  </data>
+  <data name="Footer_TranslateTip" xml:space="preserve">
+    <value>翻译源文本 (Ctrl+Enter)。未连接提供商时按钮呈灰色。</value>
+  </data>
+  <data name="Footer_UsageChipName" xml:space="preserve">
+    <value>设置 token 单价</value>
+  </data>
+  <data name="Footer_UsageChipTip" xml:space="preserve">
+    <value>请求 (↑) 与响应 (↓) 的 token 数及本次花费。点击可设置每百万 token 单价。</value>
+  </data>
+  <data name="History_AddEntryToFavoritesName" xml:space="preserve">
+    <value>将此条添加到收藏</value>
+  </data>
+  <data name="History_AddToFavorites" xml:space="preserve">
+    <value>添加到收藏</value>
+  </data>
+  <data name="History_ClearHistoryName" xml:space="preserve">
+    <value>清空历史记录</value>
+  </data>
+  <data name="History_ClearSearch" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="History_ClearSearchName" xml:space="preserve">
+    <value>清空历史搜索</value>
+  </data>
+  <data name="History_ClearSearchTip" xml:space="preserve">
+    <value>清空搜索 (Esc)</value>
+  </data>
+  <data name="History_ClearSelectionName" xml:space="preserve">
+    <value>取消选择</value>
+  </data>
+  <data name="History_CopyEntryTranslationName" xml:space="preserve">
+    <value>复制该条译文</value>
+  </data>
+  <data name="History_CopySource" xml:space="preserve">
+    <value>复制原文</value>
+  </data>
+  <data name="History_CopyTranslation" xml:space="preserve">
+    <value>复制译文</value>
+  </data>
+  <data name="History_DeleteSelectedName" xml:space="preserve">
+    <value>删除所选历史记录</value>
+  </data>
+  <data name="History_DeselectAllTip" xml:space="preserve">
+    <value>取消全选 (Esc)</value>
+  </data>
+  <data name="History_FavoriteSelectedName" xml:space="preserve">
+    <value>收藏所选译文</value>
+  </data>
+  <data name="History_HideSidebarName" xml:space="preserve">
+    <value>隐藏侧边栏</value>
+  </data>
+  <data name="History_HideSidebarTip" xml:space="preserve">
+    <value>隐藏侧边栏 (Ctrl+B)</value>
+  </data>
+  <data name="History_RemoveEntryFromFavoritesName" xml:space="preserve">
+    <value>从收藏中移除此条</value>
+  </data>
+  <data name="History_RemoveFromFavorites" xml:space="preserve">
+    <value>取消收藏</value>
+  </data>
+  <data name="History_SearchPlaceholder" xml:space="preserve">
+    <value>搜索历史记录</value>
+  </data>
+  <data name="History_SummaryTip" xml:space="preserve">
+    <value>已保存的历史记录数及预估总花费</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>历史记录</value>
+  </data>
+  <data name="Language_Detect" xml:space="preserve">
+    <value>自动检测语言</value>
+  </data>
+  <data name="Main_AppearanceName" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="Main_AppearanceTip" xml:space="preserve">
+    <value>外观：浅色 → 深色 → 跟随系统</value>
+  </data>
+  <data name="Main_DropEmptyError" xml:space="preserve">
+    <value>{0} 为空</value>
+  </data>
+  <data name="Main_DropReadError" xml:space="preserve">
+    <value>无法读取 {0}</value>
+  </data>
+  <data name="Main_DropSymlinkError" xml:space="preserve">
+    <value>{0} 是符号链接，无法打开</value>
+  </data>
+  <data name="Main_DropTooLargeError" xml:space="preserve">
+    <value>{0} 过大，无法加载</value>
+  </data>
+  <data name="Main_HeaderTitle" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="Main_ManageProfiles" xml:space="preserve">
+    <value>管理配置文件…</value>
+  </data>
+  <data name="Main_ModelButtonName" xml:space="preserve">
+    <value>切换当前质量档位使用的模型</value>
+  </data>
+  <data name="Main_ModelButtonTip" xml:space="preserve">
+    <value>切换当前质量档位使用的模型。提供商与模型选择器位于设置中。</value>
+  </data>
+  <data name="Main_ProfileButtonName" xml:space="preserve">
+    <value>切换配置文件</value>
+  </data>
+  <data name="Main_ProfileButtonTip" xml:space="preserve">
+    <value>当前工作区配置文件。点击可切换或管理配置文件。</value>
+  </data>
+  <data name="Main_ProfilesTitle" xml:space="preserve">
+    <value>配置文件</value>
+  </data>
+  <data name="Main_ProviderModelsInSettings" xml:space="preserve">
+    <value>在设置中配置提供商与模型…</value>
+  </data>
+  <data name="Main_QuickNoTranslation" xml:space="preserve">
+    <value>未返回译文。</value>
+  </data>
+  <data name="Main_QuickPasteFailed" xml:space="preserve">
+    <value>无法粘贴到目标应用。</value>
+  </data>
+  <data name="Main_ShortcutCancel" xml:space="preserve">
+    <value>取消运行、录音或播放</value>
+  </data>
+  <data name="Main_ShortcutCopy" xml:space="preserve">
+    <value>复制译文</value>
+  </data>
+  <data name="Main_ShortcutFocusSource" xml:space="preserve">
+    <value>聚焦源输入框</value>
+  </data>
+  <data name="Main_ShortcutNew" xml:space="preserve">
+    <value>新建翻译</value>
+  </data>
+  <data name="Main_ShortcutNextPreset" xml:space="preserve">
+    <value>下一个预设</value>
+  </data>
+  <data name="Main_ShortcutPaste" xml:space="preserve">
+    <value>粘贴到源输入框</value>
+  </data>
+  <data name="Main_ShortcutSelectPreset" xml:space="preserve">
+    <value>选择预设 1–9</value>
+  </data>
+  <data name="Main_ShortcutSettings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Main_ShortcutsTitle" xml:space="preserve">
+    <value>快捷键</value>
+  </data>
+  <data name="Main_ShortcutSwap" xml:space="preserve">
+    <value>互换语言</value>
+  </data>
+  <data name="Main_ShortcutToggleSidebar" xml:space="preserve">
+    <value>切换历史侧边栏</value>
+  </data>
+  <data name="Main_ShortcutTranslate" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="Main_SidebarSplitterTip" xml:space="preserve">
+    <value>拖动以调整历史侧边栏宽度</value>
+  </data>
+  <data name="Main_ToggleSidebarName" xml:space="preserve">
+    <value>切换历史侧边栏</value>
+  </data>
+  <data name="Main_ToggleSidebarTip" xml:space="preserve">
+    <value>切换侧边栏（历史记录）</value>
+  </data>
+  <data name="Models_Glossary_Any" xml:space="preserve">
+    <value>任意</value>
+  </data>
+  <data name="Models_Glossary_DoNotTranslate" xml:space="preserve">
+    <value>不翻译</value>
+  </data>
+  <data name="Models_Glossary_PairFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Models_History_Auto" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="Models_History_DayAgo" xml:space="preserve">
+    <value>{0} 天前</value>
+  </data>
+  <data name="Models_History_DaysAgo" xml:space="preserve">
+    <value>{0} 天前</value>
+  </data>
+  <data name="Models_History_DayShort" xml:space="preserve">
+    <value>{0} 天</value>
+  </data>
+  <data name="Models_History_HourAgo" xml:space="preserve">
+    <value>{0} 小时前</value>
+  </data>
+  <data name="Models_History_HoursAgo" xml:space="preserve">
+    <value>{0} 小时前</value>
+  </data>
+  <data name="Models_History_HourShort" xml:space="preserve">
+    <value>{0} 小时</value>
+  </data>
+  <data name="Models_History_JustNow" xml:space="preserve">
+    <value>刚刚</value>
+  </data>
+  <data name="Models_History_MinShort" xml:space="preserve">
+    <value>{0} 分钟</value>
+  </data>
+  <data name="Models_History_MinuteAgo" xml:space="preserve">
+    <value>{0} 分钟前</value>
+  </data>
+  <data name="Models_History_MinutesAgo" xml:space="preserve">
+    <value>{0} 分钟前</value>
+  </data>
+  <data name="Models_History_Now" xml:space="preserve">
+    <value>现在</value>
+  </data>
+  <data name="Models_Pricing_Tokens" xml:space="preserve">
+    <value>↑{0} ↓{1} tokens</value>
+  </data>
+  <data name="Models_Pricing_TokensApprox" xml:space="preserve">
+    <value>↑{0} ↓{1} tokens（约）</value>
+  </data>
+  <data name="Options_ActiveGlossaryTip" xml:space="preserve">
+    <value>当前语言对生效的术语规则（可在 设置 → 术语表 中管理）</value>
+  </data>
+  <data name="Options_ActivePresetTip" xml:space="preserve">
+    <value>当前预设（Ctrl+1…9 切换，Ctrl+P 轮换）</value>
+  </data>
+  <data name="Options_Addressee" xml:space="preserve">
+    <value>受话人</value>
+  </data>
+  <data name="Options_AddresseeName" xml:space="preserve">
+    <value>受话人性别</value>
+  </data>
+  <data name="Options_AddresseeTip" xml:space="preserve">
+    <value>对话对象的性别</value>
+  </data>
+  <data name="Options_ClearContextName" xml:space="preserve">
+    <value>清空翻译语境</value>
+  </data>
+  <data name="Options_ClearContextTip" xml:space="preserve">
+    <value>清空语境</value>
+  </data>
+  <data name="Options_ClearPresetName" xml:space="preserve">
+    <value>清除所选预设</value>
+  </data>
+  <data name="Options_ClearPresetTip" xml:space="preserve">
+    <value>停用预设并恢复编辑普通语境</value>
+  </data>
+  <data name="Options_Complexity" xml:space="preserve">
+    <value>复杂度</value>
+  </data>
+  <data name="Options_ComplexityComplex" xml:space="preserve">
+    <value>复杂</value>
+  </data>
+  <data name="Options_ComplexityComplexName" xml:space="preserve">
+    <value>复杂度：复杂</value>
+  </data>
+  <data name="Options_ComplexitySimple" xml:space="preserve">
+    <value>简洁</value>
+  </data>
+  <data name="Options_ComplexitySimpleName" xml:space="preserve">
+    <value>复杂度：简洁</value>
+  </data>
+  <data name="Options_ComplexityStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="Options_ComplexityStandardName" xml:space="preserve">
+    <value>复杂度：标准</value>
+  </data>
+  <data name="Options_Context" xml:space="preserve">
+    <value>语境</value>
+  </data>
+  <data name="Options_ContextBoxTip" xml:space="preserve">
+    <value>用于引导语气、领域与术语</value>
+  </data>
+  <data name="Options_ContextName" xml:space="preserve">
+    <value>翻译语境</value>
+  </data>
+  <data name="Options_ContextPlaceholder" xml:space="preserve">
+    <value>例如：正式商务邮件，或游戏内聊天…</value>
+  </data>
+  <data name="Options_ContextTip" xml:space="preserve">
+    <value>不会被翻译 — 仅用于引导语气、领域与术语</value>
+  </data>
+  <data name="Options_DeletePresetName" xml:space="preserve">
+    <value>删除所选预设</value>
+  </data>
+  <data name="Options_DetectLanguage" xml:space="preserve">
+    <value>检测语言</value>
+  </data>
+  <data name="Options_Formality" xml:space="preserve">
+    <value>正式度</value>
+  </data>
+  <data name="Options_FormalityDefault" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="Options_FormalityDefaultName" xml:space="preserve">
+    <value>正式度：默认</value>
+  </data>
+  <data name="Options_FormalityFormal" xml:space="preserve">
+    <value>正式</value>
+  </data>
+  <data name="Options_FormalityFormalName" xml:space="preserve">
+    <value>正式度：正式</value>
+  </data>
+  <data name="Options_FormalityInformal" xml:space="preserve">
+    <value>非正式</value>
+  </data>
+  <data name="Options_FormalityInformalName" xml:space="preserve">
+    <value>正式度：非正式</value>
+  </data>
+  <data name="Options_Gender_Female" xml:space="preserve">
+    <value>女性</value>
+  </data>
+  <data name="Options_Gender_Male" xml:space="preserve">
+    <value>男性</value>
+  </data>
+  <data name="Options_Gender_Unspecified" xml:space="preserve">
+    <value>未指定</value>
+  </data>
+  <data name="Options_ModifiedBadge" xml:space="preserve">
+    <value>已修改</value>
+  </data>
+  <data name="Options_MoreOptions" xml:space="preserve">
+    <value>更多选项</value>
+  </data>
+  <data name="Options_MoreOptionsName" xml:space="preserve">
+    <value>更多翻译选项</value>
+  </data>
+  <data name="Options_NewPreset" xml:space="preserve">
+    <value>新建…</value>
+  </data>
+  <data name="Options_NewPresetTip" xml:space="preserve">
+    <value>将当前语境与选项保存为命名预设</value>
+  </data>
+  <data name="Options_NoPreset" xml:space="preserve">
+    <value>无预设</value>
+  </data>
+  <data name="Options_PresetFlyoutHint" xml:space="preserve">
+    <value>使用已有名称保存将覆盖原预设。重命名会保留预设标识。下方的语境框会直接编辑所选预设。</value>
+  </data>
+  <data name="Options_PresetLabelTip" xml:space="preserve">
+    <value>“· 已修改”表示应用预设后又手动调整了语气选项；点击“还原”可重新应用该预设</value>
+  </data>
+  <data name="Options_PresetModified" xml:space="preserve">
+    <value>· 已修改</value>
+  </data>
+  <data name="Options_PresetName" xml:space="preserve">
+    <value>翻译预设</value>
+  </data>
+  <data name="Options_PresetNamePlaceholder" xml:space="preserve">
+    <value>Minecraft 游戏</value>
+  </data>
+  <data name="Options_PresetNameTitle" xml:space="preserve">
+    <value>预设名称</value>
+  </data>
+  <data name="Options_PresetPickerTip" xml:space="preserve">
+    <value>预设包含语境与语气选项（例如“Minecraft 游戏”）。下方的语境框用于编辑所选预设。Ctrl+1…9 选择预设，Ctrl+P 依次切换。</value>
+  </data>
+  <data name="Options_Quality" xml:space="preserve">
+    <value>质量</value>
+  </data>
+  <data name="Options_QualityBasic" xml:space="preserve">
+    <value>基础</value>
+  </data>
+  <data name="Options_QualityBasicName" xml:space="preserve">
+    <value>质量：基础</value>
+  </data>
+  <data name="Options_QualityBasicTip" xml:space="preserve">
+    <value>快速日常翻译：适合快速了解大意。</value>
+  </data>
+  <data name="Options_QualityBest" xml:space="preserve">
+    <value>最佳</value>
+  </data>
+  <data name="Options_QualityBestName" xml:space="preserve">
+    <value>质量：最佳</value>
+  </data>
+  <data name="Options_QualityBestTip" xml:space="preserve">
+    <value>专业级准确度，但速度较慢且提供商费用较高。</value>
+  </data>
+  <data name="Options_QualityStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="Options_QualityStandardName" xml:space="preserve">
+    <value>质量：标准</value>
+  </data>
+  <data name="Options_QualityStandardTip" xml:space="preserve">
+    <value>兼顾准确度、自然表达与响应速度。</value>
+  </data>
+  <data name="Options_RenamePreset" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Options_RenamePresetName" xml:space="preserve">
+    <value>重命名所选预设</value>
+  </data>
+  <data name="Options_Reset" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Options_ResetName" xml:space="preserve">
+    <value>重置翻译选项</value>
+  </data>
+  <data name="Options_ResetTip" xml:space="preserve">
+    <value>将语气、受众、语境和预设重置为默认</value>
+  </data>
+  <data name="Options_RestorePreset" xml:space="preserve">
+    <value>还原</value>
+  </data>
+  <data name="Options_RestorePresetName" xml:space="preserve">
+    <value>还原预设选项</value>
+  </data>
+  <data name="Options_RestorePresetTip" xml:space="preserve">
+    <value>重新应用所选预设的语气选项</value>
+  </data>
+  <data name="Options_SaveAsPreset" xml:space="preserve">
+    <value>存为预设</value>
+  </data>
+  <data name="Options_SaveAsPresetName" xml:space="preserve">
+    <value>将当前语境保存为预设</value>
+  </data>
+  <data name="Options_Speaker" xml:space="preserve">
+    <value>说话人</value>
+  </data>
+  <data name="Options_SpeakerName" xml:space="preserve">
+    <value>说话人性别</value>
+  </data>
+  <data name="Options_SpeakerTip" xml:space="preserve">
+    <value>文本所指代人物的性别</value>
+  </data>
+  <data name="Options_Style" xml:space="preserve">
+    <value>风格</value>
+  </data>
+  <data name="Options_StyleCreative" xml:space="preserve">
+    <value>创意</value>
+  </data>
+  <data name="Options_StyleCreativeName" xml:space="preserve">
+    <value>风格：创意</value>
+  </data>
+  <data name="Options_StyleLiteral" xml:space="preserve">
+    <value>直译</value>
+  </data>
+  <data name="Options_StyleLiteralName" xml:space="preserve">
+    <value>风格：直译</value>
+  </data>
+  <data name="Options_StyleNatural" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="Options_StyleNaturalName" xml:space="preserve">
+    <value>风格：自然</value>
+  </data>
+  <data name="Options_SwapLanguagesName" xml:space="preserve">
+    <value>互换语言</value>
+  </data>
+  <data name="Options_SwapLanguagesTip" xml:space="preserve">
+    <value>互换语言（可用时自动采用检测到的语言）</value>
+  </data>
+  <data name="Quick_CloseName" xml:space="preserve">
+    <value>关闭快速翻译</value>
+  </data>
+  <data name="Quick_CloseTip" xml:space="preserve">
+    <value>关闭 (Esc)</value>
+  </data>
+  <data name="Quick_Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Quick_CopyTip" xml:space="preserve">
+    <value>复制译文并关闭</value>
+  </data>
+  <data name="Quick_DetectedBadge" xml:space="preserve">
+    <value>检测到：{0}</value>
+  </data>
+  <data name="Quick_OpenInMain" xml:space="preserve">
+    <value>在 Hakata 中打开</value>
+  </data>
+  <data name="Quick_OpenInMainTip" xml:space="preserve">
+    <value>在 Hakata 主窗口中打开原文和译文</value>
+  </data>
+  <data name="Quick_PasteToApp" xml:space="preserve">
+    <value>粘贴到应用</value>
+  </data>
+  <data name="Quick_PinTargetName" xml:space="preserve">
+    <value>将目标语言固定为默认</value>
+  </data>
+  <data name="Quick_PresetName" xml:space="preserve">
+    <value>快速翻译预设</value>
+  </data>
+  <data name="Quick_ProgressName" xml:space="preserve">
+    <value>正在翻译</value>
+  </data>
+  <data name="Quick_QualityBasicName" xml:space="preserve">
+    <value>快速翻译质量：基础</value>
+  </data>
+  <data name="Quick_QualityBestName" xml:space="preserve">
+    <value>快速翻译质量：最佳</value>
+  </data>
+  <data name="Quick_QualityStandardName" xml:space="preserve">
+    <value>快速翻译质量：标准</value>
+  </data>
+  <data name="Quick_RetranslateTip" xml:space="preserve">
+    <value>重新翻译 (Ctrl+Enter)</value>
+  </data>
+  <data name="Quick_SourceName" xml:space="preserve">
+    <value>源文本</value>
+  </data>
+  <data name="Quick_SourcePlaceholder" xml:space="preserve">
+    <value>输入要翻译的文本（按 Ctrl+Enter 执行）…</value>
+  </data>
+  <data name="Quick_SwapLanguagesTip" xml:space="preserve">
+    <value>互换语言</value>
+  </data>
+  <data name="Quick_Title" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Quick_TranslateAnywayTip" xml:space="preserve">
+    <value>允许将此文本发送至翻译提供商</value>
+  </data>
+  <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
+    <value>无法注册全局热键 {0}（可能已被占用）。</value>
+  </data>
+  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
+    <value>已替换选中内容</value>
+  </data>
+  <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
+    <value>已替换变体</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Context" xml:space="preserve">
+    <value>学术论文摘要，需保持术语准确、论证逻辑完整。</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Name" xml:space="preserve">
+    <value>学术摘要</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Context" xml:space="preserve">
+    <value>客服回复，应友好清晰并直接回答问题。</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Name" xml:space="preserve">
+    <value>客服回复</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Context" xml:space="preserve">
+    <value>网游中的简短玩家聊天，常见俚语、缩写及标点缺失。</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Name" xml:space="preserve">
+    <value>游戏内聊天</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Context" xml:space="preserve">
+    <value>法律合同，需严格保留已定义术语及条款编号。</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Name" xml:space="preserve">
+    <value>法律合同</value>
+  </data>
+  <data name="Services_Secret_AgeSecretKey" xml:space="preserve">
+    <value>Age 私钥</value>
+  </data>
+  <data name="Services_Secret_AiApiKey" xml:space="preserve">
+    <value>AI API 密钥</value>
+  </data>
+  <data name="Services_Secret_AiSessionToken" xml:space="preserve">
+    <value>AI 会话令牌</value>
+  </data>
+  <data name="Services_Secret_AnthropicKey" xml:space="preserve">
+    <value>Anthropic API 密钥</value>
+  </data>
+  <data name="Services_Secret_ApiKey" xml:space="preserve">
+    <value>API 密钥</value>
+  </data>
+  <data name="Services_Secret_ApiKeyHeader" xml:space="preserve">
+    <value>API 密钥请求头</value>
+  </data>
+  <data name="Services_Secret_Assignment" xml:space="preserve">
+    <value>密钥或令牌赋值</value>
+  </data>
+  <data name="Services_Secret_AtlassianToken" xml:space="preserve">
+    <value>Atlassian API 令牌</value>
+  </data>
+  <data name="Services_Secret_AuthHeaderToken" xml:space="preserve">
+    <value>Authorization 请求头令牌</value>
+  </data>
+  <data name="Services_Secret_AwsAccessKey" xml:space="preserve">
+    <value>AWS 访问密钥</value>
+  </data>
+  <data name="Services_Secret_AwsSecretAccessKey" xml:space="preserve">
+    <value>AWS 秘密访问密钥</value>
+  </data>
+  <data name="Services_Secret_AwsSessionToken" xml:space="preserve">
+    <value>AWS 会话令牌</value>
+  </data>
+  <data name="Services_Secret_AzureSasToken" xml:space="preserve">
+    <value>Azure SAS 令牌</value>
+  </data>
+  <data name="Services_Secret_BearerToken" xml:space="preserve">
+    <value>Bearer 令牌</value>
+  </data>
+  <data name="Services_Secret_CerebrasKey" xml:space="preserve">
+    <value>Cerebras API 密钥</value>
+  </data>
+  <data name="Services_Secret_CloudflareToken" xml:space="preserve">
+    <value>Cloudflare API 令牌</value>
+  </data>
+  <data name="Services_Secret_ConnectionString" xml:space="preserve">
+    <value>连接字符串密钥</value>
+  </data>
+  <data name="Services_Secret_CryptoPrivateKey" xml:space="preserve">
+    <value>加密钱包私钥</value>
+  </data>
+  <data name="Services_Secret_CurlCredentials" xml:space="preserve">
+    <value>curl 凭据</value>
+  </data>
+  <data name="Services_Secret_CustomPattern" xml:space="preserve">
+    <value>自定义密钥规则</value>
+  </data>
+  <data name="Services_Secret_DatabricksToken" xml:space="preserve">
+    <value>Databricks 令牌</value>
+  </data>
+  <data name="Services_Secret_DigitalOceanToken" xml:space="preserve">
+    <value>DigitalOcean 令牌</value>
+  </data>
+  <data name="Services_Secret_DiscordToken" xml:space="preserve">
+    <value>Discord 令牌</value>
+  </data>
+  <data name="Services_Secret_DiscordWebhook" xml:space="preserve">
+    <value>Discord webhook URL</value>
+  </data>
+  <data name="Services_Secret_DockerCredentials" xml:space="preserve">
+    <value>Docker 仓库凭据</value>
+  </data>
+  <data name="Services_Secret_DopplerToken" xml:space="preserve">
+    <value>Doppler 令牌</value>
+  </data>
+  <data name="Services_Secret_FernetKey" xml:space="preserve">
+    <value>Fernet 加密密钥</value>
+  </data>
+  <data name="Services_Secret_FirecrawlKey" xml:space="preserve">
+    <value>Firecrawl API 密钥</value>
+  </data>
+  <data name="Services_Secret_FlyToken" xml:space="preserve">
+    <value>Fly.io 令牌</value>
+  </data>
+  <data name="Services_Secret_GcpServiceAccountKey" xml:space="preserve">
+    <value>GCP 服务账号密钥</value>
+  </data>
+  <data name="Services_Secret_GitHubToken" xml:space="preserve">
+    <value>GitHub 令牌</value>
+  </data>
+  <data name="Services_Secret_GitLabToken" xml:space="preserve">
+    <value>GitLab 令牌</value>
+  </data>
+  <data name="Services_Secret_GoogleApiKey" xml:space="preserve">
+    <value>Google / Gemini API 密钥</value>
+  </data>
+  <data name="Services_Secret_GoogleOAuthToken" xml:space="preserve">
+    <value>Google OAuth 令牌</value>
+  </data>
+  <data name="Services_Secret_GrafanaToken" xml:space="preserve">
+    <value>Grafana 令牌</value>
+  </data>
+  <data name="Services_Secret_GroqKey" xml:space="preserve">
+    <value>Groq API 密钥</value>
+  </data>
+  <data name="Services_Secret_HubSpotToken" xml:space="preserve">
+    <value>HubSpot 令牌</value>
+  </data>
+  <data name="Services_Secret_HuggingFaceToken" xml:space="preserve">
+    <value>Hugging Face 令牌</value>
+  </data>
+  <data name="Services_Secret_JweToken" xml:space="preserve">
+    <value>加密 JWT (JWE) 令牌</value>
+  </data>
+  <data name="Services_Secret_JwtToken" xml:space="preserve">
+    <value>JWT / 登录令牌</value>
+  </data>
+  <data name="Services_Secret_LangSmithKey" xml:space="preserve">
+    <value>LangSmith API 密钥</value>
+  </data>
+  <data name="Services_Secret_LinearKey" xml:space="preserve">
+    <value>Linear API 密钥</value>
+  </data>
+  <data name="Services_Secret_MailchimpKey" xml:space="preserve">
+    <value>Mailchimp API 密钥</value>
+  </data>
+  <data name="Services_Secret_MailgunKey" xml:space="preserve">
+    <value>Mailgun API 密钥</value>
+  </data>
+  <data name="Services_Secret_NeonKey" xml:space="preserve">
+    <value>Neon API 密钥</value>
+  </data>
+  <data name="Services_Secret_NetrcPassword" xml:space="preserve">
+    <value>netrc 密码</value>
+  </data>
+  <data name="Services_Secret_NewRelicKey" xml:space="preserve">
+    <value>New Relic API 密钥</value>
+  </data>
+  <data name="Services_Secret_NotionToken" xml:space="preserve">
+    <value>Notion 令牌</value>
+  </data>
+  <data name="Services_Secret_NpmrcToken" xml:space="preserve">
+    <value>npmrc 认证令牌</value>
+  </data>
+  <data name="Services_Secret_NvidiaKey" xml:space="preserve">
+    <value>NVIDIA API 密钥</value>
+  </data>
+  <data name="Services_Secret_OnePasswordToken" xml:space="preserve">
+    <value>1Password 令牌</value>
+  </data>
+  <data name="Services_Secret_OpaqueToken" xml:space="preserve">
+    <value>不透明登录或 API 令牌</value>
+  </data>
+  <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
+    <value>OpenRouter API 密钥</value>
+  </data>
+  <data name="Services_Secret_PackageToken" xml:space="preserve">
+    <value>包管理器仓库令牌</value>
+  </data>
+  <data name="Services_Secret_PasetoToken" xml:space="preserve">
+    <value>PASETO 认证令牌</value>
+  </data>
+  <data name="Services_Secret_PaymentCard" xml:space="preserve">
+    <value>银行卡号</value>
+  </data>
+  <data name="Services_Secret_PerplexityKey" xml:space="preserve">
+    <value>Perplexity API 密钥</value>
+  </data>
+  <data name="Services_Secret_PineconeKey" xml:space="preserve">
+    <value>Pinecone API 密钥</value>
+  </data>
+  <data name="Services_Secret_PlanetScaleToken" xml:space="preserve">
+    <value>PlanetScale 令牌</value>
+  </data>
+  <data name="Services_Secret_PostmanKey" xml:space="preserve">
+    <value>Postman API 密钥</value>
+  </data>
+  <data name="Services_Secret_PrivateKey" xml:space="preserve">
+    <value>私钥</value>
+  </data>
+  <data name="Services_Secret_PuttyPrivateKey" xml:space="preserve">
+    <value>PuTTY 私钥</value>
+  </data>
+  <data name="Services_Secret_RenderKey" xml:space="preserve">
+    <value>Render API 密钥</value>
+  </data>
+  <data name="Services_Secret_ReplicateToken" xml:space="preserve">
+    <value>Replicate API 令牌</value>
+  </data>
+  <data name="Services_Secret_ResendKey" xml:space="preserve">
+    <value>Resend API 密钥</value>
+  </data>
+  <data name="Services_Secret_SecretInContext" xml:space="preserve">
+    <value>上下文中的敏感信息</value>
+  </data>
+  <data name="Services_Secret_SendGridKey" xml:space="preserve">
+    <value>SendGrid API 密钥</value>
+  </data>
+  <data name="Services_Secret_SentryToken" xml:space="preserve">
+    <value>Sentry 令牌</value>
+  </data>
+  <data name="Services_Secret_SessionCookie" xml:space="preserve">
+    <value>会话 Cookie</value>
+  </data>
+  <data name="Services_Secret_ShopifyToken" xml:space="preserve">
+    <value>Shopify 令牌</value>
+  </data>
+  <data name="Services_Secret_SlackToken" xml:space="preserve">
+    <value>Slack 令牌</value>
+  </data>
+  <data name="Services_Secret_SlackWebhook" xml:space="preserve">
+    <value>Slack webhook URL</value>
+  </data>
+  <data name="Services_Secret_StripeKey" xml:space="preserve">
+    <value>Stripe API 密钥</value>
+  </data>
+  <data name="Services_Secret_SummaryMore" xml:space="preserve">
+    <value>{0}{1}（另有 {2} 项）</value>
+  </data>
+  <data name="Services_Secret_SupabaseToken" xml:space="preserve">
+    <value>Supabase 令牌</value>
+  </data>
+  <data name="Services_Secret_TailscaleKey" xml:space="preserve">
+    <value>Tailscale 密钥</value>
+  </data>
+  <data name="Services_Secret_TavilyKey" xml:space="preserve">
+    <value>Tavily API 密钥</value>
+  </data>
+  <data name="Services_Secret_TelegramToken" xml:space="preserve">
+    <value>Telegram 机器人令牌</value>
+  </data>
+  <data name="Services_Secret_TokenInUrl" xml:space="preserve">
+    <value>URL 中的令牌</value>
+  </data>
+  <data name="Services_Secret_TwilioKey" xml:space="preserve">
+    <value>Twilio API 密钥</value>
+  </data>
+  <data name="Services_Secret_UnverifiedIncomplete" xml:space="preserve">
+    <value>未验证内容（扫描未完成）</value>
+  </data>
+  <data name="Services_Secret_UrlCredentials" xml:space="preserve">
+    <value>包含内嵌凭据的 URL</value>
+  </data>
+  <data name="Services_Secret_UrlEmbeddedToken" xml:space="preserve">
+    <value>包含内嵌令牌的 URL</value>
+  </data>
+  <data name="Services_Secret_VaultToken" xml:space="preserve">
+    <value>HashiCorp Vault 令牌</value>
+  </data>
+  <data name="Services_Secret_VercelToken" xml:space="preserve">
+    <value>Vercel 令牌</value>
+  </data>
+  <data name="Services_Secret_VoyageKey" xml:space="preserve">
+    <value>Voyage AI API 密钥</value>
+  </data>
+  <data name="Services_Secret_WandbKey" xml:space="preserve">
+    <value>Weights &amp; Biases 密钥</value>
+  </data>
+  <data name="Services_Secret_WebhookSecret" xml:space="preserve">
+    <value>Webhook 签名密钥</value>
+  </data>
+  <data name="Services_Secret_XaiKey" xml:space="preserve">
+    <value>xAI API 密钥</value>
+  </data>
+  <data name="Services_Settings_CorruptKept" xml:space="preserve">
+    <value>无法读取 settings.json，已将其保留为 {0}</value>
+  </data>
+  <data name="Services_Settings_CorruptLost" xml:space="preserve">
+    <value>无法读取 settings.json，且无法保留该文件</value>
+  </data>
+  <data name="Services_Settings_DirNotWritable" xml:space="preserve">
+    <value>当前用户无权写入数据目录 {0}（是否归属于其他用户？）；将使用默认设置，更改不会被保存</value>
+  </data>
+  <data name="Services_Settings_KeyMismatch" xml:space="preserve">
+    <value>settings.json 与 history.key 不匹配（密钥文件已更换或数据已迁移）；本次运行的更改将不会被保存</value>
+  </data>
+  <data name="Services_Settings_KeyUnreadable" xml:space="preserve">
+    <value>settings.json 已加密，但无法读取 history.key（来自其他用户或设备）；本次运行的更改将不会被保存</value>
+  </data>
+  <data name="Services_Settings_PasswordProtected" xml:space="preserve">
+    <value>settings.json 受密码保护 - 请先解锁配置文件以加载设置</value>
+  </data>
+  <data name="Services_Settings_PlaintextRefused" xml:space="preserve">
+    <value>已存在配置文件密钥，拒绝加载明文 settings.json；本次运行的更改将不会被保存</value>
+  </data>
+  <data name="Services_Settings_ProfileKeyLocked" xml:space="preserve">
+    <value>配置文件密钥已锁定或无法读取</value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteLanguagesFailed" xml:space="preserve">
+    <value>未能保存常用语言：</value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteModelsFailed" xml:space="preserve">
+    <value>未能保存常用模型：</value>
+  </data>
+  <data name="Services_Settings_TransientNotice" xml:space="preserve">
+    <value>无法读取 settings.json（文件被锁定或拒绝访问）；本次运行的更改将不会被保存</value>
+  </data>
+  <data name="Services_Slot_DefaultModelHint" xml:space="preserve">
+    <value>默认：{0}</value>
+  </data>
+  <data name="Services_Slot_NoDefaultModel" xml:space="preserve">
+    <value>未设置默认模型</value>
+  </data>
+  <data name="Services_Slot_RouteTipModel" xml:space="preserve">
+    <value>发送至 {0} · {1}</value>
+  </data>
+  <data name="Services_Slot_RouteTipNoModel" xml:space="preserve">
+    <value>发送至 {0}（未设置模型）</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintDerived" xml:space="preserve">
+    <value>留空将请求发送至 {0}。当聊天 URL 不支持语音转写路由时（如 OpenRouter、Ollama、网关兼容路径）可设置此项。</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintSimple" xml:space="preserve">
+    <value>留空将请求发送至提供商基础 URL 下的 {0}。</value>
+  </data>
+  <data name="Services_Speech_MicUnsupportedPlatform" xml:space="preserve">
+    <value>麦克风录音仅支持 Windows 或 Linux。</value>
+  </data>
+  <data name="Services_Speech_PlainHttpWarning" xml:space="preserve">
+    <value>使用明文 HTTP - API 密钥将未经加密发送至此端点。</value>
+  </data>
+  <data name="Services_Speech_PlaybackUnsupportedPlatform" xml:space="preserve">
+    <value>音频播放仅支持 Windows 或 Linux。</value>
+  </data>
+  <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
+    <value>WAV 块“{0}”超出流末尾。</value>
+  </data>
+  <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
+    <value>不支持的 WAV 容器格式：{0}</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateData" xml:space="preserve">
+    <value>WAV 中存在重复的 data 块。</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateFmt" xml:space="preserve">
+    <value>WAV 中存在重复的 fmt 块。</value>
+  </data>
+  <data name="Services_Speech_WavFrameOverflow" xml:space="preserve">
+    <value>WAV 帧数超出 int32 范围。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidBlockAlign" xml:space="preserve">
+    <value>WAV 的 blockAlign 与声道数及 bitsPerSample 不匹配。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtChunk" xml:space="preserve">
+    <value>WAV 中的 fmt 块无效或被截断。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtParams" xml:space="preserve">
+    <value>WAV 的 fmt 参数无效。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidValidBits" xml:space="preserve">
+    <value>WAVE_FORMAT_EXTENSIBLE 中的 validBitsPerSample 无效。</value>
+  </data>
+  <data name="Services_Speech_WavMissingChunks" xml:space="preserve">
+    <value>WAV 中缺少 fmt 或 data 块。</value>
+  </data>
+  <data name="Services_Speech_WavTooManyChunks" xml:space="preserve">
+    <value>WAV 包含过多数据块。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedExtensible" xml:space="preserve">
+    <value>WAVE_FORMAT_EXTENSIBLE fmt 块被截断。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedFmtPayload" xml:space="preserve">
+    <value>WAV 中的 fmt 块载荷被截断。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedRiff" xml:space="preserve">
+    <value>RIFF 文件头被截断。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedCodec" xml:space="preserve">
+    <value>不支持的 WAV 编解码器 0x{0:X}。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedExtensibleCodec" xml:space="preserve">
+    <value>不支持的 WAVE_FORMAT_EXTENSIBLE 编解码器 0x{0:X}。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedFloatDepth" xml:space="preserve">
+    <value>不支持的 IEEE 浮点位深 {0}。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedPcmDepth" xml:space="preserve">
+    <value>不支持的 PCM 位深 {0}。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedSubformat" xml:space="preserve">
+    <value>不支持的 WAVE_FORMAT_EXTENSIBLE 子格式。</value>
+  </data>
+  <data name="Services_Updates_NoNotes" xml:space="preserve">
+    <value>未提供发行说明。</value>
+  </data>
+  <data name="Services_Updates_UnexpectedResponse" xml:space="preserve">
+    <value>更新服务器返回了意外响应 ({0})。</value>
+  </data>
+  <data name="Settings_About_AutoCheck_AutoName" xml:space="preserve">
+    <value>启动时检查更新</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Desc" xml:space="preserve">
+    <value>应用启动时在后台静默读取发布源</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Tip" xml:space="preserve">
+    <value>应用启动时静默读取发布源；仅当有新版本时才在“设置”按钮上显示更新图标</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
+    <value>启动时检查更新</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Label" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
+    <value>获取最新发布版本并与当前构建对比</value>
+  </data>
+  <data name="Settings_About_Help" xml:space="preserve">
+    <value>版本号为当前构建编译时的版本。点击“检查更新”将查看最新发布版本：Windows 安装版可直接下载并就地更新；便携版将打开版本发布页面。</value>
+  </data>
+  <data name="Settings_About_Icon_AutoName" xml:space="preserve">
+    <value>Hakata 图标</value>
+  </data>
+  <data name="Settings_About_License_AutoName" xml:space="preserve">
+    <value>打开 AGPL-3.0 许可证</value>
+  </data>
+  <data name="Settings_About_License_Text" xml:space="preserve">
+    <value>许可证</value>
+  </data>
+  <data name="Settings_About_License_Tip" xml:space="preserve">
+    <value>在浏览器中打开 GNU Affero General Public License v3 页面</value>
+  </data>
+  <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
+    <value>此构建尚未配置发布源，因此无法检查更新。</value>
+  </data>
+  <data name="Settings_About_ProjectPage_AutoName" xml:space="preserve">
+    <value>打开项目主页</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Text" xml:space="preserve">
+    <value>项目主页</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
+    <value>在浏览器中打开项目主页</value>
+  </data>
+  <data name="Settings_About_Subtitle" xml:space="preserve">
+    <value>构建信息、许可证与版本更新。</value>
+  </data>
+  <data name="Settings_About_Tagline" xml:space="preserve">
+    <value>桌面端文本翻译工具，可接入您自己的任意 OpenAI 兼容聊天补全 API 提供商。</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Settings_About_Updates_Header" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Settings_About_WhatsNew_AutoName" xml:space="preserve">
+    <value>查看更新日志</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Text" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
+    <value>打开包含发行说明的更新窗口</value>
+  </data>
+  <data name="Settings_Cancel" xml:space="preserve">
+    <value>取消  Esc</value>
+  </data>
+  <data name="Settings_Cancel_FirstRun" xml:space="preserve">
+    <value>稍后  Esc</value>
+  </data>
+  <data name="Settings_Common_Cancel_Label" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Settings_Common_Export_Label" xml:space="preserve">
+    <value>导出…</value>
+  </data>
+  <data name="Settings_Common_Import_Label" xml:space="preserve">
+    <value>导入…</value>
+  </data>
+  <data name="Settings_Common_Model_Label" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="Settings_Common_MoveDown_Label" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="Settings_Common_MoveUp_Label" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="Settings_Common_Provider_Label" xml:space="preserve">
+    <value>提供商</value>
+  </data>
+  <data name="Settings_Common_Reload_Label" xml:space="preserve">
+    <value>重新加载</value>
+  </data>
+  <data name="Settings_Common_ReloadModels_AutoName" xml:space="preserve">
+    <value>重新加载模型</value>
+  </data>
+  <data name="Settings_Common_Rename_Label" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Settings_Common_Reset_Label" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Settings_Common_SearchLanguage_Placeholder" xml:space="preserve">
+    <value>搜索语言…</value>
+  </data>
+  <data name="Settings_Discard_Confirm" xml:space="preserve">
+    <value>放弃</value>
+  </data>
+  <data name="Settings_Discard_Message" xml:space="preserve">
+    <value>设置已修改但尚未保存。确定要不保存并关闭吗？</value>
+  </data>
+  <data name="Settings_Discard_Title" xml:space="preserve">
+    <value>放弃更改？</value>
+  </data>
+  <data name="Settings_Display_Alternatives_AutoName" xml:space="preserve">
+    <value>备选译文数量</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Desc" xml:space="preserve">
+    <value>每次请求生成的备选译文数量（每次翻译会多发起 1 次请求）</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Title" xml:space="preserve">
+    <value>备选译文数量</value>
+  </data>
+  <data name="Settings_Display_Appearance_Header" xml:space="preserve">
+    <value>外观与翻译</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_AutoName" xml:space="preserve">
+    <value>启用双击 Ctrl+C 快速翻译</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
+    <value>连续两次复制相同文本时触发快速翻译 (Windows)</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
+    <value>选中文本后快速连按两次 Ctrl+C 即可打开快速翻译</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title" xml:space="preserve">
+    <value>双击 Ctrl+C</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_AutoName" xml:space="preserve">
+    <value>启用全局热键</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
+    <value>从任意应用捕获选中文本并翻译 (Windows)</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
+    <value>注册系统级快捷键以从任意应用翻译选中的文本</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Title" xml:space="preserve">
+    <value>全局热键</value>
+  </data>
+  <data name="Settings_Display_Help" xml:space="preserve">
+    <value>主题：点击主窗口顶部的 ☀ 按钮切换。音译会在西里尔字母、阿拉伯文、中日韩文字、假名、谚文、印度系文字或泰文下方添加一行拉丁字母转写：每次翻译完成后会额外发起一次请求，拉丁字母互译语言对会自动跳过。</value>
+  </data>
+  <data name="Settings_Display_History_Header" xml:space="preserve">
+    <value>历史与隐私</value>
+  </data>
+  <data name="Settings_Display_Language_AutoName" xml:space="preserve">
+    <value>应用语言</value>
+  </data>
+  <data name="Settings_Display_Language_Desc" xml:space="preserve">
+    <value>所有窗口使用的界面语言</value>
+  </data>
+  <data name="Settings_Display_Language_System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Settings_Display_Language_Title" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
+    <value>关闭时最小化到托盘</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
+    <value>关闭主窗口时隐藏到系统托盘而非退出程序</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip" xml:space="preserve">
+    <value>关闭主窗口时隐藏到系统托盘；通过托盘菜单中的“退出”来结束程序</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
+    <value>关闭时最小化到托盘</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
+    <value>快速翻译触发动作</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Desc" xml:space="preserve">
+    <value>显示紧凑弹窗，或直接翻译并粘贴覆盖选中文本</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Title" xml:space="preserve">
+    <value>触发动作</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Paste" xml:space="preserve">
+    <value>翻译并粘贴结果</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Popup" xml:space="preserve">
+    <value>显示快速翻译弹窗</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_AutoName" xml:space="preserve">
+    <value>快速翻译备选语言</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Desc" xml:space="preserve">
+    <value>当选中文本已是默认目标语言时改用此语言</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_SearchAutoName" xml:space="preserve">
+    <value>搜索备选语言</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Title" xml:space="preserve">
+    <value>备选语言</value>
+  </data>
+  <data name="Settings_Display_QuickFallbackAuto" xml:space="preserve">
+    <value>自动（英语 / 历史记录）</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_AutoName" xml:space="preserve">
+    <value>快速翻译默认预设</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Desc" xml:space="preserve">
+    <value>快速翻译使用的风格或预设组合</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Title" xml:space="preserve">
+    <value>默认预设</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_AutoName" xml:space="preserve">
+    <value>快速翻译默认目标语言</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Desc" xml:space="preserve">
+    <value>快速翻译弹窗启动时的目标语言（独立于主窗口）</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_SearchAutoName" xml:space="preserve">
+    <value>搜索目标语言</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Title" xml:space="preserve">
+    <value>默认目标语言</value>
+  </data>
+  <data name="Settings_Display_QuickTargetFollow" xml:space="preserve">
+    <value>跟随主窗口</value>
+  </data>
+  <data name="Settings_Display_QuickTier_AutoName" xml:space="preserve">
+    <value>快速翻译质量档位</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Desc" xml:space="preserve">
+    <value>快速翻译使用的模型档位</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Title" xml:space="preserve">
+    <value>质量档位</value>
+  </data>
+  <data name="Settings_Display_QuickTranslate_Header" xml:space="preserve">
+    <value>快速翻译与热键</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_AutoName" xml:space="preserve">
+    <value>在历史记录中保留备选译文与词汇解析</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Desc" xml:space="preserve">
+    <value>随每条历史记录保存附加信息，恢复时无需重新请求</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Tip" xml:space="preserve">
+    <value>将备选译文和词汇解析随历史记录一并保存，恢复历史条目时可直接显示</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Title" xml:space="preserve">
+    <value>保留备选译文与解析</value>
+  </data>
+  <data name="Settings_Display_Shortcut_AutoName" xml:space="preserve">
+    <value>全局热键快捷键</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc" xml:space="preserve">
+    <value>修饰键 + 按键组合，例如 Ctrl+Alt+T 或 Ctrl+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder" xml:space="preserve">
+    <value>Ctrl+Alt+T</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Title" xml:space="preserve">
+    <value>快捷键</value>
+  </data>
+  <data name="Settings_Display_ShowTray_AutoName" xml:space="preserve">
+    <value>显示托盘图标</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc" xml:space="preserve">
+    <value>在系统通知区域保留 Hakata 图标以便快速访问</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip" xml:space="preserve">
+    <value>在系统托盘显示图标，以便快速翻译和打开窗口</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title" xml:space="preserve">
+    <value>显示托盘图标</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_AutoName" xml:space="preserve">
+    <value>将历史侧边栏宽度重置为默认</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Label" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Tip" xml:space="preserve">
+    <value>恢复默认宽度；保存后生效</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_AutoName" xml:space="preserve">
+    <value>历史侧边栏宽度（像素）</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Desc" xml:space="preserve">
+    <value>宽度像素值 - 也可直接在主窗口拖动侧边栏边缘调整</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Title" xml:space="preserve">
+    <value>侧边栏宽度</value>
+  </data>
+  <data name="Settings_Display_StartInTray_AutoName" xml:space="preserve">
+    <value>启动时最小化到托盘</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc" xml:space="preserve">
+    <value>在后台静默启动，不打开主窗口（或传入 --tray 参数）</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip" xml:space="preserve">
+    <value>启动时不显示主窗口，直接驻留系统通知区域</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title" xml:space="preserve">
+    <value>启动时最小化到托盘</value>
+  </data>
+  <data name="Settings_Display_Subtitle" xml:space="preserve">
+    <value>主题、音译、热键、系统托盘与历史侧边栏。</value>
+  </data>
+  <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
+    <value>应用主题</value>
+  </data>
+  <data name="Settings_Display_Theme_Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Settings_Display_Theme_Desc" xml:space="preserve">
+    <value>所有窗口的配色方案</value>
+  </data>
+  <data name="Settings_Display_Theme_Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Settings_Display_Theme_System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Settings_Display_Theme_Title" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="Settings_Display_Title" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="Settings_Display_Translit_Header" xml:space="preserve">
+    <value>音译</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_AutoName" xml:space="preserve">
+    <value>显示音译</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Desc" xml:space="preserve">
+    <value>为非拉丁文字显示拉丁字母音译</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Tip" xml:space="preserve">
+    <value>为非拉丁文字显示拉丁字母音译</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Title" xml:space="preserve">
+    <value>显示音译</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_AutoName" xml:space="preserve">
+    <value>音译字符上限</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Desc" xml:space="preserve">
+    <value>允许音译的最大源文本字符数（设为 0 关闭）</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Title" xml:space="preserve">
+    <value>字符上限</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_AutoName" xml:space="preserve">
+    <value>同时在原文下方显示音译</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Desc" xml:space="preserve">
+    <value>关闭则保持源文本栏整洁，仅对译文进行音译</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Tip" xml:space="preserve">
+    <value>关闭则保持源文本栏整洁，仅对译文进行音译</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
+    <value>同时显示原文音译</value>
+  </data>
+  <data name="Settings_Display_Tray_Header" xml:space="preserve">
+    <value>系统托盘</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_AutoName" xml:space="preserve">
+    <value>添加术语规则</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Label" xml:space="preserve">
+    <value>添加规则</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Tip" xml:space="preserve">
+    <value>添加一条新的术语表规则</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Label" xml:space="preserve">
+    <value>区分大小写</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Tip" xml:space="preserve">
+    <value>勾选后，术语必须完全匹配字母大小写</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Desc" xml:space="preserve">
+    <value>选择上方列表中的行进行编辑或排序，或在下方填写字段以添加新规则。</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Header" xml:space="preserve">
+    <value>添加或编辑规则</value>
+  </data>
+  <data name="Settings_Glossary_Empty" xml:space="preserve">
+    <value>暂无术语规则。</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_AutoName" xml:space="preserve">
+    <value>启用规则</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_Tip" xml:space="preserve">
+    <value>启用或禁用此规则</value>
+  </data>
+  <data name="Settings_Glossary_Export_AutoName" xml:space="preserve">
+    <value>导出术语表</value>
+  </data>
+  <data name="Settings_Glossary_Export_DialogTitle" xml:space="preserve">
+    <value>导出术语表</value>
+  </data>
+  <data name="Settings_Glossary_Export_Error" xml:space="preserve">
+    <value>未能导出术语表：{0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Saved" xml:space="preserve">
+    <value>已保存 {0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Tip" xml:space="preserve">
+    <value>将全部术语规则保存到 JSON 文件</value>
+  </data>
+  <data name="Settings_Glossary_FileType" xml:space="preserve">
+    <value>术语表</value>
+  </data>
+  <data name="Settings_Glossary_From_Label" xml:space="preserve">
+    <value>从</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_AutoName" xml:space="preserve">
+    <value>规则源语言</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_SearchAutoName" xml:space="preserve">
+    <value>搜索源语言</value>
+  </data>
+  <data name="Settings_Glossary_Help" xml:space="preserve">
+    <value>定义固定译法或禁止翻译的专有名词。规则可应用于任意语言对，也可限定为特定的源语言和目标语言。</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedMany" xml:space="preserve">
+    <value>已添加 {0} 条规则</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedOne" xml:space="preserve">
+    <value>已添加 {0} 条规则</value>
+  </data>
+  <data name="Settings_Glossary_Import_AutoName" xml:space="preserve">
+    <value>导入术语表</value>
+  </data>
+  <data name="Settings_Glossary_Import_DialogTitle" xml:space="preserve">
+    <value>导入术语表</value>
+  </data>
+  <data name="Settings_Glossary_Import_Empty" xml:space="preserve">
+    <value>未能导入术语表：文件为空。</value>
+  </data>
+  <data name="Settings_Glossary_Import_Error" xml:space="preserve">
+    <value>未能导入术语表：{0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_ExpectedArray" xml:space="preserve">
+    <value>未能导入术语表：需要 JSON 数组格式。</value>
+  </data>
+  <data name="Settings_Glossary_Import_InvalidJson" xml:space="preserve">
+    <value>未能导入术语表：无效的 JSON 文件。</value>
+  </data>
+  <data name="Settings_Glossary_Import_NoNew" xml:space="preserve">
+    <value>该文件中没有新规则</value>
+  </data>
+  <data name="Settings_Glossary_Import_Tip" xml:space="preserve">
+    <value>从 JSON 文件合并导入术语规则</value>
+  </data>
+  <data name="Settings_Glossary_List_AutoName" xml:space="preserve">
+    <value>术语规则</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_AutoName" xml:space="preserve">
+    <value>下移术语规则</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_Tip" xml:space="preserve">
+    <value>将所选规则下移一行</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_AutoName" xml:space="preserve">
+    <value>上移术语规则</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_Tip" xml:space="preserve">
+    <value>将所选规则上移一行</value>
+  </data>
+  <data name="Settings_Glossary_RuleKind_AutoName" xml:space="preserve">
+    <value>规则类型</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_AutoName" xml:space="preserve">
+    <value>源术语</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_Placeholder" xml:space="preserve">
+    <value>源术语（例如：API key）</value>
+  </data>
+  <data name="Settings_Glossary_Subtitle" xml:space="preserve">
+    <value>应用于当前配置文件翻译的术语规则。更改立即生效。</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_AutoName" xml:space="preserve">
+    <value>固定译法</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_Placeholder" xml:space="preserve">
+    <value>固定译法（例如：API 密钥）</value>
+  </data>
+  <data name="Settings_Glossary_Title" xml:space="preserve">
+    <value>术语表</value>
+  </data>
+  <data name="Settings_Glossary_To_Label" xml:space="preserve">
+    <value>到</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_AutoName" xml:space="preserve">
+    <value>规则目标语言</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_SearchAutoName" xml:space="preserve">
+    <value>搜索目标语言</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_AutoName" xml:space="preserve">
+    <value>更新所选术语规则</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Label" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
+    <value>保存对所选规则的修改</value>
+  </data>
+  <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
+    <value>未能保存已忽略的更新：</value>
+  </data>
+  <data name="Settings_Models_Advanced_AutoName" xml:space="preserve">
+    <value>展开/收起高级模型参数</value>
+  </data>
+  <data name="Settings_Models_Advanced_Label" xml:space="preserve">
+    <value>高级</value>
+  </data>
+  <data name="Settings_Models_AllTiers_AutoName" xml:space="preserve">
+    <value>所有档位的默认推理强度</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Desc" xml:space="preserve">
+    <value>当某个档位未单独指定时使用的基础推理强度</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Tip" xml:space="preserve">
+    <value>默认推理强度；上方各档位单独设置时会覆盖此项</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Title" xml:space="preserve">
+    <value>全部档位</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Desc" xml:space="preserve">
+    <value>按段落或句子自动拆分长文本，并在分段间传递上下文</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Help" xml:space="preserve">
+    <value>防止提供商或本地模型截断或拒绝过长的输入。关闭后将始终在单次请求中发送完整文本。</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Title" xml:space="preserve">
+    <value>自动拆分长文本</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortAutoName" xml:space="preserve">
+    <value>基础档位推理强度</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortTip" xml:space="preserve">
+    <value>基础档位的推理强度</value>
+  </data>
+  <data name="Settings_Models_Basic_ModelAutoName" xml:space="preserve">
+    <value>基础档位模型</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderAutoName" xml:space="preserve">
+    <value>基础档位提供商</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderTip" xml:space="preserve">
+    <value>基础档位使用的提供商</value>
+  </data>
+  <data name="Settings_Models_Basic_Subtitle" xml:space="preserve">
+    <value>检测与音译</value>
+  </data>
+  <data name="Settings_Models_Basic_Title" xml:space="preserve">
+    <value>基础</value>
+  </data>
+  <data name="Settings_Models_Best_EffortAutoName" xml:space="preserve">
+    <value>最佳档位推理强度</value>
+  </data>
+  <data name="Settings_Models_Best_EffortTip" xml:space="preserve">
+    <value>最佳档位的推理强度</value>
+  </data>
+  <data name="Settings_Models_Best_ModelAutoName" xml:space="preserve">
+    <value>最佳档位模型</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderAutoName" xml:space="preserve">
+    <value>最佳档位提供商</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderTip" xml:space="preserve">
+    <value>最佳档位使用的提供商</value>
+  </data>
+  <data name="Settings_Models_Best_Subtitle" xml:space="preserve">
+    <value>细腻与复杂文本</value>
+  </data>
+  <data name="Settings_Models_Best_Title" xml:space="preserve">
+    <value>最佳</value>
+  </data>
+  <data name="Settings_Models_Col_Effort" xml:space="preserve">
+    <value>推理强度</value>
+  </data>
+  <data name="Settings_Models_Col_Tier" xml:space="preserve">
+    <value>档位</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Desc" xml:space="preserve">
+    <value>除非上方单独覆盖，否则应用于所有档位。</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Header" xml:space="preserve">
+    <value>默认推理强度</value>
+  </data>
+  <data name="Settings_Models_EffortOverridesFidelity" xml:space="preserve">
+    <value>已设置推理强度的档位将忽略此项。</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Desc" xml:space="preserve">
+    <value>默认情况下译文贴合原文措辞的程度。</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Header" xml:space="preserve">
+    <value>翻译忠实度</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_AutoName" xml:space="preserve">
+    <value>措辞风格：均衡</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Content" xml:space="preserve">
+    <value>均衡</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Tip" xml:space="preserve">
+    <value>准确且表达自然（0.2，默认）</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_AutoName" xml:space="preserve">
+    <value>措辞风格：创意</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Content" xml:space="preserve">
+    <value>创意</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Tip" xml:space="preserve">
+    <value>丰富而富有表现力 (1.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_AutoName" xml:space="preserve">
+    <value>措辞风格：精确</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Content" xml:space="preserve">
+    <value>精确</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Tip" xml:space="preserve">
+    <value>最直白且一致的措辞 (0.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_AutoName" xml:space="preserve">
+    <value>措辞风格：自然</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Content" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Tip" xml:space="preserve">
+    <value>更灵活、更地道的表达 (0.6)</value>
+  </data>
+  <data name="Settings_Models_Help" xml:space="preserve">
+    <value>每个质量档位（基础、标准、最佳）均可独立选择提供商、模型和推理强度。模型留空时将使用对应提供商的默认模型。语言检测和音译始终使用“基础”档位，备选译文和词汇解析则跟随您翻译时使用的档位。</value>
+  </data>
+  <data name="Settings_Models_HighCreativityWarning" xml:space="preserve">
+    <value>过高的创意度 (&gt; 1.0) 可能会降低翻译准确性。</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Desc" xml:space="preserve">
+    <value>关闭后由提供商自行决定最大输出长度</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Help" xml:space="preserve">
+    <value>在请求中设置 max_tokens。仅当提供商或网关要求显式限制输出长度，或长译文被截断时才需开启。</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Title" xml:space="preserve">
+    <value>限制输出长度</value>
+  </data>
+  <data name="Settings_Models_LoadHint" xml:space="preserve">
+    <value>尚未加载提供商的模型列表 - 点击上方的“重新加载”获取，或手动输入模型 ID。</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_AutoName" xml:space="preserve">
+    <value>最大输出 token 数</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Desc" xml:space="preserve">
+    <value>单次响应允许输出的最大 token 数</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Title" xml:space="preserve">
+    <value>最大 token 数</value>
+  </data>
+  <data name="Settings_Models_Reload_Tip" xml:space="preserve">
+    <value>加载或刷新所有提供商的模型列表</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_AutoName" xml:space="preserve">
+    <value>将温度重置为默认值</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
+    <value>恢复为“均衡” (0.2)</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
+    <value>拆分阈值（字符数）</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
+    <value>超过该字符数后触发自动拆分（本地小上下文窗口模型可调低此值）</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
+    <value>拆分阈值</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortAutoName" xml:space="preserve">
+    <value>标准档位推理强度</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortTip" xml:space="preserve">
+    <value>标准档位的推理强度</value>
+  </data>
+  <data name="Settings_Models_Standard_ModelAutoName" xml:space="preserve">
+    <value>标准档位模型</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderAutoName" xml:space="preserve">
+    <value>标准档位提供商</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderTip" xml:space="preserve">
+    <value>标准档位使用的提供商</value>
+  </data>
+  <data name="Settings_Models_Standard_Subtitle" xml:space="preserve">
+    <value>日常翻译</value>
+  </data>
+  <data name="Settings_Models_Standard_Title" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="Settings_Models_Subtitle" xml:space="preserve">
+    <value>为每个质量档位选择提供商、模型与推理强度。</value>
+  </data>
+  <data name="Settings_Models_Temperature_Desc" xml:space="preserve">
+    <value>微调采样随机性（0.0 到 2.0）</value>
+  </data>
+  <data name="Settings_Models_Temperature_Title" xml:space="preserve">
+    <value>精确温度</value>
+  </data>
+  <data name="Settings_Models_Tiers_Desc" xml:space="preserve">
+    <value>模型留空则使用该提供商的默认模型。</value>
+  </data>
+  <data name="Settings_Models_Tiers_Header" xml:space="preserve">
+    <value>质量档位</value>
+  </data>
+  <data name="Settings_Models_Title" xml:space="preserve">
+    <value>模型路由</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Desc" xml:space="preserve">
+    <value>大多数翻译建议使用“均衡” (0.2)</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Help" xml:space="preserve">
+    <value>控制译文的直译与创意程度（即模型温度）。精确 (0.0) 尽可能贴合原文且保持一致；均衡 (0.2，默认) 适合大多数翻译场景；自然 (0.6) 与创意 (1.0) 允许更自由的表达。推理模型会忽略此设置。</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
+    <value>措辞风格</value>
+  </data>
+  <data name="Settings_Presets_Empty" xml:space="preserve">
+    <value>暂无预设。</value>
+  </data>
+  <data name="Settings_Presets_Export_AutoName" xml:space="preserve">
+    <value>导出预设</value>
+  </data>
+  <data name="Settings_Presets_Export_DialogTitle" xml:space="preserve">
+    <value>导出预设</value>
+  </data>
+  <data name="Settings_Presets_Export_Error" xml:space="preserve">
+    <value>未能导出预设：{0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Saved" xml:space="preserve">
+    <value>已保存 {0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Tip" xml:space="preserve">
+    <value>将全部预设保存到 JSON 文件</value>
+  </data>
+  <data name="Settings_Presets_FileType" xml:space="preserve">
+    <value>预设</value>
+  </data>
+  <data name="Settings_Presets_Help" xml:space="preserve">
+    <value>预设是一组命名的翻译选项：包含语境文本以及正式度、复杂度、风格和双方性别。选中后将在主窗口立即应用全部设置。可在此重命名、排序、导入和导出。</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedMany" xml:space="preserve">
+    <value>已添加 {0} 个预设</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedOne" xml:space="preserve">
+    <value>已添加 {0} 个预设</value>
+  </data>
+  <data name="Settings_Presets_Import_AutoName" xml:space="preserve">
+    <value>导入预设</value>
+  </data>
+  <data name="Settings_Presets_Import_DialogTitle" xml:space="preserve">
+    <value>导入预设</value>
+  </data>
+  <data name="Settings_Presets_Import_Empty" xml:space="preserve">
+    <value>未能导入预设：文件为空。</value>
+  </data>
+  <data name="Settings_Presets_Import_Error" xml:space="preserve">
+    <value>未能导入预设：{0}</value>
+  </data>
+  <data name="Settings_Presets_Import_ExpectedArray" xml:space="preserve">
+    <value>未能导入预设：需要 JSON 数组格式。</value>
+  </data>
+  <data name="Settings_Presets_Import_InvalidJson" xml:space="preserve">
+    <value>未能导入预设：无效的 JSON 文件。</value>
+  </data>
+  <data name="Settings_Presets_Import_NoNew" xml:space="preserve">
+    <value>该文件中没有新预设</value>
+  </data>
+  <data name="Settings_Presets_Import_Tip" xml:space="preserve">
+    <value>从 JSON 文件合并导入预设：仅添加本地尚不存在的名称或 ID</value>
+  </data>
+  <data name="Settings_Presets_List_AutoName" xml:space="preserve">
+    <value>预设列表</value>
+  </data>
+  <data name="Settings_Presets_Manage_Desc" xml:space="preserve">
+    <value>预设还会保存正式度、复杂度、风格以及说话人与受话人性别。</value>
+  </data>
+  <data name="Settings_Presets_Manage_Header" xml:space="preserve">
+    <value>管理预设</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_AutoName" xml:space="preserve">
+    <value>下移预设</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_Tip" xml:space="preserve">
+    <value>将所选预设下移一行</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_AutoName" xml:space="preserve">
+    <value>上移预设</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_Tip" xml:space="preserve">
+    <value>将所选预设上移一行</value>
+  </data>
+  <data name="Settings_Presets_Name_AutoName" xml:space="preserve">
+    <value>预设名称</value>
+  </data>
+  <data name="Settings_Presets_Name_Placeholder" xml:space="preserve">
+    <value>法律合同</value>
+  </data>
+  <data name="Settings_Presets_Rename_AutoName" xml:space="preserve">
+    <value>重命名预设</value>
+  </data>
+  <data name="Settings_Presets_Rename_Tip" xml:space="preserve">
+    <value>将所选预设重命名为左侧输入框中的名称</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Label" xml:space="preserve">
+    <value>存为预设</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Tip" xml:space="preserve">
+    <value>将名称和当前选项保存为预设；同名将覆盖原预设</value>
+  </data>
+  <data name="Settings_Presets_Subtitle" xml:space="preserve">
+    <value>命名的翻译选项组合。更改立即生效。</value>
+  </data>
+  <data name="Settings_Presets_Title" xml:space="preserve">
+    <value>预设</value>
+  </data>
+  <data name="Settings_Profiles_Badge_Current" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="Settings_Profiles_Badge_OpenElsewhere" xml:space="preserve">
+    <value>已在其他窗口打开</value>
+  </data>
+  <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
+    <value>默认启动</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
+    <value>修改配置文件密码</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Label" xml:space="preserve">
+    <value>修改密码…</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
+    <value>使用新密码重新加密此配置文件的历史密钥</value>
+  </data>
+  <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
+    <value>克隆配置文件设置</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
+    <value>未能克隆“{0}”：{1}</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
+    <value>克隆…</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Tip" xml:space="preserve">
+    <value>创建一个包含此配置文件设置和 API 密钥的新配置文件</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelAutoName" xml:space="preserve">
+    <value>取消克隆配置文件</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelTip" xml:space="preserve">
+    <value>取消克隆</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmAutoName" xml:space="preserve">
+    <value>确认克隆配置文件</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmLabel" xml:space="preserve">
+    <value>创建克隆</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmTip" xml:space="preserve">
+    <value>创建克隆的配置文件</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Hint" xml:space="preserve">
+    <value>将设置和 API 密钥克隆到新配置文件（不会复制历史记录和密码）：</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_InputAutoName" xml:space="preserve">
+    <value>克隆配置文件名称</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
+    <value>新克隆配置文件名称…</value>
+  </data>
+  <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
+    <value>删除所选配置文件及其全部数据</value>
+  </data>
+  <data name="Settings_Profiles_DeleteBlocked" xml:space="preserve">
+    <value>删除此配置文件前，请先将其他配置文件设为默认启动项。</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Label" xml:space="preserve">
+    <value>前置窗口</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Tip" xml:space="preserve">
+    <value>将运行此配置文件的另一窗口带到前台</value>
+  </data>
+  <data name="Settings_Profiles_Help" xml:space="preserve">
+    <value>每个配置文件都将自己的历史记录、API 密钥和偏好设置存储在独立的文件夹中。您可以就地切换配置文件而无需重启，或在另一个窗口中打开其他配置文件。常规启动时将自动打开设为“默认启动”的配置文件。</value>
+  </data>
+  <data name="Settings_Profiles_List_AutoName" xml:space="preserve">
+    <value>配置文件列表</value>
+  </data>
+  <data name="Settings_Profiles_New_AutoName" xml:space="preserve">
+    <value>新配置文件名称</value>
+  </data>
+  <data name="Settings_Profiles_New_BtnAutoName" xml:space="preserve">
+    <value>创建配置文件</value>
+  </data>
+  <data name="Settings_Profiles_New_Label" xml:space="preserve">
+    <value>新建配置文件</value>
+  </data>
+  <data name="Settings_Profiles_New_Placeholder" xml:space="preserve">
+    <value>创建新工作区（例如：工作、个人、法律）…</value>
+  </data>
+  <data name="Settings_Profiles_New_Tip" xml:space="preserve">
+    <value>创建新的配置文件工作区</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_AutoName" xml:space="preserve">
+    <value>在新实例中打开</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Label" xml:space="preserve">
+    <value>新窗口</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Tip" xml:space="preserve">
+    <value>在单独的窗口中启动此配置文件</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_AutoName" xml:space="preserve">
+    <value>打开配置文件文件夹</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Label" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Tip" xml:space="preserve">
+    <value>在文件管理器中打开此配置文件的数据文件夹</value>
+  </data>
+  <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
+    <value>未能修改“{0}”的密码：{1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
+    <value>再次点击“确认移除”以移除“{0}”的密码保护</value>
+  </data>
+  <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
+    <value>使用密码保护此配置文件的设置、API 密钥和历史记录</value>
+  </data>
+  <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
+    <value>已为“{0}”启用密码保护</value>
+  </data>
+  <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
+    <value>无法读取“{0}”的历史密钥</value>
+  </data>
+  <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
+    <value>已移除“{0}”的密码保护</value>
+  </data>
+  <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
+    <value>未能移除“{0}”的密码：{1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
+    <value>未能设置“{0}”的密码：{1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_Title" xml:space="preserve">
+    <value>配置文件密码</value>
+  </data>
+  <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
+    <value>已更新“{0}”的密码</value>
+  </data>
+  <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
+    <value>移除此配置文件的密码保护</value>
+  </data>
+  <data name="Settings_Profiles_Rename_AutoName" xml:space="preserve">
+    <value>重命名配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Rename_InputAutoName" xml:space="preserve">
+    <value>将配置文件重命名为</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Placeholder" xml:space="preserve">
+    <value>重命名所选配置文件…</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
+    <value>重命名所选配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
+    <value>重置已锁定的配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmButton" xml:space="preserve">
+    <value>重置配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmMessage" xml:space="preserve">
+    <value>此操作将永久删除该配置文件中的所有设置、API 密钥和加密翻译历史，以便重新使用该配置，且无法撤销。</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
+    <value>重置“{0}”？</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
+    <value>已重置“{0}” - 所有数据已清空</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
+    <value>未能重置“{0}”：{1}</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
+    <value>重置配置文件…</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Tip" xml:space="preserve">
+    <value>忘记密码？清空此配置文件的所有设置、API 密钥和历史记录以重新开始</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_AutoName" xml:space="preserve">
+    <value>前置配置文件窗口</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Label" xml:space="preserve">
+    <value>前置</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Tip" xml:space="preserve">
+    <value>将此配置文件已打开的窗口带到前台</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_AutoName" xml:space="preserve">
+    <value>切换到配置文件</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Label" xml:space="preserve">
+    <value>切换</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Tip" xml:space="preserve">
+    <value>将当前窗口切换到此配置文件</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Label" xml:space="preserve">
+    <value>设为默认</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Tip" xml:space="preserve">
+    <value>常规启动时自动打开此配置文件</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_AutoName" xml:space="preserve">
+    <value>设置配置文件密码</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Label" xml:space="preserve">
+    <value>设置密码…</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
+    <value>使用密码加密此配置文件的历史密钥</value>
+  </data>
+  <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
+    <value>配置文件状态</value>
+  </data>
+  <data name="Settings_Profiles_Subtitle" xml:space="preserve">
+    <value>用于隔离翻译历史、API 密钥与设置的独立工作区。</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_AutoName" xml:space="preserve">
+    <value>切换配置文件</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Label" xml:space="preserve">
+    <value>在此切换</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Tip" xml:space="preserve">
+    <value>在当前窗口中加载此配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Title" xml:space="preserve">
+    <value>配置文件</value>
+  </data>
+  <data name="Settings_Providers_Add_AutoName" xml:space="preserve">
+    <value>添加提供商</value>
+  </data>
+  <data name="Settings_Providers_Add_Label" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="Settings_Providers_Add_Tip" xml:space="preserve">
+    <value>添加另一个提供商，例如在本地服务之外添加 OpenRouter</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_AutoName" xml:space="preserve">
+    <value>添加可选模型</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Label" xml:space="preserve">
+    <value>添加模型</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Tip" xml:space="preserve">
+    <value>向快速切换菜单和档位选择器添加模型 ID</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_AutoName" xml:space="preserve">
+    <value>添加自定义请求头</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Label" xml:space="preserve">
+    <value>添加请求头</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Tip" xml:space="preserve">
+    <value>添加自定义 HTTP 请求头</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_AutoName" xml:space="preserve">
+    <value>提供商 API 密钥</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_Label" xml:space="preserve">
+    <value>API 密钥（可选）</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_AutoName" xml:space="preserve">
+    <value>提供商基础 URL</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_Label" xml:space="preserve">
+    <value>基础 URL</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_AutoName" xml:space="preserve">
+    <value>提供商默认模型</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Label" xml:space="preserve">
+    <value>默认模型</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Placeholder" xml:space="preserve">
+    <value>留空或点击“重新加载”</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Tip" xml:space="preserve">
+    <value>此提供商的默认模型：路由到此提供商且未单独指定模型的档位将使用该模型。</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_AutoName" xml:space="preserve">
+    <value>可选模型</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Placeholder" xml:space="preserve">
+    <value>用于快速切换或未列出模型的 ID</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Tip" xml:space="preserve">
+    <value>显示在顶部快速切换菜单和档位选择器中</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_AutoName" xml:space="preserve">
+    <value>展开/收起附加模型</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Desc" xml:space="preserve">
+    <value>即使 /models 未返回，也显示在主窗口快速切换器和档位选择器中。</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Help" xml:space="preserve">
+    <value>此处列出的模型会出现在主窗口顶部的快速切换菜单和档位选择器中，即使提供商的 /models 接口未包含它们。</value>
+  </data>
+  <data name="Settings_Providers_FirstRunHint" xml:space="preserve">
+    <value>粘贴任意 OpenAI 兼容提供商的 API 链接。模型列表和默认模型将从该链接自动填充；如果提供商需要密钥，请填入 API 密钥。</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_AutoName" xml:space="preserve">
+    <value>自定义请求头名称</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_Placeholder" xml:space="preserve">
+    <value>请求头名称</value>
+  </data>
+  <data name="Settings_Providers_Headers_Desc" xml:space="preserve">
+    <value>发送至提供商请求的额外 HTTP 请求头（如 HTTP-Referer、X-Title）</value>
+  </data>
+  <data name="Settings_Providers_Headers_Title" xml:space="preserve">
+    <value>自定义请求头</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_AutoName" xml:space="preserve">
+    <value>自定义请求头值</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_Placeholder" xml:space="preserve">
+    <value>请求头值</value>
+  </data>
+  <data name="Settings_Providers_Help" xml:space="preserve">
+    <value>支持任意 OpenAI 兼容聊天补全 API：OpenAI、OpenRouter、Groq、Together、Ollama、LM Studio、vLLM… 可按需添加多个；未指定提供商的档位将默认使用列表中的第一个。</value>
+  </data>
+  <data name="Settings_Providers_HttpWarn_AutoName" xml:space="preserve">
+    <value>HTTP 警告</value>
+  </data>
+  <data name="Settings_Providers_Name_AutoName" xml:space="preserve">
+    <value>提供商名称</value>
+  </data>
+  <data name="Settings_Providers_Name_Label" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Settings_Providers_Name_Tip" xml:space="preserve">
+    <value>在“模型”和“语音”提供商选择器中显示的名称</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_AutoName" xml:space="preserve">
+    <value>展开/收起高级网络设置</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Help" xml:space="preserve">
+    <value>可选配置发送提供商请求时使用的 HTTP/SOCKS 代理及自定义 HTTP 请求头（如 HTTP-Referer 或 X-Title）。</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Title" xml:space="preserve">
+    <value>高级网络</value>
+  </data>
+  <data name="Settings_Providers_Proxy_AutoName" xml:space="preserve">
+    <value>HTTP 代理 URL</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Desc" xml:space="preserve">
+    <value>留空表示直连</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Placeholder" xml:space="preserve">
+    <value>http://127.0.0.1:8080 或 socks5://127.0.0.1:1080</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Tip" xml:space="preserve">
+    <value>用于提供商请求的可选 HTTP、HTTPS 或 SOCKS5 代理 URL</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Title" xml:space="preserve">
+    <value>HTTP 代理</value>
+  </data>
+  <data name="Settings_Providers_Reload_Tip" xml:space="preserve">
+    <value>重新加载所有提供商的模型列表</value>
+  </data>
+  <data name="Settings_Providers_Remove_AutoName" xml:space="preserve">
+    <value>移除提供商</value>
+  </data>
+  <data name="Settings_Providers_Remove_Tip" xml:space="preserve">
+    <value>移除此提供商</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_AutoName" xml:space="preserve">
+    <value>移除可选模型</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_Tip" xml:space="preserve">
+    <value>移除此可选模型</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_AutoName" xml:space="preserve">
+    <value>移除自定义请求头</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_Tip" xml:space="preserve">
+    <value>移除此自定义请求头</value>
+  </data>
+  <data name="Settings_Providers_Subtitle" xml:space="preserve">
+    <value>支持任意 OpenAI 兼容聊天补全 API；未指定提供商的档位默认使用第一个。</value>
+  </data>
+  <data name="Settings_Providers_Test_AutoName" xml:space="preserve">
+    <value>测试提供商连接</value>
+  </data>
+  <data name="Settings_Providers_Test_Label" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="Settings_Providers_Test_Tip" xml:space="preserve">
+    <value>通过每个提供商的 /models 接口验证 URL 与密钥</value>
+  </data>
+  <data name="Settings_Providers_Title" xml:space="preserve">
+    <value>提供商</value>
+  </data>
+  <data name="Settings_Providers_ToggleKey_Tip" xml:space="preserve">
+    <value>显示或隐藏所有提供商的密钥</value>
+  </data>
+  <data name="Settings_Save" xml:space="preserve">
+    <value>保存  Enter</value>
+  </data>
+  <data name="Settings_Save_Tip" xml:space="preserve">
+    <value>保存此对话框中的所有更改</value>
+  </data>
+  <data name="Settings_SaveDirty" xml:space="preserve">
+    <value>保存（有未保存的更改）  Enter</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>正在使用新设置运行，但保存失败：{0}</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Desc" xml:space="preserve">
+    <value>在快速切换器和档位选择器中显示的额外模型 ID</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Title" xml:space="preserve">
+    <value>附加模型</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Desc" xml:space="preserve">
+    <value>Bearer API 密钥（本地提供商可不填）</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Title" xml:space="preserve">
+    <value>API 密钥</value>
+  </data>
+  <data name="Settings_Search_AutoName" xml:space="preserve">
+    <value>搜索设置</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Desc" xml:space="preserve">
+    <value>OpenAI 兼容 API 端点 URL（如 https://host/v1）</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Title" xml:space="preserve">
+    <value>基础 URL</value>
+  </data>
+  <data name="Settings_Search_Clear_AutoName" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="Settings_Search_Clear_Tip" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Desc" xml:space="preserve">
+    <value>创建一个包含此配置文件设置和 API 密钥的新配置文件</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Title" xml:space="preserve">
+    <value>克隆配置文件</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Desc" xml:space="preserve">
+    <value>发送至提供商请求的额外 HTTP 请求头（如 HTTP-Referer、X-Title）</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Title" xml:space="preserve">
+    <value>自定义请求头</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Desc" xml:space="preserve">
+    <value>档位未单独指定模型时使用的提供商默认模型</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Title" xml:space="preserve">
+    <value>默认模型</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Desc" xml:space="preserve">
+    <value>删除所选配置文件及其全部数据</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Title" xml:space="preserve">
+    <value>删除配置文件</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Desc" xml:space="preserve">
+    <value>将运行此配置文件的另一窗口带到前台</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Title" xml:space="preserve">
+    <value>前置配置文件窗口</value>
+  </data>
+  <data name="Settings_Search_ManageProfiles" xml:space="preserve">
+    <value>管理配置文件</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Desc" xml:space="preserve">
+    <value>创建新的配置文件工作区</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Title" xml:space="preserve">
+    <value>新建配置文件</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Desc" xml:space="preserve">
+    <value>在单独的窗口中启动所选配置文件</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Title" xml:space="preserve">
+    <value>新窗口</value>
+  </data>
+  <data name="Settings_Search_NoResults" xml:space="preserve">
+    <value>没有匹配的设置项</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Desc" xml:space="preserve">
+    <value>在文件管理器中打开此配置文件的数据文件夹</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Title" xml:space="preserve">
+    <value>打开配置文件文件夹</value>
+  </data>
+  <data name="Settings_Search_Placeholder" xml:space="preserve">
+    <value>搜索… (Ctrl+F)</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Desc" xml:space="preserve">
+    <value>在“模型”和“语音”提供商选择器中显示的名称</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Title" xml:space="preserve">
+    <value>提供商名称</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Desc" xml:space="preserve">
+    <value>重命名所选配置文件</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Title" xml:space="preserve">
+    <value>重命名配置文件</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Desc" xml:space="preserve">
+    <value>清空此配置文件的所有设置、API 密钥和历史记录以重新开始</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Help" xml:space="preserve">
+    <value>忘记密码</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Title" xml:space="preserve">
+    <value>重置配置文件</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Desc" xml:space="preserve">
+    <value>常规启动时自动打开所选配置文件</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Help" xml:space="preserve">
+    <value>默认启动配置文件</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Title" xml:space="preserve">
+    <value>设为默认</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Desc" xml:space="preserve">
+    <value>在当前窗口中加载所选配置文件</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Title" xml:space="preserve">
+    <value>切换配置文件</value>
+  </data>
+  <data name="Settings_Search_TabFallback" xml:space="preserve">
+    <value>选项卡 {0}</value>
+  </data>
+  <data name="Settings_Search_TierFallback" xml:space="preserve">
+    <value>档位</value>
+  </data>
+  <data name="Settings_Search_TierFormat" xml:space="preserve">
+    <value>{0}档位</value>
+  </data>
+  <data name="Settings_Security_Help" xml:space="preserve">
+    <value>SecretGuard 会在文本发送至翻译或文本转语音提供商前于本地扫描。若检测到 API 密钥、登录令牌、私钥或凭据，Hakata 将暂停发送，供您清空、脱敏或使用本地占位符还原进行安全翻译。包含未脱敏敏感信息的翻译绝不会保存至历史记录。</value>
+  </data>
+  <data name="Settings_Security_HistoryNote" xml:space="preserve">
+    <value>历史记录保护始终开启：通过“仍然翻译”或“安全翻译”执行的翻译绝不会写入本地历史数据库。</value>
+  </data>
+  <data name="Settings_Security_Level_Off" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Settings_Security_Level_Standard" xml:space="preserve">
+    <value>标准（API 密钥、令牌、凭据）</value>
+  </data>
+  <data name="Settings_Security_Level_Strict" xml:space="preserve">
+    <value>严格（+ 银行卡号、加密私钥、更高熵检测）</value>
+  </data>
+  <data name="Settings_Security_LocalHistory_Header" xml:space="preserve">
+    <value>本地提供商与历史记录</value>
+  </data>
+  <data name="Settings_Security_MainProtect_AutoName" xml:space="preserve">
+    <value>在主窗口和语音中保护敏感信息与令牌</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Desc" xml:space="preserve">
+    <value>检测到敏感信息时暂停主窗口翻译及云端文本转语音</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Tip" xml:space="preserve">
+    <value>若检测到密钥或凭据，将暂停主窗口翻译并阻止云端 TTS 请求</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Title" xml:space="preserve">
+    <value>在主窗口与 TTS 中保护敏感信息</value>
+  </data>
+  <data name="Settings_Security_Protection_Header" xml:space="preserve">
+    <value>密钥与令牌保护</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_AutoName" xml:space="preserve">
+    <value>在快速翻译中保护敏感信息与令牌</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Desc" xml:space="preserve">
+    <value>检测到 API 密钥、登录令牌或凭据时暂停快速翻译</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Tip" xml:space="preserve">
+    <value>若文本疑似 API 密钥、登录令牌、私钥或密码，将暂停快速翻译的自动与手动翻译</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Title" xml:space="preserve">
+    <value>在快速翻译中保护敏感信息</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_AutoName" xml:space="preserve">
+    <value>敏感信息检测灵敏度</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Desc" xml:space="preserve">
+    <value>“标准”可拦截密钥、令牌和凭据；“严格”还会拦截银行卡号和加密钱包私钥</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Title" xml:space="preserve">
+    <value>检测灵敏度</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Desc" xml:space="preserve">
+    <value>当活动提供商运行在 localhost（如 Ollama、LM Studio）时不拦截翻译</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Tip" xml:space="preserve">
+    <value>当活动提供商 URL 指向 localhost 或回环地址时不因敏感信息而暂停</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Title" xml:space="preserve">
+    <value>本地提供商跳过敏感信息检查</value>
+  </data>
+  <data name="Settings_Security_Subtitle" xml:space="preserve">
+    <value>在文本离开设备前进行本地密钥与令牌保护。</value>
+  </data>
+  <data name="Settings_Security_Title" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Desc" xml:space="preserve">
+    <value>对相同的译文、模型和音色复用本地音频片段</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Tip" xml:space="preserve">
+    <value>将每次生成的音频保存在应用数据目录下的 sound-cache 文件夹中。相同的译文、模型和音色将直接播放而无需重新请求；关闭后每次都会重新合成且不缓存。</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Title" xml:space="preserve">
+    <value>缓存生成的音频</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Desc" xml:space="preserve">
+    <value>保留最近 N 条记录的音频（已收藏条目始终保留）</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Title" xml:space="preserve">
+    <value>缓存历史条目数</value>
+  </data>
+  <data name="Settings_Speech_Default_Desc" xml:space="preserve">
+    <value>留空则使用提供商默认值</value>
+  </data>
+  <data name="Settings_Speech_Default_Placeholder" xml:space="preserve">
+    <value>提供商默认</value>
+  </data>
+  <data name="Settings_Speech_Help" xml:space="preserve">
+    <value>源工具栏中的麦克风按钮会将录音发送至 /audio/transcriptions。译文工具栏中的朗读按钮会将译文发送至 /audio/speech 并播放返回音频。两者均使用下方各自选定的提供商，并在覆盖 URL 留空时自动从提供商推导出端点地址。</value>
+  </data>
+  <data name="Settings_Speech_Model_Help" xml:space="preserve">
+    <value>当提供商发布了音频模型列表时可从中选择，或手动输入任意模型 ID。留空则由提供商使用其默认模型。</value>
+  </data>
+  <data name="Settings_Speech_Price_Desc" xml:space="preserve">
+    <value>提供商未提供费用时的手动回退单价</value>
+  </data>
+  <data name="Settings_Speech_Reload_AutoName" xml:space="preserve">
+    <value>重新加载语音模型</value>
+  </data>
+  <data name="Settings_Speech_Reload_Tip" xml:space="preserve">
+    <value>加载或刷新所有提供商的模型和音色列表</value>
+  </data>
+  <data name="Settings_Speech_Stt_Desc" xml:space="preserve">
+    <value>通过源工具栏麦克风进行语音听写。</value>
+  </data>
+  <data name="Settings_Speech_Stt_Header" xml:space="preserve">
+    <value>语音转文本</value>
+  </data>
+  <data name="Settings_Speech_SttModel_AutoName" xml:space="preserve">
+    <value>语音转文本模型</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_AutoName" xml:space="preserve">
+    <value>每分钟手动转写单价</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_Title" xml:space="preserve">
+    <value>每分钟单价</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_AutoName" xml:space="preserve">
+    <value>语音转文本提供商</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_Desc" xml:space="preserve">
+    <value>处理语音转写请求的提供商</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_AutoName" xml:space="preserve">
+    <value>转写端点</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_Title" xml:space="preserve">
+    <value>转写 URL</value>
+  </data>
+  <data name="Settings_Speech_Subtitle" xml:space="preserve">
+    <value>麦克风语音转写 (/audio/transcriptions) 与译文朗读 (/audio/speech)。</value>
+  </data>
+  <data name="Settings_Speech_Title" xml:space="preserve">
+    <value>语音</value>
+  </data>
+  <data name="Settings_Speech_Tts_Desc" xml:space="preserve">
+    <value>通过译文工具栏进行朗读播放。</value>
+  </data>
+  <data name="Settings_Speech_Tts_Header" xml:space="preserve">
+    <value>文本转语音</value>
+  </data>
+  <data name="Settings_Speech_TtsModel_AutoName" xml:space="preserve">
+    <value>文本转语音模型</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_AutoName" xml:space="preserve">
+    <value>每百万字符手动合成单价</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_Title" xml:space="preserve">
+    <value>每百万字符单价</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_AutoName" xml:space="preserve">
+    <value>文本转语音提供商</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_Desc" xml:space="preserve">
+    <value>处理朗读语音合成的提供商</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_AutoName" xml:space="preserve">
+    <value>语音合成端点</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_Title" xml:space="preserve">
+    <value>语音合成 URL</value>
+  </data>
+  <data name="Settings_Speech_Url_Desc" xml:space="preserve">
+    <value>可选；留空则从提供商推导</value>
+  </data>
+  <data name="Settings_Speech_Url_Placeholder" xml:space="preserve">
+    <value>留空则自动推导</value>
+  </data>
+  <data name="Settings_Speech_Voice_Help" xml:space="preserve">
+    <value>提供商为上述模型公布的音色列表；未公布 TTS 目录时将提供 OpenAI 常用音色名。留空则使用提供商默认音色。</value>
+  </data>
+  <data name="Settings_Speech_Voice_Title" xml:space="preserve">
+    <value>音色</value>
+  </data>
+  <data name="Settings_Tab_About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Settings_Tab_Display" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="Settings_Tab_Glossary" xml:space="preserve">
+    <value>术语表</value>
+  </data>
+  <data name="Settings_Tab_Models" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="Settings_Tab_Presets" xml:space="preserve">
+    <value>预设</value>
+  </data>
+  <data name="Settings_Tab_Profiles" xml:space="preserve">
+    <value>配置文件</value>
+  </data>
+  <data name="Settings_Tab_Providers" xml:space="preserve">
+    <value>提供商</value>
+  </data>
+  <data name="Settings_Tab_Security" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="Settings_Tab_Speech" xml:space="preserve">
+    <value>语音</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Settings_Title_FirstRun" xml:space="preserve">
+    <value>配置您的提供商</value>
+  </data>
+  <data name="SettingsVM_About_CheckFailed" xml:space="preserve">
+    <value>检查更新失败：{0}</value>
+  </data>
+  <data name="SettingsVM_About_Checking" xml:space="preserve">
+    <value>正在检查…</value>
+  </data>
+  <data name="SettingsVM_About_LatestVersion" xml:space="preserve">
+    <value>您正在运行最新版本。</value>
+  </data>
+  <data name="SettingsVM_About_NoInternet" xml:space="preserve">
+    <value>无法连接互联网，请检查您的网络连接。</value>
+  </data>
+  <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
+    <value>此构建未配置发布源，因此无法检查更新。</value>
+  </data>
+  <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
+    <value>无法打开浏览器：{0}</value>
+  </data>
+  <data name="SettingsVM_About_RepoUnreachable" xml:space="preserve">
+    <value>无法连接到软件仓库。</value>
+  </data>
+  <data name="SettingsVM_About_UpdateAvailable" xml:space="preserve">
+    <value>有新版本 v{0} 可用 - 当前版本为 {1}。</value>
+  </data>
+  <data name="SettingsVM_Glossary_AnyLanguage" xml:space="preserve">
+    <value>任意语言</value>
+  </data>
+  <data name="SettingsVM_Glossary_ConfirmDelete" xml:space="preserve">
+    <value>确认？</value>
+  </data>
+  <data name="SettingsVM_Glossary_Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteArmedAuto" xml:space="preserve">
+    <value>删除 {0} - 再次点击确认</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteAuto" xml:space="preserve">
+    <value>删除术语规则</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTip" xml:space="preserve">
+    <value>删除所选规则</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTipArmed" xml:space="preserve">
+    <value>再次点击以删除此规则</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindDoNotTranslate" xml:space="preserve">
+    <value>不翻译</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindTranslateAs" xml:space="preserve">
+    <value>译为</value>
+  </data>
+  <data name="SettingsVM_Glossary_SaveFailedPrefix" xml:space="preserve">
+    <value>未能保存术语表：</value>
+  </data>
+  <data name="SettingsVM_Presets_ConfirmDelete" xml:space="preserve">
+    <value>确认？</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextDefault" xml:space="preserve">
+    <value>语境（不会被翻译，仅用于消歧）</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextForPreset" xml:space="preserve">
+    <value>“{0}”的语境（不会被翻译，仅用于消歧）</value>
+  </data>
+  <data name="SettingsVM_Presets_Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteArmedAuto" xml:space="preserve">
+    <value>删除 {0} - 再次点击确认</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteAuto" xml:space="preserve">
+    <value>删除预设</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTip" xml:space="preserve">
+    <value>删除所选预设</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTipArmed" xml:space="preserve">
+    <value>再次点击以删除此预设</value>
+  </data>
+  <data name="SettingsVM_Presets_DuplicateName" xml:space="preserve">
+    <value>已存在同名的预设</value>
+  </data>
+  <data name="SettingsVM_Presets_SaveFailedPrefix" xml:space="preserve">
+    <value>未能保存预设：</value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Open" xml:space="preserve">
+    <value>已打开</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
+    <value>当前窗口正在使用“{0}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
+    <value>当前窗口已在使用该配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
+    <value>已将“{0}”窗口前置</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
+    <value>内置默认配置文件不能重命名或删除。</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningElsewhere" xml:space="preserve">
+    <value>重命名或删除前，请先关闭正在使用此配置文件的另一个窗口。</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningHere" xml:space="preserve">
+    <value>重命名或删除此配置文件前，请先切换到其他配置文件。</value>
+  </data>
+  <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
+    <value>已将“{0}”的设置与 API 密钥克隆到“{1}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
+    <value>克隆前请先关闭正在使用“{0}”的另一个窗口</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmRemove" xml:space="preserve">
+    <value>确认移除</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountMany" xml:space="preserve">
+    <value>{0} 个配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountOne" xml:space="preserve">
+    <value>1 个配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_Created" xml:space="preserve">
+    <value>已创建配置文件“{0}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
+    <value>默认配置文件为内置配置，无法删除</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotRename" xml:space="preserve">
+    <value>默认配置文件为内置配置，无法重命名</value>
+  </data>
+  <data name="SettingsVM_Profiles_Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteArmedAuto" xml:space="preserve">
+    <value>删除 {0} - 再次点击确认</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteAuto" xml:space="preserve">
+    <value>删除配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
+    <value>常规启动会打开“{0}” - 删除前请先将其他配置文件设为默认启动项</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
+    <value>再次点击“确认删除”以移除“{0}”及其全部数据</value>
+  </data>
+  <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
+    <value>已删除配置文件“{0}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
+    <value>“{0}”已存在。</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
+    <value>请使用 1–32 个字母、数字、空格、&apos;.&apos;、&apos;_&apos; 或 &apos;-&apos;（不能为 &apos;default&apos;）。</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
+    <value>移除密码</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordArmedAuto" xml:space="preserve">
+    <value>移除 {0} 的密码 - 再次点击确认</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordAuto" xml:space="preserve">
+    <value>移除配置文件密码</value>
+  </data>
+  <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
+    <value>已将“{0}”重命名为“{1}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
+    <value>“{0}”正在另一个实例中运行 - 请先在那里关闭</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
+    <value>当前实例正在使用“{0}” - 请先切换到其他配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
+    <value>所选配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectFirst" xml:space="preserve">
+    <value>请先选择一个配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
+    <value>常规启动时现将默认打开“{0}”</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
+    <value>当前窗口正在使用</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHereProtected" xml:space="preserve">
+    <value>当前窗口正在使用 · 受密码保护</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltIn" xml:space="preserve">
+    <value>内置工作区</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltInProtected" xml:space="preserve">
+    <value>内置工作区 · 受密码保护</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_Custom" xml:space="preserve">
+    <value>自定义工作区</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_CustomProtected" xml:space="preserve">
+    <value>自定义工作区 · 受密码保护</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefault" xml:space="preserve">
+    <value>常规启动时打开</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefaultProtected" xml:space="preserve">
+    <value>常规启动时打开 · 受密码保护</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhere" xml:space="preserve">
+    <value>已在其他窗口打开</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhereProtected" xml:space="preserve">
+    <value>已在其他窗口打开 · 受密码保护</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchFailed" xml:space="preserve">
+    <value>无法切换 - 该配置文件可能已在其他窗口打开，或您取消了解锁</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchInProgress" xml:space="preserve">
+    <value>正在切换配置文件 - 请稍后再试</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModels" xml:space="preserve">
+    <value>附加模型</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModelsCount" xml:space="preserve">
+    <value>附加模型 ({0})</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_HttpWarn" xml:space="preserve">
+    <value>明文 HTTP - API 密钥将未经加密传输</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_UnnamedProvider" xml:space="preserve">
+    <value>未命名提供商</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedCount" xml:space="preserve">
+    <value>已连接 - 共 {0} 个可用模型。</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedMulti" xml:space="preserve">
+    <value>已连接 - {0} 个提供商（{1}）。</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedNoModels" xml:space="preserve">
+    <value>已连接 - 提供商未列出模型，请手动输入模型 ID。</value>
+  </data>
+  <data name="SettingsVM_Providers_Connecting" xml:space="preserve">
+    <value>正在连接…</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailed" xml:space="preserve">
+    <value>连接失败：{0}</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailedTimedOut" xml:space="preserve">
+    <value>连接失败：超时</value>
+  </data>
+  <data name="SettingsVM_Providers_DefaultName" xml:space="preserve">
+    <value>提供商 {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_EnterApiLinkFirst" xml:space="preserve">
+    <value>请先输入提供商的 API 链接。</value>
+  </data>
+  <data name="SettingsVM_Providers_ErrorFailure" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Hide" xml:space="preserve">
+    <value>隐藏</value>
+  </data>
+  <data name="SettingsVM_Providers_HideKeys" xml:space="preserve">
+    <value>隐藏 API 密钥</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedCount" xml:space="preserve">
+    <value>已加载 - 共 {0} 个可用模型。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedMulti" xml:space="preserve">
+    <value>已加载 - {0} 个提供商（{1}）。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedNoModels" xml:space="preserve">
+    <value>已加载 - 提供商未列出模型，请手动输入模型 ID。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadingModels" xml:space="preserve">
+    <value>正在加载模型…</value>
+  </data>
+  <data name="SettingsVM_Providers_ModelListUnavailable" xml:space="preserve">
+    <value>模型列表不可用 - 请手动输入模型 ID，或点击“测试”检查连接。</value>
+  </data>
+  <data name="SettingsVM_Providers_ProviderModelCount" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Show" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="SettingsVM_Providers_ShowKeys" xml:space="preserve">
+    <value>显示 API 密钥</value>
+  </data>
+  <data name="SettingsVM_Providers_TimedOutFailure" xml:space="preserve">
+    <value>{0}：超时</value>
+  </data>
+  <data name="SettingsVM_Providers_UsingPicked" xml:space="preserve">
+    <value>正在使用 {0}。</value>
+  </data>
+  <data name="SettingsVM_Slots_AddProviderFirst" xml:space="preserve">
+    <value>请先添加提供商</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultModelHint" xml:space="preserve">
+    <value>默认：{0}</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProvider" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProviderNamed" xml:space="preserve">
+    <value>默认 ({0})</value>
+  </data>
+  <data name="SettingsVM_Slots_EffortHint" xml:space="preserve">
+    <value>每个档位仅提供其所选提供商针对目标模型发布的推理强度（OpenRouter 为 reasoning.supported_efforts；对元数据使用命名空间的提供商则嵌套为 reasoning.supported）；未公布列表的模型将使用通用选项名。该值将作为 reasoning_effort 发送给推理模型；留空则不发送。设置推理强度的档位同时会省略 temperature 参数（推理模型不支持该参数）。</value>
+  </data>
+  <data name="SettingsVM_Slots_MissingProvider" xml:space="preserve">
+    <value>{0}（缺失）</value>
+  </data>
+  <data name="SettingsVM_Slots_NoDefaultModelSet" xml:space="preserve">
+    <value>未设置默认模型</value>
+  </data>
+  <data name="SettingsVM_Slots_NoModelSet" xml:space="preserve">
+    <value>未设置模型</value>
+  </data>
+  <data name="SettingsVM_Slots_NoProviderYet" xml:space="preserve">
+    <value>暂无提供商</value>
+  </data>
+  <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
+    <value>目录参考价：每百万 token 输入 {0} / 输出 {1}。</value>
+  </data>
+  <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
+    <value>提供商默认</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToModel" xml:space="preserve">
+    <value>发送至 {0} · {1}</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToNoModel" xml:space="preserve">
+    <value>发送至 {0}（未设置模型）</value>
+  </data>
+  <data name="Tier_Basic" xml:space="preserve">
+    <value>基础</value>
+  </data>
+  <data name="Tier_Best" xml:space="preserve">
+    <value>最佳</value>
+  </data>
+  <data name="Tier_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="Tray_HideToTray" xml:space="preserve">
+    <value>隐藏到托盘</value>
+  </data>
+  <data name="Tray_QuickTranslate" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>设置…</value>
+  </data>
+  <data name="Tray_ShowHakata" xml:space="preserve">
+    <value>显示 Hakata</value>
+  </data>
+  <data name="Tray_TranslateClipboard" xml:space="preserve">
+    <value>翻译剪贴板</value>
+  </data>
+  <data name="Updater_CloseWindowName" xml:space="preserve">
+    <value>关闭窗口</value>
+  </data>
+  <data name="Updater_DownloadUpdate" xml:space="preserve">
+    <value>下载更新</value>
+  </data>
+  <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
+    <value>忽略此版本或丢弃下载</value>
+  </data>
+  <data name="Updater_OpenLinkMessage" xml:space="preserve">
+    <value>要在浏览器中打开此地址吗？
+
+{0}</value>
+  </data>
+  <data name="Updater_OpenLinkTitle" xml:space="preserve">
+    <value>打开链接</value>
+  </data>
+  <data name="Updater_OpenReleasePageName" xml:space="preserve">
+    <value>打开发布页面</value>
+  </data>
+  <data name="Updater_ReleasePage" xml:space="preserve">
+    <value>发布页面</value>
+  </data>
+  <data name="Updater_RestartNow" xml:space="preserve">
+    <value>立即重启</value>
+  </data>
+  <data name="Updater_RestartNowName" xml:space="preserve">
+    <value>重启并应用更新</value>
+  </data>
+  <data name="Updater_Title" xml:space="preserve">
+    <value>发现新版本</value>
+  </data>
+  <data name="Updater_WhatsNew" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
+    <value>自定义请求头“{0}”无效。</value>
+  </data>
+  <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
+    <value>每个自定义请求头都需要填写名称。</value>
+  </data>
+  <data name="Validation_NoProviders" xml:space="preserve">
+    <value>请先添加提供商：粘贴其 API 链接。</value>
+  </data>
+  <data name="Validation_ProviderDuplicateName" xml:space="preserve">
+    <value>存在两个名为“{0}”的提供商。</value>
+  </data>
+  <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
+    <value>提供商“{0}”需要填写 http(s) 基础 URL。</value>
+  </data>
+  <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
+    <value>每个提供商都需要填写 http(s) 基础 URL。</value>
+  </data>
+  <data name="Validation_ProviderMissingName" xml:space="preserve">
+    <value>每个提供商都需要填写名称。</value>
+  </data>
+  <data name="Validation_ProxyInvalid" xml:space="preserve">
+    <value>HTTP 代理必须是有效的 http(s) 或 socks5 URL，或留空。</value>
+  </data>
+  <data name="Validation_SpeechToTextLabel" xml:space="preserve">
+    <value>语音转文本</value>
+  </data>
+  <data name="Validation_SpeechUrlInvalid" xml:space="preserve">
+    <value>{0}需要填写 http(s) URL，或留空。</value>
+  </data>
+  <data name="Validation_TextToSpeechLabel" xml:space="preserve">
+    <value>文本转语音</value>
+  </data>
+  <data name="Validation_TierMissingModel" xml:space="preserve">
+    <value>请为{0}档位选择一个模型。</value>
+  </data>
+  <data name="VM_Chrome_CouldNotSaveSettings" xml:space="preserve">
+    <value>未能保存设置：</value>
+  </data>
+  <data name="VM_Chrome_SettingsTipDefault" xml:space="preserve">
+    <value>提供商、模型与连接设置 (Ctrl+,)</value>
+  </data>
+  <data name="VM_Chrome_SettingsTipUpdate" xml:space="preserve">
+    <value>新版本 {0} 已发布 - 打开“设置”→“关于”查看</value>
+  </data>
+  <data name="VM_Dictation_Cancelled" xml:space="preserve">
+    <value>已取消转写</value>
+  </data>
+  <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
+    <value>麦克风不可用：{0}</value>
+  </data>
+  <data name="VM_Dictation_NoEndpoint" xml:space="preserve">
+    <value>{0} 没有可用的转写端点 - 请在 设置 → 语音转文本 中设置。</value>
+  </data>
+  <data name="VM_Dictation_NoSpeech" xml:space="preserve">
+    <value>未识别到语音</value>
+  </data>
+  <data name="VM_Dictation_NothingRecorded" xml:space="preserve">
+    <value>未录制到任何内容</value>
+  </data>
+  <data name="VM_Dictation_RecordingDiscarded" xml:space="preserve">
+    <value>已丢弃录音</value>
+  </data>
+  <data name="VM_Dictation_RecordingElapsed" xml:space="preserve">
+    <value>正在录音 - {0} - 点击麦克风停止并转写</value>
+  </data>
+  <data name="VM_Dictation_RecordingStart" xml:space="preserve">
+    <value>正在录音 - 点击麦克风停止并转写</value>
+  </data>
+  <data name="VM_Dictation_Speak" xml:space="preserve">
+    <value>语音输入</value>
+  </data>
+  <data name="VM_Dictation_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="VM_Dictation_TimedOut" xml:space="preserve">
+    <value>转写超时</value>
+  </data>
+  <data name="VM_Dictation_TipStart" xml:space="preserve">
+    <value>口述源文本：点击开始录音，再次点击进行转写</value>
+  </data>
+  <data name="VM_Dictation_TipStop" xml:space="preserve">
+    <value>停止录音并转写到源输入框</value>
+  </data>
+  <data name="VM_Dictation_TipUploading" xml:space="preserve">
+    <value>正在上传录音到语音提供商</value>
+  </data>
+  <data name="VM_Dictation_Transcribed" xml:space="preserve">
+    <value>已转写</value>
+  </data>
+  <data name="VM_Dictation_Transcribing" xml:space="preserve">
+    <value>正在转写…</value>
+  </data>
+  <data name="VM_Dictation_TranscribingWithModel" xml:space="preserve">
+    <value>正在使用 {0} 转写…</value>
+  </data>
+  <data name="VM_Dictation_WhatTranscription" xml:space="preserve">
+    <value>语音转写</value>
+  </data>
+  <data name="VM_History_AddedFavorite" xml:space="preserve">
+    <value>已添加到收藏</value>
+  </data>
+  <data name="VM_History_AddedFavoritesMany" xml:space="preserve">
+    <value>已将 {0} 条记录添加到收藏</value>
+  </data>
+  <data name="VM_History_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="VM_History_AllCount" xml:space="preserve">
+    <value>全部 ({0})</value>
+  </data>
+  <data name="VM_History_Clear" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
+    <value>再次点击“清空”以删除全部历史记录</value>
+  </data>
+  <data name="VM_History_ClearedStatus" xml:space="preserve">
+    <value>历史记录已清空</value>
+  </data>
+  <data name="VM_History_ClearTip" xml:space="preserve">
+    <value>清空全部历史记录（需二次确认）</value>
+  </data>
+  <data name="VM_History_ClearTipArmed" xml:space="preserve">
+    <value>再次点击以删除全部 {0} 条记录</value>
+  </data>
+  <data name="VM_History_Confirm" xml:space="preserve">
+    <value>确认？</value>
+  </data>
+  <data name="VM_History_ConfirmDelete" xml:space="preserve">
+    <value>确认删除？</value>
+  </data>
+  <data name="VM_History_CurrentFavoriteTipEmpty" xml:space="preserve">
+    <value>请先翻译内容再收藏</value>
+  </data>
+  <data name="VM_History_Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="VM_History_DeleteConfirmMany" xml:space="preserve">
+    <value>点击“确认？”以删除 {0} 条记录</value>
+  </data>
+  <data name="VM_History_DeleteConfirmOne" xml:space="preserve">
+    <value>点击“确认？”以删除此条记录</value>
+  </data>
+  <data name="VM_History_DeletedMany" xml:space="preserve">
+    <value>已从历史记录中删除 {0} 条记录</value>
+  </data>
+  <data name="VM_History_DeletedOne" xml:space="preserve">
+    <value>已从历史记录中删除</value>
+  </data>
+  <data name="VM_History_DeleteSelected" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="VM_History_DeleteTip" xml:space="preserve">
+    <value>删除所选记录（需二次确认）</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedMany" xml:space="preserve">
+    <value>再次点击以删除这 {0} 条记录</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedOne" xml:space="preserve">
+    <value>再次点击以删除此条记录</value>
+  </data>
+  <data name="VM_History_Empty" xml:space="preserve">
+    <value>暂无历史记录… 试着翻译点什么吧！</value>
+  </data>
+  <data name="VM_History_EmptyFavorites" xml:space="preserve">
+    <value>暂无收藏。翻译后点击星标即可收藏。</value>
+  </data>
+  <data name="VM_History_EmptySearch" xml:space="preserve">
+    <value>没有符合该搜索条件的历史记录。</value>
+  </data>
+  <data name="VM_History_EntryPlural" xml:space="preserve">
+    <value>{0} 条记录</value>
+  </data>
+  <data name="VM_History_EntrySingular" xml:space="preserve">
+    <value>{0} 条记录</value>
+  </data>
+  <data name="VM_History_Favorite" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="VM_History_Favorites" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="VM_History_FavoritesCount" xml:space="preserve">
+    <value>收藏 ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddMany" xml:space="preserve">
+    <value>将 {0} 条记录添加到收藏</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddOne" xml:space="preserve">
+    <value>添加到收藏</value>
+  </data>
+  <data name="VM_History_FavoriteTipEmpty" xml:space="preserve">
+    <value>请先翻译或选择一条记录以收藏</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveMany" xml:space="preserve">
+    <value>从收藏中移除 {0} 条记录</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveOne" xml:space="preserve">
+    <value>从收藏中移除</value>
+  </data>
+  <data name="VM_History_NothingToFavorite" xml:space="preserve">
+    <value>暂无可收藏的内容</value>
+  </data>
+  <data name="VM_History_RemovedFavorite" xml:space="preserve">
+    <value>已从收藏中移除</value>
+  </data>
+  <data name="VM_History_RemovedFavoritesMany" xml:space="preserve">
+    <value>已从收藏中移除 {0} 条记录</value>
+  </data>
+  <data name="VM_History_SearchMatch" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="VM_History_SelectEntryFirst" xml:space="preserve">
+    <value>请先选择一条记录</value>
+  </data>
+  <data name="VM_History_SelectionPlural" xml:space="preserve">
+    <value>已选 {0} 项</value>
+  </data>
+  <data name="VM_History_SelectionSingular" xml:space="preserve">
+    <value>已选 1 项</value>
+  </data>
+  <data name="VM_History_Spent" xml:space="preserve">
+    <value>已花费 {0}</value>
+  </data>
+  <data name="VM_History_SummaryWithSpend" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="VM_History_Unfavorite" xml:space="preserve">
+    <value>取消收藏</value>
+  </data>
+  <data name="VM_ModelMenu_NoProvider" xml:space="preserve">
+    <value>未连接提供商</value>
+  </data>
+  <data name="VM_ModelMenu_PickSaveFailed" xml:space="preserve">
+    <value>模型已切换，但未能保存设置：{0}</value>
+  </data>
+  <data name="VM_ModelMenu_ProviderDefault" xml:space="preserve">
+    <value>提供商默认 · {0}</value>
+  </data>
+  <data name="VM_ModelMenu_TierBackToDefault" xml:space="preserve">
+    <value>{0}档位已恢复为提供商默认模型</value>
+  </data>
+  <data name="VM_ModelMenu_TierSendsModel" xml:space="preserve">
+    <value>{0}档位现使用 {1}</value>
+  </data>
+  <data name="VM_ModelMenu_TitleEmpty" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="VM_ModelMenu_TitleTier" xml:space="preserve">
+    <value>模型 - {0}档位</value>
+  </data>
+  <data name="VM_Option_Complexity_Complex" xml:space="preserve">
+    <value>复杂</value>
+  </data>
+  <data name="VM_Option_Complexity_Simple" xml:space="preserve">
+    <value>简洁</value>
+  </data>
+  <data name="VM_Option_Complexity_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="VM_Option_Formality_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="VM_Option_Formality_Formal" xml:space="preserve">
+    <value>正式</value>
+  </data>
+  <data name="VM_Option_Formality_Informal" xml:space="preserve">
+    <value>非正式</value>
+  </data>
+  <data name="VM_Option_Gender_Female" xml:space="preserve">
+    <value>女性</value>
+  </data>
+  <data name="VM_Option_Gender_Male" xml:space="preserve">
+    <value>男性</value>
+  </data>
+  <data name="VM_Option_Gender_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="VM_Option_Style_Creative" xml:space="preserve">
+    <value>创意</value>
+  </data>
+  <data name="VM_Option_Style_Literal" xml:space="preserve">
+    <value>直译</value>
+  </data>
+  <data name="VM_Option_Style_Natural" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="VM_Quick_AddFavoriteTarget" xml:space="preserve">
+    <value>将 {0} 添加到常用语言</value>
+  </data>
+  <data name="VM_Quick_AlreadyInLanguage" xml:space="preserve">
+    <value>原文已是 {0} - 请选择其他目标语言。</value>
+  </data>
+  <data name="VM_Quick_AutoDetecting" xml:space="preserve">
+    <value>输入与 {0} 不符 - 正在自动检测…</value>
+  </data>
+  <data name="VM_Quick_Cleared" xml:space="preserve">
+    <value>已清空。</value>
+  </data>
+  <data name="VM_Quick_Done" xml:space="preserve">
+    <value>{0:0.1} 秒</value>
+  </data>
+  <data name="VM_Quick_DoneSafe" xml:space="preserve">
+    <value>安全完成 ({0:0.1} 秒) · 敏感信息未发送</value>
+  </data>
+  <data name="VM_Quick_DoneTruncated" xml:space="preserve">
+    <value>已截断 ({0:0.1} 秒)</value>
+  </data>
+  <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
+    <value>输入要翻译的文本 (Ctrl+Enter)。</value>
+  </data>
+  <data name="VM_Quick_LanguageFallback" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="VM_Quick_LanguageSummary" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="VM_Quick_NoModel" xml:space="preserve">
+    <value>无模型</value>
+  </data>
+  <data name="VM_Quick_NoProvider" xml:space="preserve">
+    <value>无提供商</value>
+  </data>
+  <data name="VM_Quick_NoProviderConfigured" xml:space="preserve">
+    <value>尚未配置提供商，请先打开设置。</value>
+  </data>
+  <data name="VM_Quick_NothingToTranslate" xml:space="preserve">
+    <value>没有可翻译的内容。</value>
+  </data>
+  <data name="VM_Quick_PasteFailed" xml:space="preserve">
+    <value>无法粘贴到目标应用，请改用“复制”。</value>
+  </data>
+  <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
+    <value>将译文粘贴到当前活动应用 (Enter)</value>
+  </data>
+  <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
+    <value>将译文粘贴到 {0} (Enter)</value>
+  </data>
+  <data name="VM_Quick_Pasting" xml:space="preserve">
+    <value>正在粘贴…</value>
+  </data>
+  <data name="VM_Quick_PinTargetPinned" xml:space="preserve">
+    <value>已固定为默认目标语言 ({0})；点击取消固定</value>
+  </data>
+  <data name="VM_Quick_PinTargetUnpinned" xml:space="preserve">
+    <value>将 {0} 固定为快速翻译默认目标语言</value>
+  </data>
+  <data name="VM_Quick_RemoveFavoriteTarget" xml:space="preserve">
+    <value>从常用语言中移除 {0}</value>
+  </data>
+  <data name="VM_Quick_SaveTargetFailed" xml:space="preserve">
+    <value>未能保存默认目标语言：</value>
+  </data>
+  <data name="VM_Quick_TargetPinned" xml:space="preserve">
+    <value>已将 {0} 固定为默认目标语言</value>
+  </data>
+  <data name="VM_Quick_TargetUnpinned" xml:space="preserve">
+    <value>已取消固定默认目标语言（改为跟随主窗口）</value>
+  </data>
+  <data name="VM_Quick_TranslationFailed" xml:space="preserve">
+    <value>翻译失败</value>
+  </data>
+  <data name="VM_Speak_AudioReady" xml:space="preserve">
+    <value>音频已就绪，可保存</value>
+  </data>
+  <data name="VM_Speak_ExportCancelled" xml:space="preserve">
+    <value>已取消导出</value>
+  </data>
+  <data name="VM_Speak_Listen" xml:space="preserve">
+    <value>朗读</value>
+  </data>
+  <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
+    <value>播放完成</value>
+  </data>
+  <data name="VM_Speak_PlaybackStopped" xml:space="preserve">
+    <value>播放已停止</value>
+  </data>
+  <data name="VM_Speak_PlayedFromCache" xml:space="preserve">
+    <value>已播放缓存音频</value>
+  </data>
+  <data name="VM_Speak_Rendering" xml:space="preserve">
+    <value>正在生成语音…</value>
+  </data>
+  <data name="VM_Speak_RenderingWithModel" xml:space="preserve">
+    <value>正在使用 {0} 生成语音…</value>
+  </data>
+  <data name="VM_Speak_SecretBlocked" xml:space="preserve">
+    <value>朗读已暂停 - 检测到疑似 {0}。</value>
+  </data>
+  <data name="VM_Speak_Speaking" xml:space="preserve">
+    <value>正在朗读…</value>
+  </data>
+  <data name="VM_Speak_SpeakingCached" xml:space="preserve">
+    <value>正在播放缓存音频…</value>
+  </data>
+  <data name="VM_Speak_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="VM_Speak_TipListen" xml:space="preserve">
+    <value>使用提供商的文本转语音模型朗读译文。按住 Ctrl 点击可重新生成</value>
+  </data>
+  <data name="VM_Speak_TipStop" xml:space="preserve">
+    <value>停止朗读译文</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeExport" xml:space="preserve">
+    <value>请先翻译，再导出音频</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeListen" xml:space="preserve">
+    <value>请先翻译，再朗读</value>
+  </data>
+  <data name="VM_Speak_WhatSound" xml:space="preserve">
+    <value>朗读</value>
+  </data>
+  <data name="VM_Tier_Basic" xml:space="preserve">
+    <value>基础</value>
+  </data>
+  <data name="VM_Tier_Best" xml:space="preserve">
+    <value>最佳</value>
+  </data>
+  <data name="VM_Tier_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="VM_Translate_AddedFavoriteLanguage" xml:space="preserve">
+    <value>已将 {0} 添加到常用语言</value>
+  </data>
+  <data name="VM_Translate_AddFavoriteLanguageTip" xml:space="preserve">
+    <value>将 {0} 添加到常用语言</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageHint" xml:space="preserve">
+    <value>原文已是 {0} — 请选择其他目标语言。</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageStatus" xml:space="preserve">
+    <value>原文已是 {0} — 请选择目标语言。</value>
+  </data>
+  <data name="VM_Translate_AlternativesCancelled" xml:space="preserve">
+    <value>已取消获取备选译文</value>
+  </data>
+  <data name="VM_Translate_AlternativesCount" xml:space="preserve">
+    <value>{0} 个备选译文</value>
+  </data>
+  <data name="VM_Translate_AlternativesFailed" xml:space="preserve">
+    <value>获取备选译文失败</value>
+  </data>
+  <data name="VM_Translate_AppliedAlternative" xml:space="preserve">
+    <value>已应用备选译文</value>
+  </data>
+  <data name="VM_Translate_AppliedVariant" xml:space="preserve">
+    <value>已应用变体</value>
+  </data>
+  <data name="VM_Translate_ApplyingVariant" xml:space="preserve">
+    <value>正在应用变体…</value>
+  </data>
+  <data name="VM_Translate_AskingAlternatives" xml:space="preserve">
+    <value>正在请求 {0} 个备选译文…</value>
+  </data>
+  <data name="VM_Translate_AskingInsights" xml:space="preserve">
+    <value>正在请求词汇解析…</value>
+  </data>
+  <data name="VM_Translate_BackTranslating" xml:space="preserve">
+    <value>正在回译…</value>
+  </data>
+  <data name="VM_Translate_BackTranslationCancelled" xml:space="preserve">
+    <value>已取消回译</value>
+  </data>
+  <data name="VM_Translate_BackTranslationFailed" xml:space="preserve">
+    <value>回译失败</value>
+  </data>
+  <data name="VM_Translate_BackTranslationReady" xml:space="preserve">
+    <value>回译已就绪</value>
+  </data>
+  <data name="VM_Translate_Cancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="VM_Translate_CancelledPartial" xml:space="preserve">
+    <value>已取消 - 部分结果已保存至历史记录</value>
+  </data>
+  <data name="VM_Translate_CharCountPlural" xml:space="preserve">
+    <value>{0} 个字符</value>
+  </data>
+  <data name="VM_Translate_CharCountSingular" xml:space="preserve">
+    <value>{0} 个字符</value>
+  </data>
+  <data name="VM_Translate_ClipboardEmpty" xml:space="preserve">
+    <value>剪贴板中没有文本</value>
+  </data>
+  <data name="VM_Translate_Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="VM_Translate_Detected" xml:space="preserve">
+    <value>检测到 ({0})</value>
+  </data>
+  <data name="VM_Translate_Done" xml:space="preserve">
+    <value>完成，耗时 {0:0.0} 秒</value>
+  </data>
+  <data name="VM_Translate_DoneSafely" xml:space="preserve">
+    <value>完成，耗时 {0:0.0} 秒 - 已安全翻译（敏感信息保留在本地）</value>
+  </data>
+  <data name="VM_Translate_DoneTruncated" xml:space="preserve">
+    <value>完成，耗时 {0:0.0} 秒 - 已达输出上限，结果可能不完整</value>
+  </data>
+  <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
+    <value>附加请求已暂停 ({0}) - 译文中检测到疑似 {1}。</value>
+  </data>
+  <data name="VM_Translate_ExtrasSecretBlocked" xml:space="preserve">
+    <value>附加请求已暂停 ({0}) - 检测到疑似 {1}。</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatAlternatives" xml:space="preserve">
+    <value>备选译文</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatBackTranslate" xml:space="preserve">
+    <value>回译</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatInsights" xml:space="preserve">
+    <value>词汇解析</value>
+  </data>
+  <data name="VM_Translate_FavoriteLanguageTip" xml:space="preserve">
+    <value>收藏此语言</value>
+  </data>
+  <data name="VM_Translate_FlippedTarget" xml:space="preserve">
+    <value>输入为 {0} — 已将目标语言切换为 {1}。</value>
+  </data>
+  <data name="VM_Translate_GlossaryCount" xml:space="preserve">
+    <value>术语表 · {0}</value>
+  </data>
+  <data name="VM_Translate_GlossaryOne" xml:space="preserve">
+    <value>术语表 · 1</value>
+  </data>
+  <data name="VM_Translate_InsightsCancelled" xml:space="preserve">
+    <value>已取消词汇解析</value>
+  </data>
+  <data name="VM_Translate_InsightsCount" xml:space="preserve">
+    <value>{0} 个词汇含变体</value>
+  </data>
+  <data name="VM_Translate_InsightsFailed" xml:space="preserve">
+    <value>词汇解析失败</value>
+  </data>
+  <data name="VM_Translate_NoAlternatives" xml:space="preserve">
+    <value>未返回备选译文</value>
+  </data>
+  <data name="VM_Translate_NoBackTranslation" xml:space="preserve">
+    <value>未返回回译结果</value>
+  </data>
+  <data name="VM_Translate_NoInsights" xml:space="preserve">
+    <value>未返回词汇解析</value>
+  </data>
+  <data name="VM_Translate_NoModel" xml:space="preserve">
+    <value>未设置模型</value>
+  </data>
+  <data name="VM_Translate_NoProvider" xml:space="preserve">
+    <value>未连接提供商</value>
+  </data>
+  <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
+    <value>没有可翻译的内容</value>
+  </data>
+  <data name="VM_Translate_OnlySecrets" xml:space="preserve">
+    <value>无可翻译内容 - 输入仅包含敏感信息。</value>
+  </data>
+  <data name="VM_Translate_OptionAddressee" xml:space="preserve">
+    <value>受话人：{0}</value>
+  </data>
+  <data name="VM_Translate_OptionComplexity" xml:space="preserve">
+    <value>复杂度：{0}</value>
+  </data>
+  <data name="VM_Translate_OptionContextSet" xml:space="preserve">
+    <value>已设置语境</value>
+  </data>
+  <data name="VM_Translate_OptionFormality" xml:space="preserve">
+    <value>正式度：{0}</value>
+  </data>
+  <data name="VM_Translate_OptionSpeaker" xml:space="preserve">
+    <value>说话人：{0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryActive" xml:space="preserve">
+    <value>已启用选项：{0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryDefault" xml:space="preserve">
+    <value>正式度、复杂度、风格、说话人与受话人性别、语境</value>
+  </data>
+  <data name="VM_Translate_OptionStyle" xml:space="preserve">
+    <value>风格：{0}</value>
+  </data>
+  <data name="VM_Translate_ReadingNuance" xml:space="preserve">
+    <value>正在分析语感…</value>
+  </data>
+  <data name="VM_Translate_RemovedFavoriteLanguage" xml:space="preserve">
+    <value>已从常用语言中移除 {0}</value>
+  </data>
+  <data name="VM_Translate_RemoveFavoriteLanguageTip" xml:space="preserve">
+    <value>从常用语言中移除 {0}</value>
+  </data>
+  <data name="VM_Translate_RestoredFromHistory" xml:space="preserve">
+    <value>已从历史记录恢复</value>
+  </data>
+  <data name="VM_Translate_Reverted" xml:space="preserve">
+    <value>已还原为初始译文</value>
+  </data>
+  <data name="VM_Translate_SameLanguage" xml:space="preserve">
+    <value>源语言和目标语言均为 {0} - 请选择其他目标语言。</value>
+  </data>
+  <data name="VM_Translate_SameLanguageHint" xml:space="preserve">
+    <value>源语言和目标语言均为 {0} — 请选择其他目标语言。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedAllowed" xml:space="preserve">
+    <value>检测到疑似 {0} - 已允许本次翻译（不会保存到历史记录）。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedBlocked" xml:space="preserve">
+    <value>检测到疑似 {0}。已暂停翻译以防凭据泄露。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedOnly" xml:space="preserve">
+    <value>检测到疑似 {0} - 没有其他可翻译内容。</value>
+  </data>
+  <data name="VM_Translate_SecretFallback" xml:space="preserve">
+    <value>敏感信息</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteAllowed" xml:space="preserve">
+    <value>敏感信息扫描未能验证完整输入 - 已允许本次翻译（不会保存到历史记录）。</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteBlocked" xml:space="preserve">
+    <value>未能验证完整输入是否包含敏感信息，翻译已暂停。</value>
+  </data>
+  <data name="VM_Translate_SecretPaused" xml:space="preserve">
+    <value>翻译已暂停 - 检测到疑似敏感信息。</value>
+  </data>
+  <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
+    <value>请先选中要替换的短语，再点击“应用”</value>
+  </data>
+  <data name="VM_Translate_SourceSetTo" xml:space="preserve">
+    <value>源语言已设为 {0}</value>
+  </data>
+  <data name="VM_Translate_StaleLanguagesChanged" xml:space="preserve">
+    <value>语言已更改</value>
+  </data>
+  <data name="VM_Translate_StaleOptionsChanged" xml:space="preserve">
+    <value>选项已更改</value>
+  </data>
+  <data name="VM_Translate_StaleRetranslateFirst" xml:space="preserve">
+    <value>{0} - 请先按 Ctrl+Enter 重新翻译</value>
+  </data>
+  <data name="VM_Translate_StaleSourceEdited" xml:space="preserve">
+    <value>源文本已编辑</value>
+  </data>
+  <data name="VM_Translate_StaleStatus" xml:space="preserve">
+    <value>{0} - 按 Ctrl+Enter 重新翻译</value>
+  </data>
+  <data name="VM_Translate_TranslateFirstThenAsk" xml:space="preserve">
+    <value>请先完成翻译，再获取{0}</value>
+  </data>
+  <data name="VM_Translate_Translating" xml:space="preserve">
+    <value>正在翻译…</value>
+  </data>
+  <data name="VM_Translate_TranslatingChunk" xml:space="preserve">
+    <value>正在翻译 ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafely" xml:space="preserve">
+    <value>正在安全翻译…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafelyChunk" xml:space="preserve">
+    <value>正在安全翻译 ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_UnknownSourceLanguage" xml:space="preserve">
+    <value>“{0}”不是已知语言 — 将改用自动检测。</value>
+  </data>
+  <data name="VM_Translate_UnknownTargetLanguage" xml:space="preserve">
+    <value>“{0}”不是已知语言 — 将保留原目标语言。</value>
+  </data>
+  <data name="VM_Translate_VariantApplyCancelled" xml:space="preserve">
+    <value>已取消应用变体</value>
+  </data>
+  <data name="VM_Translate_WhatAlternativesCap" xml:space="preserve">
+    <value>备选译文</value>
+  </data>
+  <data name="VM_Translate_WhatApplyVariant" xml:space="preserve">
+    <value>应用变体</value>
+  </data>
+  <data name="VM_Translate_WhatBackTranslateCap" xml:space="preserve">
+    <value>回译</value>
+  </data>
+  <data name="VM_Translate_WhatInsightsCap" xml:space="preserve">
+    <value>词汇解析</value>
+  </data>
+  <data name="VM_Translate_WhatTranslation" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="VM_Update_DiscardDownload" xml:space="preserve">
+    <value>丢弃下载</value>
+  </data>
+  <data name="VM_Update_Heading" xml:space="preserve">
+    <value>发现新版本</value>
+  </data>
+  <data name="VM_Update_Ignore" xml:space="preserve">
+    <value>忽略</value>
+  </data>
+  <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
+    <value>无法打开发布页面：链接不安全或无法打开。</value>
+  </data>
+  <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
+    <value>未能移除已下载的更新。</value>
+  </data>
+  <data name="VM_Update_StateDownloadFailed" xml:space="preserve">
+    <value>未能完成下载 - 请重试，或访问发布页面手动下载。</value>
+  </data>
+  <data name="VM_Update_StateDownloading" xml:space="preserve">
+    <value>正在下载…</value>
+  </data>
+  <data name="VM_Update_StateInfoElevated" xml:space="preserve">
+    <value>当前正以管理员身份运行 - 请以普通权限重新启动以下载并安装更新，或前往发布页面下载。</value>
+  </data>
+  <data name="VM_Update_StateInfoElevatedStaged" xml:space="preserve">
+    <value>v{0} 已下载 - 将在下次以非管理员权限启动时应用。</value>
+  </data>
+  <data name="VM_Update_StateInfoPortable" xml:space="preserve">
+    <value>便携版：请对照发布页面上的 SHA256SUMS.txt 校验压缩包，然后解压覆盖此文件夹，您的设置将被保留。</value>
+  </data>
+  <data name="VM_Update_StateRestartFailed" xml:space="preserve">
+    <value>未能启动重启流程。</value>
+  </data>
+  <data name="VM_Update_StateStaged" xml:space="preserve">
+    <value>v{0} 已下载 - 将在下次重启时应用。</value>
+  </data>
+  <data name="VM_Update_VersionSummary" xml:space="preserve">
+    <value>当前运行版本为 {0}。</value>
+  </data>
+  <data name="Workspace_AlternativesDiff" xml:space="preserve">
+    <value>差异</value>
+  </data>
+  <data name="Workspace_AlternativesDiffName" xml:space="preserve">
+    <value>切换备选译文差异对比</value>
+  </data>
+  <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
+    <value>高亮显示与当前译文的差异</value>
+  </data>
+  <data name="Workspace_AlternativesTip" xml:space="preserve">
+    <value>请求 3 个备选译文</value>
+  </data>
+  <data name="Workspace_AlternativesTitle" xml:space="preserve">
+    <value>备选译文</value>
+  </data>
+  <data name="Workspace_AudioFileType" xml:space="preserve">
+    <value>音频</value>
+  </data>
+  <data name="Workspace_AudioSaved" xml:space="preserve">
+    <value>已保存 {0}</value>
+  </data>
+  <data name="Workspace_BackTranslateName" xml:space="preserve">
+    <value>回译结果</value>
+  </data>
+  <data name="Workspace_BackTranslateTip" xml:space="preserve">
+    <value>将译文回译为源语言以核对语义</value>
+  </data>
+  <data name="Workspace_BackTranslationDiff" xml:space="preserve">
+    <value>与原文对比</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffName" xml:space="preserve">
+    <value>切换回译差异对比</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffTip" xml:space="preserve">
+    <value>高亮显示与源文本的差异</value>
+  </data>
+  <data name="Workspace_BackTranslationHeader" xml:space="preserve">
+    <value>回译</value>
+  </data>
+  <data name="Workspace_BackTranslationResultName" xml:space="preserve">
+    <value>回译结果</value>
+  </data>
+  <data name="Workspace_ClearInputName" xml:space="preserve">
+    <value>清空原文和译文</value>
+  </data>
+  <data name="Workspace_ClearInputTip" xml:space="preserve">
+    <value>清空源文本及其译文</value>
+  </data>
+  <data name="Workspace_CloseAlternativesName" xml:space="preserve">
+    <value>关闭备选译文</value>
+  </data>
+  <data name="Workspace_CloseBackTranslation" xml:space="preserve">
+    <value>关闭回译</value>
+  </data>
+  <data name="Workspace_CloseInsightsName" xml:space="preserve">
+    <value>关闭词汇解析</value>
+  </data>
+  <data name="Workspace_CloseNotKeptTip" xml:space="preserve">
+    <value>关闭且不保留在历史记录中</value>
+  </data>
+  <data name="Workspace_CloseVersionDiff" xml:space="preserve">
+    <value>关闭版本对比</value>
+  </data>
+  <data name="Workspace_CopyAlternativeName" xml:space="preserve">
+    <value>复制此备选译文</value>
+  </data>
+  <data name="Workspace_CopyAlternativeTip" xml:space="preserve">
+    <value>将此备选译文复制到剪贴板</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationName" xml:space="preserve">
+    <value>复制回译结果</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationTip" xml:space="preserve">
+    <value>将回译结果复制到剪贴板</value>
+  </data>
+  <data name="Workspace_CopyOutputName" xml:space="preserve">
+    <value>复制译文</value>
+  </data>
+  <data name="Workspace_CopyOutputTip" xml:space="preserve">
+    <value>将译文复制到剪贴板（Ctrl+Shift+C，或选中部分后按 Ctrl+C）</value>
+  </data>
+  <data name="Workspace_CopyVariantName" xml:space="preserve">
+    <value>复制此变体</value>
+  </data>
+  <data name="Workspace_CopyVariantTip" xml:space="preserve">
+    <value>将此变体复制到剪贴板</value>
+  </data>
+  <data name="Workspace_ExportSoundName" xml:space="preserve">
+    <value>将朗读译文导出为音频文件</value>
+  </data>
+  <data name="Workspace_ExportSoundTip" xml:space="preserve">
+    <value>将朗读译文保存为音频文件</value>
+  </data>
+  <data name="Workspace_FavoriteOutputName" xml:space="preserve">
+    <value>收藏此译文</value>
+  </data>
+  <data name="Workspace_InputBoxName" xml:space="preserve">
+    <value>要翻译的文本</value>
+  </data>
+  <data name="Workspace_InputHint" xml:space="preserve">
+    <value>输入或粘贴文本…</value>
+  </data>
+  <data name="Workspace_InputTranslitName" xml:space="preserve">
+    <value>原文音译</value>
+  </data>
+  <data name="Workspace_InputTranslitTip" xml:space="preserve">
+    <value>源文本的拉丁字母音译</value>
+  </data>
+  <data name="Workspace_InsightsTip" xml:space="preserve">
+    <value>单个词汇的语感与替换变体</value>
+  </data>
+  <data name="Workspace_InsightsTitle" xml:space="preserve">
+    <value>词汇解析</value>
+  </data>
+  <data name="Workspace_MicName" xml:space="preserve">
+    <value>使用麦克风口述源文本</value>
+  </data>
+  <data name="Workspace_OutputBoxName" xml:space="preserve">
+    <value>翻译结果</value>
+  </data>
+  <data name="Workspace_OutputHint" xml:space="preserve">
+    <value>译文将显示在此处</value>
+  </data>
+  <data name="Workspace_OutputTranslitName" xml:space="preserve">
+    <value>译文音译</value>
+  </data>
+  <data name="Workspace_OutputTranslitTip" xml:space="preserve">
+    <value>译文的拉丁字母音译</value>
+  </data>
+  <data name="Workspace_PasteName" xml:space="preserve">
+    <value>从剪贴板粘贴</value>
+  </data>
+  <data name="Workspace_PasteTip" xml:space="preserve">
+    <value>从剪贴板粘贴 (Ctrl+Shift+V)</value>
+  </data>
+  <data name="Workspace_RevertOutputName" xml:space="preserve">
+    <value>还原为初始译文</value>
+  </data>
+  <data name="Workspace_RevertOutputTip" xml:space="preserve">
+    <value>还原为初始译文</value>
+  </data>
+  <data name="Workspace_SaveAudioTitle" xml:space="preserve">
+    <value>保存朗读音频</value>
+  </data>
+  <data name="Workspace_SourceTitle" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="Workspace_SourceTitleTip" xml:space="preserve">
+    <value>在此输入以进行翻译。在任意位置按 Ctrl+K 可将光标置于源输入框</value>
+  </data>
+  <data name="Workspace_SpeakHelp" xml:space="preserve">
+    <value>按住 Ctrl 点击可重新生成朗读音频，而非播放缓存片段</value>
+  </data>
+  <data name="Workspace_SpeakName" xml:space="preserve">
+    <value>朗读译文</value>
+  </data>
+  <data name="Workspace_SplitterTip" xml:space="preserve">
+    <value>拖动以调整窗格大小</value>
+  </data>
+  <data name="Workspace_StaleText" xml:space="preserve">
+    <value>已过期 - 原文或选项已更改</value>
+  </data>
+  <data name="Workspace_StaleUpdate" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Workspace_StaleUpdateName" xml:space="preserve">
+    <value>重新翻译过期的译文</value>
+  </data>
+  <data name="Workspace_StaleUpdateTip" xml:space="preserve">
+    <value>重新翻译 (Ctrl+Enter)</value>
+  </data>
+  <data name="Workspace_TranslateAnywayTip" xml:space="preserve">
+    <value>允许发送此文本，但不保存至历史记录</value>
+  </data>
+  <data name="Workspace_TranslationTitle" xml:space="preserve">
+    <value>译文</value>
+  </data>
+  <data name="Workspace_TranslationTitleTip" xml:space="preserve">
+    <value>翻译结果 - 可直接编辑或应用下方的备选译文</value>
+  </data>
+  <data name="Workspace_UseAlternativeName" xml:space="preserve">
+    <value>使用此备选译文</value>
+  </data>
+  <data name="Workspace_UseAlternativeTip" xml:space="preserve">
+    <value>将此备选译文设为译文</value>
+  </data>
+  <data name="Workspace_UseVariantName" xml:space="preserve">
+    <value>使用此变体</value>
+  </data>
+  <data name="Workspace_UseVariantTip" xml:space="preserve">
+    <value>将此变体应用到译文（替换选中部分，或自然改写句子）</value>
+  </data>
+  <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
+    <value>版本对比</value>
+  </data>
+  <data name="Workspace_VersionDiffHeader" xml:space="preserve">
+    <value>相对原译文的更改</value>
+  </data>
+  <data name="Workspace_VersionDiffName" xml:space="preserve">
+    <value>与初始译文对比</value>
+  </data>
+  <data name="Workspace_VersionDiffTip" xml:space="preserve">
+    <value>将当前译文与初始译文进行对比</value>
+  </data>
+</root>

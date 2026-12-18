@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ProfilesPage"
@@ -9,9 +10,9 @@
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Profiles"
-                          Subtitle="Separate workspaces for translation history, API keys, and settings."
-                          HelpExplanation="Each profile stores its own history, API keys, and preferences in a separate folder. Switch profiles in-place without restarting, or open another profile in a second window. The startup default is the profile opened on a plain launch.">
+                          Title="{loc:Tr Settings_Profiles_Title}"
+                          Subtitle="{loc:Tr Settings_Profiles_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Profiles_Help}">
       <c:ChipBadge Text="{Binding ProfileCountText}" Padding="10,4"/>
     </c:SettingsPageHeader>
 
@@ -21,7 +22,7 @@
         <Border Classes="card page" Padding="12,10">
           <ListBox x:Name="ProfileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                    MaxHeight="260" DoubleTapped="OnProfileDoubleTapped"
-                   AutomationProperties.Name="Profiles">
+                   AutomationProperties.Name="{loc:Tr Settings_Profiles_List_AutoName}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ProfilesViewModel+ProfileRow">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -41,11 +42,11 @@
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding Name}" Classes="title" VerticalAlignment="Center"/>
-                      <c:ChipBadge Text="Current" Background="{DynamicResource Accent}"
+                      <c:ChipBadge Text="{loc:Tr Settings_Profiles_Badge_Current}" Background="{DynamicResource Accent}"
                                    Foreground="{DynamicResource AccentText}" IsVisible="{Binding IsRunning}"/>
-                      <c:ChipBadge Text="Open elsewhere" Foreground="{DynamicResource Warn}"
+                      <c:ChipBadge Text="{loc:Tr Settings_Profiles_Badge_OpenElsewhere}" Foreground="{DynamicResource Warn}"
                                    IsVisible="{Binding Running}"/>
-                      <c:ChipBadge Text="Startup default" IsVisible="{Binding IsLaunchDefault}"/>
+                      <c:ChipBadge Text="{loc:Tr Settings_Profiles_Badge_StartupDefault}" IsVisible="{Binding IsLaunchDefault}"/>
                       <mi:MaterialIcon Kind="LockOutline" IconSize="12"
                                        Foreground="{DynamicResource TextMuted}"
                                        IsVisible="{Binding IsProtected}"
@@ -56,14 +57,14 @@
 
                   <!-- Quick 1-click row action -->
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <c:IconButton Classes="settings rowAction" Icon="SwapHorizontal" Label="Switch"
+                    <c:IconButton Classes="settings rowAction" Icon="SwapHorizontal" Label="{loc:Tr Settings_Profiles_RowSwitch_Label}"
                                   Click="OnRowSwitchClick" IsVisible="{Binding CanSwitch}"
-                                  ToolTip.Tip="Switch this window to this profile"
-                                  AutomationProperties.Name="Switch to profile"/>
-                    <c:IconButton Classes="settings rowAction" Icon="OpenInApp" Label="Focus"
+                                  ToolTip.Tip="{loc:Tr Settings_Profiles_RowSwitch_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Profiles_RowSwitch_AutoName}"/>
+                    <c:IconButton Classes="settings rowAction" Icon="OpenInApp" Label="{loc:Tr Settings_Profiles_RowFocus_Label}"
                                   Click="OnRowFocusClick" IsVisible="{Binding CanFocus}"
-                                  ToolTip.Tip="Bring the open window for this profile to the front"
-                                  AutomationProperties.Name="Focus profile window"/>
+                                  ToolTip.Tip="{loc:Tr Settings_Profiles_RowFocus_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Profiles_RowFocus_AutoName}"/>
                   </StackPanel>
                 </Grid>
               </DataTemplate>
@@ -76,11 +77,11 @@
                            Header="{Binding SelectedHeader}"
                            Description="{Binding SelectedDir}">
           <c:SettingsSection.HeaderAction>
-            <c:IconButton x:Name="OpenFolderButton" Classes="settings" Icon="FolderOpenOutline" Label="Open folder"
+            <c:IconButton x:Name="OpenFolderButton" Classes="settings" Icon="FolderOpenOutline" Label="{loc:Tr Settings_Profiles_OpenFolder_Label}"
                           Click="OnOpenFolderClick"
                           IsVisible="{Binding HasSelected}"
-                          ToolTip.Tip="Open this profile's data folder in your file manager"
-                          AutomationProperties.Name="Open profile folder"/>
+                          ToolTip.Tip="{loc:Tr Settings_Profiles_OpenFolder_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Profiles_OpenFolder_AutoName}"/>
           </c:SettingsSection.HeaderAction>
 
           <StackPanel Spacing="10">
@@ -88,13 +89,13 @@
             <StackPanel x:Name="CreateProfilePanel" Spacing="6">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="NewProfileNameBox" Text="{Binding NewName, Mode=TwoWay}"
-                         PlaceholderText="Create a new workspace (e.g. Work, Personal, Legal)…"
-                         AutomationProperties.Name="New profile name"/>
-                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PlusThick" Label="New profile"
+                         PlaceholderText="{loc:Tr Settings_Profiles_New_Placeholder}"
+                         AutomationProperties.Name="{loc:Tr Settings_Profiles_New_AutoName}"/>
+                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PlusThick" Label="{loc:Tr Settings_Profiles_New_Label}"
                               Command="{Binding CreateCommand}"
                               IsEnabled="{Binding CanCreateNew}"
-                              ToolTip.Tip="Create a new profile workspace"
-                              AutomationProperties.Name="Create profile"/>
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_New_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_New_BtnAutoName}"/>
               </Grid>
               <TextBlock Classes="hint" Foreground="{DynamicResource Warn}" Text="{Binding NewNameHint}"
                          IsVisible="{Binding HasNewNameHint}"/>
@@ -106,47 +107,47 @@
               <Grid x:Name="RenameProfilePanel" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="RenameProfileNameBox" Text="{Binding RenameName, Mode=TwoWay}"
                          IsReadOnly="{Binding !CanModifySelected}"
-                         PlaceholderText="Rename selected profile…"
-                         AutomationProperties.Name="Rename profile to"/>
-                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PencilOutline" Label="Rename"
+                         PlaceholderText="{loc:Tr Settings_Profiles_Rename_Placeholder}"
+                         AutomationProperties.Name="{loc:Tr Settings_Profiles_Rename_InputAutoName}"/>
+                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PencilOutline" Label="{loc:Tr Settings_Common_Rename_Label}"
                               Command="{Binding RenameCommand}"
                               IsEnabled="{Binding CanModifySelected}"
-                              ToolTip.Tip="Rename the selected profile"
-                              AutomationProperties.Name="Rename profile"/>
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_Rename_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_Rename_AutoName}"/>
               </Grid>
 
               <!-- Workspace actions -->
               <WrapPanel x:Name="ProfileActionsPanel" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
-                <c:IconButton x:Name="SwitchProfileButton" Classes="settings" Icon="SwapHorizontal" Label="Switch here"
+                <c:IconButton x:Name="SwitchProfileButton" Classes="settings" Icon="SwapHorizontal" Label="{loc:Tr Settings_Profiles_SwitchHere_Label}"
                               Command="{Binding SwitchCommand}"
                               IsVisible="{Binding CanSwitchSelected}"
-                              ToolTip.Tip="Load this profile in the current window"
-                              AutomationProperties.Name="Switch profile"/>
-                <c:IconButton x:Name="FocusProfileButton" Classes="settings" Icon="OpenInApp" Label="Focus window"
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_SwitchHere_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_SwitchHere_AutoName}"/>
+                <c:IconButton x:Name="FocusProfileButton" Classes="settings" Icon="OpenInApp" Label="{loc:Tr Settings_Profiles_FocusWindow_Label}"
                               Command="{Binding FocusSelectedCommand}"
                               IsVisible="{Binding CanFocusSelected}"
-                              ToolTip.Tip="Bring the other window running this profile to the front"
-                              AutomationProperties.Name="Focus profile window"/>
-                <c:IconButton Classes="settings" Icon="OpenInNew" Label="New window"
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_FocusWindow_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_RowFocus_AutoName}"/>
+                <c:IconButton Classes="settings" Icon="OpenInNew" Label="{loc:Tr Settings_Profiles_NewWindow_Label}"
                               Command="{Binding OpenNewCommand}"
                               IsEnabled="{Binding CanOpenNewSelected}"
-                              ToolTip.Tip="Launch this profile in a separate window"
-                              AutomationProperties.Name="Open in new instance"/>
-                <c:IconButton Classes="settings" Icon="StarOutline" Label="Set as default"
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_NewWindow_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_NewWindow_AutoName}"/>
+                <c:IconButton Classes="settings" Icon="StarOutline" Label="{loc:Tr Settings_Profiles_SetDefault_Label}"
                               Command="{Binding SetDefaultCommand}"
                               IsEnabled="{Binding CanSetDefaultSelected}"
-                              ToolTip.Tip="Open this profile automatically on a plain launch"
-                              AutomationProperties.Name="Set as default"/>
-                <c:IconButton x:Name="CloneProfileButton" Classes="settings" Icon="ContentCopy" Label="Clone…"
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_SetDefault_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_SetDefault_Label}"/>
+                <c:IconButton x:Name="CloneProfileButton" Classes="settings" Icon="ContentCopy" Label="{loc:Tr Settings_Profiles_Clone_Label}"
                               Click="OnStartCloneClick"
                               IsEnabled="{Binding CanCloneSelected}"
-                              ToolTip.Tip="Create a new profile with a copy of this profile's settings and API keys"
-                              AutomationProperties.Name="Clone profile settings"/>
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_Clone_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Profiles_Clone_AutoName}"/>
                 <c:IconButton Classes="settings" Icon="Delete" Label="{Binding DeleteText}"
                               Command="{Binding DeleteCommand}"
                               IsEnabled="{Binding CanDeleteSelected}"
                               Classes.armed="{Binding DeleteArmed}"
-                              ToolTip.Tip="Delete the selected profile and all of its data"
+                              ToolTip.Tip="{loc:Tr Settings_Profiles_Delete_Tip}"
                               AutomationProperties.Name="{Binding DeleteAutomationName}"/>
               </WrapPanel>
 
@@ -154,20 +155,20 @@
               <Border Background="{DynamicResource ControlBg}" CornerRadius="6" Padding="10,8"
                       IsVisible="{Binding IsCloning}">
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="hint" Text="Clone settings and API keys into a new profile (history and passwords are not copied):"/>
+                  <TextBlock Classes="hint" Text="{loc:Tr Settings_Profiles_CloneBar_Hint}"/>
                   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                     <TextBox x:Name="CloneProfileNameBox" Text="{Binding CloneName, Mode=TwoWay}"
-                             PlaceholderText="New cloned profile name…"
-                             AutomationProperties.Name="Cloned profile name"/>
-                    <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="Check" Label="Create clone"
+                             PlaceholderText="{loc:Tr Settings_Profiles_CloneBar_Placeholder}"
+                             AutomationProperties.Name="{loc:Tr Settings_Profiles_CloneBar_InputAutoName}"/>
+                    <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="Check" Label="{loc:Tr Settings_Profiles_CloneBar_ConfirmLabel}"
                                   Click="OnCloneConfirmClick"
                                   IsEnabled="{Binding CanConfirmClone}"
-                                  ToolTip.Tip="Create the cloned profile"
-                                  AutomationProperties.Name="Confirm clone profile"/>
-                    <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="Close" Label="Cancel"
+                                  ToolTip.Tip="{loc:Tr Settings_Profiles_CloneBar_ConfirmTip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Profiles_CloneBar_ConfirmAutoName}"/>
+                    <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="Close" Label="{loc:Tr Settings_Common_Cancel_Label}"
                                   Command="{Binding CancelCloneCommand}"
-                                  ToolTip.Tip="Cancel cloning"
-                                  AutomationProperties.Name="Cancel clone profile"/>
+                                  ToolTip.Tip="{loc:Tr Settings_Profiles_CloneBar_CancelTip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Profiles_CloneBar_CancelAutoName}"/>
                   </Grid>
                   <TextBlock Classes="hint" Foreground="{DynamicResource Warn}" Text="{Binding CloneNameHint}"
                              IsVisible="{Binding HasCloneNameHint}"/>
@@ -177,30 +178,30 @@
               <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
               <!-- Profile password / encryption -->
-              <c:SettingsRow Title="Profile password"
-                             Description="Protect this profile's settings, API keys, and history with a password">
+              <c:SettingsRow Title="{loc:Tr Settings_Profiles_Password_Title}"
+                             Description="{loc:Tr Settings_Profiles_Password_Desc}">
                 <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" IsEnabled="{Binding CanManagePassword}">
                   <c:IconButton x:Name="SetPasswordButton" Classes="settings" Icon="LockOutline"
-                                Label="Set password…" Click="OnSetPasswordClick"
+                                Label="{loc:Tr Settings_Profiles_SetPassword_Label}" Click="OnSetPasswordClick"
                                 IsVisible="{Binding SelectedIsUnprotected}"
-                                ToolTip.Tip="Wrap this profile's history key with a password"
-                                AutomationProperties.Name="Set profile password"/>
+                                ToolTip.Tip="{loc:Tr Settings_Profiles_SetPassword_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Profiles_SetPassword_AutoName}"/>
                   <c:IconButton x:Name="ChangePasswordButton" Classes="settings" Icon="LockReset"
-                                Label="Change password…" Click="OnChangePasswordClick"
+                                Label="{loc:Tr Settings_Profiles_ChangePassword_Label}" Click="OnChangePasswordClick"
                                 IsVisible="{Binding SelectedIsProtected}"
-                                ToolTip.Tip="Re-wrap this profile's history key with a new password"
-                                AutomationProperties.Name="Change profile password"/>
+                                ToolTip.Tip="{loc:Tr Settings_Profiles_ChangePassword_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Profiles_ChangePassword_AutoName}"/>
                   <c:IconButton x:Name="RemovePasswordButton" Classes="settings" Icon="LockOpenVariantOutline"
                                 Label="{Binding RemovePasswordText}" Click="OnRemovePasswordClick"
                                 IsVisible="{Binding SelectedIsProtected}"
                                 Classes.armed="{Binding PasswordArmed}"
-                                ToolTip.Tip="Remove password protection from this profile"
+                                ToolTip.Tip="{loc:Tr Settings_Profiles_RemovePassword_Tip}"
                                 AutomationProperties.Name="{Binding RemovePasswordAutomationName}"/>
                   <c:IconButton x:Name="ResetProfileButton" Classes="settings" Icon="RestoreAlert"
-                                Label="Reset profile…" Click="OnResetProfileClick"
+                                Label="{loc:Tr Settings_Profiles_Reset_Label}" Click="OnResetProfileClick"
                                 IsVisible="{Binding CanResetSelected}"
-                                ToolTip.Tip="Forgot the password? Erase all settings, API keys, and history in this profile to start fresh"
-                                AutomationProperties.Name="Reset locked profile"/>
+                                ToolTip.Tip="{loc:Tr Settings_Profiles_Reset_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Profiles_Reset_AutoName}"/>
                 </WrapPanel>
               </c:SettingsRow>
 
@@ -211,13 +212,13 @@
 
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding ShowDeleteBlocked}">
                 <mi:MaterialIcon Kind="InformationOutline" IconSize="14" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Classes="hint" Text="Set another profile as the startup default before deleting this one." VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="hint" Text="{loc:Tr Settings_Profiles_DeleteBlocked}" VerticalAlignment="Center"/>
               </Grid>
             </StackPanel>
 
             <TextBlock Classes="hint" Classes.error="{Binding StatusIsError}" Text="{Binding Status}"
                        IsVisible="{Binding Status, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
-                       AutomationProperties.Name="Profile status"/>
+                       AutomationProperties.Name="{loc:Tr Settings_Profiles_Status_AutoName}"/>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

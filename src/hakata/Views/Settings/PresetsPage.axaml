@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:m="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.PresetsPage"
@@ -8,16 +9,16 @@
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Presets"
-                          Subtitle="Named bundles of translation options. Changes apply immediately."
-                          HelpExplanation="A preset is a named bundle of translation options: the context text plus formality, complexity, style and the two genders. Selecting one applies all of it in the main window. Rename, reorder, import and export here.">
+                          Title="{loc:Tr Settings_Presets_Title}"
+                          Subtitle="{loc:Tr Settings_Presets_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Presets_Help}">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <c:IconButton Classes="settings" Icon="Import" Label="Import…" Click="OnPresetsImport"
-                      ToolTip.Tip="Merge presets from a JSON file: only names or ids not on file yet are added"
-                      AutomationProperties.Name="Import presets"/>
-        <c:IconButton Classes="settings" Icon="Export" Label="Export…" Click="OnPresetsExport"
-                      ToolTip.Tip="Save every preset to a JSON file"
-                      AutomationProperties.Name="Export presets"/>
+        <c:IconButton Classes="settings" Icon="Import" Label="{loc:Tr Settings_Common_Import_Label}" Click="OnPresetsImport"
+                      ToolTip.Tip="{loc:Tr Settings_Presets_Import_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Presets_Import_AutoName}"/>
+        <c:IconButton Classes="settings" Icon="Export" Label="{loc:Tr Settings_Common_Export_Label}" Click="OnPresetsExport"
+                      ToolTip.Tip="{loc:Tr Settings_Presets_Export_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Presets_Export_AutoName}"/>
       </StackPanel>
     </c:SettingsPageHeader>
 
@@ -25,11 +26,11 @@
       <StackPanel>
         <Border Classes="card page" Padding="12,10">
           <StackPanel Spacing="0">
-            <TextBlock Text="No presets yet." Classes="hint" Margin="4,4"
+            <TextBlock Text="{loc:Tr Settings_Presets_Empty}" Classes="hint" Margin="4,4"
                        IsVisible="{Binding !Items.Count}"/>
             <ListBox x:Name="PresetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
                      MaxHeight="240" IsVisible="{Binding !!Items.Count}"
-                     AutomationProperties.Name="Presets">
+                     AutomationProperties.Name="{loc:Tr Settings_Presets_List_AutoName}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="m:TranslationPreset">
                 <StackPanel Spacing="2">
@@ -42,28 +43,28 @@
           </StackPanel>
         </Border>
 
-        <c:SettingsSection Header="Manage presets"
-                           Description="A preset also stores formality, complexity, style and the two genders.">
+        <c:SettingsSection Header="{loc:Tr Settings_Presets_Manage_Header}"
+                           Description="{loc:Tr Settings_Presets_Manage_Desc}">
           <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBox x:Name="NewPresetNameBox" Text="{Binding NewPresetName, Mode=TwoWay}" PlaceholderText="Legal contract"
-                     AutomationProperties.Name="Preset name"/>
-            <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="ContentSaveOutline" Label="Save as preset"
+            <TextBox x:Name="NewPresetNameBox" Text="{Binding NewPresetName, Mode=TwoWay}" PlaceholderText="{loc:Tr Settings_Presets_Name_Placeholder}"
+                     AutomationProperties.Name="{loc:Tr Settings_Presets_Name_AutoName}"/>
+            <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="ContentSaveOutline" Label="{loc:Tr Settings_Presets_SaveAs_Label}"
                           Command="{Binding AddPresetCommand}"
-                          ToolTip.Tip="Save the name and the current options as a preset; the same name overwrites it"
-                          AutomationProperties.Name="Save as preset"/>
-            <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="PencilOutline" Label="Rename"
+                          ToolTip.Tip="{loc:Tr Settings_Presets_SaveAs_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Presets_SaveAs_Label}"/>
+            <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="PencilOutline" Label="{loc:Tr Settings_Common_Rename_Label}"
                           Command="{Binding RenamePresetCommand}"
-                          ToolTip.Tip="Rename the selected preset to the name on the left"
-                          AutomationProperties.Name="Rename preset"/>
+                          ToolTip.Tip="{loc:Tr Settings_Presets_Rename_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Presets_Rename_AutoName}"/>
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:IconButton Classes="settings" Icon="ArrowUp" Label="Move up" Command="{Binding MoveUpCommand}"
-                          ToolTip.Tip="Move the selected preset one row up"
-                          AutomationProperties.Name="Move preset up"/>
-            <c:IconButton Classes="settings" Icon="ArrowDown" Label="Move down" Command="{Binding MoveDownCommand}"
-                          ToolTip.Tip="Move the selected preset one row down"
-                          AutomationProperties.Name="Move preset down"/>
+            <c:IconButton Classes="settings" Icon="ArrowUp" Label="{loc:Tr Settings_Common_MoveUp_Label}" Command="{Binding MoveUpCommand}"
+                          ToolTip.Tip="{loc:Tr Settings_Presets_MoveUp_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Presets_MoveUp_AutoName}"/>
+            <c:IconButton Classes="settings" Icon="ArrowDown" Label="{loc:Tr Settings_Common_MoveDown_Label}" Command="{Binding MoveDownCommand}"
+                          ToolTip.Tip="{loc:Tr Settings_Presets_MoveDown_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Presets_MoveDown_AutoName}"/>
             <c:IconButton Classes="settings" Icon="Delete" Label="{Binding DeleteText}" Command="{Binding DeletePresetCommand}"
                           Classes.armed="{Binding DeleteArmed}"
                           ToolTip.Tip="{Binding DeleteTip}"

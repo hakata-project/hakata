@@ -24,10 +24,10 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     readonly Action? onSaved;
 
     public static IReadOnlyList<LangItem> LanguageChoices { get; } =
-        [new("", "Any language"), .. Languages.All.Select(l => new LangItem(l.Iso, l.Name))];
+        [new("", "Any language", "SettingsVM_Glossary_AnyLanguage"), .. Languages.All.Select(l => new LangItem(l.Iso, l.Name))];
 
-    public static IReadOnlyList<string> RuleKinds { get; } =
-        ["Translate as", "Do not translate"];
+    public static IReadOnlyList<LocChoice> RuleKinds { get; } =
+        [new LocChoice("SettingsVM_Glossary_KindTranslateAs"), new LocChoice("SettingsVM_Glossary_KindDoNotTranslate")];
 
     public GlossaryViewModel(SettingsService settingsService, Action<string>? report = null,
         Action? glossaryChanged = null, Action? onSaved = null)
@@ -42,7 +42,11 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
             item.PropertyChanged += OnEntryPropertyChanged;
         draftFrom = LanguageChoices[0];
         draftTo = LanguageChoices[0];
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
+
+    void OnLanguageChanged() =>
+        Notify(nameof(DeleteText), nameof(DeleteTip), nameof(DeleteAutomationName));
 
     public ObservableCollection<GlossaryEntry> Items { get; }
 
@@ -57,13 +61,13 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
 
     public bool HasEntry => SelectedEntry is not null;
     public bool IsTranslateAs => DraftKindIndex == 0;
-    public string DeleteText => DeleteArmed ? "Confirm?" : "Delete";
+    public string DeleteText => DeleteArmed ? Loc.T("SettingsVM_Glossary_ConfirmDelete") : Loc.T("SettingsVM_Glossary_Delete");
     public string DeleteTip => DeleteArmed
-        ? "Click again to delete this rule"
-        : "Delete the selected rule";
+        ? Loc.T("SettingsVM_Glossary_DeleteTipArmed")
+        : Loc.T("SettingsVM_Glossary_DeleteTip");
     public string DeleteAutomationName => DeleteArmed
-        ? $"Delete {SelectedEntry?.Source} - click again to confirm"
-        : "Delete glossary rule";
+        ? Loc.T("SettingsVM_Glossary_DeleteArmedAuto", SelectedEntry?.Source)
+        : Loc.T("SettingsVM_Glossary_DeleteAuto");
 
     partial void OnSelectedEntryChanged(GlossaryEntry? value)
     {
@@ -230,13 +234,14 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     void TrySave()
     {
         var failed = false;
-        settingsService.TrySave("Could not save glossary: ", msg => { failed = true; report?.Invoke(msg); });
+        settingsService.TrySave(Loc.T("SettingsVM_Glossary_SaveFailedPrefix"), msg => { failed = true; report?.Invoke(msg); });
         if (!failed) onSaved?.Invoke();
         glossaryChanged?.Invoke();
     }
 
     public void Dispose()
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         foreach (var item in Items)
             item.PropertyChanged -= OnEntryPropertyChanged;
     }

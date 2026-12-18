@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:views="using:Hakata.Views"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:models="using:Hakata.Models"
@@ -13,57 +14,57 @@
       <!-- language bar -->
       <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
         <c:LanguagePicker x:Name="SourceBox" HorizontalAlignment="Stretch"
-                          MinWidth="140" PlaceholderText="Detect language"
+                          MinWidth="140" PlaceholderText="{loc:Tr Options_DetectLanguage}"
                           ItemsSource="{Binding SourceLanguages}"
                           SelectedItem="{Binding SourceSelected, Mode=TwoWay}"
                           FallbackText="{Binding SourceText}"
                           ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
-                          AutomationProperties.Name="Source language"/>
+                          AutomationProperties.Name="{loc:Tr Common_SourceLanguage}"/>
         <c:IconButton Grid.Column="1" Icon="ArrowLeftRight" IconSize="16" Margin="6,0" Padding="7,0"
                       Height="32" VerticalAlignment="Center"
-                      Command="{Binding SwapCommand}" ToolTip.Tip="Switch languages (uses detected language when available)"
-                      AutomationProperties.Name="Switch languages"/>
+                      Command="{Binding SwapCommand}" ToolTip.Tip="{loc:Tr Options_SwapLanguagesTip}"
+                      AutomationProperties.Name="{loc:Tr Options_SwapLanguagesName}"/>
         <c:LanguagePicker x:Name="TargetBox" Grid.Column="2" HorizontalAlignment="Stretch"
-                          MinWidth="140" PlaceholderText="Target language"
+                          MinWidth="140" PlaceholderText="{loc:Tr Common_TargetLanguage}"
                           ItemsSource="{Binding TargetLanguages}"
                           SelectedItem="{Binding TargetSelected, Mode=TwoWay}"
                           FallbackText="{Binding TargetText}"
                           ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
-                          AutomationProperties.Name="Target language"/>
+                          AutomationProperties.Name="{loc:Tr Common_TargetLanguage}"/>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding LanguageHint}" IsVisible="{Binding HasLanguageHint}"
                    Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="14,4,14,0"/>
       </Grid>
 
       <!-- quality tiers + options disclosure -->
       <WrapPanel ItemSpacing="8" Margin="14,0">
-        <TextBlock Classes="field" Text="Quality" VerticalAlignment="Center"/>
+        <TextBlock Classes="field" Text="{loc:Tr Options_Quality}" VerticalAlignment="Center"/>
         <Border Classes="segTrack">
           <StackPanel Orientation="Horizontal" Spacing="2">
-            <ToggleButton x:Name="BasicTier" Classes="seg" Content="Basic"
+            <ToggleButton x:Name="BasicTier" Classes="seg" Content="{loc:Tr Options_QualityBasic}"
                           Command="{Binding Chrome.SelectBasicTierCommand}"
                           IsChecked="{Binding Chrome.IsBasicTier, Mode=OneWay}"
-                          AutomationProperties.Name="Quality: Basic"
-                          ToolTip.Tip="Fast, everyday translations: ideal for getting the gist quickly."/>
-            <ToggleButton x:Name="StandardTier" Classes="seg" Content="Standard"
+                          AutomationProperties.Name="{loc:Tr Options_QualityBasicName}"
+                          ToolTip.Tip="{loc:Tr Options_QualityBasicTip}"/>
+            <ToggleButton x:Name="StandardTier" Classes="seg" Content="{loc:Tr Options_QualityStandard}"
                           Command="{Binding Chrome.SelectStandardTierCommand}"
                           IsChecked="{Binding Chrome.IsStandardTier, Mode=OneWay}"
-                          AutomationProperties.Name="Quality: Standard"
-                          ToolTip.Tip="Accurate translations with natural phrasing, delivered fast."/>
-            <ToggleButton x:Name="BestTier" Classes="seg" Content="Best"
+                          AutomationProperties.Name="{loc:Tr Options_QualityStandardName}"
+                          ToolTip.Tip="{loc:Tr Options_QualityStandardTip}"/>
+            <ToggleButton x:Name="BestTier" Classes="seg" Content="{loc:Tr Options_QualityBest}"
                           Command="{Binding Chrome.SelectBestTierCommand}"
                           IsChecked="{Binding Chrome.IsBestTier, Mode=OneWay}"
-                          AutomationProperties.Name="Quality: Best"
-                          ToolTip.Tip="Professional-grade accuracy, but slower and pricier on your provider."/>
+                          AutomationProperties.Name="{loc:Tr Options_QualityBestName}"
+                          ToolTip.Tip="{loc:Tr Options_QualityBestTip}"/>
           </StackPanel>
         </Border>
 
         <ToggleButton x:Name="OptionsToggle" Classes="disclosure"
                       IsChecked="{Binding Chrome.OptionsVisible, Mode=TwoWay}" Padding="8,4"
-                      Margin="6,0,0,0" AutomationProperties.Name="More translation options"
+                      Margin="6,0,0,0" AutomationProperties.Name="{loc:Tr Options_MoreOptionsName}"
                       ToolTip.Tip="{Binding OptionsSummaryTip}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
-            <TextBlock Text="More options" VerticalAlignment="Center"/>
+            <TextBlock Text="{loc:Tr Options_MoreOptions}" VerticalAlignment="Center"/>
             <c:ChipBadge x:Name="ActiveOptionsBadge" Classes="accent"
                          Text="{Binding ActiveOptionsBadgeText}"
                          IsVisible="{Binding ShowActiveOptionsBadge}"/>
@@ -72,16 +73,16 @@
 
         <c:ChipBadge x:Name="GlossaryChip" Icon="BookAlphabet" Text="{Binding ActiveGlossaryLabel}"
                      IsVisible="{Binding HasActiveGlossary}"
-                     ToolTip.Tip="Active glossary rules for the current language pair (manage in Settings → Glossary)"/>
+                     ToolTip.Tip="{loc:Tr Options_ActiveGlossaryTip}"/>
 
         <StackPanel IsVisible="{Binding !Chrome.OptionsVisible}" VerticalAlignment="Center">
           <Border x:Name="PresetChip" Classes="pill" Background="{DynamicResource ChipBg}"
                   IsVisible="{Binding Presets.HasPreset}" VerticalAlignment="Center"
-                  ToolTip.Tip="Active preset (Ctrl+1…9 to switch, Ctrl+P for next)">
+                  ToolTip.Tip="{loc:Tr Options_ActivePresetTip}">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <mi:MaterialIcon Kind="BookmarkOutline" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
               <TextBlock Classes="chip" Text="{Binding Presets.SelectedPreset.Name}" Foreground="{DynamicResource TextMain}"/>
-              <TextBlock Classes="chip" Text="· modified" Foreground="{DynamicResource TextMuted}"
+              <TextBlock Classes="chip" Text="{loc:Tr Options_PresetModified}" Foreground="{DynamicResource TextMuted}"
                          IsVisible="{Binding Presets.IsModified}"/>
             </StackPanel>
           </Border>
@@ -102,19 +103,19 @@
             </Grid.ColumnDefinitions>
             <WrapPanel Grid.Column="0" ItemSpacing="10" LineSpacing="4" VerticalAlignment="Center">
               <StackPanel Classes="optGroup">
-                <TextBlock Classes="field" Text="Formality" VerticalAlignment="Center"/>
+                <TextBlock Classes="field" Text="{loc:Tr Options_Formality}" VerticalAlignment="Center"/>
                 <Border Classes="segTrack" CornerRadius="6">
                   <StackPanel Orientation="Horizontal" Spacing="2">
-                    <RadioButton Classes="seg" Content="Default"
-                                 AutomationProperties.Name="Formality: default"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_FormalityDefault}"
+                                 AutomationProperties.Name="{loc:Tr Options_FormalityDefaultName}"
                                  IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                                  Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="0"/>
-                    <RadioButton Classes="seg" Content="Formal"
-                                 AutomationProperties.Name="Formality: formal"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_FormalityFormal}"
+                                 AutomationProperties.Name="{loc:Tr Options_FormalityFormalName}"
                                  IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                                  Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="1"/>
-                    <RadioButton Classes="seg" Content="Informal"
-                                 AutomationProperties.Name="Formality: informal"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_FormalityInformal}"
+                                 AutomationProperties.Name="{loc:Tr Options_FormalityInformalName}"
                                  IsChecked="{Binding Chrome.FormalityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                                  Command="{Binding Chrome.SetFormalityCommand}" CommandParameter="2"/>
                   </StackPanel>
@@ -122,19 +123,19 @@
               </StackPanel>
 
               <StackPanel Classes="optGroup">
-                <TextBlock Classes="field" Text="Complexity" VerticalAlignment="Center"/>
+                <TextBlock Classes="field" Text="{loc:Tr Options_Complexity}" VerticalAlignment="Center"/>
                 <Border Classes="segTrack" CornerRadius="6">
                   <StackPanel Orientation="Horizontal" Spacing="2">
-                    <RadioButton Classes="seg" Content="Simple"
-                                 AutomationProperties.Name="Complexity: simple"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_ComplexitySimple}"
+                                 AutomationProperties.Name="{loc:Tr Options_ComplexitySimpleName}"
                                  IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                                  Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="0"/>
-                    <RadioButton Classes="seg" Content="Standard"
-                                 AutomationProperties.Name="Complexity: standard"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_ComplexityStandard}"
+                                 AutomationProperties.Name="{loc:Tr Options_ComplexityStandardName}"
                                  IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                                  Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="1"/>
-                    <RadioButton Classes="seg" Content="Complex"
-                                 AutomationProperties.Name="Complexity: complex"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_ComplexityComplex}"
+                                 AutomationProperties.Name="{loc:Tr Options_ComplexityComplexName}"
                                  IsChecked="{Binding Chrome.ComplexityIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                                  Command="{Binding Chrome.SetComplexityCommand}" CommandParameter="2"/>
                   </StackPanel>
@@ -142,19 +143,19 @@
               </StackPanel>
 
               <StackPanel Classes="optGroup">
-                <TextBlock Classes="field" Text="Style" VerticalAlignment="Center"/>
+                <TextBlock Classes="field" Text="{loc:Tr Options_Style}" VerticalAlignment="Center"/>
                 <Border Classes="segTrack" CornerRadius="6">
                   <StackPanel Orientation="Horizontal" Spacing="2">
-                    <RadioButton Classes="seg" Content="Natural"
-                                 AutomationProperties.Name="Style: natural"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_StyleNatural}"
+                                 AutomationProperties.Name="{loc:Tr Options_StyleNaturalName}"
                                  IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=0}"
                                  Command="{Binding Chrome.SetStyleCommand}" CommandParameter="0"/>
-                    <RadioButton Classes="seg" Content="Literal"
-                                 AutomationProperties.Name="Style: literal"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_StyleLiteral}"
+                                 AutomationProperties.Name="{loc:Tr Options_StyleLiteralName}"
                                  IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=1}"
                                  Command="{Binding Chrome.SetStyleCommand}" CommandParameter="1"/>
-                    <RadioButton Classes="seg" Content="Creative"
-                                 AutomationProperties.Name="Style: creative"
+                    <RadioButton Classes="seg" Content="{loc:Tr Options_StyleCreative}"
+                                 AutomationProperties.Name="{loc:Tr Options_StyleCreativeName}"
                                  IsChecked="{Binding Chrome.StyleIndex, Converter={x:Static views:IndexMatchConverter.Instance}, ConverterParameter=2}"
                                  Command="{Binding Chrome.SetStyleCommand}" CommandParameter="2"/>
                   </StackPanel>
@@ -162,66 +163,66 @@
               </StackPanel>
             </WrapPanel>
 
-            <c:IconButton x:Name="ResetOptionsButton" Grid.Column="1" Icon="Refresh" Label="Reset"
+            <c:IconButton x:Name="ResetOptionsButton" Grid.Column="1" Icon="Refresh" Label="{loc:Tr Options_Reset}"
                           Classes="optAction quiet" VerticalAlignment="Center"
                           IsVisible="{Binding CanResetOptions}"
                           Command="{Binding ResetOptionsCommand}"
-                          ToolTip.Tip="Reset tone, audience, context, and preset to defaults"
-                          AutomationProperties.Name="Reset translation options"/>
+                          ToolTip.Tip="{loc:Tr Options_ResetTip}"
+                          AutomationProperties.Name="{loc:Tr Options_ResetName}"/>
           </Grid>
 
           <!-- Row 2: Audience + Preset -->
           <WrapPanel ItemSpacing="10" LineSpacing="4" VerticalAlignment="Center">
             <StackPanel Classes="optGroup">
-              <TextBlock Classes="field" Text="Speaker" VerticalAlignment="Center"
-                         ToolTip.Tip="Gender of the person the text is about"/>
-              <c:SearchablePicker x:Name="SpeakerBox" Width="126" ShowSearch="False"
-                                  AutomationProperties.Name="Speaker gender"
+              <TextBlock Classes="field" Text="{loc:Tr Options_Speaker}" VerticalAlignment="Center"
+                         ToolTip.Tip="{loc:Tr Options_SpeakerTip}"/>
+              <c:SearchablePicker x:Name="SpeakerBox" MinWidth="148" ShowSearch="False"
+                                  AutomationProperties.Name="{loc:Tr Options_SpeakerName}"
                                   Classes.muted="{Binding Chrome.IsSpeakerUnspecified}"
                                   ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                                   SelectedIndex="{Binding Chrome.SpeakerIndex, Mode=TwoWay}"/>
             </StackPanel>
 
             <StackPanel Classes="optGroup">
-              <TextBlock Classes="field" Text="Addressee" VerticalAlignment="Center"
-                         ToolTip.Tip="Gender of the person being spoken to"/>
-              <c:SearchablePicker x:Name="AddresseeBox" Width="126" ShowSearch="False"
-                                  AutomationProperties.Name="Addressee gender"
+              <TextBlock Classes="field" Text="{loc:Tr Options_Addressee}" VerticalAlignment="Center"
+                         ToolTip.Tip="{loc:Tr Options_AddresseeTip}"/>
+              <c:SearchablePicker x:Name="AddresseeBox" MinWidth="148" ShowSearch="False"
+                                  AutomationProperties.Name="{loc:Tr Options_AddresseeName}"
                                   Classes.muted="{Binding Chrome.IsAddresseeUnspecified}"
                                   ItemsSource="{x:Static vm:ChromeViewModel.GenderChoices}"
                                   SelectedIndex="{Binding Chrome.AddresseeIndex, Mode=TwoWay}"/>
             </StackPanel>
 
             <StackPanel Classes="optGroup">
-              <TextBlock Classes="field" Text="Preset" VerticalAlignment="Center"
-                         ToolTip.Tip="“· modified” means the tone options were edited by hand after the preset was applied; click Restore to re-apply the preset"/>
-              <c:SearchablePicker x:Name="PresetBox" Width="150" ShowSearch="False" PlaceholderText="no preset"
-                                  AutomationProperties.Name="Translation preset"
+              <TextBlock Classes="field" Text="{loc:Tr Common_Preset}" VerticalAlignment="Center"
+                         ToolTip.Tip="{loc:Tr Options_PresetLabelTip}"/>
+              <c:SearchablePicker x:Name="PresetBox" MinWidth="172" ShowSearch="False" PlaceholderText="{loc:Tr Options_NoPreset}"
+                                  AutomationProperties.Name="{loc:Tr Options_PresetName}"
                                   ItemsSource="{Binding Presets.Items}" SelectedItem="{Binding Presets.SelectedPreset, Mode=TwoWay}"
-                                  ToolTip.Tip="A preset carries context and tone options, e.g. Minecraft Gaming. The context box below edits the selected preset. Ctrl+1…9 picks a preset, Ctrl+P cycles through them.">
+                                  ToolTip.Tip="{loc:Tr Options_PresetPickerTip}">
                 <c:SearchablePicker.ItemTemplate>
                   <DataTemplate x:DataType="models:TranslationPreset">
                     <TextBlock Text="{Binding Name}"/>
                   </DataTemplate>
                 </c:SearchablePicker.ItemTemplate>
               </c:SearchablePicker>
-              <c:IconButton x:Name="SavePresetButton" Icon="BookmarkPlus" Label="New…" Classes="optAction"
-                            ToolTip.Tip="Save the current context and options as a named preset">
+              <c:IconButton x:Name="SavePresetButton" Icon="BookmarkPlus" Label="{loc:Tr Options_NewPreset}" Classes="optAction"
+                            ToolTip.Tip="{loc:Tr Options_NewPresetTip}">
                 <c:IconButton.Flyout>
                   <Flyout Placement="Bottom">
                     <StackPanel Width="280" Spacing="8">
-                      <TextBlock Text="Preset name" Classes="title"/>
+                      <TextBlock Text="{loc:Tr Options_PresetNameTitle}" Classes="title"/>
                       <TextBox x:Name="NewPresetBox" Text="{Binding Presets.NewPresetName, Mode=TwoWay}"
-                               PlaceholderText="Minecraft Gaming" KeyDown="OnNewPresetKeyDown"/>
+                               PlaceholderText="{loc:Tr Options_PresetNamePlaceholder}" KeyDown="OnNewPresetKeyDown"/>
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="Save as preset"
+                        <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="{loc:Tr Options_SaveAsPreset}"
                                       Command="{Binding Presets.AddPresetCommand}"
-                                      AutomationProperties.Name="Save the context as a preset"/>
-                        <c:IconButton Classes="settings" Icon="PencilOutline" Label="Rename"
+                                      AutomationProperties.Name="{loc:Tr Options_SaveAsPresetName}"/>
+                        <c:IconButton Classes="settings" Icon="PencilOutline" Label="{loc:Tr Options_RenamePreset}"
                                       Command="{Binding Presets.RenamePresetCommand}"
-                                      AutomationProperties.Name="Rename the selected preset"/>
+                                      AutomationProperties.Name="{loc:Tr Options_RenamePresetName}"/>
                       </StackPanel>
-                      <TextBlock Classes="hint" Text="Saving under an existing name overwrites it. Rename keeps its identity. The context box edits the selected preset."
+                      <TextBlock Classes="hint" Text="{loc:Tr Options_PresetFlyoutHint}"
                                  TextWrapping="Wrap"/>
                     </StackPanel>
                   </Flyout>
@@ -230,37 +231,37 @@
               <c:IconButton x:Name="ClearPresetButton" Icon="Close" Classes="optAction"
                             IsVisible="{Binding Presets.HasPreset}"
                             Command="{Binding Presets.ClearPresetCommand}"
-                            ToolTip.Tip="Stop using a preset and edit the plain context again"
-                            AutomationProperties.Name="Clear the selected preset"/>
+                            ToolTip.Tip="{loc:Tr Options_ClearPresetTip}"
+                            AutomationProperties.Name="{loc:Tr Options_ClearPresetName}"/>
               <c:IconButton x:Name="DeletePresetButton" Icon="Delete" Label="{Binding Presets.DeleteText}"
                             Classes="optAction" Classes.armed="{Binding Presets.DeleteArmed}"
                             IsVisible="{Binding Presets.HasPreset}"
                             Command="{Binding Presets.DeletePresetCommand}" ToolTip.Tip="{Binding Presets.DeleteTip}"
-                            AutomationProperties.Name="Delete the selected preset"/>
-              <c:ChipBadge x:Name="PresetModifiedBadge" Text="modified" Foreground="{DynamicResource Warn}"
+                            AutomationProperties.Name="{loc:Tr Options_DeletePresetName}"/>
+              <c:ChipBadge x:Name="PresetModifiedBadge" Text="{loc:Tr Options_ModifiedBadge}" Foreground="{DynamicResource Warn}"
                            IsVisible="{Binding Presets.IsModified}"/>
-              <c:IconButton x:Name="RestorePresetButton" Icon="Restore" Label="Restore" Classes="optAction"
+              <c:IconButton x:Name="RestorePresetButton" Icon="Restore" Label="{loc:Tr Options_RestorePreset}" Classes="optAction"
                             Command="{Binding Presets.RestorePresetCommand}"
                             IsVisible="{Binding Presets.IsModified}"
                             VerticalAlignment="Center"
-                            ToolTip.Tip="Re-apply the selected preset's tone options"
-                            AutomationProperties.Name="Restore preset options"/>
+                            ToolTip.Tip="{loc:Tr Options_RestorePresetTip}"
+                            AutomationProperties.Name="{loc:Tr Options_RestorePresetName}"/>
             </StackPanel>
           </WrapPanel>
 
           <!-- Row 3: Context (inline label + full-width input) -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-              <TextBlock Classes="field" Text="Context" VerticalAlignment="Center"
-                         ToolTip.Tip="Not translated — only used to guide tone, domain, and terminology"/>
-              <c:HelpDot Explanation="Not translated — only used to guide tone, domain, and terminology"/>
+              <TextBlock Classes="field" Text="{loc:Tr Options_Context}" VerticalAlignment="Center"
+                         ToolTip.Tip="{loc:Tr Options_ContextTip}"/>
+              <c:HelpDot Explanation="{loc:Tr Options_ContextTip}"/>
             </StackPanel>
             <TextBox Grid.Column="1" x:Name="ContextBox" AcceptsReturn="True"
                      MinHeight="32" MaxHeight="76" Padding="10,5" TextWrapping="Wrap"
                      VerticalAlignment="Center"
-                     PlaceholderText="e.g. Formal business email, or in-game chat…"
-                     AutomationProperties.Name="Translation context"
-                     ToolTip.Tip="Guides tone, domain, and terminology"
+                     PlaceholderText="{loc:Tr Options_ContextPlaceholder}"
+                     AutomationProperties.Name="{loc:Tr Options_ContextName}"
+                     ToolTip.Tip="{loc:Tr Options_ContextBoxTip}"
                      Text="{Binding Presets.Context, Mode=TwoWay}">
               <TextBox.InnerRightContent>
                 <c:IconButton x:Name="ClearContextButton" Icon="Close" IconSize="13"
@@ -268,8 +269,8 @@
                               VerticalAlignment="Center"
                               Classes="quiet" IsVisible="{Binding Presets.HasContext}"
                               Command="{Binding Presets.ClearContextCommand}"
-                              ToolTip.Tip="Clear context"
-                              AutomationProperties.Name="Clear translation context"/>
+                              ToolTip.Tip="{loc:Tr Options_ClearContextTip}"
+                              AutomationProperties.Name="{loc:Tr Options_ClearContextName}"/>
               </TextBox.InnerRightContent>
             </TextBox>
           </Grid>

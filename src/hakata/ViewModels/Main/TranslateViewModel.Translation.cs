@@ -94,7 +94,7 @@ public sealed partial class TranslateViewModel
         OnPropertyChanged(nameof(OriginalOutputText));
         RevertOutputCommand.NotifyCanExecuteChanged();
         ToggleVersionDiffCommand.NotifyCanExecuteChanged();
-        Status = "Restored from history";
+        Status = Loc.T("VM_Translate_RestoredFromHistory");
     }
 
     internal void LoadFromQuickTranslate(string source, string fromIso, string toIso, HistoryEntry? entry)
@@ -161,7 +161,7 @@ public sealed partial class TranslateViewModel
 
     // ---- secret protection -----------------------------------------------
 
-    const string SecretPausedStatus = "Translation paused - possible secret detected.";
+    static string SecretPausedStatus => Loc.T("VM_Translate_SecretPaused");
 
     internal void RefreshSecretDetection(bool resetAllowed = false)
     {
@@ -234,17 +234,17 @@ public sealed partial class TranslateViewModel
         if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
         {
             SecretWarningText = allowed
-                ? "Secret scan could not verify the full input - allowed for this text (not saved to history)."
-                : "Could not verify the full input for secrets. Translation paused.";
+                ? Loc.T("VM_Translate_SecretIncompleteAllowed")
+                : Loc.T("VM_Translate_SecretIncompleteBlocked");
             return;
         }
 
         var label = detection.FormatSummary();
         SecretWarningText = allowed
-            ? $"Possible {label} detected - allowed for this text (not saved to history)."
+            ? Loc.T("VM_Translate_SecretDetectedAllowed", label)
             : hasSurroundingText
-                ? $"Possible {label} detected. Translation paused so credentials aren\u2019t sent."
-                : $"Possible {label} detected - nothing else to translate.";
+                ? Loc.T("VM_Translate_SecretDetectedBlocked", label)
+                : Loc.T("VM_Translate_SecretDetectedOnly", label);
     }
 
     [RelayCommand(CanExecute = nameof(CanRunSecretAction))]
@@ -277,7 +277,7 @@ public sealed partial class TranslateViewModel
         var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
-            Status = "Nothing to translate - input contains only secrets.";
+            Status = Loc.T("VM_Translate_OnlySecrets");
             IsError = false;
             return;
         }
@@ -288,7 +288,7 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
-            Status = $"Source and target are both {LanguageNames.Label(from)} - choose a different target language.";
+            Status = Loc.T("VM_Translate_SameLanguage", LanguageNames.Label(from));
             return;
         }
 
@@ -304,27 +304,27 @@ public sealed partial class TranslateViewModel
         try
         {
             IsBusy = true;
-            Status = "Translating safely…";
+            Status = Loc.T("VM_Translate_TranslatingSafely");
             var outcome = await coordinator.TranslateAsync(
                 session.MaskedText.Trim(), from, to, Chrome.Tier,
                 soFar => { if (myRun == shown) SetOutputSystem(session.Restore(soFar)); },
                 iso => { if (myRun == shown) SetDetectedLang(iso); },
-                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating safely ({current}/{total})…"; },
+                (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingSafelyChunk", current, total); },
                 saveToHistory: false);
             if (disposed || myRun != run || myRun != shown) return;
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
             Usage.SetUsage(outcome.Entry);
-            Status = $"Done in {outcome.Elapsed.TotalSeconds:0.0}s - translated safely (secrets kept local)";
+            Status = Loc.T("VM_Translate_DoneSafely", outcome.Elapsed.TotalSeconds);
         }
         catch (OperationCanceledException)
         {
-            if (!disposed && myRun == run && myRun == shown) Status = "Cancelled";
+            if (!disposed && myRun == run && myRun == shown) Status = Loc.T("VM_Translate_Cancelled");
         }
         catch (Exception ex)
         {
             if (!disposed && myRun == run && myRun == shown)
-                ReportProviderError(ProviderErrorMessage("Translation", ex), ex);
+                ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex), ex);
         }
         finally
         {
@@ -351,7 +351,7 @@ public sealed partial class TranslateViewModel
         var text = InputText?.Trim() ?? "";
         if (text.Length == 0)
         {
-            Status = "Nothing to translate";
+            Status = Loc.T("VM_Translate_NothingToTranslate");
             return;
         }
 
@@ -395,25 +395,25 @@ public sealed partial class TranslateViewModel
                 {
                     to = mismatchedFrom;
                     SetLanguages("auto", to);
-                    flipHint = $"Input is {LanguageNames.Label(localDet.Iso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                    flipHint = Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(localDet.Iso), LanguageNames.Label(to));
                 }
                 else
                 {
                     SetDetectedLang(localDet.Iso);
-                    LanguageHint = $"Already in {LanguageNames.Label(localDet.Iso)} \u2014 choose a different target language.";
+                    LanguageHint = Loc.T("VM_Translate_AlreadyInLanguageHint", LanguageNames.Label(localDet.Iso));
                     LanguageHintIsWarn = false;
                     IsError = false;
-                    Status = $"Already in {LanguageNames.Label(localDet.Iso)} \u2014 choose a target language.";
+                    Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(localDet.Iso));
                     return;
                 }
             }
         }
         else if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
-            LanguageHint = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+            LanguageHint = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
             LanguageHintIsWarn = false;
             IsError = false;
-            Status = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+            Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
             return;
         }
 
@@ -440,12 +440,12 @@ public sealed partial class TranslateViewModel
         try
         {
             IsBusy = true;
-            Status = "Translating…";
+            Status = Loc.T("VM_Translate_Translating");
             var saveToHistory = !HasSecretWarning;
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
                 iso => { if (myRun == shown) SetDetectedLang(iso); },
-                (current, total) => { if (myRun == shown && total > 1) Status = $"Translating ({current}/{total})…"; },
+                (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
                     if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
@@ -455,7 +455,7 @@ public sealed partial class TranslateViewModel
                     to = mismatchedFrom;
                     SetLanguages("auto", to);
                     settings.TargetLang = to;
-                    LanguageHint = $"Input is {LanguageNames.Label(detectedIso)} \u2014 flipped target to {LanguageNames.Label(to)}.";
+                    LanguageHint = Loc.T("VM_Translate_FlippedTarget", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
                     LanguageHintIsWarn = false;
                     return to;
                 },
@@ -469,8 +469,8 @@ public sealed partial class TranslateViewModel
             History.SelectedEntry = null;
             History.SetSelection([]);
             Status = outcome.Truncated
-                ? $"Done in {outcome.Elapsed.TotalSeconds:0.0}s - output limit reached, result may be incomplete"
-                : $"Done in {outcome.Elapsed.TotalSeconds:0.0}s";
+                ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
+                : Loc.T("VM_Translate_Done", outcome.Elapsed.TotalSeconds);
             Usage.SetUsage(outcome.Entry); // the entry is authoritative: it already includes detect usage
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
@@ -480,7 +480,7 @@ public sealed partial class TranslateViewModel
         {
             if (disposed || myRun != run || myRun != shown) return;
             IsError = false;
-            Status = $"Already in {LanguageNames.Label(ex.Iso)} \u2014 choose a target language.";
+            Status = Loc.T("VM_Translate_AlreadyInLanguageStatus", LanguageNames.Label(ex.Iso));
         }
         catch (OperationCanceledException)
         {
@@ -498,13 +498,13 @@ public sealed partial class TranslateViewModel
                 History.SelectedEntry = null;
                 History.SetSelection([]);
                 Usage.SetUsage(entry);
-                Status = "Cancelled - partial result kept in history";
+                Status = Loc.T("VM_Translate_CancelledPartial");
             }
             else
             {
                 if (myRun != shown) return;
                 Usage.SetUsage(usage); // no entry exists, so the footer keeps the bare estimate
-                Status = "Cancelled";
+                Status = Loc.T("VM_Translate_Cancelled");
             }
         }
         catch (Exception ex)
@@ -512,7 +512,7 @@ public sealed partial class TranslateViewModel
             if (disposed || myRun != run) return; // a superseded run's failure belongs to nobody
             if (myRun != shown) return; // the panes show another entry; its failure is not theirs to show
             // a status line that names the fix; the raw provider detail stays on the tooltip
-            ReportProviderError(ProviderErrorMessage("Translation", ex), ex);
+            ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex), ex);
             isTranslationError = true;
             OnPropertyChanged(nameof(CanRetry));
         }
@@ -525,7 +525,7 @@ public sealed partial class TranslateViewModel
     void SetDetectedLang(string iso)
     {
         detectedLang = iso;
-        Detected = iso.Length > 0 ? $"Detected ({LanguageNames.Label(iso)})" : "";
+        Detected = iso.Length > 0 ? Loc.T("VM_Translate_Detected", LanguageNames.Label(iso)) : "";
         SwapCommand.NotifyCanExecuteChanged();
         LockDetectedCommand.NotifyCanExecuteChanged();
     }
@@ -574,7 +574,7 @@ public sealed partial class TranslateViewModel
         Alternatives = [];
         AlternativesDescription = "";
         History.SaveAlternatives(History.Current, "", []);
-        if (wasBusy) Status = "Alternatives cancelled";
+        if (wasBusy) Status = Loc.T("VM_Translate_AlternativesCancelled");
     }
 
     [RelayCommand]
@@ -589,7 +589,7 @@ public sealed partial class TranslateViewModel
         InsightsFailed = false;
         InsightsDescription = "";
         History.SaveInsights(History.Current, []);
-        if (wasBusy) Status = "Word insights cancelled";
+        if (wasBusy) Status = Loc.T("VM_Translate_InsightsCancelled");
     }
 
     [RelayCommand]
@@ -597,7 +597,7 @@ public sealed partial class TranslateViewModel
     {
         var wasBusy = backTranslationBusy;
         ClearBackTranslationState();
-        if (wasBusy) Status = "Back-translation cancelled";
+        if (wasBusy) Status = Loc.T("VM_Translate_BackTranslationCancelled");
     }
 
     // ---- clear -----------------------------------------------------------

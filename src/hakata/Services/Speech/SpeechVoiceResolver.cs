@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -75,12 +76,11 @@ internal static class SpeechVoiceResolver
     {
         var typed = overrideUrl?.Trim() ?? "";
         if (typed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            return "Plain HTTP - the API key travels unencrypted to this endpoint.";
+            return Loc.T("Services_Speech_PlainHttpWarning");
         var baseUrl = providerBaseUrl?.Trim() ?? "";
         var derived = baseUrl.Length == 0 ? null : ProviderErrors.SafeUrl(() => derive(baseUrl));
         return derived is null
-            ? $"Empty posts to {defaultPath} on the provider's base URL."
-            : "Empty posts to " + derived +
-              ". Set this when the chat URL has no transcription route (OpenRouter, Ollama, gateway compat paths).";
+            ? Loc.T("Services_Speech_EmptyUrlHintSimple", defaultPath)
+            : Loc.T("Services_Speech_EmptyUrlHintDerived", derived);
     }
 }

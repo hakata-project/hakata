@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -14,23 +15,23 @@ internal static class ProviderErrors
     internal static string StatusMessage(Exception ex, string what, string? url = null) => ex switch
     {
         HttpRequestException { StatusCode: { } code } when code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-            "The provider rejected the API key - check it in Settings → Providers",
+            Loc.T("Errors_ProviderUnauthorized"),
         HttpRequestException { StatusCode: { } code } when code == HttpStatusCode.NotFound =>
             url is { Length: > 0 }
-                ? $"No such route at {Clip(url)} - check the base URL in Settings → Providers"
-                : "No such route at the provider - check the base URL in Settings → Providers",
+                ? Loc.T("Errors_ProviderNotFoundUrl", Clip(url))
+                : Loc.T("Errors_ProviderNotFound"),
         HttpRequestException { StatusCode: { } code } when code == HttpStatusCode.TooManyRequests =>
-            "Rate limited by the provider - wait a moment or switch model/tier",
+            Loc.T("Errors_ProviderRateLimited"),
         HttpRequestException { StatusCode: { } code } when (int)code >= 500 =>
-            $"The provider's server failed ({(int)code}) - try again shortly",
+            Loc.T("Errors_ProviderServerError", (int)code),
         HttpRequestException { StatusCode: { } code } =>
-            $"The provider answered {(int)code} - check that provider's settings",
+            Loc.T("Errors_ProviderHttpStatus", (int)code),
         // no HTTP status but a transport-level cause: the host never answered at all
         HttpRequestException { InnerException: not null } =>
             url is { Length: > 0 }
-                ? $"Could not reach {Host(url)} - check the connection and the base URL in Settings → Providers"
-                : "Could not reach the provider - check the connection and the base URL in Settings → Providers",
-        _ => $"{what} failed: {ex.Message}",
+                ? Loc.T("Errors_ProviderUnreachableHost", Host(url))
+                : Loc.T("Errors_ProviderUnreachable"),
+        _ => Loc.T("Errors_ProviderGeneric", what, ex.Message),
     };
 
     /// <summary>The request URL for messages, or null when the settings hold something unparsable -

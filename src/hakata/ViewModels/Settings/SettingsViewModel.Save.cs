@@ -30,7 +30,7 @@ public sealed partial class SettingsViewModel
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
     internal void IgnoreUpdate(string tag) =>
-        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
+        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, Loc.T("Settings_IgnoreUpdateFailed"), null);
 
     [RelayCommand]
     void Save()
@@ -81,6 +81,8 @@ public sealed partial class SettingsViewModel
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
         settings.Theme = SelectedTheme.Value;
         themeApplier?.Apply(settings.Theme);
+        settings.UiLanguage = SelectedUiLanguage.Code;
+        languageApplier?.Apply(settings.UiLanguage);
         settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
         settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
         settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
@@ -113,7 +115,7 @@ public sealed partial class SettingsViewModel
             // the fields above already mutated the live settings, so the app runs on the new config
             // while the disk keeps the old file: say so, and republish the header model label the
             // way a successful write does (RefreshProviderLabel after PickModel or a closed dialog)
-            Say("Running on the new settings, but saving failed: " + ex.Message);
+            Say(Loc.T("Settings_SaveFailed", ex.Message));
             LabelRefreshRequested?.Invoke();
             return;
         }
@@ -131,7 +133,11 @@ public sealed partial class SettingsViewModel
     }
 
     [RelayCommand]
-    void Cancel() => CloseRequested?.Invoke(this, EventArgs.Empty);
+    void Cancel()
+    {
+        languageApplier?.Apply(settingsService.Settings.UiLanguage);
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     internal List<CustomHeader> BuildCustomHeaders() => CustomHeaders
         .Select(h => new CustomHeader { Name = h.Name?.Trim() ?? "", Value = h.Value ?? "" })

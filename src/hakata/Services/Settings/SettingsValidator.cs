@@ -35,30 +35,30 @@ internal static class SettingsValidator
             {
                 // nothing to connect to: an untouched row is dropped, a half-typed one is an error
                 if (apiKey.Length > 0 || model.Length > 0)
-                    return "Every provider needs an http(s) base URL.";
+                    return Loc.T("Validation_ProviderMissingBaseUrl");
                 continue;
             }
             if (name.Length == 0)
-                return "Every provider needs a name.";
+                return Loc.T("Validation_ProviderMissingName");
             if (!IsHttp(baseUrl))
-                return $"Provider \"{name}\" needs an http(s) base URL.";
+                return Loc.T("Validation_ProviderInvalidBaseUrl", name);
             if (providers.Any(p => ProviderConfig.SameName(p.Name, name)))
-                return $"Two providers are named \"{name}\".";
+                return Loc.T("Validation_ProviderDuplicateName", name);
             providers.Add(provider);
         }
 
         if (providers.Count == 0)
-            return "Add a provider first: paste its API link.";
+            return Loc.T("Validation_NoProviders");
 
         // the two speech overrides are pasted by hand, so they need the same check the base URLs get
         foreach (var (label, url) in new[]
                  {
-                     ("Speech to text", speechUrl?.Trim() ?? ""),
-                     ("Text to speech", soundUrl?.Trim() ?? ""),
+                     (Loc.T("Validation_SpeechToTextLabel"), speechUrl?.Trim() ?? ""),
+                     (Loc.T("Validation_TextToSpeechLabel"), soundUrl?.Trim() ?? ""),
                  })
         {
             if (url.Length == 0 || IsHttp(url)) continue;
-            return $"{label} needs an http(s) URL, or leave it empty.";
+            return Loc.T("Validation_SpeechUrlInvalid", label);
         }
 
         // a slot naming a provider but no model inherits that provider's default model; a name no
@@ -69,11 +69,11 @@ internal static class SettingsValidator
             if (string.IsNullOrWhiteSpace(providerName) || !string.IsNullOrWhiteSpace(model)) continue;
             var connection = providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
             if (connection?.Model?.Trim() is { Length: > 0 }) continue;
-            return $"Pick a model for the {slot} tier.";
+            return Loc.T("Validation_TierMissingModel", slot);
         }
 
         if (!string.IsNullOrWhiteSpace(proxyUrl) && !ProviderHttp.TryParseProxyUri(proxyUrl, out _))
-            return "HTTP proxy must be a valid http(s) or socks5 URL, or leave it empty.";
+            return Loc.T("Validation_ProxyInvalid");
 
         foreach (var header in customHeaders)
         {
@@ -81,11 +81,11 @@ internal static class SettingsValidator
             var value = header.Value ?? "";
             if (name.Length == 0)
             {
-                if (value.Length > 0) return "Every custom header needs a name.";
+                if (value.Length > 0) return Loc.T("Validation_CustomHeaderMissingName");
                 continue;
             }
             if (!ProviderHttp.IsValidCustomHeader(name, value))
-                return $"Invalid custom header \"{name}\".";
+                return Loc.T("Validation_CustomHeaderInvalid", name);
         }
 
         if (globalHotkeyEnabled && !GlobalHotkeyParser.TryParse(globalHotkey, out _, out var hotkeyError))

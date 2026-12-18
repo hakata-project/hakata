@@ -15,7 +15,7 @@ public sealed partial class ProfilesViewModel
         // mid-swap the outgoing profile's guard is still this process's: act on nothing until it settles
         if (profileSwitcher?.IsSwitching == true)
         {
-            Say("A profile switch is in progress - try again in a moment", error: true);
+            Say(Loc.T("SettingsVM_Profiles_SwitchInProgress"), error: true);
             return true;
         }
         return false;
@@ -25,16 +25,20 @@ public sealed partial class ProfilesViewModel
     ProfileRow? RequireSelected(bool say = true)
     {
         var row = Selected;
-        if (row is null && say) Say("Select a profile first", error: true);
+        if (row is null && say) Say(Loc.T("SettingsVM_Profiles_SelectFirst"), error: true);
         return row;
     }
 
     /// <summary>The three refusals Rename and Delete share: the built-in default, running here, running elsewhere.</summary>
-    bool GuardRowUsable(ProfileRow row, string verb)
+    bool GuardRowUsable(ProfileRow row, bool isDelete)
     {
-        if (row.IsDefault) { Say($"The default profile is the built-in one and cannot be {verb}", error: true); return false; }
-        if (row.IsRunning) { Say($"This instance is running in '{row.Name}' - switch to another profile first", error: true); return false; }
-        if (row.Running) { Say($"'{row.Name}' is running in another instance - close it there first", error: true); return false; }
+        if (row.IsDefault)
+        {
+            Say(Loc.T(isDelete ? "SettingsVM_Profiles_DefaultCannotDelete" : "SettingsVM_Profiles_DefaultCannotRename"), error: true);
+            return false;
+        }
+        if (row.IsRunning) { Say(Loc.T("SettingsVM_Profiles_RunningHereRefusal", row.Name), error: true); return false; }
+        if (row.Running) { Say(Loc.T("SettingsVM_Profiles_RunningElsewhereRefusal", row.Name), error: true); return false; }
         return true;
     }
 
@@ -58,7 +62,7 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         var created = NewName.Trim();
-        if (Guarded(() => { Profiles.Create(Profiles.BaseDir, created); NewName = ""; }, $"Created profile '{created}'"))
+        if (Guarded(() => { Profiles.Create(Profiles.BaseDir, created); NewName = ""; }, Loc.T("SettingsVM_Profiles_Created", created)))
             Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, created));
     }
 
@@ -87,7 +91,7 @@ public sealed partial class ProfilesViewModel
         var target = CloneName.Trim();
         var ok = Guarded(
             () => Profiles.CloneSettings(Profiles.BaseDir, row.Name, target, sourceDek, fallbackSourceSettings),
-            $"Cloned settings & API keys from '{row.Name}' into '{target}'");
+            Loc.T("SettingsVM_Profiles_Cloned", row.Name, target));
         if (ok)
         {
             IsCloning = false;
@@ -120,9 +124,9 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
-        if (!GuardRowUsable(row, "renamed")) return;
+        if (!GuardRowUsable(row, isDelete: false)) return;
         var nextName = RenameName.Trim();
-        if (Guarded(() => Profiles.Rename(Profiles.BaseDir, row.Name, nextName), $"Renamed '{row.Name}' to '{nextName}'"))
+        if (Guarded(() => Profiles.Rename(Profiles.BaseDir, row.Name, nextName), Loc.T("SettingsVM_Profiles_Renamed", row.Name, nextName)))
             Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, nextName));
     }
 
@@ -131,15 +135,15 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
-        if (!GuardRowUsable(row, "deleted")) return;
-        if (row.IsLaunchDefault) { Say($"A plain launch opens '{row.Name}' - set another profile as the startup default before deleting it", error: true); return; }
+        if (!GuardRowUsable(row, isDelete: true)) return;
+        if (row.IsLaunchDefault) { Say(Loc.T("SettingsVM_Profiles_DeleteBlockedLaunchDefault", row.Name), error: true); return; }
         if (!DeleteArmed)
         {
             DeleteArmed = true; // the folder goes away recursively: never on one click
-            Say($"Click Confirm delete again to remove '{row.Name}' and all its data");
+            Say(Loc.T("SettingsVM_Profiles_DeleteConfirmPrompt", row.Name));
             return;
         }
-        Guarded(() => Profiles.Delete(Profiles.BaseDir, row.Name), $"Deleted profile '{row.Name}'");
+        Guarded(() => Profiles.Delete(Profiles.BaseDir, row.Name), Loc.T("SettingsVM_Profiles_Deleted", row.Name));
     }
 
     [RelayCommand]
@@ -166,13 +170,13 @@ public sealed partial class ProfilesViewModel
         // the launch-default row is a valid switch target even while another profile runs:
         // switching to it is how the previous default becomes deletable
         if (row is null) return;
-        if (row.IsRunning) { Say($"This window is already using '{row.Name}'", error: true); return; }
+        if (row.IsRunning) { Say(Loc.T("SettingsVM_Profiles_AlreadyUsingRow", row.Name), error: true); return; }
         if (profileSwitcher is { } switcher)
         {
             if (switcher.IsSwitching) return; // a double-tap lands here while the first switch runs: no false error
             Say(""); // a previous refusal must not linger under a switch that is running now
             var ok = await switcher.SwitchProfileAsync(row.Name);
-            if (!ok) Say("Could not switch - the profile may be open in another window, or the unlock was cancelled", error: true);
+            if (!ok) Say(Loc.T("SettingsVM_Profiles_SwitchFailed"), error: true);
         }
         Refresh();
     }
@@ -183,7 +187,7 @@ public sealed partial class ProfilesViewModel
         if (RequireSelected() is not { } row) return null;
         if (row.Running)
         {
-            Say($"Close the other window using '{row.Name}' before cloning it", error: true);
+            Say(Loc.T("SettingsVM_Profiles_CloseOtherBeforeClone", row.Name), error: true);
             return null;
         }
         return row;
@@ -203,7 +207,7 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching() || Selected is not { } row) return; // any existing profile can be the launch default, including the running one
         Guarded(() => Profiles.SetActive(Profiles.BaseDir, row.Name),
-            $"'{row.Name}' is now the startup default for plain launches");
+            Loc.T("SettingsVM_Profiles_SetDefaultSuccess", row.Name));
     }
 
     /// <summary>Runs the selected profile in a second app instance (--profile: own mutex, pointer untouched).</summary>
@@ -212,7 +216,7 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
-        if (row.IsRunning) { Say("This window is already using that profile", error: true); return; }
+        if (row.IsRunning) { Say(Loc.T("SettingsVM_Profiles_AlreadyUsingThisWindow"), error: true); return; }
         if (row.Running) { FocusRow(row); return; }
         Relaunch.Self(profile: row.Name);
     }
@@ -220,6 +224,6 @@ public sealed partial class ProfilesViewModel
     void FocusRow(ProfileRow row)
     {
         Program.RaiseInstance(row.Dir);
-        Say($"Brought '{row.Name}' window to the front");
+        Say(Loc.T("SettingsVM_Profiles_BroughtToFront", row.Name));
     }
 }

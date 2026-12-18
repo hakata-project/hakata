@@ -37,21 +37,21 @@ public partial class PresetsPage : UserControl
         {
             var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Export presets",
+                Title = Loc.T("Settings_Presets_Export_DialogTitle"),
                 SuggestedFileName = "hakata-presets.json",
                 DefaultExtension = "json",
-                FileTypeChoices = [new FilePickerFileType("Presets") { Patterns = ["*.json"] }]
+                FileTypeChoices = [new FilePickerFileType(Loc.T("Settings_Presets_FileType")) { Patterns = ["*.json"] }]
             });
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(rootVm.Presets.ToJson());
-            rootVm.Say($"Saved {file.Name}", error: false);
+            rootVm.Say(Loc.T("Settings_Presets_Export_Saved", file.Name), error: false);
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say($"Could not export presets: {ex.Message}");
+            rootVm.Say(Loc.T("Settings_Presets_Export_Error", ex.Message));
         }
     }
 
@@ -62,9 +62,9 @@ public partial class PresetsPage : UserControl
         {
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Import presets",
+                Title = Loc.T("Settings_Presets_Import_DialogTitle"),
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("Presets") { Patterns = ["*.json"] }]
+                FileTypeFilter = [new FilePickerFileType(Loc.T("Settings_Presets_FileType")) { Patterns = ["*.json"] }]
             });
             var file = files.FirstOrDefault();
             if (file is null) return;
@@ -81,28 +81,32 @@ public partial class PresetsPage : UserControl
             }
             if (string.IsNullOrWhiteSpace(text))
             {
-                rootVm.Say("Could not import presets: file is empty.");
+                rootVm.Say(Loc.T("Settings_Presets_Import_Empty"));
                 return;
             }
             using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
             {
                 if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    rootVm.Say("Could not import presets: expected a JSON array.");
+                    rootVm.Say(Loc.T("Settings_Presets_Import_ExpectedArray"));
                     return;
                 }
             }
             var added = rootVm.Presets.MergeJson(text);
-            rootVm.Say(added > 0 ? $"Added {added} preset{(added == 1 ? "" : "s")}" : "No new presets in that file", error: false);
+            rootVm.Say(
+                added > 0
+                    ? Loc.T(added == 1 ? "Settings_Presets_Import_AddedOne" : "Settings_Presets_Import_AddedMany", added)
+                    : Loc.T("Settings_Presets_Import_NoNew"),
+                error: false);
         }
         catch (JsonException)
         {
-            rootVm.Say("Could not import presets: invalid JSON file.");
+            rootVm.Say(Loc.T("Settings_Presets_Import_InvalidJson"));
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say($"Could not import presets: {ex.Message}");
+            rootVm.Say(Loc.T("Settings_Presets_Import_Error", ex.Message));
         }
     }
 }

@@ -154,13 +154,13 @@ public sealed partial class OpenAiCompatibleProvider
         if (!string.Equals(mime, "application/json", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(mime, "text/plain", StringComparison.OrdinalIgnoreCase))
         {
-            if (body.Length == 0) throw new HttpRequestException("the provider returned empty audio");
+            if (body.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
             return (body, mime, await SynthesisCostAsync(route, text, reported: null, ct));
         }
 
         var json = Encoding.UTF8.GetString(body);
         var envelope = await EnvelopeAsync(json, ct) ?? throw new HttpRequestException(ProviderHttp.Describe(json));
-        if (envelope.Audio.Length == 0) throw new HttpRequestException("the provider returned empty audio");
+        if (envelope.Audio.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
         return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, ct));
     }
 

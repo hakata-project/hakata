@@ -200,6 +200,7 @@ public sealed class AppSettings
     public List<string> FavoriteModels { get; set; } = [];
     // follow the OS until the user picks a side: the header button then cycles light → dark → system
     public ThemeMode Theme { get; set; } = ThemeMode.System;
+    public string UiLanguage { get; set; } = Loc.SystemCode;
     public bool OptionsVisible { get; set; }
     public bool SidebarVisible { get; set; } = true;
     public const double DefaultSidebarWidth = 210;

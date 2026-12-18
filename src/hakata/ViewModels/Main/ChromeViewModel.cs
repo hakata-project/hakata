@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Material.Icons;
@@ -38,6 +39,17 @@ public sealed partial class ChromeViewModel : Observable
         sidebarWidth = settings.SidebarWidth;
         themeApplier?.Apply(settings.Theme);
         themeIcon = ThemeIconFor(settings.Theme);
+
+        var weak = new WeakReference<ChromeViewModel>(this);
+        Action? onLanguageChanged = null;
+        onLanguageChanged = () =>
+        {
+            if (weak.TryGetTarget(out var vm))
+                vm.OnPropertyChanged(nameof(SettingsTip));
+            else if (onLanguageChanged is not null)
+                Loc.Instance.LanguageChanged -= onLanguageChanged;
+        };
+        Loc.Instance.LanguageChanged += onLanguageChanged;
     }
 
     public QualityTier Tier
@@ -80,7 +92,7 @@ public sealed partial class ChromeViewModel : Observable
 
     // live chrome state is saved as it changes; a locked file reports instead of killing the toggle
     void Persist(Action<AppSettings> apply) =>
-        settingsService.TryMutate(apply, "Could not save settings: ", setStatus);
+        settingsService.TryMutate(apply, Loc.T("VM_Chrome_CouldNotSaveSettings"), setStatus);
 
     public ThemeMode Theme => settings.Theme;
 
@@ -116,7 +128,12 @@ public sealed partial class ChromeViewModel : Observable
 
     // Options persist as they change: the index in the combo box is the enum value. A no-op write
     // raises nothing, so re-setting the current value cannot mark the selected preset modified.
-    public static string[] GenderChoices { get; } = ["unspecified", "male", "female"];
+    public static IReadOnlyList<LocChoice> GenderChoices { get; } =
+    [
+        new("Options_Gender_Unspecified"),
+        new("Options_Gender_Male"),
+        new("Options_Gender_Female"),
+    ];
 
     void SetOption(bool unchanged, int value, Action<AppSettings> apply)
     {
@@ -240,8 +257,8 @@ public sealed partial class ChromeViewModel : Observable
     public MaterialIconKind SettingsIcon => HasUpdate ? MaterialIconKind.Update : MaterialIconKind.Cog;
 
     public string SettingsTip => HasUpdate
-        ? $"Version {AvailableUpdate} is available - open Settings, then About"
-        : "Provider, models, connection (Ctrl+,)";
+        ? Loc.T("VM_Chrome_SettingsTipUpdate", AvailableUpdate)
+        : Loc.T("VM_Chrome_SettingsTipDefault");
 
     partial void OnAvailableUpdateChanged(string value)
     {

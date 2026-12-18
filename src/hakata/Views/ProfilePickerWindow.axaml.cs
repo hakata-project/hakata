@@ -26,18 +26,22 @@ public partial class ProfilePickerWindow : Window
         bool IsLaunchDefault = false,
         bool IsProtected = false)
     {
-        public string Subtitle => (Running, IsDefault, IsProtected) switch
+        public string Subtitle
         {
-            (true, _, true) => "Open in another window · Password protected",
-            (true, _, false) => "Open in another window",
-            (false, true, true) => "Built-in workspace · Password protected",
-            (false, true, false) => "Built-in workspace",
-            (false, false, true) => "Custom workspace · Password protected",
-            (false, false, false) => "Custom workspace",
-        };
+            get
+            {
+                var status = Running
+                    ? Loc.T("Dialog_ProfileStatusOpen")
+                    : IsDefault
+                        ? Loc.T("Dialog_ProfileStatusBuiltIn")
+                        : Loc.T("Dialog_ProfileStatusCustom");
+                return IsProtected ? $"{status} · {Loc.T("Dialog_ProfileStatusProtected")}" : status;
+            }
+        }
     }
 
     readonly IReadOnlyList<Row> rows;
+    readonly string activeName;
     readonly bool manager;
     internal readonly TaskCompletionSource<string?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -47,6 +51,7 @@ public partial class ProfilePickerWindow : Window
 
     ProfilePickerWindow(IReadOnlyList<Profiles.ProfileEntry> profiles, string activeName, bool manager)
     {
+        this.activeName = activeName;
         this.manager = manager;
         // "running" = another process holds the dir's guard; this process's own guard (the active
         rows = profiles.Select(e => new Row(
@@ -57,18 +62,16 @@ public partial class ProfilePickerWindow : Window
             Profiles.NameEquals(e.Name, activeName),
             HistoryCrypto.IsPasswordProtected(e.Dir))).ToList();
         InitializeComponent();
-        Title = TitleText.Text = manager ? "Profile already open" : "Choose profile";
         // the "new instance" button only makes sense in manager mode, when another instance already
         // runs the active profile - at the startup picker nothing runs yet to run beside
         NewInstanceButton.IsVisible = manager;
-        HintText.Text = manager
-            ? $"'{activeName}' is already open in another window. Focus it or open a different workspace."
-            : "Select a workspace to open for this session.";
         // rows are the entries themselves (name + directory + running flag); selection starts at the profile the launch resolves to
         List.ItemsSource = rows;
         var start = rows.ToList().FindIndex(r => Profiles.NameEquals(r.Name, activeName));
         List.SelectedIndex = start >= 0 ? start : 0;
-        UpdateActionButtons();
+        ApplyLocalizedText();
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
+        Closed += (_, _) => Loc.Instance.LanguageChanged -= OnLanguageChanged;
         Opened += (_, _) =>
         {
             if (List.SelectedIndex >= 0 && List.ContainerFromIndex(List.SelectedIndex) is Control item)
@@ -78,6 +81,26 @@ public partial class ProfilePickerWindow : Window
         };
     }
 
+    void ApplyLocalizedText()
+    {
+        Title = TitleText.Text = manager
+            ? Loc.T("Dialog_ProfileAlreadyOpenTitle")
+            : Loc.T("Dialog_ChooseProfileTitle");
+        HintText.Text = manager
+            ? Loc.T("Dialog_ProfileAlreadyOpenHint", activeName)
+            : Loc.T("Dialog_ChooseProfileHint");
+        UpdateActionButtons();
+    }
+
+    void OnLanguageChanged()
+    {
+        ApplyLocalizedText();
+        var selectedIndex = List.SelectedIndex;
+        List.ItemsSource = null;
+        List.ItemsSource = rows;
+        List.SelectedIndex = selectedIndex;
+    }
+
     void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateActionButtons();
 
     void UpdateActionButtons()
@@ -85,12 +108,12 @@ public partial class ProfilePickerWindow : Window
         if (List.SelectedItem is not Row row) return;
         if (manager)
         {
-            OpenButton.Content = row.Running ? "Focus window" : "Open here";
+            OpenButton.Content = row.Running ? Loc.T("Dialog_FocusWindow") : Loc.T("Dialog_OpenHere");
             NewInstanceButton.IsEnabled = !row.Running;
         }
         else
         {
-            OpenButton.Content = row.Running ? "Focus window" : "Open";
+            OpenButton.Content = row.Running ? Loc.T("Dialog_FocusWindow") : Loc.T("Common_Open");
         }
     }
 

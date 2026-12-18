@@ -1,12 +1,13 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Hakata.Infrastructure"
         xmlns:mi="using:Material.Icons.Avalonia"
         xmlns:c="using:Hakata.Controls"
         xmlns:models="using:Hakata.Models"
         xmlns:vm="using:Hakata.ViewModels"
         x:Class="Hakata.Views.QuickTranslateWindow"
         x:DataType="vm:QuickTranslateViewModel"
-        Title="Quick Translate"
+        Title="{loc:Tr Quick_Title}"
         Icon="/Assets/app.png"
         Width="600"
         MinWidth="480" MaxWidth="700"
@@ -45,7 +46,7 @@
                               ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
                               HorizontalAlignment="Stretch"
                               MinWidth="110" MinHeight="28" Padding="8,2" FontSize="12"
-                              AutomationProperties.Name="Source language"/>
+                              AutomationProperties.Name="{loc:Tr Common_SourceLanguage}"/>
 
             <c:IconButton Grid.Column="1"
                           Margin="6,0"
@@ -53,7 +54,7 @@
                           Icon="ArrowLeftRight"
                           Command="{Binding SwapCommand}"
                           IsEnabled="{Binding CanSwap}"
-                          ToolTip.Tip="Swap languages"/>
+                          ToolTip.Tip="{loc:Tr Quick_SwapLanguagesTip}"/>
 
             <c:LanguagePicker x:Name="TargetLangCombo"
                               Grid.Column="2"
@@ -62,7 +63,7 @@
                               ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
                               HorizontalAlignment="Stretch"
                               MinWidth="110" MinHeight="28" Padding="8,2" FontSize="12"
-                              AutomationProperties.Name="Target language"/>
+                              AutomationProperties.Name="{loc:Tr Common_TargetLanguage}"/>
 
             <c:IconButton x:Name="PinTargetButton"
                           Grid.Column="3"
@@ -71,15 +72,15 @@
                           Icon="{Binding PinTargetIcon}"
                           Command="{Binding TogglePinTargetCommand}"
                           ToolTip.Tip="{Binding PinTargetTip}"
-                          AutomationProperties.Name="Pin target language as default"/>
+                          AutomationProperties.Name="{loc:Tr Quick_PinTargetName}"/>
           </Grid>
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <c:IconButton Icon="Close"
                           MinHeight="28"
                           Command="{Binding CloseWindowCommand}"
-                          ToolTip.Tip="Close (Esc)"
-                          AutomationProperties.Name="Close quick translate"/>
+                          ToolTip.Tip="{loc:Tr Quick_CloseTip}"
+                          AutomationProperties.Name="{loc:Tr Quick_CloseName}"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -91,7 +92,7 @@
               BorderThickness="0,0,0,1"
               Padding="12,6">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <TextBlock Grid.Column="0" Text="Preset" FontSize="11"
+          <TextBlock Grid.Column="0" Text="{loc:Tr Common_Preset}" FontSize="11"
                      Foreground="{DynamicResource TextMuted}"
                      VerticalAlignment="Center" Margin="0,0,6,0"/>
 
@@ -102,7 +103,7 @@
                     SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
                     HorizontalAlignment="Left"
                     MinWidth="140" MaxWidth="230" MinHeight="26" Padding="8,2" FontSize="12"
-                    AutomationProperties.Name="Quick translate preset">
+                    AutomationProperties.Name="{loc:Tr Quick_PresetName}">
             <c:SearchablePicker.ItemTemplate>
               <DataTemplate x:DataType="models:QuickPresetChoice">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
@@ -112,18 +113,18 @@
 
           <Border Grid.Column="2" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0">
             <StackPanel Orientation="Horizontal" Spacing="2">
-              <ToggleButton Classes="seg" Content="Basic" FontSize="11" Padding="7,3"
+              <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBasic}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBasicTierCommand}"
                             IsChecked="{Binding IsBasicTier, Mode=OneWay}"
-                            AutomationProperties.Name="Quick quality: Basic"/>
-              <ToggleButton Classes="seg" Content="Standard" FontSize="11" Padding="7,3"
+                            AutomationProperties.Name="{loc:Tr Quick_QualityBasicName}"/>
+              <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityStandard}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectStandardTierCommand}"
                             IsChecked="{Binding IsStandardTier, Mode=OneWay}"
-                            AutomationProperties.Name="Quick quality: Standard"/>
-              <ToggleButton Classes="seg" Content="Best" FontSize="11" Padding="7,3"
+                            AutomationProperties.Name="{loc:Tr Quick_QualityStandardName}"/>
+              <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBest}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBestTierCommand}"
                             IsChecked="{Binding IsBestTier, Mode=OneWay}"
-                            AutomationProperties.Name="Quick quality: Best"/>
+                            AutomationProperties.Name="{loc:Tr Quick_QualityBestName}"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -142,14 +143,14 @@
                    TextWrapping="Wrap"
                    MinHeight="46" MaxHeight="120"
                    FontSize="13"
-                   PlaceholderText="Text to translate (Ctrl+Enter to run)…"
-                   AutomationProperties.Name="Source text"/>
+                   PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
+                   AutomationProperties.Name="{loc:Tr Quick_SourceName}"/>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
                       IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
-                    ToolTip.Tip="Click to lock this as the source language"
-                    AutomationProperties.Name="Lock detected source language">
-              <c:ChipBadge Text="{Binding Detected, StringFormat='Detected: {0}'}"
+                    ToolTip.Tip="{loc:Tr Common_LockDetectedTip}"
+                    AutomationProperties.Name="{loc:Tr Common_LockDetectedName}">
+              <c:ChipBadge Text="{Binding DetectedBadgeText}"
                            Foreground="{DynamicResource TextFaint}"/>
             </Button>
           </StackPanel>
@@ -176,33 +177,33 @@
           </Grid>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
             <Button x:Name="ClearSecretButton"
-                    Content="Clear"
+                    Content="{loc:Tr Common_Clear}"
                     Command="{Binding ClearSourceCommand}"
                     Padding="8,2" FontSize="11" MinHeight="0"
-                    ToolTip.Tip="Clear the source text"
-                    AutomationProperties.Name="Clear source text"/>
+                    ToolTip.Tip="{loc:Tr Common_ClearSourceTip}"
+                    AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
             <Button x:Name="TranslateAnywayButton"
-                    Content="Translate anyway"
+                    Content="{loc:Tr Common_TranslateAnyway}"
                     Command="{Binding TranslateAnywayCommand}"
                     IsVisible="{Binding IsSecretBlocked}"
                     Padding="8,2" FontSize="11" MinHeight="0"
-                    ToolTip.Tip="Allow sending this text to the translation provider"
-                    AutomationProperties.Name="Translate anyway"/>
+                    ToolTip.Tip="{loc:Tr Quick_TranslateAnywayTip}"
+                    AutomationProperties.Name="{loc:Tr Common_TranslateAnyway}"/>
             <Button x:Name="MaskAndTranslateButton"
-                    Content="Mask &amp; translate"
+                    Content="{loc:Tr Common_MaskAndTranslate}"
                     Command="{Binding MaskAndTranslateCommand}"
                     IsVisible="{Binding CanMaskSecret}"
                     Padding="8,2" FontSize="11" MinHeight="0"
-                    ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
-                    AutomationProperties.Name="Mask and translate"/>
+                    ToolTip.Tip="{loc:Tr Common_MaskAndTranslateTip}"
+                    AutomationProperties.Name="{loc:Tr Common_MaskAndTranslateName}"/>
             <Button x:Name="MaskAndRestoreButton"
-                    Content="Translate safely"
+                    Content="{loc:Tr Common_TranslateSafely}"
                     Classes="primary"
                     Command="{Binding MaskAndRestoreTranslateCommand}"
                     IsVisible="{Binding CanMaskSecret}"
                     Padding="8,2" FontSize="11" MinHeight="0"
-                    ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
-                    AutomationProperties.Name="Translate safely without sending secrets"/>
+                    ToolTip.Tip="{loc:Tr Common_TranslateSafelyTip}"
+                    AutomationProperties.Name="{loc:Tr Common_TranslateSafelyName}"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -232,7 +233,7 @@
                          IsVisible="{Binding IsBusy}"
                          Background="Transparent"
                          Foreground="{DynamicResource Accent}"
-                         AutomationProperties.Name="Translation in progress"/>
+                         AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <TextBlock Grid.Column="0"
@@ -246,28 +247,28 @@
                        VerticalAlignment="Center"/>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-              <Button Content="Translate"
+              <Button Content="{loc:Tr Common_Translate}"
                       Command="{Binding TranslateCommand}"
                       IsVisible="{Binding !IsBusy}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="Re-translate (Ctrl+Enter)"/>
-              <Button Content="Stop"
+                      ToolTip.Tip="{loc:Tr Quick_RetranslateTip}"/>
+              <Button Content="{loc:Tr Common_Stop}"
                       Command="{Binding CancelCommand}"
                       IsVisible="{Binding IsBusy}"
                       Padding="9,4" FontSize="12"/>
-              <Button Content="Copy"
+              <Button Content="{loc:Tr Quick_Copy}"
                       Command="{Binding CopyCommand}"
                       IsEnabled="{Binding HasOutput}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="Copy translation and close"/>
+                      ToolTip.Tip="{loc:Tr Quick_CopyTip}"/>
               <Button x:Name="PasteInHakataButton"
-                      Content="Open in Hakata"
+                      Content="{loc:Tr Quick_OpenInMain}"
                       Command="{Binding OpenInMainCommand}"
                       IsEnabled="{Binding CanOpenInMain}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="Open text and translation in Hakata main window"/>
+                      ToolTip.Tip="{loc:Tr Quick_OpenInMainTip}"/>
               <Button x:Name="PasteButton"
-                      Content="Paste to app"
+                      Content="{loc:Tr Quick_PasteToApp}"
                       Classes="primary"
                       Command="{Binding InsertCommand}"
                       IsVisible="{Binding CanInsert}"

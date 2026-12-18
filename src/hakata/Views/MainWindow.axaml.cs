@@ -396,7 +396,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             {
                 if (StoreFile.IsSymlinkOrHasSymlinkParent(localPath))
                 {
-                    ViewModel.Status = $"{file.Name} is a symbolic link and will not be opened";
+                    ViewModel.Status = Loc.T("Main_DropSymlinkError", file.Name);
                     ViewModel.IsError = true;
                     return;
                 }
@@ -409,7 +409,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             }
             if (text.Length == 0)
             {
-                ViewModel.Status = $"{file.Name} is empty";
+                ViewModel.Status = Loc.T("Main_DropEmptyError", file.Name);
                 return;
             }
             ViewModel.InputText = text;
@@ -417,12 +417,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         }
         catch (InvalidDataException)
         {
-            ViewModel.Status = $"{file.Name} is too large to load";
+            ViewModel.Status = Loc.T("Main_DropTooLargeError", file.Name);
             ViewModel.IsError = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ViewModel.Status = $"Could not read {file.Name}";
+            ViewModel.Status = Loc.T("Main_DropReadError", file.Name);
             ViewModel.IsError = true;
         }
     }
@@ -627,16 +627,15 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                     var pasted = await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
                         expectedPid: trigger.TargetPid, sensitive: sensitive);
                     if (pasted) return;
-                    vm.Status = "Couldn't paste into the target app.";
+                    vm.Status = Loc.T("Main_QuickPasteFailed");
                     vm.IsError = true;
                 }
                 else if (!vm.IsError &&
                     !vm.IsSecretBlocked &&
                     string.IsNullOrWhiteSpace(vm.OutputText) &&
-                    !string.Equals(vm.Status, "Cancelled", StringComparison.Ordinal) &&
-                    !vm.Status.StartsWith("Already in ", StringComparison.Ordinal))
+                    !vm.HasExplicitSkipStatus)
                 {
-                    vm.Status = "No translation returned.";
+                    vm.Status = Loc.T("Main_QuickNoTranslation");
                 }
                 // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);

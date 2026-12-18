@@ -150,7 +150,7 @@ public sealed class SpeechPlayer : ISpeechPlayer
     {
         if (OperatingSystem.IsWindows()) return new WaveOut();
         if (OperatingSystem.IsLinux()) return new AlsaOut();
-        throw new PlatformNotSupportedException("Audio playback needs Windows or Linux.");
+        throw new PlatformNotSupportedException(Loc.T("Services_Speech_PlaybackUnsupportedPlatform"));
     }
 
     /// <summary>Windows reads by file extension (mp3, wav, aiff); libsndfile reads by content, so the
@@ -161,7 +161,7 @@ public sealed class SpeechPlayer : ISpeechPlayer
         ThrowIfHostileWav(path);
         if (OperatingSystem.IsWindows()) return new AudioFileReader(path);
         if (OperatingSystem.IsLinux()) return new SoundFileReader(path);
-        throw new PlatformNotSupportedException("Audio playback needs Windows or Linux.");
+        throw new PlatformNotSupportedException(Loc.T("Services_Speech_PlaybackUnsupportedPlatform"));
     }
 
     const int MaxWavChunks = 1024;
@@ -195,13 +195,13 @@ public sealed class SpeechPlayer : ISpeechPlayer
 
         var magic = Encoding.ASCII.GetString(head[..4]);
         if (magic is "RF64" or "BW64" or "riff")
-            throw new InvalidDataException($"Disallowed WAV container format: {magic}");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavDisallowedContainer", magic));
 
         if (magic is not ("RIFF" or "RIFX"))
             return; // non-RIFF audio (e.g. MP3, Ogg, FLAC)
 
         if (headRead < 12)
-            throw new InvalidDataException("Truncated RIFF header.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavTruncatedRiff"));
 
         if (Encoding.ASCII.GetString(head[8..12]) != "WAVE")
             return;
@@ -229,7 +229,7 @@ public sealed class SpeechPlayer : ISpeechPlayer
             if (ReadExact(stream, chunkHeader) < 8) break;
 
             if (++chunkCount > MaxWavChunks)
-                throw new InvalidDataException("WAV contains too many chunks.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavTooManyChunks"));
 
             var id = Encoding.ASCII.GetString(chunkHeader[..4]);
             long size = U32(chunkHeader, 4);
@@ -240,32 +240,32 @@ public sealed class SpeechPlayer : ISpeechPlayer
             if (id == "fmt ")
             {
                 if (fmtBytes is not null)
-                    throw new InvalidDataException("Duplicate fmt chunk in WAV.");
+                    throw new InvalidDataException(Loc.T("Services_Speech_WavDuplicateFmt"));
                 if (size < 16 || size > MaxFmtChunkBytes || payloadStart + size > walkLimit)
-                    throw new InvalidDataException("Invalid or truncated fmt chunk in WAV.");
+                    throw new InvalidDataException(Loc.T("Services_Speech_WavInvalidFmtChunk"));
                 fmtSize = size;
                 fmtBytes = new byte[size];
                 if (ReadExact(stream, fmtBytes) != size)
-                    throw new InvalidDataException("Truncated fmt chunk payload in WAV.");
+                    throw new InvalidDataException(Loc.T("Services_Speech_WavTruncatedFmtPayload"));
             }
             else if (id == "data")
             {
                 if (dataOffset >= 0)
-                    throw new InvalidDataException("Duplicate data chunk in WAV.");
+                    throw new InvalidDataException(Loc.T("Services_Speech_WavDuplicateData"));
                 dataOffset = payloadStart;
                 dataDeclared = size;
                 if (nextPos > walkLimit) break;
             }
             else if (nextPos > walkLimit || nextPos <= payloadStart && size > 0)
             {
-                throw new InvalidDataException($"WAV chunk '{id}' extends past end of stream.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavChunkPastEnd", id));
             }
 
             pos = nextPos;
         }
 
         if (fmtBytes is null || dataOffset < 0)
-            throw new InvalidDataException("Missing fmt or data chunk in WAV.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavMissingChunks"));
 
         ValidateWavFormat(fmtBytes, fmtSize, dataOffset, dataDeclared, fileLen, big, U16, U32);
     }
@@ -281,40 +281,40 @@ public sealed class SpeechPlayer : ISpeechPlayer
         ushort bits = u16(fmt, 14);
 
         if (channels == 0 || channels > 16 || sampleRate == 0 || blockAlign == 0 || bits == 0)
-            throw new InvalidDataException("Invalid WAV fmt parameters.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavInvalidFmtParams"));
 
         ushort codecTag = tag;
         if (tag == 0xFFFE) // WAVE_FORMAT_EXTENSIBLE
         {
             if (fmtSize < 40 || fmt.Length < 40)
-                throw new InvalidDataException("Truncated WAVE_FORMAT_EXTENSIBLE fmt chunk.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavTruncatedExtensible"));
             ushort validBits = u16(fmt, 18);
             if (validBits > bits)
-                throw new InvalidDataException("Invalid validBitsPerSample in WAVE_FORMAT_EXTENSIBLE.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavInvalidValidBits"));
             var subFormat = fmt.AsSpan(24, 16);
             if (!subFormat[4..].SequenceEqual(WaveExtensibleGuidTail))
-                throw new InvalidDataException("Unsupported WAVE_FORMAT_EXTENSIBLE subformat.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavUnsupportedSubformat"));
             uint subTag = u32(subFormat, 0);
             if (subTag is not (1u or 3u))
-                throw new InvalidDataException($"Unsupported WAVE_FORMAT_EXTENSIBLE codec 0x{subTag:X}.");
+                throw new InvalidDataException(Loc.T("Services_Speech_WavUnsupportedExtensibleCodec", subTag));
             codecTag = (ushort)subTag;
         }
 
         if (codecTag is not (1 or 3))
-            throw new InvalidDataException($"Unsupported WAV codec 0x{codecTag:X}.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavUnsupportedCodec", codecTag));
 
         if (codecTag == 1 && bits is not (8 or 16 or 24 or 32))
-            throw new InvalidDataException($"Unsupported PCM bit depth {bits}.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavUnsupportedPcmDepth", bits));
         if (codecTag == 3 && bits is not (32 or 64))
-            throw new InvalidDataException($"Unsupported IEEE float bit depth {bits}.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavUnsupportedFloatDepth", bits));
 
         long expectedBlockAlign = (long)channels * (bits / 8);
         if (blockAlign != expectedBlockAlign)
-            throw new InvalidDataException("WAV blockAlign does not match channels and bitsPerSample.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavInvalidBlockAlign"));
 
         long clamped = Math.Min(dataDeclared, Math.Max(0L, fileLen - dataOffset));
         if (clamped / blockAlign > int.MaxValue || clamped * 8L / ((long)bits * channels) > int.MaxValue)
-            throw new InvalidDataException("WAV frame count overflows int32.");
+            throw new InvalidDataException(Loc.T("Services_Speech_WavFrameOverflow"));
     }
 
     static int ReadExact(Stream stream, Span<byte> buffer)

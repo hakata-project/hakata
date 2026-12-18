@@ -38,21 +38,21 @@ public partial class GlossaryPage : UserControl
         {
             var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Export glossary",
+                Title = Loc.T("Settings_Glossary_Export_DialogTitle"),
                 SuggestedFileName = "hakata-glossary.json",
                 DefaultExtension = "json",
-                FileTypeChoices = [new FilePickerFileType("Glossary") { Patterns = ["*.json"] }]
+                FileTypeChoices = [new FilePickerFileType(Loc.T("Settings_Glossary_FileType")) { Patterns = ["*.json"] }]
             });
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(rootVm.Glossary.ToJson());
-            rootVm.Say($"Saved {file.Name}", error: false);
+            rootVm.Say(Loc.T("Settings_Glossary_Export_Saved", file.Name), error: false);
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say($"Could not export glossary: {ex.Message}");
+            rootVm.Say(Loc.T("Settings_Glossary_Export_Error", ex.Message));
         }
     }
 
@@ -63,9 +63,9 @@ public partial class GlossaryPage : UserControl
         {
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Import glossary",
+                Title = Loc.T("Settings_Glossary_Import_DialogTitle"),
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("Glossary") { Patterns = ["*.json"] }]
+                FileTypeFilter = [new FilePickerFileType(Loc.T("Settings_Glossary_FileType")) { Patterns = ["*.json"] }]
             });
             var file = files.FirstOrDefault();
             if (file is null) return;
@@ -82,28 +82,32 @@ public partial class GlossaryPage : UserControl
             }
             if (string.IsNullOrWhiteSpace(text))
             {
-                rootVm.Say("Could not import glossary: file is empty.");
+                rootVm.Say(Loc.T("Settings_Glossary_Import_Empty"));
                 return;
             }
             using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
             {
                 if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    rootVm.Say("Could not import glossary: expected a JSON array.");
+                    rootVm.Say(Loc.T("Settings_Glossary_Import_ExpectedArray"));
                     return;
                 }
             }
             var added = rootVm.Glossary.MergeJson(text);
-            rootVm.Say(added > 0 ? $"Added {added} rule{(added == 1 ? "" : "s")}" : "No new rules in that file", error: false);
+            rootVm.Say(
+                added > 0
+                    ? Loc.T(added == 1 ? "Settings_Glossary_Import_AddedOne" : "Settings_Glossary_Import_AddedMany", added)
+                    : Loc.T("Settings_Glossary_Import_NoNew"),
+                error: false);
         }
         catch (JsonException)
         {
-            rootVm.Say("Could not import glossary: invalid JSON file.");
+            rootVm.Say(Loc.T("Settings_Glossary_Import_InvalidJson"));
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say($"Could not import glossary: {ex.Message}");
+            rootVm.Say(Loc.T("Settings_Glossary_Import_Error", ex.Message));
         }
     }
 }

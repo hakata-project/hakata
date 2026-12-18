@@ -29,6 +29,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         this.restore = restore;
         this.copyText = copyText;
         history.Changed += OnHistoryChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         Refresh();
     }
 
@@ -37,6 +38,15 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         if (disposed) return;
         disposed = true;
         history.Changed -= OnHistoryChanged;
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+    }
+
+    void OnLanguageChanged()
+    {
+        if (disposed) return;
+        Refresh();
+        RaiseActionState();
+        Notify(nameof(SearchMatchLabel), nameof(ClearButtonText), nameof(DeleteButtonText), nameof(DeleteRailText));
     }
 
     void OnHistoryChanged()
@@ -96,9 +106,9 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public int TotalCount { get; private set; }
     public int FavoritesCount { get; private set; }
     public bool HasEntries => TotalCount > 0;
-    public string AllTabLabel => TotalCount > 0 ? $"All ({TotalCount})" : "All";
-    public string FavTabLabel => FavoritesCount > 0 ? $"Favorites ({FavoritesCount})" : "Favorites";
-    public string SearchMatchLabel => $"{Entries.Count} of {(FavoritesOnly ? FavoritesCount : TotalCount)}";
+    public string AllTabLabel => TotalCount > 0 ? Loc.T("VM_History_AllCount", TotalCount) : Loc.T("VM_History_All");
+    public string FavTabLabel => FavoritesCount > 0 ? Loc.T("VM_History_FavoritesCount", FavoritesCount) : Loc.T("VM_History_Favorites");
+    public string SearchMatchLabel => Loc.T("VM_History_SearchMatch", Entries.Count, FavoritesOnly ? FavoritesCount : TotalCount);
     public MaterialIconKind EmptyIcon => HasSearchText
         ? MaterialIconKind.Magnify
         : FavoritesOnly ? MaterialIconKind.StarOutline : MaterialIconKind.History;
@@ -110,12 +120,18 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public bool HasMultiSelection => Selection.Count > 1;
     public bool ShowDeleteInFooter => HasMultiSelection || DeleteArmed;
     public bool HasSummary => TotalCount > 0 && !HasMultiSelection;
-    public string SummaryLabel => TotalCount == 0
-        ? ""
-        : HasSpend
-            ? $"{TotalCount} {(TotalCount == 1 ? "entry" : "entries")} · {SpendLabel}"
-            : $"{TotalCount} {(TotalCount == 1 ? "entry" : "entries")}";
-    public string SelectionLabel => Selection.Count == 1 ? "1 selected" : $"{Selection.Count} selected";
+    public string SummaryLabel
+    {
+        get
+        {
+            if (TotalCount == 0) return "";
+            var countText = Loc.Plural("VM_History_EntrySingular", "VM_History_EntryPlural", TotalCount);
+            return HasSpend
+                ? Loc.T("VM_History_SummaryWithSpend", countText, SpendLabel)
+                : countText;
+        }
+    }
+    public string SelectionLabel => Loc.Plural("VM_History_SelectionSingular", "VM_History_SelectionPlural", Selection.Count);
 
     /// <summary>Raised when ClearSelection runs so the ListBox can clear SelectedItems as well.</summary>
     public event Action? SelectionCleared;
@@ -139,46 +155,48 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     }
 
     public MaterialIconKind FavoriteIcon => WillStarSelected ? MaterialIconKind.StarOutline : MaterialIconKind.Star;
-    public string FavoriteText => WillStarSelected ? "Favorite" : "Unfavorite";
+    public string FavoriteText => WillStarSelected ? Loc.T("VM_History_Favorite") : Loc.T("VM_History_Unfavorite");
     public string FavoriteTip
     {
         get
         {
             var targets = Targets();
-            if (targets.Count == 0) return "Translate or select an entry to favorite";
+            if (targets.Count == 0) return Loc.T("VM_History_FavoriteTipEmpty");
             var star = targets.Any(e => !e.Favorite);
             if (targets.Count > 1)
-                return star ? $"Add {targets.Count} entries to favorites" : $"Remove {targets.Count} entries from favorites";
-            return star ? "Add to favorites" : "Remove from favorites";
+                return star
+                    ? Loc.T("VM_History_FavoriteTipAddMany", targets.Count)
+                    : Loc.T("VM_History_FavoriteTipRemoveMany", targets.Count);
+            return star ? Loc.T("VM_History_FavoriteTipAddOne") : Loc.T("VM_History_FavoriteTipRemoveOne");
         }
     }
 
     public MaterialIconKind CurrentFavoriteIcon => current is { Favorite: true } ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
     public string CurrentFavoriteTip => current switch
     {
-        { Favorite: true } => "Remove from favorites",
-        not null => "Add to favorites",
-        _ => "Translate something first to favorite it",
+        { Favorite: true } => Loc.T("VM_History_FavoriteTipRemoveOne"),
+        not null => Loc.T("VM_History_FavoriteTipAddOne"),
+        _ => Loc.T("VM_History_CurrentFavoriteTipEmpty"),
     };
     // short label: the rail is 210px and "Clear history" beside "Unfavorite" overflows the row
-    public string ClearButtonText => ClearArmed ? "Confirm?" : "Clear";
+    public string ClearButtonText => ClearArmed ? Loc.T("VM_History_Confirm") : Loc.T("VM_History_Clear");
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string ClearTip => ClearArmed
-        ? $"Click again to delete all {history.Entries.Count} entries"
-        : "Clear the whole history (asks once)";
+        ? Loc.T("VM_History_ClearTipArmed", history.Entries.Count)
+        : Loc.T("VM_History_ClearTip");
 
-    public string DeleteButtonText => DeleteArmed ? "Confirm delete?" : "Delete selected";
-    public string DeleteRailText => DeleteArmed ? "Confirm?" : "Delete";
+    public string DeleteButtonText => DeleteArmed ? Loc.T("VM_History_ConfirmDelete") : Loc.T("VM_History_DeleteSelected");
+    public string DeleteRailText => DeleteArmed ? Loc.T("VM_History_Confirm") : Loc.T("VM_History_Delete");
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string DeleteTip
     {
         get
         {
-            if (!DeleteArmed) return "Delete the selected entries (asks once)";
+            if (!DeleteArmed) return Loc.T("VM_History_DeleteTip");
             var count = Targets().Count;
-            return count == 1 ? "Click again to delete this entry" : $"Click again to delete these {count} entries";
+            return count == 1 ? Loc.T("VM_History_DeleteTipArmedOne") : Loc.T("VM_History_DeleteTipArmedMany", count);
         }
     }
 
@@ -237,7 +255,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         }
         FavoritesCount = favCount;
         HasSpend = spent > 0;
-        SpendLabel = HasSpend ? Pricing.CostLabel(spent) + " spent" : "";
+        SpendLabel = HasSpend ? Loc.T("VM_History_Spent", Pricing.CostLabel(spent)) : "";
 
         ApplyFilter();
 
@@ -271,10 +289,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
         IsEmpty = Entries.Count == 0;
         EmptyText = query.Length > 0
-            ? "No history matches that search."
+            ? Loc.T("VM_History_EmptySearch")
             : FavoritesOnly
-                ? "No favorites yet. Translate something and star it."
-                : "Nothing here yet… Try translating something!";
+                ? Loc.T("VM_History_EmptyFavorites")
+                : Loc.T("VM_History_Empty");
         Disarm();
         Notify(nameof(SearchMatchLabel), nameof(EmptyIcon));
     }
@@ -340,7 +358,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         if (!ClearArmed)
         {
             ClearArmed = true;
-            report("Click Clear again to delete all history");
+            report(Loc.T("VM_History_ClearConfirmStatus"));
             return;
         }
 
@@ -348,7 +366,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         Current = null;
         SetSelection([]); // ghost rows must not stay actionable after the clear
         Refresh();
-        report("History cleared");
+        report(Loc.T("VM_History_ClearedStatus"));
     }
 
     [RelayCommand]
@@ -357,7 +375,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var entries = Targets();
         if (entries.Count == 0)
         {
-            report("Nothing to favorite yet");
+            report(Loc.T("VM_History_NothingToFavorite"));
             return;
         }
 
@@ -366,8 +384,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         foreach (var entry in entries) entry.Favorite = star;
         AfterFavoriteChange();
         report(entries.Count == 1
-            ? star ? "Added to favorites" : "Removed from favorites"
-            : star ? $"Added {entries.Count} entries to favorites" : $"Removed {entries.Count} entries from favorites");
+            ? star ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite")
+            : star ? Loc.T("VM_History_AddedFavoritesMany", entries.Count) : Loc.T("VM_History_RemovedFavoritesMany", entries.Count));
     }
 
     [RelayCommand(CanExecute = nameof(HasCurrent))]
@@ -375,7 +393,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     {
         if (current is not { } entry)
         {
-            report("Nothing to favorite yet");
+            report(Loc.T("VM_History_NothingToFavorite"));
             return;
         }
         Toggle(entry);
@@ -502,7 +520,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     {
         entry.Favorite = !entry.Favorite;
         AfterFavoriteChange();
-        report(entry.Favorite ? "Added to favorites" : "Removed from favorites");
+        report(entry.Favorite ? Loc.T("VM_History_AddedFavorite") : Loc.T("VM_History_RemovedFavorite"));
     }
 
     void AfterFavoriteChange()
@@ -527,7 +545,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var entries = Targets();
         if (entries.Count == 0)
         {
-            report("Select an entry first");
+            report(Loc.T("VM_History_SelectEntryFirst"));
             return;
         }
 
@@ -536,8 +554,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             DeleteArmed = true;
             // the menu stays open on this click, so the confirm is the item now showing
             report(entries.Count == 1
-                ? "Click Confirm? to delete this entry"
-                : $"Click Confirm? to delete {entries.Count} entries");
+                ? Loc.T("VM_History_DeleteConfirmOne")
+                : Loc.T("VM_History_DeleteConfirmMany", entries.Count));
             return;
         }
 
@@ -547,6 +565,6 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         SelectedEntry = null;
         SetSelection([]); // notify: CanAct must not stay true on the deleted rows
         Refresh();
-        report(entries.Count == 1 ? "Deleted from history" : $"Deleted {entries.Count} entries from history");
+        report(entries.Count == 1 ? Loc.T("VM_History_DeletedOne") : Loc.T("VM_History_DeletedMany", entries.Count));
     }
 }

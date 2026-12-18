@@ -113,7 +113,7 @@ public partial class UpdaterWindow : Window
     {
         if (!LinkGuard.IsFetchableLink(url, out var parsed)) return;
         var canonical = parsed.AbsoluteUri;
-        if (await ConfirmWindow.AskAsync(this, "Open link", $"Open this address in your browser?\n\n{canonical}", "Open"))
+        if (await ConfirmWindow.AskAsync(this, Loc.T("Updater_OpenLinkTitle"), Loc.T("Updater_OpenLinkMessage", canonical), Loc.T("Common_Open")))
             _ = LinkGuard.OpenExternal(canonical);
     }
 

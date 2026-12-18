@@ -36,7 +36,10 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         this.status = status;
         this.appendToInput = appendToInput;
         this.addCost = addCost;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
+
+    void OnLanguageChanged() => Notify(nameof(MicLabel), nameof(MicTip));
 
     public DictationViewModel(IAudioRecorder recorder, ISpeechProvider provider, TranslationCoordinator coordinator,
         AppSettings settings, Action<string> status, Action<bool> setError, Action<string> appendToInput, Action<double> addCost,
@@ -54,11 +57,11 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     public MaterialIconKind MicIcon => IsRecording ? MaterialIconKind.Stop
         : IsTranscribing ? MaterialIconKind.CloudUpload
         : MaterialIconKind.Microphone;
-    public string MicLabel => IsRecording ? "Stop" : "Speak";
+    public string MicLabel => IsRecording ? Loc.T("VM_Dictation_Stop") : Loc.T("VM_Dictation_Speak");
     public string MicTip => IsRecording
-        ? "Stop recording and transcribe it into the source box"
-        : IsTranscribing ? "Uploading the recording to the speech provider"
-        : "Dictate the source text: press to record, press again to transcribe";
+        ? Loc.T("VM_Dictation_TipStop")
+        : IsTranscribing ? Loc.T("VM_Dictation_TipUploading")
+        : Loc.T("VM_Dictation_TipStart");
 
     /// <summary>The button is inert while the take is uploading, so it must not look pressable.</summary>
     public bool MicEnabled => !IsTranscribing;
@@ -68,7 +71,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     partial void OnIsTranscribingChanged(bool value) =>
         Notify(nameof(MicIcon), nameof(MicLabel), nameof(MicTip), nameof(MicEnabled));
 
-    void MicUnavailable(Exception ex) => status.Error("Microphone unavailable: " + ex.Message);
+    void MicUnavailable(Exception ex) => status.Error(Loc.T("VM_Dictation_MicUnavailable", ex.Message));
 
     [RelayCommand]
     async Task ToggleMic()
@@ -85,7 +88,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             status.ClearError();
             recordingStarted = DateTimeOffset.UtcNow;
             IsRecording = true;
-            status.Info("Recording - click mic to stop and transcribe");
+            status.Info(Loc.T("VM_Dictation_RecordingStart"));
         }
         catch (Exception ex)
         {
@@ -114,7 +117,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
 
         if (wav.Length <= Wav.HeaderBytes)
         {
-            status.Info("Nothing recorded");
+            status.Info(Loc.T("VM_Dictation_NothingRecorded"));
             return;
         }
 
@@ -123,31 +126,33 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         {
             IsTranscribing = true;
             var model = settings.EffectiveSpeechModel;
-            status.Info(model.Length > 0 ? $"Transcribing with {model}…" : "Transcribing…");
+            status.Info(model.Length > 0
+                ? Loc.T("VM_Dictation_TranscribingWithModel", model)
+                : Loc.T("VM_Dictation_Transcribing"));
             var text = await coordinator.TrackAsync(() => provider.TranscribeAsync(wav, ct, addCost));
             if (text.Length == 0)
             {
-                status.Info("No speech recognised");
+                status.Info(Loc.T("VM_Dictation_NoSpeech"));
                 return;
             }
             // dictation extends what is already typed instead of throwing it away
             appendToInput(text);
-            status.Info("Transcribed");
+            status.Info(Loc.T("VM_Dictation_Transcribed"));
         }
         catch (OperationCanceledException)
         {
-            status.Info(ct.IsCancellationRequested ? "Transcription cancelled" : "Transcription timed out");
+            status.Info(ct.IsCancellationRequested ? Loc.T("VM_Dictation_Cancelled") : Loc.T("VM_Dictation_TimedOut"));
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             // the provider answered: it just has no transcription route there, so name it and point at the fix
-            status.Error($"No transcription endpoint at {RequestUrl()} - set one under Settings → Speech to text.",
+            status.Error(Loc.T("VM_Dictation_NoEndpoint", RequestUrl()),
                 ex.Message, ProviderErrors.SpeechTab);
         }
         catch (Exception ex)
         {
             // a status line that names the fix; the raw provider detail stays on the tooltip
-            status.ReportProviderError(ProviderErrors.StatusMessage(ex, "Transcription", RequestUrl()), ex);
+            status.ReportProviderError(ProviderErrors.StatusMessage(ex, Loc.T("VM_Dictation_WhatTranscription"), RequestUrl()), ex);
         }
         finally
         {
@@ -160,7 +165,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         if (!IsRecording) return;
         var elapsed = DateTimeOffset.UtcNow - recordingStarted;
-        status.Info($"Recording - {elapsed:m\\:ss} - click mic to stop and transcribe");
+        status.Info(Loc.T("VM_Dictation_RecordingElapsed", $"{elapsed:m\\:ss}"));
     }
 
     /// <summary>Esc while recording drops the take: the user asked to stop, not to upload.</summary>
@@ -168,11 +173,15 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
         IsRecording = false;
         try { recorder.Stop(); } catch (Exception) { /* the device is gone either way */ }
-        status.Info("Recording discarded");
+        status.Info(Loc.T("VM_Dictation_RecordingDiscarded"));
     }
 
     /// <summary>Drops an upload already in flight, so its transcript cannot land after the box was cleared.</summary>
     public void Cancel() => Cts.SafeCancel(cts);
 
-    public void Dispose() => Cts.CancelAndDispose(ref cts);
+    public void Dispose()
+    {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Cts.CancelAndDispose(ref cts);
+    }
 }

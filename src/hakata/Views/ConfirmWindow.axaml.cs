@@ -12,7 +12,7 @@ public partial class ConfirmWindow : Window
 {
     internal readonly TaskCompletionSource<bool?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ConfirmWindow() : this("", "", "Confirm", isDanger: false) { }
+    public ConfirmWindow() : this("", "", Loc.T("Common_Confirm"), isDanger: false) { }
 
     ConfirmWindow(string title, string message, string okText, bool isDanger)
     {
@@ -40,9 +40,9 @@ public partial class ConfirmWindow : Window
     void OnCancel(object? sender, RoutedEventArgs e) => ModalUi.Cancel(this, completion);
 
     /// <summary>Asks a yes/no question; true only when the user confirms.</summary>
-    public static async Task<bool> AskAsync(Window? owner, string title, string message, string okText = "Confirm", bool isDanger = false)
+    public static async Task<bool> AskAsync(Window? owner, string title, string message, string? okText = null, bool isDanger = false)
     {
-        var window = new ConfirmWindow(title, message, okText, isDanger)
+        var window = new ConfirmWindow(title, message, okText ?? Loc.T("Common_Confirm"), isDanger)
         {
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
         };

@@ -1,12 +1,13 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Hakata.Controls"
+        xmlns:loc="using:Hakata.Infrastructure"
         xmlns:vm="using:Hakata.ViewModels"
         xmlns:mi="using:Material.Icons.Avalonia"
         x:Class="Hakata.Views.UpdaterWindow"
         x:DataType="vm:UpdateViewModel"
         x:CompileBindings="True"
-        Title="Update available"
+        Title="{loc:Tr Updater_Title}"
         Icon="/Assets/app.png"
         Width="580" Height="540"
         MinWidth="540" MinHeight="420"
@@ -38,7 +39,7 @@
 
     <!-- release notes -->
     <Grid Grid.Row="2" RowDefinitions="Auto,*">
-      <TextBlock Classes="field" Text="What's new" Margin="0,0,0,8"/>
+      <TextBlock Classes="field" Text="{loc:Tr Updater_WhatsNew}" Margin="0,0,0,8"/>
       <Border Grid.Row="1" Classes="card" Padding="0">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <SelectableTextBlock x:Name="Notes" Padding="14,10" TextWrapping="Wrap"/>
@@ -54,23 +55,23 @@
       <TextBlock Classes="small error" TextWrapping="Wrap" Text="{Binding Status}"
                  IsVisible="{Binding HasStatus}"/>
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-        <c:IconButton Classes="dialogAction" Icon="OpenInNew" Label="Release page"
+        <c:IconButton Classes="dialogAction" Icon="OpenInNew" Label="{loc:Tr Updater_ReleasePage}"
                       Command="{Binding OpenUpdateLinkCommand}" IsEnabled="{Binding IsOpenLinkEnabled}"
                       VerticalAlignment="Center"
-                      AutomationProperties.Name="Open release page"/>
+                      AutomationProperties.Name="{loc:Tr Updater_OpenReleasePageName}"/>
         <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                    ItemSpacing="8" LineSpacing="8">
           <Button Content="{Binding IgnoreText}" Classes="dialogAction" Command="{Binding IgnoreOrDiscardCommand}"
-                  AutomationProperties.Name="Ignore this version or discard the download"/>
-          <Button Content="Close" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
-                  AutomationProperties.Name="Close the window"/>
-          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="Download update"
+                  AutomationProperties.Name="{loc:Tr Updater_IgnoreOrDiscardName}"/>
+          <Button Content="{loc:Tr Common_Close}" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
+                  AutomationProperties.Name="{loc:Tr Updater_CloseWindowName}"/>
+          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="{loc:Tr Updater_DownloadUpdate}"
                         Command="{Binding DownloadCommand}"
                         IsVisible="{Binding ShowDownload}" IsEnabled="{Binding CanDownload}"
-                        AutomationProperties.Name="Download update"/>
-          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowRestart}" Icon="Restart" Label="Restart now"
+                        AutomationProperties.Name="{loc:Tr Updater_DownloadUpdate}"/>
+          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowRestart}" Icon="Restart" Label="{loc:Tr Updater_RestartNow}"
                         Command="{Binding RestartCommand}"
-                        IsVisible="{Binding ShowRestart}" AutomationProperties.Name="Restart and apply the update"/>
+                        IsVisible="{Binding ShowRestart}" AutomationProperties.Name="{loc:Tr Updater_RestartNowName}"/>
         </WrapPanel>
       </Grid>
     </StackPanel>

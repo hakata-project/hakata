@@ -255,7 +255,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 try { hasNext = await lines.MoveNextAsync(); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    throw new HttpRequestException($"the stream exceeded its {StreamDeadline.TotalSeconds:0.##}s deadline");
+                    throw new HttpRequestException(Loc.T("Errors_ProviderStreamDeadline", StreamDeadline.TotalSeconds));
                 }
                 if (!hasNext) break;
                 var maybe = lines.Current;

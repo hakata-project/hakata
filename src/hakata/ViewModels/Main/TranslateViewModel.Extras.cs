@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 
@@ -44,14 +45,14 @@ public partial class TranslateViewModel
     public async Task AlternativesAsync()
     {
         if (IsBusy || IsExtraBusy) return;
-        if (!NeedTranslation("alternatives", out var source, out var output, out var from, out var to)) return;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatAlternatives"), out var source, out var output, out var from, out var to)) return;
         // the entry whose translation these describe: billed and stored on it even if the panes move on
         var entry = History.Current;
         var myGen = ++alternativesGen;
         AlternativesVisible = true;
         AlternativesFailed = false;
         Alternatives = [];
-        AlternativesDescription = $"Asking for {settings.Options.AlternativesCount} alternatives…";
+        AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
         var effectiveFrom = EffectiveFrom(from);
         await RunExtraAsync(entry, b => alternativesBusy = b, () => myGen == alternativesGen, async () =>
         {
@@ -64,19 +65,21 @@ public partial class TranslateViewModel
             AlternativesDescription = description;
             Alternatives = items;
             AlternativesVisible = items.Count > 0;
-            Status = items.Count == 0 ? "No alternatives returned" : $"{items.Count} alternatives";
+            Status = items.Count == 0
+                ? Loc.T("VM_Translate_NoAlternatives")
+                : Loc.T("VM_Translate_AlternativesCount", items.Count);
         },
         () =>
         {
             AlternativesDescription = "";
             AlternativesVisible = false;
-            Status = "Alternatives cancelled";
+            Status = Loc.T("VM_Translate_AlternativesCancelled");
         },
         ex =>
         {
             AlternativesFailed = true;
-            AlternativesDescription = ProviderErrorMessage("Alternatives", ex);
-            ReportProviderError("Alternatives failed", ex);
+            AlternativesDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatAlternativesCap"), ex);
+            ReportProviderError(Loc.T("VM_Translate_AlternativesFailed"), ex);
         });
     }
 
@@ -84,15 +87,15 @@ public partial class TranslateViewModel
     public async Task InsightsAsync()
     {
         if (IsBusy || IsExtraBusy) return;
-        if (!NeedTranslation("word insights", out var source, out var output, out var from, out var to)) return;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
         var myGen = ++insightsGen;
         InsightsVisible = true;
         InsightsFailed = false;
         Insights = [];
-        InsightsDescription = "Asking for word insights…";
-        Status = "Reading the nuance…";
+        InsightsDescription = Loc.T("VM_Translate_AskingInsights");
+        Status = Loc.T("VM_Translate_ReadingNuance");
         var effectiveFrom = EffectiveFrom(from);
         await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
         {
@@ -105,19 +108,21 @@ public partial class TranslateViewModel
             InsightsDescription = "";
             Insights = insights;
             InsightsVisible = insights.Count > 0;
-            Status = insights.Count == 0 ? "No insights returned" : $"{insights.Count} words with variants";
+            Status = insights.Count == 0
+                ? Loc.T("VM_Translate_NoInsights")
+                : Loc.T("VM_Translate_InsightsCount", insights.Count);
         },
         () =>
         {
             InsightsDescription = "";
             InsightsVisible = false;
-            Status = "Word insights cancelled";
+            Status = Loc.T("VM_Translate_InsightsCancelled");
         },
         ex =>
         {
             InsightsFailed = true;
-            InsightsDescription = ProviderErrorMessage("Word insights", ex);
-            ReportProviderError("Word insights failed", ex);
+            InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex);
+            ReportProviderError(Loc.T("VM_Translate_InsightsFailed"), ex);
         });
     }
 
@@ -125,15 +130,15 @@ public partial class TranslateViewModel
     public async Task BackTranslateAsync()
     {
         if (IsBusy || IsExtraBusy) return;
-        if (!NeedTranslation("back-translation", out var source, out var output, out var from, out var to)) return;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatBackTranslate"), out var source, out var output, out var from, out var to)) return;
         var effectiveFrom = EffectiveFrom(from);
         var entry = History.Current;
         var myGen = ++backTranslationGen;
         BackTranslationVisible = true;
         BackTranslationFailed = false;
         BackTranslationText = "";
-        BackTranslationDescription = "Back-translating…";
-        Status = "Back-translating…";
+        BackTranslationDescription = Loc.T("VM_Translate_BackTranslating");
+        Status = Loc.T("VM_Translate_BackTranslating");
         await RunExtraAsync(entry, b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
         {
             var result = await BilledAsync(entry, source, output,
@@ -144,19 +149,21 @@ public partial class TranslateViewModel
             BackTranslationDescription = "";
             BackTranslationText = trimmed;
             BackTranslationVisible = trimmed.Length > 0;
-            Status = trimmed.Length > 0 ? "Back-translation ready" : "No back-translation returned";
+            Status = trimmed.Length > 0
+                ? Loc.T("VM_Translate_BackTranslationReady")
+                : Loc.T("VM_Translate_NoBackTranslation");
         },
         () =>
         {
             BackTranslationDescription = "";
             BackTranslationVisible = false;
-            Status = "Back-translation cancelled";
+            Status = Loc.T("VM_Translate_BackTranslationCancelled");
         },
         ex =>
         {
             BackTranslationFailed = true;
-            BackTranslationDescription = ProviderErrorMessage("Back-translation", ex);
-            ReportProviderError("Back-translation failed", ex);
+            BackTranslationDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatBackTranslateCap"), ex);
+            ReportProviderError(Loc.T("VM_Translate_BackTranslationFailed"), ex);
         });
     }
 
@@ -181,7 +188,7 @@ public partial class TranslateViewModel
     {
         if (IsBusy || string.IsNullOrEmpty(text)) return false;
         ApplyOutputChange(History.Current, text);
-        Status = "Applied alternative";
+        Status = Loc.T("VM_Translate_AppliedAlternative");
         return true;
     }
 
@@ -192,7 +199,7 @@ public partial class TranslateViewModel
         if (IsBusy || string.IsNullOrEmpty(text)) return -1;
         if (!InsightMatcher.TryApplyVariant(OutputText ?? "", insight, text, selectionStart, selectionEnd, out var result))
         {
-            Status = "Select the phrase to replace, then click Apply";
+            Status = Loc.T("VM_Translate_SelectPhraseToReplace");
             return -1;
         }
 
@@ -211,14 +218,15 @@ public partial class TranslateViewModel
 
         var source = InputText?.Trim() ?? "";
         var existing = OutputText;
-        if (CheckExtrasSecretBlocked("Apply variant", source, existing)) return false;
+        var whatApplyVariant = Loc.T("VM_Translate_WhatApplyVariant");
+        if (CheckExtrasSecretBlocked(whatApplyVariant, source, existing)) return false;
 
         var entry = History.Current;
         var myGen = ++applyInsightGen;
         var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
-        Status = "Applying variant…";
+        Status = Loc.T("VM_Translate_ApplyingVariant");
         await RunExtraAsync(entry, b => applyInsightBusy = b, () => myGen == applyInsightGen, async () =>
         {
             var updated = await BilledAsync(entry, source, existing,
@@ -232,11 +240,11 @@ public partial class TranslateViewModel
             }
 
             ApplyOutputChange(entry, updated.Trim());
-            Status = "Applied variant";
+            Status = Loc.T("VM_Translate_AppliedVariant");
             applied = true;
         },
-        () => Status = "Variant apply cancelled",
-        ex => ReportProviderError(ProviderErrorMessage("Apply variant", ex), ex));
+        () => Status = Loc.T("VM_Translate_VariantApplyCancelled"),
+        ex => ReportProviderError(ProviderErrorMessage(whatApplyVariant, ex), ex));
         return applied;
     }
 
@@ -252,7 +260,7 @@ public partial class TranslateViewModel
         RefreshSecretDetection();
         if (IsSecretBlocked)
         {
-            Status = $"Extras paused ({what}) - possible {currentSecretDetection?.FormatSummary() ?? "secret"} detected.";
+            Status = Loc.T("VM_Translate_ExtrasSecretBlocked", what, currentSecretDetection?.FormatSummary() ?? Loc.T("VM_Translate_SecretFallback"));
             IsError = false;
             return true;
         }
@@ -262,7 +270,7 @@ public partial class TranslateViewModel
             var outputDetection = SecretGuard.Detect(output, settings.BuildSecretGuardOptions());
             if (outputDetection is not null)
             {
-                Status = $"Extras paused ({what}) - possible {outputDetection.FormatSummary()} detected in translation.";
+                Status = Loc.T("VM_Translate_ExtrasOutputSecretBlocked", what, outputDetection.FormatSummary());
                 IsError = false;
                 return true;
             }
@@ -279,12 +287,12 @@ public partial class TranslateViewModel
         // an edited source must not be sent to extras and billed onto the entry whose stored source differs
         if (IsStale)
         {
-            Status = $"{staleReason} - Ctrl+Enter to retranslate first";
+            Status = Loc.T("VM_Translate_StaleRetranslateFirst", Loc.T(staleReasonKey));
             return false;
         }
         if (source.Length == 0 || output.Length == 0)
         {
-            Status = "Translate first, then ask for " + what;
+            Status = Loc.T("VM_Translate_TranslateFirstThenAsk", what);
             return false;
         }
         if (CheckExtrasSecretBlocked(what, source, output))

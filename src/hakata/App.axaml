@@ -707,13 +707,13 @@
                 <ControlTemplate>
                     <Border Name="PART_Highlight" CornerRadius="6" Padding="6,4" Margin="-6,-4"
                             Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                        <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
+                        <Grid Classes="fieldRow" ColumnDefinitions="100,*,228">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
                                 <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
                                 <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>
                             </StackPanel>
                             <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                                <c:SearchablePicker Grid.Column="0" Width="120" Margin="0,0,8,0" ShowSearch="False"
+                                <c:SearchablePicker Grid.Column="0" Width="140" Margin="0,0,8,0" ShowSearch="False"
                                                     IsVisible="{TemplateBinding ShowProvider}"
                                                     ItemsSource="{TemplateBinding Providers}"
                                                     SelectedItem="{Binding SelectedProvider, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"

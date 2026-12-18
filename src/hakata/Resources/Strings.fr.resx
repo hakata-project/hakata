@@ -1,0 +1,4220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Common_Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Common_ClearSourceName" xml:space="preserve">
+    <value>Effacer le texte source</value>
+  </data>
+  <data name="Common_ClearSourceTip" xml:space="preserve">
+    <value>Effacer le texte source</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>Confirmer</value>
+  </data>
+  <data name="Common_LockDetectedName" xml:space="preserve">
+    <value>Verrouiller la langue source détectée</value>
+  </data>
+  <data name="Common_LockDetectedTip" xml:space="preserve">
+    <value>Cliquer pour définir cette langue comme langue source</value>
+  </data>
+  <data name="Common_MaskAndTranslate" xml:space="preserve">
+    <value>Masquer et traduire</value>
+  </data>
+  <data name="Common_MaskAndTranslateName" xml:space="preserve">
+    <value>Masquer et traduire</value>
+  </data>
+  <data name="Common_MaskAndTranslateTip" xml:space="preserve">
+    <value>Remplacer les secrets détectés par [REDACTED] et traduire</value>
+  </data>
+  <data name="Common_Open" xml:space="preserve">
+    <value>Ouvrir</value>
+  </data>
+  <data name="Common_Preset" xml:space="preserve">
+    <value>Préréglage</value>
+  </data>
+  <data name="Common_Settings" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="Common_SourceLanguage" xml:space="preserve">
+    <value>Langue source</value>
+  </data>
+  <data name="Common_Stop" xml:space="preserve">
+    <value>Arrêter</value>
+  </data>
+  <data name="Common_TargetLanguage" xml:space="preserve">
+    <value>Langue cible</value>
+  </data>
+  <data name="Common_Translate" xml:space="preserve">
+    <value>Traduire</value>
+  </data>
+  <data name="Common_TranslateAnyway" xml:space="preserve">
+    <value>Traduire quand même</value>
+  </data>
+  <data name="Common_TranslateSafely" xml:space="preserve">
+    <value>Traduire sans risque</value>
+  </data>
+  <data name="Common_TranslateSafelyName" xml:space="preserve">
+    <value>Traduire sans envoyer de secrets</value>
+  </data>
+  <data name="Common_TranslateSafelyTip" xml:space="preserve">
+    <value>Envoyer des marqueurs au fournisseur et restaurer les secrets localement dans la traduction</value>
+  </data>
+  <data name="Controls_HelpDot_Help" xml:space="preserve">
+    <value>Aide</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteName" xml:space="preserve">
+    <value>Ajouter {0} aux langues favorites</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteTip" xml:space="preserve">
+    <value>Ajouter aux langues favorites</value>
+  </data>
+  <data name="Controls_LanguagePicker_NoMatches" xml:space="preserve">
+    <value>Aucune langue correspondante</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteName" xml:space="preserve">
+    <value>Retirer {0} des langues favorites</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>Retirer des langues favorites</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchName" xml:space="preserve">
+    <value>Rechercher une langue</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchPlaceholder" xml:space="preserve">
+    <value>Rechercher une langue…</value>
+  </data>
+  <data name="Controls_ModelPicker_AddFavoriteTip" xml:space="preserve">
+    <value>Ajouter aux favoris</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseName" xml:space="preserve">
+    <value>Parcourir les modèles</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseTip" xml:space="preserve">
+    <value>Parcourir les modèles disponibles</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearName" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearTip" xml:space="preserve">
+    <value>Effacer (utiliser la valeur par défaut)</value>
+  </data>
+  <data name="Controls_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Aucun modèle chargé. Cliquez sur Recharger ci-dessus ou saisissez un ID de modèle.</value>
+  </data>
+  <data name="Controls_ModelPicker_NoModelsTip" xml:space="preserve">
+    <value>Aucun modèle chargé — cliquez sur Recharger ou saisissez un ID de modèle</value>
+  </data>
+  <data name="Controls_ModelPicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>Retirer des favoris</value>
+  </data>
+  <data name="Controls_ModelPicker_SearchName" xml:space="preserve">
+    <value>Rechercher des modèles</value>
+  </data>
+  <data name="Controls_ModelPicker_StarName" xml:space="preserve">
+    <value>Ajouter {0} aux favoris</value>
+  </data>
+  <data name="Controls_ModelPicker_UnstarName" xml:space="preserve">
+    <value>Retirer {0} des favoris</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchName" xml:space="preserve">
+    <value>Effacer la recherche</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchTip" xml:space="preserve">
+    <value>Effacer la recherche (Ctrl+L)</value>
+  </data>
+  <data name="Controls_Picker_NoMatches" xml:space="preserve">
+    <value>Aucun résultat</value>
+  </data>
+  <data name="Controls_Picker_SearchName" xml:space="preserve">
+    <value>Rechercher</value>
+  </data>
+  <data name="Controls_Picker_SearchPlaceholder" xml:space="preserve">
+    <value>Rechercher…</value>
+  </data>
+  <data name="Dialog_ChooseProfileHint" xml:space="preserve">
+    <value>Sélectionnez un espace de travail à ouvrir pour cette session.</value>
+  </data>
+  <data name="Dialog_ChooseProfileTitle" xml:space="preserve">
+    <value>Choisir un profil</value>
+  </data>
+  <data name="Dialog_FocusWindow" xml:space="preserve">
+    <value>Afficher la fenêtre</value>
+  </data>
+  <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
+    <value>Mot de passe de l&apos;historique</value>
+  </data>
+  <data name="Dialog_OpenHere" xml:space="preserve">
+    <value>Ouvrir ici</value>
+  </data>
+  <data name="Dialog_OpenInNewWindow" xml:space="preserve">
+    <value>Ouvrir dans une nouvelle fenêtre</value>
+  </data>
+  <data name="Dialog_PasswordLockout" xml:space="preserve">
+    <value>Trop de tentatives infructueuses — redémarrez l&apos;application pour réessayer</value>
+  </data>
+  <data name="Dialog_PasswordPlaceholder" xml:space="preserve">
+    <value>Mot de passe</value>
+  </data>
+  <data name="Dialog_PasswordsDoNotMatch" xml:space="preserve">
+    <value>Les mots de passe ne correspondent pas</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
+    <value>« {0} » est déjà ouvert dans une autre fenêtre. Affichez-la ou ouvrez un autre espace de travail.</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
+    <value>Profil déjà ouvert</value>
+  </data>
+  <data name="Dialog_ProfileBadgeOpen" xml:space="preserve">
+    <value>Ouvert</value>
+  </data>
+  <data name="Dialog_ProfileBadgeStartupDefault" xml:space="preserve">
+    <value>Par défaut au démarrage</value>
+  </data>
+  <data name="Dialog_ProfilesListName" xml:space="preserve">
+    <value>Profils</value>
+  </data>
+  <data name="Dialog_ProfileStatusBuiltIn" xml:space="preserve">
+    <value>Espace de travail intégré</value>
+  </data>
+  <data name="Dialog_ProfileStatusCustom" xml:space="preserve">
+    <value>Espace de travail personnalisé</value>
+  </data>
+  <data name="Dialog_ProfileStatusOpen" xml:space="preserve">
+    <value>Ouvert dans une autre fenêtre</value>
+  </data>
+  <data name="Dialog_ProfileStatusProtected" xml:space="preserve">
+    <value>Protégé par mot de passe</value>
+  </data>
+  <data name="Dialog_RepeatPasswordName" xml:space="preserve">
+    <value>Répéter le mot de passe</value>
+  </data>
+  <data name="Dialog_RepeatPasswordPlaceholder" xml:space="preserve">
+    <value>Répéter le mot de passe</value>
+  </data>
+  <data name="Dialog_ResetProfileButton" xml:space="preserve">
+    <value>Réinitialiser le profil</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmMessage" xml:space="preserve">
+    <value>Cette action supprimera définitivement tous les paramètres, clés API et l&apos;historique chiffré de ce profil pour repartir à zéro. Cette opération est irréversible.</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmTitle" xml:space="preserve">
+    <value>Réinitialiser {0} ?</value>
+  </data>
+  <data name="Dialog_ResetProfileEllipsis" xml:space="preserve">
+    <value>Réinitialiser le profil…</value>
+  </data>
+  <data name="Dialog_SetAProfilePasswordTitle" xml:space="preserve">
+    <value>Définir un mot de passe de profil</value>
+  </data>
+  <data name="Dialog_SetPasswordButton" xml:space="preserve">
+    <value>Définir le mot de passe</value>
+  </data>
+  <data name="Dialog_SetPasswordHint" xml:space="preserve">
+    <value>Le mot de passe protège les paramètres, les clés API et l&apos;historique de ce profil afin que le dossier puisse être déplacé entre machines. En cas d&apos;oubli, l&apos;accès aux données chiffrées est définitivement perdu.</value>
+  </data>
+  <data name="Dialog_SetProfilePasswordTitle" xml:space="preserve">
+    <value>Définir le mot de passe du profil</value>
+  </data>
+  <data name="Dialog_SwitchProfile" xml:space="preserve">
+    <value>Changer de profil…</value>
+  </data>
+  <data name="Dialog_ThisProfile" xml:space="preserve">
+    <value>ce profil</value>
+  </data>
+  <data name="Dialog_Unlock" xml:space="preserve">
+    <value>Déverrouiller</value>
+  </data>
+  <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
+    <value>Déverrouiller l&apos;historique</value>
+  </data>
+  <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
+    <value>Déverrouiller « {0} »</value>
+  </data>
+  <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
+    <value>Ce profil est protégé par mot de passe. Saisissez le mot de passe pour l&apos;ouvrir.</value>
+  </data>
+  <data name="Dialog_UnlockProfileTitle" xml:space="preserve">
+    <value>Déverrouiller le profil</value>
+  </data>
+  <data name="Dialog_WrongPassword" xml:space="preserve">
+    <value>Mot de passe incorrect</value>
+  </data>
+  <data name="Errors_LinkConnectFailed" xml:space="preserve">
+    <value>impossible de se connecter à {0}</value>
+  </data>
+  <data name="Errors_LinkLocalOrPrivateHost" xml:space="preserve">
+    <value>l&apos;hôte du fichier {0} ne résout que vers des adresses locales ou privées</value>
+  </data>
+  <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
+    <value>L&apos;URL de base du fournisseur « {0} » n&apos;est pas une URL absolue</value>
+  </data>
+  <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
+    <value>la réponse du fournisseur a été interrompue : {0} sur {1} octets</value>
+  </data>
+  <data name="Errors_ProviderBodyTimeout" xml:space="preserve">
+    <value>la réponse du fournisseur a expiré après {0:0.#} minutes</value>
+  </data>
+  <data name="Errors_ProviderBodyTooBig" xml:space="preserve">
+    <value>la réponse du fournisseur dépasse la limite de {0} octets</value>
+  </data>
+  <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
+    <value>le fournisseur a renvoyé un flux audio vide</value>
+  </data>
+  <data name="Errors_ProviderGeneric" xml:space="preserve">
+    <value>Échec de {0} : {1}</value>
+  </data>
+  <data name="Errors_ProviderHttpStatus" xml:space="preserve">
+    <value>Le fournisseur a répondu {0} — vérifiez les paramètres de ce fournisseur</value>
+  </data>
+  <data name="Errors_ProviderNoDetails" xml:space="preserve">
+    <value>aucun détail fourni par le fournisseur</value>
+  </data>
+  <data name="Errors_ProviderNotFound" xml:space="preserve">
+    <value>Route introuvable chez le fournisseur — vérifiez l&apos;URL de base dans Paramètres → Fournisseurs</value>
+  </data>
+  <data name="Errors_ProviderNotFoundUrl" xml:space="preserve">
+    <value>Route introuvable à {0} — vérifiez l&apos;URL de base dans Paramètres → Fournisseurs</value>
+  </data>
+  <data name="Errors_ProviderRateLimited" xml:space="preserve">
+    <value>Limite de requêtes atteinte chez le fournisseur — patientez un instant ou changez de modèle/niveau</value>
+  </data>
+  <data name="Errors_ProviderServerError" xml:space="preserve">
+    <value>Erreur du serveur fournisseur ({0}) — réessayez dans un instant</value>
+  </data>
+  <data name="Errors_ProviderStreamDeadline" xml:space="preserve">
+    <value>le flux a dépassé son délai limite de {0:0.##} s</value>
+  </data>
+  <data name="Errors_ProviderStreamStalled" xml:space="preserve">
+    <value>le flux s&apos;est figé : aucune donnée pendant {0:0.##} s</value>
+  </data>
+  <data name="Errors_ProviderUnauthorized" xml:space="preserve">
+    <value>Le fournisseur a refusé la clé API — vérifiez-la dans Paramètres → Fournisseurs</value>
+  </data>
+  <data name="Errors_ProviderUnreachable" xml:space="preserve">
+    <value>Impossible de joindre le fournisseur — vérifiez la connexion et l&apos;URL de base dans Paramètres → Fournisseurs</value>
+  </data>
+  <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
+    <value>Impossible de joindre {0} — vérifiez la connexion et l&apos;URL de base dans Paramètres → Fournisseurs</value>
+  </data>
+  <data name="Footer_LongInput" xml:space="preserve">
+    <value>Texte long — sera traduit par segments</value>
+  </data>
+  <data name="Footer_New" xml:space="preserve">
+    <value>Nouveau</value>
+  </data>
+  <data name="Footer_NewName" xml:space="preserve">
+    <value>Démarrer une nouvelle traduction</value>
+  </data>
+  <data name="Footer_NewTip" xml:space="preserve">
+    <value>Démarrer une nouvelle traduction — efface les deux volets et place le curseur dans la zone source (Ctrl+N)</value>
+  </data>
+  <data name="Footer_PriceFormulaHint" xml:space="preserve">
+    <value>Coût = jetons × prix. 0 n&apos;affiche que les compteurs.</value>
+  </data>
+  <data name="Footer_PricePerMillionTitle" xml:space="preserve">
+    <value>Prix par million de jetons</value>
+  </data>
+  <data name="Footer_PriceRequest" xml:space="preserve">
+    <value>Requête</value>
+  </data>
+  <data name="Footer_PriceRequestName" xml:space="preserve">
+    <value>Prix par million de jetons en requête</value>
+  </data>
+  <data name="Footer_PriceResponse" xml:space="preserve">
+    <value>Réponse</value>
+  </data>
+  <data name="Footer_PriceResponseName" xml:space="preserve">
+    <value>Prix par million de jetons en réponse</value>
+  </data>
+  <data name="Footer_ProgressName" xml:space="preserve">
+    <value>Requête en cours</value>
+  </data>
+  <data name="Footer_Retry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
+  <data name="Footer_RetryName" xml:space="preserve">
+    <value>Relancer la traduction</value>
+  </data>
+  <data name="Footer_RetryTip" xml:space="preserve">
+    <value>Exécuter à nouveau la même traduction</value>
+  </data>
+  <data name="Footer_SetTokenPrice" xml:space="preserve">
+    <value>Définir le prix des jetons</value>
+  </data>
+  <data name="Footer_StatusName" xml:space="preserve">
+    <value>État</value>
+  </data>
+  <data name="Footer_StopName" xml:space="preserve">
+    <value>Arrêter la requête en cours</value>
+  </data>
+  <data name="Footer_StopTip" xml:space="preserve">
+    <value>Arrêter la requête en cours (Esc)</value>
+  </data>
+  <data name="Footer_TranslateTip" xml:space="preserve">
+    <value>Traduire le texte source (Ctrl+Enter). Grisé tant qu&apos;aucun fournisseur n&apos;est connecté.</value>
+  </data>
+  <data name="Footer_UsageChipName" xml:space="preserve">
+    <value>Définir le prix des jetons</value>
+  </data>
+  <data name="Footer_UsageChipTip" xml:space="preserve">
+    <value>Jetons pour la requête (↑) et la réponse (↓), ainsi que le coût de ce passage. Cliquez pour définir le prix par million de jetons.</value>
+  </data>
+  <data name="History_AddEntryToFavoritesName" xml:space="preserve">
+    <value>Ajouter l&apos;entrée aux favoris</value>
+  </data>
+  <data name="History_AddToFavorites" xml:space="preserve">
+    <value>Ajouter aux favoris</value>
+  </data>
+  <data name="History_ClearHistoryName" xml:space="preserve">
+    <value>Effacer l&apos;historique</value>
+  </data>
+  <data name="History_ClearSearch" xml:space="preserve">
+    <value>Effacer la recherche</value>
+  </data>
+  <data name="History_ClearSearchName" xml:space="preserve">
+    <value>Effacer la recherche dans l&apos;historique</value>
+  </data>
+  <data name="History_ClearSearchTip" xml:space="preserve">
+    <value>Effacer la recherche (Esc)</value>
+  </data>
+  <data name="History_ClearSelectionName" xml:space="preserve">
+    <value>Effacer la sélection</value>
+  </data>
+  <data name="History_CopyEntryTranslationName" xml:space="preserve">
+    <value>Copier la traduction de l&apos;entrée</value>
+  </data>
+  <data name="History_CopySource" xml:space="preserve">
+    <value>Copier la source</value>
+  </data>
+  <data name="History_CopyTranslation" xml:space="preserve">
+    <value>Copier la traduction</value>
+  </data>
+  <data name="History_DeleteSelectedName" xml:space="preserve">
+    <value>Supprimer les entrées sélectionnées</value>
+  </data>
+  <data name="History_DeselectAllTip" xml:space="preserve">
+    <value>Tout désélectionner (Esc)</value>
+  </data>
+  <data name="History_FavoriteSelectedName" xml:space="preserve">
+    <value>Ajouter la traduction sélectionnée aux favoris</value>
+  </data>
+  <data name="History_HideSidebarName" xml:space="preserve">
+    <value>Masquer le panneau latéral</value>
+  </data>
+  <data name="History_HideSidebarTip" xml:space="preserve">
+    <value>Masquer le panneau latéral (Ctrl+B)</value>
+  </data>
+  <data name="History_RemoveEntryFromFavoritesName" xml:space="preserve">
+    <value>Retirer l&apos;entrée des favoris</value>
+  </data>
+  <data name="History_RemoveFromFavorites" xml:space="preserve">
+    <value>Retirer des favoris</value>
+  </data>
+  <data name="History_SearchPlaceholder" xml:space="preserve">
+    <value>Rechercher dans l&apos;historique</value>
+  </data>
+  <data name="History_SummaryTip" xml:space="preserve">
+    <value>Nombre d&apos;entrées enregistrées et dépense totale estimée</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>Historique</value>
+  </data>
+  <data name="Language_Detect" xml:space="preserve">
+    <value>Détecter la langue</value>
+  </data>
+  <data name="Main_AppearanceName" xml:space="preserve">
+    <value>Apparence</value>
+  </data>
+  <data name="Main_AppearanceTip" xml:space="preserve">
+    <value>Apparence : clair → sombre → suivre le système</value>
+  </data>
+  <data name="Main_DropEmptyError" xml:space="preserve">
+    <value>{0} est vide</value>
+  </data>
+  <data name="Main_DropReadError" xml:space="preserve">
+    <value>Impossible de lire {0}</value>
+  </data>
+  <data name="Main_DropSymlinkError" xml:space="preserve">
+    <value>{0} est un lien symbolique et ne sera pas ouvert</value>
+  </data>
+  <data name="Main_DropTooLargeError" xml:space="preserve">
+    <value>{0} est trop volumineux pour être chargé</value>
+  </data>
+  <data name="Main_HeaderTitle" xml:space="preserve">
+    <value>Traduire</value>
+  </data>
+  <data name="Main_ManageProfiles" xml:space="preserve">
+    <value>Gérer les profils…</value>
+  </data>
+  <data name="Main_ModelButtonName" xml:space="preserve">
+    <value>Changer le modèle utilisé par le niveau de qualité actuel</value>
+  </data>
+  <data name="Main_ModelButtonTip" xml:space="preserve">
+    <value>Changer le modèle utilisé par le niveau de qualité actuel. Les sélecteurs de fournisseur et de modèle se trouvent dans les Paramètres.</value>
+  </data>
+  <data name="Main_ProfileButtonName" xml:space="preserve">
+    <value>Changer de profil</value>
+  </data>
+  <data name="Main_ProfileButtonTip" xml:space="preserve">
+    <value>Profil d&apos;espace de travail actif. Cliquez pour changer ou gérer les profils.</value>
+  </data>
+  <data name="Main_ProfilesTitle" xml:space="preserve">
+    <value>Profils</value>
+  </data>
+  <data name="Main_ProviderModelsInSettings" xml:space="preserve">
+    <value>Fournisseur et modèles dans Paramètres…</value>
+  </data>
+  <data name="Main_QuickNoTranslation" xml:space="preserve">
+    <value>Aucune traduction renvoyée.</value>
+  </data>
+  <data name="Main_QuickPasteFailed" xml:space="preserve">
+    <value>Impossible de coller dans l&apos;application cible.</value>
+  </data>
+  <data name="Main_ShortcutCancel" xml:space="preserve">
+    <value>Annuler l&apos;exécution, l&apos;enregistrement ou la lecture</value>
+  </data>
+  <data name="Main_ShortcutCopy" xml:space="preserve">
+    <value>Copier la traduction</value>
+  </data>
+  <data name="Main_ShortcutFocusSource" xml:space="preserve">
+    <value>Activer la zone source</value>
+  </data>
+  <data name="Main_ShortcutNew" xml:space="preserve">
+    <value>Nouvelle traduction</value>
+  </data>
+  <data name="Main_ShortcutNextPreset" xml:space="preserve">
+    <value>Préréglage suivant</value>
+  </data>
+  <data name="Main_ShortcutPaste" xml:space="preserve">
+    <value>Coller dans la source</value>
+  </data>
+  <data name="Main_ShortcutSelectPreset" xml:space="preserve">
+    <value>Sélectionner le préréglage 1–9</value>
+  </data>
+  <data name="Main_ShortcutSettings" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="Main_ShortcutsTitle" xml:space="preserve">
+    <value>Raccourcis clavier</value>
+  </data>
+  <data name="Main_ShortcutSwap" xml:space="preserve">
+    <value>Inverser les langues</value>
+  </data>
+  <data name="Main_ShortcutToggleSidebar" xml:space="preserve">
+    <value>Afficher/masquer l&apos;historique</value>
+  </data>
+  <data name="Main_ShortcutTranslate" xml:space="preserve">
+    <value>Traduire</value>
+  </data>
+  <data name="Main_SidebarSplitterTip" xml:space="preserve">
+    <value>Glisser pour redimensionner le panneau d&apos;historique</value>
+  </data>
+  <data name="Main_ToggleSidebarName" xml:space="preserve">
+    <value>Afficher/masquer le panneau d&apos;historique</value>
+  </data>
+  <data name="Main_ToggleSidebarTip" xml:space="preserve">
+    <value>Afficher/masquer le panneau latéral (historique)</value>
+  </data>
+  <data name="Models_Glossary_Any" xml:space="preserve">
+    <value>Toutes</value>
+  </data>
+  <data name="Models_Glossary_DoNotTranslate" xml:space="preserve">
+    <value>Ne pas traduire</value>
+  </data>
+  <data name="Models_Glossary_PairFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Models_History_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Models_History_DayAgo" xml:space="preserve">
+    <value>il y a {0} jour</value>
+  </data>
+  <data name="Models_History_DaysAgo" xml:space="preserve">
+    <value>il y a {0} jours</value>
+  </data>
+  <data name="Models_History_DayShort" xml:space="preserve">
+    <value>{0} j</value>
+  </data>
+  <data name="Models_History_HourAgo" xml:space="preserve">
+    <value>il y a {0} heure</value>
+  </data>
+  <data name="Models_History_HoursAgo" xml:space="preserve">
+    <value>il y a {0} heures</value>
+  </data>
+  <data name="Models_History_HourShort" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="Models_History_JustNow" xml:space="preserve">
+    <value>à l&apos;instant</value>
+  </data>
+  <data name="Models_History_MinShort" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="Models_History_MinuteAgo" xml:space="preserve">
+    <value>il y a {0} minute</value>
+  </data>
+  <data name="Models_History_MinutesAgo" xml:space="preserve">
+    <value>il y a {0} minutes</value>
+  </data>
+  <data name="Models_History_Now" xml:space="preserve">
+    <value>maintenant</value>
+  </data>
+  <data name="Models_Pricing_Tokens" xml:space="preserve">
+    <value>↑{0} ↓{1} jetons</value>
+  </data>
+  <data name="Models_Pricing_TokensApprox" xml:space="preserve">
+    <value>↑{0} ↓{1} jetons (env.)</value>
+  </data>
+  <data name="Options_ActiveGlossaryTip" xml:space="preserve">
+    <value>Règles de glossaire actives pour cette paire de langues (gérer dans Paramètres → Glossaire)</value>
+  </data>
+  <data name="Options_ActivePresetTip" xml:space="preserve">
+    <value>Préréglage actif (Ctrl+1…9 pour changer, Ctrl+P pour le suivant)</value>
+  </data>
+  <data name="Options_Addressee" xml:space="preserve">
+    <value>Destinataire</value>
+  </data>
+  <data name="Options_AddresseeName" xml:space="preserve">
+    <value>Genre du destinataire</value>
+  </data>
+  <data name="Options_AddresseeTip" xml:space="preserve">
+    <value>Genre de la personne à qui l&apos;on s&apos;adresse</value>
+  </data>
+  <data name="Options_ClearContextName" xml:space="preserve">
+    <value>Effacer le contexte de traduction</value>
+  </data>
+  <data name="Options_ClearContextTip" xml:space="preserve">
+    <value>Effacer le contexte</value>
+  </data>
+  <data name="Options_ClearPresetName" xml:space="preserve">
+    <value>Désactiver le préréglage sélectionné</value>
+  </data>
+  <data name="Options_ClearPresetTip" xml:space="preserve">
+    <value>Ne plus utiliser de préréglage et modifier le contexte librement</value>
+  </data>
+  <data name="Options_Complexity" xml:space="preserve">
+    <value>Complexité</value>
+  </data>
+  <data name="Options_ComplexityComplex" xml:space="preserve">
+    <value>Complexe</value>
+  </data>
+  <data name="Options_ComplexityComplexName" xml:space="preserve">
+    <value>Complexité : complexe</value>
+  </data>
+  <data name="Options_ComplexitySimple" xml:space="preserve">
+    <value>Simple</value>
+  </data>
+  <data name="Options_ComplexitySimpleName" xml:space="preserve">
+    <value>Complexité : simple</value>
+  </data>
+  <data name="Options_ComplexityStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Options_ComplexityStandardName" xml:space="preserve">
+    <value>Complexité : standard</value>
+  </data>
+  <data name="Options_Context" xml:space="preserve">
+    <value>Contexte</value>
+  </data>
+  <data name="Options_ContextBoxTip" xml:space="preserve">
+    <value>Oriente le ton, le domaine et la terminologie</value>
+  </data>
+  <data name="Options_ContextName" xml:space="preserve">
+    <value>Contexte de traduction</value>
+  </data>
+  <data name="Options_ContextPlaceholder" xml:space="preserve">
+    <value>ex. E-mail professionnel formel, ou discussion en jeu…</value>
+  </data>
+  <data name="Options_ContextTip" xml:space="preserve">
+    <value>Non traduit — sert uniquement à orienter le ton, le domaine et la terminologie</value>
+  </data>
+  <data name="Options_DeletePresetName" xml:space="preserve">
+    <value>Supprimer le préréglage sélectionné</value>
+  </data>
+  <data name="Options_DetectLanguage" xml:space="preserve">
+    <value>Détecter la langue</value>
+  </data>
+  <data name="Options_Formality" xml:space="preserve">
+    <value>Registre</value>
+  </data>
+  <data name="Options_FormalityDefault" xml:space="preserve">
+    <value>Par défaut</value>
+  </data>
+  <data name="Options_FormalityDefaultName" xml:space="preserve">
+    <value>Registre : par défaut</value>
+  </data>
+  <data name="Options_FormalityFormal" xml:space="preserve">
+    <value>Soutenu</value>
+  </data>
+  <data name="Options_FormalityFormalName" xml:space="preserve">
+    <value>Registre : soutenu</value>
+  </data>
+  <data name="Options_FormalityInformal" xml:space="preserve">
+    <value>Familier</value>
+  </data>
+  <data name="Options_FormalityInformalName" xml:space="preserve">
+    <value>Registre : familier</value>
+  </data>
+  <data name="Options_Gender_Female" xml:space="preserve">
+    <value>féminin</value>
+  </data>
+  <data name="Options_Gender_Male" xml:space="preserve">
+    <value>masculin</value>
+  </data>
+  <data name="Options_Gender_Unspecified" xml:space="preserve">
+    <value>non précisé</value>
+  </data>
+  <data name="Options_ModifiedBadge" xml:space="preserve">
+    <value>modifié</value>
+  </data>
+  <data name="Options_MoreOptions" xml:space="preserve">
+    <value>Plus d&apos;options</value>
+  </data>
+  <data name="Options_MoreOptionsName" xml:space="preserve">
+    <value>Plus d&apos;options de traduction</value>
+  </data>
+  <data name="Options_NewPreset" xml:space="preserve">
+    <value>Nouveau…</value>
+  </data>
+  <data name="Options_NewPresetTip" xml:space="preserve">
+    <value>Enregistrer le contexte et les options actuels comme préréglage nommé</value>
+  </data>
+  <data name="Options_NoPreset" xml:space="preserve">
+    <value>aucun préréglage</value>
+  </data>
+  <data name="Options_PresetFlyoutHint" xml:space="preserve">
+    <value>Enregistrer sous un nom existant l&apos;écrase. Renommer conserve son identité. Le champ contexte modifie le préréglage sélectionné.</value>
+  </data>
+  <data name="Options_PresetLabelTip" xml:space="preserve">
+    <value>« · modifié » indique que les options de ton ont été modifiées manuellement après l&apos;application du préréglage ; cliquez sur Restaurer pour le réappliquer</value>
+  </data>
+  <data name="Options_PresetModified" xml:space="preserve">
+    <value>· modifié</value>
+  </data>
+  <data name="Options_PresetName" xml:space="preserve">
+    <value>Préréglage de traduction</value>
+  </data>
+  <data name="Options_PresetNamePlaceholder" xml:space="preserve">
+    <value>Minecraft Gaming</value>
+  </data>
+  <data name="Options_PresetNameTitle" xml:space="preserve">
+    <value>Nom du préréglage</value>
+  </data>
+  <data name="Options_PresetPickerTip" xml:space="preserve">
+    <value>Un préréglage regroupe un contexte et des options de ton, par ex. Minecraft Gaming. Le champ contexte ci-dessous modifie le préréglage sélectionné. Ctrl+1…9 choisit un préréglage, Ctrl+P passe au suivant.</value>
+  </data>
+  <data name="Options_Quality" xml:space="preserve">
+    <value>Qualité</value>
+  </data>
+  <data name="Options_QualityBasic" xml:space="preserve">
+    <value>Basique</value>
+  </data>
+  <data name="Options_QualityBasicName" xml:space="preserve">
+    <value>Qualité : Basique</value>
+  </data>
+  <data name="Options_QualityBasicTip" xml:space="preserve">
+    <value>Traductions rapides et courantes : idéal pour saisir l&apos;essentiel rapidement.</value>
+  </data>
+  <data name="Options_QualityBest" xml:space="preserve">
+    <value>Optimal</value>
+  </data>
+  <data name="Options_QualityBestName" xml:space="preserve">
+    <value>Qualité : Optimal</value>
+  </data>
+  <data name="Options_QualityBestTip" xml:space="preserve">
+    <value>Précision de niveau professionnel, mais plus lente et plus coûteuse chez votre fournisseur.</value>
+  </data>
+  <data name="Options_QualityStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Options_QualityStandardName" xml:space="preserve">
+    <value>Qualité : Standard</value>
+  </data>
+  <data name="Options_QualityStandardTip" xml:space="preserve">
+    <value>Traductions fidèles à la formulation naturelle, livrées rapidement.</value>
+  </data>
+  <data name="Options_RenamePreset" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="Options_RenamePresetName" xml:space="preserve">
+    <value>Renommer le préréglage sélectionné</value>
+  </data>
+  <data name="Options_Reset" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Options_ResetName" xml:space="preserve">
+    <value>Réinitialiser les options de traduction</value>
+  </data>
+  <data name="Options_ResetTip" xml:space="preserve">
+    <value>Réinitialiser le ton, le public, le contexte et le préréglage par défaut</value>
+  </data>
+  <data name="Options_RestorePreset" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
+  <data name="Options_RestorePresetName" xml:space="preserve">
+    <value>Restaurer les options du préréglage</value>
+  </data>
+  <data name="Options_RestorePresetTip" xml:space="preserve">
+    <value>Réappliquer les options de ton du préréglage sélectionné</value>
+  </data>
+  <data name="Options_SaveAsPreset" xml:space="preserve">
+    <value>Enregistrer en préréglage</value>
+  </data>
+  <data name="Options_SaveAsPresetName" xml:space="preserve">
+    <value>Enregistrer le contexte comme préréglage</value>
+  </data>
+  <data name="Options_Speaker" xml:space="preserve">
+    <value>Locuteur</value>
+  </data>
+  <data name="Options_SpeakerName" xml:space="preserve">
+    <value>Genre du locuteur</value>
+  </data>
+  <data name="Options_SpeakerTip" xml:space="preserve">
+    <value>Genre de la personne qui s&apos;exprime dans le texte</value>
+  </data>
+  <data name="Options_Style" xml:space="preserve">
+    <value>Style</value>
+  </data>
+  <data name="Options_StyleCreative" xml:space="preserve">
+    <value>Créatif</value>
+  </data>
+  <data name="Options_StyleCreativeName" xml:space="preserve">
+    <value>Style : créatif</value>
+  </data>
+  <data name="Options_StyleLiteral" xml:space="preserve">
+    <value>Littéral</value>
+  </data>
+  <data name="Options_StyleLiteralName" xml:space="preserve">
+    <value>Style : littéral</value>
+  </data>
+  <data name="Options_StyleNatural" xml:space="preserve">
+    <value>Naturel</value>
+  </data>
+  <data name="Options_StyleNaturalName" xml:space="preserve">
+    <value>Style : naturel</value>
+  </data>
+  <data name="Options_SwapLanguagesName" xml:space="preserve">
+    <value>Inverser les langues</value>
+  </data>
+  <data name="Options_SwapLanguagesTip" xml:space="preserve">
+    <value>Inverser les langues (utilise la langue détectée si disponible)</value>
+  </data>
+  <data name="Quick_CloseName" xml:space="preserve">
+    <value>Fermer la traduction rapide</value>
+  </data>
+  <data name="Quick_CloseTip" xml:space="preserve">
+    <value>Fermer (Esc)</value>
+  </data>
+  <data name="Quick_Copy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="Quick_CopyTip" xml:space="preserve">
+    <value>Copier la traduction et fermer</value>
+  </data>
+  <data name="Quick_DetectedBadge" xml:space="preserve">
+    <value>Détectée : {0}</value>
+  </data>
+  <data name="Quick_OpenInMain" xml:space="preserve">
+    <value>Ouvrir dans Hakata</value>
+  </data>
+  <data name="Quick_OpenInMainTip" xml:space="preserve">
+    <value>Ouvrir le texte et la traduction dans la fenêtre principale de Hakata</value>
+  </data>
+  <data name="Quick_PasteToApp" xml:space="preserve">
+    <value>Coller dans l&apos;app</value>
+  </data>
+  <data name="Quick_PinTargetName" xml:space="preserve">
+    <value>Épingler la langue cible par défaut</value>
+  </data>
+  <data name="Quick_PresetName" xml:space="preserve">
+    <value>Préréglage de traduction rapide</value>
+  </data>
+  <data name="Quick_ProgressName" xml:space="preserve">
+    <value>Traduction en cours</value>
+  </data>
+  <data name="Quick_QualityBasicName" xml:space="preserve">
+    <value>Qualité rapide : Basique</value>
+  </data>
+  <data name="Quick_QualityBestName" xml:space="preserve">
+    <value>Qualité rapide : Optimal</value>
+  </data>
+  <data name="Quick_QualityStandardName" xml:space="preserve">
+    <value>Qualité rapide : Standard</value>
+  </data>
+  <data name="Quick_RetranslateTip" xml:space="preserve">
+    <value>Retraduire (Ctrl+Enter)</value>
+  </data>
+  <data name="Quick_SourceName" xml:space="preserve">
+    <value>Texte source</value>
+  </data>
+  <data name="Quick_SourcePlaceholder" xml:space="preserve">
+    <value>Texte à traduire (Ctrl+Enter pour lancer)…</value>
+  </data>
+  <data name="Quick_SwapLanguagesTip" xml:space="preserve">
+    <value>Inverser les langues</value>
+  </data>
+  <data name="Quick_Title" xml:space="preserve">
+    <value>Traduction rapide</value>
+  </data>
+  <data name="Quick_TranslateAnywayTip" xml:space="preserve">
+    <value>Autoriser l&apos;envoi de ce texte au fournisseur de traduction</value>
+  </data>
+  <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer le raccourci global {0} (il est peut-être déjà utilisé).</value>
+  </data>
+  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
+    <value>Sélection remplacée</value>
+  </data>
+  <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
+    <value>Variante remplacée</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Context" xml:space="preserve">
+    <value>Un résumé universitaire, où la terminologie doit rester précise et l&apos;argumentation intacte.</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Name" xml:space="preserve">
+    <value>Résumé universitaire</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Context" xml:space="preserve">
+    <value>Une réponse du support client, qui doit être aimable, claire et répondre directement à la question.</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Name" xml:space="preserve">
+    <value>Réponse du support client</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Context" xml:space="preserve">
+    <value>Une courte discussion entre joueurs dans un jeu en ligne, où l&apos;argot, les abréviations et l&apos;absence de ponctuation sont normaux.</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Name" xml:space="preserve">
+    <value>Chat en jeu</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Context" xml:space="preserve">
+    <value>Un contrat juridique, où les termes définis et la numérotation des clauses doivent rester exactement tels qu&apos;écrits.</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Name" xml:space="preserve">
+    <value>Contrat juridique</value>
+  </data>
+  <data name="Services_Secret_AgeSecretKey" xml:space="preserve">
+    <value>clé secrète Age</value>
+  </data>
+  <data name="Services_Secret_AiApiKey" xml:space="preserve">
+    <value>clé API d&apos;IA</value>
+  </data>
+  <data name="Services_Secret_AiSessionToken" xml:space="preserve">
+    <value>jeton de session d&apos;IA</value>
+  </data>
+  <data name="Services_Secret_AnthropicKey" xml:space="preserve">
+    <value>clé API Anthropic</value>
+  </data>
+  <data name="Services_Secret_ApiKey" xml:space="preserve">
+    <value>clé API</value>
+  </data>
+  <data name="Services_Secret_ApiKeyHeader" xml:space="preserve">
+    <value>en-tête de clé API</value>
+  </data>
+  <data name="Services_Secret_Assignment" xml:space="preserve">
+    <value>affectation de secret ou de jeton</value>
+  </data>
+  <data name="Services_Secret_AtlassianToken" xml:space="preserve">
+    <value>jeton API Atlassian</value>
+  </data>
+  <data name="Services_Secret_AuthHeaderToken" xml:space="preserve">
+    <value>jeton d&apos;en-tête Authorization</value>
+  </data>
+  <data name="Services_Secret_AwsAccessKey" xml:space="preserve">
+    <value>clé d&apos;accès AWS</value>
+  </data>
+  <data name="Services_Secret_AwsSecretAccessKey" xml:space="preserve">
+    <value>clé d&apos;accès secrète AWS</value>
+  </data>
+  <data name="Services_Secret_AwsSessionToken" xml:space="preserve">
+    <value>jeton de session AWS</value>
+  </data>
+  <data name="Services_Secret_AzureSasToken" xml:space="preserve">
+    <value>jeton SAS Azure</value>
+  </data>
+  <data name="Services_Secret_BearerToken" xml:space="preserve">
+    <value>jeton Bearer</value>
+  </data>
+  <data name="Services_Secret_CerebrasKey" xml:space="preserve">
+    <value>clé API Cerebras</value>
+  </data>
+  <data name="Services_Secret_CloudflareToken" xml:space="preserve">
+    <value>jeton API Cloudflare</value>
+  </data>
+  <data name="Services_Secret_ConnectionString" xml:space="preserve">
+    <value>secret de chaîne de connexion</value>
+  </data>
+  <data name="Services_Secret_CryptoPrivateKey" xml:space="preserve">
+    <value>clé privée de portefeuille crypto</value>
+  </data>
+  <data name="Services_Secret_CurlCredentials" xml:space="preserve">
+    <value>identifiants curl</value>
+  </data>
+  <data name="Services_Secret_CustomPattern" xml:space="preserve">
+    <value>motif secret personnalisé</value>
+  </data>
+  <data name="Services_Secret_DatabricksToken" xml:space="preserve">
+    <value>jeton Databricks</value>
+  </data>
+  <data name="Services_Secret_DigitalOceanToken" xml:space="preserve">
+    <value>jeton DigitalOcean</value>
+  </data>
+  <data name="Services_Secret_DiscordToken" xml:space="preserve">
+    <value>jeton Discord</value>
+  </data>
+  <data name="Services_Secret_DiscordWebhook" xml:space="preserve">
+    <value>URL de webhook Discord</value>
+  </data>
+  <data name="Services_Secret_DockerCredentials" xml:space="preserve">
+    <value>identifiants de registre Docker</value>
+  </data>
+  <data name="Services_Secret_DopplerToken" xml:space="preserve">
+    <value>jeton Doppler</value>
+  </data>
+  <data name="Services_Secret_FernetKey" xml:space="preserve">
+    <value>clé de chiffrement Fernet</value>
+  </data>
+  <data name="Services_Secret_FirecrawlKey" xml:space="preserve">
+    <value>clé API Firecrawl</value>
+  </data>
+  <data name="Services_Secret_FlyToken" xml:space="preserve">
+    <value>jeton Fly.io</value>
+  </data>
+  <data name="Services_Secret_GcpServiceAccountKey" xml:space="preserve">
+    <value>clé de compte de service GCP</value>
+  </data>
+  <data name="Services_Secret_GitHubToken" xml:space="preserve">
+    <value>jeton GitHub</value>
+  </data>
+  <data name="Services_Secret_GitLabToken" xml:space="preserve">
+    <value>jeton GitLab</value>
+  </data>
+  <data name="Services_Secret_GoogleApiKey" xml:space="preserve">
+    <value>clé API Google / Gemini</value>
+  </data>
+  <data name="Services_Secret_GoogleOAuthToken" xml:space="preserve">
+    <value>jeton OAuth Google</value>
+  </data>
+  <data name="Services_Secret_GrafanaToken" xml:space="preserve">
+    <value>jeton Grafana</value>
+  </data>
+  <data name="Services_Secret_GroqKey" xml:space="preserve">
+    <value>clé API Groq</value>
+  </data>
+  <data name="Services_Secret_HubSpotToken" xml:space="preserve">
+    <value>jeton HubSpot</value>
+  </data>
+  <data name="Services_Secret_HuggingFaceToken" xml:space="preserve">
+    <value>jeton Hugging Face</value>
+  </data>
+  <data name="Services_Secret_JweToken" xml:space="preserve">
+    <value>jeton JWT chiffré (JWE)</value>
+  </data>
+  <data name="Services_Secret_JwtToken" xml:space="preserve">
+    <value>jeton JWT / de connexion</value>
+  </data>
+  <data name="Services_Secret_LangSmithKey" xml:space="preserve">
+    <value>clé API LangSmith</value>
+  </data>
+  <data name="Services_Secret_LinearKey" xml:space="preserve">
+    <value>clé API Linear</value>
+  </data>
+  <data name="Services_Secret_MailchimpKey" xml:space="preserve">
+    <value>clé API Mailchimp</value>
+  </data>
+  <data name="Services_Secret_MailgunKey" xml:space="preserve">
+    <value>clé API Mailgun</value>
+  </data>
+  <data name="Services_Secret_NeonKey" xml:space="preserve">
+    <value>clé API Neon</value>
+  </data>
+  <data name="Services_Secret_NetrcPassword" xml:space="preserve">
+    <value>mot de passe netrc</value>
+  </data>
+  <data name="Services_Secret_NewRelicKey" xml:space="preserve">
+    <value>clé API New Relic</value>
+  </data>
+  <data name="Services_Secret_NotionToken" xml:space="preserve">
+    <value>jeton Notion</value>
+  </data>
+  <data name="Services_Secret_NpmrcToken" xml:space="preserve">
+    <value>jeton d&apos;authentification npmrc</value>
+  </data>
+  <data name="Services_Secret_NvidiaKey" xml:space="preserve">
+    <value>clé API NVIDIA</value>
+  </data>
+  <data name="Services_Secret_OnePasswordToken" xml:space="preserve">
+    <value>jeton 1Password</value>
+  </data>
+  <data name="Services_Secret_OpaqueToken" xml:space="preserve">
+    <value>jeton de connexion ou d&apos;API opaque</value>
+  </data>
+  <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
+    <value>clé API OpenRouter</value>
+  </data>
+  <data name="Services_Secret_PackageToken" xml:space="preserve">
+    <value>jeton de registre de paquets</value>
+  </data>
+  <data name="Services_Secret_PasetoToken" xml:space="preserve">
+    <value>jeton d&apos;authentification PASETO</value>
+  </data>
+  <data name="Services_Secret_PaymentCard" xml:space="preserve">
+    <value>numéro de carte bancaire</value>
+  </data>
+  <data name="Services_Secret_PerplexityKey" xml:space="preserve">
+    <value>clé API Perplexity</value>
+  </data>
+  <data name="Services_Secret_PineconeKey" xml:space="preserve">
+    <value>clé API Pinecone</value>
+  </data>
+  <data name="Services_Secret_PlanetScaleToken" xml:space="preserve">
+    <value>jeton PlanetScale</value>
+  </data>
+  <data name="Services_Secret_PostmanKey" xml:space="preserve">
+    <value>clé API Postman</value>
+  </data>
+  <data name="Services_Secret_PrivateKey" xml:space="preserve">
+    <value>clé privée</value>
+  </data>
+  <data name="Services_Secret_PuttyPrivateKey" xml:space="preserve">
+    <value>clé privée PuTTY</value>
+  </data>
+  <data name="Services_Secret_RenderKey" xml:space="preserve">
+    <value>clé API Render</value>
+  </data>
+  <data name="Services_Secret_ReplicateToken" xml:space="preserve">
+    <value>jeton API Replicate</value>
+  </data>
+  <data name="Services_Secret_ResendKey" xml:space="preserve">
+    <value>clé API Resend</value>
+  </data>
+  <data name="Services_Secret_SecretInContext" xml:space="preserve">
+    <value>secret en contexte</value>
+  </data>
+  <data name="Services_Secret_SendGridKey" xml:space="preserve">
+    <value>clé API SendGrid</value>
+  </data>
+  <data name="Services_Secret_SentryToken" xml:space="preserve">
+    <value>jeton Sentry</value>
+  </data>
+  <data name="Services_Secret_SessionCookie" xml:space="preserve">
+    <value>cookie de session</value>
+  </data>
+  <data name="Services_Secret_ShopifyToken" xml:space="preserve">
+    <value>jeton Shopify</value>
+  </data>
+  <data name="Services_Secret_SlackToken" xml:space="preserve">
+    <value>jeton Slack</value>
+  </data>
+  <data name="Services_Secret_SlackWebhook" xml:space="preserve">
+    <value>URL de webhook Slack</value>
+  </data>
+  <data name="Services_Secret_StripeKey" xml:space="preserve">
+    <value>clé API Stripe</value>
+  </data>
+  <data name="Services_Secret_SummaryMore" xml:space="preserve">
+    <value>{0}{1} (+{2} autres)</value>
+  </data>
+  <data name="Services_Secret_SupabaseToken" xml:space="preserve">
+    <value>jeton Supabase</value>
+  </data>
+  <data name="Services_Secret_TailscaleKey" xml:space="preserve">
+    <value>clé Tailscale</value>
+  </data>
+  <data name="Services_Secret_TavilyKey" xml:space="preserve">
+    <value>clé API Tavily</value>
+  </data>
+  <data name="Services_Secret_TelegramToken" xml:space="preserve">
+    <value>jeton de bot Telegram</value>
+  </data>
+  <data name="Services_Secret_TokenInUrl" xml:space="preserve">
+    <value>jeton dans l&apos;URL</value>
+  </data>
+  <data name="Services_Secret_TwilioKey" xml:space="preserve">
+    <value>clé API Twilio</value>
+  </data>
+  <data name="Services_Secret_UnverifiedIncomplete" xml:space="preserve">
+    <value>contenu non vérifié (analyse incomplète)</value>
+  </data>
+  <data name="Services_Secret_UrlCredentials" xml:space="preserve">
+    <value>URL contenant des identifiants</value>
+  </data>
+  <data name="Services_Secret_UrlEmbeddedToken" xml:space="preserve">
+    <value>URL contenant un jeton</value>
+  </data>
+  <data name="Services_Secret_VaultToken" xml:space="preserve">
+    <value>jeton HashiCorp Vault</value>
+  </data>
+  <data name="Services_Secret_VercelToken" xml:space="preserve">
+    <value>jeton Vercel</value>
+  </data>
+  <data name="Services_Secret_VoyageKey" xml:space="preserve">
+    <value>clé API Voyage AI</value>
+  </data>
+  <data name="Services_Secret_WandbKey" xml:space="preserve">
+    <value>clé Weights &amp; Biases</value>
+  </data>
+  <data name="Services_Secret_WebhookSecret" xml:space="preserve">
+    <value>secret de signature de webhook</value>
+  </data>
+  <data name="Services_Secret_XaiKey" xml:space="preserve">
+    <value>clé API xAI</value>
+  </data>
+  <data name="Services_Settings_CorruptKept" xml:space="preserve">
+    <value>settings.json était illisible et a été conservé sous le nom {0}</value>
+  </data>
+  <data name="Services_Settings_CorruptLost" xml:space="preserve">
+    <value>settings.json était illisible et n&apos;a pas pu être conservé</value>
+  </data>
+  <data name="Services_Settings_DirNotWritable" xml:space="preserve">
+    <value>le dossier de données {0} n&apos;est pas accessible en écriture par cet utilisateur (appartient-il à un autre ?) ; utilisation des valeurs par défaut, les modifications ne sont pas enregistrées</value>
+  </data>
+  <data name="Services_Settings_KeyMismatch" xml:space="preserve">
+    <value>settings.json ne correspond pas à history.key (fichier de clé remplacé ou stockage déplacé) ; les modifications ne sont pas enregistrées pour cette session</value>
+  </data>
+  <data name="Services_Settings_KeyUnreadable" xml:space="preserve">
+    <value>settings.json est chiffré mais history.key n&apos;a pas pu être lu (autre utilisateur ou machine) ; les modifications ne sont pas enregistrées pour cette session</value>
+  </data>
+  <data name="Services_Settings_PasswordProtected" xml:space="preserve">
+    <value>settings.json est protégé par mot de passe — déverrouillez le profil pour le charger</value>
+  </data>
+  <data name="Services_Settings_PlaintextRefused" xml:space="preserve">
+    <value>settings.json en clair refusé car une clé de profil existe déjà ; les modifications ne sont pas enregistrées pour cette session</value>
+  </data>
+  <data name="Services_Settings_ProfileKeyLocked" xml:space="preserve">
+    <value>la clé du profil est verrouillée ou illisible</value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteLanguagesFailed" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer les langues favorites : </value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteModelsFailed" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer les modèles favoris : </value>
+  </data>
+  <data name="Services_Settings_TransientNotice" xml:space="preserve">
+    <value>settings.json n&apos;a pas pu être lu (verrouillé ou accès refusé) ; les modifications ne sont pas enregistrées pour cette session</value>
+  </data>
+  <data name="Services_Slot_DefaultModelHint" xml:space="preserve">
+    <value>par défaut : {0}</value>
+  </data>
+  <data name="Services_Slot_NoDefaultModel" xml:space="preserve">
+    <value>aucun modèle par défaut défini</value>
+  </data>
+  <data name="Services_Slot_RouteTipModel" xml:space="preserve">
+    <value>Envoie vers {0} · {1}</value>
+  </data>
+  <data name="Services_Slot_RouteTipNoModel" xml:space="preserve">
+    <value>Envoie vers {0} (aucun modèle défini)</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintDerived" xml:space="preserve">
+    <value>Vide envoie vers {0}. Renseignez ce champ lorsque l&apos;URL de chat n&apos;a pas de route de transcription (OpenRouter, Ollama, passerelles compatibles).</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintSimple" xml:space="preserve">
+    <value>Vide envoie vers {0} sur l&apos;URL de base du fournisseur.</value>
+  </data>
+  <data name="Services_Speech_MicUnsupportedPlatform" xml:space="preserve">
+    <value>La capture micro nécessite Windows ou Linux.</value>
+  </data>
+  <data name="Services_Speech_PlainHttpWarning" xml:space="preserve">
+    <value>HTTP en clair — la clé API transite sans chiffrement vers ce point de terminaison.</value>
+  </data>
+  <data name="Services_Speech_PlaybackUnsupportedPlatform" xml:space="preserve">
+    <value>La lecture audio nécessite Windows ou Linux.</value>
+  </data>
+  <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
+    <value>Le bloc WAV « {0} » dépasse la fin du flux.</value>
+  </data>
+  <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
+    <value>Format de conteneur WAV non autorisé : {0}</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateData" xml:space="preserve">
+    <value>Bloc data en double dans le fichier WAV.</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateFmt" xml:space="preserve">
+    <value>Bloc fmt en double dans le fichier WAV.</value>
+  </data>
+  <data name="Services_Speech_WavFrameOverflow" xml:space="preserve">
+    <value>Le nombre de trames WAV dépasse int32.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidBlockAlign" xml:space="preserve">
+    <value>Le champ blockAlign du WAV ne correspond pas aux canaux et à bitsPerSample.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtChunk" xml:space="preserve">
+    <value>Bloc fmt invalide ou tronqué dans le fichier WAV.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtParams" xml:space="preserve">
+    <value>Paramètres fmt WAV invalides.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidValidBits" xml:space="preserve">
+    <value>Valeur validBitsPerSample invalide dans WAVE_FORMAT_EXTENSIBLE.</value>
+  </data>
+  <data name="Services_Speech_WavMissingChunks" xml:space="preserve">
+    <value>Bloc fmt ou data manquant dans le fichier WAV.</value>
+  </data>
+  <data name="Services_Speech_WavTooManyChunks" xml:space="preserve">
+    <value>Le fichier WAV contient trop de blocs.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedExtensible" xml:space="preserve">
+    <value>Bloc fmt WAVE_FORMAT_EXTENSIBLE tronqué.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedFmtPayload" xml:space="preserve">
+    <value>Contenu du bloc fmt tronqué dans le fichier WAV.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedRiff" xml:space="preserve">
+    <value>En-tête RIFF tronqué.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedCodec" xml:space="preserve">
+    <value>Codec WAV non pris en charge 0x{0:X}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedExtensibleCodec" xml:space="preserve">
+    <value>Codec WAVE_FORMAT_EXTENSIBLE non pris en charge 0x{0:X}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedFloatDepth" xml:space="preserve">
+    <value>Profondeur de bits IEEE flottante non prise en charge : {0}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedPcmDepth" xml:space="preserve">
+    <value>Profondeur de bits PCM non prise en charge : {0}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedSubformat" xml:space="preserve">
+    <value>Sous-format WAVE_FORMAT_EXTENSIBLE non pris en charge.</value>
+  </data>
+  <data name="Services_Updates_NoNotes" xml:space="preserve">
+    <value>Aucune note de version fournie.</value>
+  </data>
+  <data name="Services_Updates_UnexpectedResponse" xml:space="preserve">
+    <value>Le serveur de mises à jour a renvoyé une réponse inattendue ({0}).</value>
+  </data>
+  <data name="Settings_About_AutoCheck_AutoName" xml:space="preserve">
+    <value>Vérifier les mises à jour au lancement</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Desc" xml:space="preserve">
+    <value>Consulter discrètement le fil des versions au démarrage de l&apos;application</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Tip" xml:space="preserve">
+    <value>Consulte discrètement le fil des versions au démarrage ; seule une version plus récente s&apos;affiche sous forme d&apos;icône de mise à jour sur le bouton Paramètres</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
+    <value>Vérifier les mises à jour au lancement</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
+    <value>Vérifier les mises à jour</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Label" xml:space="preserve">
+    <value>Vérifier les mises à jour</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
+    <value>Consulter la dernière version publiée et la comparer à cette compilation</value>
+  </data>
+  <data name="Settings_About_Help" xml:space="preserve">
+    <value>La version correspond au numéro avec lequel cette compilation a été générée. Vérifier les mises à jour consulte la dernière version publiée : les versions installées sous Windows peuvent télécharger et appliquer les mises à jour sur place ; les versions portables ouvrent la page des versions.</value>
+  </data>
+  <data name="Settings_About_Icon_AutoName" xml:space="preserve">
+    <value>Icône Hakata</value>
+  </data>
+  <data name="Settings_About_License_AutoName" xml:space="preserve">
+    <value>Ouvrir la licence AGPL-3.0</value>
+  </data>
+  <data name="Settings_About_License_Text" xml:space="preserve">
+    <value>Licence</value>
+  </data>
+  <data name="Settings_About_License_Tip" xml:space="preserve">
+    <value>Ouvrir la page de la licence GNU Affero General Public License v3 dans votre navigateur</value>
+  </data>
+  <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
+    <value>Cette compilation n&apos;a pas encore de fil de versions configuré ; la vérification n&apos;a rien à consulter.</value>
+  </data>
+  <data name="Settings_About_ProjectPage_AutoName" xml:space="preserve">
+    <value>Ouvrir la page du projet</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Text" xml:space="preserve">
+    <value>Page du projet</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
+    <value>Ouvrir la page du projet dans votre navigateur</value>
+  </data>
+  <data name="Settings_About_Subtitle" xml:space="preserve">
+    <value>Informations de compilation, licence et mises à jour.</value>
+  </data>
+  <data name="Settings_About_Tagline" xml:space="preserve">
+    <value>Traducteur de texte de bureau, relié à votre propre fournisseur — toute API de complétion de chat compatible OpenAI.</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>À propos</value>
+  </data>
+  <data name="Settings_About_Updates_Header" xml:space="preserve">
+    <value>Mises à jour</value>
+  </data>
+  <data name="Settings_About_WhatsNew_AutoName" xml:space="preserve">
+    <value>Afficher les notes de version</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Text" xml:space="preserve">
+    <value>Nouveautés</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
+    <value>Ouvrir la fenêtre de mise à jour avec les notes de version</value>
+  </data>
+  <data name="Settings_Cancel" xml:space="preserve">
+    <value>Annuler  Esc</value>
+  </data>
+  <data name="Settings_Cancel_FirstRun" xml:space="preserve">
+    <value>Plus tard  Esc</value>
+  </data>
+  <data name="Settings_Common_Cancel_Label" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Settings_Common_Export_Label" xml:space="preserve">
+    <value>Exporter…</value>
+  </data>
+  <data name="Settings_Common_Import_Label" xml:space="preserve">
+    <value>Importer…</value>
+  </data>
+  <data name="Settings_Common_Model_Label" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
+  <data name="Settings_Common_MoveDown_Label" xml:space="preserve">
+    <value>Descendre</value>
+  </data>
+  <data name="Settings_Common_MoveUp_Label" xml:space="preserve">
+    <value>Monter</value>
+  </data>
+  <data name="Settings_Common_Provider_Label" xml:space="preserve">
+    <value>Fournisseur</value>
+  </data>
+  <data name="Settings_Common_Reload_Label" xml:space="preserve">
+    <value>Recharger</value>
+  </data>
+  <data name="Settings_Common_ReloadModels_AutoName" xml:space="preserve">
+    <value>Recharger les modèles</value>
+  </data>
+  <data name="Settings_Common_Rename_Label" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="Settings_Common_Reset_Label" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Settings_Common_SearchLanguage_Placeholder" xml:space="preserve">
+    <value>Rechercher une langue…</value>
+  </data>
+  <data name="Settings_Discard_Confirm" xml:space="preserve">
+    <value>Ignorer</value>
+  </data>
+  <data name="Settings_Discard_Message" xml:space="preserve">
+    <value>Des paramètres ont été modifiés mais non enregistrés. Fermer sans enregistrer ?</value>
+  </data>
+  <data name="Settings_Discard_Title" xml:space="preserve">
+    <value>Ignorer les modifications ?</value>
+  </data>
+  <data name="Settings_Display_Alternatives_AutoName" xml:space="preserve">
+    <value>Nombre d&apos;alternatives</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Desc" xml:space="preserve">
+    <value>Nombre de traductions alternatives à demander (1 requête supplémentaire par exécution)</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Title" xml:space="preserve">
+    <value>Nombre d&apos;alternatives</value>
+  </data>
+  <data name="Settings_Display_Appearance_Header" xml:space="preserve">
+    <value>Apparence et traduction</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_AutoName" xml:space="preserve">
+    <value>Activer la traduction rapide par double Ctrl+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
+    <value>Déclencher la traduction rapide en copiant deux fois de suite le même texte (Windows)</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
+    <value>Appuyer deux fois rapidement sur Ctrl+C sur un texte sélectionné ouvre la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title" xml:space="preserve">
+    <value>Double Ctrl+C</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_AutoName" xml:space="preserve">
+    <value>Activer le raccourci global</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
+    <value>Capturer le texte sélectionné depuis n&apos;importe quelle application et le traduire (Windows)</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
+    <value>Enregistrer un raccourci système pour traduire le texte sélectionné depuis n&apos;importe quelle application</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Title" xml:space="preserve">
+    <value>Raccourci global</value>
+  </data>
+  <data name="Settings_Display_Help" xml:space="preserve">
+    <value>Thème : le bouton ☀ dans l&apos;en-tête de la fenêtre principale. La translittération ajoute une ligne en caractères latins sous les textes en cyrillique, arabe, CJK, kana, hangul, écritures indiennes ou thaï : cela représente une requête supplémentaire après réception de la traduction, et les paires latin vers latin sont ignorées.</value>
+  </data>
+  <data name="Settings_Display_History_Header" xml:space="preserve">
+    <value>Historique et confidentialité</value>
+  </data>
+  <data name="Settings_Display_Language_AutoName" xml:space="preserve">
+    <value>Langue de l&apos;application</value>
+  </data>
+  <data name="Settings_Display_Language_Desc" xml:space="preserve">
+    <value>Langue de l&apos;interface dans toutes les fenêtres</value>
+  </data>
+  <data name="Settings_Display_Language_System" xml:space="preserve">
+    <value>Suivre le système</value>
+  </data>
+  <data name="Settings_Display_Language_Title" xml:space="preserve">
+    <value>Langue</value>
+  </data>
+  <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
+    <value>Réduire dans la zone de notification à la fermeture</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
+    <value>Fermer la fenêtre principale la masque dans la zone de notification au lieu de quitter</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip" xml:space="preserve">
+    <value>Masque la fenêtre principale dans la zone de notification lors de la fermeture ; utilisez Quitter dans le menu de l&apos;icône pour fermer l&apos;application</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
+    <value>Réduire dans la zone de notification</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
+    <value>Action au déclenchement de la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Desc" xml:space="preserve">
+    <value>Afficher la fenêtre contextuelle compacte ou traduire et coller directement sur la sélection</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Title" xml:space="preserve">
+    <value>Au déclenchement</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Paste" xml:space="preserve">
+    <value>Traduire et coller le résultat</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Popup" xml:space="preserve">
+    <value>Afficher la fenêtre rapide</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_AutoName" xml:space="preserve">
+    <value>Langue de repli de la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Desc" xml:space="preserve">
+    <value>Utilisée lorsque le texte sélectionné est déjà dans votre langue cible par défaut</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_SearchAutoName" xml:space="preserve">
+    <value>Rechercher une langue de repli</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Title" xml:space="preserve">
+    <value>Langue de repli</value>
+  </data>
+  <data name="Settings_Display_QuickFallbackAuto" xml:space="preserve">
+    <value>Auto (anglais / historique)</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_AutoName" xml:space="preserve">
+    <value>Préréglage par défaut de la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Desc" xml:space="preserve">
+    <value>Style ou préréglage utilisé par la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Title" xml:space="preserve">
+    <value>Préréglage par défaut</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_AutoName" xml:space="preserve">
+    <value>Langue cible par défaut de la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Desc" xml:space="preserve">
+    <value>Langue cible utilisée à l&apos;ouverture de la fenêtre rapide (indépendante de la fenêtre principale)</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_SearchAutoName" xml:space="preserve">
+    <value>Rechercher une langue cible</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Title" xml:space="preserve">
+    <value>Langue cible par défaut</value>
+  </data>
+  <data name="Settings_Display_QuickTargetFollow" xml:space="preserve">
+    <value>Suivre la fenêtre principale</value>
+  </data>
+  <data name="Settings_Display_QuickTier_AutoName" xml:space="preserve">
+    <value>Niveau de qualité de la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Desc" xml:space="preserve">
+    <value>Niveau de modèle utilisé par la traduction rapide</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Title" xml:space="preserve">
+    <value>Niveau de qualité</value>
+  </data>
+  <data name="Settings_Display_QuickTranslate_Header" xml:space="preserve">
+    <value>Traduction rapide et raccourcis</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_AutoName" xml:space="preserve">
+    <value>Conserver les alternatives et nuances dans l&apos;historique</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Desc" xml:space="preserve">
+    <value>Enregistrer les compléments avec chaque entrée d&apos;historique pour une restauration instantanée sans nouvelle requête</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Tip" xml:space="preserve">
+    <value>Enregistre les traductions alternatives et les nuances lexicales avec chaque entrée d&apos;historique pour les réafficher sans nouvelle requête</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Title" xml:space="preserve">
+    <value>Conserver alternatives et nuances</value>
+  </data>
+  <data name="Settings_Display_Shortcut_AutoName" xml:space="preserve">
+    <value>Raccourci global</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc" xml:space="preserve">
+    <value>Combinaison modificateur + touche, par ex. Ctrl+Alt+T ou Ctrl+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder" xml:space="preserve">
+    <value>Ctrl+Alt+T</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Title" xml:space="preserve">
+    <value>Raccourci</value>
+  </data>
+  <data name="Settings_Display_ShowTray_AutoName" xml:space="preserve">
+    <value>Afficher l&apos;icône dans la zone de notification</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc" xml:space="preserve">
+    <value>Garder Hakata dans la zone de notification pour un accès rapide</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip" xml:space="preserve">
+    <value>Affiche une icône dans la zone de notification pour accéder rapidement à la traduction rapide et à la fenêtre</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title" xml:space="preserve">
+    <value>Icône dans la zone de notification</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_AutoName" xml:space="preserve">
+    <value>Réinitialiser la largeur du panneau d&apos;historique</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Label" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Tip" xml:space="preserve">
+    <value>Rétablir la largeur par défaut ; s&apos;applique à l&apos;enregistrement</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_AutoName" xml:space="preserve">
+    <value>Largeur du panneau d&apos;historique en pixels</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Desc" xml:space="preserve">
+    <value>Largeur en pixels — ou faites glisser le bord du panneau dans la fenêtre principale</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Title" xml:space="preserve">
+    <value>Largeur du panneau latéral</value>
+  </data>
+  <data name="Settings_Display_StartInTray_AutoName" xml:space="preserve">
+    <value>Démarrer réduit dans la zone de notification</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc" xml:space="preserve">
+    <value>Lancer discrètement en arrière-plan sans ouvrir la fenêtre principale (ou passer --tray)</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip" xml:space="preserve">
+    <value>Démarrer dans la zone de notification au lieu d&apos;afficher la fenêtre principale au lancement</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title" xml:space="preserve">
+    <value>Démarrer réduit</value>
+  </data>
+  <data name="Settings_Display_Subtitle" xml:space="preserve">
+    <value>Thème, translittération, raccourcis, zone de notification et panneau d&apos;historique.</value>
+  </data>
+  <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
+    <value>Thème de l&apos;application</value>
+  </data>
+  <data name="Settings_Display_Theme_Dark" xml:space="preserve">
+    <value>Sombre</value>
+  </data>
+  <data name="Settings_Display_Theme_Desc" xml:space="preserve">
+    <value>Palette de couleurs dans toutes les fenêtres</value>
+  </data>
+  <data name="Settings_Display_Theme_Light" xml:space="preserve">
+    <value>Clair</value>
+  </data>
+  <data name="Settings_Display_Theme_System" xml:space="preserve">
+    <value>Suivre le système</value>
+  </data>
+  <data name="Settings_Display_Theme_Title" xml:space="preserve">
+    <value>Thème</value>
+  </data>
+  <data name="Settings_Display_Title" xml:space="preserve">
+    <value>Affichage</value>
+  </data>
+  <data name="Settings_Display_Translit_Header" xml:space="preserve">
+    <value>Translittération</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_AutoName" xml:space="preserve">
+    <value>Afficher la translittération</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Desc" xml:space="preserve">
+    <value>Romaniser les textes écrits dans un alphabet non latin</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Tip" xml:space="preserve">
+    <value>Romaniser les textes écrits dans un alphabet non latin</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Title" xml:space="preserve">
+    <value>Afficher la translittération</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_AutoName" xml:space="preserve">
+    <value>Limite de caractères pour la translittération</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Desc" xml:space="preserve">
+    <value>Nombre maximal de caractères source à translittérer (0 désactive l&apos;option)</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Title" xml:space="preserve">
+    <value>Limite de caractères</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_AutoName" xml:space="preserve">
+    <value>Afficher la translittération sous le texte source</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Desc" xml:space="preserve">
+    <value>Laisser désactivé pour garder le volet source épuré et ne romaniser que la traduction</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Tip" xml:space="preserve">
+    <value>Laisser désactivé pour garder le volet source épuré et ne romaniser que la traduction</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
+    <value>Aussi sous le texte original</value>
+  </data>
+  <data name="Settings_Display_Tray_Header" xml:space="preserve">
+    <value>Zone de notification</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_AutoName" xml:space="preserve">
+    <value>Ajouter une règle de glossaire</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Label" xml:space="preserve">
+    <value>Ajouter une règle</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Tip" xml:space="preserve">
+    <value>Ajouter une nouvelle règle de glossaire</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Label" xml:space="preserve">
+    <value>Sensible à la casse</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Tip" xml:space="preserve">
+    <value>Si coché, le terme doit correspondre exactement à la casse</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Desc" xml:space="preserve">
+    <value>Sélectionnez une ligne ci-dessus pour la modifier ou la réordonner, ou remplissez les champs ci-dessous pour ajouter une règle.</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Header" xml:space="preserve">
+    <value>Ajouter ou modifier une règle</value>
+  </data>
+  <data name="Settings_Glossary_Empty" xml:space="preserve">
+    <value>Aucune règle de glossaire pour le moment.</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_AutoName" xml:space="preserve">
+    <value>Activer la règle</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_Tip" xml:space="preserve">
+    <value>Activer ou désactiver cette règle</value>
+  </data>
+  <data name="Settings_Glossary_Export_AutoName" xml:space="preserve">
+    <value>Exporter le glossaire</value>
+  </data>
+  <data name="Settings_Glossary_Export_DialogTitle" xml:space="preserve">
+    <value>Exporter le glossaire</value>
+  </data>
+  <data name="Settings_Glossary_Export_Error" xml:space="preserve">
+    <value>Impossible d&apos;exporter le glossaire : {0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Saved" xml:space="preserve">
+    <value>{0} enregistré</value>
+  </data>
+  <data name="Settings_Glossary_Export_Tip" xml:space="preserve">
+    <value>Enregistrer toutes les règles du glossaire dans un fichier JSON</value>
+  </data>
+  <data name="Settings_Glossary_FileType" xml:space="preserve">
+    <value>Glossaire</value>
+  </data>
+  <data name="Settings_Glossary_From_Label" xml:space="preserve">
+    <value>De</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_AutoName" xml:space="preserve">
+    <value>Langue source de la règle</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_SearchAutoName" xml:space="preserve">
+    <value>Rechercher la langue source</value>
+  </data>
+  <data name="Settings_Glossary_Help" xml:space="preserve">
+    <value>Définissez des traductions fixes ou des termes à ne jamais traduire. Les règles peuvent s&apos;appliquer à toute paire de langues ou être limitées à une langue source et cible précise.</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedMany" xml:space="preserve">
+    <value>{0} règles ajoutées</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedOne" xml:space="preserve">
+    <value>{0} règle ajoutée</value>
+  </data>
+  <data name="Settings_Glossary_Import_AutoName" xml:space="preserve">
+    <value>Importer un glossaire</value>
+  </data>
+  <data name="Settings_Glossary_Import_DialogTitle" xml:space="preserve">
+    <value>Importer un glossaire</value>
+  </data>
+  <data name="Settings_Glossary_Import_Empty" xml:space="preserve">
+    <value>Impossible d&apos;importer le glossaire : le fichier est vide.</value>
+  </data>
+  <data name="Settings_Glossary_Import_Error" xml:space="preserve">
+    <value>Impossible d&apos;importer le glossaire : {0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_ExpectedArray" xml:space="preserve">
+    <value>Impossible d&apos;importer le glossaire : tableau JSON attendu.</value>
+  </data>
+  <data name="Settings_Glossary_Import_InvalidJson" xml:space="preserve">
+    <value>Impossible d&apos;importer le glossaire : fichier JSON invalide.</value>
+  </data>
+  <data name="Settings_Glossary_Import_NoNew" xml:space="preserve">
+    <value>Aucune nouvelle règle dans ce fichier</value>
+  </data>
+  <data name="Settings_Glossary_Import_Tip" xml:space="preserve">
+    <value>Fusionner des règles de glossaire depuis un fichier JSON</value>
+  </data>
+  <data name="Settings_Glossary_List_AutoName" xml:space="preserve">
+    <value>Règles du glossaire</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_AutoName" xml:space="preserve">
+    <value>Descendre la règle de glossaire</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_Tip" xml:space="preserve">
+    <value>Descendre la règle sélectionnée d&apos;une ligne</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_AutoName" xml:space="preserve">
+    <value>Monter la règle de glossaire</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_Tip" xml:space="preserve">
+    <value>Monter la règle sélectionnée d&apos;une ligne</value>
+  </data>
+  <data name="Settings_Glossary_RuleKind_AutoName" xml:space="preserve">
+    <value>Type de règle</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_AutoName" xml:space="preserve">
+    <value>Terme source</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_Placeholder" xml:space="preserve">
+    <value>Terme source (ex. API key)</value>
+  </data>
+  <data name="Settings_Glossary_Subtitle" xml:space="preserve">
+    <value>Règles terminologiques appliquées aux traductions de ce profil. Les modifications s&apos;appliquent immédiatement.</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_AutoName" xml:space="preserve">
+    <value>Traduction fixe</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_Placeholder" xml:space="preserve">
+    <value>Traduction fixe (ex. clé API)</value>
+  </data>
+  <data name="Settings_Glossary_Title" xml:space="preserve">
+    <value>Glossaire</value>
+  </data>
+  <data name="Settings_Glossary_To_Label" xml:space="preserve">
+    <value>Vers</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_AutoName" xml:space="preserve">
+    <value>Langue cible de la règle</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_SearchAutoName" xml:space="preserve">
+    <value>Rechercher la langue cible</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_AutoName" xml:space="preserve">
+    <value>Mettre à jour la règle sélectionnée</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Label" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
+    <value>Enregistrer les modifications de la règle sélectionnée</value>
+  </data>
+  <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer la mise à jour ignorée : </value>
+  </data>
+  <data name="Settings_Models_Advanced_AutoName" xml:space="preserve">
+    <value>Afficher/masquer les paramètres avancés de modèle</value>
+  </data>
+  <data name="Settings_Models_Advanced_Label" xml:space="preserve">
+    <value>Avancé</value>
+  </data>
+  <data name="Settings_Models_AllTiers_AutoName" xml:space="preserve">
+    <value>Effort de raisonnement par défaut pour tous les niveaux</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Desc" xml:space="preserve">
+    <value>Effort de raisonnement de base envoyé lorsqu&apos;un niveau ne précise pas le sien</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Tip" xml:space="preserve">
+    <value>Effort par défaut ; les champs par niveau ci-dessus le remplacent</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Title" xml:space="preserve">
+    <value>Tous les niveaux</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Desc" xml:space="preserve">
+    <value>Découper les textes longs par paragraphes ou phrases en conservant le contexte entre les parties</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Help" xml:space="preserve">
+    <value>Évite que les fournisseurs et modèles locaux ne tronquent ou ne rejettent les textes longs. Désactivez pour toujours envoyer le texte entier en une seule requête.</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Title" xml:space="preserve">
+    <value>Découpage auto des textes longs</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortAutoName" xml:space="preserve">
+    <value>Effort de raisonnement du niveau Basique</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortTip" xml:space="preserve">
+    <value>Effort de raisonnement pour le niveau Basique</value>
+  </data>
+  <data name="Settings_Models_Basic_ModelAutoName" xml:space="preserve">
+    <value>Modèle du niveau Basique</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderAutoName" xml:space="preserve">
+    <value>Fournisseur du niveau Basique</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderTip" xml:space="preserve">
+    <value>Fournisseur pour le niveau Basique</value>
+  </data>
+  <data name="Settings_Models_Basic_Subtitle" xml:space="preserve">
+    <value>Détection et translitt.</value>
+  </data>
+  <data name="Settings_Models_Basic_Title" xml:space="preserve">
+    <value>Basique</value>
+  </data>
+  <data name="Settings_Models_Best_EffortAutoName" xml:space="preserve">
+    <value>Effort de raisonnement du niveau Optimal</value>
+  </data>
+  <data name="Settings_Models_Best_EffortTip" xml:space="preserve">
+    <value>Effort de raisonnement pour le niveau Optimal</value>
+  </data>
+  <data name="Settings_Models_Best_ModelAutoName" xml:space="preserve">
+    <value>Modèle du niveau Optimal</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderAutoName" xml:space="preserve">
+    <value>Fournisseur du niveau Optimal</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderTip" xml:space="preserve">
+    <value>Fournisseur pour le niveau Optimal</value>
+  </data>
+  <data name="Settings_Models_Best_Subtitle" xml:space="preserve">
+    <value>Nuancé et complexe</value>
+  </data>
+  <data name="Settings_Models_Best_Title" xml:space="preserve">
+    <value>Optimal</value>
+  </data>
+  <data name="Settings_Models_Col_Effort" xml:space="preserve">
+    <value>Effort</value>
+  </data>
+  <data name="Settings_Models_Col_Tier" xml:space="preserve">
+    <value>Niveau</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Desc" xml:space="preserve">
+    <value>S&apos;applique à tous les niveaux sauf remplacement ci-dessus.</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Header" xml:space="preserve">
+    <value>Effort de raisonnement par défaut</value>
+  </data>
+  <data name="Settings_Models_EffortOverridesFidelity" xml:space="preserve">
+    <value>Ignoré sur les niveaux où un effort de raisonnement est défini.</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Desc" xml:space="preserve">
+    <value>Degré de fidélité des traductions au texte source par défaut.</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Header" xml:space="preserve">
+    <value>Fidélité de la traduction</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_AutoName" xml:space="preserve">
+    <value>Style de formulation : Équilibré</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Content" xml:space="preserve">
+    <value>Équilibré</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Tip" xml:space="preserve">
+    <value>Fidèle avec une formulation naturelle (0.2, par défaut)</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_AutoName" xml:space="preserve">
+    <value>Style de formulation : Créatif</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Content" xml:space="preserve">
+    <value>Créatif</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Tip" xml:space="preserve">
+    <value>Formulation variée et expressive (1.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_AutoName" xml:space="preserve">
+    <value>Style de formulation : Exact</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Content" xml:space="preserve">
+    <value>Exact</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Tip" xml:space="preserve">
+    <value>Formulation la plus littérale et constante (0.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_AutoName" xml:space="preserve">
+    <value>Style de formulation : Naturel</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Content" xml:space="preserve">
+    <value>Naturel</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Tip" xml:space="preserve">
+    <value>Formulation plus libre et idiomatique (0.6)</value>
+  </data>
+  <data name="Settings_Models_Help" xml:space="preserve">
+    <value>Chaque niveau de qualité — Basique, Standard, Optimal — peut choisir son propre fournisseur, modèle et effort de raisonnement. Laissez le modèle vide pour utiliser celui par défaut du fournisseur. La détection et la translittération restent sur Basique, tandis que les alternatives et nuances lexicales suivent le niveau utilisé pour la traduction.</value>
+  </data>
+  <data name="Settings_Models_HighCreativityWarning" xml:space="preserve">
+    <value>Une créativité élevée (&gt; 1.0) peut réduire la précision de la traduction.</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Desc" xml:space="preserve">
+    <value>Laisser désactivé pour laisser le fournisseur choisir la longueur maximale de réponse</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Help" xml:space="preserve">
+    <value>Définit max_tokens sur les requêtes. Nécessaire uniquement si un fournisseur ou une passerelle exige une limite explicite ou coupe les traductions longues.</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Title" xml:space="preserve">
+    <value>Limiter la longueur de sortie</value>
+  </data>
+  <data name="Settings_Models_LoadHint" xml:space="preserve">
+    <value>Les listes de modèles de vos fournisseurs ne sont pas encore chargées — cliquez sur Recharger ci-dessus ou saisissez un ID de modèle.</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_AutoName" xml:space="preserve">
+    <value>Nombre maximal de jetons en sortie</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Desc" xml:space="preserve">
+    <value>Nombre maximal de jetons en sortie par réponse</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Title" xml:space="preserve">
+    <value>Max de jetons</value>
+  </data>
+  <data name="Settings_Models_Reload_Tip" xml:space="preserve">
+    <value>Charger ou actualiser la liste des modèles de chaque fournisseur</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_AutoName" xml:space="preserve">
+    <value>Réinitialiser la température par défaut</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
+    <value>Revenir à Équilibré (0.2)</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
+    <value>Seuil de découpage en caractères</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
+    <value>Nombre de caractères au-delà duquel le découpage automatique démarre (à baisser pour les petites fenêtres de contexte locales)</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
+    <value>Seuil de découpage</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortAutoName" xml:space="preserve">
+    <value>Effort de raisonnement du niveau Standard</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortTip" xml:space="preserve">
+    <value>Effort de raisonnement pour le niveau Standard</value>
+  </data>
+  <data name="Settings_Models_Standard_ModelAutoName" xml:space="preserve">
+    <value>Modèle du niveau Standard</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderAutoName" xml:space="preserve">
+    <value>Fournisseur du niveau Standard</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderTip" xml:space="preserve">
+    <value>Fournisseur pour le niveau Standard</value>
+  </data>
+  <data name="Settings_Models_Standard_Subtitle" xml:space="preserve">
+    <value>Usage quotidien</value>
+  </data>
+  <data name="Settings_Models_Standard_Title" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Settings_Models_Subtitle" xml:space="preserve">
+    <value>Choisissez le fournisseur, le modèle et l&apos;effort de raisonnement utilisés par chaque niveau de qualité.</value>
+  </data>
+  <data name="Settings_Models_Temperature_Desc" xml:space="preserve">
+    <value>Ajuster finement l&apos;aléa d&apos;échantillonnage (0.0 à 2.0)</value>
+  </data>
+  <data name="Settings_Models_Temperature_Title" xml:space="preserve">
+    <value>Température exacte</value>
+  </data>
+  <data name="Settings_Models_Tiers_Desc" xml:space="preserve">
+    <value>Laissez un modèle vide pour utiliser le modèle par défaut du fournisseur.</value>
+  </data>
+  <data name="Settings_Models_Tiers_Header" xml:space="preserve">
+    <value>Niveaux de qualité</value>
+  </data>
+  <data name="Settings_Models_Title" xml:space="preserve">
+    <value>Routage des modèles</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Desc" xml:space="preserve">
+    <value>Équilibré (0.2) est recommandé pour la plupart des traductions</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Help" xml:space="preserve">
+    <value>Contrôle le degré de littéralité ou de créativité de la traduction (température du modèle). Exact (0.0) reste le plus proche et constant possible ; Équilibré (0.2, par défaut) convient à la plupart des traductions ; Naturel (0.6) et Créatif (1.0) permettent une formulation plus libre. Ignoré par les modèles de raisonnement.</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
+    <value>Style de formulation</value>
+  </data>
+  <data name="Settings_Presets_Empty" xml:space="preserve">
+    <value>Aucun préréglage pour le moment.</value>
+  </data>
+  <data name="Settings_Presets_Export_AutoName" xml:space="preserve">
+    <value>Exporter les préréglages</value>
+  </data>
+  <data name="Settings_Presets_Export_DialogTitle" xml:space="preserve">
+    <value>Exporter les préréglages</value>
+  </data>
+  <data name="Settings_Presets_Export_Error" xml:space="preserve">
+    <value>Impossible d&apos;exporter les préréglages : {0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Saved" xml:space="preserve">
+    <value>{0} enregistré</value>
+  </data>
+  <data name="Settings_Presets_Export_Tip" xml:space="preserve">
+    <value>Enregistrer tous les préréglages dans un fichier JSON</value>
+  </data>
+  <data name="Settings_Presets_FileType" xml:space="preserve">
+    <value>Préréglages</value>
+  </data>
+  <data name="Settings_Presets_Help" xml:space="preserve">
+    <value>Un préréglage est un ensemble nommé d&apos;options de traduction : le texte de contexte ainsi que le registre, la complexité, le style et les deux genres. En sélectionner un applique tout dans la fenêtre principale. Renommez, réordonnez, importez et exportez ici.</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedMany" xml:space="preserve">
+    <value>{0} préréglages ajoutés</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedOne" xml:space="preserve">
+    <value>{0} préréglage ajouté</value>
+  </data>
+  <data name="Settings_Presets_Import_AutoName" xml:space="preserve">
+    <value>Importer des préréglages</value>
+  </data>
+  <data name="Settings_Presets_Import_DialogTitle" xml:space="preserve">
+    <value>Importer des préréglages</value>
+  </data>
+  <data name="Settings_Presets_Import_Empty" xml:space="preserve">
+    <value>Impossible d&apos;importer les préréglages : le fichier est vide.</value>
+  </data>
+  <data name="Settings_Presets_Import_Error" xml:space="preserve">
+    <value>Impossible d&apos;importer les préréglages : {0}</value>
+  </data>
+  <data name="Settings_Presets_Import_ExpectedArray" xml:space="preserve">
+    <value>Impossible d&apos;importer les préréglages : tableau JSON attendu.</value>
+  </data>
+  <data name="Settings_Presets_Import_InvalidJson" xml:space="preserve">
+    <value>Impossible d&apos;importer les préréglages : fichier JSON invalide.</value>
+  </data>
+  <data name="Settings_Presets_Import_NoNew" xml:space="preserve">
+    <value>Aucun nouveau préréglage dans ce fichier</value>
+  </data>
+  <data name="Settings_Presets_Import_Tip" xml:space="preserve">
+    <value>Fusionner des préréglages depuis un fichier JSON : seuls les noms ou IDs absents sont ajoutés</value>
+  </data>
+  <data name="Settings_Presets_List_AutoName" xml:space="preserve">
+    <value>Préréglages</value>
+  </data>
+  <data name="Settings_Presets_Manage_Desc" xml:space="preserve">
+    <value>Un préréglage enregistre également le registre, la complexité, le style et les deux genres.</value>
+  </data>
+  <data name="Settings_Presets_Manage_Header" xml:space="preserve">
+    <value>Gérer les préréglages</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_AutoName" xml:space="preserve">
+    <value>Descendre le préréglage</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_Tip" xml:space="preserve">
+    <value>Descendre le préréglage sélectionné d&apos;une ligne</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_AutoName" xml:space="preserve">
+    <value>Monter le préréglage</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_Tip" xml:space="preserve">
+    <value>Monter le préréglage sélectionné d&apos;une ligne</value>
+  </data>
+  <data name="Settings_Presets_Name_AutoName" xml:space="preserve">
+    <value>Nom du préréglage</value>
+  </data>
+  <data name="Settings_Presets_Name_Placeholder" xml:space="preserve">
+    <value>Contrat juridique</value>
+  </data>
+  <data name="Settings_Presets_Rename_AutoName" xml:space="preserve">
+    <value>Renommer le préréglage</value>
+  </data>
+  <data name="Settings_Presets_Rename_Tip" xml:space="preserve">
+    <value>Renommer le préréglage sélectionné avec le nom à gauche</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Label" xml:space="preserve">
+    <value>Enregistrer en préréglage</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Tip" xml:space="preserve">
+    <value>Enregistrer le nom et les options actuelles en préréglage ; un nom identique l&apos;écrase</value>
+  </data>
+  <data name="Settings_Presets_Subtitle" xml:space="preserve">
+    <value>Ensembles nommés d&apos;options de traduction. Les modifications s&apos;appliquent immédiatement.</value>
+  </data>
+  <data name="Settings_Presets_Title" xml:space="preserve">
+    <value>Préréglages</value>
+  </data>
+  <data name="Settings_Profiles_Badge_Current" xml:space="preserve">
+    <value>Actuel</value>
+  </data>
+  <data name="Settings_Profiles_Badge_OpenElsewhere" xml:space="preserve">
+    <value>Ouvert ailleurs</value>
+  </data>
+  <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
+    <value>Par défaut au démarrage</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
+    <value>Modifier le mot de passe du profil</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Label" xml:space="preserve">
+    <value>Changer le mot de passe…</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
+    <value>Rechiffrer la clé d&apos;historique de ce profil avec un nouveau mot de passe</value>
+  </data>
+  <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
+    <value>Cloner les paramètres du profil</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
+    <value>Impossible de cloner « {0} » : {1}</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
+    <value>Cloner…</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Tip" xml:space="preserve">
+    <value>Créer un nouveau profil avec une copie des paramètres et des clés API de ce profil</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelAutoName" xml:space="preserve">
+    <value>Annuler le clonage du profil</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelTip" xml:space="preserve">
+    <value>Annuler le clonage</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmAutoName" xml:space="preserve">
+    <value>Confirmer le clonage du profil</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmLabel" xml:space="preserve">
+    <value>Créer le clone</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmTip" xml:space="preserve">
+    <value>Créer le profil cloné</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Hint" xml:space="preserve">
+    <value>Cloner les paramètres et clés API dans un nouveau profil (l&apos;historique et les mots de passe ne sont pas copiés) :</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_InputAutoName" xml:space="preserve">
+    <value>Nom du profil cloné</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
+    <value>Nom du nouveau profil cloné…</value>
+  </data>
+  <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
+    <value>Supprimer le profil sélectionné et toutes ses données</value>
+  </data>
+  <data name="Settings_Profiles_DeleteBlocked" xml:space="preserve">
+    <value>Définissez un autre profil par défaut au démarrage avant de supprimer celui-ci.</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Label" xml:space="preserve">
+    <value>Afficher la fenêtre</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Tip" xml:space="preserve">
+    <value>Mettre au premier plan l&apos;autre fenêtre utilisant ce profil</value>
+  </data>
+  <data name="Settings_Profiles_Help" xml:space="preserve">
+    <value>Chaque profil stocke son propre historique, ses clés API et ses préférences dans un dossier distinct. Changez de profil sur place sans redémarrer, ou ouvrez-en un autre dans une seconde fenêtre. Le profil par défaut au démarrage est celui ouvert lors d&apos;un lancement normal.</value>
+  </data>
+  <data name="Settings_Profiles_List_AutoName" xml:space="preserve">
+    <value>Profils</value>
+  </data>
+  <data name="Settings_Profiles_New_AutoName" xml:space="preserve">
+    <value>Nom du nouveau profil</value>
+  </data>
+  <data name="Settings_Profiles_New_BtnAutoName" xml:space="preserve">
+    <value>Créer le profil</value>
+  </data>
+  <data name="Settings_Profiles_New_Label" xml:space="preserve">
+    <value>Nouveau profil</value>
+  </data>
+  <data name="Settings_Profiles_New_Placeholder" xml:space="preserve">
+    <value>Créer un nouvel espace de travail (ex. Travail, Personnel, Juridique)…</value>
+  </data>
+  <data name="Settings_Profiles_New_Tip" xml:space="preserve">
+    <value>Créer un nouvel espace de travail de profil</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_AutoName" xml:space="preserve">
+    <value>Ouvrir dans une nouvelle instance</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Label" xml:space="preserve">
+    <value>Nouvelle fenêtre</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Tip" xml:space="preserve">
+    <value>Lancer ce profil dans une fenêtre séparée</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_AutoName" xml:space="preserve">
+    <value>Ouvrir le dossier du profil</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Label" xml:space="preserve">
+    <value>Ouvrir le dossier</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Tip" xml:space="preserve">
+    <value>Ouvrir le dossier de données de ce profil dans votre gestionnaire de fichiers</value>
+  </data>
+  <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
+    <value>Impossible de modifier le mot de passe de « {0} » : {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
+    <value>Cliquez à nouveau sur Confirmer le retrait pour supprimer la protection par mot de passe de « {0} »</value>
+  </data>
+  <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
+    <value>Protéger les paramètres, clés API et l&apos;historique de ce profil par mot de passe</value>
+  </data>
+  <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
+    <value>Protection par mot de passe activée pour « {0} »</value>
+  </data>
+  <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
+    <value>Impossible de lire la clé d&apos;historique de « {0} »</value>
+  </data>
+  <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
+    <value>Protection par mot de passe retirée de « {0} »</value>
+  </data>
+  <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
+    <value>Impossible de retirer le mot de passe de « {0} » : {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
+    <value>Impossible de définir le mot de passe pour « {0} » : {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_Title" xml:space="preserve">
+    <value>Mot de passe du profil</value>
+  </data>
+  <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
+    <value>Mot de passe mis à jour pour « {0} »</value>
+  </data>
+  <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
+    <value>Retirer la protection par mot de passe de ce profil</value>
+  </data>
+  <data name="Settings_Profiles_Rename_AutoName" xml:space="preserve">
+    <value>Renommer le profil</value>
+  </data>
+  <data name="Settings_Profiles_Rename_InputAutoName" xml:space="preserve">
+    <value>Nouveau nom du profil</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Placeholder" xml:space="preserve">
+    <value>Renommer le profil sélectionné…</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
+    <value>Renommer le profil sélectionné</value>
+  </data>
+  <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
+    <value>Réinitialiser le profil verrouillé</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmButton" xml:space="preserve">
+    <value>Réinitialiser le profil</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmMessage" xml:space="preserve">
+    <value>Cette action supprimera définitivement tous les paramètres, clés API et l&apos;historique chiffré de ce profil pour qu&apos;il soit de nouveau utilisable. Cette opération est irréversible.</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
+    <value>Réinitialiser « {0} » ?</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
+    <value>« {0} » réinitialisé — toutes les données ont été effacées</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
+    <value>Impossible de réinitialiser « {0} » : {1}</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
+    <value>Réinitialiser le profil…</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Tip" xml:space="preserve">
+    <value>Mot de passe oublié ? Effacez tous les paramètres, clés API et l&apos;historique de ce profil pour repartir à zéro</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_AutoName" xml:space="preserve">
+    <value>Afficher la fenêtre du profil</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Label" xml:space="preserve">
+    <value>Afficher</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Tip" xml:space="preserve">
+    <value>Mettre au premier plan la fenêtre ouverte pour ce profil</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_AutoName" xml:space="preserve">
+    <value>Basculer vers le profil</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Label" xml:space="preserve">
+    <value>Basculer</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Tip" xml:space="preserve">
+    <value>Basculer cette fenêtre vers ce profil</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Label" xml:space="preserve">
+    <value>Définir par défaut</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Tip" xml:space="preserve">
+    <value>Ouvrir ce profil automatiquement lors d&apos;un lancement normal</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_AutoName" xml:space="preserve">
+    <value>Définir le mot de passe du profil</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Label" xml:space="preserve">
+    <value>Définir un mot de passe…</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
+    <value>Protéger la clé d&apos;historique de ce profil avec un mot de passe</value>
+  </data>
+  <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
+    <value>État du profil</value>
+  </data>
+  <data name="Settings_Profiles_Subtitle" xml:space="preserve">
+    <value>Espaces de travail distincts pour l&apos;historique, les clés API et les paramètres.</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_AutoName" xml:space="preserve">
+    <value>Basculer de profil</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Label" xml:space="preserve">
+    <value>Basculer ici</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Tip" xml:space="preserve">
+    <value>Charger ce profil dans la fenêtre actuelle</value>
+  </data>
+  <data name="Settings_Profiles_Title" xml:space="preserve">
+    <value>Profils</value>
+  </data>
+  <data name="Settings_Providers_Add_AutoName" xml:space="preserve">
+    <value>Ajouter un fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Add_Label" xml:space="preserve">
+    <value>Ajouter</value>
+  </data>
+  <data name="Settings_Providers_Add_Tip" xml:space="preserve">
+    <value>Ajouter un autre fournisseur, par ex. OpenRouter en plus d&apos;un serveur local</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_AutoName" xml:space="preserve">
+    <value>Ajouter un modèle facultatif</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Label" xml:space="preserve">
+    <value>Ajouter un modèle</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Tip" xml:space="preserve">
+    <value>Ajouter un ID de modèle au sélecteur rapide et aux sélecteurs de niveau</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_AutoName" xml:space="preserve">
+    <value>Ajouter un en-tête personnalisé</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Label" xml:space="preserve">
+    <value>Ajouter un en-tête</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Tip" xml:space="preserve">
+    <value>Ajouter un en-tête HTTP personnalisé</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_AutoName" xml:space="preserve">
+    <value>Clé API du fournisseur</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_Label" xml:space="preserve">
+    <value>Clé API (facultative)</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_AutoName" xml:space="preserve">
+    <value>URL de base du fournisseur</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_Label" xml:space="preserve">
+    <value>URL de base</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_AutoName" xml:space="preserve">
+    <value>Modèle par défaut du fournisseur</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Label" xml:space="preserve">
+    <value>Modèle par défaut</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Placeholder" xml:space="preserve">
+    <value>laisser vide ou cliquer sur Recharger</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Tip" xml:space="preserve">
+    <value>Modèle par défaut de ce fournisseur : utilisé par tout niveau dirigé vers ce fournisseur sans modèle spécifique.</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_AutoName" xml:space="preserve">
+    <value>Modèle facultatif</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Placeholder" xml:space="preserve">
+    <value>ID de modèle pour le sélecteur rapide ou les modèles non listés</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Tip" xml:space="preserve">
+    <value>Proposé dans le sélecteur rapide de l&apos;en-tête et les sélecteurs de niveau</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_AutoName" xml:space="preserve">
+    <value>Afficher/masquer les modèles supplémentaires</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Desc" xml:space="preserve">
+    <value>Affichés dans le sélecteur rapide de la fenêtre principale et les sélecteurs de niveau, même si /models les omet.</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Help" xml:space="preserve">
+    <value>Les modèles listés ici apparaissent dans le menu de changement rapide de l&apos;en-tête et dans les sélecteurs de niveau, même si le point de terminaison /models du fournisseur les omet.</value>
+  </data>
+  <data name="Settings_Providers_FirstRunHint" xml:space="preserve">
+    <value>Collez le lien API de n&apos;importe quel fournisseur compatible OpenAI. Sa liste de modèles et son modèle par défaut sont renseignés automatiquement ; ajoutez une clé si le fournisseur en demande une.</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_AutoName" xml:space="preserve">
+    <value>Nom de l&apos;en-tête personnalisé</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_Placeholder" xml:space="preserve">
+    <value>Nom de l&apos;en-tête</value>
+  </data>
+  <data name="Settings_Providers_Headers_Desc" xml:space="preserve">
+    <value>En-têtes HTTP supplémentaires envoyés avec les requêtes (ex. HTTP-Referer, X-Title)</value>
+  </data>
+  <data name="Settings_Providers_Headers_Title" xml:space="preserve">
+    <value>En-têtes personnalisés</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_AutoName" xml:space="preserve">
+    <value>Valeur de l&apos;en-tête personnalisé</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_Placeholder" xml:space="preserve">
+    <value>Valeur de l&apos;en-tête</value>
+  </data>
+  <data name="Settings_Providers_Help" xml:space="preserve">
+    <value>Toute API de complétion de chat compatible OpenAI : OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, vLLM… Ajoutez-en autant que vous voulez ; un niveau qui n&apos;en choisit pas utilise le premier fournisseur de cette liste.</value>
+  </data>
+  <data name="Settings_Providers_HttpWarn_AutoName" xml:space="preserve">
+    <value>Avertissement HTTP</value>
+  </data>
+  <data name="Settings_Providers_Name_AutoName" xml:space="preserve">
+    <value>Nom du fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Name_Label" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="Settings_Providers_Name_Tip" xml:space="preserve">
+    <value>Nom affiché dans les sélecteurs de fournisseur Modèles et Voix</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_AutoName" xml:space="preserve">
+    <value>Afficher/masquer les paramètres réseau avancés</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Help" xml:space="preserve">
+    <value>Proxy HTTP/SOCKS facultatif et en-têtes HTTP personnalisés (tels que HTTP-Referer ou X-Title) envoyés avec les requêtes.</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Title" xml:space="preserve">
+    <value>Réseau avancé</value>
+  </data>
+  <data name="Settings_Providers_Proxy_AutoName" xml:space="preserve">
+    <value>URL du proxy HTTP</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Desc" xml:space="preserve">
+    <value>Laisser vide pour les connexions directes</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Placeholder" xml:space="preserve">
+    <value>http://127.0.0.1:8080 ou socks5://127.0.0.1:1080</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Tip" xml:space="preserve">
+    <value>URL facultative de proxy HTTP, HTTPS ou SOCKS5 pour les requêtes fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Title" xml:space="preserve">
+    <value>Proxy HTTP</value>
+  </data>
+  <data name="Settings_Providers_Reload_Tip" xml:space="preserve">
+    <value>Recharger la liste des modèles de chaque fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Remove_AutoName" xml:space="preserve">
+    <value>Supprimer le fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Remove_Tip" xml:space="preserve">
+    <value>Supprimer ce fournisseur</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_AutoName" xml:space="preserve">
+    <value>Supprimer le modèle facultatif</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_Tip" xml:space="preserve">
+    <value>Supprimer ce modèle facultatif</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_AutoName" xml:space="preserve">
+    <value>Supprimer l&apos;en-tête personnalisé</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_Tip" xml:space="preserve">
+    <value>Supprimer cet en-tête personnalisé</value>
+  </data>
+  <data name="Settings_Providers_Subtitle" xml:space="preserve">
+    <value>Toute API de complétion de chat compatible OpenAI ; les niveaux sans fournisseur attitré utilisent le premier.</value>
+  </data>
+  <data name="Settings_Providers_Test_AutoName" xml:space="preserve">
+    <value>Tester les connexions aux fournisseurs</value>
+  </data>
+  <data name="Settings_Providers_Test_Label" xml:space="preserve">
+    <value>Tester</value>
+  </data>
+  <data name="Settings_Providers_Test_Tip" xml:space="preserve">
+    <value>Vérifier les URL et clés auprès du point de terminaison /models de chaque fournisseur</value>
+  </data>
+  <data name="Settings_Providers_Title" xml:space="preserve">
+    <value>Fournisseurs</value>
+  </data>
+  <data name="Settings_Providers_ToggleKey_Tip" xml:space="preserve">
+    <value>Afficher ou masquer les clés de tous les fournisseurs</value>
+  </data>
+  <data name="Settings_Save" xml:space="preserve">
+    <value>Enregistrer  Enter</value>
+  </data>
+  <data name="Settings_Save_Tip" xml:space="preserve">
+    <value>Enregistrer toutes les modifications de cette boîte de dialogue</value>
+  </data>
+  <data name="Settings_SaveDirty" xml:space="preserve">
+    <value>Enregistrer (modifications non enregistrées)  Enter</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>Fonctionne avec les nouveaux paramètres, mais l&apos;enregistrement a échoué : {0}</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Desc" xml:space="preserve">
+    <value>ID de modèles supplémentaires affichés dans le sélecteur rapide et les sélecteurs de niveau</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Title" xml:space="preserve">
+    <value>Modèles supplémentaires</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Desc" xml:space="preserve">
+    <value>Clé API Bearer (facultative pour les fournisseurs locaux)</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Title" xml:space="preserve">
+    <value>Clé API</value>
+  </data>
+  <data name="Settings_Search_AutoName" xml:space="preserve">
+    <value>Rechercher dans les paramètres</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Desc" xml:space="preserve">
+    <value>URL du point de terminaison API compatible OpenAI (ex. https://host/v1)</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Title" xml:space="preserve">
+    <value>URL de base</value>
+  </data>
+  <data name="Settings_Search_Clear_AutoName" xml:space="preserve">
+    <value>Effacer la recherche</value>
+  </data>
+  <data name="Settings_Search_Clear_Tip" xml:space="preserve">
+    <value>Effacer la recherche</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Desc" xml:space="preserve">
+    <value>Créer un nouveau profil avec une copie des paramètres et clés API de ce profil</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Title" xml:space="preserve">
+    <value>Cloner le profil</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Desc" xml:space="preserve">
+    <value>En-têtes HTTP supplémentaires envoyés avec les requêtes (ex. HTTP-Referer, X-Title)</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Title" xml:space="preserve">
+    <value>En-têtes personnalisés</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Desc" xml:space="preserve">
+    <value>Modèle par défaut du fournisseur utilisé lorsqu&apos;un niveau n&apos;en précise pas</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Title" xml:space="preserve">
+    <value>Modèle par défaut</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Desc" xml:space="preserve">
+    <value>Supprimer le profil sélectionné et toutes ses données</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Title" xml:space="preserve">
+    <value>Supprimer le profil</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Desc" xml:space="preserve">
+    <value>Mettre au premier plan l&apos;autre fenêtre utilisant ce profil</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Title" xml:space="preserve">
+    <value>Afficher la fenêtre du profil</value>
+  </data>
+  <data name="Settings_Search_ManageProfiles" xml:space="preserve">
+    <value>Gérer les profils</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Desc" xml:space="preserve">
+    <value>Créer un nouvel espace de travail de profil</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Title" xml:space="preserve">
+    <value>Nouveau profil</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Desc" xml:space="preserve">
+    <value>Lancer le profil sélectionné dans une fenêtre séparée</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Title" xml:space="preserve">
+    <value>Nouvelle fenêtre</value>
+  </data>
+  <data name="Settings_Search_NoResults" xml:space="preserve">
+    <value>Aucun paramètre correspondant</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Desc" xml:space="preserve">
+    <value>Ouvrir le dossier de données de ce profil dans votre gestionnaire de fichiers</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Title" xml:space="preserve">
+    <value>Ouvrir le dossier du profil</value>
+  </data>
+  <data name="Settings_Search_Placeholder" xml:space="preserve">
+    <value>Rechercher… (Ctrl+F)</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Desc" xml:space="preserve">
+    <value>Nom affiché dans les sélecteurs de fournisseur Modèles et Voix</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Title" xml:space="preserve">
+    <value>Nom du fournisseur</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Desc" xml:space="preserve">
+    <value>Renommer le profil sélectionné</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Title" xml:space="preserve">
+    <value>Renommer le profil</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Desc" xml:space="preserve">
+    <value>Effacer tous les paramètres, clés API et l&apos;historique de ce profil pour repartir à zéro</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Help" xml:space="preserve">
+    <value>Mot de passe oublié</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Title" xml:space="preserve">
+    <value>Réinitialiser le profil</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Desc" xml:space="preserve">
+    <value>Ouvrir automatiquement le profil sélectionné lors d&apos;un lancement normal</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Help" xml:space="preserve">
+    <value>Profil par défaut au démarrage</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Title" xml:space="preserve">
+    <value>Définir par défaut</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Desc" xml:space="preserve">
+    <value>Charger le profil sélectionné dans la fenêtre actuelle</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Title" xml:space="preserve">
+    <value>Basculer de profil</value>
+  </data>
+  <data name="Settings_Search_TabFallback" xml:space="preserve">
+    <value>Onglet {0}</value>
+  </data>
+  <data name="Settings_Search_TierFallback" xml:space="preserve">
+    <value>Niveau</value>
+  </data>
+  <data name="Settings_Search_TierFormat" xml:space="preserve">
+    <value>Niveau {0}</value>
+  </data>
+  <data name="Settings_Security_Help" xml:space="preserve">
+    <value>SecretGuard analyse le texte localement avant son envoi à un fournisseur de traduction ou de synthèse vocale. Lorsque des clés API, jetons de connexion, clés privées ou identifiants sont détectés, Hakata se met en pause pour vous permettre d&apos;effacer, de masquer ou de traduire sans risque avec restauration locale des marqueurs. Les traductions contenant des secrets non masqués ne sont jamais enregistrées dans l&apos;historique.</value>
+  </data>
+  <data name="Settings_Security_HistoryNote" xml:space="preserve">
+    <value>La protection de l&apos;historique est toujours active : les traductions lancées via Traduire quand même ou Traduire sans risque ne sont jamais écrites dans votre base d&apos;historique locale.</value>
+  </data>
+  <data name="Settings_Security_Level_Off" xml:space="preserve">
+    <value>Désactivée</value>
+  </data>
+  <data name="Settings_Security_Level_Standard" xml:space="preserve">
+    <value>Standard (clés API, jetons, identifiants)</value>
+  </data>
+  <data name="Settings_Security_Level_Strict" xml:space="preserve">
+    <value>Stricte (+ cartes bancaires, clés crypto, entropie resserrée)</value>
+  </data>
+  <data name="Settings_Security_LocalHistory_Header" xml:space="preserve">
+    <value>Fournisseurs locaux et historique</value>
+  </data>
+  <data name="Settings_Security_MainProtect_AutoName" xml:space="preserve">
+    <value>Protéger les secrets et jetons dans la fenêtre principale et la voix</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Desc" xml:space="preserve">
+    <value>Mettre en pause la traduction principale et la synthèse vocale cloud lorsque des secrets sont détectés</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Tip" xml:space="preserve">
+    <value>Met en pause la traduction dans la fenêtre principale et bloque la synthèse vocale cloud si des secrets ou identifiants sont détectés</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Title" xml:space="preserve">
+    <value>Protéger les secrets (fenêtre principale et voix)</value>
+  </data>
+  <data name="Settings_Security_Protection_Header" xml:space="preserve">
+    <value>Protection des secrets et jetons</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_AutoName" xml:space="preserve">
+    <value>Protéger les secrets et jetons dans la traduction rapide</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Desc" xml:space="preserve">
+    <value>Mettre en pause la traduction rapide lorsque des clés API, jetons ou identifiants sont détectés</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Tip" xml:space="preserve">
+    <value>Met en pause la traduction automatique et manuelle dans Traduction rapide si le texte ressemble à une clé API, un jeton, une clé privée ou un mot de passe</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Title" xml:space="preserve">
+    <value>Protéger les secrets dans Traduction rapide</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_AutoName" xml:space="preserve">
+    <value>Sensibilité de détection des secrets</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Desc" xml:space="preserve">
+    <value>Standard détecte clés, jetons et identifiants ; Stricte signale aussi les cartes bancaires et clés crypto</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Title" xml:space="preserve">
+    <value>Sensibilité de détection</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Desc" xml:space="preserve">
+    <value>Autoriser la traduction sans blocage lorsque le fournisseur actif tourne sur localhost (ex. Ollama, LM Studio)</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Tip" xml:space="preserve">
+    <value>Ne met pas en pause pour les secrets lorsque l&apos;URL du fournisseur actif pointe vers localhost ou une adresse de bouclage</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Title" xml:space="preserve">
+    <value>Ignorer la vérification pour les fournisseurs locaux</value>
+  </data>
+  <data name="Settings_Security_Subtitle" xml:space="preserve">
+    <value>Protection locale des secrets et jetons avant que le texte ne quitte votre appareil.</value>
+  </data>
+  <data name="Settings_Security_Title" xml:space="preserve">
+    <value>Sécurité</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Desc" xml:space="preserve">
+    <value>Réutiliser les extraits locaux pour une traduction, un modèle et une voix identiques</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Tip" xml:space="preserve">
+    <value>Conserve chaque extrait généré dans le dossier sound-cache du dossier de données. La même traduction avec le même modèle et la même voix est rejouée sans requête ; désactiver cette option génère toujours un nouvel audio sans rien stocker.</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Title" xml:space="preserve">
+    <value>Mettre en cache l&apos;audio généré</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Desc" xml:space="preserve">
+    <value>Conserver l&apos;audio pour les N dernières entrées (les favoris sont toujours conservés)</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Title" xml:space="preserve">
+    <value>Entrées d&apos;historique en cache</value>
+  </data>
+  <data name="Settings_Speech_Default_Desc" xml:space="preserve">
+    <value>Laisser vide pour utiliser la valeur par défaut du fournisseur</value>
+  </data>
+  <data name="Settings_Speech_Default_Placeholder" xml:space="preserve">
+    <value>défaut fournisseur</value>
+  </data>
+  <data name="Settings_Speech_Help" xml:space="preserve">
+    <value>Le bouton micro de la barre source envoie votre enregistrement vers /audio/transcriptions. Le bouton son de la barre de traduction envoie la traduction vers /audio/speech et lit la réponse. Les deux utilisent le fournisseur choisi dans chaque section ci-dessous et en déduisent l&apos;URL lorsque le champ de remplacement est vide.</value>
+  </data>
+  <data name="Settings_Speech_Model_Help" xml:space="preserve">
+    <value>Choisi dans la liste de modèles audio du fournisseur lorsqu&apos;il en publie une, ou saisissez un ID de modèle. Laissez vide pour utiliser celui par défaut du fournisseur.</value>
+  </data>
+  <data name="Settings_Speech_Price_Desc" xml:space="preserve">
+    <value>Repli manuel lorsque le fournisseur omet le coût</value>
+  </data>
+  <data name="Settings_Speech_Reload_AutoName" xml:space="preserve">
+    <value>Recharger les modèles vocaux</value>
+  </data>
+  <data name="Settings_Speech_Reload_Tip" xml:space="preserve">
+    <value>Charger ou actualiser les listes de modèles et de voix de chaque fournisseur</value>
+  </data>
+  <data name="Settings_Speech_Stt_Desc" xml:space="preserve">
+    <value>Dictée depuis le microphone de la barre d&apos;outils source.</value>
+  </data>
+  <data name="Settings_Speech_Stt_Header" xml:space="preserve">
+    <value>Reconnaissance vocale</value>
+  </data>
+  <data name="Settings_Speech_SttModel_AutoName" xml:space="preserve">
+    <value>Modèle de reconnaissance vocale</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_AutoName" xml:space="preserve">
+    <value>Prix manuel de transcription par minute</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_Title" xml:space="preserve">
+    <value>Prix par minute</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_AutoName" xml:space="preserve">
+    <value>Fournisseur de reconnaissance vocale</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_Desc" xml:space="preserve">
+    <value>Fournisseur qui traite les requêtes de transcription</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_AutoName" xml:space="preserve">
+    <value>Point de terminaison de transcription</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_Title" xml:space="preserve">
+    <value>URL de transcription</value>
+  </data>
+  <data name="Settings_Speech_Subtitle" xml:space="preserve">
+    <value>Transcription micro (/audio/transcriptions) et lecture vocale (/audio/speech).</value>
+  </data>
+  <data name="Settings_Speech_Title" xml:space="preserve">
+    <value>Voix</value>
+  </data>
+  <data name="Settings_Speech_Tts_Desc" xml:space="preserve">
+    <value>Lecture à voix haute depuis la barre d&apos;outils de traduction.</value>
+  </data>
+  <data name="Settings_Speech_Tts_Header" xml:space="preserve">
+    <value>Synthèse vocale</value>
+  </data>
+  <data name="Settings_Speech_TtsModel_AutoName" xml:space="preserve">
+    <value>Modèle de synthèse vocale</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_AutoName" xml:space="preserve">
+    <value>Prix manuel de synthèse par million de caractères</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_Title" xml:space="preserve">
+    <value>Prix par 1M caractères</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_AutoName" xml:space="preserve">
+    <value>Fournisseur de synthèse vocale</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_Desc" xml:space="preserve">
+    <value>Fournisseur qui traite la synthèse vocale</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_AutoName" xml:space="preserve">
+    <value>Point de terminaison audio</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_Title" xml:space="preserve">
+    <value>URL audio</value>
+  </data>
+  <data name="Settings_Speech_Url_Desc" xml:space="preserve">
+    <value>Facultatif ; laisser vide pour déduire du fournisseur</value>
+  </data>
+  <data name="Settings_Speech_Url_Placeholder" xml:space="preserve">
+    <value>laisser vide pour déduire</value>
+  </data>
+  <data name="Settings_Speech_Voice_Help" xml:space="preserve">
+    <value>Voix publiées par le fournisseur pour le modèle ci-dessus, ou noms de voix OpenAI si aucun catalogue n&apos;est publié. Laissez vide pour utiliser la voix par défaut du fournisseur.</value>
+  </data>
+  <data name="Settings_Speech_Voice_Title" xml:space="preserve">
+    <value>Voix</value>
+  </data>
+  <data name="Settings_Tab_About" xml:space="preserve">
+    <value>À propos</value>
+  </data>
+  <data name="Settings_Tab_Display" xml:space="preserve">
+    <value>Affichage</value>
+  </data>
+  <data name="Settings_Tab_Glossary" xml:space="preserve">
+    <value>Glossaire</value>
+  </data>
+  <data name="Settings_Tab_Models" xml:space="preserve">
+    <value>Modèles</value>
+  </data>
+  <data name="Settings_Tab_Presets" xml:space="preserve">
+    <value>Préréglages</value>
+  </data>
+  <data name="Settings_Tab_Profiles" xml:space="preserve">
+    <value>Profils</value>
+  </data>
+  <data name="Settings_Tab_Providers" xml:space="preserve">
+    <value>Fournisseurs</value>
+  </data>
+  <data name="Settings_Tab_Security" xml:space="preserve">
+    <value>Sécurité</value>
+  </data>
+  <data name="Settings_Tab_Speech" xml:space="preserve">
+    <value>Voix</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="Settings_Title_FirstRun" xml:space="preserve">
+    <value>Configurer votre fournisseur</value>
+  </data>
+  <data name="SettingsVM_About_CheckFailed" xml:space="preserve">
+    <value>Impossible de vérifier les mises à jour : {0}</value>
+  </data>
+  <data name="SettingsVM_About_Checking" xml:space="preserve">
+    <value>Vérification…</value>
+  </data>
+  <data name="SettingsVM_About_LatestVersion" xml:space="preserve">
+    <value>Vous utilisez la dernière version.</value>
+  </data>
+  <data name="SettingsVM_About_NoInternet" xml:space="preserve">
+    <value>Impossible d&apos;accéder à Internet. Vérifiez votre connexion.</value>
+  </data>
+  <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
+    <value>Cette compilation n&apos;a aucun fil de versions configuré, rien à vérifier.</value>
+  </data>
+  <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
+    <value>Impossible d&apos;ouvrir le navigateur : {0}</value>
+  </data>
+  <data name="SettingsVM_About_RepoUnreachable" xml:space="preserve">
+    <value>Impossible de joindre le dépôt logiciel.</value>
+  </data>
+  <data name="SettingsVM_About_UpdateAvailable" xml:space="preserve">
+    <value>La version v{0} est disponible — vous utilisez {1}.</value>
+  </data>
+  <data name="SettingsVM_Glossary_AnyLanguage" xml:space="preserve">
+    <value>Toutes les langues</value>
+  </data>
+  <data name="SettingsVM_Glossary_ConfirmDelete" xml:space="preserve">
+    <value>Confirmer ?</value>
+  </data>
+  <data name="SettingsVM_Glossary_Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteArmedAuto" xml:space="preserve">
+    <value>Supprimer {0} — cliquer à nouveau pour confirmer</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteAuto" xml:space="preserve">
+    <value>Supprimer la règle de glossaire</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTip" xml:space="preserve">
+    <value>Supprimer la règle sélectionnée</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTipArmed" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer cette règle</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindDoNotTranslate" xml:space="preserve">
+    <value>Ne pas traduire</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindTranslateAs" xml:space="preserve">
+    <value>Traduire par</value>
+  </data>
+  <data name="SettingsVM_Glossary_SaveFailedPrefix" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer le glossaire : </value>
+  </data>
+  <data name="SettingsVM_Presets_ConfirmDelete" xml:space="preserve">
+    <value>Confirmer ?</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextDefault" xml:space="preserve">
+    <value>Contexte (non traduit, sert uniquement à lever les ambiguïtés)</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextForPreset" xml:space="preserve">
+    <value>Contexte pour « {0} » (non traduit, sert uniquement à lever les ambiguïtés)</value>
+  </data>
+  <data name="SettingsVM_Presets_Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteArmedAuto" xml:space="preserve">
+    <value>Supprimer {0} — cliquer à nouveau pour confirmer</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteAuto" xml:space="preserve">
+    <value>Supprimer le préréglage</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTip" xml:space="preserve">
+    <value>Supprimer le préréglage sélectionné</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTipArmed" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer ce préréglage</value>
+  </data>
+  <data name="SettingsVM_Presets_DuplicateName" xml:space="preserve">
+    <value>Un préréglage portant ce nom existe déjà</value>
+  </data>
+  <data name="SettingsVM_Presets_SaveFailedPrefix" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer les préréglages : </value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Default" xml:space="preserve">
+    <value>par défaut</value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Open" xml:space="preserve">
+    <value>ouvert</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
+    <value>Cette fenêtre utilise déjà « {0} »</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
+    <value>Cette fenêtre utilise déjà ce profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
+    <value>Fenêtre « {0} » mise au premier plan</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
+    <value>Le profil par défaut intégré ne peut pas être renommé ni supprimé.</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningElsewhere" xml:space="preserve">
+    <value>Fermez l&apos;autre fenêtre utilisant ce profil avant de le renommer ou le supprimer.</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningHere" xml:space="preserve">
+    <value>Basculez vers un autre profil avant de renommer ou supprimer celui-ci.</value>
+  </data>
+  <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
+    <value>Paramètres et clés API clonés de « {0} » vers « {1} »</value>
+  </data>
+  <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
+    <value>Fermez l&apos;autre fenêtre utilisant « {0} » avant de le cloner</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
+    <value>Confirmer suppression</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmRemove" xml:space="preserve">
+    <value>Confirmer retrait</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountMany" xml:space="preserve">
+    <value>{0} profils</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountOne" xml:space="preserve">
+    <value>1 profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_Created" xml:space="preserve">
+    <value>Profil « {0} » créé</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
+    <value>Le profil par défaut est intégré et ne peut pas être supprimé</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotRename" xml:space="preserve">
+    <value>Le profil par défaut est intégré et ne peut pas être renommé</value>
+  </data>
+  <data name="SettingsVM_Profiles_Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteArmedAuto" xml:space="preserve">
+    <value>Supprimer {0} — cliquer à nouveau pour confirmer</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteAuto" xml:space="preserve">
+    <value>Supprimer le profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
+    <value>Un lancement normal ouvre « {0} » — définissez un autre profil par défaut avant de le supprimer</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
+    <value>Cliquez à nouveau sur Confirmer suppression pour effacer « {0} » et toutes ses données</value>
+  </data>
+  <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
+    <value>Profil « {0} » supprimé</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
+    <value>« {0} » existe déjà.</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
+    <value>Utilisez 1 à 32 lettres, chiffres, espaces, « . », « _ » ou « - » (pas « default »).</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
+    <value>Retirer le mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordArmedAuto" xml:space="preserve">
+    <value>Retirer le mot de passe de {0} — cliquer à nouveau pour confirmer</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordAuto" xml:space="preserve">
+    <value>Retirer le mot de passe du profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
+    <value>« {0} » renommé en « {1} »</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
+    <value>« {0} » est ouvert dans une autre instance — fermez-la d&apos;abord</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
+    <value>Cette instance utilise « {0} » — basculez d&apos;abord vers un autre profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
+    <value>Profil sélectionné</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectFirst" xml:space="preserve">
+    <value>Sélectionnez d&apos;abord un profil</value>
+  </data>
+  <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
+    <value>« {0} » est maintenant le profil par défaut au lancement normal</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
+    <value>Actif dans cette fenêtre</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHereProtected" xml:space="preserve">
+    <value>Actif dans cette fenêtre · Protégé par mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltIn" xml:space="preserve">
+    <value>Espace de travail intégré</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltInProtected" xml:space="preserve">
+    <value>Espace de travail intégré · Protégé par mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_Custom" xml:space="preserve">
+    <value>Espace de travail personnalisé</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_CustomProtected" xml:space="preserve">
+    <value>Espace de travail personnalisé · Protégé par mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefault" xml:space="preserve">
+    <value>S&apos;ouvre au lancement normal</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefaultProtected" xml:space="preserve">
+    <value>S&apos;ouvre au lancement normal · Protégé par mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhere" xml:space="preserve">
+    <value>Ouvert dans une autre fenêtre</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhereProtected" xml:space="preserve">
+    <value>Ouvert dans une autre fenêtre · Protégé par mot de passe</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchFailed" xml:space="preserve">
+    <value>Impossible de basculer — le profil est peut-être ouvert dans une autre fenêtre ou le déverrouillage a été annulé</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchInProgress" xml:space="preserve">
+    <value>Un changement de profil est en cours — réessayez dans un instant</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModels" xml:space="preserve">
+    <value>Modèles supplémentaires</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModelsCount" xml:space="preserve">
+    <value>Modèles supplémentaires ({0})</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_HttpWarn" xml:space="preserve">
+    <value>HTTP en clair — la clé API transite sans chiffrement</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_UnnamedProvider" xml:space="preserve">
+    <value>fournisseur sans nom</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedCount" xml:space="preserve">
+    <value>Connecté — {0} modèles disponibles.</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedMulti" xml:space="preserve">
+    <value>Connecté — {0} fournisseurs ({1}).</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedNoModels" xml:space="preserve">
+    <value>Connecté — le fournisseur n&apos;a listé aucun modèle. Saisissez un ID de modèle.</value>
+  </data>
+  <data name="SettingsVM_Providers_Connecting" xml:space="preserve">
+    <value>Connexion…</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailed" xml:space="preserve">
+    <value>Échec de connexion : {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailedTimedOut" xml:space="preserve">
+    <value>Échec de connexion : délai expiré</value>
+  </data>
+  <data name="SettingsVM_Providers_DefaultName" xml:space="preserve">
+    <value>Fournisseur {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_EnterApiLinkFirst" xml:space="preserve">
+    <value>Saisissez d&apos;abord le lien API du fournisseur.</value>
+  </data>
+  <data name="SettingsVM_Providers_ErrorFailure" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Hide" xml:space="preserve">
+    <value>Masquer</value>
+  </data>
+  <data name="SettingsVM_Providers_HideKeys" xml:space="preserve">
+    <value>Masquer les clés API</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedCount" xml:space="preserve">
+    <value>Chargé — {0} modèles disponibles.</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedMulti" xml:space="preserve">
+    <value>Chargé — {0} fournisseurs ({1}).</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedNoModels" xml:space="preserve">
+    <value>Chargé — le fournisseur n&apos;a listé aucun modèle. Saisissez un ID de modèle.</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadingModels" xml:space="preserve">
+    <value>Chargement des modèles…</value>
+  </data>
+  <data name="SettingsVM_Providers_ModelListUnavailable" xml:space="preserve">
+    <value>Liste de modèles indisponible — saisissez un ID de modèle ou appuyez sur Tester pour vérifier la connexion.</value>
+  </data>
+  <data name="SettingsVM_Providers_ProviderModelCount" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Show" xml:space="preserve">
+    <value>Afficher</value>
+  </data>
+  <data name="SettingsVM_Providers_ShowKeys" xml:space="preserve">
+    <value>Afficher les clés API</value>
+  </data>
+  <data name="SettingsVM_Providers_TimedOutFailure" xml:space="preserve">
+    <value>{0} : délai expiré</value>
+  </data>
+  <data name="SettingsVM_Providers_UsingPicked" xml:space="preserve">
+    <value>Utilisation de {0}.</value>
+  </data>
+  <data name="SettingsVM_Slots_AddProviderFirst" xml:space="preserve">
+    <value>Ajoutez d&apos;abord un fournisseur</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultModelHint" xml:space="preserve">
+    <value>par défaut : {0}</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProvider" xml:space="preserve">
+    <value>Par défaut</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProviderNamed" xml:space="preserve">
+    <value>Par défaut ({0})</value>
+  </data>
+  <data name="SettingsVM_Slots_EffortHint" xml:space="preserve">
+    <value>Chaque niveau propose les efforts publiés par son fournisseur pour le modèle utilisé (OpenRouter : reasoning.supported_efforts ; un fournisseur qui espace ses métadonnées imbrique cette liste sous cet espace de noms, comme reasoning.supported) ; un modèle qui n&apos;en publie aucun reçoit les noms usuels. Envoyé via reasoning_effort aux modèles de raisonnement ; le choix vide n&apos;envoie rien. Un niveau qui définit un effort supprime aussi la température, refusée par les modèles de raisonnement.</value>
+  </data>
+  <data name="SettingsVM_Slots_MissingProvider" xml:space="preserve">
+    <value>{0} (manquant)</value>
+  </data>
+  <data name="SettingsVM_Slots_NoDefaultModelSet" xml:space="preserve">
+    <value>aucun modèle par défaut défini</value>
+  </data>
+  <data name="SettingsVM_Slots_NoModelSet" xml:space="preserve">
+    <value>aucun modèle défini</value>
+  </data>
+  <data name="SettingsVM_Slots_NoProviderYet" xml:space="preserve">
+    <value>aucun fournisseur pour l&apos;instant</value>
+  </data>
+  <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
+    <value>Tarifs du catalogue : {0} entrée / {1} sortie par 1M jetons.</value>
+  </data>
+  <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
+    <value>défaut fournisseur</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToModel" xml:space="preserve">
+    <value>Envoie vers {0} · {1}</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToNoModel" xml:space="preserve">
+    <value>Envoie vers {0} (aucun modèle défini)</value>
+  </data>
+  <data name="Tier_Basic" xml:space="preserve">
+    <value>Basique</value>
+  </data>
+  <data name="Tier_Best" xml:space="preserve">
+    <value>Optimal</value>
+  </data>
+  <data name="Tier_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Quitter</value>
+  </data>
+  <data name="Tray_HideToTray" xml:space="preserve">
+    <value>Masquer dans la zone de notification</value>
+  </data>
+  <data name="Tray_QuickTranslate" xml:space="preserve">
+    <value>Traduction rapide</value>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>Paramètres…</value>
+  </data>
+  <data name="Tray_ShowHakata" xml:space="preserve">
+    <value>Afficher Hakata</value>
+  </data>
+  <data name="Tray_TranslateClipboard" xml:space="preserve">
+    <value>Traduire le presse-papiers</value>
+  </data>
+  <data name="Updater_CloseWindowName" xml:space="preserve">
+    <value>Fermer la fenêtre</value>
+  </data>
+  <data name="Updater_DownloadUpdate" xml:space="preserve">
+    <value>Télécharger la mise à jour</value>
+  </data>
+  <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
+    <value>Ignorer cette version ou supprimer le téléchargement</value>
+  </data>
+  <data name="Updater_OpenLinkMessage" xml:space="preserve">
+    <value>Ouvrir cette adresse dans votre navigateur ?
+
+{0}</value>
+  </data>
+  <data name="Updater_OpenLinkTitle" xml:space="preserve">
+    <value>Ouvrir le lien</value>
+  </data>
+  <data name="Updater_OpenReleasePageName" xml:space="preserve">
+    <value>Ouvrir la page des versions</value>
+  </data>
+  <data name="Updater_ReleasePage" xml:space="preserve">
+    <value>Page des versions</value>
+  </data>
+  <data name="Updater_RestartNow" xml:space="preserve">
+    <value>Redémarrer maintenant</value>
+  </data>
+  <data name="Updater_RestartNowName" xml:space="preserve">
+    <value>Redémarrer et appliquer la mise à jour</value>
+  </data>
+  <data name="Updater_Title" xml:space="preserve">
+    <value>Mise à jour disponible</value>
+  </data>
+  <data name="Updater_WhatsNew" xml:space="preserve">
+    <value>Nouveautés</value>
+  </data>
+  <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
+    <value>En-tête personnalisé « {0} » invalide.</value>
+  </data>
+  <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
+    <value>Chaque en-tête personnalisé doit avoir un nom.</value>
+  </data>
+  <data name="Validation_NoProviders" xml:space="preserve">
+    <value>Ajoutez d&apos;abord un fournisseur : collez son lien API.</value>
+  </data>
+  <data name="Validation_ProviderDuplicateName" xml:space="preserve">
+    <value>Deux fournisseurs portent le nom « {0} ».</value>
+  </data>
+  <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
+    <value>Le fournisseur « {0} » doit avoir une URL de base http(s).</value>
+  </data>
+  <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
+    <value>Chaque fournisseur doit avoir une URL de base http(s).</value>
+  </data>
+  <data name="Validation_ProviderMissingName" xml:space="preserve">
+    <value>Chaque fournisseur doit avoir un nom.</value>
+  </data>
+  <data name="Validation_ProxyInvalid" xml:space="preserve">
+    <value>Le proxy HTTP doit être une URL http(s) ou socks5 valide, ou rester vide.</value>
+  </data>
+  <data name="Validation_SpeechToTextLabel" xml:space="preserve">
+    <value>Reconnaissance vocale</value>
+  </data>
+  <data name="Validation_SpeechUrlInvalid" xml:space="preserve">
+    <value>{0} doit avoir une URL http(s), ou rester vide.</value>
+  </data>
+  <data name="Validation_TextToSpeechLabel" xml:space="preserve">
+    <value>Synthèse vocale</value>
+  </data>
+  <data name="Validation_TierMissingModel" xml:space="preserve">
+    <value>Choisissez un modèle pour le niveau {0}.</value>
+  </data>
+  <data name="VM_Chrome_CouldNotSaveSettings" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer les paramètres : </value>
+  </data>
+  <data name="VM_Chrome_SettingsTipDefault" xml:space="preserve">
+    <value>Fournisseur, modèles, connexion (Ctrl+,)</value>
+  </data>
+  <data name="VM_Chrome_SettingsTipUpdate" xml:space="preserve">
+    <value>Version {0} disponible — ouvrez Paramètres, puis À propos</value>
+  </data>
+  <data name="VM_Dictation_Cancelled" xml:space="preserve">
+    <value>Transcription annulée</value>
+  </data>
+  <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
+    <value>Microphone indisponible : {0}</value>
+  </data>
+  <data name="VM_Dictation_NoEndpoint" xml:space="preserve">
+    <value>Aucun point de terminaison de transcription à {0} — définissez-en un dans Paramètres → Voix.</value>
+  </data>
+  <data name="VM_Dictation_NoSpeech" xml:space="preserve">
+    <value>Aucune parole reconnue</value>
+  </data>
+  <data name="VM_Dictation_NothingRecorded" xml:space="preserve">
+    <value>Rien n&apos;a été enregistré</value>
+  </data>
+  <data name="VM_Dictation_RecordingDiscarded" xml:space="preserve">
+    <value>Enregistrement annulé</value>
+  </data>
+  <data name="VM_Dictation_RecordingElapsed" xml:space="preserve">
+    <value>Enregistrement — {0} — cliquez sur le micro pour arrêter et transcrire</value>
+  </data>
+  <data name="VM_Dictation_RecordingStart" xml:space="preserve">
+    <value>Enregistrement — cliquez sur le micro pour arrêter et transcrire</value>
+  </data>
+  <data name="VM_Dictation_Speak" xml:space="preserve">
+    <value>Parler</value>
+  </data>
+  <data name="VM_Dictation_Stop" xml:space="preserve">
+    <value>Arrêter</value>
+  </data>
+  <data name="VM_Dictation_TimedOut" xml:space="preserve">
+    <value>Délai de transcription expiré</value>
+  </data>
+  <data name="VM_Dictation_TipStart" xml:space="preserve">
+    <value>Dicter le texte source : appuyez pour enregistrer, appuyez à nouveau pour transcrire</value>
+  </data>
+  <data name="VM_Dictation_TipStop" xml:space="preserve">
+    <value>Arrêter l&apos;enregistrement et transcrire dans la zone source</value>
+  </data>
+  <data name="VM_Dictation_TipUploading" xml:space="preserve">
+    <value>Envoi de l&apos;enregistrement au fournisseur vocal</value>
+  </data>
+  <data name="VM_Dictation_Transcribed" xml:space="preserve">
+    <value>Transcrit</value>
+  </data>
+  <data name="VM_Dictation_Transcribing" xml:space="preserve">
+    <value>Transcription…</value>
+  </data>
+  <data name="VM_Dictation_TranscribingWithModel" xml:space="preserve">
+    <value>Transcription avec {0}…</value>
+  </data>
+  <data name="VM_Dictation_WhatTranscription" xml:space="preserve">
+    <value>Transcription</value>
+  </data>
+  <data name="VM_History_AddedFavorite" xml:space="preserve">
+    <value>Ajouté aux favoris</value>
+  </data>
+  <data name="VM_History_AddedFavoritesMany" xml:space="preserve">
+    <value>{0} entrées ajoutées aux favoris</value>
+  </data>
+  <data name="VM_History_All" xml:space="preserve">
+    <value>Tout</value>
+  </data>
+  <data name="VM_History_AllCount" xml:space="preserve">
+    <value>Tout ({0})</value>
+  </data>
+  <data name="VM_History_Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
+    <value>Cliquez à nouveau sur Effacer pour supprimer tout l&apos;historique</value>
+  </data>
+  <data name="VM_History_ClearedStatus" xml:space="preserve">
+    <value>Historique effacé</value>
+  </data>
+  <data name="VM_History_ClearTip" xml:space="preserve">
+    <value>Effacer tout l&apos;historique (demande une confirmation)</value>
+  </data>
+  <data name="VM_History_ClearTipArmed" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer les {0} entrées</value>
+  </data>
+  <data name="VM_History_Confirm" xml:space="preserve">
+    <value>Confirmer ?</value>
+  </data>
+  <data name="VM_History_ConfirmDelete" xml:space="preserve">
+    <value>Confirmer ?</value>
+  </data>
+  <data name="VM_History_CurrentFavoriteTipEmpty" xml:space="preserve">
+    <value>Traduisez d&apos;abord quelque chose pour l&apos;ajouter aux favoris</value>
+  </data>
+  <data name="VM_History_Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="VM_History_DeleteConfirmMany" xml:space="preserve">
+    <value>Cliquez sur Confirmer ? pour supprimer {0} entrées</value>
+  </data>
+  <data name="VM_History_DeleteConfirmOne" xml:space="preserve">
+    <value>Cliquez sur Confirmer ? pour supprimer cette entrée</value>
+  </data>
+  <data name="VM_History_DeletedMany" xml:space="preserve">
+    <value>{0} entrées supprimées de l&apos;historique</value>
+  </data>
+  <data name="VM_History_DeletedOne" xml:space="preserve">
+    <value>Supprimé de l&apos;historique</value>
+  </data>
+  <data name="VM_History_DeleteSelected" xml:space="preserve">
+    <value>Supprimer la sélection</value>
+  </data>
+  <data name="VM_History_DeleteTip" xml:space="preserve">
+    <value>Supprimer les entrées sélectionnées (demande une confirmation)</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedMany" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer ces {0} entrées</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedOne" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer cette entrée</value>
+  </data>
+  <data name="VM_History_Empty" xml:space="preserve">
+    <value>Rien ici pour l&apos;instant… Essayez de traduire quelque chose !</value>
+  </data>
+  <data name="VM_History_EmptyFavorites" xml:space="preserve">
+    <value>Aucun favori pour l&apos;instant. Traduisez quelque chose et ajoutez-le aux favoris.</value>
+  </data>
+  <data name="VM_History_EmptySearch" xml:space="preserve">
+    <value>Aucun historique ne correspond à cette recherche.</value>
+  </data>
+  <data name="VM_History_EntryPlural" xml:space="preserve">
+    <value>{0} entrées</value>
+  </data>
+  <data name="VM_History_EntrySingular" xml:space="preserve">
+    <value>{0} entrée</value>
+  </data>
+  <data name="VM_History_Favorite" xml:space="preserve">
+    <value>Favori</value>
+  </data>
+  <data name="VM_History_Favorites" xml:space="preserve">
+    <value>Favoris</value>
+  </data>
+  <data name="VM_History_FavoritesCount" xml:space="preserve">
+    <value>Favoris ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddMany" xml:space="preserve">
+    <value>Ajouter {0} entrées aux favoris</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddOne" xml:space="preserve">
+    <value>Ajouter aux favoris</value>
+  </data>
+  <data name="VM_History_FavoriteTipEmpty" xml:space="preserve">
+    <value>Traduisez ou sélectionnez une entrée pour la mettre en favori</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveMany" xml:space="preserve">
+    <value>Retirer {0} entrées des favoris</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveOne" xml:space="preserve">
+    <value>Retirer des favoris</value>
+  </data>
+  <data name="VM_History_NothingToFavorite" xml:space="preserve">
+    <value>Rien à ajouter aux favoris pour l&apos;instant</value>
+  </data>
+  <data name="VM_History_RemovedFavorite" xml:space="preserve">
+    <value>Retiré des favoris</value>
+  </data>
+  <data name="VM_History_RemovedFavoritesMany" xml:space="preserve">
+    <value>{0} entrées retirées des favoris</value>
+  </data>
+  <data name="VM_History_SearchMatch" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="VM_History_SelectEntryFirst" xml:space="preserve">
+    <value>Sélectionnez d&apos;abord une entrée</value>
+  </data>
+  <data name="VM_History_SelectionPlural" xml:space="preserve">
+    <value>{0} sélectionnées</value>
+  </data>
+  <data name="VM_History_SelectionSingular" xml:space="preserve">
+    <value>1 sélectionnée</value>
+  </data>
+  <data name="VM_History_Spent" xml:space="preserve">
+    <value>{0} dépensé</value>
+  </data>
+  <data name="VM_History_SummaryWithSpend" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="VM_History_Unfavorite" xml:space="preserve">
+    <value>Retirer des favoris</value>
+  </data>
+  <data name="VM_ModelMenu_NoProvider" xml:space="preserve">
+    <value>aucun fournisseur connecté</value>
+  </data>
+  <data name="VM_ModelMenu_PickSaveFailed" xml:space="preserve">
+    <value>Modèle changé, mais impossible d&apos;enregistrer les paramètres : {0}</value>
+  </data>
+  <data name="VM_ModelMenu_ProviderDefault" xml:space="preserve">
+    <value>par défaut du fournisseur · {0}</value>
+  </data>
+  <data name="VM_ModelMenu_TierBackToDefault" xml:space="preserve">
+    <value>Le niveau {0} utilise de nouveau le modèle par défaut du fournisseur</value>
+  </data>
+  <data name="VM_ModelMenu_TierSendsModel" xml:space="preserve">
+    <value>Le niveau {0} envoie désormais à {1}</value>
+  </data>
+  <data name="VM_ModelMenu_TitleEmpty" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
+  <data name="VM_ModelMenu_TitleTier" xml:space="preserve">
+    <value>Modèle — niveau {0}</value>
+  </data>
+  <data name="VM_Option_Complexity_Complex" xml:space="preserve">
+    <value>Complexe</value>
+  </data>
+  <data name="VM_Option_Complexity_Simple" xml:space="preserve">
+    <value>Simple</value>
+  </data>
+  <data name="VM_Option_Complexity_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="VM_Option_Formality_Default" xml:space="preserve">
+    <value>Par défaut</value>
+  </data>
+  <data name="VM_Option_Formality_Formal" xml:space="preserve">
+    <value>Soutenu</value>
+  </data>
+  <data name="VM_Option_Formality_Informal" xml:space="preserve">
+    <value>Familier</value>
+  </data>
+  <data name="VM_Option_Gender_Female" xml:space="preserve">
+    <value>Féminin</value>
+  </data>
+  <data name="VM_Option_Gender_Male" xml:space="preserve">
+    <value>Masculin</value>
+  </data>
+  <data name="VM_Option_Gender_Unknown" xml:space="preserve">
+    <value>Inconnu</value>
+  </data>
+  <data name="VM_Option_Style_Creative" xml:space="preserve">
+    <value>Créatif</value>
+  </data>
+  <data name="VM_Option_Style_Literal" xml:space="preserve">
+    <value>Littéral</value>
+  </data>
+  <data name="VM_Option_Style_Natural" xml:space="preserve">
+    <value>Naturel</value>
+  </data>
+  <data name="VM_Quick_AddFavoriteTarget" xml:space="preserve">
+    <value>Ajouter {0} aux langues favorites</value>
+  </data>
+  <data name="VM_Quick_AlreadyInLanguage" xml:space="preserve">
+    <value>Déjà en {0} — choisissez une langue cible.</value>
+  </data>
+  <data name="VM_Quick_AutoDetecting" xml:space="preserve">
+    <value>L&apos;entrée ne correspondait pas à {0} — détection auto…</value>
+  </data>
+  <data name="VM_Quick_Cleared" xml:space="preserve">
+    <value>Effacé.</value>
+  </data>
+  <data name="VM_Quick_Done" xml:space="preserve">
+    <value>{0:0.1} s</value>
+  </data>
+  <data name="VM_Quick_DoneSafe" xml:space="preserve">
+    <value>Sécurisé ({0:0.1} s) · secrets non envoyés</value>
+  </data>
+  <data name="VM_Quick_DoneTruncated" xml:space="preserve">
+    <value>Tronqué ({0:0.1} s)</value>
+  </data>
+  <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
+    <value>Saisissez le texte à traduire (Ctrl+Enter).</value>
+  </data>
+  <data name="VM_Quick_LanguageFallback" xml:space="preserve">
+    <value>langue</value>
+  </data>
+  <data name="VM_Quick_LanguageSummary" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="VM_Quick_NoModel" xml:space="preserve">
+    <value>aucun modèle</value>
+  </data>
+  <data name="VM_Quick_NoProvider" xml:space="preserve">
+    <value>aucun fournisseur</value>
+  </data>
+  <data name="VM_Quick_NoProviderConfigured" xml:space="preserve">
+    <value>Aucun fournisseur configuré. Ouvrez d&apos;abord les Paramètres.</value>
+  </data>
+  <data name="VM_Quick_NothingToTranslate" xml:space="preserve">
+    <value>Rien à traduire.</value>
+  </data>
+  <data name="VM_Quick_PasteFailed" xml:space="preserve">
+    <value>Impossible de coller dans l&apos;application cible. Utilisez Copier à la place.</value>
+  </data>
+  <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
+    <value>Coller la traduction dans l&apos;application active (Enter)</value>
+  </data>
+  <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
+    <value>Coller la traduction dans {0} (Enter)</value>
+  </data>
+  <data name="VM_Quick_Pasting" xml:space="preserve">
+    <value>Collage…</value>
+  </data>
+  <data name="VM_Quick_PinTargetPinned" xml:space="preserve">
+    <value>Épinglée comme langue cible par défaut ({0}) ; cliquer pour désépingler</value>
+  </data>
+  <data name="VM_Quick_PinTargetUnpinned" xml:space="preserve">
+    <value>Épingler {0} comme langue cible par défaut</value>
+  </data>
+  <data name="VM_Quick_RemoveFavoriteTarget" xml:space="preserve">
+    <value>Retirer {0} des langues favorites</value>
+  </data>
+  <data name="VM_Quick_SaveTargetFailed" xml:space="preserve">
+    <value>Impossible d&apos;enregistrer la cible par défaut : </value>
+  </data>
+  <data name="VM_Quick_TargetPinned" xml:space="preserve">
+    <value>{0} épinglée comme cible par défaut</value>
+  </data>
+  <data name="VM_Quick_TargetUnpinned" xml:space="preserve">
+    <value>Cible par défaut désépinglée (suit la fenêtre principale)</value>
+  </data>
+  <data name="VM_Quick_TranslationFailed" xml:space="preserve">
+    <value>Échec de la traduction</value>
+  </data>
+  <data name="VM_Speak_AudioReady" xml:space="preserve">
+    <value>Audio prêt à enregistrer</value>
+  </data>
+  <data name="VM_Speak_ExportCancelled" xml:space="preserve">
+    <value>Exportation annulée</value>
+  </data>
+  <data name="VM_Speak_Listen" xml:space="preserve">
+    <value>Écouter</value>
+  </data>
+  <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
+    <value>Lecture terminée</value>
+  </data>
+  <data name="VM_Speak_PlaybackStopped" xml:space="preserve">
+    <value>Lecture arrêtée</value>
+  </data>
+  <data name="VM_Speak_PlayedFromCache" xml:space="preserve">
+    <value>Lu depuis le cache</value>
+  </data>
+  <data name="VM_Speak_Rendering" xml:space="preserve">
+    <value>Génération vocale…</value>
+  </data>
+  <data name="VM_Speak_RenderingWithModel" xml:space="preserve">
+    <value>Génération vocale avec {0}…</value>
+  </data>
+  <data name="VM_Speak_SecretBlocked" xml:space="preserve">
+    <value>Synthèse en pause — possible {0} détecté.</value>
+  </data>
+  <data name="VM_Speak_Speaking" xml:space="preserve">
+    <value>Lecture vocale…</value>
+  </data>
+  <data name="VM_Speak_SpeakingCached" xml:space="preserve">
+    <value>Lecture de l&apos;audio en cache…</value>
+  </data>
+  <data name="VM_Speak_Stop" xml:space="preserve">
+    <value>Arrêter</value>
+  </data>
+  <data name="VM_Speak_TipListen" xml:space="preserve">
+    <value>Écouter la traduction lue par le modèle vocal du fournisseur. Ctrl+clic pour la régénérer</value>
+  </data>
+  <data name="VM_Speak_TipStop" xml:space="preserve">
+    <value>Arrêter la lecture vocale</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeExport" xml:space="preserve">
+    <value>Traduisez d&apos;abord, puis exportez l&apos;audio</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeListen" xml:space="preserve">
+    <value>Traduisez d&apos;abord, puis écoutez</value>
+  </data>
+  <data name="VM_Speak_WhatSound" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="VM_Tier_Basic" xml:space="preserve">
+    <value>Basique</value>
+  </data>
+  <data name="VM_Tier_Best" xml:space="preserve">
+    <value>Optimal</value>
+  </data>
+  <data name="VM_Tier_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="VM_Translate_AddedFavoriteLanguage" xml:space="preserve">
+    <value>{0} ajoutée aux langues favorites</value>
+  </data>
+  <data name="VM_Translate_AddFavoriteLanguageTip" xml:space="preserve">
+    <value>Ajouter {0} aux langues favorites</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageHint" xml:space="preserve">
+    <value>Déjà en {0} — choisissez une autre langue cible.</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageStatus" xml:space="preserve">
+    <value>Déjà en {0} — choisissez une langue cible.</value>
+  </data>
+  <data name="VM_Translate_AlternativesCancelled" xml:space="preserve">
+    <value>Alternatives annulées</value>
+  </data>
+  <data name="VM_Translate_AlternativesCount" xml:space="preserve">
+    <value>{0} alternatives</value>
+  </data>
+  <data name="VM_Translate_AlternativesFailed" xml:space="preserve">
+    <value>Échec des alternatives</value>
+  </data>
+  <data name="VM_Translate_AppliedAlternative" xml:space="preserve">
+    <value>Alternative appliquée</value>
+  </data>
+  <data name="VM_Translate_AppliedVariant" xml:space="preserve">
+    <value>Variante appliquée</value>
+  </data>
+  <data name="VM_Translate_ApplyingVariant" xml:space="preserve">
+    <value>Application de la variante…</value>
+  </data>
+  <data name="VM_Translate_AskingAlternatives" xml:space="preserve">
+    <value>Recherche de {0} alternatives…</value>
+  </data>
+  <data name="VM_Translate_AskingInsights" xml:space="preserve">
+    <value>Analyse des nuances lexicales…</value>
+  </data>
+  <data name="VM_Translate_BackTranslating" xml:space="preserve">
+    <value>Rétrotraduction…</value>
+  </data>
+  <data name="VM_Translate_BackTranslationCancelled" xml:space="preserve">
+    <value>Rétrotraduction annulée</value>
+  </data>
+  <data name="VM_Translate_BackTranslationFailed" xml:space="preserve">
+    <value>Échec de la rétrotraduction</value>
+  </data>
+  <data name="VM_Translate_BackTranslationReady" xml:space="preserve">
+    <value>Rétrotraduction prête</value>
+  </data>
+  <data name="VM_Translate_Cancelled" xml:space="preserve">
+    <value>Annulé</value>
+  </data>
+  <data name="VM_Translate_CancelledPartial" xml:space="preserve">
+    <value>Annulé — résultat partiel conservé dans l&apos;historique</value>
+  </data>
+  <data name="VM_Translate_CharCountPlural" xml:space="preserve">
+    <value>{0} caractères</value>
+  </data>
+  <data name="VM_Translate_CharCountSingular" xml:space="preserve">
+    <value>{0} caractère</value>
+  </data>
+  <data name="VM_Translate_ClipboardEmpty" xml:space="preserve">
+    <value>Le presse-papiers ne contient aucun texte</value>
+  </data>
+  <data name="VM_Translate_Copied" xml:space="preserve">
+    <value>Copié</value>
+  </data>
+  <data name="VM_Translate_Detected" xml:space="preserve">
+    <value>Détectée ({0})</value>
+  </data>
+  <data name="VM_Translate_Done" xml:space="preserve">
+    <value>Terminé en {0:0.0} s</value>
+  </data>
+  <data name="VM_Translate_DoneSafely" xml:space="preserve">
+    <value>Terminé en {0:0.0} s — traduit sans risque (secrets gardés locaux)</value>
+  </data>
+  <data name="VM_Translate_DoneTruncated" xml:space="preserve">
+    <value>Terminé en {0:0.0} s — limite de sortie atteinte, résultat peut-être incomplet</value>
+  </data>
+  <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
+    <value>Compléments en pause ({0}) — possible {1} détecté dans la traduction.</value>
+  </data>
+  <data name="VM_Translate_ExtrasSecretBlocked" xml:space="preserve">
+    <value>Compléments en pause ({0}) — possible {1} détecté.</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatAlternatives" xml:space="preserve">
+    <value>alternatives</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatBackTranslate" xml:space="preserve">
+    <value>rétrotraduction</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatInsights" xml:space="preserve">
+    <value>nuances lexicales</value>
+  </data>
+  <data name="VM_Translate_FavoriteLanguageTip" xml:space="preserve">
+    <value>Ajouter cette langue aux favoris</value>
+  </data>
+  <data name="VM_Translate_FlippedTarget" xml:space="preserve">
+    <value>L&apos;entrée est en {0} — cible basculée vers {1}.</value>
+  </data>
+  <data name="VM_Translate_GlossaryCount" xml:space="preserve">
+    <value>Glossaire · {0}</value>
+  </data>
+  <data name="VM_Translate_GlossaryOne" xml:space="preserve">
+    <value>Glossaire · 1</value>
+  </data>
+  <data name="VM_Translate_InsightsCancelled" xml:space="preserve">
+    <value>Nuances lexicales annulées</value>
+  </data>
+  <data name="VM_Translate_InsightsCount" xml:space="preserve">
+    <value>{0} mots avec variantes</value>
+  </data>
+  <data name="VM_Translate_InsightsFailed" xml:space="preserve">
+    <value>Échec des nuances lexicales</value>
+  </data>
+  <data name="VM_Translate_NoAlternatives" xml:space="preserve">
+    <value>Aucune alternative renvoyée</value>
+  </data>
+  <data name="VM_Translate_NoBackTranslation" xml:space="preserve">
+    <value>Aucune rétrotraduction renvoyée</value>
+  </data>
+  <data name="VM_Translate_NoInsights" xml:space="preserve">
+    <value>Aucune nuance renvoyée</value>
+  </data>
+  <data name="VM_Translate_NoModel" xml:space="preserve">
+    <value>aucun modèle défini</value>
+  </data>
+  <data name="VM_Translate_NoProvider" xml:space="preserve">
+    <value>aucun fournisseur connecté</value>
+  </data>
+  <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
+    <value>Rien à traduire</value>
+  </data>
+  <data name="VM_Translate_OnlySecrets" xml:space="preserve">
+    <value>Rien à traduire — le texte ne contient que des secrets.</value>
+  </data>
+  <data name="VM_Translate_OptionAddressee" xml:space="preserve">
+    <value>Destinataire : {0}</value>
+  </data>
+  <data name="VM_Translate_OptionComplexity" xml:space="preserve">
+    <value>Complexité : {0}</value>
+  </data>
+  <data name="VM_Translate_OptionContextSet" xml:space="preserve">
+    <value>Contexte défini</value>
+  </data>
+  <data name="VM_Translate_OptionFormality" xml:space="preserve">
+    <value>Registre : {0}</value>
+  </data>
+  <data name="VM_Translate_OptionSpeaker" xml:space="preserve">
+    <value>Locuteur : {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryActive" xml:space="preserve">
+    <value>Options actives : {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryDefault" xml:space="preserve">
+    <value>Registre, complexité, style, genre du locuteur et du destinataire, contexte</value>
+  </data>
+  <data name="VM_Translate_OptionStyle" xml:space="preserve">
+    <value>Style : {0}</value>
+  </data>
+  <data name="VM_Translate_ReadingNuance" xml:space="preserve">
+    <value>Lecture des nuances…</value>
+  </data>
+  <data name="VM_Translate_RemovedFavoriteLanguage" xml:space="preserve">
+    <value>{0} retirée des langues favorites</value>
+  </data>
+  <data name="VM_Translate_RemoveFavoriteLanguageTip" xml:space="preserve">
+    <value>Retirer {0} des langues favorites</value>
+  </data>
+  <data name="VM_Translate_RestoredFromHistory" xml:space="preserve">
+    <value>Restauré depuis l&apos;historique</value>
+  </data>
+  <data name="VM_Translate_Reverted" xml:space="preserve">
+    <value>Traduction d&apos;origine rétablie</value>
+  </data>
+  <data name="VM_Translate_SameLanguage" xml:space="preserve">
+    <value>La source et la cible sont toutes deux en {0} — choisissez une autre langue cible.</value>
+  </data>
+  <data name="VM_Translate_SameLanguageHint" xml:space="preserve">
+    <value>La source et la cible sont toutes deux en {0} — choisissez une autre langue cible.</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedAllowed" xml:space="preserve">
+    <value>Possible {0} détecté — autorisé pour ce texte (non enregistré dans l&apos;historique).</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedBlocked" xml:space="preserve">
+    <value>Possible {0} détecté. Traduction en pause pour ne pas envoyer d&apos;identifiants.</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedOnly" xml:space="preserve">
+    <value>Possible {0} détecté — rien d&apos;autre à traduire.</value>
+  </data>
+  <data name="VM_Translate_SecretFallback" xml:space="preserve">
+    <value>secret</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteAllowed" xml:space="preserve">
+    <value>L&apos;analyse des secrets n&apos;a pas pu vérifier tout le texte — autorisé pour ce texte (non enregistré dans l&apos;historique).</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteBlocked" xml:space="preserve">
+    <value>Impossible de vérifier tout le texte pour les secrets. Traduction en pause.</value>
+  </data>
+  <data name="VM_Translate_SecretPaused" xml:space="preserve">
+    <value>Traduction en pause — possible secret détecté.</value>
+  </data>
+  <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
+    <value>Sélectionnez l&apos;expression à remplacer, puis cliquez sur Appliquer</value>
+  </data>
+  <data name="VM_Translate_SourceSetTo" xml:space="preserve">
+    <value>Source définie sur {0}</value>
+  </data>
+  <data name="VM_Translate_StaleLanguagesChanged" xml:space="preserve">
+    <value>Langues modifiées</value>
+  </data>
+  <data name="VM_Translate_StaleOptionsChanged" xml:space="preserve">
+    <value>Options modifiées</value>
+  </data>
+  <data name="VM_Translate_StaleRetranslateFirst" xml:space="preserve">
+    <value>{0} — Ctrl+Enter pour retraduire d&apos;abord</value>
+  </data>
+  <data name="VM_Translate_StaleSourceEdited" xml:space="preserve">
+    <value>Source modifiée</value>
+  </data>
+  <data name="VM_Translate_StaleStatus" xml:space="preserve">
+    <value>{0} — Ctrl+Enter pour retraduire</value>
+  </data>
+  <data name="VM_Translate_TranslateFirstThenAsk" xml:space="preserve">
+    <value>Traduisez d&apos;abord, puis demandez : {0}</value>
+  </data>
+  <data name="VM_Translate_Translating" xml:space="preserve">
+    <value>Traduction…</value>
+  </data>
+  <data name="VM_Translate_TranslatingChunk" xml:space="preserve">
+    <value>Traduction ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafely" xml:space="preserve">
+    <value>Traduction sécurisée…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafelyChunk" xml:space="preserve">
+    <value>Traduction sécurisée ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_UnknownSourceLanguage" xml:space="preserve">
+    <value>« {0} » n&apos;est pas une langue connue — la détection sera utilisée.</value>
+  </data>
+  <data name="VM_Translate_UnknownTargetLanguage" xml:space="preserve">
+    <value>« {0} » n&apos;est pas une langue connue — la cible précédente est conservée.</value>
+  </data>
+  <data name="VM_Translate_VariantApplyCancelled" xml:space="preserve">
+    <value>Application de la variante annulée</value>
+  </data>
+  <data name="VM_Translate_WhatAlternativesCap" xml:space="preserve">
+    <value>Alternatives</value>
+  </data>
+  <data name="VM_Translate_WhatApplyVariant" xml:space="preserve">
+    <value>Appliquer la variante</value>
+  </data>
+  <data name="VM_Translate_WhatBackTranslateCap" xml:space="preserve">
+    <value>Rétrotraduction</value>
+  </data>
+  <data name="VM_Translate_WhatInsightsCap" xml:space="preserve">
+    <value>Nuances lexicales</value>
+  </data>
+  <data name="VM_Translate_WhatTranslation" xml:space="preserve">
+    <value>Traduction</value>
+  </data>
+  <data name="VM_Update_DiscardDownload" xml:space="preserve">
+    <value>Supprimer le téléchargement</value>
+  </data>
+  <data name="VM_Update_Heading" xml:space="preserve">
+    <value>Une nouvelle version est disponible</value>
+  </data>
+  <data name="VM_Update_Ignore" xml:space="preserve">
+    <value>Ignorer</value>
+  </data>
+  <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
+    <value>Impossible d&apos;ouvrir la page des versions : lien non sûr ou impossible à ouvrir.</value>
+  </data>
+  <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
+    <value>La mise à jour téléchargée n&apos;a pas pu être supprimée.</value>
+  </data>
+  <data name="VM_Update_StateDownloadFailed" xml:space="preserve">
+    <value>Le téléchargement n&apos;a pas pu être terminé — réessayez ou utilisez la page des versions.</value>
+  </data>
+  <data name="VM_Update_StateDownloading" xml:space="preserve">
+    <value>Téléchargement…</value>
+  </data>
+  <data name="VM_Update_StateInfoElevated" xml:space="preserve">
+    <value>Exécution en administrateur — relancez normalement pour télécharger et installer les mises à jour, ou utilisez la page des versions.</value>
+  </data>
+  <data name="VM_Update_StateInfoElevatedStaged" xml:space="preserve">
+    <value>v{0} téléchargée — s&apos;appliquera au prochain lancement sans droits administrateur.</value>
+  </data>
+  <data name="VM_Update_StateInfoPortable" xml:space="preserve">
+    <value>Version portable : vérifiez le zip avec SHA256SUMS.txt sur la page des versions, puis décompressez-le dans ce dossier. Vos paramètres sont conservés.</value>
+  </data>
+  <data name="VM_Update_StateRestartFailed" xml:space="preserve">
+    <value>Le redémarrage n&apos;a pas pu être lancé.</value>
+  </data>
+  <data name="VM_Update_StateStaged" xml:space="preserve">
+    <value>v{0} téléchargée — s&apos;appliquera au prochain redémarrage.</value>
+  </data>
+  <data name="VM_Update_VersionSummary" xml:space="preserve">
+    <value>Vous utilisez {0}.</value>
+  </data>
+  <data name="Workspace_AlternativesDiff" xml:space="preserve">
+    <value>Diff</value>
+  </data>
+  <data name="Workspace_AlternativesDiffName" xml:space="preserve">
+    <value>Afficher/masquer le diff des alternatives</value>
+  </data>
+  <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
+    <value>Surligner les différences par rapport à la traduction actuelle</value>
+  </data>
+  <data name="Workspace_AlternativesTip" xml:space="preserve">
+    <value>Demander 3 formulations alternatives</value>
+  </data>
+  <data name="Workspace_AlternativesTitle" xml:space="preserve">
+    <value>Traductions alternatives</value>
+  </data>
+  <data name="Workspace_AudioFileType" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="Workspace_AudioSaved" xml:space="preserve">
+    <value>{0} enregistré</value>
+  </data>
+  <data name="Workspace_BackTranslateName" xml:space="preserve">
+    <value>Rétrotraduire le résultat</value>
+  </data>
+  <data name="Workspace_BackTranslateTip" xml:space="preserve">
+    <value>Rétrotraduire le résultat dans la langue source pour vérifier le sens</value>
+  </data>
+  <data name="Workspace_BackTranslationDiff" xml:space="preserve">
+    <value>Diff avec source</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffName" xml:space="preserve">
+    <value>Afficher/masquer le diff de rétrotraduction</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffTip" xml:space="preserve">
+    <value>Surligner les différences par rapport au texte source</value>
+  </data>
+  <data name="Workspace_BackTranslationHeader" xml:space="preserve">
+    <value>Rétrotraduction</value>
+  </data>
+  <data name="Workspace_BackTranslationResultName" xml:space="preserve">
+    <value>Résultat de la rétrotraduction</value>
+  </data>
+  <data name="Workspace_ClearInputName" xml:space="preserve">
+    <value>Effacer la source et la traduction</value>
+  </data>
+  <data name="Workspace_ClearInputTip" xml:space="preserve">
+    <value>Vider la source et sa traduction</value>
+  </data>
+  <data name="Workspace_CloseAlternativesName" xml:space="preserve">
+    <value>Fermer les traductions alternatives</value>
+  </data>
+  <data name="Workspace_CloseBackTranslation" xml:space="preserve">
+    <value>Fermer la rétrotraduction</value>
+  </data>
+  <data name="Workspace_CloseInsightsName" xml:space="preserve">
+    <value>Fermer les nuances lexicales</value>
+  </data>
+  <data name="Workspace_CloseNotKeptTip" xml:space="preserve">
+    <value>Fermer sans conserver dans l&apos;historique</value>
+  </data>
+  <data name="Workspace_CloseVersionDiff" xml:space="preserve">
+    <value>Fermer le diff des versions</value>
+  </data>
+  <data name="Workspace_CopyAlternativeName" xml:space="preserve">
+    <value>Copier cette alternative</value>
+  </data>
+  <data name="Workspace_CopyAlternativeTip" xml:space="preserve">
+    <value>Copier cette alternative dans le presse-papiers</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationName" xml:space="preserve">
+    <value>Copier la rétrotraduction</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationTip" xml:space="preserve">
+    <value>Copier la rétrotraduction dans le presse-papiers</value>
+  </data>
+  <data name="Workspace_CopyOutputName" xml:space="preserve">
+    <value>Copier la traduction</value>
+  </data>
+  <data name="Workspace_CopyOutputTip" xml:space="preserve">
+    <value>Copier la traduction dans le presse-papiers (Ctrl+Shift+C, ou Ctrl+C sur une sélection)</value>
+  </data>
+  <data name="Workspace_CopyVariantName" xml:space="preserve">
+    <value>Copier cette variante</value>
+  </data>
+  <data name="Workspace_CopyVariantTip" xml:space="preserve">
+    <value>Copier cette variante dans le presse-papiers</value>
+  </data>
+  <data name="Workspace_ExportSoundName" xml:space="preserve">
+    <value>Exporter la traduction vocale en fichier audio</value>
+  </data>
+  <data name="Workspace_ExportSoundTip" xml:space="preserve">
+    <value>Enregistrer la traduction vocale en fichier audio</value>
+  </data>
+  <data name="Workspace_FavoriteOutputName" xml:space="preserve">
+    <value>Ajouter cette traduction aux favoris</value>
+  </data>
+  <data name="Workspace_InputBoxName" xml:space="preserve">
+    <value>Texte à traduire</value>
+  </data>
+  <data name="Workspace_InputHint" xml:space="preserve">
+    <value>Commencez à taper ou collez du texte…</value>
+  </data>
+  <data name="Workspace_InputTranslitName" xml:space="preserve">
+    <value>Translittération source</value>
+  </data>
+  <data name="Workspace_InputTranslitTip" xml:space="preserve">
+    <value>Le texte source en caractères latins</value>
+  </data>
+  <data name="Workspace_InsightsTip" xml:space="preserve">
+    <value>Variantes de nuance pour certains mots</value>
+  </data>
+  <data name="Workspace_InsightsTitle" xml:space="preserve">
+    <value>Nuances lexicales</value>
+  </data>
+  <data name="Workspace_MicName" xml:space="preserve">
+    <value>Dicter le texte source au microphone</value>
+  </data>
+  <data name="Workspace_OutputBoxName" xml:space="preserve">
+    <value>Résultat de la traduction</value>
+  </data>
+  <data name="Workspace_OutputHint" xml:space="preserve">
+    <value>La traduction apparaît ici</value>
+  </data>
+  <data name="Workspace_OutputTranslitName" xml:space="preserve">
+    <value>Translittération de la traduction</value>
+  </data>
+  <data name="Workspace_OutputTranslitTip" xml:space="preserve">
+    <value>La traduction en caractères latins</value>
+  </data>
+  <data name="Workspace_PasteName" xml:space="preserve">
+    <value>Coller depuis le presse-papiers</value>
+  </data>
+  <data name="Workspace_PasteTip" xml:space="preserve">
+    <value>Coller depuis le presse-papiers (Ctrl+Shift+V)</value>
+  </data>
+  <data name="Workspace_RevertOutputName" xml:space="preserve">
+    <value>Revenir à la traduction d&apos;origine</value>
+  </data>
+  <data name="Workspace_RevertOutputTip" xml:space="preserve">
+    <value>Revenir à la traduction d&apos;origine</value>
+  </data>
+  <data name="Workspace_SaveAudioTitle" xml:space="preserve">
+    <value>Enregistrer la traduction vocale</value>
+  </data>
+  <data name="Workspace_SourceTitle" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Workspace_SourceTitleTip" xml:space="preserve">
+    <value>Tapez ici pour traduire. Ctrl+K place le curseur dans la zone source depuis n&apos;importe où</value>
+  </data>
+  <data name="Workspace_SpeakHelp" xml:space="preserve">
+    <value>Ctrl+clic génère de nouveau la traduction vocale au lieu de rejouer l&apos;extrait en cache</value>
+  </data>
+  <data name="Workspace_SpeakName" xml:space="preserve">
+    <value>Lire la traduction à voix haute</value>
+  </data>
+  <data name="Workspace_SplitterTip" xml:space="preserve">
+    <value>Glisser pour redimensionner les volets</value>
+  </data>
+  <data name="Workspace_StaleText" xml:space="preserve">
+    <value>Obsolète — source ou options modifiées</value>
+  </data>
+  <data name="Workspace_StaleUpdate" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Workspace_StaleUpdateName" xml:space="preserve">
+    <value>Retraduire le résultat obsolète</value>
+  </data>
+  <data name="Workspace_StaleUpdateTip" xml:space="preserve">
+    <value>Traduire à nouveau (Ctrl+Enter)</value>
+  </data>
+  <data name="Workspace_TranslateAnywayTip" xml:space="preserve">
+    <value>Autoriser l&apos;envoi de ce texte sans l&apos;enregistrer dans l&apos;historique</value>
+  </data>
+  <data name="Workspace_TranslationTitle" xml:space="preserve">
+    <value>Traduction</value>
+  </data>
+  <data name="Workspace_TranslationTitleTip" xml:space="preserve">
+    <value>Résultat de la traduction — modifiez directement ou appliquez les alternatives ci-dessous</value>
+  </data>
+  <data name="Workspace_UseAlternativeName" xml:space="preserve">
+    <value>Utiliser cette alternative</value>
+  </data>
+  <data name="Workspace_UseAlternativeTip" xml:space="preserve">
+    <value>Utiliser cette alternative comme traduction</value>
+  </data>
+  <data name="Workspace_UseVariantName" xml:space="preserve">
+    <value>Utiliser cette variante</value>
+  </data>
+  <data name="Workspace_UseVariantTip" xml:space="preserve">
+    <value>Appliquer cette variante à la traduction (remplace la sélection ou adapte naturellement la phrase)</value>
+  </data>
+  <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
+    <value>Diff des versions</value>
+  </data>
+  <data name="Workspace_VersionDiffHeader" xml:space="preserve">
+    <value>Modifications par rapport à l&apos;original</value>
+  </data>
+  <data name="Workspace_VersionDiffName" xml:space="preserve">
+    <value>Comparer avec la traduction d&apos;origine</value>
+  </data>
+  <data name="Workspace_VersionDiffTip" xml:space="preserve">
+    <value>Comparer la traduction actuelle avec l&apos;originale</value>
+  </data>
+</root>

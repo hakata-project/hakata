@@ -56,7 +56,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [ObservableProperty] private string sourceText = "";
     [ObservableProperty] private string outputText = "";
     [ObservableProperty] private string detected = "";
-    [ObservableProperty] private string status = "Enter text to translate (Ctrl+Enter).";
+    [ObservableProperty] private string status = "";
     [ObservableProperty] private bool isError;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isInserting;
@@ -66,12 +66,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool canMaskSecret;
     [ObservableProperty] private IntPtr targetWindow;
 
+    public string DetectedBadgeText => string.IsNullOrEmpty(Detected) ? "" : Loc.T("Quick_DetectedBadge", Detected);
     public bool HasOutput => !string.IsNullOrWhiteSpace(OutputText);
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
     public bool CanInsert => HasOutput && TargetWindow != IntPtr.Zero;
     public string PasteTip => !string.IsNullOrWhiteSpace(targetAppName)
-        ? $"Paste translation into {targetAppName} (Enter)"
-        : "Paste translation into the active app (Enter)";
+        ? Loc.T("VM_Quick_PasteIntoApp", targetAppName)
+        : Loc.T("VM_Quick_PasteIntoActive");
     public bool CanSwap
     {
         get
@@ -80,7 +81,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             return from.Length > 0 && from != "auto" && FindByIso(TargetLanguages, from) is not null;
         }
     }
-    public string LanguageSummary => $"{SourceSelected?.Name ?? "Detect Language"} → {TargetSelected?.Name ?? "English"}";
+    public string LanguageSummary => Loc.T("VM_Quick_LanguageSummary",
+        SourceSelected?.DisplayName ?? Loc.T("Language_Detect"),
+        TargetSelected?.DisplayName ?? Languages.NameOf("en"));
     public bool IsBasicTier => Tier == QualityTier.Basic;
     public bool IsStandardTier => Tier == QualityTier.Standard;
     public bool IsBestTier => Tier == QualityTier.Best;
@@ -89,19 +92,19 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         string.Equals(settings.QuickTranslateTargetLang, TargetSelected.Iso, StringComparison.OrdinalIgnoreCase);
     public MaterialIconKind PinTargetIcon => IsTargetPinned ? MaterialIconKind.Pin : MaterialIconKind.PinOutline;
     public string PinTargetTip => IsTargetPinned
-        ? $"Pinned as default target ({TargetSelected?.Name}); click to unpin"
-        : $"Pin {TargetSelected?.Name ?? "language"} as default Quick Translate target";
+        ? Loc.T("VM_Quick_PinTargetPinned", TargetSelected?.DisplayName)
+        : Loc.T("VM_Quick_PinTargetUnpinned", TargetSelected?.DisplayName ?? Loc.T("VM_Quick_LanguageFallback"));
     public bool CanFavoriteTarget => TargetSelected is { } t && Languages.IsKnown(t.Iso);
     public bool IsTargetFavorite =>
         TargetSelected is { } t &&
         settings.FavoriteLanguages.Any(f => string.Equals(f, t.Iso, StringComparison.OrdinalIgnoreCase));
     public MaterialIconKind TargetFavoriteIcon => IsTargetFavorite ? MaterialIconKind.Star : MaterialIconKind.StarOutline;
     public string TargetFavoriteTip => IsTargetFavorite
-        ? $"Remove {TargetSelected?.Name} from favorite languages"
-        : $"Add {TargetSelected?.Name ?? "language"} to favorite languages";
+        ? Loc.T("VM_Quick_RemoveFavoriteTarget", TargetSelected?.DisplayName)
+        : Loc.T("VM_Quick_AddFavoriteTarget", TargetSelected?.DisplayName ?? Loc.T("VM_Quick_LanguageFallback"));
     public string ModelLabel => settings.HasProvider
-        ? (settings.Route(Tier).Model is { Length: > 0 } m ? m : "no model")
-        : "no provider";
+        ? (settings.Route(Tier).Model is { Length: > 0 } m ? m : Loc.T("VM_Quick_NoModel"))
+        : Loc.T("VM_Quick_NoProvider");
 
     public event EventHandler? CloseRequested;
     public event EventHandler? ActivateRequested;
@@ -122,6 +125,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         PresetChoices = QuickTranslatePresets.BuildChoices(settings);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
 
         sourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
         targetSelected = FindByIso(TargetLanguages, QuickTranslatePresets.ResolveDefaultTargetIso(settings)) ?? TargetLanguages[0];
@@ -129,7 +133,20 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         lastTargetIso = targetSelected.Iso;
         selectedPreset = QuickTranslatePresets.ResolveChoice(PresetChoices, settings.QuickTranslatePresetId);
         tier = settings.QuickTranslateTier;
+        status = Loc.T("VM_Quick_EnterTextPrompt");
     }
+
+    void OnLanguageChanged()
+    {
+        if (disposed) return;
+        SetDetectedIso(detectedIso);
+        if (HasSecretWarning)
+            RefreshSecretDetection();
+        Notify(nameof(DetectedBadgeText), nameof(PasteTip), nameof(LanguageSummary),
+            nameof(PinTargetTip), nameof(TargetFavoriteTip), nameof(ModelLabel));
+    }
+
+    partial void OnDetectedChanged(string value) => OnPropertyChanged(nameof(DetectedBadgeText));
 
     static LangItem? FindByIso(List<LangItem> items, string iso) =>
         items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
@@ -182,7 +199,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
-    const string SecretPausedStatus = "Translation paused - possible secret detected.";
+    static string SecretPausedStatus => Loc.T("VM_Translate_SecretPaused");
 
     void RefreshSecretDetection(bool ignoreSafeMask = false)
     {
@@ -263,17 +280,17 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (detection.IsIncomplete && detection.Spans is not { Count: > 0 })
         {
             SecretWarningText = allowed
-                ? "Secret scan could not verify the full input - allowed for this text (not saved to history)."
-                : "Could not verify the full input for secrets. Translation paused.";
+                ? Loc.T("VM_Translate_SecretIncompleteAllowed")
+                : Loc.T("VM_Translate_SecretIncompleteBlocked");
             return;
         }
 
         var label = detection.FormatSummary();
         SecretWarningText = allowed
-            ? $"Possible {label} detected - allowed for this text (not saved to history)."
+            ? Loc.T("VM_Translate_SecretDetectedAllowed", label)
             : hasSurroundingText
-                ? $"Possible {label} detected. Translation paused so credentials aren\u2019t sent."
-                : $"Possible {label} detected - nothing else to translate.";
+                ? Loc.T("VM_Translate_SecretDetectedBlocked", label)
+                : Loc.T("VM_Translate_SecretDetectedOnly", label);
     }
 
     void RunTranslate()
@@ -408,7 +425,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         else if (!string.IsNullOrWhiteSpace(SourceText))
             RunTranslate();
         else
-            Status = "Enter text to translate (Ctrl+Enter).";
+            Status = Loc.T("VM_Quick_EnterTextPrompt");
     }
 
     [RelayCommand]
@@ -437,7 +454,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (disposed || TargetSelected is null) return;
         var next = IsTargetPinned ? "" : TargetSelected.Iso;
         var failed = false;
-        settingsService.TryMutate(s => s.QuickTranslateTargetLang = next, "Could not save default target: ", msg =>
+        settingsService.TryMutate(s => s.QuickTranslateTargetLang = next, Loc.T("VM_Quick_SaveTargetFailed"), msg =>
         {
             if (!string.IsNullOrEmpty(msg))
             {
@@ -452,8 +469,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (failed) return;
 
         Status = IsTargetPinned
-            ? $"Pinned {TargetSelected.Name} as default target"
-            : "Unpinned default target (follows main window)";
+            ? Loc.T("VM_Quick_TargetPinned", TargetSelected.DisplayName)
+            : Loc.T("VM_Quick_TargetUnpinned");
         IsError = false;
     }
 
@@ -475,8 +492,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (added is null || saveFailed) return;
 
         Status = added.Value
-            ? $"Added {LanguageNames.Label(canonical)} to favorite languages"
-            : $"Removed {LanguageNames.Label(canonical)} from favorite languages";
+            ? Loc.T("VM_Translate_AddedFavoriteLanguage", LanguageNames.Label(canonical))
+            : Loc.T("VM_Translate_RemovedFavoriteLanguage", LanguageNames.Label(canonical));
         IsError = false;
     }
 
@@ -557,7 +574,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 coordinator.Cancel();
                 IsBusy = false;
             }
-            Status = "Nothing to translate.";
+            Status = Loc.T("VM_Quick_NothingToTranslate");
             IsError = false;
             return false;
         }
@@ -586,11 +603,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             detectionText: text,
             saveToHistory: saveToHistory,
             transformOutput: null,
-            runningStatus: "Translating…",
+            runningStatus: Loc.T("VM_Translate_Translating"),
             formatSuccessStatus: outcome => outcome.Truncated
-                ? $"Truncated ({outcome.Elapsed.TotalSeconds:0.1}s)"
-                : $"{outcome.Elapsed.TotalSeconds:0.1}s");
+                ? Loc.T("VM_Quick_DoneTruncated", outcome.Elapsed.TotalSeconds)
+                : Loc.T("VM_Quick_Done", outcome.Elapsed.TotalSeconds));
     }
+
+    internal bool HasExplicitSkipStatus { get; private set; }
 
     async Task<bool> TranslateCoreAsync(
         string textToSend,
@@ -608,13 +627,14 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 coordinator.Cancel();
                 IsBusy = false;
             }
-            Status = "No provider configured. Open Settings first.";
+            Status = Loc.T("VM_Quick_NoProviderConfigured");
             IsError = true;
             return false;
         }
 
         var myRun = ++run;
         lastEntry = null;
+        HasExplicitSkipStatus = false;
         IsBusy = true;
         IsError = false;
         Status = runningStatus;
@@ -628,7 +648,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             if (from != "auto" && string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             {
                 coordinator.Cancel();
-                Status = $"Source and target are both {LanguageNames.Label(from)} \u2014 choose a different target language.";
+                Status = Loc.T("VM_Translate_SameLanguageHint", LanguageNames.Label(from));
+                HasExplicitSkipStatus = true;
                 IsError = false;
                 return false;
             }
@@ -656,7 +677,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     {
                         suppressAutoRetranslate = false;
                     }
-                    Status = $"Input didn\u2019t match {LanguageNames.Label(mismatchedFrom)} - auto-detecting…";
+                    Status = Loc.T("VM_Quick_AutoDetecting", LanguageNames.Label(mismatchedFrom));
                     localIso = mismatchDet?.Iso;
                 }
             }
@@ -677,7 +698,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     if (smartTarget is null)
                     {
                         coordinator.Cancel();
-                        Status = $"Already in {LanguageNames.Label(localIso)} - choose a target language.";
+                        Status = Loc.T("VM_Quick_AlreadyInLanguage", LanguageNames.Label(localIso));
+                        HasExplicitSkipStatus = true;
                         IsError = false;
                         return false;
                     }
@@ -730,7 +752,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             if (myRun == run && !disposed)
             {
-                Status = $"Already in {LanguageNames.Label(ex.Iso)} - choose a target language.";
+                Status = Loc.T("VM_Quick_AlreadyInLanguage", LanguageNames.Label(ex.Iso));
+                HasExplicitSkipStatus = true;
                 IsError = false;
             }
             return false;
@@ -739,7 +762,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             if (myRun == run && !disposed)
             {
-                Status = "Cancelled";
+                Status = Loc.T("VM_Translate_Cancelled");
+                HasExplicitSkipStatus = true;
                 IsError = false;
             }
             return false;
@@ -748,7 +772,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             if (myRun == run && !disposed)
             {
-                Status = ProviderErrors.StatusMessage(ex, "Translation failed",
+                Status = ProviderErrors.StatusMessage(ex, Loc.T("VM_Quick_TranslationFailed"),
                     ProviderErrors.SafeUrl(() => settings.Route(Tier).BaseUrl));
                 IsError = true;
             }
@@ -801,7 +825,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             suppressAutoRetranslate = false;
         }
-        Status = $"Source set to {src.Name}";
+        Status = Loc.T("VM_Translate_SourceSetTo", src.DisplayName);
     }
 
     string EffectiveSwapSource() =>
@@ -862,7 +886,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         SourceText = "";
         OutputText = "";
         SetDetectedIso("");
-        Status = "Cleared.";
+        Status = Loc.T("VM_Quick_Cleared");
         IsError = false;
         SourceFocusRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -907,7 +931,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var session = SecretGuard.MaskForRoundTrip(source, currentSecretDetection, settings.BuildSecretGuardOptions());
         if (session.Entries.Count == 0 || !session.HasTranslatableText)
         {
-            Status = "Nothing to translate - input contains only secrets.";
+            Status = Loc.T("VM_Translate_OnlySecrets");
             IsError = false;
             return false;
         }
@@ -918,8 +942,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             detectionText: detectionText.Length > 0 ? detectionText : session.MaskedText.Trim(),
             saveToHistory: false,
             transformOutput: session.Restore,
-            runningStatus: "Translating safely…",
-            formatSuccessStatus: outcome => $"Safe ({outcome.Elapsed.TotalSeconds:0.1}s) · secrets not sent");
+            runningStatus: Loc.T("VM_Translate_TranslatingSafely"),
+            formatSuccessStatus: outcome => Loc.T("VM_Quick_DoneSafe", outcome.Elapsed.TotalSeconds));
 
         if (ok && !disposed)
         {
@@ -1000,7 +1024,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (InsertAsync is { } insertAsync)
         {
             IsInserting = true;
-            Status = "Pasting…";
+            Status = Loc.T("VM_Quick_Pasting");
             IsError = false;
             bool ok;
             try
@@ -1024,7 +1048,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             }
             else
             {
-                Status = "Could not paste into target app. Use Copy instead.";
+                Status = Loc.T("VM_Quick_PasteFailed");
                 IsError = true;
                 ActivateRequested?.Invoke(this, EventArgs.Empty);
             }
@@ -1055,6 +1079,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;
         if (IsBusy) coordinator.Cancel();

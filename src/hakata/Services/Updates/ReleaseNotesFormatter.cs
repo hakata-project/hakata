@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -19,7 +20,7 @@ internal sealed record NoteLine(NoteLineKind Kind, IReadOnlyList<NoteRun> Runs, 
 /// </summary>
 internal static partial class ReleaseNotesFormatter
 {
-    internal const string NoNotes = "No release notes were provided.";
+    internal static string NoNotes => Loc.T("Services_Updates_NoNotes");
 
     /// <summary>Upper bound for the notes (32 KB): long enough for real release notes, short enough to keep the window light.</summary>
     internal const int MaxBodyLength = 32 * 1024;

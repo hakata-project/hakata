@@ -37,8 +37,8 @@ public sealed partial class ProvidersViewModel : Observable
     public ObservableCollection<ProviderRow> Rows { get; } = [];
 
     public bool KeyRevealed => ShowKey;
-    public string KeyToggleText => ShowKey ? "Hide" : "Show";
-    public string KeyToggleAutomationName => ShowKey ? "Hide API keys" : "Show API keys";
+    public string KeyToggleText => ShowKey ? Loc.T("SettingsVM_Providers_Hide") : Loc.T("SettingsVM_Providers_Show");
+    public string KeyToggleAutomationName => ShowKey ? Loc.T("SettingsVM_Providers_HideKeys") : Loc.T("SettingsVM_Providers_ShowKeys");
     public MaterialIconKind KeyIcon => ShowKey ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
     public bool HasMultipleProviders => Rows.Count > 1;
     public bool HasLoadedAnyCatalog => Rows.Any(r => r.Models.Count > 0 || r.SpeechCatalog.Count > 0 || r.SoundCatalog.Count > 0);
@@ -79,6 +79,13 @@ public sealed partial class ProvidersViewModel : Observable
         }
         // the dialog never opens on a bare list: a first row is always there to be typed into
         if (Rows.Count == 0) Rows.Add(new ProviderRow(this, new ProviderConfig { Name = NextProviderName() }));
+        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+    }
+
+    void RefreshLocalized()
+    {
+        Notify(nameof(KeyToggleText), nameof(KeyToggleAutomationName));
+        foreach (var row in Rows) row.RefreshLocalized();
     }
 
     /// <summary>The provider a name refers to; a slot that names none, or a name that is gone, gets the first.</summary>
@@ -134,7 +141,7 @@ public sealed partial class ProvidersViewModel : Observable
     {
         for (var i = Rows.Count + 1; ; i++)
         {
-            var candidate = "Provider " + i;
+            var candidate = Loc.T("SettingsVM_Providers_DefaultName", i);
             if (!Rows.Any(r => ProviderConfig.SameName(r.Name, candidate))) return candidate;
         }
     }
@@ -232,8 +239,8 @@ public sealed partial class ProvidersViewModel : Observable
                     pickedDefault = catalog[0].Id;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (OperationCanceledException) { failures.Add($"{row.Label}: timed out"); }
-            catch (Exception ex) { failures.Add($"{row.Label}: {ex.Message}"); }
+            catch (OperationCanceledException) { failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label)); }
+            catch (Exception ex) { failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, ex.Message)); }
             IReadOnlyList<ModelListing> speech, sound;
             try
             {
@@ -245,7 +252,7 @@ public sealed partial class ProvidersViewModel : Observable
             {
                 // the row's own timeout fired after its chat catalog answered, so rowCts is already
                 // expired: record the failure and keep walking instead of aborting the other providers
-                var timeout = $"{row.Label}: timed out";
+                var timeout = Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label);
                 if (!failures.Contains(timeout)) failures.Add(timeout); // the chat call may have recorded it already
                 speech = sound = Array.Empty<ModelListing>();
             }
@@ -289,27 +296,37 @@ public sealed partial class ProvidersViewModel : Observable
             if (configured.Count == 0)
             {
                 // first run: an empty field is not a failed connection
-                ModelStatus = probe ? "Enter the provider's API link first." : "";
+                ModelStatus = probe ? Loc.T("SettingsVM_Providers_EnterApiLinkFirst") : "";
                 return;
             }
             ModelsLoading = true;
-            ModelStatus = probe ? "Connecting…" : "Loading models…";
+            ModelStatus = probe ? Loc.T("SettingsVM_Providers_Connecting") : Loc.T("SettingsVM_Providers_LoadingModels");
 
             var (failures, fetched) = await FetchCatalogsAsync(ct);
             var picked = ApplyCatalogs(fetched);
 
-            var verb = probe ? "Connected" : "Loaded";
             var first = configured[0];
-            ModelStatus = failures.Count == 0
-                ? Rows.Count == 1
-                    ? first.Models.Count == 0
-                        ? $"{verb} - the provider listed no models. Type a model id."
-                        : $"{verb} - {first.Models.Count} models available."
-                    : $"{verb} - {configured.Count} providers ({string.Join(", ", configured.Select(r => $"{r.Label}: {r.Models.Count}"))})."
-                : probe
-                    ? "Connection failed: " + string.Join(" ", failures)
-                    : "Model list unavailable - type a model id, or press Test to check the connection.";
-            if (picked.Count > 0) ModelStatus += $" Using {string.Join(", ", picked)}.";
+            if (failures.Count == 0)
+            {
+                if (Rows.Count == 1)
+                {
+                    ModelStatus = first.Models.Count == 0
+                        ? Loc.T(probe ? "SettingsVM_Providers_ConnectedNoModels" : "SettingsVM_Providers_LoadedNoModels")
+                        : Loc.T(probe ? "SettingsVM_Providers_ConnectedCount" : "SettingsVM_Providers_LoadedCount", first.Models.Count);
+                }
+                else
+                {
+                    var counts = string.Join(", ", configured.Select(r => Loc.T("SettingsVM_Providers_ProviderModelCount", r.Label, r.Models.Count)));
+                    ModelStatus = Loc.T(probe ? "SettingsVM_Providers_ConnectedMulti" : "SettingsVM_Providers_LoadedMulti", configured.Count, counts);
+                }
+            }
+            else
+            {
+                ModelStatus = probe
+                    ? Loc.T("SettingsVM_Providers_ConnectionFailed", string.Join(" ", failures))
+                    : Loc.T("SettingsVM_Providers_ModelListUnavailable");
+            }
+            if (picked.Count > 0) ModelStatus += " " + Loc.T("SettingsVM_Providers_UsingPicked", string.Join(", ", picked));
 
             NotifyCatalogState();
             owner.OnCatalogsLoaded(); // rebuilds the slot pickers, prices and efforts from the fresh listings
@@ -318,15 +335,15 @@ public sealed partial class ProvidersViewModel : Observable
         catch (OperationCanceledException)
         {
             ModelStatus = probe
-                ? "Connection failed: timed out"
-                : "Model list unavailable - type a model id, or press Test to check the connection.";
+                ? Loc.T("SettingsVM_Providers_ConnectionFailedTimedOut")
+                : Loc.T("SettingsVM_Providers_ModelListUnavailable");
         }
         catch (Exception ex)
         {
             // the silent auto-load must not shout a raw provider error at a first-run user
             ModelStatus = probe
-                ? "Connection failed: " + ex.Message
-                : "Model list unavailable - type a model id, or press Test to check the connection.";
+                ? Loc.T("SettingsVM_Providers_ConnectionFailed", ex.Message)
+                : Loc.T("SettingsVM_Providers_ModelListUnavailable");
         }
         finally
         {
@@ -353,5 +370,23 @@ public sealed partial class ProvidersViewModel : Observable
         {
             return Array.Empty<ModelListing>();
         }
+    }
+}
+
+internal static class WeakLanguageSubscription
+{
+    /// <summary>Subscribes <paramref name="target"/> to <see cref="Loc.LanguageChanged"/> weakly so short-lived view models never leak.</summary>
+    internal static void Subscribe<T>(T target, Action<T> onChanged) where T : class
+    {
+        var weak = new WeakReference<T>(target);
+        Action? handler = null;
+        handler = () =>
+        {
+            if (weak.TryGetTarget(out var live))
+                onChanged(live);
+            else
+                Loc.Instance.LanguageChanged -= handler;
+        };
+        Loc.Instance.LanguageChanged += handler;
     }
 }

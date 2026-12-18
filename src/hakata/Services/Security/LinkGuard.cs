@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -48,8 +49,8 @@ internal static class LinkGuard
             catch (Exception e) { last = e; socket.Dispose(); }
         }
         if (!hadPublic)
-            throw new HttpRequestException($"the file host {host} resolves only to local or private addresses");
-        throw last ?? new HttpRequestException($"could not connect to {host}");
+            throw new HttpRequestException(Loc.T("Errors_LinkLocalOrPrivateHost", host));
+        throw last ?? new HttpRequestException(Loc.T("Errors_LinkConnectFailed", host));
     }
 
     /// <summary>

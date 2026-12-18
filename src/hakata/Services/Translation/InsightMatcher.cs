@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hakata.Infrastructure;
 using Hakata.Models;
 
 namespace Hakata.Services;
@@ -34,14 +35,14 @@ internal static class InsightMatcher
         if (end > start)
         {
             var updated = string.Concat(current.AsSpan(0, start), text, current.AsSpan(end));
-            result = new ReplacementResult(updated, start + text.Length, "Replaced selection");
+            result = new ReplacementResult(updated, start + text.Length, Loc.T("Services_Insight_ReplacedSelection"));
             return true;
         }
 
         if (insight is not null && TryFindMatch(current, insight, text, out var matchStart, out var matchLength))
         {
             var updated = string.Concat(current.AsSpan(0, matchStart), text, current.AsSpan(matchStart + matchLength));
-            result = new ReplacementResult(updated, matchStart + text.Length, "Replaced variant");
+            result = new ReplacementResult(updated, matchStart + text.Length, Loc.T("Services_Insight_ReplacedVariant"));
             return true;
         }
 

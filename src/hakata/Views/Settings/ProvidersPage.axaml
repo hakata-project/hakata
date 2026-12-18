@@ -2,32 +2,33 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ProvidersPage"
              x:DataType="vm:SettingsViewModel"
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Providers"
-                          Subtitle="Any OpenAI-compatible chat completions API; tiers without a specific provider use the first one."
-                          HelpExplanation="Any OpenAI-compatible chat completions API: OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, vLLM… Add as many as you like; a tier that does not pick one uses the first provider on this list.">
+                          Title="{loc:Tr Settings_Providers_Title}"
+                          Subtitle="{loc:Tr Settings_Providers_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Providers_Help}">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <c:IconButton Classes="settings" Icon="{Binding Providers.KeyIcon}" Label="{Binding Providers.KeyToggleText}"
                       Command="{Binding Providers.ToggleKeyCommand}"
-                      ToolTip.Tip="Show or hide every provider's key"
+                      ToolTip.Tip="{loc:Tr Settings_Providers_ToggleKey_Tip}"
                       AutomationProperties.Name="{Binding Providers.KeyToggleAutomationName}"/>
-        <c:IconButton Classes="settings" Icon="Refresh" Label="Reload"
+        <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_Common_Reload_Label}"
                       Command="{Binding Providers.RefreshModelsCommand}"
-                      ToolTip.Tip="Reload every provider's model list"
-                      AutomationProperties.Name="Reload models"/>
-        <c:IconButton Classes="settings" Icon="TestTube" Label="Test"
+                      ToolTip.Tip="{loc:Tr Settings_Providers_Reload_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Common_ReloadModels_AutoName}"/>
+        <c:IconButton Classes="settings" Icon="TestTube" Label="{loc:Tr Settings_Providers_Test_Label}"
                       Command="{Binding Providers.TestConnectionCommand}"
-                      ToolTip.Tip="Check the URLs and keys against each provider's /models endpoint"
-                      AutomationProperties.Name="Test provider connections"/>
-        <c:IconButton Classes="settings" Icon="PlusThick" Label="Add"
+                      ToolTip.Tip="{loc:Tr Settings_Providers_Test_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Providers_Test_AutoName}"/>
+        <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_Add_Label}"
                       Command="{Binding Providers.AddProviderCommand}"
-                      ToolTip.Tip="Add another provider, e.g. OpenRouter beside a local server"
-                      AutomationProperties.Name="Add provider"/>
+                      ToolTip.Tip="{loc:Tr Settings_Providers_Add_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Providers_Add_AutoName}"/>
       </StackPanel>
     </c:SettingsPageHeader>
 
@@ -35,7 +36,7 @@
       <StackPanel>
         <Border Classes="card page" IsVisible="{Binding IsFirstRun}">
           <TextBlock Classes="hint"
-                     Text="Paste the API link of any OpenAI-compatible provider. Its model list and default model are filled in from the link; add a key if the provider asks for one."/>
+                     Text="{loc:Tr Settings_Providers_FirstRunHint}"/>
         </Border>
 
         <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Providers.ModelsLoading}"
@@ -55,39 +56,39 @@
                 <StackPanel Spacing="10">
                   <!-- Card header row: Name + Base URL + Remove -->
                   <Grid ColumnDefinitions="*,12,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="Name"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="Base URL"/>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_Name_Label}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
                     <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
-                             ToolTip.Tip="Name shown in the Models and Speech provider pickers"
-                             AutomationProperties.Name="Provider name"/>
+                             ToolTip.Tip="{loc:Tr Settings_Providers_Name_Tip}"
+                             AutomationProperties.Name="{loc:Tr Settings_Providers_Name_AutoName}"/>
                     <TextBox x:Name="BaseUrlBox" Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
                              PlaceholderText="https://host/v1"
-                             AutomationProperties.Name="Provider base URL"/>
+                             AutomationProperties.Name="{loc:Tr Settings_Providers_BaseUrl_AutoName}"/>
                     <c:IconButton Grid.Row="1" Grid.Column="3" Icon="Close" Classes="quiet"
                                   Command="{Binding RemoveCommand}" VerticalAlignment="Center" Margin="6,0,0,0"
-                                  ToolTip.Tip="Remove this provider" AutomationProperties.Name="Remove provider"/>
+                                  ToolTip.Tip="{loc:Tr Settings_Providers_Remove_Tip}" AutomationProperties.Name="{loc:Tr Settings_Providers_Remove_AutoName}"/>
                   </Grid>
 
                   <!-- API key + Default model -->
                   <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="API key (optional)"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="Default model"/>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Providers_ApiKey_Label}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Providers_DefaultModel_Label}"/>
                     <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ApiKey, Mode=TwoWay}"
                              PasswordChar="●" RevealPassword="{Binding KeyRevealed}"
-                             AutomationProperties.Name="Provider API key"/>
+                             AutomationProperties.Name="{loc:Tr Settings_Providers_ApiKey_AutoName}"/>
                     <c:ModelPicker Grid.Row="1" Grid.Column="2" Text="{Binding Model, Mode=TwoWay}"
                                    ItemsSource="{Binding Models}"
                                    FavoriteModels="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).FavoriteModels}"
                                    ToggleFavoriteCommand="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ToggleFavoriteModelCommand}"
-                                   PlaceholderText="leave empty or click Reload"
-                                   ToolTip.Tip="This provider's default model: used by any tier routed to this provider without its own model override."
-                                   AutomationProperties.Name="Provider default model"/>
+                                   PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"
+                                   ToolTip.Tip="{loc:Tr Settings_Providers_DefaultModel_Tip}"
+                                   AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
                   </Grid>
 
                   <TextBlock Text="{Binding HttpWarn}"
                              IsVisible="{Binding HttpWarn, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
                              Classes="hint error"
-                             AutomationProperties.Name="HTTP warning"/>
+                             AutomationProperties.Name="{loc:Tr Settings_Providers_HttpWarn_AutoName}"/>
 
                   <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
@@ -96,12 +97,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <c:DisclosureToggle IsChecked="{Binding ExtraModelsExpanded, Mode=TwoWay}"
                                           Label="{Binding ExtraModelsHeader}"
-                                          AutomationProperties.Name="Toggle additional models"/>
-                      <c:HelpDot Explanation="Models listed here appear in the main window's header quick-switcher menu and in tier pickers, even if the provider's /models endpoint omits them."/>
+                                          AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModels_AutoName}"/>
+                      <c:HelpDot Explanation="{loc:Tr Settings_Providers_ExtraModels_Help}"/>
                     </StackPanel>
                     <StackPanel Spacing="6" IsVisible="{Binding ExtraModelsExpanded}">
                       <TextBlock Classes="hint"
-                                 Text="Shown in the main window's quick model switcher and tier pickers, even if /models omits them."/>
+                                 Text="{loc:Tr Settings_Providers_ExtraModels_Desc}"/>
                       <ItemsControl ItemsSource="{Binding ExtraModels}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate>
@@ -114,20 +115,20 @@
                               <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
                                              ItemsSource="{Binding Models}"
                                              ShowClearButton="False"
-                                             PlaceholderText="model id for quick switcher or unlisted models"
-                                             ToolTip.Tip="Offered in the header quick-switcher and tier pickers"
-                                             AutomationProperties.Name="Optional model"/>
+                                             PlaceholderText="{loc:Tr Settings_Providers_ExtraModel_Placeholder}"
+                                             ToolTip.Tip="{loc:Tr Settings_Providers_ExtraModel_Tip}"
+                                             AutomationProperties.Name="{loc:Tr Settings_Providers_ExtraModel_AutoName}"/>
                               <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Command="{Binding RemoveCommand}"
                                             Margin="6,0,0,0"
-                                            ToolTip.Tip="Remove this optional model" AutomationProperties.Name="Remove optional model"/>
+                                            ToolTip.Tip="{loc:Tr Settings_Providers_RemoveExtraModel_Tip}" AutomationProperties.Name="{loc:Tr Settings_Providers_RemoveExtraModel_AutoName}"/>
                             </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <c:IconButton Classes="settings" Icon="PlusThick" Label="Add model"
+                      <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_AddExtraModel_Label}"
                                     Command="{Binding AddExtraModelCommand}" HorizontalAlignment="Left"
-                                    ToolTip.Tip="Add a model id to the quick switcher and tier pickers"
-                                    AutomationProperties.Name="Add optional model"/>
+                                    ToolTip.Tip="{loc:Tr Settings_Providers_AddExtraModel_Tip}"
+                                    AutomationProperties.Name="{loc:Tr Settings_Providers_AddExtraModel_AutoName}"/>
                     </StackPanel>
                   </StackPanel>
                 </StackPanel>
@@ -140,19 +141,19 @@
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <c:DisclosureToggle IsChecked="{Binding NetworkAdvancedExpanded, Mode=TwoWay}"
-                                  Label="Advanced network"
-                                  AutomationProperties.Name="Toggle advanced network settings"/>
-              <c:HelpDot Explanation="Optional HTTP/SOCKS proxy and custom HTTP headers (such as HTTP-Referer or X-Title) sent on provider requests."/>
+                                  Label="{loc:Tr Settings_Providers_NetworkAdvanced_Title}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Providers_NetworkAdvanced_AutoName}"/>
+              <c:HelpDot Explanation="{loc:Tr Settings_Providers_NetworkAdvanced_Help}"/>
             </StackPanel>
 
             <StackPanel Spacing="10" IsVisible="{Binding NetworkAdvancedExpanded}">
-              <c:SettingsRow Title="HTTP proxy"
-                             Description="Leave empty for direct connections">
+              <c:SettingsRow Title="{loc:Tr Settings_Providers_Proxy_Title}"
+                             Description="{loc:Tr Settings_Providers_Proxy_Desc}">
                 <TextBox x:Name="ProxyUrlBox" Width="280"
                          Text="{Binding ProxyUrl, Mode=TwoWay}"
-                         PlaceholderText="http://127.0.0.1:8080 or socks5://127.0.0.1:1080"
-                         ToolTip.Tip="Optional HTTP, HTTPS, or SOCKS5 proxy URL for provider requests"
-                         AutomationProperties.Name="HTTP proxy URL"/>
+                         PlaceholderText="{loc:Tr Settings_Providers_Proxy_Placeholder}"
+                         ToolTip.Tip="{loc:Tr Settings_Providers_Proxy_Tip}"
+                         AutomationProperties.Name="{loc:Tr Settings_Providers_Proxy_AutoName}"/>
               </c:SettingsRow>
 
               <Border Height="1" Background="{DynamicResource LineSoft}"/>
@@ -160,13 +161,13 @@
               <StackPanel x:Name="CustomHeadersPanel" Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
-                    <TextBlock FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextMain}" Text="Custom headers"/>
-                    <TextBlock Classes="hint" Text="Extra HTTP headers sent on provider requests (e.g. HTTP-Referer, X-Title)"/>
+                    <TextBlock FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextMain}" Text="{loc:Tr Settings_Providers_Headers_Title}"/>
+                    <TextBlock Classes="hint" Text="{loc:Tr Settings_Providers_Headers_Desc}"/>
                   </StackPanel>
-                  <c:IconButton Grid.Column="1" Classes="settings" Icon="PlusThick" Label="Add header"
+                  <c:IconButton Grid.Column="1" Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Providers_AddHeader_Label}"
                                 Command="{Binding AddCustomHeaderCommand}" VerticalAlignment="Center"
-                                ToolTip.Tip="Add a custom HTTP header"
-                                AutomationProperties.Name="Add custom header"/>
+                                ToolTip.Tip="{loc:Tr Settings_Providers_AddHeader_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Providers_AddHeader_AutoName}"/>
                 </Grid>
                 <ItemsControl x:Name="CustomHeadersList" ItemsSource="{Binding CustomHeaders}">
                   <ItemsControl.ItemsPanel>
@@ -178,15 +179,15 @@
                     <DataTemplate x:DataType="vm:SettingsViewModel+CustomHeaderRow">
                       <Grid ColumnDefinitions="*,8,*,Auto">
                         <TextBox Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
-                                 PlaceholderText="Header name"
-                                 AutomationProperties.Name="Custom header name"/>
+                                 PlaceholderText="{loc:Tr Settings_Providers_HeaderName_Placeholder}"
+                                 AutomationProperties.Name="{loc:Tr Settings_Providers_HeaderName_AutoName}"/>
                         <TextBox Grid.Column="2" Text="{Binding Value, Mode=TwoWay}"
-                                 PlaceholderText="Header value"
-                                 AutomationProperties.Name="Custom header value"/>
+                                 PlaceholderText="{loc:Tr Settings_Providers_HeaderValue_Placeholder}"
+                                 AutomationProperties.Name="{loc:Tr Settings_Providers_HeaderValue_AutoName}"/>
                         <c:IconButton Grid.Column="3" Icon="Close" Classes="quiet"
                                       Command="{Binding RemoveCommand}" Margin="6,0,0,0"
-                                      ToolTip.Tip="Remove this custom header"
-                                      AutomationProperties.Name="Remove custom header"/>
+                                      ToolTip.Tip="{loc:Tr Settings_Providers_RemoveHeader_Tip}"
+                                      AutomationProperties.Name="{loc:Tr Settings_Providers_RemoveHeader_AutoName}"/>
                       </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

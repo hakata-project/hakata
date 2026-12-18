@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hakata.Infrastructure;
 
 namespace Hakata.Models;
 
@@ -41,7 +42,9 @@ public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Est
 
     /// <summary>"↑123 ↓456 tokens" with the approx marker - the one format the footer and the sidebar share.</summary>
     public static string TokensText(int promptTokens, int completionTokens, bool estimated) =>
-        $"↑{promptTokens} ↓{completionTokens} tokens" + (estimated ? " (approx.)" : "");
+        estimated
+            ? Loc.T("Models_Pricing_TokensApprox", promptTokens, completionTokens)
+            : Loc.T("Models_Pricing_Tokens", promptTokens, completionTokens);
 }
 
 /// <summary>What the request and the response cost: the cost the provider reported when it gave one, else the prices the user entered.</summary>

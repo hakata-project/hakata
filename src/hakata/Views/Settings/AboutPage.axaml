@@ -1,15 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.AboutPage"
              x:DataType="vm:AboutViewModel"
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="About"
-                          Subtitle="Build information, license, and release updates."
-                          HelpExplanation="The version is the number this build was compiled with. Check for updates checks the latest published release: installed Windows builds can download and apply updates in place; portable builds open the release page."/>
+                          Title="{loc:Tr Settings_About_Title}"
+                          Subtitle="{loc:Tr Settings_About_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_About_Help}"/>
 
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel>
@@ -18,20 +19,20 @@
             <Image Source="/Assets/app.png" Width="52" Height="52" Stretch="Uniform"
                    VerticalAlignment="Top"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
-                   AutomationProperties.Name="Hakata icon"/>
+                   AutomationProperties.Name="{loc:Tr Settings_About_Icon_AutoName}"/>
             <StackPanel Grid.Column="1" Spacing="5">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{Binding SoftwareName}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <c:ChipBadge Text="{Binding VersionLabel}"/>
               </StackPanel>
               <TextBlock Classes="hint"
-                         Text="Desktop text translator, wired to your own provider - any OpenAI-compatible chat completions API."/>
+                         Text="{loc:Tr Settings_About_Tagline}"/>
               <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,2,0,0">
                 <Button Classes="linkButton"
                         IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
-                        ToolTip.Tip="Open the project page in your browser"
-                        AutomationProperties.Name="Open the project page">
-                  <TextBlock Classes="link" Text="Project page"/>
+                        ToolTip.Tip="{loc:Tr Settings_About_ProjectPage_Tip}"
+                        AutomationProperties.Name="{loc:Tr Settings_About_ProjectPage_AutoName}">
+                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_ProjectPage_Text}"/>
                 </Button>
                 <TextBlock Classes="field" Text="·" IsVisible="{Binding HasRepository}" VerticalAlignment="Center"/>
                 <TextBlock Classes="field" Text="{Binding Copyright}" VerticalAlignment="Center"/>
@@ -39,33 +40,33 @@
                 <TextBlock Classes="field" Text="{Binding LicenseLabel}" VerticalAlignment="Center"/>
                 <Button Classes="linkButton"
                         Command="{Binding OpenLicenseCommand}"
-                        ToolTip.Tip="Open the GNU Affero General Public License v3 page in your browser"
-                        AutomationProperties.Name="Open the AGPL-3.0 license">
-                  <TextBlock Classes="link" Text="License"/>
+                        ToolTip.Tip="{loc:Tr Settings_About_License_Tip}"
+                        AutomationProperties.Name="{loc:Tr Settings_About_License_AutoName}">
+                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_License_Text}"/>
                 </Button>
               </WrapPanel>
             </StackPanel>
           </Grid>
         </Border>
 
-        <c:SettingsSection Header="Updates">
+        <c:SettingsSection Header="{loc:Tr Settings_About_Updates_Header}">
           <c:SettingsSection.HeaderAction>
-            <c:IconButton Classes="settings" Icon="Refresh" Label="Check for updates"
+            <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_About_CheckUpdates_Label}"
                           Command="{Binding CheckCommand}"
-                          ToolTip.Tip="Read the latest published release and compare it with this build"
-                          AutomationProperties.Name="Check for updates"/>
+                          ToolTip.Tip="{loc:Tr Settings_About_CheckUpdates_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_About_CheckUpdates_AutoName}"/>
           </c:SettingsSection.HeaderAction>
 
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Check for updates at launch"
-                         Description="Read the release feed quietly when the app starts">
+          <c:SettingsRow Title="{loc:Tr Settings_About_AutoCheck_Title}"
+                         Description="{loc:Tr Settings_About_AutoCheck_Desc}">
             <ToggleSwitch IsChecked="{Binding AutoCheck, Mode=TwoWay}"
-                          AutomationProperties.Name="Check for updates at launch"
-                          ToolTip.Tip="Read the release feed quietly when the app starts; only a newer release shows itself, as the Update icon on the Settings button"/>
+                          AutomationProperties.Name="{loc:Tr Settings_About_AutoCheck_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
           </c:SettingsRow>
 
           <TextBlock Classes="hint" IsVisible="{Binding NoReleaseFeed}"
-                     Text="This build has no release feed configured yet, so the check has nothing to read."/>
+                     Text="{loc:Tr Settings_About_NoReleaseFeed}"/>
           <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding HasStatus}"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasUpdate}">
             <TextBlock Classes="small" Text="{Binding UpdateSummary}" VerticalAlignment="Center"
@@ -73,9 +74,9 @@
             <Button Grid.Column="1" Classes="linkButton"
                     VerticalAlignment="Center"
                     Command="{Binding ShowDetailsCommand}"
-                    ToolTip.Tip="Open the update window with the release notes"
-                    AutomationProperties.Name="Show the release notes">
-              <TextBlock Classes="link" Text="What's new"/>
+                    ToolTip.Tip="{loc:Tr Settings_About_WhatsNew_Tip}"
+                    AutomationProperties.Name="{loc:Tr Settings_About_WhatsNew_AutoName}">
+              <TextBlock Classes="link" Text="{loc:Tr Settings_About_WhatsNew_Text}"/>
             </Button>
           </Grid>
           </StackPanel>

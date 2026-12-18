@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.SpeechPage"
              x:DataType="vm:SettingsViewModel"
@@ -14,13 +15,13 @@
 
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Speech"
-                          Subtitle="Microphone transcription (/audio/transcriptions) and read-aloud (/audio/speech)."
-                          HelpExplanation="The mic button in the source toolbar posts your recording to /audio/transcriptions. The sound button in the translation toolbar posts the translation to /audio/speech and plays what comes back. Both use the provider picked in each section below, and derive the URL from it when the override URL field is empty.">
-      <c:IconButton Classes="settings" Icon="Refresh" Label="Reload"
+                          Title="{loc:Tr Settings_Speech_Title}"
+                          Subtitle="{loc:Tr Settings_Speech_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Speech_Help}">
+      <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_Common_Reload_Label}"
                     Command="{Binding Providers.RefreshModelsCommand}"
-                    ToolTip.Tip="Load or refresh every provider's model and voice lists"
-                    AutomationProperties.Name="Reload speech models"/>
+                    ToolTip.Tip="{loc:Tr Settings_Speech_Reload_Tip}"
+                    AutomationProperties.Name="{loc:Tr Settings_Speech_Reload_AutoName}"/>
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
@@ -30,121 +31,121 @@
         <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
-        <c:SettingsSection Header="Speech to text"
-                           Description="Dictation from the source toolbar microphone.">
+        <c:SettingsSection Header="{loc:Tr Settings_Speech_Stt_Header}"
+                           Description="{loc:Tr Settings_Speech_Stt_Desc}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Provider"
-                         Description="Which provider handles transcription requests"
+          <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                         Description="{loc:Tr Settings_Speech_SttProvider_Desc}"
                          IsVisible="{Binding Providers.HasMultipleProviders}">
             <c:SearchablePicker x:Name="SpeechProviderBox" Width="240" ShowSearch="False"
                       ItemsSource="{Binding Slots.SpeechProviders}"
                       SelectedItem="{Binding Slots.SpeechProviderChoice, Mode=TwoWay}"
                       ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
-                      AutomationProperties.Name="Speech to text provider"/>
+                      AutomationProperties.Name="{loc:Tr Settings_Speech_SttProvider_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Model"
-                         Description="Leave empty to use provider default"
+          <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                         Description="{loc:Tr Settings_Speech_Default_Desc}"
                          ShowDivider="{Binding Providers.HasMultipleProviders}"
-                         HelpExplanation="Picked from the provider's audio model list when it publishes one, or type any model ID. Leave empty to let the provider use its default.">
+                         HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
             <c:ModelPicker x:Name="SpeechModelBox" Width="240"
                            Text="{Binding Slots.SpeechModel, Mode=TwoWay}"
                            ItemsSource="{Binding Slots.SpeechProviderModels}"
                            FavoriteModels="{Binding FavoriteModels}"
                            ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                           PlaceholderText="provider default"
-                           AutomationProperties.Name="Speech to text model"/>
+                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_SttModel_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Transcription URL"
-                         Description="Optional; leave empty to derive from provider"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_SttUrl_Title}"
+                         Description="{loc:Tr Settings_Speech_Url_Desc}"
                          HelpExplanation="{Binding SpeechUrlHint}"
                          ShowDivider="True">
             <TextBox x:Name="SpeechUrlBox" Width="240" Text="{Binding SpeechUrl, Mode=TwoWay}"
-                     PlaceholderText="leave empty to derive it"
-                     AutomationProperties.Name="Transcription endpoint"/>
+                     PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
+                     AutomationProperties.Name="{loc:Tr Settings_Speech_SttUrl_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Price per minute"
-                         Description="Manual fallback when provider omits cost"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_SttPrice_Title}"
+                         Description="{loc:Tr Settings_Speech_Price_Desc}"
                          ShowDivider="True">
             <NumericUpDown x:Name="SpeechPriceBox" Classes="price"
                            Value="{Binding SpeechPricePerMinute, Mode=TwoWay}"
-                           AutomationProperties.Name="Manual transcription price per minute"/>
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_SttPrice_AutoName}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="Text to sound"
-                           Description="Read-aloud playback from the translation toolbar.">
+        <c:SettingsSection Header="{loc:Tr Settings_Speech_Tts_Header}"
+                           Description="{loc:Tr Settings_Speech_Tts_Desc}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Provider"
-                         Description="Which provider handles read-aloud synthesis"
+          <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                         Description="{loc:Tr Settings_Speech_TtsProvider_Desc}"
                          IsVisible="{Binding Providers.HasMultipleProviders}">
             <c:SearchablePicker x:Name="SoundProviderBox" Width="240" ShowSearch="False"
                       ItemsSource="{Binding Slots.SoundProviders}"
                       SelectedItem="{Binding Slots.SoundProviderChoice, Mode=TwoWay}"
                       ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
-                      AutomationProperties.Name="Text to sound provider"/>
+                      AutomationProperties.Name="{loc:Tr Settings_Speech_TtsProvider_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Model"
-                         Description="Leave empty to use provider default"
+          <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                         Description="{loc:Tr Settings_Speech_Default_Desc}"
                          ShowDivider="{Binding Providers.HasMultipleProviders}"
-                         HelpExplanation="Picked from the provider's audio model list when it publishes one, or type any model ID. Leave empty to let the provider use its default.">
+                         HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
             <c:ModelPicker x:Name="SoundModelBox" Width="240"
                            Text="{Binding Slots.SoundModel, Mode=TwoWay}"
                            ItemsSource="{Binding Slots.SoundProviderModels}"
                            FavoriteModels="{Binding FavoriteModels}"
                            ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                           PlaceholderText="provider default"
-                           AutomationProperties.Name="Text to sound model"/>
+                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_TtsModel_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Voice"
-                         Description="Leave empty to use provider default"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_Voice_Title}"
+                         Description="{loc:Tr Settings_Speech_Default_Desc}"
                          ShowDivider="True"
-                         HelpExplanation="Voices published by the provider for the model above, or OpenAI voice names when no TTS catalog is published. Leave empty to use the provider's default voice.">
+                         HelpExplanation="{loc:Tr Settings_Speech_Voice_Help}">
             <c:ModelPicker x:Name="SoundVoiceBox" Width="240"
                            Text="{Binding SoundVoice, Mode=TwoWay}"
                            ItemsSource="{Binding SoundVoices}"
-                           PlaceholderText="provider default"
-                           AutomationProperties.Name="Voice"/>
+                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_Voice_Title}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Sound URL"
-                         Description="Optional; leave empty to derive from provider"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsUrl_Title}"
+                         Description="{loc:Tr Settings_Speech_Url_Desc}"
                          HelpExplanation="{Binding SoundUrlHint}"
                          ShowDivider="True">
             <TextBox x:Name="SoundUrlBox" Width="240" Text="{Binding SoundUrl, Mode=TwoWay}"
-                     PlaceholderText="leave empty to derive it"
-                     AutomationProperties.Name="Sound endpoint"/>
+                     PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
+                     AutomationProperties.Name="{loc:Tr Settings_Speech_TtsUrl_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Price per 1M characters"
-                         Description="Manual fallback when provider omits cost"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsPrice_Title}"
+                         Description="{loc:Tr Settings_Speech_Price_Desc}"
                          ShowDivider="True">
             <NumericUpDown x:Name="SoundPriceBox" Classes="price"
                            Value="{Binding SoundPricePerMChars, Mode=TwoWay}"
-                           AutomationProperties.Name="Manual synthesis price per million characters"/>
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_TtsPrice_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Cache generated audio"
-                         Description="Reuse local clips for identical translation, model, and voice"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheAudio_Title}"
+                         Description="{loc:Tr Settings_Speech_CacheAudio_Desc}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="SoundCacheToggle" IsChecked="{Binding CacheSound, Mode=TwoWay}"
-                          AutomationProperties.Name="Cache generated audio"
-                          ToolTip.Tip="Keeps each rendered clip in the sound-cache folder under the app data folder. The same translation, model and voice then plays without a request; turning this off always renders fresh audio and stores nothing."/>
+                          AutomationProperties.Name="{loc:Tr Settings_Speech_CacheAudio_Title}"
+                          ToolTip.Tip="{loc:Tr Settings_Speech_CacheAudio_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Cached history entries"
-                         Description="Keep audio for the last N entries (favorites always kept)"
+          <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheEntries_Title}"
+                         Description="{loc:Tr Settings_Speech_CacheEntries_Desc}"
                          IsEnabled="{Binding CacheSound}"
                          ShowDivider="True">
             <NumericUpDown x:Name="SoundCacheEntriesBox" Minimum="0"
                            Maximum="200" Increment="5" FormatString="0"
                            Value="{Binding SoundCacheEntries, Mode=TwoWay}"
-                           AutomationProperties.Name="Cached history entries"/>
+                           AutomationProperties.Name="{loc:Tr Settings_Speech_CacheEntries_Title}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>

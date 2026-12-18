@@ -139,7 +139,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var mods = (uint)binding.Modifiers | Win32Input.MOD_NOREPEAT;
         if (!Win32Input.RegisterHotKey(hostHandle, HotkeyId, mods, binding.VirtualKey))
-            RegistrationError = $"Could not register global hotkey {binding.Canonical} (it may already be in use).";
+            RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical);
         else
             hotkeyRegistered = true;
 

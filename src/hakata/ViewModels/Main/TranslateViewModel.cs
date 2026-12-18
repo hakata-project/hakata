@@ -30,7 +30,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// run keeps going but stops repainting the panes; its result still lands in the history list.</summary>
     int shown;
     /// <summary>Why the shown result is stale: the source was edited, or a preset changed the options.</summary>
-    string staleReason = "Source edited";
+    string staleReasonKey = "VM_Translate_StaleSourceEdited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
     string shownSource = "";
     string? allowedSecretText;
@@ -67,8 +67,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         get
         {
-            if (!settings.HasProvider) return "no provider connected";
-            return settings.EffectiveModel is { Length: > 0 } model ? model : "no model set";
+            if (!settings.HasProvider) return Loc.T("VM_Translate_NoProvider");
+            return settings.EffectiveModel is { Length: > 0 } model ? model : Loc.T("VM_Translate_NoModel");
         }
     }
 
@@ -182,6 +182,25 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
             statusSink, AddCost, coordinator);
         Speak.PropertyChanged += OnSpeakPropertyChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
+    }
+
+    void OnLanguageChanged()
+    {
+        if (disposed) return;
+        CharCount = CountLabel(InputText?.Length ?? 0);
+        SetDetectedLang(detectedLang);
+        if (SourceSelected is { Iso: "auto" })
+        {
+            syncingLanguages = true;
+            try { SourceText = LanguageNames.Label("auto"); }
+            finally { syncingLanguages = false; }
+        }
+        if (HasSecretWarning)
+            RefreshSecretDetection();
+        Notify(nameof(ModelName), nameof(ModelMenuTitle), nameof(ModelMenuStatus),
+            nameof(OptionsSummaryTip), nameof(StatusDisplay), nameof(StatusTip),
+            nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip));
     }
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
@@ -292,19 +311,47 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         get
         {
             if (!HasActiveOptions)
-                return "Formality, complexity, style, gender of speaker and addressee, context";
+                return Loc.T("VM_Translate_OptionsSummaryDefault");
 
             var parts = new List<string>(6);
             var o = settings.Options;
-            if (o.Formality != Formality.Default) parts.Add($"Formality: {o.Formality}");
-            if (o.Complexity != Complexity.Standard) parts.Add($"Complexity: {o.Complexity}");
-            if (o.Style != Style.Natural) parts.Add($"Style: {o.Style}");
-            if (o.SpeakerGender != Gender.Unknown) parts.Add($"Speaker: {o.SpeakerGender}");
-            if (o.AddresseeGender != Gender.Unknown) parts.Add($"Addressee: {o.AddresseeGender}");
-            if (!string.IsNullOrWhiteSpace(Presets.Context)) parts.Add("Context set");
-            return "Active options: " + string.Join(" · ", parts);
+            if (o.Formality != Formality.Default) parts.Add(Loc.T("VM_Translate_OptionFormality", OptionLabel(o.Formality)));
+            if (o.Complexity != Complexity.Standard) parts.Add(Loc.T("VM_Translate_OptionComplexity", OptionLabel(o.Complexity)));
+            if (o.Style != Style.Natural) parts.Add(Loc.T("VM_Translate_OptionStyle", OptionLabel(o.Style)));
+            if (o.SpeakerGender != Gender.Unknown) parts.Add(Loc.T("VM_Translate_OptionSpeaker", OptionLabel(o.SpeakerGender)));
+            if (o.AddresseeGender != Gender.Unknown) parts.Add(Loc.T("VM_Translate_OptionAddressee", OptionLabel(o.AddresseeGender)));
+            if (!string.IsNullOrWhiteSpace(Presets.Context)) parts.Add(Loc.T("VM_Translate_OptionContextSet"));
+            return Loc.T("VM_Translate_OptionsSummaryActive", string.Join(" · ", parts));
         }
     }
+
+    static string OptionLabel(Formality value) => value switch
+    {
+        Formality.Formal => Loc.T("VM_Option_Formality_Formal"),
+        Formality.Informal => Loc.T("VM_Option_Formality_Informal"),
+        _ => Loc.T("VM_Option_Formality_Default"),
+    };
+
+    static string OptionLabel(Complexity value) => value switch
+    {
+        Complexity.Simple => Loc.T("VM_Option_Complexity_Simple"),
+        Complexity.Complex => Loc.T("VM_Option_Complexity_Complex"),
+        _ => Loc.T("VM_Option_Complexity_Standard"),
+    };
+
+    static string OptionLabel(Style value) => value switch
+    {
+        Style.Literal => Loc.T("VM_Option_Style_Literal"),
+        Style.Creative => Loc.T("VM_Option_Style_Creative"),
+        _ => Loc.T("VM_Option_Style_Natural"),
+    };
+
+    static string OptionLabel(Gender value) => value switch
+    {
+        Gender.Male => Loc.T("VM_Option_Gender_Male"),
+        Gender.Female => Loc.T("VM_Option_Gender_Female"),
+        _ => Loc.T("VM_Option_Gender_Unknown"),
+    };
 
     [RelayCommand(CanExecute = nameof(CanResetOptions))]
     void ResetOptions()
@@ -358,7 +405,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool CanRunSecretAction => HasProvider && NotBusy;
 
     /// <summary>The status line, showing the stale hint when stale and not superseded by an error or newer status.</summary>
-    public string StatusDisplay => ShowStaleStatus ? $"{staleReason} - Ctrl+Enter to retranslate" : Status;
+    public string StatusDisplay => ShowStaleStatus ? Loc.T("VM_Translate_StaleStatus", Loc.T(staleReasonKey)) : Status;
 
     /// <summary>The status line's tooltip: the raw provider detail when the line itself is a mapped summary.</summary>
     public string StatusTip => ShowStaleStatus ? StatusDisplay : (StatusDetail ?? Status);
@@ -373,11 +420,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     }
 
     /// <summary>Options or languages changed: the shown result no longer reflects them until a re-run.</summary>
-    void MarkOptionsChanged() => MarkStale("Options changed");
+    void MarkOptionsChanged() => MarkStale("VM_Translate_StaleOptionsChanged");
 
-    void MarkStale(string reason)
+    void MarkStale(string reasonKey)
     {
-        staleReason = reason;
+        staleReasonKey = reasonKey;
         var stale = OutputText.Trim().Length > 0;
         if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
             showingStaleStatus = true;
@@ -409,7 +456,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         SetDetectedLang("");
         // an edit leaves the shown result stale until the next run replaces it - unless the edit
         // returns the input to the text the shown output was produced from
-        staleReason = "Source edited";
+        staleReasonKey = "VM_Translate_StaleSourceEdited";
         var stale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;
         if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
             showingStaleStatus = true;
@@ -484,7 +531,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         if (IsBusy || History.Current is not { OriginalOutput.Length: > 0 } current) return;
         ApplyOutputChange(current, current.OriginalOutput);
         ShowVersionDiff = false;
-        Status = "Reverted to original translation";
+        Status = Loc.T("VM_Translate_Reverted");
         NotifyRevertState();
     }
 
@@ -581,13 +628,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         MaskAndRestoreTranslateCommand.NotifyCanExecuteChanged();
     }
 
-    static string CountLabel(int n) => $"{n} character{(n == 1 ? "" : "s")}";
+    static string CountLabel(int n) => Loc.Plural("VM_Translate_CharCountSingular", "VM_Translate_CharCountPlural", n);
 
     /// <summary>The DI graph disposes this on a profile swap; the child VMs hold subscriptions to shared services.</summary>
     public void Dispose()
     {
         CommitOutputEdit();
         disposed = true;
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         History.PropertyChanged -= OnHistoryPropertyChanged;
         Presets.PropertyChanged -= OnPresetsPropertyChanged;

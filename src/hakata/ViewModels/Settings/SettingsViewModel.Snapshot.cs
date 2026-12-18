@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 
@@ -44,6 +45,7 @@ public sealed partial class SettingsViewModel
         decimal TransliterationMaxChars,
         decimal SidebarWidth,
         ThemeMode Theme,
+        string UiLanguage,
         bool TransliterationOnSource,
         bool SaveExtras,
         decimal AlternativesCount,
@@ -131,6 +133,7 @@ public sealed partial class SettingsViewModel
         TransliterationMaxChars: TransliterationMaxChars,
         SidebarWidth: SidebarWidth,
         Theme: SelectedTheme?.Value ?? ThemeMode.System,
+        UiLanguage: SelectedUiLanguage?.Code ?? Loc.SystemCode,
         TransliterationOnSource: TransliterationOnSource,
         SaveExtras: SaveExtras,
         AlternativesCount: AlternativesCount,

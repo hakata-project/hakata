@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Hakata.Infrastructure"
         x:Class="Hakata.Views.ConfirmWindow"
-        Title="Confirm"
+        Title="{loc:Tr Common_Confirm}"
         Classes="dialog">
   <Grid RowDefinitions="*,Auto">
     <Border Grid.Row="0" Classes="dialog">
@@ -13,8 +14,8 @@
     </Border>
     <Border Grid.Row="1" Classes="dialogFooter">
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
-        <Button x:Name="OkButton" Content="Confirm" Click="OnOk" Classes="dialogPrimary" IsDefault="True"/>
+        <Button x:Name="CancelButton" Content="{loc:Tr Common_Cancel}" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
+        <Button x:Name="OkButton" Content="{loc:Tr Common_Confirm}" Click="OnOk" Classes="dialogPrimary" IsDefault="True"/>
       </StackPanel>
     </Border>
   </Grid>

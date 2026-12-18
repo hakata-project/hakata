@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hakata.Infrastructure;
 using Hakata.Models;
 
 namespace Hakata.Services;
@@ -55,15 +56,17 @@ internal static class SlotRouting
 
     /// <summary>Placeholder for a single tier's model box when a provider is resolved.</summary>
     internal static string FallbackHint(string? providerDefaultModel) =>
-        providerDefaultModel?.Trim() is { Length: > 0 } model ? $"default: {model}" : "no default model set";
+        providerDefaultModel?.Trim() is { Length: > 0 } model
+            ? Loc.T("Services_Slot_DefaultModelHint", model)
+            : Loc.T("Services_Slot_NoDefaultModel");
 
     /// <summary>Tooltip describing the resolved provider and effective model for a tier.</summary>
     internal static string RouteTip(string providerLabel, string effectiveModel)
     {
         var model = effectiveModel?.Trim() ?? "";
         return model.Length > 0
-            ? $"Sends to {providerLabel} · {model}"
-            : $"Sends to {providerLabel} (no model set)";
+            ? Loc.T("Services_Slot_RouteTipModel", providerLabel, model)
+            : Loc.T("Services_Slot_RouteTipNoModel", providerLabel);
     }
 
     /// <summary>Builds one effort value list: the empty provider default first, then declared or fallback efforts, preserving any unknown stored effort.</summary>

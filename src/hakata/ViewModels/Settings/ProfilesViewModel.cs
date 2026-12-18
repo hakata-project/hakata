@@ -27,20 +27,22 @@ public sealed partial class ProfilesViewModel : Observable
 
     public ObservableCollection<ProfileRow> Rows { get; } = [];
 
-    public string DeleteText => DeleteArmed ? "Confirm delete" : "Delete";
-    public string RemovePasswordText => PasswordArmed ? "Confirm remove" : "Remove password";
+    public string DeleteText => DeleteArmed ? Loc.T("SettingsVM_Profiles_ConfirmDelete") : Loc.T("SettingsVM_Profiles_Delete");
+    public string RemovePasswordText => PasswordArmed ? Loc.T("SettingsVM_Profiles_ConfirmRemove") : Loc.T("SettingsVM_Profiles_RemovePassword");
 
     // the armed button means "click again": the accessible name must say that, with the target profile
-    public string DeleteAutomationName => DeleteArmed ? $"Delete {Selected?.Name} - click again to confirm" : "Delete profile";
+    public string DeleteAutomationName => DeleteArmed
+        ? Loc.T("SettingsVM_Profiles_DeleteArmedAuto", Selected?.Name)
+        : Loc.T("SettingsVM_Profiles_DeleteAuto");
     public string RemovePasswordAutomationName => PasswordArmed
-        ? $"Remove password from {Selected?.Name} - click again to confirm"
-        : "Remove profile password";
+        ? Loc.T("SettingsVM_Profiles_RemovePasswordArmedAuto", Selected?.Name)
+        : Loc.T("SettingsVM_Profiles_RemovePasswordAuto");
 
     public bool HasSelected => Selected is not null;
     public string SelectedName => Selected?.Name ?? "";
     public string SelectedDir => Selected?.Dir ?? "";
     public string SelectedSubtitle => Selected?.Subtitle ?? "";
-    public string SelectedHeader => Selected is { } row ? row.Name : "Selected profile";
+    public string SelectedHeader => Selected is { } row ? row.Name : Loc.T("SettingsVM_Profiles_SelectedHeaderFallback");
     public bool SelectedIsProtected => Selected is { IsProtected: true };
     public bool SelectedIsUnprotected => Selected is { IsProtected: false };
     public bool CanManagePassword => Selected is { Running: false };
@@ -57,9 +59,9 @@ public sealed partial class ProfilesViewModel : Observable
 
     public string CannotModifyReason => Selected switch
     {
-        { IsDefault: true } => "The built-in default profile cannot be renamed or deleted.",
-        { IsRunning: true } => "Switch to another profile before renaming or deleting this one.",
-        { Running: true } => "Close the other window using this profile before renaming or deleting it.",
+        { IsDefault: true } => Loc.T("SettingsVM_Profiles_CannotModifyDefault"),
+        { IsRunning: true } => Loc.T("SettingsVM_Profiles_CannotModifyRunningHere"),
+        { Running: true } => Loc.T("SettingsVM_Profiles_CannotModifyRunningElsewhere"),
         _ => ""
     };
 
@@ -76,9 +78,9 @@ public sealed partial class ProfilesViewModel : Observable
         var trimmed = input.Trim();
         if (trimmed.Length == 0) return "";
         if (Rows.Any(r => Profiles.NameEquals(r.Name, trimmed)))
-            return $"'{trimmed}' already exists.";
+            return Loc.T("SettingsVM_Profiles_NameAlreadyExists", trimmed);
         if (!Profiles.IsValidName(trimmed))
-            return "Use 1–32 letters, numbers, spaces, '.', '_', or '-' (not 'default').";
+            return Loc.T("SettingsVM_Profiles_NameInvalid");
         return "";
     }
 
@@ -87,9 +89,10 @@ public sealed partial class ProfilesViewModel : Observable
         && Profiles.IsValidName(trimmed)
         && !Rows.Any(r => Profiles.NameEquals(r.Name, trimmed));
 
-    public string ProfileCountText => Rows.Count == 1 ? "1 profile" : $"{Rows.Count} profiles";
+    public string ProfileCountText => Loc.Plural("SettingsVM_Profiles_CountOne", "SettingsVM_Profiles_CountMany", Rows.Count);
 
     readonly IProfileSwitcher? profileSwitcher;
+    bool refreshingLanguage;
 
     public ProfilesViewModel(IProfileSwitcher? profileSwitcher = null) : this(refresh: true, profileSwitcher) { }
 
@@ -97,6 +100,28 @@ public sealed partial class ProfilesViewModel : Observable
     {
         this.profileSwitcher = profileSwitcher;
         if (refresh) Refresh();
+        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+    }
+
+    void RefreshLocalized()
+    {
+        var prevName = Selected?.Name;
+        refreshingLanguage = true;
+        try
+        {
+            for (var i = 0; i < Rows.Count; i++)
+                Rows[i] = Rows[i] with { };
+            if (prevName is not null)
+                Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prevName));
+        }
+        finally
+        {
+            refreshingLanguage = false;
+        }
+        Notify(nameof(DeleteText), nameof(RemovePasswordText),
+            nameof(DeleteAutomationName), nameof(RemovePasswordAutomationName),
+            nameof(SelectedHeader), nameof(SelectedSubtitle), nameof(CannotModifyReason),
+            nameof(NewNameHint), nameof(CloneNameHint), nameof(ProfileCountText));
     }
 
     partial void OnNewNameChanged(string value)
@@ -127,6 +152,7 @@ public sealed partial class ProfilesViewModel : Observable
 
     partial void OnSelectedChanged(ProfileRow? value)
     {
+        if (refreshingLanguage) return;
         // a new selection must never inherit the armed state aimed at the previous one
         DeleteArmed = false;
         PasswordArmed = false;
@@ -242,16 +268,16 @@ public sealed partial class ProfilesViewModel : Observable
 
         public string Subtitle => (IsDefault, IsRunning, Running, IsLaunchDefault, IsProtected) switch
         {
-            (_, true, _, _, true) => "Active in this window · Password protected",
-            (_, true, _, _, false) => "Active in this window",
-            (_, _, true, _, true) => "Open in another window · Password protected",
-            (_, _, true, _, false) => "Open in another window",
-            (true, _, _, _, true) => "Built-in workspace · Password protected",
-            (true, _, _, _, false) => "Built-in workspace",
-            (false, _, _, true, true) => "Opens on plain launch · Password protected",
-            (false, _, _, true, false) => "Opens on plain launch",
-            (false, _, _, false, true) => "Custom workspace · Password protected",
-            _ => "Custom workspace",
+            (_, true, _, _, true) => Loc.T("SettingsVM_Profiles_Subtitle_ActiveHereProtected"),
+            (_, true, _, _, false) => Loc.T("SettingsVM_Profiles_Subtitle_ActiveHere"),
+            (_, _, true, _, true) => Loc.T("SettingsVM_Profiles_Subtitle_OpenElsewhereProtected"),
+            (_, _, true, _, false) => Loc.T("SettingsVM_Profiles_Subtitle_OpenElsewhere"),
+            (true, _, _, _, true) => Loc.T("SettingsVM_Profiles_Subtitle_BuiltInProtected"),
+            (true, _, _, _, false) => Loc.T("SettingsVM_Profiles_Subtitle_BuiltIn"),
+            (false, _, _, true, true) => Loc.T("SettingsVM_Profiles_Subtitle_LaunchDefaultProtected"),
+            (false, _, _, true, false) => Loc.T("SettingsVM_Profiles_Subtitle_LaunchDefault"),
+            (false, _, _, false, true) => Loc.T("SettingsVM_Profiles_Subtitle_CustomProtected"),
+            _ => Loc.T("SettingsVM_Profiles_Subtitle_Custom"),
         };
     }
 }

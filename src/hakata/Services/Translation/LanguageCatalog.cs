@@ -34,7 +34,7 @@ public static class LanguageCatalog
 
         var list = new List<LangItem>(Languages.All.Length + (includeAuto ? 1 : 0));
         if (includeAuto)
-            list.Add(new LangItem("auto", "Detect Language"));
+            list.Add(new LangItem("auto", "Detect Language", "Language_Detect"));
         var items = new (LangItem Item, int FavRank, int Count)[Languages.All.Length];
         for (var i = 0; i < Languages.All.Length; i++)
         {
@@ -71,6 +71,7 @@ public static class LanguageCatalog
         {
             var l = items[i];
             if (string.Equals(l.Name, trimmed, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(l.DisplayName, trimmed, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(l.Iso, trimmed, StringComparison.OrdinalIgnoreCase))
                 return l;
         }

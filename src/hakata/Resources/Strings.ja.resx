@@ -1,0 +1,4220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Common_Clear" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="Common_ClearSourceName" xml:space="preserve">
+    <value>原文をクリア</value>
+  </data>
+  <data name="Common_ClearSourceTip" xml:space="preserve">
+    <value>原文テキストを消去します</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>確定</value>
+  </data>
+  <data name="Common_LockDetectedName" xml:space="preserve">
+    <value>検出された元の言語を固定</value>
+  </data>
+  <data name="Common_LockDetectedTip" xml:space="preserve">
+    <value>クリックしてこの言語を元の言語として固定します</value>
+  </data>
+  <data name="Common_MaskAndTranslate" xml:space="preserve">
+    <value>マスクして翻訳</value>
+  </data>
+  <data name="Common_MaskAndTranslateName" xml:space="preserve">
+    <value>マスクして翻訳</value>
+  </data>
+  <data name="Common_MaskAndTranslateTip" xml:space="preserve">
+    <value>検出された機密情報を [REDACTED] に置き換えて翻訳します</value>
+  </data>
+  <data name="Common_Open" xml:space="preserve">
+    <value>開く</value>
+  </data>
+  <data name="Common_Preset" xml:space="preserve">
+    <value>プリセット</value>
+  </data>
+  <data name="Common_Settings" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Common_SourceLanguage" xml:space="preserve">
+    <value>元の言語</value>
+  </data>
+  <data name="Common_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Common_TargetLanguage" xml:space="preserve">
+    <value>翻訳先の言語</value>
+  </data>
+  <data name="Common_Translate" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="Common_TranslateAnyway" xml:space="preserve">
+    <value>そのまま翻訳</value>
+  </data>
+  <data name="Common_TranslateSafely" xml:space="preserve">
+    <value>安全に翻訳</value>
+  </data>
+  <data name="Common_TranslateSafelyName" xml:space="preserve">
+    <value>機密情報を送信せずに安全に翻訳</value>
+  </data>
+  <data name="Common_TranslateSafelyTip" xml:space="preserve">
+    <value>プロバイダーにはプレースホルダーを送信し、翻訳結果内で機密情報をローカル復元します</value>
+  </data>
+  <data name="Controls_HelpDot_Help" xml:space="preserve">
+    <value>ヘルプ</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteName" xml:space="preserve">
+    <value>{0} をお気に入り言語に追加</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteTip" xml:space="preserve">
+    <value>お気に入り言語に追加</value>
+  </data>
+  <data name="Controls_LanguagePicker_NoMatches" xml:space="preserve">
+    <value>一致する言語がありません</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteName" xml:space="preserve">
+    <value>{0} をお気に入り言語から削除</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>お気に入り言語から削除</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchName" xml:space="preserve">
+    <value>言語を検索</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchPlaceholder" xml:space="preserve">
+    <value>言語を検索…</value>
+  </data>
+  <data name="Controls_ModelPicker_AddFavoriteTip" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseName" xml:space="preserve">
+    <value>モデルを参照</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseTip" xml:space="preserve">
+    <value>利用可能なモデルを参照</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearName" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearTip" xml:space="preserve">
+    <value>クリア（既定を使用）</value>
+  </data>
+  <data name="Controls_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>モデルがまだ読み込まれていません。上の「再読み込み」をクリックするか、モデル ID を入力してください。</value>
+  </data>
+  <data name="Controls_ModelPicker_NoModelsTip" xml:space="preserve">
+    <value>モデルがまだ読み込まれていません -「再読み込み」をクリックするかモデル ID を入力してください</value>
+  </data>
+  <data name="Controls_ModelPicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>お気に入りから削除</value>
+  </data>
+  <data name="Controls_ModelPicker_SearchName" xml:space="preserve">
+    <value>モデルを検索</value>
+  </data>
+  <data name="Controls_ModelPicker_StarName" xml:space="preserve">
+    <value>{0} にスターを付ける</value>
+  </data>
+  <data name="Controls_ModelPicker_UnstarName" xml:space="preserve">
+    <value>{0} のスターを外す</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchName" xml:space="preserve">
+    <value>検索をクリア</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchTip" xml:space="preserve">
+    <value>検索をクリア (Ctrl+L)</value>
+  </data>
+  <data name="Controls_Picker_NoMatches" xml:space="preserve">
+    <value>一致なし</value>
+  </data>
+  <data name="Controls_Picker_SearchName" xml:space="preserve">
+    <value>検索</value>
+  </data>
+  <data name="Controls_Picker_SearchPlaceholder" xml:space="preserve">
+    <value>検索…</value>
+  </data>
+  <data name="Dialog_ChooseProfileHint" xml:space="preserve">
+    <value>このセッションで開くワークスペースを選択してください。</value>
+  </data>
+  <data name="Dialog_ChooseProfileTitle" xml:space="preserve">
+    <value>プロファイルを選択</value>
+  </data>
+  <data name="Dialog_FocusWindow" xml:space="preserve">
+    <value>ウィンドウを前面に表示</value>
+  </data>
+  <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
+    <value>履歴パスワード</value>
+  </data>
+  <data name="Dialog_OpenHere" xml:space="preserve">
+    <value>ここで開く</value>
+  </data>
+  <data name="Dialog_OpenInNewWindow" xml:space="preserve">
+    <value>新しいウィンドウで開く</value>
+  </data>
+  <data name="Dialog_PasswordLockout" xml:space="preserve">
+    <value>失敗回数が多すぎます - 再試行するにはアプリを再起動してください</value>
+  </data>
+  <data name="Dialog_PasswordPlaceholder" xml:space="preserve">
+    <value>パスワード</value>
+  </data>
+  <data name="Dialog_PasswordsDoNotMatch" xml:space="preserve">
+    <value>パスワードが一致しません</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
+    <value>「{0}」はすでに別のウィンドウで開いています。そのウィンドウを前面に表示するか、別のワークスペースを開いてください。</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
+    <value>プロファイルはすでに開いています</value>
+  </data>
+  <data name="Dialog_ProfileBadgeOpen" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Dialog_ProfileBadgeStartupDefault" xml:space="preserve">
+    <value>起動時の既定</value>
+  </data>
+  <data name="Dialog_ProfilesListName" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="Dialog_ProfileStatusBuiltIn" xml:space="preserve">
+    <value>組み込みワークスペース</value>
+  </data>
+  <data name="Dialog_ProfileStatusCustom" xml:space="preserve">
+    <value>カスタムワークスペース</value>
+  </data>
+  <data name="Dialog_ProfileStatusOpen" xml:space="preserve">
+    <value>別のウィンドウで開いています</value>
+  </data>
+  <data name="Dialog_ProfileStatusProtected" xml:space="preserve">
+    <value>パスワード保護済み</value>
+  </data>
+  <data name="Dialog_RepeatPasswordName" xml:space="preserve">
+    <value>パスワードを再入力</value>
+  </data>
+  <data name="Dialog_RepeatPasswordPlaceholder" xml:space="preserve">
+    <value>パスワード（確認）</value>
+  </data>
+  <data name="Dialog_ResetProfileButton" xml:space="preserve">
+    <value>プロファイルをリセット</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmMessage" xml:space="preserve">
+    <value>このプロファイル内のすべての設定、API キー、暗号化された翻訳履歴が完全に削除され、初期状態に戻ります。この操作は取り消せません。</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmTitle" xml:space="preserve">
+    <value>{0} をリセットしますか？</value>
+  </data>
+  <data name="Dialog_ResetProfileEllipsis" xml:space="preserve">
+    <value>プロファイルをリセット…</value>
+  </data>
+  <data name="Dialog_SetAProfilePasswordTitle" xml:space="preserve">
+    <value>プロファイルパスワードを設定</value>
+  </data>
+  <data name="Dialog_SetPasswordButton" xml:space="preserve">
+    <value>パスワードを設定</value>
+  </data>
+  <data name="Dialog_SetPasswordHint" xml:space="preserve">
+    <value>パスワードはこのプロファイルの設定、API キー、履歴を保護し、フォルダーを別のマシンへ安全に移行できるようにします。パスワードを忘れると、暗号化データにアクセスできなくなります。</value>
+  </data>
+  <data name="Dialog_SetProfilePasswordTitle" xml:space="preserve">
+    <value>プロファイルパスワードを設定</value>
+  </data>
+  <data name="Dialog_SwitchProfile" xml:space="preserve">
+    <value>プロファイルを切り替え…</value>
+  </data>
+  <data name="Dialog_ThisProfile" xml:space="preserve">
+    <value>このプロファイル</value>
+  </data>
+  <data name="Dialog_Unlock" xml:space="preserve">
+    <value>ロック解除</value>
+  </data>
+  <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
+    <value>履歴のロックを解除</value>
+  </data>
+  <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
+    <value>「{0}」のロックを解除</value>
+  </data>
+  <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
+    <value>このプロファイルはパスワードで保護されています。開くにはパスワードを入力してください。</value>
+  </data>
+  <data name="Dialog_UnlockProfileTitle" xml:space="preserve">
+    <value>プロファイルのロックを解除</value>
+  </data>
+  <data name="Dialog_WrongPassword" xml:space="preserve">
+    <value>パスワードが正しくありません</value>
+  </data>
+  <data name="Errors_LinkConnectFailed" xml:space="preserve">
+    <value>{0} に接続できませんでした</value>
+  </data>
+  <data name="Errors_LinkLocalOrPrivateHost" xml:space="preserve">
+    <value>ファイルホスト {0} はローカルまたはプライベートアドレスにのみ解決されます</value>
+  </data>
+  <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
+    <value>プロバイダーのベース URL「{0}」は絶対 URL ではありません</value>
+  </data>
+  <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
+    <value>プロバイダーの応答が途中で途切れました: {1} バイト中 {0} バイト</value>
+  </data>
+  <data name="Errors_ProviderBodyTimeout" xml:space="preserve">
+    <value>プロバイダーの応答が {0:0.#} 分後にタイムアウトしました</value>
+  </data>
+  <data name="Errors_ProviderBodyTooBig" xml:space="preserve">
+    <value>プロバイダーの応答が上限の {0} バイトを超えました</value>
+  </data>
+  <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
+    <value>プロバイダーが空の音声を返しました</value>
+  </data>
+  <data name="Errors_ProviderGeneric" xml:space="preserve">
+    <value>{0} に失敗しました: {1}</value>
+  </data>
+  <data name="Errors_ProviderHttpStatus" xml:space="preserve">
+    <value>プロバイダーがステータス {0} を返しました - プロバイダー設定を確認してください</value>
+  </data>
+  <data name="Errors_ProviderNoDetails" xml:space="preserve">
+    <value>プロバイダーからの詳細情報はありません</value>
+  </data>
+  <data name="Errors_ProviderNotFound" xml:space="preserve">
+    <value>プロバイダーに該当ルートがありません - 設定 → プロバイダー でベース URL を確認してください</value>
+  </data>
+  <data name="Errors_ProviderNotFoundUrl" xml:space="preserve">
+    <value>{0} に該当ルートがありません - 設定 → プロバイダー でベース URL を確認してください</value>
+  </data>
+  <data name="Errors_ProviderRateLimited" xml:space="preserve">
+    <value>プロバイダーのレート制限に達しました - しばらく待つか、モデルまたはティアを切り替えてください</value>
+  </data>
+  <data name="Errors_ProviderServerError" xml:space="preserve">
+    <value>プロバイダーのサーバーでエラーが発生しました ({0}) - しばらくしてから再試行してください</value>
+  </data>
+  <data name="Errors_ProviderStreamDeadline" xml:space="preserve">
+    <value>ストリームが制限時間 {0:0.##} 秒を超えました</value>
+  </data>
+  <data name="Errors_ProviderStreamStalled" xml:space="preserve">
+    <value>ストリームが停止しました: {0:0.##} 秒間データがありません</value>
+  </data>
+  <data name="Errors_ProviderUnauthorized" xml:space="preserve">
+    <value>プロバイダーが API キーを拒否しました - 設定 → プロバイダー で確認してください</value>
+  </data>
+  <data name="Errors_ProviderUnreachable" xml:space="preserve">
+    <value>プロバイダーに接続できませんでした - 接続状態と 設定 → プロバイダー のベース URL を確認してください</value>
+  </data>
+  <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
+    <value>{0} に接続できませんでした - 接続状態と 設定 → プロバイダー のベース URL を確認してください</value>
+  </data>
+  <data name="Footer_LongInput" xml:space="preserve">
+    <value>長文入力 - 分割して翻訳します</value>
+  </data>
+  <data name="Footer_New" xml:space="preserve">
+    <value>新規</value>
+  </data>
+  <data name="Footer_NewName" xml:space="preserve">
+    <value>新しい翻訳を開始</value>
+  </data>
+  <data name="Footer_NewTip" xml:space="preserve">
+    <value>新しい翻訳を開始 - 両方のペインをクリアし、原文ボックスにカーソルを移動します (Ctrl+N)</value>
+  </data>
+  <data name="Footer_PriceFormulaHint" xml:space="preserve">
+    <value>費用 = トークン数 × 単価。0 の場合はトークン数のみ表示します。</value>
+  </data>
+  <data name="Footer_PricePerMillionTitle" xml:space="preserve">
+    <value>100万トークンあたりの価格</value>
+  </data>
+  <data name="Footer_PriceRequest" xml:space="preserve">
+    <value>入力</value>
+  </data>
+  <data name="Footer_PriceRequestName" xml:space="preserve">
+    <value>100万トークンあたりのリクエスト単価</value>
+  </data>
+  <data name="Footer_PriceResponse" xml:space="preserve">
+    <value>出力</value>
+  </data>
+  <data name="Footer_PriceResponseName" xml:space="preserve">
+    <value>100万トークンあたりのレスポンス単価</value>
+  </data>
+  <data name="Footer_ProgressName" xml:space="preserve">
+    <value>リクエスト処理中</value>
+  </data>
+  <data name="Footer_Retry" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="Footer_RetryName" xml:space="preserve">
+    <value>翻訳を再試行</value>
+  </data>
+  <data name="Footer_RetryTip" xml:space="preserve">
+    <value>同じ翻訳をもう一度実行します</value>
+  </data>
+  <data name="Footer_SetTokenPrice" xml:space="preserve">
+    <value>トークン単価を設定</value>
+  </data>
+  <data name="Footer_StatusName" xml:space="preserve">
+    <value>ステータス</value>
+  </data>
+  <data name="Footer_StopName" xml:space="preserve">
+    <value>実行中のリクエストを停止</value>
+  </data>
+  <data name="Footer_StopTip" xml:space="preserve">
+    <value>実行中のリクエストを停止 (Esc)</value>
+  </data>
+  <data name="Footer_TranslateTip" xml:space="preserve">
+    <value>原文を翻訳します (Ctrl+Enter)。プロバイダー未接続時は無効表示になります。</value>
+  </data>
+  <data name="Footer_UsageChipName" xml:space="preserve">
+    <value>トークン単価を設定</value>
+  </data>
+  <data name="Footer_UsageChipTip" xml:space="preserve">
+    <value>リクエスト (↑) とレスポンス (↓) のトークン数、および今回の推定費用。クリックして100万トークンあたりの価格を設定します。</value>
+  </data>
+  <data name="History_AddEntryToFavoritesName" xml:space="preserve">
+    <value>項目をお気に入りに追加</value>
+  </data>
+  <data name="History_AddToFavorites" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="History_ClearHistoryName" xml:space="preserve">
+    <value>履歴をクリア</value>
+  </data>
+  <data name="History_ClearSearch" xml:space="preserve">
+    <value>検索をクリア</value>
+  </data>
+  <data name="History_ClearSearchName" xml:space="preserve">
+    <value>履歴検索をクリア</value>
+  </data>
+  <data name="History_ClearSearchTip" xml:space="preserve">
+    <value>検索をクリア (Esc)</value>
+  </data>
+  <data name="History_ClearSelectionName" xml:space="preserve">
+    <value>選択を解除</value>
+  </data>
+  <data name="History_CopyEntryTranslationName" xml:space="preserve">
+    <value>項目の訳文をコピー</value>
+  </data>
+  <data name="History_CopySource" xml:space="preserve">
+    <value>原文をコピー</value>
+  </data>
+  <data name="History_CopyTranslation" xml:space="preserve">
+    <value>訳文をコピー</value>
+  </data>
+  <data name="History_DeleteSelectedName" xml:space="preserve">
+    <value>選択した履歴項目を削除</value>
+  </data>
+  <data name="History_DeselectAllTip" xml:space="preserve">
+    <value>すべて選択解除 (Esc)</value>
+  </data>
+  <data name="History_FavoriteSelectedName" xml:space="preserve">
+    <value>選択した翻訳をお気に入りに登録</value>
+  </data>
+  <data name="History_HideSidebarName" xml:space="preserve">
+    <value>サイドバーを隠す</value>
+  </data>
+  <data name="History_HideSidebarTip" xml:space="preserve">
+    <value>サイドバーを隠す (Ctrl+B)</value>
+  </data>
+  <data name="History_RemoveEntryFromFavoritesName" xml:space="preserve">
+    <value>項目をお気に入りから削除</value>
+  </data>
+  <data name="History_RemoveFromFavorites" xml:space="preserve">
+    <value>お気に入りから削除</value>
+  </data>
+  <data name="History_SearchPlaceholder" xml:space="preserve">
+    <value>履歴を検索</value>
+  </data>
+  <data name="History_SummaryTip" xml:space="preserve">
+    <value>保存された履歴件数と推定合計費用</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>履歴</value>
+  </data>
+  <data name="Language_Detect" xml:space="preserve">
+    <value>言語を自動検出</value>
+  </data>
+  <data name="Main_AppearanceName" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="Main_AppearanceTip" xml:space="preserve">
+    <value>外観: ライト → ダーク → OS に従う</value>
+  </data>
+  <data name="Main_DropEmptyError" xml:space="preserve">
+    <value>{0} は空です</value>
+  </data>
+  <data name="Main_DropReadError" xml:space="preserve">
+    <value>{0} を読み込めませんでした</value>
+  </data>
+  <data name="Main_DropSymlinkError" xml:space="preserve">
+    <value>{0} はシンボリックリンクのため開けません</value>
+  </data>
+  <data name="Main_DropTooLargeError" xml:space="preserve">
+    <value>{0} は大きすぎて読み込めません</value>
+  </data>
+  <data name="Main_HeaderTitle" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="Main_ManageProfiles" xml:space="preserve">
+    <value>プロファイルを管理…</value>
+  </data>
+  <data name="Main_ModelButtonName" xml:space="preserve">
+    <value>現在の品質ティアで使用するモデルを切り替え</value>
+  </data>
+  <data name="Main_ModelButtonTip" xml:space="preserve">
+    <value>現在の品質ティアで使用するモデルを切り替えます。プロバイダーとモデルの詳細設定は「設定」にあります。</value>
+  </data>
+  <data name="Main_ProfileButtonName" xml:space="preserve">
+    <value>プロファイルを切り替え</value>
+  </data>
+  <data name="Main_ProfileButtonTip" xml:space="preserve">
+    <value>現在のワークスペースプロファイル。クリックしてプロファイルを切り替えまたは管理します。</value>
+  </data>
+  <data name="Main_ProfilesTitle" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="Main_ProviderModelsInSettings" xml:space="preserve">
+    <value>設定でプロバイダーとモデルを管理…</value>
+  </data>
+  <data name="Main_QuickNoTranslation" xml:space="preserve">
+    <value>翻訳結果が返されませんでした。</value>
+  </data>
+  <data name="Main_QuickPasteFailed" xml:space="preserve">
+    <value>対象アプリに貼り付けできませんでした。</value>
+  </data>
+  <data name="Main_ShortcutCancel" xml:space="preserve">
+    <value>実行・録音・再生をキャンセル</value>
+  </data>
+  <data name="Main_ShortcutCopy" xml:space="preserve">
+    <value>訳文をコピー</value>
+  </data>
+  <data name="Main_ShortcutFocusSource" xml:space="preserve">
+    <value>原文ボックスにフォーカス</value>
+  </data>
+  <data name="Main_ShortcutNew" xml:space="preserve">
+    <value>新しい翻訳</value>
+  </data>
+  <data name="Main_ShortcutNextPreset" xml:space="preserve">
+    <value>次のプリセット</value>
+  </data>
+  <data name="Main_ShortcutPaste" xml:space="preserve">
+    <value>原文に貼り付け</value>
+  </data>
+  <data name="Main_ShortcutSelectPreset" xml:space="preserve">
+    <value>プリセット 1–9 を選択</value>
+  </data>
+  <data name="Main_ShortcutSettings" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Main_ShortcutsTitle" xml:space="preserve">
+    <value>キーボードショートカット</value>
+  </data>
+  <data name="Main_ShortcutSwap" xml:space="preserve">
+    <value>言語を入れ替え</value>
+  </data>
+  <data name="Main_ShortcutToggleSidebar" xml:space="preserve">
+    <value>履歴サイドバーを表示/非表示</value>
+  </data>
+  <data name="Main_ShortcutTranslate" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="Main_SidebarSplitterTip" xml:space="preserve">
+    <value>ドラッグして履歴サイドバーの幅を調整</value>
+  </data>
+  <data name="Main_ToggleSidebarName" xml:space="preserve">
+    <value>履歴サイドバーを切り替え</value>
+  </data>
+  <data name="Main_ToggleSidebarTip" xml:space="preserve">
+    <value>サイドバー切り替え（履歴）</value>
+  </data>
+  <data name="Models_Glossary_Any" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="Models_Glossary_DoNotTranslate" xml:space="preserve">
+    <value>翻訳しない</value>
+  </data>
+  <data name="Models_Glossary_PairFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Models_History_Auto" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="Models_History_DayAgo" xml:space="preserve">
+    <value>{0}日前</value>
+  </data>
+  <data name="Models_History_DaysAgo" xml:space="preserve">
+    <value>{0}日前</value>
+  </data>
+  <data name="Models_History_DayShort" xml:space="preserve">
+    <value>{0}日</value>
+  </data>
+  <data name="Models_History_HourAgo" xml:space="preserve">
+    <value>{0}時間前</value>
+  </data>
+  <data name="Models_History_HoursAgo" xml:space="preserve">
+    <value>{0}時間前</value>
+  </data>
+  <data name="Models_History_HourShort" xml:space="preserve">
+    <value>{0}時間</value>
+  </data>
+  <data name="Models_History_JustNow" xml:space="preserve">
+    <value>たった今</value>
+  </data>
+  <data name="Models_History_MinShort" xml:space="preserve">
+    <value>{0}分</value>
+  </data>
+  <data name="Models_History_MinuteAgo" xml:space="preserve">
+    <value>{0}分前</value>
+  </data>
+  <data name="Models_History_MinutesAgo" xml:space="preserve">
+    <value>{0}分前</value>
+  </data>
+  <data name="Models_History_Now" xml:space="preserve">
+    <value>今</value>
+  </data>
+  <data name="Models_Pricing_Tokens" xml:space="preserve">
+    <value>↑{0} ↓{1} トークン</value>
+  </data>
+  <data name="Models_Pricing_TokensApprox" xml:space="preserve">
+    <value>↑{0} ↓{1} トークン（概算）</value>
+  </data>
+  <data name="Options_ActiveGlossaryTip" xml:space="preserve">
+    <value>現在の言語ペアに適用中の用語集ルール（設定 → 用語集 で管理）</value>
+  </data>
+  <data name="Options_ActivePresetTip" xml:space="preserve">
+    <value>現在のプリセット（Ctrl+1…9 で切替、Ctrl+P で次へ）</value>
+  </data>
+  <data name="Options_Addressee" xml:space="preserve">
+    <value>聞き手</value>
+  </data>
+  <data name="Options_AddresseeName" xml:space="preserve">
+    <value>聞き手の性別</value>
+  </data>
+  <data name="Options_AddresseeTip" xml:space="preserve">
+    <value>話しかける相手の性別</value>
+  </data>
+  <data name="Options_ClearContextName" xml:space="preserve">
+    <value>翻訳コンテキストをクリア</value>
+  </data>
+  <data name="Options_ClearContextTip" xml:space="preserve">
+    <value>コンテキストをクリア</value>
+  </data>
+  <data name="Options_ClearPresetName" xml:space="preserve">
+    <value>選択中のプリセットを解除</value>
+  </data>
+  <data name="Options_ClearPresetTip" xml:space="preserve">
+    <value>プリセットの使用を終了し、通常のコンテキスト編集に戻ります</value>
+  </data>
+  <data name="Options_Complexity" xml:space="preserve">
+    <value>複雑さ</value>
+  </data>
+  <data name="Options_ComplexityComplex" xml:space="preserve">
+    <value>高度</value>
+  </data>
+  <data name="Options_ComplexityComplexName" xml:space="preserve">
+    <value>複雑さ: 高度</value>
+  </data>
+  <data name="Options_ComplexitySimple" xml:space="preserve">
+    <value>シンプル</value>
+  </data>
+  <data name="Options_ComplexitySimpleName" xml:space="preserve">
+    <value>複雑さ: シンプル</value>
+  </data>
+  <data name="Options_ComplexityStandard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="Options_ComplexityStandardName" xml:space="preserve">
+    <value>複雑さ: 標準</value>
+  </data>
+  <data name="Options_Context" xml:space="preserve">
+    <value>コンテキスト</value>
+  </data>
+  <data name="Options_ContextBoxTip" xml:space="preserve">
+    <value>トーン、分野、専門用語の方針を指定します</value>
+  </data>
+  <data name="Options_ContextName" xml:space="preserve">
+    <value>翻訳コンテキスト</value>
+  </data>
+  <data name="Options_ContextPlaceholder" xml:space="preserve">
+    <value>例: フォーマルなビジネスメール、ゲーム内チャット…</value>
+  </data>
+  <data name="Options_ContextTip" xml:space="preserve">
+    <value>翻訳対象にはならず、トーン・分野・用語選択の指針としてのみ使用されます</value>
+  </data>
+  <data name="Options_DeletePresetName" xml:space="preserve">
+    <value>選択中のプリセットを削除</value>
+  </data>
+  <data name="Options_DetectLanguage" xml:space="preserve">
+    <value>言語を自動検出</value>
+  </data>
+  <data name="Options_Formality" xml:space="preserve">
+    <value>丁寧さ</value>
+  </data>
+  <data name="Options_FormalityDefault" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="Options_FormalityDefaultName" xml:space="preserve">
+    <value>丁寧さ: 既定</value>
+  </data>
+  <data name="Options_FormalityFormal" xml:space="preserve">
+    <value>フォーマル</value>
+  </data>
+  <data name="Options_FormalityFormalName" xml:space="preserve">
+    <value>丁寧さ: フォーマル</value>
+  </data>
+  <data name="Options_FormalityInformal" xml:space="preserve">
+    <value>カジュアル</value>
+  </data>
+  <data name="Options_FormalityInformalName" xml:space="preserve">
+    <value>丁寧さ: カジュアル</value>
+  </data>
+  <data name="Options_Gender_Female" xml:space="preserve">
+    <value>女性</value>
+  </data>
+  <data name="Options_Gender_Male" xml:space="preserve">
+    <value>男性</value>
+  </data>
+  <data name="Options_Gender_Unspecified" xml:space="preserve">
+    <value>指定なし</value>
+  </data>
+  <data name="Options_ModifiedBadge" xml:space="preserve">
+    <value>変更済み</value>
+  </data>
+  <data name="Options_MoreOptions" xml:space="preserve">
+    <value>詳細オプション</value>
+  </data>
+  <data name="Options_MoreOptionsName" xml:space="preserve">
+    <value>翻訳の詳細オプション</value>
+  </data>
+  <data name="Options_NewPreset" xml:space="preserve">
+    <value>新規…</value>
+  </data>
+  <data name="Options_NewPresetTip" xml:space="preserve">
+    <value>現在のコンテキストとオプションを名前付きプリセットとして保存</value>
+  </data>
+  <data name="Options_NoPreset" xml:space="preserve">
+    <value>プリセットなし</value>
+  </data>
+  <data name="Options_PresetFlyoutHint" xml:space="preserve">
+    <value>既存の名前で保存すると上書きされます。「名前変更」は ID を保持します。コンテキスト欄では選択中のプリセットを編集できます。</value>
+  </data>
+  <data name="Options_PresetLabelTip" xml:space="preserve">
+    <value>「· 変更済み」はプリセット適用後にトーン設定を手動で編集したことを意味します。「復元」をクリックするとプリセットを再適用できます</value>
+  </data>
+  <data name="Options_PresetModified" xml:space="preserve">
+    <value>· 変更済み</value>
+  </data>
+  <data name="Options_PresetName" xml:space="preserve">
+    <value>翻訳プリセット</value>
+  </data>
+  <data name="Options_PresetNamePlaceholder" xml:space="preserve">
+    <value>Minecraft Gaming</value>
+  </data>
+  <data name="Options_PresetNameTitle" xml:space="preserve">
+    <value>プリセット名</value>
+  </data>
+  <data name="Options_PresetPickerTip" xml:space="preserve">
+    <value>プリセットはコンテキストとトーン設定（例: Minecraft Gaming）をまとめたものです。下のコンテキスト欄で選択中のプリセットを編集できます。Ctrl+1…9 で選択、Ctrl+P で順番に切り替えます。</value>
+  </data>
+  <data name="Options_Quality" xml:space="preserve">
+    <value>品質</value>
+  </data>
+  <data name="Options_QualityBasic" xml:space="preserve">
+    <value>ベーシック</value>
+  </data>
+  <data name="Options_QualityBasicName" xml:space="preserve">
+    <value>品質: ベーシック</value>
+  </data>
+  <data name="Options_QualityBasicTip" xml:space="preserve">
+    <value>高速で手軽な翻訳: 大意を素早く把握するのに最適です。</value>
+  </data>
+  <data name="Options_QualityBest" xml:space="preserve">
+    <value>ベスト</value>
+  </data>
+  <data name="Options_QualityBestName" xml:space="preserve">
+    <value>品質: ベスト</value>
+  </data>
+  <data name="Options_QualityBestTip" xml:space="preserve">
+    <value>プロ品質の精度ですが、処理が遅くプロバイダー費用も高くなります。</value>
+  </data>
+  <data name="Options_QualityStandard" xml:space="preserve">
+    <value>スタンダード</value>
+  </data>
+  <data name="Options_QualityStandardName" xml:space="preserve">
+    <value>品質: スタンダード</value>
+  </data>
+  <data name="Options_QualityStandardTip" xml:space="preserve">
+    <value>自然な表現で正確な翻訳を素早く返します。</value>
+  </data>
+  <data name="Options_RenamePreset" xml:space="preserve">
+    <value>名前変更</value>
+  </data>
+  <data name="Options_RenamePresetName" xml:space="preserve">
+    <value>選択中のプリセット名を変更</value>
+  </data>
+  <data name="Options_Reset" xml:space="preserve">
+    <value>リセット</value>
+  </data>
+  <data name="Options_ResetName" xml:space="preserve">
+    <value>翻訳オプションをリセット</value>
+  </data>
+  <data name="Options_ResetTip" xml:space="preserve">
+    <value>トーン、対象、コンテキスト、プリセットを既定値に戻します</value>
+  </data>
+  <data name="Options_RestorePreset" xml:space="preserve">
+    <value>復元</value>
+  </data>
+  <data name="Options_RestorePresetName" xml:space="preserve">
+    <value>プリセット設定を復元</value>
+  </data>
+  <data name="Options_RestorePresetTip" xml:space="preserve">
+    <value>選択中のプリセットのトーン設定を再適用します</value>
+  </data>
+  <data name="Options_SaveAsPreset" xml:space="preserve">
+    <value>プリセットとして保存</value>
+  </data>
+  <data name="Options_SaveAsPresetName" xml:space="preserve">
+    <value>コンテキストをプリセットとして保存</value>
+  </data>
+  <data name="Options_Speaker" xml:space="preserve">
+    <value>話し手</value>
+  </data>
+  <data name="Options_SpeakerName" xml:space="preserve">
+    <value>話し手の性別</value>
+  </data>
+  <data name="Options_SpeakerTip" xml:space="preserve">
+    <value>文中で言及されている人物または話し手の性別</value>
+  </data>
+  <data name="Options_Style" xml:space="preserve">
+    <value>スタイル</value>
+  </data>
+  <data name="Options_StyleCreative" xml:space="preserve">
+    <value>意訳</value>
+  </data>
+  <data name="Options_StyleCreativeName" xml:space="preserve">
+    <value>スタイル: 意訳</value>
+  </data>
+  <data name="Options_StyleLiteral" xml:space="preserve">
+    <value>直訳</value>
+  </data>
+  <data name="Options_StyleLiteralName" xml:space="preserve">
+    <value>スタイル: 直訳</value>
+  </data>
+  <data name="Options_StyleNatural" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="Options_StyleNaturalName" xml:space="preserve">
+    <value>スタイル: 自然</value>
+  </data>
+  <data name="Options_SwapLanguagesName" xml:space="preserve">
+    <value>言語を入れ替え</value>
+  </data>
+  <data name="Options_SwapLanguagesTip" xml:space="preserve">
+    <value>言語を入れ替えます（検出された言語がある場合はそれを使用します）</value>
+  </data>
+  <data name="Quick_CloseName" xml:space="preserve">
+    <value>クイック翻訳を閉じる</value>
+  </data>
+  <data name="Quick_CloseTip" xml:space="preserve">
+    <value>閉じる (Esc)</value>
+  </data>
+  <data name="Quick_Copy" xml:space="preserve">
+    <value>コピー</value>
+  </data>
+  <data name="Quick_CopyTip" xml:space="preserve">
+    <value>訳文をコピーして閉じる</value>
+  </data>
+  <data name="Quick_DetectedBadge" xml:space="preserve">
+    <value>検出: {0}</value>
+  </data>
+  <data name="Quick_OpenInMain" xml:space="preserve">
+    <value>Hakata で開く</value>
+  </data>
+  <data name="Quick_OpenInMainTip" xml:space="preserve">
+    <value>原文と訳文を Hakata のメインウィンドウで開きます</value>
+  </data>
+  <data name="Quick_PasteToApp" xml:space="preserve">
+    <value>アプリへ貼付</value>
+  </data>
+  <data name="Quick_PinTargetName" xml:space="preserve">
+    <value>翻訳先の言語を既定として固定</value>
+  </data>
+  <data name="Quick_PresetName" xml:space="preserve">
+    <value>クイック翻訳プリセット</value>
+  </data>
+  <data name="Quick_ProgressName" xml:space="preserve">
+    <value>翻訳中</value>
+  </data>
+  <data name="Quick_QualityBasicName" xml:space="preserve">
+    <value>クイック品質: ベーシック</value>
+  </data>
+  <data name="Quick_QualityBestName" xml:space="preserve">
+    <value>クイック品質: ベスト</value>
+  </data>
+  <data name="Quick_QualityStandardName" xml:space="preserve">
+    <value>クイック品質: スタンダード</value>
+  </data>
+  <data name="Quick_RetranslateTip" xml:space="preserve">
+    <value>再翻訳 (Ctrl+Enter)</value>
+  </data>
+  <data name="Quick_SourceName" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="Quick_SourcePlaceholder" xml:space="preserve">
+    <value>翻訳するテキスト (Ctrl+Enter で実行)…</value>
+  </data>
+  <data name="Quick_SwapLanguagesTip" xml:space="preserve">
+    <value>言語を入れ替え</value>
+  </data>
+  <data name="Quick_Title" xml:space="preserve">
+    <value>クイック翻訳</value>
+  </data>
+  <data name="Quick_TranslateAnywayTip" xml:space="preserve">
+    <value>このテキストを翻訳プロバイダーへ送信することを許可します</value>
+  </data>
+  <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
+    <value>グローバルホットキー {0} を登録できませんでした（すでに使用されている可能性があります）。</value>
+  </data>
+  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
+    <value>選択範囲を置換しました</value>
+  </data>
+  <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
+    <value>候補を適用しました</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Context" xml:space="preserve">
+    <value>学術論文の要旨。専門用語の正確さと論理展開を厳密に保つこと。</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Name" xml:space="preserve">
+    <value>学術要旨</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Context" xml:space="preserve">
+    <value>カスタマーサポートの返信。親しみやすく明確で、質問に直接答えること。</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Name" xml:space="preserve">
+    <value>カスタマーサポート返信</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Context" xml:space="preserve">
+    <value>オンラインゲームの短いプレイヤーチャット。スラングや略語、句読点の省略も自然に含めること。</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Name" xml:space="preserve">
+    <value>ゲーム内チャット</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Context" xml:space="preserve">
+    <value>法的契約書。定義語および条項番号を原文どおり正確に維持すること。</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Name" xml:space="preserve">
+    <value>法的契約書</value>
+  </data>
+  <data name="Services_Secret_AgeSecretKey" xml:space="preserve">
+    <value>Age 秘密鍵</value>
+  </data>
+  <data name="Services_Secret_AiApiKey" xml:space="preserve">
+    <value>AI API キー</value>
+  </data>
+  <data name="Services_Secret_AiSessionToken" xml:space="preserve">
+    <value>AI セッショントークン</value>
+  </data>
+  <data name="Services_Secret_AnthropicKey" xml:space="preserve">
+    <value>Anthropic API キー</value>
+  </data>
+  <data name="Services_Secret_ApiKey" xml:space="preserve">
+    <value>API キー</value>
+  </data>
+  <data name="Services_Secret_ApiKeyHeader" xml:space="preserve">
+    <value>API キーヘッダー</value>
+  </data>
+  <data name="Services_Secret_Assignment" xml:space="preserve">
+    <value>シークレットまたはトークンの代入</value>
+  </data>
+  <data name="Services_Secret_AtlassianToken" xml:space="preserve">
+    <value>Atlassian API トークン</value>
+  </data>
+  <data name="Services_Secret_AuthHeaderToken" xml:space="preserve">
+    <value>Authorization ヘッダートークン</value>
+  </data>
+  <data name="Services_Secret_AwsAccessKey" xml:space="preserve">
+    <value>AWS アクセスキー</value>
+  </data>
+  <data name="Services_Secret_AwsSecretAccessKey" xml:space="preserve">
+    <value>AWS シークレットアクセスキー</value>
+  </data>
+  <data name="Services_Secret_AwsSessionToken" xml:space="preserve">
+    <value>AWS セッショントークン</value>
+  </data>
+  <data name="Services_Secret_AzureSasToken" xml:space="preserve">
+    <value>Azure SAS トークン</value>
+  </data>
+  <data name="Services_Secret_BearerToken" xml:space="preserve">
+    <value>Bearer トークン</value>
+  </data>
+  <data name="Services_Secret_CerebrasKey" xml:space="preserve">
+    <value>Cerebras API キー</value>
+  </data>
+  <data name="Services_Secret_CloudflareToken" xml:space="preserve">
+    <value>Cloudflare API トークン</value>
+  </data>
+  <data name="Services_Secret_ConnectionString" xml:space="preserve">
+    <value>接続文字列のシークレット</value>
+  </data>
+  <data name="Services_Secret_CryptoPrivateKey" xml:space="preserve">
+    <value>暗号資産ウォレット秘密鍵</value>
+  </data>
+  <data name="Services_Secret_CurlCredentials" xml:space="preserve">
+    <value>curl 認証情報</value>
+  </data>
+  <data name="Services_Secret_CustomPattern" xml:space="preserve">
+    <value>カスタム機密パターン</value>
+  </data>
+  <data name="Services_Secret_DatabricksToken" xml:space="preserve">
+    <value>Databricks トークン</value>
+  </data>
+  <data name="Services_Secret_DigitalOceanToken" xml:space="preserve">
+    <value>DigitalOcean トークン</value>
+  </data>
+  <data name="Services_Secret_DiscordToken" xml:space="preserve">
+    <value>Discord トークン</value>
+  </data>
+  <data name="Services_Secret_DiscordWebhook" xml:space="preserve">
+    <value>Discord Webhook URL</value>
+  </data>
+  <data name="Services_Secret_DockerCredentials" xml:space="preserve">
+    <value>Docker レジストリ認証情報</value>
+  </data>
+  <data name="Services_Secret_DopplerToken" xml:space="preserve">
+    <value>Doppler トークン</value>
+  </data>
+  <data name="Services_Secret_FernetKey" xml:space="preserve">
+    <value>Fernet 暗号鍵</value>
+  </data>
+  <data name="Services_Secret_FirecrawlKey" xml:space="preserve">
+    <value>Firecrawl API キー</value>
+  </data>
+  <data name="Services_Secret_FlyToken" xml:space="preserve">
+    <value>Fly.io トークン</value>
+  </data>
+  <data name="Services_Secret_GcpServiceAccountKey" xml:space="preserve">
+    <value>GCP サービスアカウントキー</value>
+  </data>
+  <data name="Services_Secret_GitHubToken" xml:space="preserve">
+    <value>GitHub トークン</value>
+  </data>
+  <data name="Services_Secret_GitLabToken" xml:space="preserve">
+    <value>GitLab トークン</value>
+  </data>
+  <data name="Services_Secret_GoogleApiKey" xml:space="preserve">
+    <value>Google / Gemini API キー</value>
+  </data>
+  <data name="Services_Secret_GoogleOAuthToken" xml:space="preserve">
+    <value>Google OAuth トークン</value>
+  </data>
+  <data name="Services_Secret_GrafanaToken" xml:space="preserve">
+    <value>Grafana トークン</value>
+  </data>
+  <data name="Services_Secret_GroqKey" xml:space="preserve">
+    <value>Groq API キー</value>
+  </data>
+  <data name="Services_Secret_HubSpotToken" xml:space="preserve">
+    <value>HubSpot トークン</value>
+  </data>
+  <data name="Services_Secret_HuggingFaceToken" xml:space="preserve">
+    <value>Hugging Face トークン</value>
+  </data>
+  <data name="Services_Secret_JweToken" xml:space="preserve">
+    <value>暗号化 JWT (JWE) トークン</value>
+  </data>
+  <data name="Services_Secret_JwtToken" xml:space="preserve">
+    <value>JWT / ログイントークン</value>
+  </data>
+  <data name="Services_Secret_LangSmithKey" xml:space="preserve">
+    <value>LangSmith API キー</value>
+  </data>
+  <data name="Services_Secret_LinearKey" xml:space="preserve">
+    <value>Linear API キー</value>
+  </data>
+  <data name="Services_Secret_MailchimpKey" xml:space="preserve">
+    <value>Mailchimp API キー</value>
+  </data>
+  <data name="Services_Secret_MailgunKey" xml:space="preserve">
+    <value>Mailgun API キー</value>
+  </data>
+  <data name="Services_Secret_NeonKey" xml:space="preserve">
+    <value>Neon API キー</value>
+  </data>
+  <data name="Services_Secret_NetrcPassword" xml:space="preserve">
+    <value>netrc パスワード</value>
+  </data>
+  <data name="Services_Secret_NewRelicKey" xml:space="preserve">
+    <value>New Relic API キー</value>
+  </data>
+  <data name="Services_Secret_NotionToken" xml:space="preserve">
+    <value>Notion トークン</value>
+  </data>
+  <data name="Services_Secret_NpmrcToken" xml:space="preserve">
+    <value>npmrc 認証トークン</value>
+  </data>
+  <data name="Services_Secret_NvidiaKey" xml:space="preserve">
+    <value>NVIDIA API キー</value>
+  </data>
+  <data name="Services_Secret_OnePasswordToken" xml:space="preserve">
+    <value>1Password トークン</value>
+  </data>
+  <data name="Services_Secret_OpaqueToken" xml:space="preserve">
+    <value>不透明なログインまたは API トークン</value>
+  </data>
+  <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
+    <value>OpenRouter API キー</value>
+  </data>
+  <data name="Services_Secret_PackageToken" xml:space="preserve">
+    <value>パッケージレジストリトークン</value>
+  </data>
+  <data name="Services_Secret_PasetoToken" xml:space="preserve">
+    <value>PASETO 認証トークン</value>
+  </data>
+  <data name="Services_Secret_PaymentCard" xml:space="preserve">
+    <value>決済カード番号</value>
+  </data>
+  <data name="Services_Secret_PerplexityKey" xml:space="preserve">
+    <value>Perplexity API キー</value>
+  </data>
+  <data name="Services_Secret_PineconeKey" xml:space="preserve">
+    <value>Pinecone API キー</value>
+  </data>
+  <data name="Services_Secret_PlanetScaleToken" xml:space="preserve">
+    <value>PlanetScale トークン</value>
+  </data>
+  <data name="Services_Secret_PostmanKey" xml:space="preserve">
+    <value>Postman API キー</value>
+  </data>
+  <data name="Services_Secret_PrivateKey" xml:space="preserve">
+    <value>秘密鍵</value>
+  </data>
+  <data name="Services_Secret_PuttyPrivateKey" xml:space="preserve">
+    <value>PuTTY 秘密鍵</value>
+  </data>
+  <data name="Services_Secret_RenderKey" xml:space="preserve">
+    <value>Render API キー</value>
+  </data>
+  <data name="Services_Secret_ReplicateToken" xml:space="preserve">
+    <value>Replicate API トークン</value>
+  </data>
+  <data name="Services_Secret_ResendKey" xml:space="preserve">
+    <value>Resend API キー</value>
+  </data>
+  <data name="Services_Secret_SecretInContext" xml:space="preserve">
+    <value>コンテキスト内の機密情報</value>
+  </data>
+  <data name="Services_Secret_SendGridKey" xml:space="preserve">
+    <value>SendGrid API キー</value>
+  </data>
+  <data name="Services_Secret_SentryToken" xml:space="preserve">
+    <value>Sentry トークン</value>
+  </data>
+  <data name="Services_Secret_SessionCookie" xml:space="preserve">
+    <value>セッション Cookie</value>
+  </data>
+  <data name="Services_Secret_ShopifyToken" xml:space="preserve">
+    <value>Shopify トークン</value>
+  </data>
+  <data name="Services_Secret_SlackToken" xml:space="preserve">
+    <value>Slack トークン</value>
+  </data>
+  <data name="Services_Secret_SlackWebhook" xml:space="preserve">
+    <value>Slack Webhook URL</value>
+  </data>
+  <data name="Services_Secret_StripeKey" xml:space="preserve">
+    <value>Stripe API キー</value>
+  </data>
+  <data name="Services_Secret_SummaryMore" xml:space="preserve">
+    <value>{0}{1}（ほか {2} 件）</value>
+  </data>
+  <data name="Services_Secret_SupabaseToken" xml:space="preserve">
+    <value>Supabase トークン</value>
+  </data>
+  <data name="Services_Secret_TailscaleKey" xml:space="preserve">
+    <value>Tailscale キー</value>
+  </data>
+  <data name="Services_Secret_TavilyKey" xml:space="preserve">
+    <value>Tavily API キー</value>
+  </data>
+  <data name="Services_Secret_TelegramToken" xml:space="preserve">
+    <value>Telegram Bot トークン</value>
+  </data>
+  <data name="Services_Secret_TokenInUrl" xml:space="preserve">
+    <value>URL 内のトークン</value>
+  </data>
+  <data name="Services_Secret_TwilioKey" xml:space="preserve">
+    <value>Twilio API キー</value>
+  </data>
+  <data name="Services_Secret_UnverifiedIncomplete" xml:space="preserve">
+    <value>未検証の内容（スキャン未完了）</value>
+  </data>
+  <data name="Services_Secret_UrlCredentials" xml:space="preserve">
+    <value>認証情報を含む URL</value>
+  </data>
+  <data name="Services_Secret_UrlEmbeddedToken" xml:space="preserve">
+    <value>トークンが埋め込まれた URL</value>
+  </data>
+  <data name="Services_Secret_VaultToken" xml:space="preserve">
+    <value>HashiCorp Vault トークン</value>
+  </data>
+  <data name="Services_Secret_VercelToken" xml:space="preserve">
+    <value>Vercel トークン</value>
+  </data>
+  <data name="Services_Secret_VoyageKey" xml:space="preserve">
+    <value>Voyage AI API キー</value>
+  </data>
+  <data name="Services_Secret_WandbKey" xml:space="preserve">
+    <value>Weights &amp; Biases キー</value>
+  </data>
+  <data name="Services_Secret_WebhookSecret" xml:space="preserve">
+    <value>Webhook 署名シークレット</value>
+  </data>
+  <data name="Services_Secret_XaiKey" xml:space="preserve">
+    <value>xAI API キー</value>
+  </data>
+  <data name="Services_Settings_CorruptKept" xml:space="preserve">
+    <value>settings.json を読み取れなかったため、{0} として保存しました</value>
+  </data>
+  <data name="Services_Settings_CorruptLost" xml:space="preserve">
+    <value>settings.json を読み取れず、バックアップも保存できませんでした</value>
+  </data>
+  <data name="Services_Settings_DirNotWritable" xml:space="preserve">
+    <value>データディレクトリ {0} に現在のユーザーで書き込めません（別のユーザー所有の可能性があります）。既定値を使用し、変更は保存されません</value>
+  </data>
+  <data name="Services_Settings_KeyMismatch" xml:space="preserve">
+    <value>settings.json が history.key と一致しません（キーファイルが置き換わったかストアが移動しました）。今回の実行では変更を保存しません</value>
+  </data>
+  <data name="Services_Settings_KeyUnreadable" xml:space="preserve">
+    <value>settings.json は暗号化されていますが history.key を読み取れませんでした（別のユーザーまたはマシン）。今回の実行では変更を保存しません</value>
+  </data>
+  <data name="Services_Settings_PasswordProtected" xml:space="preserve">
+    <value>settings.json はパスワードで保護されています - 読み込むにはプロファイルのロックを解除してください</value>
+  </data>
+  <data name="Services_Settings_PlaintextRefused" xml:space="preserve">
+    <value>プロファイルキーがすでに存在するため平文の settings.json を拒否しました。今回の実行では変更を保存しません</value>
+  </data>
+  <data name="Services_Settings_ProfileKeyLocked" xml:space="preserve">
+    <value>プロファイルキーがロックされているか読み取れません</value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteLanguagesFailed" xml:space="preserve">
+    <value>お気に入り言語を保存できませんでした: </value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteModelsFailed" xml:space="preserve">
+    <value>お気に入りモデルを保存できませんでした: </value>
+  </data>
+  <data name="Services_Settings_TransientNotice" xml:space="preserve">
+    <value>settings.json を読み取れませんでした（ロックまたはアクセス拒否）。今回の実行では変更を保存しません</value>
+  </data>
+  <data name="Services_Slot_DefaultModelHint" xml:space="preserve">
+    <value>既定: {0}</value>
+  </data>
+  <data name="Services_Slot_NoDefaultModel" xml:space="preserve">
+    <value>既定モデル未設定</value>
+  </data>
+  <data name="Services_Slot_RouteTipModel" xml:space="preserve">
+    <value>{0} · {1} に送信</value>
+  </data>
+  <data name="Services_Slot_RouteTipNoModel" xml:space="preserve">
+    <value>{0} に送信（モデル未設定）</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintDerived" xml:space="preserve">
+    <value>空の場合は {0} に送信します。チャット URL に文字起こしルートがない場合（OpenRouter、Ollama、互換ゲートウェイなど）に設定してください。</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintSimple" xml:space="preserve">
+    <value>空の場合はプロバイダーのベース URL 上の {0} に送信します。</value>
+  </data>
+  <data name="Services_Speech_MicUnsupportedPlatform" xml:space="preserve">
+    <value>マイク録音には Windows または Linux が必要です。</value>
+  </data>
+  <data name="Services_Speech_PlainHttpWarning" xml:space="preserve">
+    <value>平文 HTTP - API キーがこのエンドポイントへ暗号化されずに送信されます。</value>
+  </data>
+  <data name="Services_Speech_PlaybackUnsupportedPlatform" xml:space="preserve">
+    <value>音声再生には Windows または Linux が必要です。</value>
+  </data>
+  <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
+    <value>WAV チャンク「{0}」がストリーム終端を超えています。</value>
+  </data>
+  <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
+    <value>許可されていない WAV コンテナー形式です: {0}</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateData" xml:space="preserve">
+    <value>WAV に重複した data チャンクがあります。</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateFmt" xml:space="preserve">
+    <value>WAV に重複した fmt チャンクがあります。</value>
+  </data>
+  <data name="Services_Speech_WavFrameOverflow" xml:space="preserve">
+    <value>WAV フレーム数が int32 の上限を超えています。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidBlockAlign" xml:space="preserve">
+    <value>WAV の blockAlign が channels と bitsPerSample と一致しません。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtChunk" xml:space="preserve">
+    <value>WAV の fmt チャンクが無効か途中で切れています。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtParams" xml:space="preserve">
+    <value>WAV の fmt パラメーターが無効です。</value>
+  </data>
+  <data name="Services_Speech_WavInvalidValidBits" xml:space="preserve">
+    <value>WAVE_FORMAT_EXTENSIBLE の validBitsPerSample が無効です。</value>
+  </data>
+  <data name="Services_Speech_WavMissingChunks" xml:space="preserve">
+    <value>WAV に fmt または data チャンクがありません。</value>
+  </data>
+  <data name="Services_Speech_WavTooManyChunks" xml:space="preserve">
+    <value>WAV に含まれるチャンクが多すぎます。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedExtensible" xml:space="preserve">
+    <value>WAVE_FORMAT_EXTENSIBLE の fmt チャンクが途中で切れています。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedFmtPayload" xml:space="preserve">
+    <value>WAV の fmt チャンクペイロードが途中で切れています。</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedRiff" xml:space="preserve">
+    <value>RIFF ヘッダーが途中で切れています。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedCodec" xml:space="preserve">
+    <value>未対応の WAV コーデック 0x{0:X} です。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedExtensibleCodec" xml:space="preserve">
+    <value>未対応の WAVE_FORMAT_EXTENSIBLE コーデック 0x{0:X} です。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedFloatDepth" xml:space="preserve">
+    <value>未対応の IEEE 浮動小数点ビット深度 {0} です。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedPcmDepth" xml:space="preserve">
+    <value>未対応の PCM ビット深度 {0} です。</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedSubformat" xml:space="preserve">
+    <value>未対応の WAVE_FORMAT_EXTENSIBLE サブフォーマットです。</value>
+  </data>
+  <data name="Services_Updates_NoNotes" xml:space="preserve">
+    <value>リリースノートは提供されていません。</value>
+  </data>
+  <data name="Services_Updates_UnexpectedResponse" xml:space="preserve">
+    <value>更新サーバーから予期しない応答が返されました ({0})。</value>
+  </data>
+  <data name="Settings_About_AutoCheck_AutoName" xml:space="preserve">
+    <value>起動時にアップデートを確認</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Desc" xml:space="preserve">
+    <value>アプリ起動時にリリースフィードをバックグラウンドで確認します</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Tip" xml:space="preserve">
+    <value>起動時にリリースフィードを静かに確認し、新しいリリースがある場合のみ設定ボタンに更新アイコンを表示します</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
+    <value>起動時にアップデートを確認</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
+    <value>アップデートを確認</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Label" xml:space="preserve">
+    <value>アップデートを確認</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
+    <value>公開済みの最新リリースを取得し、現在のビルドと比較します</value>
+  </data>
+  <data name="Settings_About_Help" xml:space="preserve">
+    <value>バージョンはこのビルドのコンパイル時の番号です。「アップデートを確認」で最新の公開リリースを確認します。インストール版 Windows ビルドではその場でダウンロードと適用が可能で、ポータブル版ではリリースページを開きます。</value>
+  </data>
+  <data name="Settings_About_Icon_AutoName" xml:space="preserve">
+    <value>Hakata アイコン</value>
+  </data>
+  <data name="Settings_About_License_AutoName" xml:space="preserve">
+    <value>AGPL-3.0 ライセンスを開く</value>
+  </data>
+  <data name="Settings_About_License_Text" xml:space="preserve">
+    <value>ライセンス</value>
+  </data>
+  <data name="Settings_About_License_Tip" xml:space="preserve">
+    <value>GNU Affero General Public License v3 ページをブラウザーで開きます</value>
+  </data>
+  <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
+    <value>このビルドにはリリースフィードが設定されていないため、確認できません。</value>
+  </data>
+  <data name="Settings_About_ProjectPage_AutoName" xml:space="preserve">
+    <value>プロジェクトページを開く</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Text" xml:space="preserve">
+    <value>プロジェクトページ</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
+    <value>プロジェクトページをブラウザーで開きます</value>
+  </data>
+  <data name="Settings_About_Subtitle" xml:space="preserve">
+    <value>ビルド情報、ライセンス、およびリリース更新。</value>
+  </data>
+  <data name="Settings_About_Tagline" xml:space="preserve">
+    <value>自分のプロバイダー（OpenAI 互換のチャット補完 API）に接続して使えるデスクトップ翻訳アプリ。</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>バージョン情報</value>
+  </data>
+  <data name="Settings_About_Updates_Header" xml:space="preserve">
+    <value>アップデート</value>
+  </data>
+  <data name="Settings_About_WhatsNew_AutoName" xml:space="preserve">
+    <value>リリースノートを表示</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Text" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
+    <value>リリースノートを含むアップデートウィンドウを開きます</value>
+  </data>
+  <data name="Settings_Cancel" xml:space="preserve">
+    <value>キャンセル  Esc</value>
+  </data>
+  <data name="Settings_Cancel_FirstRun" xml:space="preserve">
+    <value>あとで  Esc</value>
+  </data>
+  <data name="Settings_Common_Cancel_Label" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Settings_Common_Export_Label" xml:space="preserve">
+    <value>エクスポート…</value>
+  </data>
+  <data name="Settings_Common_Import_Label" xml:space="preserve">
+    <value>インポート…</value>
+  </data>
+  <data name="Settings_Common_Model_Label" xml:space="preserve">
+    <value>モデル</value>
+  </data>
+  <data name="Settings_Common_MoveDown_Label" xml:space="preserve">
+    <value>下へ移動</value>
+  </data>
+  <data name="Settings_Common_MoveUp_Label" xml:space="preserve">
+    <value>上へ移動</value>
+  </data>
+  <data name="Settings_Common_Provider_Label" xml:space="preserve">
+    <value>プロバイダー</value>
+  </data>
+  <data name="Settings_Common_Reload_Label" xml:space="preserve">
+    <value>再読み込み</value>
+  </data>
+  <data name="Settings_Common_ReloadModels_AutoName" xml:space="preserve">
+    <value>モデルを再読み込み</value>
+  </data>
+  <data name="Settings_Common_Rename_Label" xml:space="preserve">
+    <value>名前変更</value>
+  </data>
+  <data name="Settings_Common_Reset_Label" xml:space="preserve">
+    <value>リセット</value>
+  </data>
+  <data name="Settings_Common_SearchLanguage_Placeholder" xml:space="preserve">
+    <value>言語を検索…</value>
+  </data>
+  <data name="Settings_Discard_Confirm" xml:space="preserve">
+    <value>破棄</value>
+  </data>
+  <data name="Settings_Discard_Message" xml:space="preserve">
+    <value>設定が変更されていますが保存されていません。保存せずに閉じますか？</value>
+  </data>
+  <data name="Settings_Discard_Title" xml:space="preserve">
+    <value>変更を破棄しますか？</value>
+  </data>
+  <data name="Settings_Display_Alternatives_AutoName" xml:space="preserve">
+    <value>翻訳候補の数</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Desc" xml:space="preserve">
+    <value>要求する別の翻訳案の数（実行ごとに追加リクエスト1回）</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Title" xml:space="preserve">
+    <value>翻訳候補の数</value>
+  </data>
+  <data name="Settings_Display_Appearance_Header" xml:space="preserve">
+    <value>外観と翻訳</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_AutoName" xml:space="preserve">
+    <value>Ctrl+C の2回押しでクイック翻訳を有効にする</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
+    <value>同じテキストを連続して2回コピーしたときにクイック翻訳を起動します (Windows)</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
+    <value>選択したテキストで Ctrl+C を素早く2回押すとクイック翻訳が開きます</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title" xml:space="preserve">
+    <value>Ctrl+C 2回押し</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_AutoName" xml:space="preserve">
+    <value>グローバルホットキーを有効にする</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
+    <value>任意のアプリから選択テキストを取得して翻訳します (Windows)</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
+    <value>どのアプリケーションからでも選択テキストを翻訳できるシステム共通のショートカットを登録します</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Title" xml:space="preserve">
+    <value>グローバルホットキー</value>
+  </data>
+  <data name="Settings_Display_Help" xml:space="preserve">
+    <value>テーマ: メインウィンドウヘッダーの ☀ ボタンで切り替えられます。ローマ字表記はキリル文字、アラビア文字、CJK、かな、ハングル、インド系文字、タイ文字の下にラテン文字の読みを追加します。翻訳完了後に追加リクエスト1回を実行し、ラテン文字同士の言語ペアでは省略されます。</value>
+  </data>
+  <data name="Settings_Display_History_Header" xml:space="preserve">
+    <value>履歴とプライバシー</value>
+  </data>
+  <data name="Settings_Display_Language_AutoName" xml:space="preserve">
+    <value>アプリの言語</value>
+  </data>
+  <data name="Settings_Display_Language_Desc" xml:space="preserve">
+    <value>すべてのウィンドウの表示言語</value>
+  </data>
+  <data name="Settings_Display_Language_System" xml:space="preserve">
+    <value>OS に従う</value>
+  </data>
+  <data name="Settings_Display_Language_Title" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
+    <value>閉じる時にトレイへ最小化</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
+    <value>メインウィンドウを閉じても終了せずシステムトレイに隠します</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip" xml:space="preserve">
+    <value>閉じた時にメインウィンドウをシステムトレイへ格納します。終了するにはトレイメニューの「終了」を使用してください</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
+    <value>閉じる時にトレイへ最小化</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
+    <value>クイック翻訳起動時の動作</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Desc" xml:space="preserve">
+    <value>コンパクトなポップアップを表示するか、翻訳して選択箇所へ直接貼り付けます</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Title" xml:space="preserve">
+    <value>起動時の動作</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Paste" xml:space="preserve">
+    <value>翻訳して結果を貼り付け</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Popup" xml:space="preserve">
+    <value>クイック翻訳ポップアップを表示</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_AutoName" xml:space="preserve">
+    <value>クイック翻訳のフォールバック言語</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Desc" xml:space="preserve">
+    <value>選択テキストがすでに既定の翻訳先言語である場合に使用されます</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_SearchAutoName" xml:space="preserve">
+    <value>フォールバック言語を検索</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Title" xml:space="preserve">
+    <value>フォールバック言語</value>
+  </data>
+  <data name="Settings_Display_QuickFallbackAuto" xml:space="preserve">
+    <value>自動（英語 / 履歴）</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_AutoName" xml:space="preserve">
+    <value>クイック翻訳の既定プリセット</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Desc" xml:space="preserve">
+    <value>クイック翻訳で使用するスタイルまたはプリセット</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Title" xml:space="preserve">
+    <value>既定のプリセット</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_AutoName" xml:space="preserve">
+    <value>クイック翻訳の既定の翻訳先言語</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Desc" xml:space="preserve">
+    <value>クイックポップアップ開始時の翻訳先言語（メインウィンドウとは独立）</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_SearchAutoName" xml:space="preserve">
+    <value>翻訳先言語を検索</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Title" xml:space="preserve">
+    <value>既定の翻訳先言語</value>
+  </data>
+  <data name="Settings_Display_QuickTargetFollow" xml:space="preserve">
+    <value>メインウィンドウに従う</value>
+  </data>
+  <data name="Settings_Display_QuickTier_AutoName" xml:space="preserve">
+    <value>クイック翻訳の品質ティア</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Desc" xml:space="preserve">
+    <value>クイック翻訳で使用するモデルティア</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Title" xml:space="preserve">
+    <value>品質ティア</value>
+  </data>
+  <data name="Settings_Display_QuickTranslate_Header" xml:space="preserve">
+    <value>クイック翻訳とホットキー</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_AutoName" xml:space="preserve">
+    <value>翻訳候補とニュアンスを履歴に保存</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Desc" xml:space="preserve">
+    <value>追加情報も各履歴項目に保存し、再リクエストなしで即座に復元できるようにします</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Tip" xml:space="preserve">
+    <value>別の翻訳案や語句のニュアンスを履歴ごとに保存し、復元時に再リクエストなしで再表示できるようにします</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Title" xml:space="preserve">
+    <value>候補とニュアンスを保持</value>
+  </data>
+  <data name="Settings_Display_Shortcut_AutoName" xml:space="preserve">
+    <value>グローバルホットキーのショートカット</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc" xml:space="preserve">
+    <value>修飾キー + キーの組み合わせ（例: Ctrl+Alt+T、Ctrl+Shift+Q）</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder" xml:space="preserve">
+    <value>Ctrl+Alt+T</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Title" xml:space="preserve">
+    <value>ショートカット</value>
+  </data>
+  <data name="Settings_Display_ShowTray_AutoName" xml:space="preserve">
+    <value>トレイアイコンを表示</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc" xml:space="preserve">
+    <value>すぐ呼び出せるよう通知領域に Hakata を常駐させます</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip" xml:space="preserve">
+    <value>クイック翻訳やウィンドウ表示のためシステムトレイにアイコンを表示します</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title" xml:space="preserve">
+    <value>トレイアイコンを表示</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_AutoName" xml:space="preserve">
+    <value>履歴サイドバーの幅を既定値にリセット</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Label" xml:space="preserve">
+    <value>リセット</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Tip" xml:space="preserve">
+    <value>既定の幅に戻します（保存時に適用）</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_AutoName" xml:space="preserve">
+    <value>履歴サイドバーの幅（ピクセル）</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Desc" xml:space="preserve">
+    <value>ピクセル単位の幅（メインウィンドウで境界をドラッグしても調整できます）</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Title" xml:space="preserve">
+    <value>サイドバーの幅</value>
+  </data>
+  <data name="Settings_Display_StartInTray_AutoName" xml:space="preserve">
+    <value>トレイに最小化して起動</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc" xml:space="preserve">
+    <value>メインウィンドウを開かずにバックグラウンドで静かに起動します（または --tray を指定）</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip" xml:space="preserve">
+    <value>起動時にメインウィンドウを表示せず通知領域に格納して開始します</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title" xml:space="preserve">
+    <value>トレイに最小化して起動</value>
+  </data>
+  <data name="Settings_Display_Subtitle" xml:space="preserve">
+    <value>テーマ、ローマ字表記、ホットキー、システムトレイ、履歴サイドバー。</value>
+  </data>
+  <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
+    <value>アプリのテーマ</value>
+  </data>
+  <data name="Settings_Display_Theme_Dark" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+  <data name="Settings_Display_Theme_Desc" xml:space="preserve">
+    <value>すべてのウィンドウの配色</value>
+  </data>
+  <data name="Settings_Display_Theme_Light" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="Settings_Display_Theme_System" xml:space="preserve">
+    <value>OS に従う</value>
+  </data>
+  <data name="Settings_Display_Theme_Title" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="Settings_Display_Title" xml:space="preserve">
+    <value>表示</value>
+  </data>
+  <data name="Settings_Display_Translit_Header" xml:space="preserve">
+    <value>ローマ字表記</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_AutoName" xml:space="preserve">
+    <value>ローマ字表記を表示</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Desc" xml:space="preserve">
+    <value>非ラテン文字で書かれたテキストをローマ字表記にします</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Tip" xml:space="preserve">
+    <value>非ラテン文字で書かれたテキストをローマ字表記にします</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Title" xml:space="preserve">
+    <value>ローマ字表記を表示</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_AutoName" xml:space="preserve">
+    <value>ローマ字表記の文字数上限</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Desc" xml:space="preserve">
+    <value>ローマ字表記する原文の最大文字数（0 で無効）</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Title" xml:space="preserve">
+    <value>文字数上限</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_AutoName" xml:space="preserve">
+    <value>原文の下にもローマ字表記を表示</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Desc" xml:space="preserve">
+    <value>オフにすると原文欄をすっきり保ち、訳文のみをローマ字表記します</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Tip" xml:space="preserve">
+    <value>オフにすると原文欄をすっきり保ち、訳文のみをローマ字表記します</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
+    <value>原文の下にも表示</value>
+  </data>
+  <data name="Settings_Display_Tray_Header" xml:space="preserve">
+    <value>システムトレイ</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_AutoName" xml:space="preserve">
+    <value>用語集ルールを追加</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Label" xml:space="preserve">
+    <value>ルールを追加</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Tip" xml:space="preserve">
+    <value>新しい用語集ルールを追加</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Label" xml:space="preserve">
+    <value>大文字・小文字を区別</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Tip" xml:space="preserve">
+    <value>オンの場合、文字の大文字・小文字が完全に一致する必要があります</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Desc" xml:space="preserve">
+    <value>上の行を選択して編集・並べ替えするか、下の欄に入力して新しいルールを追加してください。</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Header" xml:space="preserve">
+    <value>ルールの追加・編集</value>
+  </data>
+  <data name="Settings_Glossary_Empty" xml:space="preserve">
+    <value>用語集ルールはまだありません。</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_AutoName" xml:space="preserve">
+    <value>ルールを有効化</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_Tip" xml:space="preserve">
+    <value>このルールを有効または無効にします</value>
+  </data>
+  <data name="Settings_Glossary_Export_AutoName" xml:space="preserve">
+    <value>用語集をエクスポート</value>
+  </data>
+  <data name="Settings_Glossary_Export_DialogTitle" xml:space="preserve">
+    <value>用語集をエクスポート</value>
+  </data>
+  <data name="Settings_Glossary_Export_Error" xml:space="preserve">
+    <value>用語集をエクスポートできませんでした: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Saved" xml:space="preserve">
+    <value>{0} を保存しました</value>
+  </data>
+  <data name="Settings_Glossary_Export_Tip" xml:space="preserve">
+    <value>すべての用語集ルールを JSON ファイルに保存します</value>
+  </data>
+  <data name="Settings_Glossary_FileType" xml:space="preserve">
+    <value>用語集</value>
+  </data>
+  <data name="Settings_Glossary_From_Label" xml:space="preserve">
+    <value>元の言語</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_AutoName" xml:space="preserve">
+    <value>ルールの元の言語</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_SearchAutoName" xml:space="preserve">
+    <value>元の言語を検索</value>
+  </data>
+  <data name="Settings_Glossary_Help" xml:space="preserve">
+    <value>固定の訳語や翻訳してはいけない用語を定義します。ルールはすべての言語ペアに適用することも、特定の元の言語と翻訳先言語に限定することもできます。</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedMany" xml:space="preserve">
+    <value>{0} 件のルールを追加しました</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedOne" xml:space="preserve">
+    <value>{0} 件のルールを追加しました</value>
+  </data>
+  <data name="Settings_Glossary_Import_AutoName" xml:space="preserve">
+    <value>用語集をインポート</value>
+  </data>
+  <data name="Settings_Glossary_Import_DialogTitle" xml:space="preserve">
+    <value>用語集をインポート</value>
+  </data>
+  <data name="Settings_Glossary_Import_Empty" xml:space="preserve">
+    <value>用語集をインポートできませんでした: ファイルが空です。</value>
+  </data>
+  <data name="Settings_Glossary_Import_Error" xml:space="preserve">
+    <value>用語集をインポートできませんでした: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_ExpectedArray" xml:space="preserve">
+    <value>用語集をインポートできませんでした: JSON 配列が必要です。</value>
+  </data>
+  <data name="Settings_Glossary_Import_InvalidJson" xml:space="preserve">
+    <value>用語集をインポートできませんでした: 無効な JSON ファイルです。</value>
+  </data>
+  <data name="Settings_Glossary_Import_NoNew" xml:space="preserve">
+    <value>そのファイルに新しいルールはありませんでした</value>
+  </data>
+  <data name="Settings_Glossary_Import_Tip" xml:space="preserve">
+    <value>JSON ファイルから用語集ルールを統合します</value>
+  </data>
+  <data name="Settings_Glossary_List_AutoName" xml:space="preserve">
+    <value>用語集ルール</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_AutoName" xml:space="preserve">
+    <value>用語集ルールを下へ移動</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_Tip" xml:space="preserve">
+    <value>選択したルールを1行下へ移動</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_AutoName" xml:space="preserve">
+    <value>用語集ルールを上へ移動</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_Tip" xml:space="preserve">
+    <value>選択したルールを1行上へ移動</value>
+  </data>
+  <data name="Settings_Glossary_RuleKind_AutoName" xml:space="preserve">
+    <value>ルールの種類</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_AutoName" xml:space="preserve">
+    <value>元の用語</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_Placeholder" xml:space="preserve">
+    <value>元の用語（例: API key）</value>
+  </data>
+  <data name="Settings_Glossary_Subtitle" xml:space="preserve">
+    <value>このプロファイルの翻訳に適用される用語ルール。変更は即座に反映されます。</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_AutoName" xml:space="preserve">
+    <value>固定訳</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_Placeholder" xml:space="preserve">
+    <value>固定訳（例: API キー）</value>
+  </data>
+  <data name="Settings_Glossary_Title" xml:space="preserve">
+    <value>用語集</value>
+  </data>
+  <data name="Settings_Glossary_To_Label" xml:space="preserve">
+    <value>翻訳先</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_AutoName" xml:space="preserve">
+    <value>ルールの翻訳先言語</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_SearchAutoName" xml:space="preserve">
+    <value>翻訳先言語を検索</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_AutoName" xml:space="preserve">
+    <value>選択した用語集ルールを更新</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Label" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
+    <value>選択したルールへの編集を保存</value>
+  </data>
+  <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
+    <value>無視するアップデート設定を保存できませんでした: </value>
+  </data>
+  <data name="Settings_Models_Advanced_AutoName" xml:space="preserve">
+    <value>詳細なモデルパラメーターを表示/非表示</value>
+  </data>
+  <data name="Settings_Models_Advanced_Label" xml:space="preserve">
+    <value>詳細設定</value>
+  </data>
+  <data name="Settings_Models_AllTiers_AutoName" xml:space="preserve">
+    <value>全ティアの既定の推論強度</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Desc" xml:space="preserve">
+    <value>ティア側で指定されていない場合に送信される基準の推論強度</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Tip" xml:space="preserve">
+    <value>既定の推論強度です。上のティア別設定で上書きできます</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Title" xml:space="preserve">
+    <value>全ティア</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Desc" xml:space="preserve">
+    <value>長文を段落や文単位で分割し、文脈を引き継ぎながら翻訳します</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Help" xml:space="preserve">
+    <value>プロバイダーやローカルモデルによる長文の切り捨てやエラーを防ぎます。オフにすると常に全文を1回のリクエストで送信します。</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Title" xml:space="preserve">
+    <value>長文を自動分割</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortAutoName" xml:space="preserve">
+    <value>ベーシックティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortTip" xml:space="preserve">
+    <value>ベーシックティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Basic_ModelAutoName" xml:space="preserve">
+    <value>ベーシックティアのモデル</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderAutoName" xml:space="preserve">
+    <value>ベーシックティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderTip" xml:space="preserve">
+    <value>ベーシックティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Basic_Subtitle" xml:space="preserve">
+    <value>言語検出とローマ字表記</value>
+  </data>
+  <data name="Settings_Models_Basic_Title" xml:space="preserve">
+    <value>ベーシック</value>
+  </data>
+  <data name="Settings_Models_Best_EffortAutoName" xml:space="preserve">
+    <value>ベストティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Best_EffortTip" xml:space="preserve">
+    <value>ベストティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Best_ModelAutoName" xml:space="preserve">
+    <value>ベストティアのモデル</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderAutoName" xml:space="preserve">
+    <value>ベストティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderTip" xml:space="preserve">
+    <value>ベストティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Best_Subtitle" xml:space="preserve">
+    <value>ニュアンス重視・複雑な文章</value>
+  </data>
+  <data name="Settings_Models_Best_Title" xml:space="preserve">
+    <value>ベスト</value>
+  </data>
+  <data name="Settings_Models_Col_Effort" xml:space="preserve">
+    <value>推論強度</value>
+  </data>
+  <data name="Settings_Models_Col_Tier" xml:space="preserve">
+    <value>ティア</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Desc" xml:space="preserve">
+    <value>上で上書きされていない限り、すべてのティアに適用されます。</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Header" xml:space="preserve">
+    <value>既定の推論強度</value>
+  </data>
+  <data name="Settings_Models_EffortOverridesFidelity" xml:space="preserve">
+    <value>推論強度が設定されているティアでは無視されます。</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Desc" xml:space="preserve">
+    <value>翻訳が既定で原文の言い回しにどの程度忠実であるかを設定します。</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Header" xml:space="preserve">
+    <value>翻訳の忠実度</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_AutoName" xml:space="preserve">
+    <value>表現スタイル: バランス</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Content" xml:space="preserve">
+    <value>バランス</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Tip" xml:space="preserve">
+    <value>正確で自然な言い回し（0.2・既定）</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_AutoName" xml:space="preserve">
+    <value>表現スタイル: 創造的</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Content" xml:space="preserve">
+    <value>創造的</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Tip" xml:space="preserve">
+    <value>変化に富んだ表現豊かな言い回し（1.0）</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_AutoName" xml:space="preserve">
+    <value>表現スタイル: 忠実</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Content" xml:space="preserve">
+    <value>忠実</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Tip" xml:space="preserve">
+    <value>最も文字通りで一貫性のある言い回し（0.0）</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_AutoName" xml:space="preserve">
+    <value>表現スタイル: 自然</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Content" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Tip" xml:space="preserve">
+    <value>より自由でこなれた言い回し（0.6）</value>
+  </data>
+  <data name="Settings_Models_Help" xml:space="preserve">
+    <value>各品質ティア（ベーシック・スタンダード・ベスト）ごとに、プロバイダー、モデル、推論強度を選択できます。モデルを空にすると、そのプロバイダーの既定モデルが使用されます。言語検出とローマ字表記はベーシック固定で、翻訳候補と語句のニュアンスは翻訳時に使用したティアに従います。</value>
+  </data>
+  <data name="Settings_Models_HighCreativityWarning" xml:space="preserve">
+    <value>創造性を高くしすぎる（&gt; 1.0）と翻訳の正確性が低下する場合があります。</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Desc" xml:space="preserve">
+    <value>オフにするとプロバイダー側の最大応答長に任せます</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Help" xml:space="preserve">
+    <value>リクエストに max_tokens を設定します。プロバイダーやゲートウェイが出力上限の明示を要求する場合や、長い翻訳が途中で切れる場合にのみ必要です。</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Title" xml:space="preserve">
+    <value>出力長を制限</value>
+  </data>
+  <data name="Settings_Models_LoadHint" xml:space="preserve">
+    <value>プロバイダーのモデル一覧がまだ読み込まれていません。上の「再読み込み」をクリックするか、モデル ID を直接入力してください。</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_AutoName" xml:space="preserve">
+    <value>最大出力トークン数</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Desc" xml:space="preserve">
+    <value>1回の応答あたりの最大出力トークン数</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Title" xml:space="preserve">
+    <value>最大トークン数</value>
+  </data>
+  <data name="Settings_Models_Reload_Tip" xml:space="preserve">
+    <value>すべてのプロバイダーのモデル一覧を読み込むか更新します</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_AutoName" xml:space="preserve">
+    <value>Temperature を既定値にリセット</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
+    <value>バランス (0.2) に戻す</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
+    <value>分割のしきい値（文字数）</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
+    <value>自動分割を開始する文字数（コンテキスト長が小さいローカルモデルでは低く設定してください）</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
+    <value>分割のしきい値</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortAutoName" xml:space="preserve">
+    <value>スタンダードティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortTip" xml:space="preserve">
+    <value>スタンダードティアの推論強度</value>
+  </data>
+  <data name="Settings_Models_Standard_ModelAutoName" xml:space="preserve">
+    <value>スタンダードティアのモデル</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderAutoName" xml:space="preserve">
+    <value>スタンダードティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderTip" xml:space="preserve">
+    <value>スタンダードティアのプロバイダー</value>
+  </data>
+  <data name="Settings_Models_Standard_Subtitle" xml:space="preserve">
+    <value>日常的な翻訳</value>
+  </data>
+  <data name="Settings_Models_Standard_Title" xml:space="preserve">
+    <value>スタンダード</value>
+  </data>
+  <data name="Settings_Models_Subtitle" xml:space="preserve">
+    <value>各品質ティアで使用するプロバイダー、モデル、推論強度を選択します。</value>
+  </data>
+  <data name="Settings_Models_Temperature_Desc" xml:space="preserve">
+    <value>サンプリングのランダム性を微調整します（0.0 ～ 2.0）</value>
+  </data>
+  <data name="Settings_Models_Temperature_Title" xml:space="preserve">
+    <value>詳細な Temperature</value>
+  </data>
+  <data name="Settings_Models_Tiers_Desc" xml:space="preserve">
+    <value>モデルを空にするとプロバイダーの既定モデルを使用します。</value>
+  </data>
+  <data name="Settings_Models_Tiers_Header" xml:space="preserve">
+    <value>品質ティア</value>
+  </data>
+  <data name="Settings_Models_Title" xml:space="preserve">
+    <value>モデル割り当て</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Desc" xml:space="preserve">
+    <value>ほとんどの翻訳には「バランス (0.2)」が推奨されます</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Help" xml:space="preserve">
+    <value>翻訳の忠実度と創造性の度合い（モデルの temperature）を制御します。忠実 (0.0) は可能な限り原文に近く一貫した訳を返し、バランス (0.2・既定) はほとんどの用途に最適です。自然 (0.6) や創造的 (1.0) はより自由な表現を許容します。推論モデルでは無視されます。</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
+    <value>表現スタイル</value>
+  </data>
+  <data name="Settings_Presets_Empty" xml:space="preserve">
+    <value>プリセットはまだありません。</value>
+  </data>
+  <data name="Settings_Presets_Export_AutoName" xml:space="preserve">
+    <value>プリセットをエクスポート</value>
+  </data>
+  <data name="Settings_Presets_Export_DialogTitle" xml:space="preserve">
+    <value>プリセットをエクスポート</value>
+  </data>
+  <data name="Settings_Presets_Export_Error" xml:space="preserve">
+    <value>プリセットをエクスポートできませんでした: {0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Saved" xml:space="preserve">
+    <value>{0} を保存しました</value>
+  </data>
+  <data name="Settings_Presets_Export_Tip" xml:space="preserve">
+    <value>すべてのプリセットを JSON ファイルに保存します</value>
+  </data>
+  <data name="Settings_Presets_FileType" xml:space="preserve">
+    <value>プリセット</value>
+  </data>
+  <data name="Settings_Presets_Help" xml:space="preserve">
+    <value>プリセットは、コンテキスト文に加えて丁寧さ・複雑さ・スタイル・2つの性別設定をまとめた名前付きバンドルです。選択するとメインウィンドウにすべて適用されます。ここで名前変更、並べ替え、インポート、エクスポートができます。</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedMany" xml:space="preserve">
+    <value>{0} 件のプリセットを追加しました</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedOne" xml:space="preserve">
+    <value>{0} 件のプリセットを追加しました</value>
+  </data>
+  <data name="Settings_Presets_Import_AutoName" xml:space="preserve">
+    <value>プリセットをインポート</value>
+  </data>
+  <data name="Settings_Presets_Import_DialogTitle" xml:space="preserve">
+    <value>プリセットをインポート</value>
+  </data>
+  <data name="Settings_Presets_Import_Empty" xml:space="preserve">
+    <value>プリセットをインポートできませんでした: ファイルが空です。</value>
+  </data>
+  <data name="Settings_Presets_Import_Error" xml:space="preserve">
+    <value>プリセットをインポートできませんでした: {0}</value>
+  </data>
+  <data name="Settings_Presets_Import_ExpectedArray" xml:space="preserve">
+    <value>プリセットをインポートできませんでした: JSON 配列が必要です。</value>
+  </data>
+  <data name="Settings_Presets_Import_InvalidJson" xml:space="preserve">
+    <value>プリセットをインポートできませんでした: 無効な JSON ファイルです。</value>
+  </data>
+  <data name="Settings_Presets_Import_NoNew" xml:space="preserve">
+    <value>そのファイルに新しいプリセットはありませんでした</value>
+  </data>
+  <data name="Settings_Presets_Import_Tip" xml:space="preserve">
+    <value>JSON ファイルからプリセットを統合します（未登録の名前または ID のみ追加されます）</value>
+  </data>
+  <data name="Settings_Presets_List_AutoName" xml:space="preserve">
+    <value>プリセット</value>
+  </data>
+  <data name="Settings_Presets_Manage_Desc" xml:space="preserve">
+    <value>プリセットには丁寧さ、複雑さ、スタイル、2つの性別設定も保存されます。</value>
+  </data>
+  <data name="Settings_Presets_Manage_Header" xml:space="preserve">
+    <value>プリセットを管理</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_AutoName" xml:space="preserve">
+    <value>プリセットを下へ移動</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_Tip" xml:space="preserve">
+    <value>選択したプリセットを1行下へ移動</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_AutoName" xml:space="preserve">
+    <value>プリセットを上へ移動</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_Tip" xml:space="preserve">
+    <value>選択したプリセットを1行上へ移動</value>
+  </data>
+  <data name="Settings_Presets_Name_AutoName" xml:space="preserve">
+    <value>プリセット名</value>
+  </data>
+  <data name="Settings_Presets_Name_Placeholder" xml:space="preserve">
+    <value>法的契約書</value>
+  </data>
+  <data name="Settings_Presets_Rename_AutoName" xml:space="preserve">
+    <value>プリセット名を変更</value>
+  </data>
+  <data name="Settings_Presets_Rename_Tip" xml:space="preserve">
+    <value>選択したプリセットの名前を左の入力欄の名前に変更します</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Label" xml:space="preserve">
+    <value>プリセットとして保存</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Tip" xml:space="preserve">
+    <value>入力した名前と現在のオプションをプリセットとして保存します（同名の場合は上書き）</value>
+  </data>
+  <data name="Settings_Presets_Subtitle" xml:space="preserve">
+    <value>翻訳オプションの名前付きセット。変更は即座に反映されます。</value>
+  </data>
+  <data name="Settings_Presets_Title" xml:space="preserve">
+    <value>プリセット</value>
+  </data>
+  <data name="Settings_Profiles_Badge_Current" xml:space="preserve">
+    <value>現在使用中</value>
+  </data>
+  <data name="Settings_Profiles_Badge_OpenElsewhere" xml:space="preserve">
+    <value>別ウィンドウで開いています</value>
+  </data>
+  <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
+    <value>起動時の既定</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
+    <value>プロファイルパスワードを変更</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Label" xml:space="preserve">
+    <value>パスワードを変更…</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
+    <value>新しいパスワードでこのプロファイルの履歴キーを再保護します</value>
+  </data>
+  <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
+    <value>プロファイル設定を複製</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
+    <value>「{0}」を複製できませんでした: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
+    <value>複製…</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Tip" xml:space="preserve">
+    <value>このプロファイルの設定と API キーをコピーして新しいプロファイルを作成します</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelAutoName" xml:space="preserve">
+    <value>プロファイルの複製をキャンセル</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelTip" xml:space="preserve">
+    <value>複製をキャンセル</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmAutoName" xml:space="preserve">
+    <value>プロファイルの複製を確定</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmLabel" xml:space="preserve">
+    <value>複製を作成</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmTip" xml:space="preserve">
+    <value>複製したプロファイルを作成します</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Hint" xml:space="preserve">
+    <value>設定と API キーを新しいプロファイルに複製します（履歴とパスワードはコピーされません）:</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_InputAutoName" xml:space="preserve">
+    <value>複製後のプロファイル名</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
+    <value>新しい複製プロファイル名…</value>
+  </data>
+  <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
+    <value>選択したプロファイルとすべてのデータを削除します</value>
+  </data>
+  <data name="Settings_Profiles_DeleteBlocked" xml:space="preserve">
+    <value>このプロファイルを削除する前に、別のプロファイルを起動時の既定に設定してください。</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Label" xml:space="preserve">
+    <value>ウィンドウを前面に表示</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Tip" xml:space="preserve">
+    <value>このプロファイルを実行している別のウィンドウを前面に表示します</value>
+  </data>
+  <data name="Settings_Profiles_Help" xml:space="preserve">
+    <value>各プロファイルは履歴、API キー、設定を別々のフォルダーに保存します。再起動せずにこの場で切り替えたり、別のウィンドウで2つ目のプロファイルを開いたりできます。起動時の既定とは、引数なしで起動したときに開くプロファイルです。</value>
+  </data>
+  <data name="Settings_Profiles_List_AutoName" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="Settings_Profiles_New_AutoName" xml:space="preserve">
+    <value>新しいプロファイル名</value>
+  </data>
+  <data name="Settings_Profiles_New_BtnAutoName" xml:space="preserve">
+    <value>プロファイルを作成</value>
+  </data>
+  <data name="Settings_Profiles_New_Label" xml:space="preserve">
+    <value>新規プロファイル</value>
+  </data>
+  <data name="Settings_Profiles_New_Placeholder" xml:space="preserve">
+    <value>新しいワークスペースを作成（例: 仕事、個人、法務）…</value>
+  </data>
+  <data name="Settings_Profiles_New_Tip" xml:space="preserve">
+    <value>新しいプロファイルワークスペースを作成します</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_AutoName" xml:space="preserve">
+    <value>新しいインスタンスで開く</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Label" xml:space="preserve">
+    <value>新しいウィンドウ</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Tip" xml:space="preserve">
+    <value>このプロファイルを別のウィンドウで起動します</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_AutoName" xml:space="preserve">
+    <value>プロファイルフォルダーを開く</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Label" xml:space="preserve">
+    <value>フォルダーを開く</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Tip" xml:space="preserve">
+    <value>このプロファイルのデータフォルダーをファイルマネージャーで開きます</value>
+  </data>
+  <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
+    <value>「{0}」のパスワードを変更できませんでした: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
+    <value>「{0}」のパスワード保護を解除するには、もう一度「解除を確定」をクリックしてください</value>
+  </data>
+  <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
+    <value>このプロファイルの設定、API キー、履歴をパスワードで保護します</value>
+  </data>
+  <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
+    <value>「{0}」のパスワード保護を有効にしました</value>
+  </data>
+  <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
+    <value>「{0}」の履歴キーを読み取れませんでした</value>
+  </data>
+  <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
+    <value>「{0}」のパスワード保護を解除しました</value>
+  </data>
+  <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
+    <value>「{0}」のパスワードを解除できませんでした: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
+    <value>「{0}」のパスワードを設定できませんでした: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_Title" xml:space="preserve">
+    <value>プロファイルパスワード</value>
+  </data>
+  <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
+    <value>「{0}」のパスワードを更新しました</value>
+  </data>
+  <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
+    <value>このプロファイルからパスワード保護を解除します</value>
+  </data>
+  <data name="Settings_Profiles_Rename_AutoName" xml:space="preserve">
+    <value>プロファイル名を変更</value>
+  </data>
+  <data name="Settings_Profiles_Rename_InputAutoName" xml:space="preserve">
+    <value>変更後のプロファイル名</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Placeholder" xml:space="preserve">
+    <value>選択中のプロファイル名を変更…</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
+    <value>選択中のプロファイル名を変更します</value>
+  </data>
+  <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
+    <value>ロックされたプロファイルをリセット</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmButton" xml:space="preserve">
+    <value>プロファイルをリセット</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmMessage" xml:space="preserve">
+    <value>このプロファイルを再び使用できるよう、すべての設定、API キー、暗号化された翻訳履歴が完全に削除されます。この操作は取り消せません。</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
+    <value>「{0}」をリセットしますか？</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
+    <value>「{0}」をリセットしました - すべてのデータが消去されました</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
+    <value>「{0}」をリセットできませんでした: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
+    <value>プロファイルをリセット…</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Tip" xml:space="preserve">
+    <value>パスワードをお忘れですか？このプロファイルの設定、API キー、履歴をすべて消去して最初からやり直します</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_AutoName" xml:space="preserve">
+    <value>プロファイルウィンドウを前面に表示</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Label" xml:space="preserve">
+    <value>前面表示</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Tip" xml:space="preserve">
+    <value>このプロファイルで開いているウィンドウを前面に表示します</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_AutoName" xml:space="preserve">
+    <value>プロファイルへ切り替え</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Label" xml:space="preserve">
+    <value>切り替え</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Tip" xml:space="preserve">
+    <value>このウィンドウをこのプロファイルに切り替えます</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Label" xml:space="preserve">
+    <value>既定に設定</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Tip" xml:space="preserve">
+    <value>通常起動時にこのプロファイルを自動で開きます</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_AutoName" xml:space="preserve">
+    <value>プロファイルパスワードを設定</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Label" xml:space="preserve">
+    <value>パスワードを設定…</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
+    <value>このプロファイルの履歴キーをパスワードで保護します</value>
+  </data>
+  <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
+    <value>プロファイルの状態</value>
+  </data>
+  <data name="Settings_Profiles_Subtitle" xml:space="preserve">
+    <value>翻訳履歴、API キー、設定を分離するワークスペース。</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_AutoName" xml:space="preserve">
+    <value>プロファイルを切り替え</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Label" xml:space="preserve">
+    <value>ここで切り替え</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Tip" xml:space="preserve">
+    <value>現在のウィンドウにこのプロファイルを読み込みます</value>
+  </data>
+  <data name="Settings_Profiles_Title" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="Settings_Providers_Add_AutoName" xml:space="preserve">
+    <value>プロバイダーを追加</value>
+  </data>
+  <data name="Settings_Providers_Add_Label" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="Settings_Providers_Add_Tip" xml:space="preserve">
+    <value>別のプロバイダーを追加します（例: ローカルサーバーと併用する OpenRouter）</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_AutoName" xml:space="preserve">
+    <value>追加モデルを登録</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Label" xml:space="preserve">
+    <value>モデルを追加</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Tip" xml:space="preserve">
+    <value>クイック切替とティア選択にモデル ID を追加します</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_AutoName" xml:space="preserve">
+    <value>カスタムヘッダーを追加</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Label" xml:space="preserve">
+    <value>ヘッダーを追加</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Tip" xml:space="preserve">
+    <value>カスタム HTTP ヘッダーを追加します</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_AutoName" xml:space="preserve">
+    <value>プロバイダーの API キー</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_Label" xml:space="preserve">
+    <value>API キー（任意）</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_AutoName" xml:space="preserve">
+    <value>プロバイダーのベース URL</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_Label" xml:space="preserve">
+    <value>ベース URL</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_AutoName" xml:space="preserve">
+    <value>プロバイダーの既定モデル</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Label" xml:space="preserve">
+    <value>既定モデル</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Placeholder" xml:space="preserve">
+    <value>空のままにするか「再読み込み」をクリック</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Tip" xml:space="preserve">
+    <value>このプロバイダーの既定モデル: 個別にモデルが指定されていないティアで使用されます。</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_AutoName" xml:space="preserve">
+    <value>任意モデル</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Placeholder" xml:space="preserve">
+    <value>クイック切替や一覧外モデル用のモデル ID</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Tip" xml:space="preserve">
+    <value>ヘッダーのクイック切替やティア選択に表示されます</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_AutoName" xml:space="preserve">
+    <value>追加モデルの表示切り替え</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Desc" xml:space="preserve">
+    <value>/models で返されない場合でも、メインウィンドウのクイック切替とティア選択に表示します。</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Help" xml:space="preserve">
+    <value>ここに登録したモデルは、プロバイダーの /models エンドポイントに含まれていなくても、メインウィンドウのヘッダーのクイック切替メニューやティア選択に表示されます。</value>
+  </data>
+  <data name="Settings_Providers_FirstRunHint" xml:space="preserve">
+    <value>OpenAI 互換プロバイダーの API リンクを貼り付けてください。モデル一覧と既定モデルがリンクから取得されます。必要な場合はキーを入力してください。</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_AutoName" xml:space="preserve">
+    <value>カスタムヘッダー名</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_Placeholder" xml:space="preserve">
+    <value>ヘッダー名</value>
+  </data>
+  <data name="Settings_Providers_Headers_Desc" xml:space="preserve">
+    <value>プロバイダーへのリクエストに付与する追加の HTTP ヘッダー（例: HTTP-Referer, X-Title）</value>
+  </data>
+  <data name="Settings_Providers_Headers_Title" xml:space="preserve">
+    <value>カスタムヘッダー</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_AutoName" xml:space="preserve">
+    <value>カスタムヘッダー値</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_Placeholder" xml:space="preserve">
+    <value>ヘッダー値</value>
+  </data>
+  <data name="Settings_Providers_Help" xml:space="preserve">
+    <value>OpenAI 互換のチャット補完 API 全般に対応: OpenAI、OpenRouter、Groq、Together、Ollama、LM Studio、vLLM など。いくつでも追加でき、ティア側で未指定の場合はこの一覧の最初のプロバイダーが使われます。</value>
+  </data>
+  <data name="Settings_Providers_HttpWarn_AutoName" xml:space="preserve">
+    <value>HTTP 警告</value>
+  </data>
+  <data name="Settings_Providers_Name_AutoName" xml:space="preserve">
+    <value>プロバイダー名</value>
+  </data>
+  <data name="Settings_Providers_Name_Label" xml:space="preserve">
+    <value>名前</value>
+  </data>
+  <data name="Settings_Providers_Name_Tip" xml:space="preserve">
+    <value>モデルや音声のプロバイダー選択欄に表示される名前</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_AutoName" xml:space="preserve">
+    <value>詳細なネットワーク設定を表示/非表示</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Help" xml:space="preserve">
+    <value>プロバイダーへのリクエストに使う任意の HTTP/SOCKS プロキシとカスタム HTTP ヘッダー（HTTP-Referer や X-Title など）です。</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Title" xml:space="preserve">
+    <value>高度なネットワーク設定</value>
+  </data>
+  <data name="Settings_Providers_Proxy_AutoName" xml:space="preserve">
+    <value>HTTP プロキシ URL</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Desc" xml:space="preserve">
+    <value>直接接続する場合は空のままにします</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Placeholder" xml:space="preserve">
+    <value>http://127.0.0.1:8080 または socks5://127.0.0.1:1080</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Tip" xml:space="preserve">
+    <value>プロバイダーへのリクエストに使用する任意の HTTP、HTTPS、または SOCKS5 プロキシ URL</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Title" xml:space="preserve">
+    <value>HTTP プロキシ</value>
+  </data>
+  <data name="Settings_Providers_Reload_Tip" xml:space="preserve">
+    <value>すべてのプロバイダーのモデル一覧を再読み込み</value>
+  </data>
+  <data name="Settings_Providers_Remove_AutoName" xml:space="preserve">
+    <value>プロバイダーを削除</value>
+  </data>
+  <data name="Settings_Providers_Remove_Tip" xml:space="preserve">
+    <value>このプロバイダーを削除</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_AutoName" xml:space="preserve">
+    <value>任意モデルを削除</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_Tip" xml:space="preserve">
+    <value>この任意モデルを削除</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_AutoName" xml:space="preserve">
+    <value>カスタムヘッダーを削除</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_Tip" xml:space="preserve">
+    <value>このカスタムヘッダーを削除</value>
+  </data>
+  <data name="Settings_Providers_Subtitle" xml:space="preserve">
+    <value>任意の OpenAI 互換チャット補完 API。プロバイダー未指定のティアでは先頭のプロバイダーを使用します。</value>
+  </data>
+  <data name="Settings_Providers_Test_AutoName" xml:space="preserve">
+    <value>プロバイダー接続をテスト</value>
+  </data>
+  <data name="Settings_Providers_Test_Label" xml:space="preserve">
+    <value>テスト</value>
+  </data>
+  <data name="Settings_Providers_Test_Tip" xml:space="preserve">
+    <value>各プロバイダーの /models エンドポイントに対して URL とキーを確認します</value>
+  </data>
+  <data name="Settings_Providers_Title" xml:space="preserve">
+    <value>プロバイダー</value>
+  </data>
+  <data name="Settings_Providers_ToggleKey_Tip" xml:space="preserve">
+    <value>すべてのプロバイダーの API キーを表示/非表示</value>
+  </data>
+  <data name="Settings_Save" xml:space="preserve">
+    <value>保存  Enter</value>
+  </data>
+  <data name="Settings_Save_Tip" xml:space="preserve">
+    <value>このダイアログ内のすべての変更を保存します</value>
+  </data>
+  <data name="Settings_SaveDirty" xml:space="preserve">
+    <value>保存（未保存の変更）  Enter</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>新しい設定で動作中ですが、保存に失敗しました: {0}</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Desc" xml:space="preserve">
+    <value>クイック切替やティア選択に表示する追加のモデル ID</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Title" xml:space="preserve">
+    <value>追加モデル</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Desc" xml:space="preserve">
+    <value>Bearer API キー（ローカルプロバイダーでは任意）</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Title" xml:space="preserve">
+    <value>API キー</value>
+  </data>
+  <data name="Settings_Search_AutoName" xml:space="preserve">
+    <value>設定を検索</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Desc" xml:space="preserve">
+    <value>OpenAI 互換 API エンドポイント URL（例: https://host/v1）</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Title" xml:space="preserve">
+    <value>ベース URL</value>
+  </data>
+  <data name="Settings_Search_Clear_AutoName" xml:space="preserve">
+    <value>検索をクリア</value>
+  </data>
+  <data name="Settings_Search_Clear_Tip" xml:space="preserve">
+    <value>検索をクリア</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Desc" xml:space="preserve">
+    <value>このプロファイルの設定と API キーをコピーして新しいプロファイルを作成します</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Title" xml:space="preserve">
+    <value>プロファイルを複製</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Desc" xml:space="preserve">
+    <value>プロバイダーへのリクエストに付与する追加 HTTP ヘッダー（例: HTTP-Referer, X-Title）</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Title" xml:space="preserve">
+    <value>カスタムヘッダー</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Desc" xml:space="preserve">
+    <value>ティア側でモデルが指定されていない場合に使用されるプロバイダー既定のモデル</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Title" xml:space="preserve">
+    <value>既定モデル</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Desc" xml:space="preserve">
+    <value>選択したプロファイルとすべてのデータを削除します</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Title" xml:space="preserve">
+    <value>プロファイルを削除</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Desc" xml:space="preserve">
+    <value>このプロファイルを実行している別ウィンドウを前面に表示します</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Title" xml:space="preserve">
+    <value>プロファイルウィンドウを前面に表示</value>
+  </data>
+  <data name="Settings_Search_ManageProfiles" xml:space="preserve">
+    <value>プロファイルを管理</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Desc" xml:space="preserve">
+    <value>新しいプロファイルワークスペースを作成します</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Title" xml:space="preserve">
+    <value>新規プロファイル</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Desc" xml:space="preserve">
+    <value>選択したプロファイルを別ウィンドウで起動します</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Title" xml:space="preserve">
+    <value>新しいウィンドウ</value>
+  </data>
+  <data name="Settings_Search_NoResults" xml:space="preserve">
+    <value>一致する設定がありません</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Desc" xml:space="preserve">
+    <value>このプロファイルのデータフォルダーをファイルマネージャーで開きます</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Title" xml:space="preserve">
+    <value>プロファイルフォルダーを開く</value>
+  </data>
+  <data name="Settings_Search_Placeholder" xml:space="preserve">
+    <value>検索… (Ctrl+F)</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Desc" xml:space="preserve">
+    <value>モデルおよび音声のプロバイダー選択欄に表示される名前</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Title" xml:space="preserve">
+    <value>プロバイダー名</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Desc" xml:space="preserve">
+    <value>選択したプロファイルの名前を変更します</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Title" xml:space="preserve">
+    <value>プロファイル名を変更</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Desc" xml:space="preserve">
+    <value>このプロファイルのすべての設定、API キー、履歴を消去して初期状態に戻します</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Help" xml:space="preserve">
+    <value>パスワードを忘れた場合</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Title" xml:space="preserve">
+    <value>プロファイルをリセット</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Desc" xml:space="preserve">
+    <value>通常起動時に選択したプロファイルを自動で開きます</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Help" xml:space="preserve">
+    <value>起動時の既定プロファイル</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Title" xml:space="preserve">
+    <value>既定に設定</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Desc" xml:space="preserve">
+    <value>現在のウィンドウに選択したプロファイルを読み込みます</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Title" xml:space="preserve">
+    <value>プロファイルを切り替え</value>
+  </data>
+  <data name="Settings_Search_TabFallback" xml:space="preserve">
+    <value>タブ {0}</value>
+  </data>
+  <data name="Settings_Search_TierFallback" xml:space="preserve">
+    <value>ティア</value>
+  </data>
+  <data name="Settings_Search_TierFormat" xml:space="preserve">
+    <value>{0}ティア</value>
+  </data>
+  <data name="Settings_Security_Help" xml:space="preserve">
+    <value>SecretGuard は、翻訳プロバイダーや音声合成プロバイダーへ送信する前にローカルでテキストをスキャンします。API キー、ログイントークン、秘密鍵、認証情報が検出されると Hakata は一時停止し、消去・マスク・ローカル復元による安全翻訳のいずれかを選択できます。マスクされていない機密情報を含む翻訳は履歴に保存されません。</value>
+  </data>
+  <data name="Settings_Security_HistoryNote" xml:space="preserve">
+    <value>履歴保護は常に有効です: 「そのまま翻訳」または「安全に翻訳」で実行された翻訳はローカル履歴データベースに一切書き込まれません。</value>
+  </data>
+  <data name="Settings_Security_Level_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="Settings_Security_Level_Standard" xml:space="preserve">
+    <value>標準（API キー、トークン、認証情報）</value>
+  </data>
+  <data name="Settings_Security_Level_Strict" xml:space="preserve">
+    <value>厳格（+ 決済カード、暗号鍵、高感度エントロピー検査）</value>
+  </data>
+  <data name="Settings_Security_LocalHistory_Header" xml:space="preserve">
+    <value>ローカルプロバイダーと履歴</value>
+  </data>
+  <data name="Settings_Security_MainProtect_AutoName" xml:space="preserve">
+    <value>メインウィンドウと音声機能で機密情報・トークンを保護</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Desc" xml:space="preserve">
+    <value>機密情報が検出された場合、メインウィンドウの翻訳とクラウド音声合成を一時停止します</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Tip" xml:space="preserve">
+    <value>機密情報や認証情報が検出された際、メインウィンドウの翻訳を一時停止しクラウド TTS をブロックします</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Title" xml:space="preserve">
+    <value>メインウィンドウと TTS で機密情報を保護</value>
+  </data>
+  <data name="Settings_Security_Protection_Header" xml:space="preserve">
+    <value>機密情報・トークン保護</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_AutoName" xml:space="preserve">
+    <value>クイック翻訳で機密情報・トークンを保護</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Desc" xml:space="preserve">
+    <value>API キー、ログイントークン、認証情報が検出された場合、クイック翻訳を一時停止します</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Tip" xml:space="preserve">
+    <value>API キー、ログイントークン、秘密鍵、パスワードの可能性があるテキストの場合、クイック翻訳の自動および手動実行を一時停止します</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Title" xml:space="preserve">
+    <value>クイック翻訳で機密情報を保護</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_AutoName" xml:space="preserve">
+    <value>機密情報検出の感度</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Desc" xml:space="preserve">
+    <value>「標準」はキー・トークン・認証情報を検出し、「厳格」は決済カードや暗号鍵も検出します</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Title" xml:space="preserve">
+    <value>検出感度</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Desc" xml:space="preserve">
+    <value>有効なプロバイダーが localhost 上で動作している場合（例: Ollama、LM Studio）はブロックせず翻訳を許可します</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Tip" xml:space="preserve">
+    <value>有効なプロバイダーの URL が localhost またはループバックアドレスを指している場合、機密チェックで一時停止しません</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Title" xml:space="preserve">
+    <value>ローカルプロバイダーでは機密チェックをスキップ</value>
+  </data>
+  <data name="Settings_Security_Subtitle" xml:space="preserve">
+    <value>テキストが端末から送信される前のローカル機密情報・トークン保護。</value>
+  </data>
+  <data name="Settings_Security_Title" xml:space="preserve">
+    <value>セキュリティ</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Desc" xml:space="preserve">
+    <value>同じ訳文・モデル・音声のローカルクリップを再利用します</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Tip" xml:space="preserve">
+    <value>生成された各音声クリップをアプリデータフォルダー内の sound-cache フォルダーに保存します。同じ訳文・モデル・音声なら再リクエストなしで再生されます。オフにすると毎回新規生成し、保存しません。</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Title" xml:space="preserve">
+    <value>生成音声をキャッシュ</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Desc" xml:space="preserve">
+    <value>直近 N 件分の音声を保持します（お気に入りは常に保持）</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Title" xml:space="preserve">
+    <value>キャッシュする履歴件数</value>
+  </data>
+  <data name="Settings_Speech_Default_Desc" xml:space="preserve">
+    <value>空のままにするとプロバイダーの既定を使用します</value>
+  </data>
+  <data name="Settings_Speech_Default_Placeholder" xml:space="preserve">
+    <value>プロバイダー既定</value>
+  </data>
+  <data name="Settings_Speech_Help" xml:space="preserve">
+    <value>原文ツールバーのマイクボタンは録音を /audio/transcriptions に送信します。訳文ツールバーの音声ボタンは訳文を /audio/speech に送信して返された音声を再生します。どちらも下の各セクションで選んだプロバイダーを使用し、上書き URL が空の場合はプロバイダーから URL を導出します。</value>
+  </data>
+  <data name="Settings_Speech_Model_Help" xml:space="preserve">
+    <value>プロバイダーが音声モデル一覧を公開している場合はそこから選択するか、任意のモデル ID を入力してください。空にするとプロバイダーの既定を使用します。</value>
+  </data>
+  <data name="Settings_Speech_Price_Desc" xml:space="preserve">
+    <value>プロバイダーが費用を返さない場合の手動フォールバック</value>
+  </data>
+  <data name="Settings_Speech_Reload_AutoName" xml:space="preserve">
+    <value>音声モデルを再読み込み</value>
+  </data>
+  <data name="Settings_Speech_Reload_Tip" xml:space="preserve">
+    <value>すべてのプロバイダーのモデル一覧と音声一覧を読み込むか更新します</value>
+  </data>
+  <data name="Settings_Speech_Stt_Desc" xml:space="preserve">
+    <value>原文ツールバーのマイクからの音声入力。</value>
+  </data>
+  <data name="Settings_Speech_Stt_Header" xml:space="preserve">
+    <value>音声認識 (STT)</value>
+  </data>
+  <data name="Settings_Speech_SttModel_AutoName" xml:space="preserve">
+    <value>音声認識モデル</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_AutoName" xml:space="preserve">
+    <value>1分あたりの手動文字起こし単価</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_Title" xml:space="preserve">
+    <value>1分あたりの単価</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_AutoName" xml:space="preserve">
+    <value>音声認識プロバイダー</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_Desc" xml:space="preserve">
+    <value>文字起こしリクエストを処理するプロバイダー</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_AutoName" xml:space="preserve">
+    <value>文字起こしエンドポイント</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_Title" xml:space="preserve">
+    <value>文字起こし URL</value>
+  </data>
+  <data name="Settings_Speech_Subtitle" xml:space="preserve">
+    <value>マイク文字起こし (/audio/transcriptions) と読み上げ (/audio/speech)。</value>
+  </data>
+  <data name="Settings_Speech_Title" xml:space="preserve">
+    <value>音声</value>
+  </data>
+  <data name="Settings_Speech_Tts_Desc" xml:space="preserve">
+    <value>訳文ツールバーからの読み上げ再生。</value>
+  </data>
+  <data name="Settings_Speech_Tts_Header" xml:space="preserve">
+    <value>音声合成 (TTS)</value>
+  </data>
+  <data name="Settings_Speech_TtsModel_AutoName" xml:space="preserve">
+    <value>音声合成モデル</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_AutoName" xml:space="preserve">
+    <value>100万文字あたりの手動音声合成単価</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_Title" xml:space="preserve">
+    <value>100万文字あたりの単価</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_AutoName" xml:space="preserve">
+    <value>音声合成プロバイダー</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_Desc" xml:space="preserve">
+    <value>読み上げ音声合成を処理するプロバイダー</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_AutoName" xml:space="preserve">
+    <value>音声合成エンドポイント</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_Title" xml:space="preserve">
+    <value>音声合成 URL</value>
+  </data>
+  <data name="Settings_Speech_Url_Desc" xml:space="preserve">
+    <value>任意。空にするとプロバイダーから自動導出します</value>
+  </data>
+  <data name="Settings_Speech_Url_Placeholder" xml:space="preserve">
+    <value>空のままにすると自動導出</value>
+  </data>
+  <data name="Settings_Speech_Voice_Help" xml:space="preserve">
+    <value>上のモデルに対してプロバイダーが公開している音声、または TTS カタログ未公開時は OpenAI 音声名を指定します。空にするとプロバイダーの既定の音声を使用します。</value>
+  </data>
+  <data name="Settings_Speech_Voice_Title" xml:space="preserve">
+    <value>音声 (ボイス)</value>
+  </data>
+  <data name="Settings_Tab_About" xml:space="preserve">
+    <value>情報</value>
+  </data>
+  <data name="Settings_Tab_Display" xml:space="preserve">
+    <value>表示</value>
+  </data>
+  <data name="Settings_Tab_Glossary" xml:space="preserve">
+    <value>用語集</value>
+  </data>
+  <data name="Settings_Tab_Models" xml:space="preserve">
+    <value>モデル</value>
+  </data>
+  <data name="Settings_Tab_Presets" xml:space="preserve">
+    <value>プリセット</value>
+  </data>
+  <data name="Settings_Tab_Profiles" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="Settings_Tab_Providers" xml:space="preserve">
+    <value>プロバイダー</value>
+  </data>
+  <data name="Settings_Tab_Security" xml:space="preserve">
+    <value>セキュリティ</value>
+  </data>
+  <data name="Settings_Tab_Speech" xml:space="preserve">
+    <value>音声</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Settings_Title_FirstRun" xml:space="preserve">
+    <value>プロバイダーを設定</value>
+  </data>
+  <data name="SettingsVM_About_CheckFailed" xml:space="preserve">
+    <value>アップデートを確認できませんでした: {0}</value>
+  </data>
+  <data name="SettingsVM_About_Checking" xml:space="preserve">
+    <value>確認中…</value>
+  </data>
+  <data name="SettingsVM_About_LatestVersion" xml:space="preserve">
+    <value>最新バージョンを使用しています。</value>
+  </data>
+  <data name="SettingsVM_About_NoInternet" xml:space="preserve">
+    <value>インターネットに接続できませんでした。接続を確認してください。</value>
+  </data>
+  <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
+    <value>このビルドにはリリースフィードが設定されていないため、確認できません。</value>
+  </data>
+  <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
+    <value>ブラウザーを開けませんでした: {0}</value>
+  </data>
+  <data name="SettingsVM_About_RepoUnreachable" xml:space="preserve">
+    <value>ソフトウェアリポジトリに接続できませんでした。</value>
+  </data>
+  <data name="SettingsVM_About_UpdateAvailable" xml:space="preserve">
+    <value>v{0} が利用可能です（現在のバージョン: {1}）。</value>
+  </data>
+  <data name="SettingsVM_Glossary_AnyLanguage" xml:space="preserve">
+    <value>すべての言語</value>
+  </data>
+  <data name="SettingsVM_Glossary_ConfirmDelete" xml:space="preserve">
+    <value>削除する？</value>
+  </data>
+  <data name="SettingsVM_Glossary_Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteArmedAuto" xml:space="preserve">
+    <value>{0} を削除 - もう一度クリックして確定</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteAuto" xml:space="preserve">
+    <value>用語集ルールを削除</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTip" xml:space="preserve">
+    <value>選択したルールを削除</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTipArmed" xml:space="preserve">
+    <value>もう一度クリックしてこのルールを削除</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindDoNotTranslate" xml:space="preserve">
+    <value>翻訳しない</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindTranslateAs" xml:space="preserve">
+    <value>指定訳で翻訳</value>
+  </data>
+  <data name="SettingsVM_Glossary_SaveFailedPrefix" xml:space="preserve">
+    <value>用語集を保存できませんでした: </value>
+  </data>
+  <data name="SettingsVM_Presets_ConfirmDelete" xml:space="preserve">
+    <value>削除する？</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextDefault" xml:space="preserve">
+    <value>コンテキスト（翻訳されず、曖昧さの解消にのみ使用されます）</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextForPreset" xml:space="preserve">
+    <value>「{0}」のコンテキスト（翻訳されず、曖昧さの解消にのみ使用されます）</value>
+  </data>
+  <data name="SettingsVM_Presets_Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteArmedAuto" xml:space="preserve">
+    <value>{0} を削除 - もう一度クリックして確定</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteAuto" xml:space="preserve">
+    <value>プリセットを削除</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTip" xml:space="preserve">
+    <value>選択したプリセットを削除</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTipArmed" xml:space="preserve">
+    <value>もう一度クリックしてこのプリセットを削除</value>
+  </data>
+  <data name="SettingsVM_Presets_DuplicateName" xml:space="preserve">
+    <value>同じ名前のプリセットがすでに存在します</value>
+  </data>
+  <data name="SettingsVM_Presets_SaveFailedPrefix" xml:space="preserve">
+    <value>プリセットを保存できませんでした: </value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Default" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Open" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
+    <value>このウィンドウではすでに「{0}」を使用しています</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
+    <value>このウィンドウではすでにそのプロファイルを使用しています</value>
+  </data>
+  <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
+    <value>「{0}」のウィンドウを前面に表示しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
+    <value>組み込みの既定プロファイルは名前変更や削除ができません。</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningElsewhere" xml:space="preserve">
+    <value>名前変更や削除を行う前に、このプロファイルを使用している別のウィンドウを閉じてください。</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningHere" xml:space="preserve">
+    <value>このプロファイルの名前変更や削除を行う前に、別のプロファイルへ切り替えてください。</value>
+  </data>
+  <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
+    <value>「{0}」から「{1}」へ設定と API キーを複製しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
+    <value>複製する前に「{0}」を使用している別のウィンドウを閉じてください</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
+    <value>削除を確定</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmRemove" xml:space="preserve">
+    <value>解除を確定</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountMany" xml:space="preserve">
+    <value>{0} 件のプロファイル</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountOne" xml:space="preserve">
+    <value>1 件のプロファイル</value>
+  </data>
+  <data name="SettingsVM_Profiles_Created" xml:space="preserve">
+    <value>プロファイル「{0}」を作成しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
+    <value>既定プロファイルは組み込みのため削除できません</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotRename" xml:space="preserve">
+    <value>既定プロファイルは組み込みのため名前変更できません</value>
+  </data>
+  <data name="SettingsVM_Profiles_Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteArmedAuto" xml:space="preserve">
+    <value>{0} を削除 - もう一度クリックして確定</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteAuto" xml:space="preserve">
+    <value>プロファイルを削除</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
+    <value>通常起動で「{0}」が開かれます - 削除する前に別のプロファイルを起動時の既定に設定してください</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
+    <value>「{0}」とすべてのデータを削除するには、もう一度「削除を確定」をクリックしてください</value>
+  </data>
+  <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
+    <value>プロファイル「{0}」を削除しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
+    <value>「{0}」はすでに存在します。</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
+    <value>1～32文字の英数字、スペース、&apos;.&apos;、&apos;_&apos;、&apos;-&apos; を使用してください（&apos;default&apos; は不可）。</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
+    <value>パスワードを解除</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordArmedAuto" xml:space="preserve">
+    <value>{0} のパスワードを解除 - もう一度クリックして確定</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordAuto" xml:space="preserve">
+    <value>プロファイルパスワードを解除</value>
+  </data>
+  <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
+    <value>「{0}」の名前を「{1}」に変更しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
+    <value>「{0}」は別のインスタンスで実行中です - 先にそちらを閉じてください</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
+    <value>このインスタンスは「{0}」で実行中です - 先に別のプロファイルへ切り替えてください</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
+    <value>選択中のプロファイル</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectFirst" xml:space="preserve">
+    <value>先にプロファイルを選択してください</value>
+  </data>
+  <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
+    <value>「{0}」を通常起動時の既定プロファイルに設定しました</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
+    <value>このウィンドウで使用中</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHereProtected" xml:space="preserve">
+    <value>このウィンドウで使用中 · パスワード保護済み</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltIn" xml:space="preserve">
+    <value>組み込みワークスペース</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltInProtected" xml:space="preserve">
+    <value>組み込みワークスペース · パスワード保護済み</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_Custom" xml:space="preserve">
+    <value>カスタムワークスペース</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_CustomProtected" xml:space="preserve">
+    <value>カスタムワークスペース · パスワード保護済み</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefault" xml:space="preserve">
+    <value>通常起動時に開く</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefaultProtected" xml:space="preserve">
+    <value>通常起動時に開く · パスワード保護済み</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhere" xml:space="preserve">
+    <value>別のウィンドウで開いています</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhereProtected" xml:space="preserve">
+    <value>別のウィンドウで開いています · パスワード保護済み</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchFailed" xml:space="preserve">
+    <value>切り替えできませんでした - 別のウィンドウで開いているか、ロック解除がキャンセルされました</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchInProgress" xml:space="preserve">
+    <value>プロファイルを切り替え中です - 少し待ってから再試行してください</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModels" xml:space="preserve">
+    <value>追加モデル</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModelsCount" xml:space="preserve">
+    <value>追加モデル ({0})</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_HttpWarn" xml:space="preserve">
+    <value>平文 HTTP - API キーが暗号化されずに送信されます</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_UnnamedProvider" xml:space="preserve">
+    <value>無名のプロバイダー</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedCount" xml:space="preserve">
+    <value>接続成功 - {0} 個のモデルが利用可能です。</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedMulti" xml:space="preserve">
+    <value>接続成功 - {0} 個のプロバイダー ({1})。</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedNoModels" xml:space="preserve">
+    <value>接続成功 - プロバイダーからモデルが返されませんでした。モデル ID を直接入力してください。</value>
+  </data>
+  <data name="SettingsVM_Providers_Connecting" xml:space="preserve">
+    <value>接続中…</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailed" xml:space="preserve">
+    <value>接続に失敗しました: {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailedTimedOut" xml:space="preserve">
+    <value>接続に失敗しました: タイムアウト</value>
+  </data>
+  <data name="SettingsVM_Providers_DefaultName" xml:space="preserve">
+    <value>プロバイダー {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_EnterApiLinkFirst" xml:space="preserve">
+    <value>先にプロバイダーの API リンクを入力してください。</value>
+  </data>
+  <data name="SettingsVM_Providers_ErrorFailure" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Hide" xml:space="preserve">
+    <value>隠す</value>
+  </data>
+  <data name="SettingsVM_Providers_HideKeys" xml:space="preserve">
+    <value>API キーを隠す</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedCount" xml:space="preserve">
+    <value>読み込み完了 - {0} 個のモデルが利用可能です。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedMulti" xml:space="preserve">
+    <value>読み込み完了 - {0} 個のプロバイダー ({1})。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedNoModels" xml:space="preserve">
+    <value>読み込み完了 - プロバイダーからモデルが返されませんでした。モデル ID を直接入力してください。</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadingModels" xml:space="preserve">
+    <value>モデルを読み込み中…</value>
+  </data>
+  <data name="SettingsVM_Providers_ModelListUnavailable" xml:space="preserve">
+    <value>モデル一覧を取得できません - モデル ID を直接入力するか、「テスト」を押して接続を確認してください。</value>
+  </data>
+  <data name="SettingsVM_Providers_ProviderModelCount" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Show" xml:space="preserve">
+    <value>表示</value>
+  </data>
+  <data name="SettingsVM_Providers_ShowKeys" xml:space="preserve">
+    <value>API キーを表示</value>
+  </data>
+  <data name="SettingsVM_Providers_TimedOutFailure" xml:space="preserve">
+    <value>{0}: タイムアウト</value>
+  </data>
+  <data name="SettingsVM_Providers_UsingPicked" xml:space="preserve">
+    <value>{0} を使用します。</value>
+  </data>
+  <data name="SettingsVM_Slots_AddProviderFirst" xml:space="preserve">
+    <value>先にプロバイダーを追加してください</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultModelHint" xml:space="preserve">
+    <value>既定: {0}</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProvider" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProviderNamed" xml:space="preserve">
+    <value>既定 ({0})</value>
+  </data>
+  <data name="SettingsVM_Slots_EffortHint" xml:space="preserve">
+    <value>各ティアには、その送信先プロバイダーが対象モデル向けに公開している推論強度が表示されます（OpenRouter では reasoning.supported_efforts、名前空間付きメタデータを使うプロバイダーではその配下の reasoning.supported）。公開情報がないモデルには一般的な候補が表示されます。推論モデルには reasoning_effort として送信され、空の選択肢では何も送信されません。推論強度を設定したティアでは、推論モデルで拒否される temperature が除外されます。</value>
+  </data>
+  <data name="SettingsVM_Slots_MissingProvider" xml:space="preserve">
+    <value>{0}（見つかりません）</value>
+  </data>
+  <data name="SettingsVM_Slots_NoDefaultModelSet" xml:space="preserve">
+    <value>既定モデル未設定</value>
+  </data>
+  <data name="SettingsVM_Slots_NoModelSet" xml:space="preserve">
+    <value>モデル未設定</value>
+  </data>
+  <data name="SettingsVM_Slots_NoProviderYet" xml:space="preserve">
+    <value>プロバイダー未設定</value>
+  </data>
+  <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
+    <value>一覧の価格: 100万トークンあたり 入力 {0} / 出力 {1}。</value>
+  </data>
+  <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
+    <value>プロバイダー既定</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToModel" xml:space="preserve">
+    <value>{0} · {1} に送信</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToNoModel" xml:space="preserve">
+    <value>{0} に送信（モデル未設定）</value>
+  </data>
+  <data name="Tier_Basic" xml:space="preserve">
+    <value>ベーシック</value>
+  </data>
+  <data name="Tier_Best" xml:space="preserve">
+    <value>ベスト</value>
+  </data>
+  <data name="Tier_Standard" xml:space="preserve">
+    <value>スタンダード</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="Tray_HideToTray" xml:space="preserve">
+    <value>トレイに隠す</value>
+  </data>
+  <data name="Tray_QuickTranslate" xml:space="preserve">
+    <value>クイック翻訳</value>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>設定…</value>
+  </data>
+  <data name="Tray_ShowHakata" xml:space="preserve">
+    <value>Hakata を表示</value>
+  </data>
+  <data name="Tray_TranslateClipboard" xml:space="preserve">
+    <value>クリップボードを翻訳</value>
+  </data>
+  <data name="Updater_CloseWindowName" xml:space="preserve">
+    <value>ウィンドウを閉じる</value>
+  </data>
+  <data name="Updater_DownloadUpdate" xml:space="preserve">
+    <value>アップデートをダウンロード</value>
+  </data>
+  <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
+    <value>このバージョンを無視するかダウンロードを破棄</value>
+  </data>
+  <data name="Updater_OpenLinkMessage" xml:space="preserve">
+    <value>このアドレスをブラウザーで開きますか？
+
+{0}</value>
+  </data>
+  <data name="Updater_OpenLinkTitle" xml:space="preserve">
+    <value>リンクを開く</value>
+  </data>
+  <data name="Updater_OpenReleasePageName" xml:space="preserve">
+    <value>リリースページを開く</value>
+  </data>
+  <data name="Updater_ReleasePage" xml:space="preserve">
+    <value>リリースページ</value>
+  </data>
+  <data name="Updater_RestartNow" xml:space="preserve">
+    <value>今すぐ再起動</value>
+  </data>
+  <data name="Updater_RestartNowName" xml:space="preserve">
+    <value>再起動してアップデートを適用</value>
+  </data>
+  <data name="Updater_Title" xml:space="preserve">
+    <value>アップデートがあります</value>
+  </data>
+  <data name="Updater_WhatsNew" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
+    <value>カスタムヘッダー「{0}」が無効です。</value>
+  </data>
+  <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
+    <value>すべてのカスタムヘッダーに名前が必要です。</value>
+  </data>
+  <data name="Validation_NoProviders" xml:space="preserve">
+    <value>先にプロバイダーを追加してください: API リンクを貼り付けます。</value>
+  </data>
+  <data name="Validation_ProviderDuplicateName" xml:space="preserve">
+    <value>2つのプロバイダーに同じ名前「{0}」が使われています。</value>
+  </data>
+  <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
+    <value>プロバイダー「{0}」には http(s) のベース URL が必要です。</value>
+  </data>
+  <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
+    <value>すべてのプロバイダーに http(s) のベース URL が必要です。</value>
+  </data>
+  <data name="Validation_ProviderMissingName" xml:space="preserve">
+    <value>すべてのプロバイダーに名前が必要です。</value>
+  </data>
+  <data name="Validation_ProxyInvalid" xml:space="preserve">
+    <value>HTTP プロキシには有効な http(s) または socks5 URL を指定するか、空のままにしてください。</value>
+  </data>
+  <data name="Validation_SpeechToTextLabel" xml:space="preserve">
+    <value>音声認識</value>
+  </data>
+  <data name="Validation_SpeechUrlInvalid" xml:space="preserve">
+    <value>{0} には有効な http(s) URL を指定するか、空のままにしてください。</value>
+  </data>
+  <data name="Validation_TextToSpeechLabel" xml:space="preserve">
+    <value>音声合成</value>
+  </data>
+  <data name="Validation_TierMissingModel" xml:space="preserve">
+    <value>{0} ティアのモデルを選択してください。</value>
+  </data>
+  <data name="VM_Chrome_CouldNotSaveSettings" xml:space="preserve">
+    <value>設定を保存できませんでした: </value>
+  </data>
+  <data name="VM_Chrome_SettingsTipDefault" xml:space="preserve">
+    <value>プロバイダー、モデル、接続設定 (Ctrl+,)</value>
+  </data>
+  <data name="VM_Chrome_SettingsTipUpdate" xml:space="preserve">
+    <value>バージョン {0} が利用可能です - 設定 → 情報 を開いてください</value>
+  </data>
+  <data name="VM_Dictation_Cancelled" xml:space="preserve">
+    <value>文字起こしをキャンセルしました</value>
+  </data>
+  <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
+    <value>マイクを利用できません: {0}</value>
+  </data>
+  <data name="VM_Dictation_NoEndpoint" xml:space="preserve">
+    <value>{0} に文字起こしエンドポイントがありません - 設定 → 音声（音声認識）で設定してください。</value>
+  </data>
+  <data name="VM_Dictation_NoSpeech" xml:space="preserve">
+    <value>音声を認識できませんでした</value>
+  </data>
+  <data name="VM_Dictation_NothingRecorded" xml:space="preserve">
+    <value>何も録音されませんでした</value>
+  </data>
+  <data name="VM_Dictation_RecordingDiscarded" xml:space="preserve">
+    <value>録音を破棄しました</value>
+  </data>
+  <data name="VM_Dictation_RecordingElapsed" xml:space="preserve">
+    <value>録音中 - {0} - マイクをクリックして停止・文字起こし</value>
+  </data>
+  <data name="VM_Dictation_RecordingStart" xml:space="preserve">
+    <value>録音中 - マイクをクリックして停止・文字起こし</value>
+  </data>
+  <data name="VM_Dictation_Speak" xml:space="preserve">
+    <value>話す</value>
+  </data>
+  <data name="VM_Dictation_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="VM_Dictation_TimedOut" xml:space="preserve">
+    <value>文字起こしがタイムアウトしました</value>
+  </data>
+  <data name="VM_Dictation_TipStart" xml:space="preserve">
+    <value>原文を音声入力: 押して録音開始、もう一度押して文字起こし</value>
+  </data>
+  <data name="VM_Dictation_TipStop" xml:space="preserve">
+    <value>録音を停止して原文ボックスに文字起こしします</value>
+  </data>
+  <data name="VM_Dictation_TipUploading" xml:space="preserve">
+    <value>録音を音声プロバイダーへアップロード中</value>
+  </data>
+  <data name="VM_Dictation_Transcribed" xml:space="preserve">
+    <value>文字起こし完了</value>
+  </data>
+  <data name="VM_Dictation_Transcribing" xml:space="preserve">
+    <value>文字起こし中…</value>
+  </data>
+  <data name="VM_Dictation_TranscribingWithModel" xml:space="preserve">
+    <value>{0} で文字起こし中…</value>
+  </data>
+  <data name="VM_Dictation_WhatTranscription" xml:space="preserve">
+    <value>文字起こし</value>
+  </data>
+  <data name="VM_History_AddedFavorite" xml:space="preserve">
+    <value>お気に入りに追加しました</value>
+  </data>
+  <data name="VM_History_AddedFavoritesMany" xml:space="preserve">
+    <value>{0} 件をお気に入りに追加しました</value>
+  </data>
+  <data name="VM_History_All" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="VM_History_AllCount" xml:space="preserve">
+    <value>すべて ({0})</value>
+  </data>
+  <data name="VM_History_Clear" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
+    <value>すべての履歴を削除するには、もう一度「クリア」をクリックしてください</value>
+  </data>
+  <data name="VM_History_ClearedStatus" xml:space="preserve">
+    <value>履歴をクリアしました</value>
+  </data>
+  <data name="VM_History_ClearTip" xml:space="preserve">
+    <value>履歴をすべて消去します（1回確認します）</value>
+  </data>
+  <data name="VM_History_ClearTipArmed" xml:space="preserve">
+    <value>もう一度クリックして {0} 件の履歴をすべて削除</value>
+  </data>
+  <data name="VM_History_Confirm" xml:space="preserve">
+    <value>確認？</value>
+  </data>
+  <data name="VM_History_ConfirmDelete" xml:space="preserve">
+    <value>削除する？</value>
+  </data>
+  <data name="VM_History_CurrentFavoriteTipEmpty" xml:space="preserve">
+    <value>お気に入りに登録するには先に翻訳してください</value>
+  </data>
+  <data name="VM_History_Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="VM_History_DeleteConfirmMany" xml:space="preserve">
+    <value>{0} 件を削除するには「確認？」をクリックしてください</value>
+  </data>
+  <data name="VM_History_DeleteConfirmOne" xml:space="preserve">
+    <value>この項目を削除するには「確認？」をクリックしてください</value>
+  </data>
+  <data name="VM_History_DeletedMany" xml:space="preserve">
+    <value>履歴から {0} 件を削除しました</value>
+  </data>
+  <data name="VM_History_DeletedOne" xml:space="preserve">
+    <value>履歴から削除しました</value>
+  </data>
+  <data name="VM_History_DeleteSelected" xml:space="preserve">
+    <value>選択項目を削除</value>
+  </data>
+  <data name="VM_History_DeleteTip" xml:space="preserve">
+    <value>選択した項目を削除します（1回確認します）</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedMany" xml:space="preserve">
+    <value>もう一度クリックして選択中の {0} 件を削除</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedOne" xml:space="preserve">
+    <value>もう一度クリックしてこの項目を削除</value>
+  </data>
+  <data name="VM_History_Empty" xml:space="preserve">
+    <value>まだ履歴がありません… 何か翻訳してみましょう！</value>
+  </data>
+  <data name="VM_History_EmptyFavorites" xml:space="preserve">
+    <value>お気に入りはまだありません。翻訳してスターを付けてみましょう。</value>
+  </data>
+  <data name="VM_History_EmptySearch" xml:space="preserve">
+    <value>検索条件に一致する履歴はありません。</value>
+  </data>
+  <data name="VM_History_EntryPlural" xml:space="preserve">
+    <value>{0} 件</value>
+  </data>
+  <data name="VM_History_EntrySingular" xml:space="preserve">
+    <value>{0} 件</value>
+  </data>
+  <data name="VM_History_Favorite" xml:space="preserve">
+    <value>お気に入り</value>
+  </data>
+  <data name="VM_History_Favorites" xml:space="preserve">
+    <value>お気に入り</value>
+  </data>
+  <data name="VM_History_FavoritesCount" xml:space="preserve">
+    <value>お気に入り ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddMany" xml:space="preserve">
+    <value>{0} 件をお気に入りに追加</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddOne" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="VM_History_FavoriteTipEmpty" xml:space="preserve">
+    <value>お気に入りに登録するには翻訳するか項目を選択してください</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveMany" xml:space="preserve">
+    <value>{0} 件をお気に入りから削除</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveOne" xml:space="preserve">
+    <value>お気に入りから削除</value>
+  </data>
+  <data name="VM_History_NothingToFavorite" xml:space="preserve">
+    <value>お気に入りに登録できる項目がまだありません</value>
+  </data>
+  <data name="VM_History_RemovedFavorite" xml:space="preserve">
+    <value>お気に入りから削除しました</value>
+  </data>
+  <data name="VM_History_RemovedFavoritesMany" xml:space="preserve">
+    <value>{0} 件をお気に入りから削除しました</value>
+  </data>
+  <data name="VM_History_SearchMatch" xml:space="preserve">
+    <value>{1} 件中 {0} 件目</value>
+  </data>
+  <data name="VM_History_SelectEntryFirst" xml:space="preserve">
+    <value>先に項目を選択してください</value>
+  </data>
+  <data name="VM_History_SelectionPlural" xml:space="preserve">
+    <value>{0} 件選択中</value>
+  </data>
+  <data name="VM_History_SelectionSingular" xml:space="preserve">
+    <value>1 件選択中</value>
+  </data>
+  <data name="VM_History_Spent" xml:space="preserve">
+    <value>利用額 {0}</value>
+  </data>
+  <data name="VM_History_SummaryWithSpend" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="VM_History_Unfavorite" xml:space="preserve">
+    <value>お気に入り解除</value>
+  </data>
+  <data name="VM_ModelMenu_NoProvider" xml:space="preserve">
+    <value>プロバイダー未接続</value>
+  </data>
+  <data name="VM_ModelMenu_PickSaveFailed" xml:space="preserve">
+    <value>モデルは切り替えましたが、設定を保存できませんでした: {0}</value>
+  </data>
+  <data name="VM_ModelMenu_ProviderDefault" xml:space="preserve">
+    <value>プロバイダー既定 · {0}</value>
+  </data>
+  <data name="VM_ModelMenu_TierBackToDefault" xml:space="preserve">
+    <value>{0} ティアをプロバイダー既定に戻しました</value>
+  </data>
+  <data name="VM_ModelMenu_TierSendsModel" xml:space="preserve">
+    <value>{0} ティアで {1} を使用します</value>
+  </data>
+  <data name="VM_ModelMenu_TitleEmpty" xml:space="preserve">
+    <value>モデル</value>
+  </data>
+  <data name="VM_ModelMenu_TitleTier" xml:space="preserve">
+    <value>モデル - {0} ティア</value>
+  </data>
+  <data name="VM_Option_Complexity_Complex" xml:space="preserve">
+    <value>高度</value>
+  </data>
+  <data name="VM_Option_Complexity_Simple" xml:space="preserve">
+    <value>シンプル</value>
+  </data>
+  <data name="VM_Option_Complexity_Standard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="VM_Option_Formality_Default" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="VM_Option_Formality_Formal" xml:space="preserve">
+    <value>フォーマル</value>
+  </data>
+  <data name="VM_Option_Formality_Informal" xml:space="preserve">
+    <value>カジュアル</value>
+  </data>
+  <data name="VM_Option_Gender_Female" xml:space="preserve">
+    <value>女性</value>
+  </data>
+  <data name="VM_Option_Gender_Male" xml:space="preserve">
+    <value>男性</value>
+  </data>
+  <data name="VM_Option_Gender_Unknown" xml:space="preserve">
+    <value>不明</value>
+  </data>
+  <data name="VM_Option_Style_Creative" xml:space="preserve">
+    <value>意訳</value>
+  </data>
+  <data name="VM_Option_Style_Literal" xml:space="preserve">
+    <value>直訳</value>
+  </data>
+  <data name="VM_Option_Style_Natural" xml:space="preserve">
+    <value>自然</value>
+  </data>
+  <data name="VM_Quick_AddFavoriteTarget" xml:space="preserve">
+    <value>{0} をお気に入り言語に追加</value>
+  </data>
+  <data name="VM_Quick_AlreadyInLanguage" xml:space="preserve">
+    <value>すでに {0} です - 翻訳先の言語を選択してください。</value>
+  </data>
+  <data name="VM_Quick_AutoDetecting" xml:space="preserve">
+    <value>入力が {0} と一致しませんでした - 自動検出中…</value>
+  </data>
+  <data name="VM_Quick_Cleared" xml:space="preserve">
+    <value>クリアしました。</value>
+  </data>
+  <data name="VM_Quick_Done" xml:space="preserve">
+    <value>{0:0.1}秒</value>
+  </data>
+  <data name="VM_Quick_DoneSafe" xml:space="preserve">
+    <value>安全 ({0:0.1}秒) · 機密情報は未送信</value>
+  </data>
+  <data name="VM_Quick_DoneTruncated" xml:space="preserve">
+    <value>途中終了 ({0:0.1}秒)</value>
+  </data>
+  <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
+    <value>翻訳するテキストを入力してください (Ctrl+Enter)。</value>
+  </data>
+  <data name="VM_Quick_LanguageFallback" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="VM_Quick_LanguageSummary" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="VM_Quick_NoModel" xml:space="preserve">
+    <value>モデルなし</value>
+  </data>
+  <data name="VM_Quick_NoProvider" xml:space="preserve">
+    <value>プロバイダーなし</value>
+  </data>
+  <data name="VM_Quick_NoProviderConfigured" xml:space="preserve">
+    <value>プロバイダーが設定されていません。先に「設定」を開いてください。</value>
+  </data>
+  <data name="VM_Quick_NothingToTranslate" xml:space="preserve">
+    <value>翻訳するテキストがありません。</value>
+  </data>
+  <data name="VM_Quick_PasteFailed" xml:space="preserve">
+    <value>対象アプリに貼り付けできませんでした。「コピー」をご利用ください。</value>
+  </data>
+  <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
+    <value>アクティブなアプリへ訳文を貼り付け (Enter)</value>
+  </data>
+  <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
+    <value>{0} へ訳文を貼り付け (Enter)</value>
+  </data>
+  <data name="VM_Quick_Pasting" xml:space="preserve">
+    <value>貼り付け中…</value>
+  </data>
+  <data name="VM_Quick_PinTargetPinned" xml:space="preserve">
+    <value>既定の翻訳先に固定済み ({0})。クリックで解除</value>
+  </data>
+  <data name="VM_Quick_PinTargetUnpinned" xml:space="preserve">
+    <value>{0} をクイック翻訳の既定の翻訳先に固定</value>
+  </data>
+  <data name="VM_Quick_RemoveFavoriteTarget" xml:space="preserve">
+    <value>{0} をお気に入り言語から削除</value>
+  </data>
+  <data name="VM_Quick_SaveTargetFailed" xml:space="preserve">
+    <value>既定の翻訳先を保存できませんでした: </value>
+  </data>
+  <data name="VM_Quick_TargetPinned" xml:space="preserve">
+    <value>{0} を既定の翻訳先に固定しました</value>
+  </data>
+  <data name="VM_Quick_TargetUnpinned" xml:space="preserve">
+    <value>既定の翻訳先の固定を解除しました（メインウィンドウに従います）</value>
+  </data>
+  <data name="VM_Quick_TranslationFailed" xml:space="preserve">
+    <value>翻訳に失敗しました</value>
+  </data>
+  <data name="VM_Speak_AudioReady" xml:space="preserve">
+    <value>音声を保存できます</value>
+  </data>
+  <data name="VM_Speak_ExportCancelled" xml:space="preserve">
+    <value>エクスポートをキャンセルしました</value>
+  </data>
+  <data name="VM_Speak_Listen" xml:space="preserve">
+    <value>再生</value>
+  </data>
+  <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
+    <value>再生完了</value>
+  </data>
+  <data name="VM_Speak_PlaybackStopped" xml:space="preserve">
+    <value>再生停止</value>
+  </data>
+  <data name="VM_Speak_PlayedFromCache" xml:space="preserve">
+    <value>キャッシュから再生しました</value>
+  </data>
+  <data name="VM_Speak_Rendering" xml:space="preserve">
+    <value>音声を生成中…</value>
+  </data>
+  <data name="VM_Speak_RenderingWithModel" xml:space="preserve">
+    <value>{0} で音声を生成中…</value>
+  </data>
+  <data name="VM_Speak_SecretBlocked" xml:space="preserve">
+    <value>読み上げを一時停止しました - {0} の可能性があります。</value>
+  </data>
+  <data name="VM_Speak_Speaking" xml:space="preserve">
+    <value>読み上げ中…</value>
+  </data>
+  <data name="VM_Speak_SpeakingCached" xml:space="preserve">
+    <value>キャッシュ済み音声を読み上げ中…</value>
+  </data>
+  <data name="VM_Speak_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="VM_Speak_TipListen" xml:space="preserve">
+    <value>プロバイダーの音声合成モデルで訳文を読み上げます。Ctrl+クリックで再生成します</value>
+  </data>
+  <data name="VM_Speak_TipStop" xml:space="preserve">
+    <value>訳文の読み上げを停止</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeExport" xml:space="preserve">
+    <value>先に翻訳してから音声をエクスポートしてください</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeListen" xml:space="preserve">
+    <value>先に翻訳してから再生してください</value>
+  </data>
+  <data name="VM_Speak_WhatSound" xml:space="preserve">
+    <value>音声</value>
+  </data>
+  <data name="VM_Tier_Basic" xml:space="preserve">
+    <value>ベーシック</value>
+  </data>
+  <data name="VM_Tier_Best" xml:space="preserve">
+    <value>ベスト</value>
+  </data>
+  <data name="VM_Tier_Standard" xml:space="preserve">
+    <value>スタンダード</value>
+  </data>
+  <data name="VM_Translate_AddedFavoriteLanguage" xml:space="preserve">
+    <value>{0} をお気に入り言語に追加しました</value>
+  </data>
+  <data name="VM_Translate_AddFavoriteLanguageTip" xml:space="preserve">
+    <value>{0} をお気に入り言語に追加</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageHint" xml:space="preserve">
+    <value>すでに {0} です — 別の翻訳先言語を選択してください。</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageStatus" xml:space="preserve">
+    <value>すでに {0} です — 翻訳先の言語を選択してください。</value>
+  </data>
+  <data name="VM_Translate_AlternativesCancelled" xml:space="preserve">
+    <value>翻訳候補の取得をキャンセルしました</value>
+  </data>
+  <data name="VM_Translate_AlternativesCount" xml:space="preserve">
+    <value>{0} 件の翻訳候補</value>
+  </data>
+  <data name="VM_Translate_AlternativesFailed" xml:space="preserve">
+    <value>翻訳候補の取得に失敗しました</value>
+  </data>
+  <data name="VM_Translate_AppliedAlternative" xml:space="preserve">
+    <value>翻訳候補を適用しました</value>
+  </data>
+  <data name="VM_Translate_AppliedVariant" xml:space="preserve">
+    <value>ニュアンス候補を適用しました</value>
+  </data>
+  <data name="VM_Translate_ApplyingVariant" xml:space="preserve">
+    <value>候補を適用中…</value>
+  </data>
+  <data name="VM_Translate_AskingAlternatives" xml:space="preserve">
+    <value>{0} 件の翻訳候補を取得中…</value>
+  </data>
+  <data name="VM_Translate_AskingInsights" xml:space="preserve">
+    <value>語句のニュアンスを取得中…</value>
+  </data>
+  <data name="VM_Translate_BackTranslating" xml:space="preserve">
+    <value>逆翻訳中…</value>
+  </data>
+  <data name="VM_Translate_BackTranslationCancelled" xml:space="preserve">
+    <value>逆翻訳をキャンセルしました</value>
+  </data>
+  <data name="VM_Translate_BackTranslationFailed" xml:space="preserve">
+    <value>逆翻訳に失敗しました</value>
+  </data>
+  <data name="VM_Translate_BackTranslationReady" xml:space="preserve">
+    <value>逆翻訳が完了しました</value>
+  </data>
+  <data name="VM_Translate_Cancelled" xml:space="preserve">
+    <value>キャンセルしました</value>
+  </data>
+  <data name="VM_Translate_CancelledPartial" xml:space="preserve">
+    <value>キャンセルしました - 途中の結果を履歴に保持しました</value>
+  </data>
+  <data name="VM_Translate_CharCountPlural" xml:space="preserve">
+    <value>{0} 文字</value>
+  </data>
+  <data name="VM_Translate_CharCountSingular" xml:space="preserve">
+    <value>{0} 文字</value>
+  </data>
+  <data name="VM_Translate_ClipboardEmpty" xml:space="preserve">
+    <value>クリップボードにテキストがありません</value>
+  </data>
+  <data name="VM_Translate_Copied" xml:space="preserve">
+    <value>コピーしました</value>
+  </data>
+  <data name="VM_Translate_Detected" xml:space="preserve">
+    <value>検出 ({0})</value>
+  </data>
+  <data name="VM_Translate_Done" xml:space="preserve">
+    <value>{0:0.0}秒で完了</value>
+  </data>
+  <data name="VM_Translate_DoneSafely" xml:space="preserve">
+    <value>{0:0.0}秒で完了 - 安全に翻訳済み（機密情報はローカル保持）</value>
+  </data>
+  <data name="VM_Translate_DoneTruncated" xml:space="preserve">
+    <value>{0:0.0}秒で完了 - 出力上限に達したため結果が不完全な可能性があります</value>
+  </data>
+  <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
+    <value>追加機能を一時停止 ({0}) - 訳文に {1} の可能性があります。</value>
+  </data>
+  <data name="VM_Translate_ExtrasSecretBlocked" xml:space="preserve">
+    <value>追加機能を一時停止 ({0}) - {1} の可能性があります。</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatAlternatives" xml:space="preserve">
+    <value>翻訳候補</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatBackTranslate" xml:space="preserve">
+    <value>逆翻訳</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatInsights" xml:space="preserve">
+    <value>語句のニュアンス</value>
+  </data>
+  <data name="VM_Translate_FavoriteLanguageTip" xml:space="preserve">
+    <value>この言語をお気に入りに追加</value>
+  </data>
+  <data name="VM_Translate_FlippedTarget" xml:space="preserve">
+    <value>入力は {0} です — 翻訳先を {1} に切り替えました。</value>
+  </data>
+  <data name="VM_Translate_GlossaryCount" xml:space="preserve">
+    <value>用語集 · {0}</value>
+  </data>
+  <data name="VM_Translate_GlossaryOne" xml:space="preserve">
+    <value>用語集 · 1</value>
+  </data>
+  <data name="VM_Translate_InsightsCancelled" xml:space="preserve">
+    <value>語句のニュアンス取得をキャンセルしました</value>
+  </data>
+  <data name="VM_Translate_InsightsCount" xml:space="preserve">
+    <value>{0} 語にバリエーションあり</value>
+  </data>
+  <data name="VM_Translate_InsightsFailed" xml:space="preserve">
+    <value>語句のニュアンス取得に失敗しました</value>
+  </data>
+  <data name="VM_Translate_NoAlternatives" xml:space="preserve">
+    <value>翻訳候補が返されませんでした</value>
+  </data>
+  <data name="VM_Translate_NoBackTranslation" xml:space="preserve">
+    <value>逆翻訳が返されませんでした</value>
+  </data>
+  <data name="VM_Translate_NoInsights" xml:space="preserve">
+    <value>語句のニュアンスが返されませんでした</value>
+  </data>
+  <data name="VM_Translate_NoModel" xml:space="preserve">
+    <value>モデル未設定</value>
+  </data>
+  <data name="VM_Translate_NoProvider" xml:space="preserve">
+    <value>プロバイダー未接続</value>
+  </data>
+  <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
+    <value>翻訳するテキストがありません</value>
+  </data>
+  <data name="VM_Translate_OnlySecrets" xml:space="preserve">
+    <value>翻訳する内容がありません - 入力に機密情報のみが含まれています。</value>
+  </data>
+  <data name="VM_Translate_OptionAddressee" xml:space="preserve">
+    <value>聞き手: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionComplexity" xml:space="preserve">
+    <value>複雑さ: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionContextSet" xml:space="preserve">
+    <value>コンテキスト設定済み</value>
+  </data>
+  <data name="VM_Translate_OptionFormality" xml:space="preserve">
+    <value>丁寧さ: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionSpeaker" xml:space="preserve">
+    <value>話し手: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryActive" xml:space="preserve">
+    <value>有効なオプション: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryDefault" xml:space="preserve">
+    <value>丁寧さ、複雑さ、スタイル、話し手と聞き手の性別、コンテキスト</value>
+  </data>
+  <data name="VM_Translate_OptionStyle" xml:space="preserve">
+    <value>スタイル: {0}</value>
+  </data>
+  <data name="VM_Translate_ReadingNuance" xml:space="preserve">
+    <value>ニュアンスを読み取り中…</value>
+  </data>
+  <data name="VM_Translate_RemovedFavoriteLanguage" xml:space="preserve">
+    <value>{0} をお気に入り言語から削除しました</value>
+  </data>
+  <data name="VM_Translate_RemoveFavoriteLanguageTip" xml:space="preserve">
+    <value>{0} をお気に入り言語から削除</value>
+  </data>
+  <data name="VM_Translate_RestoredFromHistory" xml:space="preserve">
+    <value>履歴から復元しました</value>
+  </data>
+  <data name="VM_Translate_Reverted" xml:space="preserve">
+    <value>元の翻訳に戻しました</value>
+  </data>
+  <data name="VM_Translate_SameLanguage" xml:space="preserve">
+    <value>元の言語と翻訳先の言語がどちらも {0} です - 別の翻訳先言語を選択してください。</value>
+  </data>
+  <data name="VM_Translate_SameLanguageHint" xml:space="preserve">
+    <value>元の言語と翻訳先の言語がどちらも {0} です — 別の翻訳先言語を選択してください。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedAllowed" xml:space="preserve">
+    <value>{0} の可能性を検出 - このテキストのみ許可しました（履歴には保存されません）。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedBlocked" xml:space="preserve">
+    <value>{0} の可能性を検出しました。認証情報が送信されないよう翻訳を一時停止しています。</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedOnly" xml:space="preserve">
+    <value>{0} の可能性を検出 - ほかに翻訳する内容がありません。</value>
+  </data>
+  <data name="VM_Translate_SecretFallback" xml:space="preserve">
+    <value>機密情報</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteAllowed" xml:space="preserve">
+    <value>機密スキャンで入力全体を確認できませんでした - このテキストのみ許可しました（履歴には保存されません）。</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteBlocked" xml:space="preserve">
+    <value>入力全体の機密情報チェックを完了できませんでした。翻訳を一時停止しました。</value>
+  </data>
+  <data name="VM_Translate_SecretPaused" xml:space="preserve">
+    <value>翻訳を一時停止しました - 機密情報の可能性があります。</value>
+  </data>
+  <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
+    <value>置き換える語句を選択してから「適用」をクリックしてください</value>
+  </data>
+  <data name="VM_Translate_SourceSetTo" xml:space="preserve">
+    <value>元の言語を {0} に設定しました</value>
+  </data>
+  <data name="VM_Translate_StaleLanguagesChanged" xml:space="preserve">
+    <value>言語が変更されました</value>
+  </data>
+  <data name="VM_Translate_StaleOptionsChanged" xml:space="preserve">
+    <value>オプションが変更されました</value>
+  </data>
+  <data name="VM_Translate_StaleRetranslateFirst" xml:space="preserve">
+    <value>{0} - 先に Ctrl+Enter で再翻訳してください</value>
+  </data>
+  <data name="VM_Translate_StaleSourceEdited" xml:space="preserve">
+    <value>原文が編集されました</value>
+  </data>
+  <data name="VM_Translate_StaleStatus" xml:space="preserve">
+    <value>{0} - Ctrl+Enter で再翻訳</value>
+  </data>
+  <data name="VM_Translate_TranslateFirstThenAsk" xml:space="preserve">
+    <value>先に翻訳してから {0} を取得してください</value>
+  </data>
+  <data name="VM_Translate_Translating" xml:space="preserve">
+    <value>翻訳中…</value>
+  </data>
+  <data name="VM_Translate_TranslatingChunk" xml:space="preserve">
+    <value>翻訳中 ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafely" xml:space="preserve">
+    <value>安全に翻訳中…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafelyChunk" xml:space="preserve">
+    <value>安全に翻訳中 ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_UnknownSourceLanguage" xml:space="preserve">
+    <value>「{0}」は不明な言語です — 自動検出を使用します。</value>
+  </data>
+  <data name="VM_Translate_UnknownTargetLanguage" xml:space="preserve">
+    <value>「{0}」は不明な言語です — 以前の翻訳先言語を維持します。</value>
+  </data>
+  <data name="VM_Translate_VariantApplyCancelled" xml:space="preserve">
+    <value>候補の適用をキャンセルしました</value>
+  </data>
+  <data name="VM_Translate_WhatAlternativesCap" xml:space="preserve">
+    <value>翻訳候補</value>
+  </data>
+  <data name="VM_Translate_WhatApplyVariant" xml:space="preserve">
+    <value>候補を適用</value>
+  </data>
+  <data name="VM_Translate_WhatBackTranslateCap" xml:space="preserve">
+    <value>逆翻訳</value>
+  </data>
+  <data name="VM_Translate_WhatInsightsCap" xml:space="preserve">
+    <value>語句のニュアンス</value>
+  </data>
+  <data name="VM_Translate_WhatTranslation" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="VM_Update_DiscardDownload" xml:space="preserve">
+    <value>ダウンロードを破棄</value>
+  </data>
+  <data name="VM_Update_Heading" xml:space="preserve">
+    <value>新しいバージョンが利用可能です</value>
+  </data>
+  <data name="VM_Update_Ignore" xml:space="preserve">
+    <value>無視</value>
+  </data>
+  <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
+    <value>リリースページを開けませんでした: 安全でないか開けないリンクです。</value>
+  </data>
+  <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
+    <value>ダウンロード済みのアップデートを削除できませんでした。</value>
+  </data>
+  <data name="VM_Update_StateDownloadFailed" xml:space="preserve">
+    <value>ダウンロードを完了できませんでした - 再試行するか、リリースページをご利用ください。</value>
+  </data>
+  <data name="VM_Update_StateDownloading" xml:space="preserve">
+    <value>ダウンロード中…</value>
+  </data>
+  <data name="VM_Update_StateInfoElevated" xml:space="preserve">
+    <value>管理者として実行中です - 通常権限で再起動してダウンロード・インストールするか、リリースページをご利用ください。</value>
+  </data>
+  <data name="VM_Update_StateInfoElevatedStaged" xml:space="preserve">
+    <value>v{0} をダウンロード済み - 次回管理者権限なしで起動した際に適用されます。</value>
+  </data>
+  <data name="VM_Update_StateInfoPortable" xml:space="preserve">
+    <value>ポータブル版: リリースページの SHA256SUMS.txt で zip を検証し、このフォルダーに上書き展開してください。設定は保持されます。</value>
+  </data>
+  <data name="VM_Update_StateRestartFailed" xml:space="preserve">
+    <value>再起動を開始できませんでした。</value>
+  </data>
+  <data name="VM_Update_StateStaged" xml:space="preserve">
+    <value>v{0} をダウンロード済み - 次回再起動時に適用されます。</value>
+  </data>
+  <data name="VM_Update_VersionSummary" xml:space="preserve">
+    <value>現在のバージョン: {0}。</value>
+  </data>
+  <data name="Workspace_AlternativesDiff" xml:space="preserve">
+    <value>差分</value>
+  </data>
+  <data name="Workspace_AlternativesDiffName" xml:space="preserve">
+    <value>翻訳候補の差分表示を切り替え</value>
+  </data>
+  <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
+    <value>現在の訳文との違いを強調表示します</value>
+  </data>
+  <data name="Workspace_AlternativesTip" xml:space="preserve">
+    <value>3つの別の翻訳案をリクエスト</value>
+  </data>
+  <data name="Workspace_AlternativesTitle" xml:space="preserve">
+    <value>別の翻訳案</value>
+  </data>
+  <data name="Workspace_AudioFileType" xml:space="preserve">
+    <value>音声</value>
+  </data>
+  <data name="Workspace_AudioSaved" xml:space="preserve">
+    <value>{0} を保存しました</value>
+  </data>
+  <data name="Workspace_BackTranslateName" xml:space="preserve">
+    <value>結果を逆翻訳</value>
+  </data>
+  <data name="Workspace_BackTranslateTip" xml:space="preserve">
+    <value>意味を確認するため訳文を元の言語へ逆翻訳します</value>
+  </data>
+  <data name="Workspace_BackTranslationDiff" xml:space="preserve">
+    <value>原文との差分</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffName" xml:space="preserve">
+    <value>逆翻訳の差分表示を切り替え</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffTip" xml:space="preserve">
+    <value>原文テキストとの違いを強調表示します</value>
+  </data>
+  <data name="Workspace_BackTranslationHeader" xml:space="preserve">
+    <value>逆翻訳</value>
+  </data>
+  <data name="Workspace_BackTranslationResultName" xml:space="preserve">
+    <value>逆翻訳の結果</value>
+  </data>
+  <data name="Workspace_ClearInputName" xml:space="preserve">
+    <value>原文と訳文をクリア</value>
+  </data>
+  <data name="Workspace_ClearInputTip" xml:space="preserve">
+    <value>原文と訳文を空にします</value>
+  </data>
+  <data name="Workspace_CloseAlternativesName" xml:space="preserve">
+    <value>別の翻訳案を閉じる</value>
+  </data>
+  <data name="Workspace_CloseBackTranslation" xml:space="preserve">
+    <value>逆翻訳を閉じる</value>
+  </data>
+  <data name="Workspace_CloseInsightsName" xml:space="preserve">
+    <value>語句のニュアンスを閉じる</value>
+  </data>
+  <data name="Workspace_CloseNotKeptTip" xml:space="preserve">
+    <value>閉じてこれらを履歴に残さない</value>
+  </data>
+  <data name="Workspace_CloseVersionDiff" xml:space="preserve">
+    <value>バージョン差分を閉じる</value>
+  </data>
+  <data name="Workspace_CopyAlternativeName" xml:space="preserve">
+    <value>この翻訳案をコピー</value>
+  </data>
+  <data name="Workspace_CopyAlternativeTip" xml:space="preserve">
+    <value>この翻訳案をクリップボードにコピー</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationName" xml:space="preserve">
+    <value>逆翻訳をコピー</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationTip" xml:space="preserve">
+    <value>逆翻訳をクリップボードにコピー</value>
+  </data>
+  <data name="Workspace_CopyOutputName" xml:space="preserve">
+    <value>訳文をコピー</value>
+  </data>
+  <data name="Workspace_CopyOutputTip" xml:space="preserve">
+    <value>訳文をクリップボードにコピー (Ctrl+Shift+C、または選択範囲で Ctrl+C)</value>
+  </data>
+  <data name="Workspace_CopyVariantName" xml:space="preserve">
+    <value>このバリエーションをコピー</value>
+  </data>
+  <data name="Workspace_CopyVariantTip" xml:space="preserve">
+    <value>このバリエーションをクリップボードにコピー</value>
+  </data>
+  <data name="Workspace_ExportSoundName" xml:space="preserve">
+    <value>読み上げ音声をオーディオファイルとして書き出し</value>
+  </data>
+  <data name="Workspace_ExportSoundTip" xml:space="preserve">
+    <value>読み上げ音声をオーディオファイルとして保存</value>
+  </data>
+  <data name="Workspace_FavoriteOutputName" xml:space="preserve">
+    <value>この翻訳をお気に入りに登録</value>
+  </data>
+  <data name="Workspace_InputBoxName" xml:space="preserve">
+    <value>翻訳するテキスト</value>
+  </data>
+  <data name="Workspace_InputHint" xml:space="preserve">
+    <value>入力するかテキストを貼り付けてください…</value>
+  </data>
+  <data name="Workspace_InputTranslitName" xml:space="preserve">
+    <value>原文のローマ字表記</value>
+  </data>
+  <data name="Workspace_InputTranslitTip" xml:space="preserve">
+    <value>ラテン文字表記の原文テキスト</value>
+  </data>
+  <data name="Workspace_InsightsTip" xml:space="preserve">
+    <value>個々の語句のニュアンス候補</value>
+  </data>
+  <data name="Workspace_InsightsTitle" xml:space="preserve">
+    <value>語句のニュアンス</value>
+  </data>
+  <data name="Workspace_MicName" xml:space="preserve">
+    <value>マイクで原文を音声入力</value>
+  </data>
+  <data name="Workspace_OutputBoxName" xml:space="preserve">
+    <value>翻訳結果</value>
+  </data>
+  <data name="Workspace_OutputHint" xml:space="preserve">
+    <value>翻訳結果がここに表示されます</value>
+  </data>
+  <data name="Workspace_OutputTranslitName" xml:space="preserve">
+    <value>訳文のローマ字表記</value>
+  </data>
+  <data name="Workspace_OutputTranslitTip" xml:space="preserve">
+    <value>ラテン文字表記の訳文</value>
+  </data>
+  <data name="Workspace_PasteName" xml:space="preserve">
+    <value>クリップボードから貼り付け</value>
+  </data>
+  <data name="Workspace_PasteTip" xml:space="preserve">
+    <value>クリップボードから貼り付け (Ctrl+Shift+V)</value>
+  </data>
+  <data name="Workspace_RevertOutputName" xml:space="preserve">
+    <value>元の翻訳に戻す</value>
+  </data>
+  <data name="Workspace_RevertOutputTip" xml:space="preserve">
+    <value>元の翻訳に戻します</value>
+  </data>
+  <data name="Workspace_SaveAudioTitle" xml:space="preserve">
+    <value>読み上げ音声を保存</value>
+  </data>
+  <data name="Workspace_SourceTitle" xml:space="preserve">
+    <value>原文</value>
+  </data>
+  <data name="Workspace_SourceTitleTip" xml:space="preserve">
+    <value>ここに入力して翻訳します。どこからでも Ctrl+K で原文ボックスにカーソルを移動できます</value>
+  </data>
+  <data name="Workspace_SpeakHelp" xml:space="preserve">
+    <value>Ctrl+クリックするとキャッシュを再生せず訳文を再生成します</value>
+  </data>
+  <data name="Workspace_SpeakName" xml:space="preserve">
+    <value>訳文を読み上げ</value>
+  </data>
+  <data name="Workspace_SplitterTip" xml:space="preserve">
+    <value>ドラッグしてペインのサイズを変更</value>
+  </data>
+  <data name="Workspace_StaleText" xml:space="preserve">
+    <value>古い結果 - 原文またはオプションが変更されました</value>
+  </data>
+  <data name="Workspace_StaleUpdate" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Workspace_StaleUpdateName" xml:space="preserve">
+    <value>古い訳文を再翻訳</value>
+  </data>
+  <data name="Workspace_StaleUpdateTip" xml:space="preserve">
+    <value>もう一度翻訳 (Ctrl+Enter)</value>
+  </data>
+  <data name="Workspace_TranslateAnywayTip" xml:space="preserve">
+    <value>履歴に保存せずこのテキストの送信を許可します</value>
+  </data>
+  <data name="Workspace_TranslationTitle" xml:space="preserve">
+    <value>訳文</value>
+  </data>
+  <data name="Workspace_TranslationTitleTip" xml:space="preserve">
+    <value>翻訳結果 - 直接編集したり、下の翻訳案を適用したりできます</value>
+  </data>
+  <data name="Workspace_UseAlternativeName" xml:space="preserve">
+    <value>この翻訳案を使用</value>
+  </data>
+  <data name="Workspace_UseAlternativeTip" xml:space="preserve">
+    <value>この翻訳案を訳文として使用</value>
+  </data>
+  <data name="Workspace_UseVariantName" xml:space="preserve">
+    <value>このバリエーションを使用</value>
+  </data>
+  <data name="Workspace_UseVariantTip" xml:space="preserve">
+    <value>このバリエーションを訳文に適用（選択範囲を置換、または文を自然に調整）</value>
+  </data>
+  <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
+    <value>バージョン差分</value>
+  </data>
+  <data name="Workspace_VersionDiffHeader" xml:space="preserve">
+    <value>元の翻訳からの変更点</value>
+  </data>
+  <data name="Workspace_VersionDiffName" xml:space="preserve">
+    <value>元の翻訳と比較</value>
+  </data>
+  <data name="Workspace_VersionDiffTip" xml:space="preserve">
+    <value>現在の訳文を元の翻訳と比較</value>
+  </data>
+</root>

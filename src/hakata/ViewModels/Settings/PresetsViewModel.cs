@@ -33,7 +33,11 @@ public sealed partial class PresetsViewModel : Observable
         settings = settingsService.Settings;
         Items = new(settings.Options.Presets);
         selectedPreset = settings.Options.ActivePreset;
+        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
     }
+
+    void RefreshLocalized() =>
+        Notify(nameof(DeleteText), nameof(DeleteTip), nameof(DeleteAutomationName), nameof(ContextLabel));
 
     /// <summary>Raised after a preset is added or renamed, so a flyout host can close.</summary>
     public event Action? PresetCommitted;
@@ -48,18 +52,18 @@ public sealed partial class PresetsViewModel : Observable
     public bool HasPreset => SelectedPreset is not null;
     public bool HasContext => !string.IsNullOrEmpty(Context);
 
-    public string DeleteText => DeleteArmed ? "Confirm?" : "Delete";
+    public string DeleteText => DeleteArmed ? Loc.T("SettingsVM_Presets_ConfirmDelete") : Loc.T("SettingsVM_Presets_Delete");
     public string DeleteTip => DeleteArmed
-        ? "Click again to delete this preset"
-        : "Delete the selected preset";
+        ? Loc.T("SettingsVM_Presets_DeleteTipArmed")
+        : Loc.T("SettingsVM_Presets_DeleteTip");
     public string DeleteAutomationName => DeleteArmed
-        ? $"Delete {SelectedPreset?.Name} - click again to confirm"
-        : "Delete preset";
+        ? Loc.T("SettingsVM_Presets_DeleteArmedAuto", SelectedPreset?.Name)
+        : Loc.T("SettingsVM_Presets_DeleteAuto");
 
     /// <summary>Names the context box after the preset it currently edits.</summary>
     public string ContextLabel => SelectedPreset is { } preset
-        ? $"Context for \u201c{preset.Name}\u201d (not translated, only used to disambiguate)"
-        : "Context (not translated, only used to disambiguate)";
+        ? Loc.T("SettingsVM_Presets_ContextForPreset", preset.Name)
+        : Loc.T("SettingsVM_Presets_ContextDefault");
 
     public string? Context
     {
@@ -224,7 +228,7 @@ public sealed partial class PresetsViewModel : Observable
         var name = NewPresetName.Trim();
         if (Items.Any(p => !ReferenceEquals(p, preset) && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            report?.Invoke("A preset with that name already exists");
+            report?.Invoke(Loc.T("SettingsVM_Presets_DuplicateName"));
             return;
         }
         preset.Name = name;
@@ -317,7 +321,7 @@ public sealed partial class PresetsViewModel : Observable
     void Mutate(Action<AppSettings> apply)
     {
         var failed = false;
-        settingsService.TryMutate(apply, "Could not save presets: ", msg => { failed = true; report?.Invoke(msg); });
+        settingsService.TryMutate(apply, Loc.T("SettingsVM_Presets_SaveFailedPrefix"), msg => { failed = true; report?.Invoke(msg); });
         if (!failed) onSaved?.Invoke();
     }
 
@@ -325,7 +329,7 @@ public sealed partial class PresetsViewModel : Observable
     void TrySave()
     {
         var failed = false;
-        settingsService.TrySave("Could not save presets: ", msg => { failed = true; report?.Invoke(msg); });
+        settingsService.TrySave(Loc.T("SettingsVM_Presets_SaveFailedPrefix"), msg => { failed = true; report?.Invoke(msg); });
         if (!failed) onSaved?.Invoke();
     }
 }

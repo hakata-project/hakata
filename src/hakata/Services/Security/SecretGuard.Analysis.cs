@@ -4,6 +4,7 @@ using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -60,7 +61,7 @@ public static partial class SecretGuard
             return false;
         }
 
-        public bool TryAdd(int matchStart, int matchEnd, int maskStart, int maskEnd, string kind)
+        public bool TryAdd(int matchStart, int matchEnd, int maskStart, int maskEnd, string kind, string kindKey)
         {
             if (Overlaps(matchStart, matchEnd))
                 return true;
@@ -75,17 +76,21 @@ public static partial class SecretGuard
             MatchedSpans ??= [];
             MatchedSpans.Add((matchStart, matchEnd));
 
+            var localizedKind = Loc.T(kindKey);
             if (origLength > 0)
             {
                 MaskSpans ??= [];
                 var preview = FormatPreview(original, origStart, origLength, kind);
-                MaskSpans.Add(new SecretSpan(origStart, origLength, kind, preview));
+                MaskSpans.Add(new SecretSpan(origStart, origLength, localizedKind, preview)
+                {
+                    CanonicalKind = kind,
+                });
             }
 
             if (string.Equals(kind, "AWS access key", StringComparison.Ordinal))
                 HasAwsAccessKey = true;
 
-            PrimaryKind ??= kind;
+            PrimaryKind ??= localizedKind;
             Count++;
             return true;
         }
@@ -111,7 +116,7 @@ public static partial class SecretGuard
                         var candidate = scanSpan.Slice(m.Index, m.Length);
                         if (ValidateCandidate(scanSpan, rule, candidate, candidate, m.Index))
                         {
-                            if (!state.TryAdd(m.Index, m.Index + m.Length, m.Index, m.Index + m.Length, rule.Kind))
+                            if (!state.TryAdd(m.Index, m.Index + m.Length, m.Index, m.Index + m.Length, rule.Kind, rule.KindKey))
                             {
                                 complete = false;
                                 break;
@@ -128,7 +133,7 @@ public static partial class SecretGuard
                 {
                     if (TryValidateRuleMatch(scanSpan, rule, match, out var maskStart, out var maskEnd))
                     {
-                        if (!state.TryAdd(match.Index, match.Index + match.Length, maskStart, maskEnd, rule.Kind))
+                        if (!state.TryAdd(match.Index, match.Index + match.Length, maskStart, maskEnd, rule.Kind, rule.KindKey))
                         {
                             complete = false;
                             break;
@@ -232,7 +237,7 @@ public static partial class SecretGuard
                             var mEnd = mStart + pair.Length;
                             var vStart = lineStart + valGroup.Index;
                             var vEnd = vStart + valGroup.Length;
-                            if (!state.TryAdd(mStart, mEnd, vStart, vEnd, "session cookie"))
+                            if (!state.TryAdd(mStart, mEnd, vStart, vEnd, "session cookie", "Services_Secret_SessionCookie"))
                                 return false;
                         }
                     }
@@ -259,7 +264,7 @@ public static partial class SecretGuard
                     HasTokenCharacterMix(candidate) &&
                     ShannonEntropy(candidate) >= 3.8)
                 {
-                    if (!state.TryAdd(match.Index, match.Index + match.Length, match.Index, match.Index + match.Length, "AWS secret access key"))
+                    if (!state.TryAdd(match.Index, match.Index + match.Length, match.Index, match.Index + match.Length, "AWS secret access key", "Services_Secret_AwsSecretAccessKey"))
                         return false;
                 }
             }
@@ -303,7 +308,7 @@ public static partial class SecretGuard
                     if (!state.Overlaps(absStart, absEnd) &&
                         IsContextualSecretCandidate(scanSpan, absStart, val, minEntropy))
                     {
-                        if (!state.TryAdd(absStart, absEnd, absStart, absEnd, "secret in context"))
+                        if (!state.TryAdd(absStart, absEnd, absStart, absEnd, "secret in context", "Services_Secret_SecretInContext"))
                             return false;
                     }
                 }
@@ -384,7 +389,7 @@ public static partial class SecretGuard
                     if (match.Length > 0)
                     {
                         var target = match.Groups.Count > 1 && match.Groups[1].Success ? match.Groups[1] : match;
-                        if (!state.TryAdd(match.Index, match.Index + match.Length, target.Index, target.Index + target.Length, "custom secret pattern"))
+                        if (!state.TryAdd(match.Index, match.Index + match.Length, target.Index, target.Index + target.Length, "custom secret pattern", "Services_Secret_CustomPattern"))
                             return false;
                     }
                     match = match.NextMatch();

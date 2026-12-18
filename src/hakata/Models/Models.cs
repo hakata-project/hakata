@@ -1,11 +1,21 @@
 using System;
 using System.Text.Json;
+using Hakata.Infrastructure;
 
 namespace Hakata.Models;
 
 public sealed record LangItem(string Iso, string Name, bool IsFavorite = false)
 {
-    public override string ToString() => Name;
+    readonly string? nameKey;
+
+    internal LangItem(string iso, string name, string nameKey, bool isFavorite = false)
+        : this(iso, name, isFavorite)
+    {
+        this.nameKey = nameKey;
+    }
+
+    public string DisplayName => nameKey is not null ? Loc.T(nameKey) : Name;
+    public override string ToString() => DisplayName;
 }
 
 public enum QualityTier { Basic, Standard, Best }
@@ -31,5 +41,5 @@ public static class EnumToken
 
 public static class LanguageNames
 {
-    public static string Label(string iso) => iso == "auto" ? "Detect Language" : Languages.NameOf(iso);
+    public static string Label(string iso) => iso == "auto" ? Loc.T("Language_Detect") : Languages.NameOf(iso);
 }

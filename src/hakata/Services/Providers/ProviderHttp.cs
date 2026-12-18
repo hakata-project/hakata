@@ -191,7 +191,7 @@ internal static class ProviderHttp
             if (declared is > 0 && collected.Length < declared.Value)
                 throw CutShort(collected.Length, declared.Value);
             if (deadline.IsCancellationRequested)
-                throw new HttpRequestException($"the provider's answer timed out after {effectiveDeadline.TotalMinutes:0.#} minutes");
+                throw new HttpRequestException(Loc.T("Errors_ProviderBodyTimeout", effectiveDeadline.TotalMinutes));
             throw;
         }
         finally
@@ -205,10 +205,10 @@ internal static class ProviderHttp
     }
 
     internal static HttpRequestException CutShort(long collected, long declared) =>
-        new($"the provider's answer was cut short: {collected} of {declared} bytes");
+        new(Loc.T("Errors_ProviderBodyCutShort", collected, declared));
 
     internal static HttpRequestException TooBig(int cap) =>
-        new($"the provider answered with more than the {cap} byte limit");
+        new(Loc.T("Errors_ProviderBodyTooBig", cap));
 
     /// <summary>Lines read in fixed chunks, so one line past <paramref name="cap"/> is discarded instead of
     /// buffered whole. Yields null for that line: a decoder fed one unbounded line would grow the process.
@@ -287,7 +287,7 @@ internal static class ProviderHttp
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new HttpRequestException($"the stream stalled: no data for {idle.TotalSeconds:0.##}s");
+            throw new HttpRequestException(Loc.T("Errors_ProviderStreamStalled", idle.TotalSeconds));
         }
         finally
         {
@@ -317,7 +317,7 @@ internal static class ProviderHttp
     static string Clip(string text)
     {
         var single = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        if (single.Length == 0) return "no details from the provider";
+        if (single.Length == 0) return Loc.T("Errors_ProviderNoDetails");
         if (single.Length <= 160) return single;
         // one back from the cut when it would split a surrogate pair
         var cut = char.IsHighSurrogate(single[159]) ? 159 : 160;

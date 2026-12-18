@@ -78,8 +78,8 @@ public sealed partial class ProviderRow : Observable
 
     public bool HasExtraModels => ExtraModels.Count > 0;
     public string ExtraModelsHeader => ExtraModels.Count == 0
-        ? "Additional models"
-        : $"Additional models ({ExtraModels.Count})";
+        ? Loc.T("SettingsVM_ProviderRow_AdditionalModels")
+        : Loc.T("SettingsVM_ProviderRow_AdditionalModelsCount", ExtraModels.Count);
 
     IReadOnlyList<string>? allChatIds;
 
@@ -111,7 +111,7 @@ public sealed partial class ProviderRow : Observable
     public IReadOnlyList<ModelListing> SoundCatalog { get; set; } = [];
 
     /// <summary>The name as the dialog and the stored slots spell it.</summary>
-    public string Label => (Name?.Trim() ?? "") is { Length: > 0 } name ? name : "unnamed provider";
+    public string Label => (Name?.Trim() ?? "") is { Length: > 0 } name ? name : Loc.T("SettingsVM_ProviderRow_UnnamedProvider");
 
     // the mask is one switch for the whole list, but a row can only see its own data context
     public bool KeyRevealed => owner.KeyRevealed;
@@ -123,10 +123,14 @@ public sealed partial class ProviderRow : Observable
     internal void RaiseKeyVisibility() =>
         Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyIcon));
 
+    /// <summary>Refreshes localized display labels when the active UI language changes.</summary>
+    internal void RefreshLocalized() =>
+        Notify(nameof(ExtraModelsHeader), nameof(Label), nameof(KeyToggleText), nameof(HttpWarn));
+
     /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted.</summary>
     public string HttpWarn =>
         BaseUrl?.TrimStart().StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true
-            ? "plain HTTP - the API key travels unencrypted" : "";
+            ? Loc.T("SettingsVM_ProviderRow_HttpWarn") : "";
 
     public ProviderConfig ToConfig() => new()
     {

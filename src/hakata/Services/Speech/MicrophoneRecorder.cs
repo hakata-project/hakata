@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using Hakata.Infrastructure;
 using NAudio.Wave;
 using NAudio.Wave.Alsa;
 
@@ -46,7 +47,7 @@ public sealed class MicrophoneRecorder : IAudioRecorder
     {
         if (OperatingSystem.IsWindows()) return new WaveIn { WaveFormat = format };
         if (OperatingSystem.IsLinux()) return new AlsaIn { WaveFormat = format };
-        throw new PlatformNotSupportedException("Microphone capture needs Windows or Linux.");
+        throw new PlatformNotSupportedException(Loc.T("Services_Speech_MicUnsupportedPlatform"));
     }
 
     public void Start()

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using Hakata.Infrastructure;
 
 namespace Hakata.Models;
 
@@ -107,11 +108,20 @@ public sealed class GlossaryEntry : INotifyPropertyChanged
     public bool IsTranslateAs => kind == GlossaryRuleKind.TranslateAs;
 
     [JsonIgnore]
-    public string RuleSummary => kind == GlossaryRuleKind.DoNotTranslate ? "Do not translate" : target;
+    public string RuleSummary =>
+        kind == GlossaryRuleKind.DoNotTranslate ? Loc.T("Models_Glossary_DoNotTranslate") : target;
 
     [JsonIgnore]
-    public string PairLabel =>
-        $"{(string.IsNullOrWhiteSpace(from) ? "Any" : Languages.NameOf(from))} \u2192 {(string.IsNullOrWhiteSpace(to) ? "Any" : Languages.NameOf(to))}";
+    public string PairLabel
+    {
+        get
+        {
+            var any = Loc.T("Models_Glossary_Any");
+            var fromLabel = string.IsNullOrWhiteSpace(from) ? any : Languages.NameOf(from);
+            var toLabel = string.IsNullOrWhiteSpace(to) ? any : Languages.NameOf(to);
+            return Loc.T("Models_Glossary_PairFormat", fromLabel, toLabel);
+        }
+    }
 
     /// <summary>True when this rule is enabled, valid, and applies to the given source/target language pair.</summary>
     public bool Matches(string sourceLang, string targetLang)

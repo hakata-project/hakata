@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -44,6 +45,9 @@ namespace Hakata.Tests
         [ModuleInitializer]
         public static void Init()
         {
+            var en = CultureInfo.GetCultureInfo("en-US");
+            CultureInfo.DefaultThreadCurrentUICulture = en;
+            CultureInfo.CurrentUICulture = en;
             var home = Path.Combine(Path.GetTempPath(), "hakata-tests-" + Guid.NewGuid().ToString("n"));
             Directory.CreateDirectory(home);
             Environment.SetEnvironmentVariable("HAKATA_HOME", home);

@@ -38,7 +38,10 @@ public sealed partial class AboutViewModel : Observable
         this.metadata = metadata;
         this.updates = updates;
         autoCheck = settings.CheckUpdatesOnLaunch;
+        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
     }
+
+    void RefreshLocalized() => Notify(nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright), nameof(UpdateSummary));
 
     public string SoftwareName => metadata.Title;
     public string VersionLabel => "v" + metadata.Version;
@@ -56,7 +59,7 @@ public sealed partial class AboutViewModel : Observable
 
     public bool HasStatus => Status.Length > 0;
     public bool HasUpdate => update is not null;
-    public string UpdateSummary => update is null ? "" : $"v{update.Tag} is available - you are running {VersionLabel}.";
+    public string UpdateSummary => update is null ? "" : Loc.T("SettingsVM_About_UpdateAvailable", update.Tag, VersionLabel);
 
     partial void OnStatusChanged(string value) => Notify(nameof(HasStatus));
 
@@ -78,11 +81,11 @@ public sealed partial class AboutViewModel : Observable
         if (!HasReleaseFeed)
         {
             SetUpdate(null);
-            Status = "This build has no release feed configured, so there is nothing to check.";
+            Status = Loc.T("SettingsVM_About_NoReleaseFeed");
             return;
         }
 
-        Status = "Checking…";
+        Status = Loc.T("SettingsVM_About_Checking");
         try
         {
             var found = await updates.CheckForUpdates();
@@ -92,22 +95,22 @@ public sealed partial class AboutViewModel : Observable
             // a found release also opens the update window (wired in SettingsWindow)
             if (opensWindow) UpdateFound?.Invoke(found!);
             // a found release explains itself in the card below the button
-            Status = update is null ? "You are running the latest version." : "";
+            Status = update is null ? Loc.T("SettingsVM_About_LatestVersion") : "";
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException)
         {
             SetUpdate(null);
-            Status = "Could not reach the internet. Check your connection.";
+            Status = Loc.T("SettingsVM_About_NoInternet");
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             SetUpdate(null);
-            Status = "Could not reach the software repository.";
+            Status = Loc.T("SettingsVM_About_RepoUnreachable");
         }
         catch (Exception ex)
         {
             SetUpdate(null);
-            Status = "Could not check for updates: " + ex.Message;
+            Status = Loc.T("SettingsVM_About_CheckFailed", ex.Message);
         }
     }
 
@@ -126,7 +129,7 @@ public sealed partial class AboutViewModel : Observable
         }
         catch (Exception ex)
         {
-            Status = "Could not open the browser: " + ex.Message;
+            Status = Loc.T("SettingsVM_About_OpenBrowserFailed", ex.Message);
         }
     }
 }

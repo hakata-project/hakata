@@ -82,7 +82,7 @@ public partial class ProfilesPage : UserControl
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            profiles.Say($"Could not clone '{row.Name}': {ex.Message}", error: true);
+            profiles.Say(Loc.T("Settings_Profiles_Clone_Error", row.Name, ex.Message), error: true);
         }
     }
 
@@ -144,7 +144,7 @@ public partial class ProfilesPage : UserControl
             var key = DataKeyOrLoad(row);
             if (key is null)
             {
-                profiles.Say($"Could not read the history key for '{row.Name}'", error: true);
+                profiles.Say(Loc.T("Settings_Profiles_Password_ReadKeyError", row.Name), error: true);
                 return;
             }
             try
@@ -161,13 +161,13 @@ public partial class ProfilesPage : UserControl
             {
                 if (!row.IsRunning) CryptographicOperations.ZeroMemory(key);
             }
-            profiles.Say($"Password protection enabled for '{row.Name}'");
+            profiles.Say(Loc.T("Settings_Profiles_Password_Enabled", row.Name));
             profiles.Refresh();
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            profiles.Say($"Could not set password for '{row.Name}': {ex.Message}", error: true);
+            profiles.Say(Loc.T("Settings_Profiles_Password_SetError", row.Name, ex.Message), error: true);
         }
     }
 
@@ -198,13 +198,13 @@ public partial class ProfilesPage : UserControl
                 if (!row.IsRunning) CryptographicOperations.ZeroMemory(dek);
             }
             profiles.PasswordArmed = false;
-            profiles.Say($"Password updated for '{row.Name}'");
+            profiles.Say(Loc.T("Settings_Profiles_Password_Updated", row.Name));
             profiles.Refresh();
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            profiles.Say($"Could not change password for '{row.Name}': {ex.Message}", error: true);
+            profiles.Say(Loc.T("Settings_Profiles_Password_ChangeError", row.Name, ex.Message), error: true);
         }
     }
 
@@ -218,7 +218,7 @@ public partial class ProfilesPage : UserControl
             if (!profiles.PasswordArmed)
             {
                 profiles.PasswordArmed = true;
-                profiles.Say($"Click Confirm remove again to remove password protection from '{row.Name}'");
+                profiles.Say(Loc.T("Settings_Profiles_Password_ConfirmRemove", row.Name));
                 return;
             }
             profiles.PasswordArmed = false;
@@ -239,13 +239,13 @@ public partial class ProfilesPage : UserControl
             {
                 if (!row.IsRunning) CryptographicOperations.ZeroMemory(dek);
             }
-            profiles.Say($"Password protection removed from '{row.Name}'");
+            profiles.Say(Loc.T("Settings_Profiles_Password_Removed", row.Name));
             profiles.Refresh();
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            profiles.Say($"Could not remove password from '{row.Name}': {ex.Message}", error: true);
+            profiles.Say(Loc.T("Settings_Profiles_Password_RemoveError", row.Name, ex.Message), error: true);
         }
     }
 
@@ -257,19 +257,19 @@ public partial class ProfilesPage : UserControl
         {
             var confirmed = await ConfirmWindow.AskAsync(
                 owner,
-                $"Reset '{row.Name}'?",
-                "This will permanently delete all settings, API keys, and encrypted translation history in this profile so it can be used again. This cannot be undone.",
-                "Reset profile",
+                Loc.T("Settings_Profiles_Reset_ConfirmTitle", row.Name),
+                Loc.T("Settings_Profiles_Reset_ConfirmMessage"),
+                Loc.T("Settings_Profiles_Reset_ConfirmButton"),
                 isDanger: true);
             if (!confirmed) return;
             Profiles.Reset(Profiles.BaseDir, row.Name);
-            profiles.Say($"Reset '{row.Name}' - all data cleared");
+            profiles.Say(Loc.T("Settings_Profiles_Reset_Done", row.Name));
             profiles.Refresh();
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            profiles.Say($"Could not reset '{row.Name}': {ex.Message}", error: true);
+            profiles.Say(Loc.T("Settings_Profiles_Reset_Error", row.Name, ex.Message), error: true);
         }
     }
 

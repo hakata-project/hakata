@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:m="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.GlossaryPage"
@@ -8,16 +9,16 @@
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Glossary"
-                          Subtitle="Terminology rules applied to translations in this profile. Changes apply immediately."
-                          HelpExplanation="Define fixed translations or terms that must never be translated. Rules can apply to any language pair or be scoped to a specific source and target language.">
+                          Title="{loc:Tr Settings_Glossary_Title}"
+                          Subtitle="{loc:Tr Settings_Glossary_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Glossary_Help}">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <c:IconButton Classes="settings" Icon="Import" Label="Import…" Click="OnGlossaryImport"
-                      ToolTip.Tip="Merge glossary rules from a JSON file"
-                      AutomationProperties.Name="Import glossary"/>
-        <c:IconButton Classes="settings" Icon="Export" Label="Export…" Click="OnGlossaryExport"
-                      ToolTip.Tip="Save every glossary rule to a JSON file"
-                      AutomationProperties.Name="Export glossary"/>
+        <c:IconButton Classes="settings" Icon="Import" Label="{loc:Tr Settings_Common_Import_Label}" Click="OnGlossaryImport"
+                      ToolTip.Tip="{loc:Tr Settings_Glossary_Import_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Glossary_Import_AutoName}"/>
+        <c:IconButton Classes="settings" Icon="Export" Label="{loc:Tr Settings_Common_Export_Label}" Click="OnGlossaryExport"
+                      ToolTip.Tip="{loc:Tr Settings_Glossary_Export_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Glossary_Export_AutoName}"/>
       </StackPanel>
     </c:SettingsPageHeader>
 
@@ -25,11 +26,11 @@
       <StackPanel>
         <Border Classes="card page" Padding="12,10">
           <StackPanel Spacing="0">
-            <TextBlock Text="No glossary rules yet." Classes="hint" Margin="4,4"
+            <TextBlock Text="{loc:Tr Settings_Glossary_Empty}" Classes="hint" Margin="4,4"
                        IsVisible="{Binding !Items.Count}"/>
             <ListBox x:Name="GlossaryList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
                      MaxHeight="220" IsVisible="{Binding !!Items.Count}"
-                     AutomationProperties.Name="Glossary rules">
+                     AutomationProperties.Name="{loc:Tr Settings_Glossary_List_AutoName}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="Padding" Value="10,6"/>
@@ -45,15 +46,15 @@
                 <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,Auto" ColumnSpacing="10">
                   <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=TwoWay}"
                             VerticalAlignment="Center"
-                            ToolTip.Tip="Enable or disable this rule"
-                            AutomationProperties.Name="Enable rule"/>
+                            ToolTip.Tip="{loc:Tr Settings_Glossary_EnableRule_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Glossary_EnableRule_AutoName}"/>
                   <TextBlock Grid.Column="1" Text="{Binding Source}" Classes="title"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Grid.Column="2" Text="→" Classes="hint" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding RuleSummary}"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                   <c:ChipBadge Grid.Column="4" Text="Aa" Foreground="{DynamicResource TextMuted}"
-                               IsVisible="{Binding CaseSensitive}" ToolTip.Tip="Case-sensitive"/>
+                               IsVisible="{Binding CaseSensitive}" ToolTip.Tip="{loc:Tr Settings_Glossary_CaseSensitive_Label}"/>
                   <c:ChipBadge Grid.Column="5" Text="{Binding PairLabel}" Foreground="{DynamicResource TextMuted}"/>
                 </Grid>
               </DataTemplate>
@@ -62,63 +63,63 @@
           </StackPanel>
         </Border>
 
-        <c:SettingsSection Header="Add or edit rule"
-                           Description="Select a row above to edit or reorder it, or fill in the fields below to add a new rule.">
+        <c:SettingsSection Header="{loc:Tr Settings_Glossary_Editor_Header}"
+                           Description="{loc:Tr Settings_Glossary_Editor_Desc}">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
               <TextBox x:Name="SourceTermBox" Text="{Binding DraftSource, Mode=TwoWay}"
-                       PlaceholderText="Source term (e.g. API key)"
-                       AutomationProperties.Name="Source term"/>
-              <c:SearchablePicker Grid.Column="1" x:Name="KindBox" Width="150" ShowSearch="False"
+                       PlaceholderText="{loc:Tr Settings_Glossary_SourceTerm_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Glossary_SourceTerm_AutoName}"/>
+              <c:SearchablePicker Grid.Column="1" x:Name="KindBox" Width="184" ShowSearch="False"
                         VerticalAlignment="Stretch"
                         ItemsSource="{x:Static vm:GlossaryViewModel.RuleKinds}"
                         SelectedIndex="{Binding DraftKindIndex, Mode=TwoWay}"
-                        AutomationProperties.Name="Rule kind"/>
+                        AutomationProperties.Name="{loc:Tr Settings_Glossary_RuleKind_AutoName}"/>
               <TextBox Grid.Column="2" x:Name="TargetTermBox" Text="{Binding DraftTarget, Mode=TwoWay}"
                        IsEnabled="{Binding IsTranslateAs}"
-                       PlaceholderText="Fixed translation (e.g. ключ API)"
-                       AutomationProperties.Name="Fixed translation"/>
+                       PlaceholderText="{loc:Tr Settings_Glossary_TargetTerm_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Glossary_TargetTerm_AutoName}"/>
             </Grid>
 
             <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
-              <TextBlock Grid.Column="0" Text="From" Classes="field" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="0" Text="{loc:Tr Settings_Glossary_From_Label}" Classes="field" VerticalAlignment="Center"/>
               <c:SearchablePicker Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch"
-                        SearchPlaceholder="Search language…"
-                        SearchAutomationName="Search source language"
+                        SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                        SearchAutomationName="{loc:Tr Settings_Glossary_FromLang_SearchAutoName}"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftFrom, Mode=TwoWay}"
-                        AutomationProperties.Name="Rule source language"/>
-              <TextBlock Grid.Column="2" Text="To" Classes="field" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        AutomationProperties.Name="{loc:Tr Settings_Glossary_FromLang_AutoName}"/>
+              <TextBlock Grid.Column="2" Text="{loc:Tr Settings_Glossary_To_Label}" Classes="field" VerticalAlignment="Center" Margin="6,0,0,0"/>
               <c:SearchablePicker Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch"
-                        SearchPlaceholder="Search language…"
-                        SearchAutomationName="Search target language"
+                        SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                        SearchAutomationName="{loc:Tr Settings_Glossary_ToLang_SearchAutoName}"
                         ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
                         SelectedItem="{Binding DraftTo, Mode=TwoWay}"
-                        AutomationProperties.Name="Rule target language"/>
-              <CheckBox Grid.Column="4" x:Name="CaseSensitiveBox" Content="Case-sensitive"
+                        AutomationProperties.Name="{loc:Tr Settings_Glossary_ToLang_AutoName}"/>
+              <CheckBox Grid.Column="4" x:Name="CaseSensitiveBox" Content="{loc:Tr Settings_Glossary_CaseSensitive_Label}"
                         IsChecked="{Binding DraftCaseSensitive, Mode=TwoWay}"
                         VerticalAlignment="Center" Margin="6,0,0,0"
-                        ToolTip.Tip="When checked, the term must match exact letter casing"
-                        AutomationProperties.Name="Case-sensitive"/>
+                        ToolTip.Tip="{loc:Tr Settings_Glossary_CaseSensitive_Tip}"
+                        AutomationProperties.Name="{loc:Tr Settings_Glossary_CaseSensitive_Label}"/>
             </Grid>
 
             <WrapPanel ItemSpacing="8" LineSpacing="6">
-              <c:IconButton Classes="settings" Icon="PlusThick" Label="Add rule"
+              <c:IconButton Classes="settings" Icon="PlusThick" Label="{loc:Tr Settings_Glossary_AddRule_Label}"
                             Command="{Binding AddEntryCommand}"
-                            ToolTip.Tip="Add a new glossary rule"
-                            AutomationProperties.Name="Add glossary rule"/>
-              <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="Update"
+                            ToolTip.Tip="{loc:Tr Settings_Glossary_AddRule_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Glossary_AddRule_AutoName}"/>
+              <c:IconButton Classes="settings" Icon="ContentSaveOutline" Label="{loc:Tr Settings_Glossary_UpdateRule_Label}"
                             Command="{Binding UpdateEntryCommand}"
-                            ToolTip.Tip="Save edits to the selected rule"
-                            AutomationProperties.Name="Update selected glossary rule"/>
-              <c:IconButton Classes="settings" Icon="ArrowUp" Label="Move up"
+                            ToolTip.Tip="{loc:Tr Settings_Glossary_UpdateRule_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Glossary_UpdateRule_AutoName}"/>
+              <c:IconButton Classes="settings" Icon="ArrowUp" Label="{loc:Tr Settings_Common_MoveUp_Label}"
                             Command="{Binding MoveUpCommand}"
-                            ToolTip.Tip="Move the selected rule one row up"
-                            AutomationProperties.Name="Move glossary rule up"/>
-              <c:IconButton Classes="settings" Icon="ArrowDown" Label="Move down"
+                            ToolTip.Tip="{loc:Tr Settings_Glossary_MoveUp_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Glossary_MoveUp_AutoName}"/>
+              <c:IconButton Classes="settings" Icon="ArrowDown" Label="{loc:Tr Settings_Common_MoveDown_Label}"
                             Command="{Binding MoveDownCommand}"
-                            ToolTip.Tip="Move the selected rule one row down"
-                            AutomationProperties.Name="Move glossary rule down"/>
+                            ToolTip.Tip="{loc:Tr Settings_Glossary_MoveDown_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Glossary_MoveDown_AutoName}"/>
               <c:IconButton Classes="settings" Icon="Delete" Label="{Binding DeleteText}"
                             Command="{Binding DeleteEntryCommand}"
                             Classes.armed="{Binding DeleteArmed}"

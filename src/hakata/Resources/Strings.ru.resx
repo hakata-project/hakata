@@ -1,0 +1,4220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Common_Clear" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="Common_ClearSourceName" xml:space="preserve">
+    <value>Очистить исходный текст</value>
+  </data>
+  <data name="Common_ClearSourceTip" xml:space="preserve">
+    <value>Очистить исходный текст</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>Подтвердить</value>
+  </data>
+  <data name="Common_LockDetectedName" xml:space="preserve">
+    <value>Закрепить определённый язык</value>
+  </data>
+  <data name="Common_LockDetectedTip" xml:space="preserve">
+    <value>Нажмите, чтобы закрепить этот язык как исходный</value>
+  </data>
+  <data name="Common_MaskAndTranslate" xml:space="preserve">
+    <value>Скрыть и перевести</value>
+  </data>
+  <data name="Common_MaskAndTranslateName" xml:space="preserve">
+    <value>Скрыть секреты и перевести</value>
+  </data>
+  <data name="Common_MaskAndTranslateTip" xml:space="preserve">
+    <value>Заменить найденные секреты на [REDACTED] и перевести</value>
+  </data>
+  <data name="Common_Open" xml:space="preserve">
+    <value>Открыть</value>
+  </data>
+  <data name="Common_Preset" xml:space="preserve">
+    <value>Пресет</value>
+  </data>
+  <data name="Common_Settings" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Common_SourceLanguage" xml:space="preserve">
+    <value>Исходный язык</value>
+  </data>
+  <data name="Common_Stop" xml:space="preserve">
+    <value>Стоп</value>
+  </data>
+  <data name="Common_TargetLanguage" xml:space="preserve">
+    <value>Язык перевода</value>
+  </data>
+  <data name="Common_Translate" xml:space="preserve">
+    <value>Перевести</value>
+  </data>
+  <data name="Common_TranslateAnyway" xml:space="preserve">
+    <value>Всё равно перевести</value>
+  </data>
+  <data name="Common_TranslateSafely" xml:space="preserve">
+    <value>Безопасный перевод</value>
+  </data>
+  <data name="Common_TranslateSafelyName" xml:space="preserve">
+    <value>Безопасный перевод без отправки секретов</value>
+  </data>
+  <data name="Common_TranslateSafelyTip" xml:space="preserve">
+    <value>Отправить провайдеру заполнители и восстановить секреты локально в переводе</value>
+  </data>
+  <data name="Controls_HelpDot_Help" xml:space="preserve">
+    <value>Справка</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteName" xml:space="preserve">
+    <value>Добавить {0} в избранные языки</value>
+  </data>
+  <data name="Controls_LanguagePicker_AddFavoriteTip" xml:space="preserve">
+    <value>Добавить в избранные языки</value>
+  </data>
+  <data name="Controls_LanguagePicker_NoMatches" xml:space="preserve">
+    <value>Подходящие языки не найдены</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteName" xml:space="preserve">
+    <value>Удалить {0} из избранных языков</value>
+  </data>
+  <data name="Controls_LanguagePicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>Удалить из избранных языков</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchName" xml:space="preserve">
+    <value>Поиск языка</value>
+  </data>
+  <data name="Controls_LanguagePicker_SearchPlaceholder" xml:space="preserve">
+    <value>Поиск языка…</value>
+  </data>
+  <data name="Controls_ModelPicker_AddFavoriteTip" xml:space="preserve">
+    <value>Добавить в избранное</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseName" xml:space="preserve">
+    <value>Обзор моделей</value>
+  </data>
+  <data name="Controls_ModelPicker_BrowseTip" xml:space="preserve">
+    <value>Просмотреть доступные модели</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearName" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="Controls_ModelPicker_ClearTip" xml:space="preserve">
+    <value>Очистить (по умолчанию)</value>
+  </data>
+  <data name="Controls_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Модели ещё не загружены. Нажмите «Обновить» выше или введите ID модели.</value>
+  </data>
+  <data name="Controls_ModelPicker_NoModelsTip" xml:space="preserve">
+    <value>Модели ещё не загружены — нажмите «Обновить» или введите ID модели</value>
+  </data>
+  <data name="Controls_ModelPicker_RemoveFavoriteTip" xml:space="preserve">
+    <value>Удалить из избранного</value>
+  </data>
+  <data name="Controls_ModelPicker_SearchName" xml:space="preserve">
+    <value>Поиск моделей</value>
+  </data>
+  <data name="Controls_ModelPicker_StarName" xml:space="preserve">
+    <value>Добавить {0} в избранное</value>
+  </data>
+  <data name="Controls_ModelPicker_UnstarName" xml:space="preserve">
+    <value>Удалить {0} из избранного</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchName" xml:space="preserve">
+    <value>Очистить поиск</value>
+  </data>
+  <data name="Controls_Picker_ClearSearchTip" xml:space="preserve">
+    <value>Очистить поиск (Ctrl+L)</value>
+  </data>
+  <data name="Controls_Picker_NoMatches" xml:space="preserve">
+    <value>Ничего не найдено</value>
+  </data>
+  <data name="Controls_Picker_SearchName" xml:space="preserve">
+    <value>Поиск</value>
+  </data>
+  <data name="Controls_Picker_SearchPlaceholder" xml:space="preserve">
+    <value>Поиск…</value>
+  </data>
+  <data name="Dialog_ChooseProfileHint" xml:space="preserve">
+    <value>Выберите рабочее пространство для этого сеанса.</value>
+  </data>
+  <data name="Dialog_ChooseProfileTitle" xml:space="preserve">
+    <value>Выбор профиля</value>
+  </data>
+  <data name="Dialog_FocusWindow" xml:space="preserve">
+    <value>Перейти к окну</value>
+  </data>
+  <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
+    <value>Пароль истории</value>
+  </data>
+  <data name="Dialog_OpenHere" xml:space="preserve">
+    <value>Открыть здесь</value>
+  </data>
+  <data name="Dialog_OpenInNewWindow" xml:space="preserve">
+    <value>Открыть в новом окне</value>
+  </data>
+  <data name="Dialog_PasswordLockout" xml:space="preserve">
+    <value>Слишком много неудачных попыток — перезапустите приложение</value>
+  </data>
+  <data name="Dialog_PasswordPlaceholder" xml:space="preserve">
+    <value>Пароль</value>
+  </data>
+  <data name="Dialog_PasswordsDoNotMatch" xml:space="preserve">
+    <value>Пароли не совпадают</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
+    <value>Профиль «{0}» уже открыт в другом окне. Переключитесь на него или выберите другой профиль.</value>
+  </data>
+  <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
+    <value>Профиль уже открыт</value>
+  </data>
+  <data name="Dialog_ProfileBadgeOpen" xml:space="preserve">
+    <value>Открыт</value>
+  </data>
+  <data name="Dialog_ProfileBadgeStartupDefault" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="Dialog_ProfilesListName" xml:space="preserve">
+    <value>Профили</value>
+  </data>
+  <data name="Dialog_ProfileStatusBuiltIn" xml:space="preserve">
+    <value>Встроенный профиль</value>
+  </data>
+  <data name="Dialog_ProfileStatusCustom" xml:space="preserve">
+    <value>Пользовательский профиль</value>
+  </data>
+  <data name="Dialog_ProfileStatusOpen" xml:space="preserve">
+    <value>Открыт в другом окне</value>
+  </data>
+  <data name="Dialog_ProfileStatusProtected" xml:space="preserve">
+    <value>Защищён паролем</value>
+  </data>
+  <data name="Dialog_RepeatPasswordName" xml:space="preserve">
+    <value>Повторите пароль</value>
+  </data>
+  <data name="Dialog_RepeatPasswordPlaceholder" xml:space="preserve">
+    <value>Повторите пароль</value>
+  </data>
+  <data name="Dialog_ResetProfileButton" xml:space="preserve">
+    <value>Сбросить профиль</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmMessage" xml:space="preserve">
+    <value>Это навсегда удалит все настройки, API-ключи и зашифрованную историю переводов в этом профиле. Отменить это действие невозможно.</value>
+  </data>
+  <data name="Dialog_ResetProfileConfirmTitle" xml:space="preserve">
+    <value>Сбросить {0}?</value>
+  </data>
+  <data name="Dialog_ResetProfileEllipsis" xml:space="preserve">
+    <value>Сбросить профиль…</value>
+  </data>
+  <data name="Dialog_SetAProfilePasswordTitle" xml:space="preserve">
+    <value>Задать пароль профиля</value>
+  </data>
+  <data name="Dialog_SetPasswordButton" xml:space="preserve">
+    <value>Задать пароль</value>
+  </data>
+  <data name="Dialog_SetPasswordHint" xml:space="preserve">
+    <value>Пароль защищает настройки, API-ключи и историю этого профиля, позволяя переносить папку между устройствами. Если забыть пароль, доступ к зашифрованным данным будет утрачен.</value>
+  </data>
+  <data name="Dialog_SetProfilePasswordTitle" xml:space="preserve">
+    <value>Задать пароль профиля</value>
+  </data>
+  <data name="Dialog_SwitchProfile" xml:space="preserve">
+    <value>Сменить профиль…</value>
+  </data>
+  <data name="Dialog_ThisProfile" xml:space="preserve">
+    <value>этот профиль</value>
+  </data>
+  <data name="Dialog_Unlock" xml:space="preserve">
+    <value>Разблокировать</value>
+  </data>
+  <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
+    <value>Разблокировать историю</value>
+  </data>
+  <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
+    <value>Разблокировать «{0}»</value>
+  </data>
+  <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
+    <value>Этот профиль защищён паролем. Введите пароль, чтобы открыть его.</value>
+  </data>
+  <data name="Dialog_UnlockProfileTitle" xml:space="preserve">
+    <value>Разблокировать профиль</value>
+  </data>
+  <data name="Dialog_WrongPassword" xml:space="preserve">
+    <value>Неверный пароль</value>
+  </data>
+  <data name="Errors_LinkConnectFailed" xml:space="preserve">
+    <value>не удалось подключиться к {0}</value>
+  </data>
+  <data name="Errors_LinkLocalOrPrivateHost" xml:space="preserve">
+    <value>хост файла {0} разрешается только в локальный или частный адрес</value>
+  </data>
+  <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
+    <value>Базовый URL провайдера «{0}» не является абсолютным URL</value>
+  </data>
+  <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
+    <value>ответ провайдера оборвался: {0} из {1} байт</value>
+  </data>
+  <data name="Errors_ProviderBodyTimeout" xml:space="preserve">
+    <value>превышено время ожидания ответа провайдера ({0:0.#} мин.)</value>
+  </data>
+  <data name="Errors_ProviderBodyTooBig" xml:space="preserve">
+    <value>ответ провайдера превысил лимит в {0} байт</value>
+  </data>
+  <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
+    <value>провайдер вернул пустое аудио</value>
+  </data>
+  <data name="Errors_ProviderGeneric" xml:space="preserve">
+    <value>Ошибка {0}: {1}</value>
+  </data>
+  <data name="Errors_ProviderHttpStatus" xml:space="preserve">
+    <value>Провайдер ответил кодом {0} — проверьте его настройки</value>
+  </data>
+  <data name="Errors_ProviderNoDetails" xml:space="preserve">
+    <value>провайдер не вернул подробностей</value>
+  </data>
+  <data name="Errors_ProviderNotFound" xml:space="preserve">
+    <value>Маршрут не найден у провайдера — проверьте базовый URL в Настройках → Провайдеры</value>
+  </data>
+  <data name="Errors_ProviderNotFoundUrl" xml:space="preserve">
+    <value>Маршрут не найден по адресу {0} — проверьте базовый URL в Настройках → Провайдеры</value>
+  </data>
+  <data name="Errors_ProviderRateLimited" xml:space="preserve">
+    <value>Провайдер ограничил частоту запросов — подождите немного или смените модель/уровень</value>
+  </data>
+  <data name="Errors_ProviderServerError" xml:space="preserve">
+    <value>Ошибка сервера провайдера ({0}) — попробуйте позже</value>
+  </data>
+  <data name="Errors_ProviderStreamDeadline" xml:space="preserve">
+    <value>поток превысил общий лимит времени ({0:0.##} с)</value>
+  </data>
+  <data name="Errors_ProviderStreamStalled" xml:space="preserve">
+    <value>поток завис: нет данных {0:0.##} с</value>
+  </data>
+  <data name="Errors_ProviderUnauthorized" xml:space="preserve">
+    <value>Провайдер отклонил API-ключ — проверьте его в Настройках → Провайдеры</value>
+  </data>
+  <data name="Errors_ProviderUnreachable" xml:space="preserve">
+    <value>Не удалось связаться с провайдером — проверьте сеть и базовый URL в Настройках → Провайдеры</value>
+  </data>
+  <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
+    <value>Не удалось связаться с {0} — проверьте сеть и базовый URL в Настройках → Провайдеры</value>
+  </data>
+  <data name="Footer_LongInput" xml:space="preserve">
+    <value>Длинный текст — перевод по частям</value>
+  </data>
+  <data name="Footer_New" xml:space="preserve">
+    <value>Новый</value>
+  </data>
+  <data name="Footer_NewName" xml:space="preserve">
+    <value>Начать новый перевод</value>
+  </data>
+  <data name="Footer_NewTip" xml:space="preserve">
+    <value>Начать новый перевод — очищает обе области и ставит курсор в поле исходного текста (Ctrl+N)</value>
+  </data>
+  <data name="Footer_PriceFormulaHint" xml:space="preserve">
+    <value>Стоимость = токены × цена. При 0 показывается только число токенов.</value>
+  </data>
+  <data name="Footer_PricePerMillionTitle" xml:space="preserve">
+    <value>Цена за 1 млн токенов</value>
+  </data>
+  <data name="Footer_PriceRequest" xml:space="preserve">
+    <value>Запрос</value>
+  </data>
+  <data name="Footer_PriceRequestName" xml:space="preserve">
+    <value>Цена запроса за миллион токенов</value>
+  </data>
+  <data name="Footer_PriceResponse" xml:space="preserve">
+    <value>Ответ</value>
+  </data>
+  <data name="Footer_PriceResponseName" xml:space="preserve">
+    <value>Цена ответа за миллион токенов</value>
+  </data>
+  <data name="Footer_ProgressName" xml:space="preserve">
+    <value>Выполняется запрос</value>
+  </data>
+  <data name="Footer_Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="Footer_RetryName" xml:space="preserve">
+    <value>Повторить перевод</value>
+  </data>
+  <data name="Footer_RetryTip" xml:space="preserve">
+    <value>Выполнить этот перевод ещё раз</value>
+  </data>
+  <data name="Footer_SetTokenPrice" xml:space="preserve">
+    <value>Задать цену токенов</value>
+  </data>
+  <data name="Footer_StatusName" xml:space="preserve">
+    <value>Состояние</value>
+  </data>
+  <data name="Footer_StopName" xml:space="preserve">
+    <value>Остановить текущий запрос</value>
+  </data>
+  <data name="Footer_StopTip" xml:space="preserve">
+    <value>Остановить текущий запрос (Esc)</value>
+  </data>
+  <data name="Footer_TranslateTip" xml:space="preserve">
+    <value>Перевести исходный текст (Ctrl+Enter). Серая, если ни один провайдер не подключён.</value>
+  </data>
+  <data name="Footer_UsageChipName" xml:space="preserve">
+    <value>Задать цену токенов</value>
+  </data>
+  <data name="Footer_UsageChipTip" xml:space="preserve">
+    <value>Токены запроса (↑), ответа (↓) и стоимость этого прохода. Нажмите, чтобы задать цену за 1 млн токенов.</value>
+  </data>
+  <data name="History_AddEntryToFavoritesName" xml:space="preserve">
+    <value>Добавить запись в избранное</value>
+  </data>
+  <data name="History_AddToFavorites" xml:space="preserve">
+    <value>В избранное</value>
+  </data>
+  <data name="History_ClearHistoryName" xml:space="preserve">
+    <value>Очистить историю</value>
+  </data>
+  <data name="History_ClearSearch" xml:space="preserve">
+    <value>Очистить поиск</value>
+  </data>
+  <data name="History_ClearSearchName" xml:space="preserve">
+    <value>Очистить поиск по истории</value>
+  </data>
+  <data name="History_ClearSearchTip" xml:space="preserve">
+    <value>Очистить поиск (Esc)</value>
+  </data>
+  <data name="History_ClearSelectionName" xml:space="preserve">
+    <value>Снять выделение</value>
+  </data>
+  <data name="History_CopyEntryTranslationName" xml:space="preserve">
+    <value>Копировать перевод записи</value>
+  </data>
+  <data name="History_CopySource" xml:space="preserve">
+    <value>Копировать исходник</value>
+  </data>
+  <data name="History_CopyTranslation" xml:space="preserve">
+    <value>Копировать перевод</value>
+  </data>
+  <data name="History_DeleteSelectedName" xml:space="preserve">
+    <value>Удалить выбранные записи истории</value>
+  </data>
+  <data name="History_DeselectAllTip" xml:space="preserve">
+    <value>Снять выделение (Esc)</value>
+  </data>
+  <data name="History_FavoriteSelectedName" xml:space="preserve">
+    <value>Добавить выбранный перевод в избранное</value>
+  </data>
+  <data name="History_HideSidebarName" xml:space="preserve">
+    <value>Скрыть боковую панель</value>
+  </data>
+  <data name="History_HideSidebarTip" xml:space="preserve">
+    <value>Скрыть боковую панель (Ctrl+B)</value>
+  </data>
+  <data name="History_RemoveEntryFromFavoritesName" xml:space="preserve">
+    <value>Удалить запись из избранного</value>
+  </data>
+  <data name="History_RemoveFromFavorites" xml:space="preserve">
+    <value>Убрать из избранного</value>
+  </data>
+  <data name="History_SearchPlaceholder" xml:space="preserve">
+    <value>Поиск в истории</value>
+  </data>
+  <data name="History_SummaryTip" xml:space="preserve">
+    <value>Количество записей в истории и примерные общие затраты</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>История</value>
+  </data>
+  <data name="Language_Detect" xml:space="preserve">
+    <value>Определить язык</value>
+  </data>
+  <data name="Main_AppearanceName" xml:space="preserve">
+    <value>Оформление</value>
+  </data>
+  <data name="Main_AppearanceTip" xml:space="preserve">
+    <value>Оформление: светлое → тёмное → как в системе</value>
+  </data>
+  <data name="Main_DropEmptyError" xml:space="preserve">
+    <value>Файл {0} пуст</value>
+  </data>
+  <data name="Main_DropReadError" xml:space="preserve">
+    <value>Не удалось прочитать {0}</value>
+  </data>
+  <data name="Main_DropSymlinkError" xml:space="preserve">
+    <value>{0} является символьной ссылкой и не будет открыт</value>
+  </data>
+  <data name="Main_DropTooLargeError" xml:space="preserve">
+    <value>Файл {0} слишком велик для загрузки</value>
+  </data>
+  <data name="Main_HeaderTitle" xml:space="preserve">
+    <value>Перевод</value>
+  </data>
+  <data name="Main_ManageProfiles" xml:space="preserve">
+    <value>Управление профилями…</value>
+  </data>
+  <data name="Main_ModelButtonName" xml:space="preserve">
+    <value>Сменить модель текущего уровня качества</value>
+  </data>
+  <data name="Main_ModelButtonTip" xml:space="preserve">
+    <value>Сменить модель текущего уровня качества. Провайдеры и модели настраиваются в Настройках.</value>
+  </data>
+  <data name="Main_ProfileButtonName" xml:space="preserve">
+    <value>Сменить профиль</value>
+  </data>
+  <data name="Main_ProfileButtonTip" xml:space="preserve">
+    <value>Активный профиль. Нажмите для переключения или управления профилями.</value>
+  </data>
+  <data name="Main_ProfilesTitle" xml:space="preserve">
+    <value>Профили</value>
+  </data>
+  <data name="Main_ProviderModelsInSettings" xml:space="preserve">
+    <value>Провайдеры и модели в Настройках…</value>
+  </data>
+  <data name="Main_QuickNoTranslation" xml:space="preserve">
+    <value>Перевод не получен.</value>
+  </data>
+  <data name="Main_QuickPasteFailed" xml:space="preserve">
+    <value>Не удалось вставить в целевое приложение.</value>
+  </data>
+  <data name="Main_ShortcutCancel" xml:space="preserve">
+    <value>Отменить перевод, запись или воспроизведение</value>
+  </data>
+  <data name="Main_ShortcutCopy" xml:space="preserve">
+    <value>Копировать перевод</value>
+  </data>
+  <data name="Main_ShortcutFocusSource" xml:space="preserve">
+    <value>Фокус на исходный текст</value>
+  </data>
+  <data name="Main_ShortcutNew" xml:space="preserve">
+    <value>Новый перевод</value>
+  </data>
+  <data name="Main_ShortcutNextPreset" xml:space="preserve">
+    <value>Следующий пресет</value>
+  </data>
+  <data name="Main_ShortcutPaste" xml:space="preserve">
+    <value>Вставить в исходник</value>
+  </data>
+  <data name="Main_ShortcutSelectPreset" xml:space="preserve">
+    <value>Выбрать пресет 1–9</value>
+  </data>
+  <data name="Main_ShortcutSettings" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Main_ShortcutsTitle" xml:space="preserve">
+    <value>Горячие клавиши</value>
+  </data>
+  <data name="Main_ShortcutSwap" xml:space="preserve">
+    <value>Поменять языки местами</value>
+  </data>
+  <data name="Main_ShortcutToggleSidebar" xml:space="preserve">
+    <value>Показать/скрыть панель истории</value>
+  </data>
+  <data name="Main_ShortcutTranslate" xml:space="preserve">
+    <value>Перевести</value>
+  </data>
+  <data name="Main_SidebarSplitterTip" xml:space="preserve">
+    <value>Потяните, чтобы изменить ширину панели истории</value>
+  </data>
+  <data name="Main_ToggleSidebarName" xml:space="preserve">
+    <value>Показать/скрыть панель истории</value>
+  </data>
+  <data name="Main_ToggleSidebarTip" xml:space="preserve">
+    <value>Боковая панель (история)</value>
+  </data>
+  <data name="Models_Glossary_Any" xml:space="preserve">
+    <value>Любой</value>
+  </data>
+  <data name="Models_Glossary_DoNotTranslate" xml:space="preserve">
+    <value>Не переводить</value>
+  </data>
+  <data name="Models_Glossary_PairFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Models_History_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Models_History_DayAgo" xml:space="preserve">
+    <value>{0} день назад</value>
+  </data>
+  <data name="Models_History_DaysAgo" xml:space="preserve">
+    <value>{0} день назад|{0} дня назад|{0} дней назад</value>
+  </data>
+  <data name="Models_History_DayShort" xml:space="preserve">
+    <value>{0} д</value>
+  </data>
+  <data name="Models_History_HourAgo" xml:space="preserve">
+    <value>{0} час назад</value>
+  </data>
+  <data name="Models_History_HoursAgo" xml:space="preserve">
+    <value>{0} час назад|{0} часа назад|{0} часов назад</value>
+  </data>
+  <data name="Models_History_HourShort" xml:space="preserve">
+    <value>{0} ч</value>
+  </data>
+  <data name="Models_History_JustNow" xml:space="preserve">
+    <value>только что</value>
+  </data>
+  <data name="Models_History_MinShort" xml:space="preserve">
+    <value>{0} мин</value>
+  </data>
+  <data name="Models_History_MinuteAgo" xml:space="preserve">
+    <value>{0} минуту назад</value>
+  </data>
+  <data name="Models_History_MinutesAgo" xml:space="preserve">
+    <value>{0} минуту назад|{0} минуты назад|{0} минут назад</value>
+  </data>
+  <data name="Models_History_Now" xml:space="preserve">
+    <value>сейчас</value>
+  </data>
+  <data name="Models_Pricing_Tokens" xml:space="preserve">
+    <value>↑{0} ↓{1} токен.</value>
+  </data>
+  <data name="Models_Pricing_TokensApprox" xml:space="preserve">
+    <value>↑{0} ↓{1} токен. (прибл.)</value>
+  </data>
+  <data name="Options_ActiveGlossaryTip" xml:space="preserve">
+    <value>Активные правила глоссария для текущей пары языков (Настройки → Глоссарий)</value>
+  </data>
+  <data name="Options_ActivePresetTip" xml:space="preserve">
+    <value>Активный пресет (Ctrl+1…9 для выбора, Ctrl+P — следующий)</value>
+  </data>
+  <data name="Options_Addressee" xml:space="preserve">
+    <value>Адресат</value>
+  </data>
+  <data name="Options_AddresseeName" xml:space="preserve">
+    <value>Пол адресата</value>
+  </data>
+  <data name="Options_AddresseeTip" xml:space="preserve">
+    <value>Пол человека, к которому обращаются</value>
+  </data>
+  <data name="Options_ClearContextName" xml:space="preserve">
+    <value>Очистить контекст перевода</value>
+  </data>
+  <data name="Options_ClearContextTip" xml:space="preserve">
+    <value>Очистить контекст</value>
+  </data>
+  <data name="Options_ClearPresetName" xml:space="preserve">
+    <value>Сбросить выбранный пресет</value>
+  </data>
+  <data name="Options_ClearPresetTip" xml:space="preserve">
+    <value>Отключить пресет и редактировать обычный контекст</value>
+  </data>
+  <data name="Options_Complexity" xml:space="preserve">
+    <value>Сложность</value>
+  </data>
+  <data name="Options_ComplexityComplex" xml:space="preserve">
+    <value>Сложная</value>
+  </data>
+  <data name="Options_ComplexityComplexName" xml:space="preserve">
+    <value>Сложность: сложная</value>
+  </data>
+  <data name="Options_ComplexitySimple" xml:space="preserve">
+    <value>Простая</value>
+  </data>
+  <data name="Options_ComplexitySimpleName" xml:space="preserve">
+    <value>Сложность: простая</value>
+  </data>
+  <data name="Options_ComplexityStandard" xml:space="preserve">
+    <value>Обычная</value>
+  </data>
+  <data name="Options_ComplexityStandardName" xml:space="preserve">
+    <value>Сложность: обычная</value>
+  </data>
+  <data name="Options_Context" xml:space="preserve">
+    <value>Контекст</value>
+  </data>
+  <data name="Options_ContextBoxTip" xml:space="preserve">
+    <value>Задаёт тон, предметную область и терминологию</value>
+  </data>
+  <data name="Options_ContextName" xml:space="preserve">
+    <value>Контекст перевода</value>
+  </data>
+  <data name="Options_ContextPlaceholder" xml:space="preserve">
+    <value>Напр.: деловое письмо или внутриигровой чат…</value>
+  </data>
+  <data name="Options_ContextTip" xml:space="preserve">
+    <value>Не переводится — используется только для выбора тона, стиля и терминологии</value>
+  </data>
+  <data name="Options_DeletePresetName" xml:space="preserve">
+    <value>Удалить выбранный пресет</value>
+  </data>
+  <data name="Options_DetectLanguage" xml:space="preserve">
+    <value>Определить язык</value>
+  </data>
+  <data name="Options_Formality" xml:space="preserve">
+    <value>Тон</value>
+  </data>
+  <data name="Options_FormalityDefault" xml:space="preserve">
+    <value>Обычный</value>
+  </data>
+  <data name="Options_FormalityDefaultName" xml:space="preserve">
+    <value>Тон: обычный</value>
+  </data>
+  <data name="Options_FormalityFormal" xml:space="preserve">
+    <value>Официальный</value>
+  </data>
+  <data name="Options_FormalityFormalName" xml:space="preserve">
+    <value>Тон: официальный</value>
+  </data>
+  <data name="Options_FormalityInformal" xml:space="preserve">
+    <value>Неформальный</value>
+  </data>
+  <data name="Options_FormalityInformalName" xml:space="preserve">
+    <value>Тон: неформальный</value>
+  </data>
+  <data name="Options_Gender_Female" xml:space="preserve">
+    <value>женский</value>
+  </data>
+  <data name="Options_Gender_Male" xml:space="preserve">
+    <value>мужской</value>
+  </data>
+  <data name="Options_Gender_Unspecified" xml:space="preserve">
+    <value>не указан</value>
+  </data>
+  <data name="Options_ModifiedBadge" xml:space="preserve">
+    <value>изменён</value>
+  </data>
+  <data name="Options_MoreOptions" xml:space="preserve">
+    <value>Ещё</value>
+  </data>
+  <data name="Options_MoreOptionsName" xml:space="preserve">
+    <value>Дополнительные параметры перевода</value>
+  </data>
+  <data name="Options_NewPreset" xml:space="preserve">
+    <value>Новый…</value>
+  </data>
+  <data name="Options_NewPresetTip" xml:space="preserve">
+    <value>Сохранить текущий контекст и параметры как именованный пресет</value>
+  </data>
+  <data name="Options_NoPreset" xml:space="preserve">
+    <value>без пресета</value>
+  </data>
+  <data name="Options_PresetFlyoutHint" xml:space="preserve">
+    <value>Сохранение под существующим именем перезапишет его. Переименование сохраняет пресет. Поле контекста редактирует выбранный пресет.</value>
+  </data>
+  <data name="Options_PresetLabelTip" xml:space="preserve">
+    <value>«· изменён» означает, что параметры тона изменены вручную после применения пресета; нажмите «Восстановить», чтобы вернуть настройки пресета</value>
+  </data>
+  <data name="Options_PresetModified" xml:space="preserve">
+    <value>· изменён</value>
+  </data>
+  <data name="Options_PresetName" xml:space="preserve">
+    <value>Пресет перевода</value>
+  </data>
+  <data name="Options_PresetNamePlaceholder" xml:space="preserve">
+    <value>Игровой чат (Minecraft)</value>
+  </data>
+  <data name="Options_PresetNameTitle" xml:space="preserve">
+    <value>Название пресета</value>
+  </data>
+  <data name="Options_PresetPickerTip" xml:space="preserve">
+    <value>Пресет хранит контекст и параметры тона, например «Игровой чат (Minecraft)». Поле контекста ниже редактирует выбранный пресет. Ctrl+1…9 выбирает пресет, Ctrl+P переключает по кругу.</value>
+  </data>
+  <data name="Options_Quality" xml:space="preserve">
+    <value>Качество</value>
+  </data>
+  <data name="Options_QualityBasic" xml:space="preserve">
+    <value>Базовый</value>
+  </data>
+  <data name="Options_QualityBasicName" xml:space="preserve">
+    <value>Качество: Базовый</value>
+  </data>
+  <data name="Options_QualityBasicTip" xml:space="preserve">
+    <value>Быстрый повседневный перевод: отлично подходит, чтобы быстро понять суть.</value>
+  </data>
+  <data name="Options_QualityBest" xml:space="preserve">
+    <value>Лучший</value>
+  </data>
+  <data name="Options_QualityBestName" xml:space="preserve">
+    <value>Качество: Лучший</value>
+  </data>
+  <data name="Options_QualityBestTip" xml:space="preserve">
+    <value>Высочайшая точность, но медленнее и дороже у провайдера.</value>
+  </data>
+  <data name="Options_QualityStandard" xml:space="preserve">
+    <value>Стандарт</value>
+  </data>
+  <data name="Options_QualityStandardName" xml:space="preserve">
+    <value>Качество: Стандарт</value>
+  </data>
+  <data name="Options_QualityStandardTip" xml:space="preserve">
+    <value>Точный перевод с естественными формулировками и высокой скоростью.</value>
+  </data>
+  <data name="Options_RenamePreset" xml:space="preserve">
+    <value>Переименовать</value>
+  </data>
+  <data name="Options_RenamePresetName" xml:space="preserve">
+    <value>Переименовать выбранный пресет</value>
+  </data>
+  <data name="Options_Reset" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Options_ResetName" xml:space="preserve">
+    <value>Сбросить параметры перевода</value>
+  </data>
+  <data name="Options_ResetTip" xml:space="preserve">
+    <value>Сбросить тон, адресата, контекст и пресет к значениям по умолчанию</value>
+  </data>
+  <data name="Options_RestorePreset" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="Options_RestorePresetName" xml:space="preserve">
+    <value>Восстановить параметры пресета</value>
+  </data>
+  <data name="Options_RestorePresetTip" xml:space="preserve">
+    <value>Повторно применить параметры тона выбранного пресета</value>
+  </data>
+  <data name="Options_SaveAsPreset" xml:space="preserve">
+    <value>Сохранить как пресет</value>
+  </data>
+  <data name="Options_SaveAsPresetName" xml:space="preserve">
+    <value>Сохранить контекст как пресет</value>
+  </data>
+  <data name="Options_Speaker" xml:space="preserve">
+    <value>Говорящий</value>
+  </data>
+  <data name="Options_SpeakerName" xml:space="preserve">
+    <value>Пол говорящего</value>
+  </data>
+  <data name="Options_SpeakerTip" xml:space="preserve">
+    <value>Пол человека, от лица которого или о котором идёт речь</value>
+  </data>
+  <data name="Options_Style" xml:space="preserve">
+    <value>Стиль</value>
+  </data>
+  <data name="Options_StyleCreative" xml:space="preserve">
+    <value>Творческий</value>
+  </data>
+  <data name="Options_StyleCreativeName" xml:space="preserve">
+    <value>Стиль: творческий</value>
+  </data>
+  <data name="Options_StyleLiteral" xml:space="preserve">
+    <value>Буквальный</value>
+  </data>
+  <data name="Options_StyleLiteralName" xml:space="preserve">
+    <value>Стиль: буквальный</value>
+  </data>
+  <data name="Options_StyleNatural" xml:space="preserve">
+    <value>Естественный</value>
+  </data>
+  <data name="Options_StyleNaturalName" xml:space="preserve">
+    <value>Стиль: естественный</value>
+  </data>
+  <data name="Options_SwapLanguagesName" xml:space="preserve">
+    <value>Поменять языки местами</value>
+  </data>
+  <data name="Options_SwapLanguagesTip" xml:space="preserve">
+    <value>Поменять языки местами (использует определённый язык, если доступен)</value>
+  </data>
+  <data name="Quick_CloseName" xml:space="preserve">
+    <value>Закрыть быстрый перевод</value>
+  </data>
+  <data name="Quick_CloseTip" xml:space="preserve">
+    <value>Закрыть (Esc)</value>
+  </data>
+  <data name="Quick_Copy" xml:space="preserve">
+    <value>Копировать</value>
+  </data>
+  <data name="Quick_CopyTip" xml:space="preserve">
+    <value>Копировать перевод и закрыть</value>
+  </data>
+  <data name="Quick_DetectedBadge" xml:space="preserve">
+    <value>Определён: {0}</value>
+  </data>
+  <data name="Quick_OpenInMain" xml:space="preserve">
+    <value>Открыть в Hakata</value>
+  </data>
+  <data name="Quick_OpenInMainTip" xml:space="preserve">
+    <value>Открыть текст и перевод в основном окне Hakata</value>
+  </data>
+  <data name="Quick_PasteToApp" xml:space="preserve">
+    <value>Вставить в приложение</value>
+  </data>
+  <data name="Quick_PinTargetName" xml:space="preserve">
+    <value>Закрепить язык перевода по умолчанию</value>
+  </data>
+  <data name="Quick_PresetName" xml:space="preserve">
+    <value>Пресет быстрого перевода</value>
+  </data>
+  <data name="Quick_ProgressName" xml:space="preserve">
+    <value>Выполняется перевод</value>
+  </data>
+  <data name="Quick_QualityBasicName" xml:space="preserve">
+    <value>Быстрое качество: Базовый</value>
+  </data>
+  <data name="Quick_QualityBestName" xml:space="preserve">
+    <value>Быстрое качество: Лучший</value>
+  </data>
+  <data name="Quick_QualityStandardName" xml:space="preserve">
+    <value>Быстрое качество: Стандарт</value>
+  </data>
+  <data name="Quick_RetranslateTip" xml:space="preserve">
+    <value>Перевести заново (Ctrl+Enter)</value>
+  </data>
+  <data name="Quick_SourceName" xml:space="preserve">
+    <value>Исходный текст</value>
+  </data>
+  <data name="Quick_SourcePlaceholder" xml:space="preserve">
+    <value>Текст для перевода (Ctrl+Enter — запуск)…</value>
+  </data>
+  <data name="Quick_SwapLanguagesTip" xml:space="preserve">
+    <value>Поменять языки местами</value>
+  </data>
+  <data name="Quick_Title" xml:space="preserve">
+    <value>Быстрый перевод</value>
+  </data>
+  <data name="Quick_TranslateAnywayTip" xml:space="preserve">
+    <value>Разрешить отправку этого текста провайдеру перевода</value>
+  </data>
+  <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
+    <value>Не удалось зарегистрировать глобальную клавишу {0} (возможно, она уже занята).</value>
+  </data>
+  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
+    <value>Выделение заменено</value>
+  </data>
+  <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
+    <value>Вариант применён</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Context" xml:space="preserve">
+    <value>Научная аннотация: терминология должна оставаться точной, а аргументация — неизменной.</value>
+  </data>
+  <data name="Services_Preset_AcademicAbstract_Name" xml:space="preserve">
+    <value>Научная аннотация</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Context" xml:space="preserve">
+    <value>Ответ службы поддержки: дружелюбный, понятный и с прямым ответом на вопрос.</value>
+  </data>
+  <data name="Services_Preset_CustomerSupport_Name" xml:space="preserve">
+    <value>Ответ поддержки</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Context" xml:space="preserve">
+    <value>Короткий чат игроков в онлайн-игре, где сленг, сокращения и отсутствие пунктуации — норма.</value>
+  </data>
+  <data name="Services_Preset_InGameChat_Name" xml:space="preserve">
+    <value>Игровой чат</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Context" xml:space="preserve">
+    <value>Юридический договор: определённые термины и нумерация пунктов должны сохраняться в точности.</value>
+  </data>
+  <data name="Services_Preset_LegalContract_Name" xml:space="preserve">
+    <value>Юридический договор</value>
+  </data>
+  <data name="Services_Secret_AgeSecretKey" xml:space="preserve">
+    <value>секретный ключ Age</value>
+  </data>
+  <data name="Services_Secret_AiApiKey" xml:space="preserve">
+    <value>API-ключ ИИ</value>
+  </data>
+  <data name="Services_Secret_AiSessionToken" xml:space="preserve">
+    <value>сеансовый токен ИИ</value>
+  </data>
+  <data name="Services_Secret_AnthropicKey" xml:space="preserve">
+    <value>API-ключ Anthropic</value>
+  </data>
+  <data name="Services_Secret_ApiKey" xml:space="preserve">
+    <value>API-ключ</value>
+  </data>
+  <data name="Services_Secret_ApiKeyHeader" xml:space="preserve">
+    <value>заголовок API-ключа</value>
+  </data>
+  <data name="Services_Secret_Assignment" xml:space="preserve">
+    <value>присваивание секрета или токена</value>
+  </data>
+  <data name="Services_Secret_AtlassianToken" xml:space="preserve">
+    <value>API-токен Atlassian</value>
+  </data>
+  <data name="Services_Secret_AuthHeaderToken" xml:space="preserve">
+    <value>токен заголовка Authorization</value>
+  </data>
+  <data name="Services_Secret_AwsAccessKey" xml:space="preserve">
+    <value>ключ доступа AWS</value>
+  </data>
+  <data name="Services_Secret_AwsSecretAccessKey" xml:space="preserve">
+    <value>секретный ключ AWS</value>
+  </data>
+  <data name="Services_Secret_AwsSessionToken" xml:space="preserve">
+    <value>сеансовый токен AWS</value>
+  </data>
+  <data name="Services_Secret_AzureSasToken" xml:space="preserve">
+    <value>SAS-токен Azure</value>
+  </data>
+  <data name="Services_Secret_BearerToken" xml:space="preserve">
+    <value>Bearer-токен</value>
+  </data>
+  <data name="Services_Secret_CerebrasKey" xml:space="preserve">
+    <value>API-ключ Cerebras</value>
+  </data>
+  <data name="Services_Secret_CloudflareToken" xml:space="preserve">
+    <value>API-токен Cloudflare</value>
+  </data>
+  <data name="Services_Secret_ConnectionString" xml:space="preserve">
+    <value>секрет строки подключения</value>
+  </data>
+  <data name="Services_Secret_CryptoPrivateKey" xml:space="preserve">
+    <value>приватный ключ криптокошелька</value>
+  </data>
+  <data name="Services_Secret_CurlCredentials" xml:space="preserve">
+    <value>учётные данные curl</value>
+  </data>
+  <data name="Services_Secret_CustomPattern" xml:space="preserve">
+    <value>пользовательский шаблон секрета</value>
+  </data>
+  <data name="Services_Secret_DatabricksToken" xml:space="preserve">
+    <value>токен Databricks</value>
+  </data>
+  <data name="Services_Secret_DigitalOceanToken" xml:space="preserve">
+    <value>токен DigitalOcean</value>
+  </data>
+  <data name="Services_Secret_DiscordToken" xml:space="preserve">
+    <value>токен Discord</value>
+  </data>
+  <data name="Services_Secret_DiscordWebhook" xml:space="preserve">
+    <value>URL вебхука Discord</value>
+  </data>
+  <data name="Services_Secret_DockerCredentials" xml:space="preserve">
+    <value>учётные данные реестра Docker</value>
+  </data>
+  <data name="Services_Secret_DopplerToken" xml:space="preserve">
+    <value>токен Doppler</value>
+  </data>
+  <data name="Services_Secret_FernetKey" xml:space="preserve">
+    <value>ключ шифрования Fernet</value>
+  </data>
+  <data name="Services_Secret_FirecrawlKey" xml:space="preserve">
+    <value>API-ключ Firecrawl</value>
+  </data>
+  <data name="Services_Secret_FlyToken" xml:space="preserve">
+    <value>токен Fly.io</value>
+  </data>
+  <data name="Services_Secret_GcpServiceAccountKey" xml:space="preserve">
+    <value>ключ сервисного аккаунта GCP</value>
+  </data>
+  <data name="Services_Secret_GitHubToken" xml:space="preserve">
+    <value>токен GitHub</value>
+  </data>
+  <data name="Services_Secret_GitLabToken" xml:space="preserve">
+    <value>токен GitLab</value>
+  </data>
+  <data name="Services_Secret_GoogleApiKey" xml:space="preserve">
+    <value>API-ключ Google / Gemini</value>
+  </data>
+  <data name="Services_Secret_GoogleOAuthToken" xml:space="preserve">
+    <value>токен Google OAuth</value>
+  </data>
+  <data name="Services_Secret_GrafanaToken" xml:space="preserve">
+    <value>токен Grafana</value>
+  </data>
+  <data name="Services_Secret_GroqKey" xml:space="preserve">
+    <value>API-ключ Groq</value>
+  </data>
+  <data name="Services_Secret_HubSpotToken" xml:space="preserve">
+    <value>токен HubSpot</value>
+  </data>
+  <data name="Services_Secret_HuggingFaceToken" xml:space="preserve">
+    <value>токен Hugging Face</value>
+  </data>
+  <data name="Services_Secret_JweToken" xml:space="preserve">
+    <value>зашифрованный токен JWT (JWE)</value>
+  </data>
+  <data name="Services_Secret_JwtToken" xml:space="preserve">
+    <value>токен JWT / входа</value>
+  </data>
+  <data name="Services_Secret_LangSmithKey" xml:space="preserve">
+    <value>API-ключ LangSmith</value>
+  </data>
+  <data name="Services_Secret_LinearKey" xml:space="preserve">
+    <value>API-ключ Linear</value>
+  </data>
+  <data name="Services_Secret_MailchimpKey" xml:space="preserve">
+    <value>API-ключ Mailchimp</value>
+  </data>
+  <data name="Services_Secret_MailgunKey" xml:space="preserve">
+    <value>API-ключ Mailgun</value>
+  </data>
+  <data name="Services_Secret_NeonKey" xml:space="preserve">
+    <value>API-ключ Neon</value>
+  </data>
+  <data name="Services_Secret_NetrcPassword" xml:space="preserve">
+    <value>пароль netrc</value>
+  </data>
+  <data name="Services_Secret_NewRelicKey" xml:space="preserve">
+    <value>API-ключ New Relic</value>
+  </data>
+  <data name="Services_Secret_NotionToken" xml:space="preserve">
+    <value>токен Notion</value>
+  </data>
+  <data name="Services_Secret_NpmrcToken" xml:space="preserve">
+    <value>токен авторизации npmrc</value>
+  </data>
+  <data name="Services_Secret_NvidiaKey" xml:space="preserve">
+    <value>API-ключ NVIDIA</value>
+  </data>
+  <data name="Services_Secret_OnePasswordToken" xml:space="preserve">
+    <value>токен 1Password</value>
+  </data>
+  <data name="Services_Secret_OpaqueToken" xml:space="preserve">
+    <value>непрозрачный токен входа или API</value>
+  </data>
+  <data name="Services_Secret_OpenRouterKey" xml:space="preserve">
+    <value>API-ключ OpenRouter</value>
+  </data>
+  <data name="Services_Secret_PackageToken" xml:space="preserve">
+    <value>токен реестра пакетов</value>
+  </data>
+  <data name="Services_Secret_PasetoToken" xml:space="preserve">
+    <value>токен авторизации PASETO</value>
+  </data>
+  <data name="Services_Secret_PaymentCard" xml:space="preserve">
+    <value>номер платёжной карты</value>
+  </data>
+  <data name="Services_Secret_PerplexityKey" xml:space="preserve">
+    <value>API-ключ Perplexity</value>
+  </data>
+  <data name="Services_Secret_PineconeKey" xml:space="preserve">
+    <value>API-ключ Pinecone</value>
+  </data>
+  <data name="Services_Secret_PlanetScaleToken" xml:space="preserve">
+    <value>токен PlanetScale</value>
+  </data>
+  <data name="Services_Secret_PostmanKey" xml:space="preserve">
+    <value>API-ключ Postman</value>
+  </data>
+  <data name="Services_Secret_PrivateKey" xml:space="preserve">
+    <value>приватный ключ</value>
+  </data>
+  <data name="Services_Secret_PuttyPrivateKey" xml:space="preserve">
+    <value>приватный ключ PuTTY</value>
+  </data>
+  <data name="Services_Secret_RenderKey" xml:space="preserve">
+    <value>API-ключ Render</value>
+  </data>
+  <data name="Services_Secret_ReplicateToken" xml:space="preserve">
+    <value>API-токен Replicate</value>
+  </data>
+  <data name="Services_Secret_ResendKey" xml:space="preserve">
+    <value>API-ключ Resend</value>
+  </data>
+  <data name="Services_Secret_SecretInContext" xml:space="preserve">
+    <value>секрет в контексте</value>
+  </data>
+  <data name="Services_Secret_SendGridKey" xml:space="preserve">
+    <value>API-ключ SendGrid</value>
+  </data>
+  <data name="Services_Secret_SentryToken" xml:space="preserve">
+    <value>токен Sentry</value>
+  </data>
+  <data name="Services_Secret_SessionCookie" xml:space="preserve">
+    <value>сеансовый cookie</value>
+  </data>
+  <data name="Services_Secret_ShopifyToken" xml:space="preserve">
+    <value>токен Shopify</value>
+  </data>
+  <data name="Services_Secret_SlackToken" xml:space="preserve">
+    <value>токен Slack</value>
+  </data>
+  <data name="Services_Secret_SlackWebhook" xml:space="preserve">
+    <value>URL вебхука Slack</value>
+  </data>
+  <data name="Services_Secret_StripeKey" xml:space="preserve">
+    <value>API-ключ Stripe</value>
+  </data>
+  <data name="Services_Secret_SummaryMore" xml:space="preserve">
+    <value>{0}{1} (и ещё {2})</value>
+  </data>
+  <data name="Services_Secret_SupabaseToken" xml:space="preserve">
+    <value>токен Supabase</value>
+  </data>
+  <data name="Services_Secret_TailscaleKey" xml:space="preserve">
+    <value>ключ Tailscale</value>
+  </data>
+  <data name="Services_Secret_TavilyKey" xml:space="preserve">
+    <value>API-ключ Tavily</value>
+  </data>
+  <data name="Services_Secret_TelegramToken" xml:space="preserve">
+    <value>токен бота Telegram</value>
+  </data>
+  <data name="Services_Secret_TokenInUrl" xml:space="preserve">
+    <value>токен в URL</value>
+  </data>
+  <data name="Services_Secret_TwilioKey" xml:space="preserve">
+    <value>API-ключ Twilio</value>
+  </data>
+  <data name="Services_Secret_UnverifiedIncomplete" xml:space="preserve">
+    <value>непроверенные данные (сканирование не завершено)</value>
+  </data>
+  <data name="Services_Secret_UrlCredentials" xml:space="preserve">
+    <value>URL со встроенными учётными данными</value>
+  </data>
+  <data name="Services_Secret_UrlEmbeddedToken" xml:space="preserve">
+    <value>URL со встроенным токеном</value>
+  </data>
+  <data name="Services_Secret_VaultToken" xml:space="preserve">
+    <value>токен HashiCorp Vault</value>
+  </data>
+  <data name="Services_Secret_VercelToken" xml:space="preserve">
+    <value>токен Vercel</value>
+  </data>
+  <data name="Services_Secret_VoyageKey" xml:space="preserve">
+    <value>API-ключ Voyage AI</value>
+  </data>
+  <data name="Services_Secret_WandbKey" xml:space="preserve">
+    <value>ключ Weights &amp; Biases</value>
+  </data>
+  <data name="Services_Secret_WebhookSecret" xml:space="preserve">
+    <value>секрет подписи вебхука</value>
+  </data>
+  <data name="Services_Secret_XaiKey" xml:space="preserve">
+    <value>API-ключ xAI</value>
+  </data>
+  <data name="Services_Settings_CorruptKept" xml:space="preserve">
+    <value>Файл settings.json не читался и был сохранён как {0}</value>
+  </data>
+  <data name="Services_Settings_CorruptLost" xml:space="preserve">
+    <value>Файл settings.json не читался, и его не удалось сохранить</value>
+  </data>
+  <data name="Services_Settings_DirNotWritable" xml:space="preserve">
+    <value>каталог данных {0} недоступен для записи текущему пользователю (принадлежит другому владельцу?); используются значения по умолчанию, изменения не сохраняются</value>
+  </data>
+  <data name="Services_Settings_KeyMismatch" xml:space="preserve">
+    <value>settings.json не соответствует history.key (файл ключа заменён или хранилище перенесено); изменения не сохраняются в этом сеансе</value>
+  </data>
+  <data name="Services_Settings_KeyUnreadable" xml:space="preserve">
+    <value>settings.json зашифрован, но не удалось прочитать history.key (другой пользователь или устройство); изменения не сохраняются в этом сеансе</value>
+  </data>
+  <data name="Services_Settings_PasswordProtected" xml:space="preserve">
+    <value>файл settings.json защищён паролем — разблокируйте профиль для загрузки</value>
+  </data>
+  <data name="Services_Settings_PlaintextRefused" xml:space="preserve">
+    <value>незашифрованный settings.json отклонён, так как ключ профиля уже существует; изменения не сохраняются в этом сеансе</value>
+  </data>
+  <data name="Services_Settings_ProfileKeyLocked" xml:space="preserve">
+    <value>ключ профиля заблокирован или недоступен для чтения</value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteLanguagesFailed" xml:space="preserve">
+    <value>Не удалось сохранить избранные языки: </value>
+  </data>
+  <data name="Services_Settings_SaveFavoriteModelsFailed" xml:space="preserve">
+    <value>Не удалось сохранить избранные модели: </value>
+  </data>
+  <data name="Services_Settings_TransientNotice" xml:space="preserve">
+    <value>не удалось прочитать settings.json (заблокирован или нет доступа); изменения не сохраняются в этом сеансе</value>
+  </data>
+  <data name="Services_Slot_DefaultModelHint" xml:space="preserve">
+    <value>по умолч.: {0}</value>
+  </data>
+  <data name="Services_Slot_NoDefaultModel" xml:space="preserve">
+    <value>модель по умолчанию не задана</value>
+  </data>
+  <data name="Services_Slot_RouteTipModel" xml:space="preserve">
+    <value>Отправляется в {0} · {1}</value>
+  </data>
+  <data name="Services_Slot_RouteTipNoModel" xml:space="preserve">
+    <value>Отправляется в {0} (модель не задана)</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintDerived" xml:space="preserve">
+    <value>Пустое поле отправляет на {0}. Укажите адрес, если у URL чата нет маршрута транскрибации (OpenRouter, Ollama, совместимые шлюзы).</value>
+  </data>
+  <data name="Services_Speech_EmptyUrlHintSimple" xml:space="preserve">
+    <value>Пустое поле отправляет на {0} по базовому URL провайдера.</value>
+  </data>
+  <data name="Services_Speech_MicUnsupportedPlatform" xml:space="preserve">
+    <value>Запись с микрофона поддерживается только на Windows и Linux.</value>
+  </data>
+  <data name="Services_Speech_PlainHttpWarning" xml:space="preserve">
+    <value>Обычный HTTP — API-ключ передаётся на этот адрес без шифрования.</value>
+  </data>
+  <data name="Services_Speech_PlaybackUnsupportedPlatform" xml:space="preserve">
+    <value>Воспроизведение аудио поддерживается только на Windows и Linux.</value>
+  </data>
+  <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
+    <value>Фрагмент WAV «{0}» выходит за пределы потока.</value>
+  </data>
+  <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
+    <value>Недопустимый формат контейнера WAV: {0}</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateData" xml:space="preserve">
+    <value>Повторяющийся фрагмент data в WAV.</value>
+  </data>
+  <data name="Services_Speech_WavDuplicateFmt" xml:space="preserve">
+    <value>Повторяющийся фрагмент fmt в WAV.</value>
+  </data>
+  <data name="Services_Speech_WavFrameOverflow" xml:space="preserve">
+    <value>Количество кадров WAV превышает int32.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidBlockAlign" xml:space="preserve">
+    <value>Значение blockAlign в WAV не соответствует каналам и bitsPerSample.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtChunk" xml:space="preserve">
+    <value>Некорректный или усечённый фрагмент fmt в WAV.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidFmtParams" xml:space="preserve">
+    <value>Недопустимые параметры fmt в WAV.</value>
+  </data>
+  <data name="Services_Speech_WavInvalidValidBits" xml:space="preserve">
+    <value>Недопустимое значение validBitsPerSample в WAVE_FORMAT_EXTENSIBLE.</value>
+  </data>
+  <data name="Services_Speech_WavMissingChunks" xml:space="preserve">
+    <value>В WAV отсутствует фрагмент fmt или data.</value>
+  </data>
+  <data name="Services_Speech_WavTooManyChunks" xml:space="preserve">
+    <value>WAV содержит слишком много фрагментов.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedExtensible" xml:space="preserve">
+    <value>Усечённый фрагмент fmt WAVE_FORMAT_EXTENSIBLE.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedFmtPayload" xml:space="preserve">
+    <value>Усечённые данные фрагмента fmt в WAV.</value>
+  </data>
+  <data name="Services_Speech_WavTruncatedRiff" xml:space="preserve">
+    <value>Усечённый заголовок RIFF.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedCodec" xml:space="preserve">
+    <value>Неподдерживаемый кодек WAV 0x{0:X}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedExtensibleCodec" xml:space="preserve">
+    <value>Неподдерживаемый кодек WAVE_FORMAT_EXTENSIBLE 0x{0:X}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedFloatDepth" xml:space="preserve">
+    <value>Неподдерживаемая разрядность IEEE float: {0}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedPcmDepth" xml:space="preserve">
+    <value>Неподдерживаемая разрядность PCM: {0}.</value>
+  </data>
+  <data name="Services_Speech_WavUnsupportedSubformat" xml:space="preserve">
+    <value>Неподдерживаемый подформат WAVE_FORMAT_EXTENSIBLE.</value>
+  </data>
+  <data name="Services_Updates_NoNotes" xml:space="preserve">
+    <value>Примечания к выпуску не предоставлены.</value>
+  </data>
+  <data name="Services_Updates_UnexpectedResponse" xml:space="preserve">
+    <value>Сервер обновлений вернул неожиданный ответ ({0}).</value>
+  </data>
+  <data name="Settings_About_AutoCheck_AutoName" xml:space="preserve">
+    <value>Проверять обновления при запуске</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Desc" xml:space="preserve">
+    <value>Тихо проверять ленту выпусков при запуске приложения</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Tip" xml:space="preserve">
+    <value>Тихо проверяет ленту выпусков при старте; уведомление появится только при выходе новой версии в виде значка на кнопке настроек</value>
+  </data>
+  <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
+    <value>Проверять обновления при запуске</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Label" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
+    <value>Проверить последний опубликованный выпуск и сравнить с текущей сборкой</value>
+  </data>
+  <data name="Settings_About_Help" xml:space="preserve">
+    <value>Версия — номер, с которым собрано приложение. «Проверить обновления» сверяется с последним выпуском: установленные сборки для Windows могут скачать и применить обновление автоматически; портативные сборки открывают страницу выпуска.</value>
+  </data>
+  <data name="Settings_About_Icon_AutoName" xml:space="preserve">
+    <value>Значок Hakata</value>
+  </data>
+  <data name="Settings_About_License_AutoName" xml:space="preserve">
+    <value>Открыть лицензию AGPL-3.0</value>
+  </data>
+  <data name="Settings_About_License_Text" xml:space="preserve">
+    <value>Лицензия</value>
+  </data>
+  <data name="Settings_About_License_Tip" xml:space="preserve">
+    <value>Открыть страницу лицензии GNU Affero General Public License v3 в браузере</value>
+  </data>
+  <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
+    <value>В этой сборке ещё не настроен источник обновлений, поэтому проверять нечего.</value>
+  </data>
+  <data name="Settings_About_ProjectPage_AutoName" xml:space="preserve">
+    <value>Открыть страницу проекта</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Text" xml:space="preserve">
+    <value>Страница проекта</value>
+  </data>
+  <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
+    <value>Открыть страницу проекта в браузере</value>
+  </data>
+  <data name="Settings_About_Subtitle" xml:space="preserve">
+    <value>Сведения о сборке, лицензия и обновления.</value>
+  </data>
+  <data name="Settings_About_Tagline" xml:space="preserve">
+    <value>Настольный переводчик текста, работающий с вашим провайдером — любым OpenAI-совместимым API.</value>
+  </data>
+  <data name="Settings_About_Title" xml:space="preserve">
+    <value>О программе</value>
+  </data>
+  <data name="Settings_About_Updates_Header" xml:space="preserve">
+    <value>Обновления</value>
+  </data>
+  <data name="Settings_About_WhatsNew_AutoName" xml:space="preserve">
+    <value>Показать примечания к выпуску</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Text" xml:space="preserve">
+    <value>Что нового</value>
+  </data>
+  <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
+    <value>Открыть окно обновления с примечаниями к выпуску</value>
+  </data>
+  <data name="Settings_Cancel" xml:space="preserve">
+    <value>Отмена  Esc</value>
+  </data>
+  <data name="Settings_Cancel_FirstRun" xml:space="preserve">
+    <value>Позже  Esc</value>
+  </data>
+  <data name="Settings_Common_Cancel_Label" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Settings_Common_Export_Label" xml:space="preserve">
+    <value>Экспорт…</value>
+  </data>
+  <data name="Settings_Common_Import_Label" xml:space="preserve">
+    <value>Импорт…</value>
+  </data>
+  <data name="Settings_Common_Model_Label" xml:space="preserve">
+    <value>Модель</value>
+  </data>
+  <data name="Settings_Common_MoveDown_Label" xml:space="preserve">
+    <value>Ниже</value>
+  </data>
+  <data name="Settings_Common_MoveUp_Label" xml:space="preserve">
+    <value>Выше</value>
+  </data>
+  <data name="Settings_Common_Provider_Label" xml:space="preserve">
+    <value>Провайдер</value>
+  </data>
+  <data name="Settings_Common_Reload_Label" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Settings_Common_ReloadModels_AutoName" xml:space="preserve">
+    <value>Обновить модели</value>
+  </data>
+  <data name="Settings_Common_Rename_Label" xml:space="preserve">
+    <value>Переименовать</value>
+  </data>
+  <data name="Settings_Common_Reset_Label" xml:space="preserve">
+    <value>Сброс</value>
+  </data>
+  <data name="Settings_Common_SearchLanguage_Placeholder" xml:space="preserve">
+    <value>Поиск языка…</value>
+  </data>
+  <data name="Settings_Discard_Confirm" xml:space="preserve">
+    <value>Отбросить</value>
+  </data>
+  <data name="Settings_Discard_Message" xml:space="preserve">
+    <value>Настройки были изменены, но не сохранены. Закрыть без сохранения?</value>
+  </data>
+  <data name="Settings_Discard_Title" xml:space="preserve">
+    <value>Отбросить изменения?</value>
+  </data>
+  <data name="Settings_Display_Alternatives_AutoName" xml:space="preserve">
+    <value>Количество вариантов</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Desc" xml:space="preserve">
+    <value>Сколько вариантов перевода запрашивать (1 дополнительный запрос за проход)</value>
+  </data>
+  <data name="Settings_Display_Alternatives_Title" xml:space="preserve">
+    <value>Количество вариантов</value>
+  </data>
+  <data name="Settings_Display_Appearance_Header" xml:space="preserve">
+    <value>Внешний вид и перевод</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_AutoName" xml:space="preserve">
+    <value>Быстрый перевод по двойному Ctrl+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
+    <value>Запускать быстрый перевод при двойном копировании одного текста подряд (Windows)</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
+    <value>Быстрое двойное нажатие Ctrl+C на выделенном тексте открывает быстрый перевод</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title" xml:space="preserve">
+    <value>Двойной Ctrl+C</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_AutoName" xml:space="preserve">
+    <value>Включить глобальную горячую клавишу</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
+    <value>Захват выделенного текста из любого приложения и его перевод (Windows)</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
+    <value>Зарегистрировать общесистемную комбинацию для перевода выделенного текста из любого приложения</value>
+  </data>
+  <data name="Settings_Display_GlobalHotkey_Title" xml:space="preserve">
+    <value>Глобальная горячая клавиша</value>
+  </data>
+  <data name="Settings_Display_Help" xml:space="preserve">
+    <value>Тема: кнопка ☀ в шапке главного окна. Транслитерация добавляет строку латиницей под текстом на кириллице, арабском, CJK, кане, хангыле, индийских письменностях или тайском: это один дополнительный запрос после перевода, а пары латиница→латиница пропускаются.</value>
+  </data>
+  <data name="Settings_Display_History_Header" xml:space="preserve">
+    <value>История и приватность</value>
+  </data>
+  <data name="Settings_Display_Language_AutoName" xml:space="preserve">
+    <value>Язык приложения</value>
+  </data>
+  <data name="Settings_Display_Language_Desc" xml:space="preserve">
+    <value>Язык интерфейса во всех окнах</value>
+  </data>
+  <data name="Settings_Display_Language_System" xml:space="preserve">
+    <value>Как в системе</value>
+  </data>
+  <data name="Settings_Display_Language_Title" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
+    <value>Сворачивать в трей при закрытии</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
+    <value>Закрытие главного окна скрывает его в трей вместо выхода</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip" xml:space="preserve">
+    <value>Скрывать главное окно в системный трей при закрытии; для выхода выберите «Выход» в меню трея</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
+    <value>Сворачивать в трей при закрытии</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
+    <value>Действие при вызове быстрого перевода</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Desc" xml:space="preserve">
+    <value>Показать компактное окно или перевести и вставить сразу поверх выделения</value>
+  </data>
+  <data name="Settings_Display_OnTrigger_Title" xml:space="preserve">
+    <value>При вызове</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Paste" xml:space="preserve">
+    <value>Перевести и вставить результат</value>
+  </data>
+  <data name="Settings_Display_QuickAction_Popup" xml:space="preserve">
+    <value>Показать окно быстрого перевода</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_AutoName" xml:space="preserve">
+    <value>Резервный язык быстрого перевода</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Desc" xml:space="preserve">
+    <value>Используется, когда выделенный текст уже на основном языке перевода</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_SearchAutoName" xml:space="preserve">
+    <value>Поиск резервного языка</value>
+  </data>
+  <data name="Settings_Display_QuickFallback_Title" xml:space="preserve">
+    <value>Резервный язык</value>
+  </data>
+  <data name="Settings_Display_QuickFallbackAuto" xml:space="preserve">
+    <value>Авто (Английский / история)</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_AutoName" xml:space="preserve">
+    <value>Пресет быстрого перевода по умолчанию</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Desc" xml:space="preserve">
+    <value>Стиль или набор параметров для быстрого перевода</value>
+  </data>
+  <data name="Settings_Display_QuickPreset_Title" xml:space="preserve">
+    <value>Пресет по умолчанию</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_AutoName" xml:space="preserve">
+    <value>Целевой язык быстрого перевода по умолчанию</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Desc" xml:space="preserve">
+    <value>Язык, с которого открывается всплывающее окно (независимо от главного окна)</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_SearchAutoName" xml:space="preserve">
+    <value>Поиск целевого языка</value>
+  </data>
+  <data name="Settings_Display_QuickTarget_Title" xml:space="preserve">
+    <value>Целевой язык по умолчанию</value>
+  </data>
+  <data name="Settings_Display_QuickTargetFollow" xml:space="preserve">
+    <value>Как в главном окне</value>
+  </data>
+  <data name="Settings_Display_QuickTier_AutoName" xml:space="preserve">
+    <value>Уровень качества быстрого перевода</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Desc" xml:space="preserve">
+    <value>Уровень моделей, используемый в быстром переводе</value>
+  </data>
+  <data name="Settings_Display_QuickTier_Title" xml:space="preserve">
+    <value>Уровень качества</value>
+  </data>
+  <data name="Settings_Display_QuickTranslate_Header" xml:space="preserve">
+    <value>Быстрый перевод и клавиши</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_AutoName" xml:space="preserve">
+    <value>Сохранять варианты и разбор слов в истории</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Desc" xml:space="preserve">
+    <value>Сохранять дополнения с каждой записью истории для мгновенного восстановления без нового запроса</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Tip" xml:space="preserve">
+    <value>Хранит альтернативные переводы и разбор слов вместе с записью истории, чтобы сразу показывать их без повторного запроса</value>
+  </data>
+  <data name="Settings_Display_SaveExtras_Title" xml:space="preserve">
+    <value>Хранить варианты и разбор слов</value>
+  </data>
+  <data name="Settings_Display_Shortcut_AutoName" xml:space="preserve">
+    <value>Комбинация глобальной горячей клавиши</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc" xml:space="preserve">
+    <value>Модификатор + клавиша, напр. Ctrl+Alt+T или Ctrl+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder" xml:space="preserve">
+    <value>Ctrl+Alt+T</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Title" xml:space="preserve">
+    <value>Горячая клавиша</value>
+  </data>
+  <data name="Settings_Display_ShowTray_AutoName" xml:space="preserve">
+    <value>Показывать значок в трее</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc" xml:space="preserve">
+    <value>Держать Hakata в области уведомлений для быстрого доступа</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip" xml:space="preserve">
+    <value>Показывать значок в системном трее для быстрого перевода и доступа к окну</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title" xml:space="preserve">
+    <value>Значок в трее</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_AutoName" xml:space="preserve">
+    <value>Сбросить ширину панели истории по умолчанию</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Label" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Settings_Display_SidebarReset_Tip" xml:space="preserve">
+    <value>Вернуть ширину по умолчанию; применяется при сохранении</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_AutoName" xml:space="preserve">
+    <value>Ширина панели истории в пикселях</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Desc" xml:space="preserve">
+    <value>Ширина в пикселях — или перетащите край панели в главном окне</value>
+  </data>
+  <data name="Settings_Display_SidebarWidth_Title" xml:space="preserve">
+    <value>Ширина панели</value>
+  </data>
+  <data name="Settings_Display_StartInTray_AutoName" xml:space="preserve">
+    <value>Запускать свёрнутым в трей</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc" xml:space="preserve">
+    <value>Тихий запуск в фоне без открытия главного окна (или передайте --tray)</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip" xml:space="preserve">
+    <value>Запускаться в области уведомлений вместо показа главного окна при старте</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title" xml:space="preserve">
+    <value>Запускать в трее</value>
+  </data>
+  <data name="Settings_Display_Subtitle" xml:space="preserve">
+    <value>Тема, транслитерация, горячие клавиши, системный трей и панель истории.</value>
+  </data>
+  <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
+    <value>Тема оформления</value>
+  </data>
+  <data name="Settings_Display_Theme_Dark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="Settings_Display_Theme_Desc" xml:space="preserve">
+    <value>Цветовая палитра во всех окнах</value>
+  </data>
+  <data name="Settings_Display_Theme_Light" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="Settings_Display_Theme_System" xml:space="preserve">
+    <value>Как в системе</value>
+  </data>
+  <data name="Settings_Display_Theme_Title" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="Settings_Display_Title" xml:space="preserve">
+    <value>Интерфейс</value>
+  </data>
+  <data name="Settings_Display_Translit_Header" xml:space="preserve">
+    <value>Транслитерация</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_AutoName" xml:space="preserve">
+    <value>Показывать транслитерацию</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Desc" xml:space="preserve">
+    <value>Записывать латиницей текст на нелатинском письме</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Tip" xml:space="preserve">
+    <value>Записывать латиницей текст на нелатинском письме</value>
+  </data>
+  <data name="Settings_Display_TranslitEnable_Title" xml:space="preserve">
+    <value>Показывать транслитерацию</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_AutoName" xml:space="preserve">
+    <value>Лимит символов для транслитерации</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Desc" xml:space="preserve">
+    <value>Макс. символов исходника для транслитерации (0 — отключить)</value>
+  </data>
+  <data name="Settings_Display_TranslitLimit_Title" xml:space="preserve">
+    <value>Лимит символов</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_AutoName" xml:space="preserve">
+    <value>Показывать транслитерацию под оригиналом</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Desc" xml:space="preserve">
+    <value>Оставьте выключенным, чтобы не загромождать исходный текст и транслитерировать только перевод</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Tip" xml:space="preserve">
+    <value>Оставьте выключенным, чтобы не загромождать исходный текст и транслитерировать только перевод</value>
+  </data>
+  <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
+    <value>Также под оригиналом</value>
+  </data>
+  <data name="Settings_Display_Tray_Header" xml:space="preserve">
+    <value>Системный трей</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_AutoName" xml:space="preserve">
+    <value>Добавить правило глоссария</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Label" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="Settings_Glossary_AddRule_Tip" xml:space="preserve">
+    <value>Добавить новое правило глоссария</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Label" xml:space="preserve">
+    <value>Учитывать регистр</value>
+  </data>
+  <data name="Settings_Glossary_CaseSensitive_Tip" xml:space="preserve">
+    <value>Если включено, термин должен точно совпадать по регистру букв</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Desc" xml:space="preserve">
+    <value>Выберите строку выше для правки или перемещения, либо заполните поля ниже для добавления правила.</value>
+  </data>
+  <data name="Settings_Glossary_Editor_Header" xml:space="preserve">
+    <value>Добавить или изменить правило</value>
+  </data>
+  <data name="Settings_Glossary_Empty" xml:space="preserve">
+    <value>Правил глоссария пока нет.</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_AutoName" xml:space="preserve">
+    <value>Включить правило</value>
+  </data>
+  <data name="Settings_Glossary_EnableRule_Tip" xml:space="preserve">
+    <value>Включить или отключить это правило</value>
+  </data>
+  <data name="Settings_Glossary_Export_AutoName" xml:space="preserve">
+    <value>Экспорт глоссария</value>
+  </data>
+  <data name="Settings_Glossary_Export_DialogTitle" xml:space="preserve">
+    <value>Экспорт глоссария</value>
+  </data>
+  <data name="Settings_Glossary_Export_Error" xml:space="preserve">
+    <value>Не удалось экспортировать глоссарий: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Saved" xml:space="preserve">
+    <value>Сохранено: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Export_Tip" xml:space="preserve">
+    <value>Сохранить все правила глоссария в файл JSON</value>
+  </data>
+  <data name="Settings_Glossary_FileType" xml:space="preserve">
+    <value>Глоссарий</value>
+  </data>
+  <data name="Settings_Glossary_From_Label" xml:space="preserve">
+    <value>Из</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_AutoName" xml:space="preserve">
+    <value>Исходный язык правила</value>
+  </data>
+  <data name="Settings_Glossary_FromLang_SearchAutoName" xml:space="preserve">
+    <value>Поиск исходного языка</value>
+  </data>
+  <data name="Settings_Glossary_Help" xml:space="preserve">
+    <value>Задайте фиксированный перевод или термины, которые нельзя переводить. Правила могут действовать для любых языков или только для выбранной языковой пары.</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedMany" xml:space="preserve">
+    <value>Добавлено правил: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_AddedOne" xml:space="preserve">
+    <value>Добавлено правил: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_AutoName" xml:space="preserve">
+    <value>Импорт глоссария</value>
+  </data>
+  <data name="Settings_Glossary_Import_DialogTitle" xml:space="preserve">
+    <value>Импорт глоссария</value>
+  </data>
+  <data name="Settings_Glossary_Import_Empty" xml:space="preserve">
+    <value>Не удалось импортировать глоссарий: файл пуст.</value>
+  </data>
+  <data name="Settings_Glossary_Import_Error" xml:space="preserve">
+    <value>Не удалось импортировать глоссарий: {0}</value>
+  </data>
+  <data name="Settings_Glossary_Import_ExpectedArray" xml:space="preserve">
+    <value>Не удалось импортировать глоссарий: ожидался массив JSON.</value>
+  </data>
+  <data name="Settings_Glossary_Import_InvalidJson" xml:space="preserve">
+    <value>Не удалось импортировать глоссарий: некорректный файл JSON.</value>
+  </data>
+  <data name="Settings_Glossary_Import_NoNew" xml:space="preserve">
+    <value>В этом файле нет новых правил</value>
+  </data>
+  <data name="Settings_Glossary_Import_Tip" xml:space="preserve">
+    <value>Объединить правила глоссария из файла JSON</value>
+  </data>
+  <data name="Settings_Glossary_List_AutoName" xml:space="preserve">
+    <value>Правила глоссария</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_AutoName" xml:space="preserve">
+    <value>Переместить правило ниже</value>
+  </data>
+  <data name="Settings_Glossary_MoveDown_Tip" xml:space="preserve">
+    <value>Опустить выбранное правило на строку ниже</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_AutoName" xml:space="preserve">
+    <value>Переместить правило выше</value>
+  </data>
+  <data name="Settings_Glossary_MoveUp_Tip" xml:space="preserve">
+    <value>Поднять выбранное правило на строку выше</value>
+  </data>
+  <data name="Settings_Glossary_RuleKind_AutoName" xml:space="preserve">
+    <value>Тип правила</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_AutoName" xml:space="preserve">
+    <value>Исходный термин</value>
+  </data>
+  <data name="Settings_Glossary_SourceTerm_Placeholder" xml:space="preserve">
+    <value>Исходный термин (напр., API key)</value>
+  </data>
+  <data name="Settings_Glossary_Subtitle" xml:space="preserve">
+    <value>Терминологические правила для переводов в этом профиле. Применяются сразу.</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_AutoName" xml:space="preserve">
+    <value>Фиксированный перевод</value>
+  </data>
+  <data name="Settings_Glossary_TargetTerm_Placeholder" xml:space="preserve">
+    <value>Фиксированный перевод (напр., ключ API)</value>
+  </data>
+  <data name="Settings_Glossary_Title" xml:space="preserve">
+    <value>Глоссарий</value>
+  </data>
+  <data name="Settings_Glossary_To_Label" xml:space="preserve">
+    <value>На</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_AutoName" xml:space="preserve">
+    <value>Целевой язык правила</value>
+  </data>
+  <data name="Settings_Glossary_ToLang_SearchAutoName" xml:space="preserve">
+    <value>Поиск целевого языка</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_AutoName" xml:space="preserve">
+    <value>Обновить выбранное правило глоссария</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Label" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
+    <value>Сохранить изменения выбранного правила</value>
+  </data>
+  <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
+    <value>Не удалось сохранить пропущенное обновление: </value>
+  </data>
+  <data name="Settings_Models_Advanced_AutoName" xml:space="preserve">
+    <value>Показать или скрыть расширенные параметры модели</value>
+  </data>
+  <data name="Settings_Models_Advanced_Label" xml:space="preserve">
+    <value>Дополнительно</value>
+  </data>
+  <data name="Settings_Models_AllTiers_AutoName" xml:space="preserve">
+    <value>Глубина рассуждения по умолчанию для всех уровней</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Desc" xml:space="preserve">
+    <value>Базовая глубина рассуждения, если для уровня не задана своя</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Tip" xml:space="preserve">
+    <value>Глубина по умолчанию; поля уровней выше переопределяют её</value>
+  </data>
+  <data name="Settings_Models_AllTiers_Title" xml:space="preserve">
+    <value>Все уровни</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Desc" xml:space="preserve">
+    <value>Разбивать длинные тексты по абзацам или предложениям с сохранением контекста между частями</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Help" xml:space="preserve">
+    <value>Не даёт провайдерам и локальным моделям обрезать или отклонять длинные тексты. Отключите, чтобы всегда отправлять весь текст одним запросом.</value>
+  </data>
+  <data name="Settings_Models_AutoSplit_Title" xml:space="preserve">
+    <value>Авторазбиение длинных текстов</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortAutoName" xml:space="preserve">
+    <value>Глубина рассуждения для уровня «Базовый»</value>
+  </data>
+  <data name="Settings_Models_Basic_EffortTip" xml:space="preserve">
+    <value>Глубина рассуждения для базового уровня</value>
+  </data>
+  <data name="Settings_Models_Basic_ModelAutoName" xml:space="preserve">
+    <value>Модель для уровня «Базовый»</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderAutoName" xml:space="preserve">
+    <value>Провайдер для уровня «Базовый»</value>
+  </data>
+  <data name="Settings_Models_Basic_ProviderTip" xml:space="preserve">
+    <value>Провайдер для базового уровня</value>
+  </data>
+  <data name="Settings_Models_Basic_Subtitle" xml:space="preserve">
+    <value>Определение и транслит</value>
+  </data>
+  <data name="Settings_Models_Basic_Title" xml:space="preserve">
+    <value>Базовый</value>
+  </data>
+  <data name="Settings_Models_Best_EffortAutoName" xml:space="preserve">
+    <value>Глубина рассуждения для уровня «Лучший»</value>
+  </data>
+  <data name="Settings_Models_Best_EffortTip" xml:space="preserve">
+    <value>Глубина рассуждения для лучшего уровня</value>
+  </data>
+  <data name="Settings_Models_Best_ModelAutoName" xml:space="preserve">
+    <value>Модель для уровня «Лучший»</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderAutoName" xml:space="preserve">
+    <value>Провайдер для уровня «Лучший»</value>
+  </data>
+  <data name="Settings_Models_Best_ProviderTip" xml:space="preserve">
+    <value>Провайдер для лучшего уровня</value>
+  </data>
+  <data name="Settings_Models_Best_Subtitle" xml:space="preserve">
+    <value>Сложные и тонкие</value>
+  </data>
+  <data name="Settings_Models_Best_Title" xml:space="preserve">
+    <value>Лучший</value>
+  </data>
+  <data name="Settings_Models_Col_Effort" xml:space="preserve">
+    <value>Рассуждение</value>
+  </data>
+  <data name="Settings_Models_Col_Tier" xml:space="preserve">
+    <value>Уровень</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Desc" xml:space="preserve">
+    <value>Применяется ко всем уровням, если не переопределено выше.</value>
+  </data>
+  <data name="Settings_Models_DefaultEffort_Header" xml:space="preserve">
+    <value>Глубина рассуждения по умолчанию</value>
+  </data>
+  <data name="Settings_Models_EffortOverridesFidelity" xml:space="preserve">
+    <value>Игнорируется для уровней, где задана глубина рассуждения.</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Desc" xml:space="preserve">
+    <value>Насколько близко к исходным формулировкам перевод держится по умолчанию.</value>
+  </data>
+  <data name="Settings_Models_Fidelity_Header" xml:space="preserve">
+    <value>Точность перевода</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_AutoName" xml:space="preserve">
+    <value>Стиль формулировок: Сбалансированный</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Content" xml:space="preserve">
+    <value>Сбалансированный</value>
+  </data>
+  <data name="Settings_Models_FidelityBalanced_Tip" xml:space="preserve">
+    <value>Точно и естественно (0.2, по умолчанию)</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_AutoName" xml:space="preserve">
+    <value>Стиль формулировок: Творческий</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Content" xml:space="preserve">
+    <value>Творческий</value>
+  </data>
+  <data name="Settings_Models_FidelityCreative_Tip" xml:space="preserve">
+    <value>Разнообразные и выразительные формулировки (1.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_AutoName" xml:space="preserve">
+    <value>Стиль формулировок: Точный</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Content" xml:space="preserve">
+    <value>Точный</value>
+  </data>
+  <data name="Settings_Models_FidelityExact_Tip" xml:space="preserve">
+    <value>Максимально буквальные и стабильные формулировки (0.0)</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_AutoName" xml:space="preserve">
+    <value>Стиль формулировок: Естественный</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Content" xml:space="preserve">
+    <value>Естественный</value>
+  </data>
+  <data name="Settings_Models_FidelityNatural_Tip" xml:space="preserve">
+    <value>Более свободные и идиоматичные формулировки (0.6)</value>
+  </data>
+  <data name="Settings_Models_Help" xml:space="preserve">
+    <value>Для каждого уровня качества — Базовый, Стандарт, Лучший — можно выбрать своего провайдера, модель и глубину рассуждения. Оставьте модель пустой, чтобы использовать модель провайдера по умолчанию. Определение языка и транслитерация всегда работают на «Базовом», а варианты и разбор слов — на уровне самого перевода.</value>
+  </data>
+  <data name="Settings_Models_HighCreativityWarning" xml:space="preserve">
+    <value>Высокая креативность (&gt; 1.0) может снизить точность перевода.</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Desc" xml:space="preserve">
+    <value>Оставьте выключенным, чтобы провайдер сам выбирал максимальную длину ответа</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Help" xml:space="preserve">
+    <value>Передаёт параметр max_tokens в запросах. Нужно только если провайдер или шлюз требует явного лимита вывода либо обрезает длинные переводы.</value>
+  </data>
+  <data name="Settings_Models_LimitMaxTokens_Title" xml:space="preserve">
+    <value>Ограничить длину ответа</value>
+  </data>
+  <data name="Settings_Models_LoadHint" xml:space="preserve">
+    <value>Списки моделей от ваших провайдеров ещё не загружены — нажмите «Обновить» выше или введите ID модели.</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_AutoName" xml:space="preserve">
+    <value>Максимум токенов ответа</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Desc" xml:space="preserve">
+    <value>Максимум токенов вывода на один ответ</value>
+  </data>
+  <data name="Settings_Models_MaxTokens_Title" xml:space="preserve">
+    <value>Макс. токенов</value>
+  </data>
+  <data name="Settings_Models_Reload_Tip" xml:space="preserve">
+    <value>Загрузить или обновить список моделей каждого провайдера</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_AutoName" xml:space="preserve">
+    <value>Сбросить температуру по умолчанию</value>
+  </data>
+  <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
+    <value>Вернуть Сбалансированный (0.2)</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
+    <value>Порог разбиения в символах</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
+    <value>Число символов, после которого включается авторазбиение (уменьшите для локальных моделей с малым контекстом)</value>
+  </data>
+  <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
+    <value>Порог разбиения</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortAutoName" xml:space="preserve">
+    <value>Глубина рассуждения для уровня «Стандарт»</value>
+  </data>
+  <data name="Settings_Models_Standard_EffortTip" xml:space="preserve">
+    <value>Глубина рассуждения для стандартного уровня</value>
+  </data>
+  <data name="Settings_Models_Standard_ModelAutoName" xml:space="preserve">
+    <value>Модель для уровня «Стандарт»</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderAutoName" xml:space="preserve">
+    <value>Провайдер для уровня «Стандарт»</value>
+  </data>
+  <data name="Settings_Models_Standard_ProviderTip" xml:space="preserve">
+    <value>Провайдер для стандартного уровня</value>
+  </data>
+  <data name="Settings_Models_Standard_Subtitle" xml:space="preserve">
+    <value>Повседневные задачи</value>
+  </data>
+  <data name="Settings_Models_Standard_Title" xml:space="preserve">
+    <value>Стандарт</value>
+  </data>
+  <data name="Settings_Models_Subtitle" xml:space="preserve">
+    <value>Выберите провайдера, модель и глубину рассуждения для каждого уровня качества.</value>
+  </data>
+  <data name="Settings_Models_Temperature_Desc" xml:space="preserve">
+    <value>Тонкая настройка случайности выборки (от 0.0 до 2.0)</value>
+  </data>
+  <data name="Settings_Models_Temperature_Title" xml:space="preserve">
+    <value>Точная температура</value>
+  </data>
+  <data name="Settings_Models_Tiers_Desc" xml:space="preserve">
+    <value>Оставьте модель пустой, чтобы использовать модель провайдера по умолчанию.</value>
+  </data>
+  <data name="Settings_Models_Tiers_Header" xml:space="preserve">
+    <value>Уровни качества</value>
+  </data>
+  <data name="Settings_Models_Title" xml:space="preserve">
+    <value>Маршрутизация моделей</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Desc" xml:space="preserve">
+    <value>Для большинства переводов рекомендуется Сбалансированный (0.2)</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Help" xml:space="preserve">
+    <value>Задаёт баланс между буквальностью и свободой перевода (температура модели). Точный (0.0) даёт максимально близкий и стабильный результат; Сбалансированный (0.2, по умолчанию) лучше всего подходит для большинства задач; Естественный (0.6) и Творческий (1.0) допускают более вольные формулировки. Игнорируется моделями рассуждения.</value>
+  </data>
+  <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
+    <value>Стиль формулировок</value>
+  </data>
+  <data name="Settings_Presets_Empty" xml:space="preserve">
+    <value>Пресетов пока нет.</value>
+  </data>
+  <data name="Settings_Presets_Export_AutoName" xml:space="preserve">
+    <value>Экспорт пресетов</value>
+  </data>
+  <data name="Settings_Presets_Export_DialogTitle" xml:space="preserve">
+    <value>Экспорт пресетов</value>
+  </data>
+  <data name="Settings_Presets_Export_Error" xml:space="preserve">
+    <value>Не удалось экспортировать пресеты: {0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Saved" xml:space="preserve">
+    <value>Сохранено: {0}</value>
+  </data>
+  <data name="Settings_Presets_Export_Tip" xml:space="preserve">
+    <value>Сохранить все пресеты в файл JSON</value>
+  </data>
+  <data name="Settings_Presets_FileType" xml:space="preserve">
+    <value>Пресеты</value>
+  </data>
+  <data name="Settings_Presets_Help" xml:space="preserve">
+    <value>Пресет — это именованный набор параметров перевода: текст контекста, тон, сложность, стиль и пол участников. Выбор пресета сразу применяет их в главном окне. Здесь можно переименовать, упорядочить, импортировать и экспортировать пресеты.</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedMany" xml:space="preserve">
+    <value>Добавлено пресетов: {0}</value>
+  </data>
+  <data name="Settings_Presets_Import_AddedOne" xml:space="preserve">
+    <value>Добавлено пресетов: {0}</value>
+  </data>
+  <data name="Settings_Presets_Import_AutoName" xml:space="preserve">
+    <value>Импорт пресетов</value>
+  </data>
+  <data name="Settings_Presets_Import_DialogTitle" xml:space="preserve">
+    <value>Импорт пресетов</value>
+  </data>
+  <data name="Settings_Presets_Import_Empty" xml:space="preserve">
+    <value>Не удалось импортировать пресеты: файл пуст.</value>
+  </data>
+  <data name="Settings_Presets_Import_Error" xml:space="preserve">
+    <value>Не удалось импортировать пресеты: {0}</value>
+  </data>
+  <data name="Settings_Presets_Import_ExpectedArray" xml:space="preserve">
+    <value>Не удалось импортировать пресеты: ожидался массив JSON.</value>
+  </data>
+  <data name="Settings_Presets_Import_InvalidJson" xml:space="preserve">
+    <value>Не удалось импортировать пресеты: некорректный файл JSON.</value>
+  </data>
+  <data name="Settings_Presets_Import_NoNew" xml:space="preserve">
+    <value>В этом файле нет новых пресетов</value>
+  </data>
+  <data name="Settings_Presets_Import_Tip" xml:space="preserve">
+    <value>Объединить пресеты из файла JSON: добавляются только отсутствующие имена или ID</value>
+  </data>
+  <data name="Settings_Presets_List_AutoName" xml:space="preserve">
+    <value>Пресеты</value>
+  </data>
+  <data name="Settings_Presets_Manage_Desc" xml:space="preserve">
+    <value>Пресет также хранит тон, сложность, стиль и пол участников.</value>
+  </data>
+  <data name="Settings_Presets_Manage_Header" xml:space="preserve">
+    <value>Управление пресетами</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_AutoName" xml:space="preserve">
+    <value>Переместить пресет ниже</value>
+  </data>
+  <data name="Settings_Presets_MoveDown_Tip" xml:space="preserve">
+    <value>Опустить выбранный пресет на строку ниже</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_AutoName" xml:space="preserve">
+    <value>Переместить пресет выше</value>
+  </data>
+  <data name="Settings_Presets_MoveUp_Tip" xml:space="preserve">
+    <value>Поднять выбранный пресет на строку выше</value>
+  </data>
+  <data name="Settings_Presets_Name_AutoName" xml:space="preserve">
+    <value>Название пресета</value>
+  </data>
+  <data name="Settings_Presets_Name_Placeholder" xml:space="preserve">
+    <value>Юридический договор</value>
+  </data>
+  <data name="Settings_Presets_Rename_AutoName" xml:space="preserve">
+    <value>Переименовать пресет</value>
+  </data>
+  <data name="Settings_Presets_Rename_Tip" xml:space="preserve">
+    <value>Переименовать выбранный пресет в указанное слева название</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Label" xml:space="preserve">
+    <value>Сохранить как пресет</value>
+  </data>
+  <data name="Settings_Presets_SaveAs_Tip" xml:space="preserve">
+    <value>Сохранить название и текущие параметры как пресет; совпадение имени перезапишет пресет</value>
+  </data>
+  <data name="Settings_Presets_Subtitle" xml:space="preserve">
+    <value>Именованные наборы параметров перевода. Изменения применяются сразу.</value>
+  </data>
+  <data name="Settings_Presets_Title" xml:space="preserve">
+    <value>Пресеты</value>
+  </data>
+  <data name="Settings_Profiles_Badge_Current" xml:space="preserve">
+    <value>Текущий</value>
+  </data>
+  <data name="Settings_Profiles_Badge_OpenElsewhere" xml:space="preserve">
+    <value>Открыт в другом окне</value>
+  </data>
+  <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
+    <value>При запуске</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
+    <value>Изменить пароль профиля</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Label" xml:space="preserve">
+    <value>Сменить пароль…</value>
+  </data>
+  <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
+    <value>Переупаковать ключ истории этого профиля с новым паролем</value>
+  </data>
+  <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
+    <value>Клонировать настройки профиля</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
+    <value>Не удалось клонировать «{0}»: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
+    <value>Клонировать…</value>
+  </data>
+  <data name="Settings_Profiles_Clone_Tip" xml:space="preserve">
+    <value>Создать новый профиль с копией настроек и API-ключей этого профиля</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelAutoName" xml:space="preserve">
+    <value>Отменить клонирование профиля</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_CancelTip" xml:space="preserve">
+    <value>Отменить клонирование</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmAutoName" xml:space="preserve">
+    <value>Подтвердить клонирование профиля</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmLabel" xml:space="preserve">
+    <value>Создать копию</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_ConfirmTip" xml:space="preserve">
+    <value>Создать клонированный профиль</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Hint" xml:space="preserve">
+    <value>Клонировать настройки и API-ключи в новый профиль (история и пароли не копируются):</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_InputAutoName" xml:space="preserve">
+    <value>Имя клонированного профиля</value>
+  </data>
+  <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
+    <value>Имя нового профиля…</value>
+  </data>
+  <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
+    <value>Удалить выбранный профиль и все его данные</value>
+  </data>
+  <data name="Settings_Profiles_DeleteBlocked" xml:space="preserve">
+    <value>Сначала назначьте другой профиль открываемым по умолчанию при запуске.</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Label" xml:space="preserve">
+    <value>Перейти к окну</value>
+  </data>
+  <data name="Settings_Profiles_FocusWindow_Tip" xml:space="preserve">
+    <value>Вывести на передний план другое окно с этим профилем</value>
+  </data>
+  <data name="Settings_Profiles_Help" xml:space="preserve">
+    <value>Каждый профиль хранит свою историю, API-ключи и настройки в отдельной папке. Переключайтесь между профилями на лету без перезапуска или открывайте другой профиль во втором окне. Профиль по умолчанию открывается при обычном запуске.</value>
+  </data>
+  <data name="Settings_Profiles_List_AutoName" xml:space="preserve">
+    <value>Профили</value>
+  </data>
+  <data name="Settings_Profiles_New_AutoName" xml:space="preserve">
+    <value>Имя нового профиля</value>
+  </data>
+  <data name="Settings_Profiles_New_BtnAutoName" xml:space="preserve">
+    <value>Создать профиль</value>
+  </data>
+  <data name="Settings_Profiles_New_Label" xml:space="preserve">
+    <value>Новый профиль</value>
+  </data>
+  <data name="Settings_Profiles_New_Placeholder" xml:space="preserve">
+    <value>Создать новый профиль (напр., Работа, Личный, Юр.)…</value>
+  </data>
+  <data name="Settings_Profiles_New_Tip" xml:space="preserve">
+    <value>Создать новое рабочее пространство профиля</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_AutoName" xml:space="preserve">
+    <value>Открыть в новом окне</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Label" xml:space="preserve">
+    <value>Новое окно</value>
+  </data>
+  <data name="Settings_Profiles_NewWindow_Tip" xml:space="preserve">
+    <value>Открыть этот профиль в отдельном окне</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_AutoName" xml:space="preserve">
+    <value>Открыть папку профиля</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Label" xml:space="preserve">
+    <value>Открыть папку</value>
+  </data>
+  <data name="Settings_Profiles_OpenFolder_Tip" xml:space="preserve">
+    <value>Открыть папку данных этого профиля в проводнике</value>
+  </data>
+  <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
+    <value>Не удалось изменить пароль для «{0}»: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
+    <value>Нажмите «Подтвердить удаление» ещё раз, чтобы снять защиту паролем с «{0}»</value>
+  </data>
+  <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
+    <value>Защитить настройки, API-ключи и историю этого профиля паролем</value>
+  </data>
+  <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
+    <value>Защита паролем включена для «{0}»</value>
+  </data>
+  <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
+    <value>Не удалось прочитать ключ истории для «{0}»</value>
+  </data>
+  <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
+    <value>Защита паролем снята с «{0}»</value>
+  </data>
+  <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
+    <value>Не удалось снять пароль с «{0}»: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
+    <value>Не удалось задать пароль для «{0}»: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Password_Title" xml:space="preserve">
+    <value>Пароль профиля</value>
+  </data>
+  <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
+    <value>Пароль обновлён для «{0}»</value>
+  </data>
+  <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
+    <value>Снять защиту паролем с этого профиля</value>
+  </data>
+  <data name="Settings_Profiles_Rename_AutoName" xml:space="preserve">
+    <value>Переименовать профиль</value>
+  </data>
+  <data name="Settings_Profiles_Rename_InputAutoName" xml:space="preserve">
+    <value>Новое имя профиля</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Placeholder" xml:space="preserve">
+    <value>Переименовать выбранный профиль…</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
+    <value>Переименовать выбранный профиль</value>
+  </data>
+  <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
+    <value>Сбросить заблокированный профиль</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmButton" xml:space="preserve">
+    <value>Сбросить профиль</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmMessage" xml:space="preserve">
+    <value>Это навсегда удалит все настройки, API-ключи и зашифрованную историю переводов в этом профиле, чтобы им можно было пользоваться снова. Отменить это действие невозможно.</value>
+  </data>
+  <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
+    <value>Сбросить «{0}»?</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
+    <value>Профиль «{0}» сброшен — все данные удалены</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
+    <value>Не удалось сбросить «{0}»: {1}</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
+    <value>Сбросить профиль…</value>
+  </data>
+  <data name="Settings_Profiles_Reset_Tip" xml:space="preserve">
+    <value>Забыли пароль? Сотрите все настройки, API-ключи и историю этого профиля, чтобы начать с нуля</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_AutoName" xml:space="preserve">
+    <value>Перейти к окну профиля</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Label" xml:space="preserve">
+    <value>Перейти</value>
+  </data>
+  <data name="Settings_Profiles_RowFocus_Tip" xml:space="preserve">
+    <value>Вывести открытое окно этого профиля на передний план</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_AutoName" xml:space="preserve">
+    <value>Переключиться на профиль</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Label" xml:space="preserve">
+    <value>Выбрать</value>
+  </data>
+  <data name="Settings_Profiles_RowSwitch_Tip" xml:space="preserve">
+    <value>Переключить текущее окно на этот профиль</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Label" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="Settings_Profiles_SetDefault_Tip" xml:space="preserve">
+    <value>Открывать этот профиль автоматически при обычном запуске</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_AutoName" xml:space="preserve">
+    <value>Задать пароль профиля</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Label" xml:space="preserve">
+    <value>Задать пароль…</value>
+  </data>
+  <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
+    <value>Защитить ключ истории этого профиля паролем</value>
+  </data>
+  <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
+    <value>Статус профиля</value>
+  </data>
+  <data name="Settings_Profiles_Subtitle" xml:space="preserve">
+    <value>Отдельные рабочие пространства для истории переводов, API-ключей и настроек.</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_AutoName" xml:space="preserve">
+    <value>Сменить профиль</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Label" xml:space="preserve">
+    <value>Открыть здесь</value>
+  </data>
+  <data name="Settings_Profiles_SwitchHere_Tip" xml:space="preserve">
+    <value>Загрузить этот профиль в текущем окне</value>
+  </data>
+  <data name="Settings_Profiles_Title" xml:space="preserve">
+    <value>Профили</value>
+  </data>
+  <data name="Settings_Providers_Add_AutoName" xml:space="preserve">
+    <value>Добавить провайдера</value>
+  </data>
+  <data name="Settings_Providers_Add_Label" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="Settings_Providers_Add_Tip" xml:space="preserve">
+    <value>Добавить ещё одного провайдера, напр. OpenRouter рядом с локальным сервером</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_AutoName" xml:space="preserve">
+    <value>Добавить дополнительную модель</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Label" xml:space="preserve">
+    <value>Добавить модель</value>
+  </data>
+  <data name="Settings_Providers_AddExtraModel_Tip" xml:space="preserve">
+    <value>Добавить ID модели в быстрый переключатель и списки уровней</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_AutoName" xml:space="preserve">
+    <value>Добавить свой заголовок</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Label" xml:space="preserve">
+    <value>Добавить заголовок</value>
+  </data>
+  <data name="Settings_Providers_AddHeader_Tip" xml:space="preserve">
+    <value>Добавить пользовательский HTTP-заголовок</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_AutoName" xml:space="preserve">
+    <value>API-ключ провайдера</value>
+  </data>
+  <data name="Settings_Providers_ApiKey_Label" xml:space="preserve">
+    <value>API-ключ (необяз.)</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_AutoName" xml:space="preserve">
+    <value>Базовый URL провайдера</value>
+  </data>
+  <data name="Settings_Providers_BaseUrl_Label" xml:space="preserve">
+    <value>Базовый URL</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_AutoName" xml:space="preserve">
+    <value>Модель провайдера по умолчанию</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Label" xml:space="preserve">
+    <value>Модель по умолчанию</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Placeholder" xml:space="preserve">
+    <value>оставьте пустым или нажмите «Обновить»</value>
+  </data>
+  <data name="Settings_Providers_DefaultModel_Tip" xml:space="preserve">
+    <value>Модель этого провайдера по умолчанию: используется любым уровнем без собственной выбранной модели.</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_AutoName" xml:space="preserve">
+    <value>Дополнительная модель</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Placeholder" xml:space="preserve">
+    <value>ID модели для быстрого выбора или скрытых моделей</value>
+  </data>
+  <data name="Settings_Providers_ExtraModel_Tip" xml:space="preserve">
+    <value>Предлагается в быстром переключателе в шапке и в списках уровней</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_AutoName" xml:space="preserve">
+    <value>Показать или скрыть дополнительные модели</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Desc" xml:space="preserve">
+    <value>Показываются в быстром переключателе моделей и списках уровней, даже если /models их не возвращает.</value>
+  </data>
+  <data name="Settings_Providers_ExtraModels_Help" xml:space="preserve">
+    <value>Указанные здесь модели появляются в меню быстрого переключения в шапке главного окна и в списках уровней, даже если конечная точка /models провайдера их не перечисляет.</value>
+  </data>
+  <data name="Settings_Providers_FirstRunHint" xml:space="preserve">
+    <value>Вставьте ссылку на API любого OpenAI-совместимого провайдера. Список моделей и модель по умолчанию загрузятся автоматически; добавьте ключ, если провайдер его требует.</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_AutoName" xml:space="preserve">
+    <value>Имя заголовка</value>
+  </data>
+  <data name="Settings_Providers_HeaderName_Placeholder" xml:space="preserve">
+    <value>Имя заголовка</value>
+  </data>
+  <data name="Settings_Providers_Headers_Desc" xml:space="preserve">
+    <value>Дополнительные HTTP-заголовки в запросах к провайдеру (напр., HTTP-Referer, X-Title)</value>
+  </data>
+  <data name="Settings_Providers_Headers_Title" xml:space="preserve">
+    <value>Свои заголовки</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_AutoName" xml:space="preserve">
+    <value>Значение заголовка</value>
+  </data>
+  <data name="Settings_Providers_HeaderValue_Placeholder" xml:space="preserve">
+    <value>Значение заголовка</value>
+  </data>
+  <data name="Settings_Providers_Help" xml:space="preserve">
+    <value>Любой OpenAI-совместимый API завершения чата: OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, vLLM… Добавляйте сколько угодно; если у уровня не выбран провайдер, используется первый в этом списке.</value>
+  </data>
+  <data name="Settings_Providers_HttpWarn_AutoName" xml:space="preserve">
+    <value>Предупреждение HTTP</value>
+  </data>
+  <data name="Settings_Providers_Name_AutoName" xml:space="preserve">
+    <value>Имя провайдера</value>
+  </data>
+  <data name="Settings_Providers_Name_Label" xml:space="preserve">
+    <value>Название</value>
+  </data>
+  <data name="Settings_Providers_Name_Tip" xml:space="preserve">
+    <value>Название, отображаемое в списках провайдеров для «Моделей» и «Речи»</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_AutoName" xml:space="preserve">
+    <value>Показать или скрыть расширенные сетевые настройки</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Help" xml:space="preserve">
+    <value>Необязательный HTTP/SOCKS-прокси и пользовательские HTTP-заголовки (напр., HTTP-Referer или X-Title), отправляемые в запросах к провайдеру.</value>
+  </data>
+  <data name="Settings_Providers_NetworkAdvanced_Title" xml:space="preserve">
+    <value>Расширенные сетевые настройки</value>
+  </data>
+  <data name="Settings_Providers_Proxy_AutoName" xml:space="preserve">
+    <value>URL HTTP-прокси</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Desc" xml:space="preserve">
+    <value>Оставьте пустым для прямого подключения</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Placeholder" xml:space="preserve">
+    <value>http://127.0.0.1:8080 или socks5://127.0.0.1:1080</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Tip" xml:space="preserve">
+    <value>Необязательный URL прокси HTTP, HTTPS или SOCKS5 для запросов к провайдеру</value>
+  </data>
+  <data name="Settings_Providers_Proxy_Title" xml:space="preserve">
+    <value>HTTP-прокси</value>
+  </data>
+  <data name="Settings_Providers_Reload_Tip" xml:space="preserve">
+    <value>Обновить список моделей каждого провайдера</value>
+  </data>
+  <data name="Settings_Providers_Remove_AutoName" xml:space="preserve">
+    <value>Удалить провайдера</value>
+  </data>
+  <data name="Settings_Providers_Remove_Tip" xml:space="preserve">
+    <value>Удалить этого провайдера</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_AutoName" xml:space="preserve">
+    <value>Удалить дополнительную модель</value>
+  </data>
+  <data name="Settings_Providers_RemoveExtraModel_Tip" xml:space="preserve">
+    <value>Удалить эту дополнительную модель</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_AutoName" xml:space="preserve">
+    <value>Удалить свой заголовок</value>
+  </data>
+  <data name="Settings_Providers_RemoveHeader_Tip" xml:space="preserve">
+    <value>Удалить этот заголовок</value>
+  </data>
+  <data name="Settings_Providers_Subtitle" xml:space="preserve">
+    <value>Любой OpenAI-совместимый API; уровни без выбранного провайдера используют первый в списке.</value>
+  </data>
+  <data name="Settings_Providers_Test_AutoName" xml:space="preserve">
+    <value>Проверить подключение к провайдерам</value>
+  </data>
+  <data name="Settings_Providers_Test_Label" xml:space="preserve">
+    <value>Проверить</value>
+  </data>
+  <data name="Settings_Providers_Test_Tip" xml:space="preserve">
+    <value>Проверить URL и ключи через конечную точку /models каждого провайдера</value>
+  </data>
+  <data name="Settings_Providers_Title" xml:space="preserve">
+    <value>Провайдеры</value>
+  </data>
+  <data name="Settings_Providers_ToggleKey_Tip" xml:space="preserve">
+    <value>Показать или скрыть ключи всех провайдеров</value>
+  </data>
+  <data name="Settings_Save" xml:space="preserve">
+    <value>Сохранить  Enter</value>
+  </data>
+  <data name="Settings_Save_Tip" xml:space="preserve">
+    <value>Сохранить все изменения в этом окне</value>
+  </data>
+  <data name="Settings_SaveDirty" xml:space="preserve">
+    <value>Сохранить (есть изменения)  Enter</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>Новые настройки применены, но не удалось сохранить: {0}</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Desc" xml:space="preserve">
+    <value>Дополнительные ID моделей для быстрого переключателя и списков уровней</value>
+  </data>
+  <data name="Settings_Search_AdditionalModels_Title" xml:space="preserve">
+    <value>Дополнительные модели</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Desc" xml:space="preserve">
+    <value>API-ключ Bearer (необязателен для локальных провайдеров)</value>
+  </data>
+  <data name="Settings_Search_ApiKey_Title" xml:space="preserve">
+    <value>API-ключ</value>
+  </data>
+  <data name="Settings_Search_AutoName" xml:space="preserve">
+    <value>Поиск настроек</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Desc" xml:space="preserve">
+    <value>URL OpenAI-совместимого API (напр., https://host/v1)</value>
+  </data>
+  <data name="Settings_Search_BaseUrl_Title" xml:space="preserve">
+    <value>Базовый URL</value>
+  </data>
+  <data name="Settings_Search_Clear_AutoName" xml:space="preserve">
+    <value>Очистить поиск</value>
+  </data>
+  <data name="Settings_Search_Clear_Tip" xml:space="preserve">
+    <value>Очистить поиск</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Desc" xml:space="preserve">
+    <value>Создать новый профиль с копией настроек и API-ключей текущего</value>
+  </data>
+  <data name="Settings_Search_CloneProfile_Title" xml:space="preserve">
+    <value>Клонировать профиль</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Desc" xml:space="preserve">
+    <value>Дополнительные HTTP-заголовки в запросах к провайдеру (напр., HTTP-Referer, X-Title)</value>
+  </data>
+  <data name="Settings_Search_CustomHeaders_Title" xml:space="preserve">
+    <value>Свои заголовки</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Desc" xml:space="preserve">
+    <value>Модель провайдера по умолчанию, если у уровня не указана своя</value>
+  </data>
+  <data name="Settings_Search_DefaultModel_Title" xml:space="preserve">
+    <value>Модель по умолчанию</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Desc" xml:space="preserve">
+    <value>Удалить выбранный профиль и все его данные</value>
+  </data>
+  <data name="Settings_Search_DeleteProfile_Title" xml:space="preserve">
+    <value>Удалить профиль</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Desc" xml:space="preserve">
+    <value>Вывести другое окно с этим профилем на передний план</value>
+  </data>
+  <data name="Settings_Search_FocusProfile_Title" xml:space="preserve">
+    <value>Перейти к окну профиля</value>
+  </data>
+  <data name="Settings_Search_ManageProfiles" xml:space="preserve">
+    <value>Управление профилями</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Desc" xml:space="preserve">
+    <value>Создать новое рабочее пространство профиля</value>
+  </data>
+  <data name="Settings_Search_NewProfile_Title" xml:space="preserve">
+    <value>Новый профиль</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Desc" xml:space="preserve">
+    <value>Открыть выбранный профиль в отдельном окне</value>
+  </data>
+  <data name="Settings_Search_NewWindow_Title" xml:space="preserve">
+    <value>Новое окно</value>
+  </data>
+  <data name="Settings_Search_NoResults" xml:space="preserve">
+    <value>Подходящие настройки не найдены</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Desc" xml:space="preserve">
+    <value>Открыть папку данных этого профиля в файловом менеджере</value>
+  </data>
+  <data name="Settings_Search_OpenProfileFolder_Title" xml:space="preserve">
+    <value>Открыть папку профиля</value>
+  </data>
+  <data name="Settings_Search_Placeholder" xml:space="preserve">
+    <value>Поиск… (Ctrl+F)</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Desc" xml:space="preserve">
+    <value>Название, отображаемое в списках провайдеров для «Моделей» и «Речи»</value>
+  </data>
+  <data name="Settings_Search_ProviderName_Title" xml:space="preserve">
+    <value>Имя провайдера</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Desc" xml:space="preserve">
+    <value>Переименовать выбранный профиль</value>
+  </data>
+  <data name="Settings_Search_RenameProfile_Title" xml:space="preserve">
+    <value>Переименовать профиль</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Desc" xml:space="preserve">
+    <value>Стереть все настройки, API-ключи и историю этого профиля, чтобы начать с нуля</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Help" xml:space="preserve">
+    <value>Забыли пароль</value>
+  </data>
+  <data name="Settings_Search_ResetProfile_Title" xml:space="preserve">
+    <value>Сбросить профиль</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Desc" xml:space="preserve">
+    <value>Открывать выбранный профиль автоматически при обычном запуске</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Help" xml:space="preserve">
+    <value>Профиль при запуске</value>
+  </data>
+  <data name="Settings_Search_SetDefault_Title" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Desc" xml:space="preserve">
+    <value>Загрузить выбранный профиль в текущем окне</value>
+  </data>
+  <data name="Settings_Search_SwitchProfile_Title" xml:space="preserve">
+    <value>Сменить профиль</value>
+  </data>
+  <data name="Settings_Search_TabFallback" xml:space="preserve">
+    <value>Вкладка {0}</value>
+  </data>
+  <data name="Settings_Search_TierFallback" xml:space="preserve">
+    <value>Уровень</value>
+  </data>
+  <data name="Settings_Search_TierFormat" xml:space="preserve">
+    <value>Уровень «{0}»</value>
+  </data>
+  <data name="Settings_Security_Help" xml:space="preserve">
+    <value>SecretGuard локально сканирует текст перед отправкой провайдеру перевода или синтеза речи. При обнаружении API-ключей, токенов, приватных ключей или паролей Hakata ставит перевод на паузу, позволяя очистить, скрыть или безопасно перевести текст с локальной подстановкой. Переводы с незамаскированными секретами никогда не сохраняются в историю.</value>
+  </data>
+  <data name="Settings_Security_HistoryNote" xml:space="preserve">
+    <value>Защита истории активна всегда: переводы, выполненные через «Всё равно перевести» или «Безопасный перевод», никогда не записываются в локальную базу истории.</value>
+  </data>
+  <data name="Settings_Security_Level_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="Settings_Security_Level_Standard" xml:space="preserve">
+    <value>Стандартный (API-ключи, токены, пароли)</value>
+  </data>
+  <data name="Settings_Security_Level_Strict" xml:space="preserve">
+    <value>Строгий (+ карты, криптоключи, жёсткая энтропия)</value>
+  </data>
+  <data name="Settings_Security_LocalHistory_Header" xml:space="preserve">
+    <value>Локальные провайдеры и история</value>
+  </data>
+  <data name="Settings_Security_MainProtect_AutoName" xml:space="preserve">
+    <value>Защита секретов и токенов в главном окне и речи</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Desc" xml:space="preserve">
+    <value>Приостанавливать перевод в главном окне и облачный синтез речи при обнаружении секретов</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Tip" xml:space="preserve">
+    <value>Приостанавливает перевод в главном окне и блокирует облачный синтез речи, если найдены секреты или учётные данные</value>
+  </data>
+  <data name="Settings_Security_MainProtect_Title" xml:space="preserve">
+    <value>Защита секретов в главном окне и синтезе речи</value>
+  </data>
+  <data name="Settings_Security_Protection_Header" xml:space="preserve">
+    <value>Защита секретов и токенов</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_AutoName" xml:space="preserve">
+    <value>Защита секретов и токенов в быстром переводе</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Desc" xml:space="preserve">
+    <value>Приостанавливать быстрый перевод при обнаружении API-ключей, токенов или паролей</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Tip" xml:space="preserve">
+    <value>Приостанавливает автоматический и ручной перевод в окне быстрого перевода, если текст похож на API-ключ, токен входа, приватный ключ или пароль</value>
+  </data>
+  <data name="Settings_Security_QuickProtect_Title" xml:space="preserve">
+    <value>Защита секретов в быстром переводе</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_AutoName" xml:space="preserve">
+    <value>Чувствительность поиска секретов</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Desc" xml:space="preserve">
+    <value>Стандартный находит ключи, токены и пароли; Строгий также отмечает платёжные карты и криптоключи</value>
+  </data>
+  <data name="Settings_Security_Sensitivity_Title" xml:space="preserve">
+    <value>Чувствительность поиска</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Desc" xml:space="preserve">
+    <value>Разрешать перевод без блокировки, если активный провайдер работает на localhost (напр., Ollama, LM Studio)</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Tip" xml:space="preserve">
+    <value>Не приостанавливает перевод при обнаружении секретов, если URL активного провайдера указывает на localhost или loopback-адрес</value>
+  </data>
+  <data name="Settings_Security_SkipLocal_Title" xml:space="preserve">
+    <value>Не проверять секреты для локальных провайдеров</value>
+  </data>
+  <data name="Settings_Security_Subtitle" xml:space="preserve">
+    <value>Локальная защита секретов и токенов до отправки текста с устройства.</value>
+  </data>
+  <data name="Settings_Security_Title" xml:space="preserve">
+    <value>Безопасность</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Desc" xml:space="preserve">
+    <value>Повторно использовать локальные записи для совпадающих перевода, модели и голоса</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Tip" xml:space="preserve">
+    <value>Сохраняет озвученные фрагменты в папке кэша звука внутри данных приложения. Совпадающие перевод, модель и голос воспроизводятся без нового запроса; при отключении аудио всегда генерируется заново и не сохраняется.</value>
+  </data>
+  <data name="Settings_Speech_CacheAudio_Title" xml:space="preserve">
+    <value>Кэшировать озвучивание</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Desc" xml:space="preserve">
+    <value>Хранить аудио для последних N записей (избранные хранятся всегда)</value>
+  </data>
+  <data name="Settings_Speech_CacheEntries_Title" xml:space="preserve">
+    <value>Записей в кэше</value>
+  </data>
+  <data name="Settings_Speech_Default_Desc" xml:space="preserve">
+    <value>Оставьте пустым для значения по умолчанию провайдера</value>
+  </data>
+  <data name="Settings_Speech_Default_Placeholder" xml:space="preserve">
+    <value>по умолч. провайдера</value>
+  </data>
+  <data name="Settings_Speech_Help" xml:space="preserve">
+    <value>Кнопка микрофона на панели исходного текста отправляет запись на /audio/transcriptions. Кнопка звука на панели перевода отправляет текст на /audio/speech и воспроизводит ответ. Оба используют выбранного ниже провайдера и выводят URL из него, если поле URL пустое.</value>
+  </data>
+  <data name="Settings_Speech_Model_Help" xml:space="preserve">
+    <value>Выбирается из списка аудиомоделей провайдера, если он доступен, либо введите любой ID модели. Оставьте пустым для модели провайдера по умолчанию.</value>
+  </data>
+  <data name="Settings_Speech_Price_Desc" xml:space="preserve">
+    <value>Резервная цена вручную, если провайдер не сообщает стоимость</value>
+  </data>
+  <data name="Settings_Speech_Reload_AutoName" xml:space="preserve">
+    <value>Обновить речевые модели</value>
+  </data>
+  <data name="Settings_Speech_Reload_Tip" xml:space="preserve">
+    <value>Загрузить или обновить списки моделей и голосов каждого провайдера</value>
+  </data>
+  <data name="Settings_Speech_Stt_Desc" xml:space="preserve">
+    <value>Диктовка с микрофона на панели исходного текста.</value>
+  </data>
+  <data name="Settings_Speech_Stt_Header" xml:space="preserve">
+    <value>Распознавание речи</value>
+  </data>
+  <data name="Settings_Speech_SttModel_AutoName" xml:space="preserve">
+    <value>Модель распознавания речи</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_AutoName" xml:space="preserve">
+    <value>Ручная цена транскрибации за минуту</value>
+  </data>
+  <data name="Settings_Speech_SttPrice_Title" xml:space="preserve">
+    <value>Цена за минуту</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_AutoName" xml:space="preserve">
+    <value>Провайдер распознавания речи</value>
+  </data>
+  <data name="Settings_Speech_SttProvider_Desc" xml:space="preserve">
+    <value>Какой провайдер обрабатывает запросы транскрибации</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_AutoName" xml:space="preserve">
+    <value>Конечная точка транскрибации</value>
+  </data>
+  <data name="Settings_Speech_SttUrl_Title" xml:space="preserve">
+    <value>URL транскрибации</value>
+  </data>
+  <data name="Settings_Speech_Subtitle" xml:space="preserve">
+    <value>Распознавание с микрофона (/audio/transcriptions) и озвучивание (/audio/speech).</value>
+  </data>
+  <data name="Settings_Speech_Title" xml:space="preserve">
+    <value>Речь</value>
+  </data>
+  <data name="Settings_Speech_Tts_Desc" xml:space="preserve">
+    <value>Озвучивание перевода с панели результата.</value>
+  </data>
+  <data name="Settings_Speech_Tts_Header" xml:space="preserve">
+    <value>Синтез речи</value>
+  </data>
+  <data name="Settings_Speech_TtsModel_AutoName" xml:space="preserve">
+    <value>Модель синтеза речи</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_AutoName" xml:space="preserve">
+    <value>Ручная цена синтеза за миллион символов</value>
+  </data>
+  <data name="Settings_Speech_TtsPrice_Title" xml:space="preserve">
+    <value>Цена за 1 млн симв.</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_AutoName" xml:space="preserve">
+    <value>Провайдер синтеза речи</value>
+  </data>
+  <data name="Settings_Speech_TtsProvider_Desc" xml:space="preserve">
+    <value>Какой провайдер обрабатывает запросы озвучивания</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_AutoName" xml:space="preserve">
+    <value>Конечная точка озвучивания</value>
+  </data>
+  <data name="Settings_Speech_TtsUrl_Title" xml:space="preserve">
+    <value>URL озвучивания</value>
+  </data>
+  <data name="Settings_Speech_Url_Desc" xml:space="preserve">
+    <value>Необязательно; оставьте пустым, чтобы вывести из провайдера</value>
+  </data>
+  <data name="Settings_Speech_Url_Placeholder" xml:space="preserve">
+    <value>оставьте пустым для автоподстановки</value>
+  </data>
+  <data name="Settings_Speech_Voice_Help" xml:space="preserve">
+    <value>Голоса, опубликованные провайдером для модели выше, либо стандартные голоса OpenAI, если каталог не предоставлен. Оставьте пустым для голоса по умолчанию.</value>
+  </data>
+  <data name="Settings_Speech_Voice_Title" xml:space="preserve">
+    <value>Голос</value>
+  </data>
+  <data name="Settings_Tab_About" xml:space="preserve">
+    <value>О программе</value>
+  </data>
+  <data name="Settings_Tab_Display" xml:space="preserve">
+    <value>Интерфейс</value>
+  </data>
+  <data name="Settings_Tab_Glossary" xml:space="preserve">
+    <value>Глоссарий</value>
+  </data>
+  <data name="Settings_Tab_Models" xml:space="preserve">
+    <value>Модели</value>
+  </data>
+  <data name="Settings_Tab_Presets" xml:space="preserve">
+    <value>Пресеты</value>
+  </data>
+  <data name="Settings_Tab_Profiles" xml:space="preserve">
+    <value>Профили</value>
+  </data>
+  <data name="Settings_Tab_Providers" xml:space="preserve">
+    <value>Провайдеры</value>
+  </data>
+  <data name="Settings_Tab_Security" xml:space="preserve">
+    <value>Безопасность</value>
+  </data>
+  <data name="Settings_Tab_Speech" xml:space="preserve">
+    <value>Речь</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Settings_Title_FirstRun" xml:space="preserve">
+    <value>Настройка провайдера</value>
+  </data>
+  <data name="SettingsVM_About_CheckFailed" xml:space="preserve">
+    <value>Не удалось проверить обновления: {0}</value>
+  </data>
+  <data name="SettingsVM_About_Checking" xml:space="preserve">
+    <value>Проверка…</value>
+  </data>
+  <data name="SettingsVM_About_LatestVersion" xml:space="preserve">
+    <value>У вас установлена последняя версия.</value>
+  </data>
+  <data name="SettingsVM_About_NoInternet" xml:space="preserve">
+    <value>Нет подключения к интернету. Проверьте сеть.</value>
+  </data>
+  <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
+    <value>В этой сборке не настроен источник обновлений, поэтому проверять нечего.</value>
+  </data>
+  <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
+    <value>Не удалось открыть браузер: {0}</value>
+  </data>
+  <data name="SettingsVM_About_RepoUnreachable" xml:space="preserve">
+    <value>Не удалось связаться с репозиторием программы.</value>
+  </data>
+  <data name="SettingsVM_About_UpdateAvailable" xml:space="preserve">
+    <value>Доступна v{0} — у вас установлена {1}.</value>
+  </data>
+  <data name="SettingsVM_Glossary_AnyLanguage" xml:space="preserve">
+    <value>Любой язык</value>
+  </data>
+  <data name="SettingsVM_Glossary_ConfirmDelete" xml:space="preserve">
+    <value>Подтвердить?</value>
+  </data>
+  <data name="SettingsVM_Glossary_Delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteArmedAuto" xml:space="preserve">
+    <value>Удалить {0} — нажмите ещё раз для подтверждения</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteAuto" xml:space="preserve">
+    <value>Удалить правило глоссария</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTip" xml:space="preserve">
+    <value>Удалить выбранное правило</value>
+  </data>
+  <data name="SettingsVM_Glossary_DeleteTipArmed" xml:space="preserve">
+    <value>Нажмите ещё раз, чтобы удалить это правило</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindDoNotTranslate" xml:space="preserve">
+    <value>Не переводить</value>
+  </data>
+  <data name="SettingsVM_Glossary_KindTranslateAs" xml:space="preserve">
+    <value>Переводить как</value>
+  </data>
+  <data name="SettingsVM_Glossary_SaveFailedPrefix" xml:space="preserve">
+    <value>Не удалось сохранить глоссарий: </value>
+  </data>
+  <data name="SettingsVM_Presets_ConfirmDelete" xml:space="preserve">
+    <value>Подтвердить?</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextDefault" xml:space="preserve">
+    <value>Контекст (не переводится, только для снятия неоднозначности)</value>
+  </data>
+  <data name="SettingsVM_Presets_ContextForPreset" xml:space="preserve">
+    <value>Контекст для «{0}» (не переводится, только для снятия неоднозначности)</value>
+  </data>
+  <data name="SettingsVM_Presets_Delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteArmedAuto" xml:space="preserve">
+    <value>Удалить {0} — нажмите ещё раз для подтверждения</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteAuto" xml:space="preserve">
+    <value>Удалить пресет</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTip" xml:space="preserve">
+    <value>Удалить выбранный пресет</value>
+  </data>
+  <data name="SettingsVM_Presets_DeleteTipArmed" xml:space="preserve">
+    <value>Нажмите ещё раз, чтобы удалить этот пресет</value>
+  </data>
+  <data name="SettingsVM_Presets_DuplicateName" xml:space="preserve">
+    <value>Пресет с таким именем уже существует</value>
+  </data>
+  <data name="SettingsVM_Presets_SaveFailedPrefix" xml:space="preserve">
+    <value>Не удалось сохранить пресеты: </value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Default" xml:space="preserve">
+    <value>по умолчанию</value>
+  </data>
+  <data name="SettingsVM_ProfileMenu_Open" xml:space="preserve">
+    <value>открыт</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
+    <value>В этом окне уже открыт профиль «{0}»</value>
+  </data>
+  <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
+    <value>В этом окне уже открыт этот профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
+    <value>Окно профиля «{0}» выведено на передний план</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
+    <value>Встроенный профиль по умолчанию нельзя переименовать или удалить.</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningElsewhere" xml:space="preserve">
+    <value>Закройте другое окно, использующее этот профиль, перед его переименованием или удалением.</value>
+  </data>
+  <data name="SettingsVM_Profiles_CannotModifyRunningHere" xml:space="preserve">
+    <value>Переключитесь на другой профиль перед переименованием или удалением текущего.</value>
+  </data>
+  <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
+    <value>Настройки и API-ключи из «{0}» скопированы в «{1}»</value>
+  </data>
+  <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
+    <value>Закройте другое окно с «{0}» перед клонированием</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
+    <value>Подтвердить удаление</value>
+  </data>
+  <data name="SettingsVM_Profiles_ConfirmRemove" xml:space="preserve">
+    <value>Подтвердить удаление</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountMany" xml:space="preserve">
+    <value>{0} профиль|{0} профиля|{0} профилей</value>
+  </data>
+  <data name="SettingsVM_Profiles_CountOne" xml:space="preserve">
+    <value>1 профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_Created" xml:space="preserve">
+    <value>Создан профиль «{0}»</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
+    <value>Профиль по умолчанию является встроенным и не может быть удалён</value>
+  </data>
+  <data name="SettingsVM_Profiles_DefaultCannotRename" xml:space="preserve">
+    <value>Профиль по умолчанию является встроенным и не может быть переименован</value>
+  </data>
+  <data name="SettingsVM_Profiles_Delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteArmedAuto" xml:space="preserve">
+    <value>Удалить {0} — нажмите ещё раз для подтверждения</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteAuto" xml:space="preserve">
+    <value>Удалить профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
+    <value>Обычный запуск открывает «{0}» — выберите другой профиль по умолчанию перед удалением</value>
+  </data>
+  <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
+    <value>Нажмите «Подтвердить удаление» ещё раз, чтобы удалить «{0}» и все его данные</value>
+  </data>
+  <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
+    <value>Удалён профиль «{0}»</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
+    <value>Профиль «{0}» уже существует.</value>
+  </data>
+  <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
+    <value>Используйте 1–32 буквы, цифры, пробелы, &apos;.&apos;, &apos;_&apos; или &apos;-&apos; (кроме &apos;default&apos;).</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
+    <value>Снять пароль</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordArmedAuto" xml:space="preserve">
+    <value>Снять пароль с {0} — нажмите ещё раз для подтверждения</value>
+  </data>
+  <data name="SettingsVM_Profiles_RemovePasswordAuto" xml:space="preserve">
+    <value>Снять пароль профиля</value>
+  </data>
+  <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
+    <value>Профиль «{0}» переименован в «{1}»</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
+    <value>Профиль «{0}» открыт в другом окне — сначала закройте его там</value>
+  </data>
+  <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
+    <value>Текущее окно работает в профиле «{0}» — сначала переключитесь на другой профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
+    <value>Выбранный профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_SelectFirst" xml:space="preserve">
+    <value>Сначала выберите профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
+    <value>Теперь «{0}» открывается при обычном запуске</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
+    <value>Активен в этом окне</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_ActiveHereProtected" xml:space="preserve">
+    <value>Активен в этом окне · Защищён паролем</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltIn" xml:space="preserve">
+    <value>Встроенный профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_BuiltInProtected" xml:space="preserve">
+    <value>Встроенный профиль · Защищён паролем</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_Custom" xml:space="preserve">
+    <value>Пользовательский профиль</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_CustomProtected" xml:space="preserve">
+    <value>Пользовательский профиль · Защищён паролем</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefault" xml:space="preserve">
+    <value>Открывается при запуске</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_LaunchDefaultProtected" xml:space="preserve">
+    <value>Открывается при запуске · Защищён паролем</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhere" xml:space="preserve">
+    <value>Открыт в другом окне</value>
+  </data>
+  <data name="SettingsVM_Profiles_Subtitle_OpenElsewhereProtected" xml:space="preserve">
+    <value>Открыт в другом окне · Защищён паролем</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchFailed" xml:space="preserve">
+    <value>Не удалось переключиться — профиль может быть открыт в другом окне или ввод пароля был отменён</value>
+  </data>
+  <data name="SettingsVM_Profiles_SwitchInProgress" xml:space="preserve">
+    <value>Идёт переключение профиля — попробуйте через мгновение</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModels" xml:space="preserve">
+    <value>Дополнительные модели</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_AdditionalModelsCount" xml:space="preserve">
+    <value>Дополнительные модели ({0})</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_HttpWarn" xml:space="preserve">
+    <value>обычный HTTP — API-ключ передаётся без шифрования</value>
+  </data>
+  <data name="SettingsVM_ProviderRow_UnnamedProvider" xml:space="preserve">
+    <value>провайдер без имени</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedCount" xml:space="preserve">
+    <value>Подключено — доступно моделей: {0}.</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedMulti" xml:space="preserve">
+    <value>Подключено — провайдеров: {0} ({1}).</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectedNoModels" xml:space="preserve">
+    <value>Подключено — провайдер не вернул список моделей. Введите ID модели.</value>
+  </data>
+  <data name="SettingsVM_Providers_Connecting" xml:space="preserve">
+    <value>Подключение…</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailed" xml:space="preserve">
+    <value>Ошибка подключения: {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_ConnectionFailedTimedOut" xml:space="preserve">
+    <value>Ошибка подключения: превышено время ожидания</value>
+  </data>
+  <data name="SettingsVM_Providers_DefaultName" xml:space="preserve">
+    <value>Провайдер {0}</value>
+  </data>
+  <data name="SettingsVM_Providers_EnterApiLinkFirst" xml:space="preserve">
+    <value>Сначала введите ссылку на API провайдера.</value>
+  </data>
+  <data name="SettingsVM_Providers_ErrorFailure" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Hide" xml:space="preserve">
+    <value>Скрыть</value>
+  </data>
+  <data name="SettingsVM_Providers_HideKeys" xml:space="preserve">
+    <value>Скрыть API-ключи</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedCount" xml:space="preserve">
+    <value>Загружено — доступно моделей: {0}.</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedMulti" xml:space="preserve">
+    <value>Загружено — провайдеров: {0} ({1}).</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadedNoModels" xml:space="preserve">
+    <value>Загружено — провайдер не вернул список моделей. Введите ID модели.</value>
+  </data>
+  <data name="SettingsVM_Providers_LoadingModels" xml:space="preserve">
+    <value>Загрузка моделей…</value>
+  </data>
+  <data name="SettingsVM_Providers_ModelListUnavailable" xml:space="preserve">
+    <value>Список моделей недоступен — введите ID модели или нажмите «Проверить».</value>
+  </data>
+  <data name="SettingsVM_Providers_ProviderModelCount" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="SettingsVM_Providers_Show" xml:space="preserve">
+    <value>Показать</value>
+  </data>
+  <data name="SettingsVM_Providers_ShowKeys" xml:space="preserve">
+    <value>Показать API-ключи</value>
+  </data>
+  <data name="SettingsVM_Providers_TimedOutFailure" xml:space="preserve">
+    <value>{0}: превышено время ожидания</value>
+  </data>
+  <data name="SettingsVM_Providers_UsingPicked" xml:space="preserve">
+    <value>Используется {0}.</value>
+  </data>
+  <data name="SettingsVM_Slots_AddProviderFirst" xml:space="preserve">
+    <value>Сначала добавьте провайдера</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultModelHint" xml:space="preserve">
+    <value>по умолч.: {0}</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProvider" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="SettingsVM_Slots_DefaultProviderNamed" xml:space="preserve">
+    <value>По умолчанию ({0})</value>
+  </data>
+  <data name="SettingsVM_Slots_EffortHint" xml:space="preserve">
+    <value>Каждый уровень предлагает варианты глубины рассуждения, опубликованные провайдером для выбранной модели (OpenRouter: reasoning.supported_efforts; если провайдер группирует метаданные, список вложен как reasoning.supported); если список не опубликован, показаны стандартные названия. Передаётся как reasoning_effort рассуждающим моделям; пустое значение ничего не отправляет. Уровень с заданной глубиной рассуждения также не передаёт температуру, которую отклоняют рассуждающие модели.</value>
+  </data>
+  <data name="SettingsVM_Slots_MissingProvider" xml:space="preserve">
+    <value>{0} (отсутствует)</value>
+  </data>
+  <data name="SettingsVM_Slots_NoDefaultModelSet" xml:space="preserve">
+    <value>модель по умолчанию не задана</value>
+  </data>
+  <data name="SettingsVM_Slots_NoModelSet" xml:space="preserve">
+    <value>модель не задана</value>
+  </data>
+  <data name="SettingsVM_Slots_NoProviderYet" xml:space="preserve">
+    <value>провайдер не добавлен</value>
+  </data>
+  <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
+    <value>Цены из каталога: {0} вход / {1} выход за 1 млн токенов.</value>
+  </data>
+  <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
+    <value>по умолч. провайдера</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToModel" xml:space="preserve">
+    <value>Отправляется в {0} · {1}</value>
+  </data>
+  <data name="SettingsVM_Slots_SendsToNoModel" xml:space="preserve">
+    <value>Отправляется в {0} (модель не задана)</value>
+  </data>
+  <data name="Tier_Basic" xml:space="preserve">
+    <value>Базовый</value>
+  </data>
+  <data name="Tier_Best" xml:space="preserve">
+    <value>Лучший</value>
+  </data>
+  <data name="Tier_Standard" xml:space="preserve">
+    <value>Стандарт</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="Tray_HideToTray" xml:space="preserve">
+    <value>Свернуть в трей</value>
+  </data>
+  <data name="Tray_QuickTranslate" xml:space="preserve">
+    <value>Быстрый перевод</value>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>Настройки…</value>
+  </data>
+  <data name="Tray_ShowHakata" xml:space="preserve">
+    <value>Показать Hakata</value>
+  </data>
+  <data name="Tray_TranslateClipboard" xml:space="preserve">
+    <value>Перевести буфер обмена</value>
+  </data>
+  <data name="Updater_CloseWindowName" xml:space="preserve">
+    <value>Закрыть окно</value>
+  </data>
+  <data name="Updater_DownloadUpdate" xml:space="preserve">
+    <value>Скачать обновление</value>
+  </data>
+  <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
+    <value>Пропустить эту версию или удалить загрузку</value>
+  </data>
+  <data name="Updater_OpenLinkMessage" xml:space="preserve">
+    <value>Открыть этот адрес в браузере?
+
+{0}</value>
+  </data>
+  <data name="Updater_OpenLinkTitle" xml:space="preserve">
+    <value>Открыть ссылку</value>
+  </data>
+  <data name="Updater_OpenReleasePageName" xml:space="preserve">
+    <value>Открыть страницу выпуска</value>
+  </data>
+  <data name="Updater_ReleasePage" xml:space="preserve">
+    <value>Страница выпуска</value>
+  </data>
+  <data name="Updater_RestartNow" xml:space="preserve">
+    <value>Перезапустить сейчас</value>
+  </data>
+  <data name="Updater_RestartNowName" xml:space="preserve">
+    <value>Перезапустить и применить обновление</value>
+  </data>
+  <data name="Updater_Title" xml:space="preserve">
+    <value>Доступно обновление</value>
+  </data>
+  <data name="Updater_WhatsNew" xml:space="preserve">
+    <value>Что нового</value>
+  </data>
+  <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
+    <value>Недопустимый заголовок «{0}».</value>
+  </data>
+  <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
+    <value>У каждого пользовательского заголовка должно быть имя.</value>
+  </data>
+  <data name="Validation_NoProviders" xml:space="preserve">
+    <value>Сначала добавьте провайдера: вставьте ссылку на его API.</value>
+  </data>
+  <data name="Validation_ProviderDuplicateName" xml:space="preserve">
+    <value>Два провайдера имеют одинаковое название «{0}».</value>
+  </data>
+  <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
+    <value>Провайдеру «{0}» нужен базовый URL http(s).</value>
+  </data>
+  <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
+    <value>Каждому провайдеру нужен базовый URL http(s).</value>
+  </data>
+  <data name="Validation_ProviderMissingName" xml:space="preserve">
+    <value>У каждого провайдера должно быть название.</value>
+  </data>
+  <data name="Validation_ProxyInvalid" xml:space="preserve">
+    <value>HTTP-прокси должен быть корректным URL http(s) или socks5, либо оставьте поле пустым.</value>
+  </data>
+  <data name="Validation_SpeechToTextLabel" xml:space="preserve">
+    <value>Распознавание речи</value>
+  </data>
+  <data name="Validation_SpeechUrlInvalid" xml:space="preserve">
+    <value>Для «{0}» нужен URL http(s), либо оставьте поле пустым.</value>
+  </data>
+  <data name="Validation_TextToSpeechLabel" xml:space="preserve">
+    <value>Синтез речи</value>
+  </data>
+  <data name="Validation_TierMissingModel" xml:space="preserve">
+    <value>Выберите модель для уровня «{0}».</value>
+  </data>
+  <data name="VM_Chrome_CouldNotSaveSettings" xml:space="preserve">
+    <value>Не удалось сохранить настройки: </value>
+  </data>
+  <data name="VM_Chrome_SettingsTipDefault" xml:space="preserve">
+    <value>Провайдеры, модели, подключение (Ctrl+,)</value>
+  </data>
+  <data name="VM_Chrome_SettingsTipUpdate" xml:space="preserve">
+    <value>Доступна версия {0} — откройте Настройки → О программе</value>
+  </data>
+  <data name="VM_Dictation_Cancelled" xml:space="preserve">
+    <value>Транскрибация отменена</value>
+  </data>
+  <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
+    <value>Микрофон недоступен: {0}</value>
+  </data>
+  <data name="VM_Dictation_NoEndpoint" xml:space="preserve">
+    <value>Нет адреса транскрибации по {0} — задайте его в Настройках → Речь.</value>
+  </data>
+  <data name="VM_Dictation_NoSpeech" xml:space="preserve">
+    <value>Речь не распознана</value>
+  </data>
+  <data name="VM_Dictation_NothingRecorded" xml:space="preserve">
+    <value>Ничего не записано</value>
+  </data>
+  <data name="VM_Dictation_RecordingDiscarded" xml:space="preserve">
+    <value>Запись отменена</value>
+  </data>
+  <data name="VM_Dictation_RecordingElapsed" xml:space="preserve">
+    <value>Запись — {0} — нажмите микрофон, чтобы остановить и распознать</value>
+  </data>
+  <data name="VM_Dictation_RecordingStart" xml:space="preserve">
+    <value>Запись — нажмите микрофон, чтобы остановить и распознать</value>
+  </data>
+  <data name="VM_Dictation_Speak" xml:space="preserve">
+    <value>Говорить</value>
+  </data>
+  <data name="VM_Dictation_Stop" xml:space="preserve">
+    <value>Стоп</value>
+  </data>
+  <data name="VM_Dictation_TimedOut" xml:space="preserve">
+    <value>Превышено время ожидания транскрибации</value>
+  </data>
+  <data name="VM_Dictation_TipStart" xml:space="preserve">
+    <value>Надиктовать исходный текст: нажмите для записи, нажмите снова для распознавания</value>
+  </data>
+  <data name="VM_Dictation_TipStop" xml:space="preserve">
+    <value>Остановить запись и распознать её в поле исходного текста</value>
+  </data>
+  <data name="VM_Dictation_TipUploading" xml:space="preserve">
+    <value>Отправка записи речевому провайдеру</value>
+  </data>
+  <data name="VM_Dictation_Transcribed" xml:space="preserve">
+    <value>Распознано</value>
+  </data>
+  <data name="VM_Dictation_Transcribing" xml:space="preserve">
+    <value>Распознавание…</value>
+  </data>
+  <data name="VM_Dictation_TranscribingWithModel" xml:space="preserve">
+    <value>Распознавание ({0})…</value>
+  </data>
+  <data name="VM_Dictation_WhatTranscription" xml:space="preserve">
+    <value>Распознавание речи</value>
+  </data>
+  <data name="VM_History_AddedFavorite" xml:space="preserve">
+    <value>Добавлено в избранное</value>
+  </data>
+  <data name="VM_History_AddedFavoritesMany" xml:space="preserve">
+    <value>Добавлено в избранное: {0}</value>
+  </data>
+  <data name="VM_History_All" xml:space="preserve">
+    <value>Все</value>
+  </data>
+  <data name="VM_History_AllCount" xml:space="preserve">
+    <value>Все ({0})</value>
+  </data>
+  <data name="VM_History_Clear" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
+    <value>Нажмите «Очистить» ещё раз, чтобы удалить всю историю</value>
+  </data>
+  <data name="VM_History_ClearedStatus" xml:space="preserve">
+    <value>История очищена</value>
+  </data>
+  <data name="VM_History_ClearTip" xml:space="preserve">
+    <value>Очистить всю историю (спросит один раз)</value>
+  </data>
+  <data name="VM_History_ClearTipArmed" xml:space="preserve">
+    <value>Нажмите ещё раз, чтобы удалить все ({0})</value>
+  </data>
+  <data name="VM_History_Confirm" xml:space="preserve">
+    <value>Подтвердить?</value>
+  </data>
+  <data name="VM_History_ConfirmDelete" xml:space="preserve">
+    <value>Подтвердить удаление?</value>
+  </data>
+  <data name="VM_History_CurrentFavoriteTipEmpty" xml:space="preserve">
+    <value>Сначала переведите текст, чтобы добавить в избранное</value>
+  </data>
+  <data name="VM_History_Delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="VM_History_DeleteConfirmMany" xml:space="preserve">
+    <value>Нажмите Подтвердить? для удаления ({0})</value>
+  </data>
+  <data name="VM_History_DeleteConfirmOne" xml:space="preserve">
+    <value>Нажмите Подтвердить? для удаления этой записи</value>
+  </data>
+  <data name="VM_History_DeletedMany" xml:space="preserve">
+    <value>Удалено из истории: {0}</value>
+  </data>
+  <data name="VM_History_DeletedOne" xml:space="preserve">
+    <value>Удалено из истории</value>
+  </data>
+  <data name="VM_History_DeleteSelected" xml:space="preserve">
+    <value>Удалить выбранное</value>
+  </data>
+  <data name="VM_History_DeleteTip" xml:space="preserve">
+    <value>Удалить выбранные записи (спросит один раз)</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedMany" xml:space="preserve">
+    <value>Нажмите ещё раз, чтобы удалить ({0})</value>
+  </data>
+  <data name="VM_History_DeleteTipArmedOne" xml:space="preserve">
+    <value>Нажмите ещё раз, чтобы удалить эту запись</value>
+  </data>
+  <data name="VM_History_Empty" xml:space="preserve">
+    <value>Пока пусто… Попробуйте что-нибудь перевести!</value>
+  </data>
+  <data name="VM_History_EmptyFavorites" xml:space="preserve">
+    <value>Избранного пока нет. Переведите текст и отметьте его звёздочкой.</value>
+  </data>
+  <data name="VM_History_EmptySearch" xml:space="preserve">
+    <value>В истории ничего не найдено по этому запросу.</value>
+  </data>
+  <data name="VM_History_EntryPlural" xml:space="preserve">
+    <value>{0} запись|{0} записи|{0} записей</value>
+  </data>
+  <data name="VM_History_EntrySingular" xml:space="preserve">
+    <value>Записей: {0}</value>
+  </data>
+  <data name="VM_History_Favorite" xml:space="preserve">
+    <value>В избранное</value>
+  </data>
+  <data name="VM_History_Favorites" xml:space="preserve">
+    <value>Избранное</value>
+  </data>
+  <data name="VM_History_FavoritesCount" xml:space="preserve">
+    <value>Избранное ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddMany" xml:space="preserve">
+    <value>Добавить в избранное ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipAddOne" xml:space="preserve">
+    <value>Добавить в избранное</value>
+  </data>
+  <data name="VM_History_FavoriteTipEmpty" xml:space="preserve">
+    <value>Переведите или выберите запись для добавления в избранное</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveMany" xml:space="preserve">
+    <value>Удалить из избранного ({0})</value>
+  </data>
+  <data name="VM_History_FavoriteTipRemoveOne" xml:space="preserve">
+    <value>Удалить из избранного</value>
+  </data>
+  <data name="VM_History_NothingToFavorite" xml:space="preserve">
+    <value>Пока нечего добавлять в избранное</value>
+  </data>
+  <data name="VM_History_RemovedFavorite" xml:space="preserve">
+    <value>Удалено из избранного</value>
+  </data>
+  <data name="VM_History_RemovedFavoritesMany" xml:space="preserve">
+    <value>Удалено из избранного: {0}</value>
+  </data>
+  <data name="VM_History_SearchMatch" xml:space="preserve">
+    <value>{0} из {1}</value>
+  </data>
+  <data name="VM_History_SelectEntryFirst" xml:space="preserve">
+    <value>Сначала выберите запись</value>
+  </data>
+  <data name="VM_History_SelectionPlural" xml:space="preserve">
+    <value>Выбрано: {0}</value>
+  </data>
+  <data name="VM_History_SelectionSingular" xml:space="preserve">
+    <value>Выбрано: 1</value>
+  </data>
+  <data name="VM_History_Spent" xml:space="preserve">
+    <value>потрачено {0}</value>
+  </data>
+  <data name="VM_History_SummaryWithSpend" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="VM_History_Unfavorite" xml:space="preserve">
+    <value>Убрать из избранного</value>
+  </data>
+  <data name="VM_ModelMenu_NoProvider" xml:space="preserve">
+    <value>провайдер не подключён</value>
+  </data>
+  <data name="VM_ModelMenu_PickSaveFailed" xml:space="preserve">
+    <value>Модель переключена, но настройки не удалось сохранить: {0}</value>
+  </data>
+  <data name="VM_ModelMenu_ProviderDefault" xml:space="preserve">
+    <value>по умолч. провайдера · {0}</value>
+  </data>
+  <data name="VM_ModelMenu_TierBackToDefault" xml:space="preserve">
+    <value>Уровень «{0}» снова использует модель по умолчанию</value>
+  </data>
+  <data name="VM_ModelMenu_TierSendsModel" xml:space="preserve">
+    <value>Уровень «{0}» теперь использует {1}</value>
+  </data>
+  <data name="VM_ModelMenu_TitleEmpty" xml:space="preserve">
+    <value>Модель</value>
+  </data>
+  <data name="VM_ModelMenu_TitleTier" xml:space="preserve">
+    <value>Модель — уровень «{0}»</value>
+  </data>
+  <data name="VM_Option_Complexity_Complex" xml:space="preserve">
+    <value>Сложная</value>
+  </data>
+  <data name="VM_Option_Complexity_Simple" xml:space="preserve">
+    <value>Простая</value>
+  </data>
+  <data name="VM_Option_Complexity_Standard" xml:space="preserve">
+    <value>Обычная</value>
+  </data>
+  <data name="VM_Option_Formality_Default" xml:space="preserve">
+    <value>Обычный</value>
+  </data>
+  <data name="VM_Option_Formality_Formal" xml:space="preserve">
+    <value>Официальный</value>
+  </data>
+  <data name="VM_Option_Formality_Informal" xml:space="preserve">
+    <value>Неформальный</value>
+  </data>
+  <data name="VM_Option_Gender_Female" xml:space="preserve">
+    <value>Женский</value>
+  </data>
+  <data name="VM_Option_Gender_Male" xml:space="preserve">
+    <value>Мужской</value>
+  </data>
+  <data name="VM_Option_Gender_Unknown" xml:space="preserve">
+    <value>Не указан</value>
+  </data>
+  <data name="VM_Option_Style_Creative" xml:space="preserve">
+    <value>Творческий</value>
+  </data>
+  <data name="VM_Option_Style_Literal" xml:space="preserve">
+    <value>Буквальный</value>
+  </data>
+  <data name="VM_Option_Style_Natural" xml:space="preserve">
+    <value>Естественный</value>
+  </data>
+  <data name="VM_Quick_AddFavoriteTarget" xml:space="preserve">
+    <value>Добавить {0} в избранные языки</value>
+  </data>
+  <data name="VM_Quick_AlreadyInLanguage" xml:space="preserve">
+    <value>Текст уже на языке {0} — выберите целевой язык.</value>
+  </data>
+  <data name="VM_Quick_AutoDetecting" xml:space="preserve">
+    <value>Текст не соответствует {0} — автоопределение…</value>
+  </data>
+  <data name="VM_Quick_Cleared" xml:space="preserve">
+    <value>Очищено.</value>
+  </data>
+  <data name="VM_Quick_Done" xml:space="preserve">
+    <value>{0:0.1} с</value>
+  </data>
+  <data name="VM_Quick_DoneSafe" xml:space="preserve">
+    <value>Безопасно ({0:0.1} с) · секреты не отправлены</value>
+  </data>
+  <data name="VM_Quick_DoneTruncated" xml:space="preserve">
+    <value>Обрезано ({0:0.1} с)</value>
+  </data>
+  <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
+    <value>Введите текст для перевода (Ctrl+Enter).</value>
+  </data>
+  <data name="VM_Quick_LanguageFallback" xml:space="preserve">
+    <value>язык</value>
+  </data>
+  <data name="VM_Quick_LanguageSummary" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="VM_Quick_NoModel" xml:space="preserve">
+    <value>нет модели</value>
+  </data>
+  <data name="VM_Quick_NoProvider" xml:space="preserve">
+    <value>нет провайдера</value>
+  </data>
+  <data name="VM_Quick_NoProviderConfigured" xml:space="preserve">
+    <value>Провайдер не настроен. Сначала откройте Настройки.</value>
+  </data>
+  <data name="VM_Quick_NothingToTranslate" xml:space="preserve">
+    <value>Нечего переводить.</value>
+  </data>
+  <data name="VM_Quick_PasteFailed" xml:space="preserve">
+    <value>Не удалось вставить в целевое приложение. Воспользуйтесь копированием.</value>
+  </data>
+  <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
+    <value>Вставить перевод в активное приложение (Enter)</value>
+  </data>
+  <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
+    <value>Вставить перевод в {0} (Enter)</value>
+  </data>
+  <data name="VM_Quick_Pasting" xml:space="preserve">
+    <value>Вставка…</value>
+  </data>
+  <data name="VM_Quick_PinTargetPinned" xml:space="preserve">
+    <value>Закреплён как язык по умолчанию ({0}); нажмите, чтобы открепить</value>
+  </data>
+  <data name="VM_Quick_PinTargetUnpinned" xml:space="preserve">
+    <value>Закрепить {0} как целевой язык быстрого перевода</value>
+  </data>
+  <data name="VM_Quick_RemoveFavoriteTarget" xml:space="preserve">
+    <value>Удалить {0} из избранных языков</value>
+  </data>
+  <data name="VM_Quick_SaveTargetFailed" xml:space="preserve">
+    <value>Не удалось сохранить язык по умолчанию: </value>
+  </data>
+  <data name="VM_Quick_TargetPinned" xml:space="preserve">
+    <value>{0} закреплён как язык по умолчанию</value>
+  </data>
+  <data name="VM_Quick_TargetUnpinned" xml:space="preserve">
+    <value>Язык по умолчанию откреплён (как в главном окне)</value>
+  </data>
+  <data name="VM_Quick_TranslationFailed" xml:space="preserve">
+    <value>Ошибка перевода</value>
+  </data>
+  <data name="VM_Speak_AudioReady" xml:space="preserve">
+    <value>Аудио готово к сохранению</value>
+  </data>
+  <data name="VM_Speak_ExportCancelled" xml:space="preserve">
+    <value>Экспорт отменён</value>
+  </data>
+  <data name="VM_Speak_Listen" xml:space="preserve">
+    <value>Прослушать</value>
+  </data>
+  <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
+    <value>Воспроизведение завершено</value>
+  </data>
+  <data name="VM_Speak_PlaybackStopped" xml:space="preserve">
+    <value>Воспроизведение остановлено</value>
+  </data>
+  <data name="VM_Speak_PlayedFromCache" xml:space="preserve">
+    <value>Воспроизведено из кэша</value>
+  </data>
+  <data name="VM_Speak_Rendering" xml:space="preserve">
+    <value>Синтез речи…</value>
+  </data>
+  <data name="VM_Speak_RenderingWithModel" xml:space="preserve">
+    <value>Синтез речи ({0})…</value>
+  </data>
+  <data name="VM_Speak_SecretBlocked" xml:space="preserve">
+    <value>Озвучивание приостановлено — возможно, обнаружен {0}.</value>
+  </data>
+  <data name="VM_Speak_Speaking" xml:space="preserve">
+    <value>Воспроизведение…</value>
+  </data>
+  <data name="VM_Speak_SpeakingCached" xml:space="preserve">
+    <value>Воспроизведение из кэша…</value>
+  </data>
+  <data name="VM_Speak_Stop" xml:space="preserve">
+    <value>Стоп</value>
+  </data>
+  <data name="VM_Speak_TipListen" xml:space="preserve">
+    <value>Прослушать перевод в озвучке провайдера. Ctrl+клик сгенерирует заново</value>
+  </data>
+  <data name="VM_Speak_TipStop" xml:space="preserve">
+    <value>Остановить озвучивание перевода</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeExport" xml:space="preserve">
+    <value>Сначала переведите текст, затем экспортируйте аудио</value>
+  </data>
+  <data name="VM_Speak_TranslateBeforeListen" xml:space="preserve">
+    <value>Сначала переведите текст, затем прослушайте</value>
+  </data>
+  <data name="VM_Speak_WhatSound" xml:space="preserve">
+    <value>Озвучивание</value>
+  </data>
+  <data name="VM_Tier_Basic" xml:space="preserve">
+    <value>Базовый</value>
+  </data>
+  <data name="VM_Tier_Best" xml:space="preserve">
+    <value>Лучший</value>
+  </data>
+  <data name="VM_Tier_Standard" xml:space="preserve">
+    <value>Стандарт</value>
+  </data>
+  <data name="VM_Translate_AddedFavoriteLanguage" xml:space="preserve">
+    <value>{0} добавлен в избранные языки</value>
+  </data>
+  <data name="VM_Translate_AddFavoriteLanguageTip" xml:space="preserve">
+    <value>Добавить {0} в избранные языки</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageHint" xml:space="preserve">
+    <value>Уже на языке {0} — выберите другой язык перевода.</value>
+  </data>
+  <data name="VM_Translate_AlreadyInLanguageStatus" xml:space="preserve">
+    <value>Уже на языке {0} — выберите язык перевода.</value>
+  </data>
+  <data name="VM_Translate_AlternativesCancelled" xml:space="preserve">
+    <value>Поиск вариантов отменён</value>
+  </data>
+  <data name="VM_Translate_AlternativesCount" xml:space="preserve">
+    <value>Вариантов: {0}</value>
+  </data>
+  <data name="VM_Translate_AlternativesFailed" xml:space="preserve">
+    <value>Не удалось получить варианты</value>
+  </data>
+  <data name="VM_Translate_AppliedAlternative" xml:space="preserve">
+    <value>Вариант применён</value>
+  </data>
+  <data name="VM_Translate_AppliedVariant" xml:space="preserve">
+    <value>Вариант применён</value>
+  </data>
+  <data name="VM_Translate_ApplyingVariant" xml:space="preserve">
+    <value>Применение варианта…</value>
+  </data>
+  <data name="VM_Translate_AskingAlternatives" xml:space="preserve">
+    <value>Запрос вариантов ({0})…</value>
+  </data>
+  <data name="VM_Translate_AskingInsights" xml:space="preserve">
+    <value>Запрос разбора слов…</value>
+  </data>
+  <data name="VM_Translate_BackTranslating" xml:space="preserve">
+    <value>Обратный перевод…</value>
+  </data>
+  <data name="VM_Translate_BackTranslationCancelled" xml:space="preserve">
+    <value>Обратный перевод отменён</value>
+  </data>
+  <data name="VM_Translate_BackTranslationFailed" xml:space="preserve">
+    <value>Ошибка обратного перевода</value>
+  </data>
+  <data name="VM_Translate_BackTranslationReady" xml:space="preserve">
+    <value>Обратный перевод готов</value>
+  </data>
+  <data name="VM_Translate_Cancelled" xml:space="preserve">
+    <value>Отменено</value>
+  </data>
+  <data name="VM_Translate_CancelledPartial" xml:space="preserve">
+    <value>Отменено — частичный результат сохранён в истории</value>
+  </data>
+  <data name="VM_Translate_CharCountPlural" xml:space="preserve">
+    <value>{0} символ|{0} символа|{0} символов</value>
+  </data>
+  <data name="VM_Translate_CharCountSingular" xml:space="preserve">
+    <value>Символов: {0}</value>
+  </data>
+  <data name="VM_Translate_ClipboardEmpty" xml:space="preserve">
+    <value>Буфер обмена не содержит текста</value>
+  </data>
+  <data name="VM_Translate_Copied" xml:space="preserve">
+    <value>Скопировано</value>
+  </data>
+  <data name="VM_Translate_Detected" xml:space="preserve">
+    <value>Определён ({0})</value>
+  </data>
+  <data name="VM_Translate_Done" xml:space="preserve">
+    <value>Готово за {0:0.0} с</value>
+  </data>
+  <data name="VM_Translate_DoneSafely" xml:space="preserve">
+    <value>Готово за {0:0.0} с — безопасный перевод (секреты не отправлены)</value>
+  </data>
+  <data name="VM_Translate_DoneTruncated" xml:space="preserve">
+    <value>Готово за {0:0.0} с — достигнут лимит вывода, результат может быть неполным</value>
+  </data>
+  <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
+    <value>Доп. функции приостановлены ({0}) — в переводе обнаружен возможный {1}.</value>
+  </data>
+  <data name="VM_Translate_ExtrasSecretBlocked" xml:space="preserve">
+    <value>Доп. функции приостановлены ({0}) — обнаружен возможный {1}.</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatAlternatives" xml:space="preserve">
+    <value>варианты</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatBackTranslate" xml:space="preserve">
+    <value>обратный перевод</value>
+  </data>
+  <data name="VM_Translate_ExtrasWhatInsights" xml:space="preserve">
+    <value>разбор слов</value>
+  </data>
+  <data name="VM_Translate_FavoriteLanguageTip" xml:space="preserve">
+    <value>Добавить этот язык в избранное</value>
+  </data>
+  <data name="VM_Translate_FlippedTarget" xml:space="preserve">
+    <value>Исходный язык — {0}; перевод переключён на {1}.</value>
+  </data>
+  <data name="VM_Translate_GlossaryCount" xml:space="preserve">
+    <value>Глоссарий · {0}</value>
+  </data>
+  <data name="VM_Translate_GlossaryOne" xml:space="preserve">
+    <value>Глоссарий · 1</value>
+  </data>
+  <data name="VM_Translate_InsightsCancelled" xml:space="preserve">
+    <value>Разбор слов отменён</value>
+  </data>
+  <data name="VM_Translate_InsightsCount" xml:space="preserve">
+    <value>Слов с вариантами: {0}</value>
+  </data>
+  <data name="VM_Translate_InsightsFailed" xml:space="preserve">
+    <value>Ошибка разбора слов</value>
+  </data>
+  <data name="VM_Translate_NoAlternatives" xml:space="preserve">
+    <value>Варианты не получены</value>
+  </data>
+  <data name="VM_Translate_NoBackTranslation" xml:space="preserve">
+    <value>Обратный перевод не получен</value>
+  </data>
+  <data name="VM_Translate_NoInsights" xml:space="preserve">
+    <value>Разбор слов не получен</value>
+  </data>
+  <data name="VM_Translate_NoModel" xml:space="preserve">
+    <value>модель не задана</value>
+  </data>
+  <data name="VM_Translate_NoProvider" xml:space="preserve">
+    <value>провайдер не подключён</value>
+  </data>
+  <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
+    <value>Нечего переводить</value>
+  </data>
+  <data name="VM_Translate_OnlySecrets" xml:space="preserve">
+    <value>Нечего переводить — текст содержит только секреты.</value>
+  </data>
+  <data name="VM_Translate_OptionAddressee" xml:space="preserve">
+    <value>Адресат: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionComplexity" xml:space="preserve">
+    <value>Сложность: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionContextSet" xml:space="preserve">
+    <value>Контекст задан</value>
+  </data>
+  <data name="VM_Translate_OptionFormality" xml:space="preserve">
+    <value>Тон: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionSpeaker" xml:space="preserve">
+    <value>Говорящий: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryActive" xml:space="preserve">
+    <value>Активные параметры: {0}</value>
+  </data>
+  <data name="VM_Translate_OptionsSummaryDefault" xml:space="preserve">
+    <value>Тон, сложность, стиль, пол говорящего и адресата, контекст</value>
+  </data>
+  <data name="VM_Translate_OptionStyle" xml:space="preserve">
+    <value>Стиль: {0}</value>
+  </data>
+  <data name="VM_Translate_ReadingNuance" xml:space="preserve">
+    <value>Анализ оттенков смысла…</value>
+  </data>
+  <data name="VM_Translate_RemovedFavoriteLanguage" xml:space="preserve">
+    <value>{0} удалён из избранных языков</value>
+  </data>
+  <data name="VM_Translate_RemoveFavoriteLanguageTip" xml:space="preserve">
+    <value>Удалить {0} из избранных языков</value>
+  </data>
+  <data name="VM_Translate_RestoredFromHistory" xml:space="preserve">
+    <value>Восстановлено из истории</value>
+  </data>
+  <data name="VM_Translate_Reverted" xml:space="preserve">
+    <value>Возвращён исходный перевод</value>
+  </data>
+  <data name="VM_Translate_SameLanguage" xml:space="preserve">
+    <value>Исходный и целевой язык совпадают ({0}) — выберите другой язык перевода.</value>
+  </data>
+  <data name="VM_Translate_SameLanguageHint" xml:space="preserve">
+    <value>Исходный и целевой язык совпадают ({0}) — выберите другой язык перевода.</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedAllowed" xml:space="preserve">
+    <value>Обнаружен возможный {0} — отправка разрешена для этого текста (не сохраняется в историю).</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedBlocked" xml:space="preserve">
+    <value>Обнаружен возможный {0}. Перевод приостановлен, чтобы не отправлять учётные данные.</value>
+  </data>
+  <data name="VM_Translate_SecretDetectedOnly" xml:space="preserve">
+    <value>Обнаружен возможный {0} — больше нечего переводить.</value>
+  </data>
+  <data name="VM_Translate_SecretFallback" xml:space="preserve">
+    <value>секрет</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteAllowed" xml:space="preserve">
+    <value>Проверка секретов не смогла просканировать весь текст — отправка разрешена (не сохраняется в историю).</value>
+  </data>
+  <data name="VM_Translate_SecretIncompleteBlocked" xml:space="preserve">
+    <value>Не удалось проверить весь текст на секреты. Перевод приостановлен.</value>
+  </data>
+  <data name="VM_Translate_SecretPaused" xml:space="preserve">
+    <value>Перевод приостановлен — обнаружен возможный секрет.</value>
+  </data>
+  <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
+    <value>Выделите фразу для замены и нажмите «Применить»</value>
+  </data>
+  <data name="VM_Translate_SourceSetTo" xml:space="preserve">
+    <value>Исходный язык: {0}</value>
+  </data>
+  <data name="VM_Translate_StaleLanguagesChanged" xml:space="preserve">
+    <value>Языки изменены</value>
+  </data>
+  <data name="VM_Translate_StaleOptionsChanged" xml:space="preserve">
+    <value>Параметры изменены</value>
+  </data>
+  <data name="VM_Translate_StaleRetranslateFirst" xml:space="preserve">
+    <value>{0} — сначала нажмите Ctrl+Enter для повторного перевода</value>
+  </data>
+  <data name="VM_Translate_StaleSourceEdited" xml:space="preserve">
+    <value>Исходник изменён</value>
+  </data>
+  <data name="VM_Translate_StaleStatus" xml:space="preserve">
+    <value>{0} — Ctrl+Enter для повторного перевода</value>
+  </data>
+  <data name="VM_Translate_TranslateFirstThenAsk" xml:space="preserve">
+    <value>Сначала переведите текст, чтобы запросить {0}</value>
+  </data>
+  <data name="VM_Translate_Translating" xml:space="preserve">
+    <value>Перевод…</value>
+  </data>
+  <data name="VM_Translate_TranslatingChunk" xml:space="preserve">
+    <value>Перевод ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafely" xml:space="preserve">
+    <value>Безопасный перевод…</value>
+  </data>
+  <data name="VM_Translate_TranslatingSafelyChunk" xml:space="preserve">
+    <value>Безопасный перевод ({0}/{1})…</value>
+  </data>
+  <data name="VM_Translate_UnknownSourceLanguage" xml:space="preserve">
+    <value>Язык «{0}» не распознан — будет использовано автоопределение.</value>
+  </data>
+  <data name="VM_Translate_UnknownTargetLanguage" xml:space="preserve">
+    <value>Язык «{0}» не распознан — сохранён прежний язык перевода.</value>
+  </data>
+  <data name="VM_Translate_VariantApplyCancelled" xml:space="preserve">
+    <value>Применение варианта отменено</value>
+  </data>
+  <data name="VM_Translate_WhatAlternativesCap" xml:space="preserve">
+    <value>Варианты</value>
+  </data>
+  <data name="VM_Translate_WhatApplyVariant" xml:space="preserve">
+    <value>Применить вариант</value>
+  </data>
+  <data name="VM_Translate_WhatBackTranslateCap" xml:space="preserve">
+    <value>Обратный перевод</value>
+  </data>
+  <data name="VM_Translate_WhatInsightsCap" xml:space="preserve">
+    <value>Разбор слов</value>
+  </data>
+  <data name="VM_Translate_WhatTranslation" xml:space="preserve">
+    <value>Перевод</value>
+  </data>
+  <data name="VM_Update_DiscardDownload" xml:space="preserve">
+    <value>Удалить загрузку</value>
+  </data>
+  <data name="VM_Update_Heading" xml:space="preserve">
+    <value>Доступна новая версия</value>
+  </data>
+  <data name="VM_Update_Ignore" xml:space="preserve">
+    <value>Пропустить</value>
+  </data>
+  <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
+    <value>Не удалось открыть страницу выпуска: небезопасная или нерабочая ссылка.</value>
+  </data>
+  <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
+    <value>Не удалось удалить загруженное обновление.</value>
+  </data>
+  <data name="VM_Update_StateDownloadFailed" xml:space="preserve">
+    <value>Не удалось завершить загрузку — попробуйте снова или откройте страницу выпуска.</value>
+  </data>
+  <data name="VM_Update_StateDownloading" xml:space="preserve">
+    <value>Загрузка…</value>
+  </data>
+  <data name="VM_Update_StateInfoElevated" xml:space="preserve">
+    <value>Запущено от имени администратора — перезапустите приложение в обычном режиме для установки обновлений или откройте страницу выпуска.</value>
+  </data>
+  <data name="VM_Update_StateInfoElevatedStaged" xml:space="preserve">
+    <value>Версия v{0} загружена — установится при следующем запуске без прав администратора.</value>
+  </data>
+  <data name="VM_Update_StateInfoPortable" xml:space="preserve">
+    <value>Портативная версия: сверьте zip с SHA256SUMS.txt на странице выпуска и распакуйте поверх этой папки. Настройки сохранятся.</value>
+  </data>
+  <data name="VM_Update_StateRestartFailed" xml:space="preserve">
+    <value>Не удалось выполнить перезапуск.</value>
+  </data>
+  <data name="VM_Update_StateStaged" xml:space="preserve">
+    <value>Версия v{0} загружена — установится при следующем перезапуске.</value>
+  </data>
+  <data name="VM_Update_VersionSummary" xml:space="preserve">
+    <value>Установлена версия {0}.</value>
+  </data>
+  <data name="Workspace_AlternativesDiff" xml:space="preserve">
+    <value>Отличия</value>
+  </data>
+  <data name="Workspace_AlternativesDiffName" xml:space="preserve">
+    <value>Показать или скрыть отличия вариантов</value>
+  </data>
+  <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
+    <value>Подсветить отличия относительно текущего перевода</value>
+  </data>
+  <data name="Workspace_AlternativesTip" xml:space="preserve">
+    <value>Запросить 3 альтернативных варианта перевода</value>
+  </data>
+  <data name="Workspace_AlternativesTitle" xml:space="preserve">
+    <value>Альтернативные переводы</value>
+  </data>
+  <data name="Workspace_AudioFileType" xml:space="preserve">
+    <value>Аудио</value>
+  </data>
+  <data name="Workspace_AudioSaved" xml:space="preserve">
+    <value>Сохранено: {0}</value>
+  </data>
+  <data name="Workspace_BackTranslateName" xml:space="preserve">
+    <value>Выполнить обратный перевод</value>
+  </data>
+  <data name="Workspace_BackTranslateTip" xml:space="preserve">
+    <value>Перевести результат обратно на исходный язык для проверки смысла</value>
+  </data>
+  <data name="Workspace_BackTranslationDiff" xml:space="preserve">
+    <value>Сравнить с исходником</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffName" xml:space="preserve">
+    <value>Показать или скрыть отличия обратного перевода</value>
+  </data>
+  <data name="Workspace_BackTranslationDiffTip" xml:space="preserve">
+    <value>Подсветить отличия относительно исходного текста</value>
+  </data>
+  <data name="Workspace_BackTranslationHeader" xml:space="preserve">
+    <value>Обратный перевод</value>
+  </data>
+  <data name="Workspace_BackTranslationResultName" xml:space="preserve">
+    <value>Результат обратного перевода</value>
+  </data>
+  <data name="Workspace_ClearInputName" xml:space="preserve">
+    <value>Очистить исходный текст и перевод</value>
+  </data>
+  <data name="Workspace_ClearInputTip" xml:space="preserve">
+    <value>Очистить исходный текст и его перевод</value>
+  </data>
+  <data name="Workspace_CloseAlternativesName" xml:space="preserve">
+    <value>Закрыть альтернативные переводы</value>
+  </data>
+  <data name="Workspace_CloseBackTranslation" xml:space="preserve">
+    <value>Закрыть обратный перевод</value>
+  </data>
+  <data name="Workspace_CloseInsightsName" xml:space="preserve">
+    <value>Закрыть разбор слов</value>
+  </data>
+  <data name="Workspace_CloseNotKeptTip" xml:space="preserve">
+    <value>Закрыть и не сохранять в историю</value>
+  </data>
+  <data name="Workspace_CloseVersionDiff" xml:space="preserve">
+    <value>Закрыть сравнение версий</value>
+  </data>
+  <data name="Workspace_CopyAlternativeName" xml:space="preserve">
+    <value>Копировать этот вариант</value>
+  </data>
+  <data name="Workspace_CopyAlternativeTip" xml:space="preserve">
+    <value>Копировать этот вариант в буфер обмена</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationName" xml:space="preserve">
+    <value>Копировать обратный перевод</value>
+  </data>
+  <data name="Workspace_CopyBackTranslationTip" xml:space="preserve">
+    <value>Копировать обратный перевод в буфер обмена</value>
+  </data>
+  <data name="Workspace_CopyOutputName" xml:space="preserve">
+    <value>Копировать перевод</value>
+  </data>
+  <data name="Workspace_CopyOutputTip" xml:space="preserve">
+    <value>Копировать перевод в буфер обмена (Ctrl+Shift+C или Ctrl+C при выделении)</value>
+  </data>
+  <data name="Workspace_CopyVariantName" xml:space="preserve">
+    <value>Копировать этот вариант</value>
+  </data>
+  <data name="Workspace_CopyVariantTip" xml:space="preserve">
+    <value>Копировать этот вариант в буфер обмена</value>
+  </data>
+  <data name="Workspace_ExportSoundName" xml:space="preserve">
+    <value>Экспортировать озвученный перевод в аудиофайл</value>
+  </data>
+  <data name="Workspace_ExportSoundTip" xml:space="preserve">
+    <value>Сохранить озвученный перевод как аудиофайл</value>
+  </data>
+  <data name="Workspace_FavoriteOutputName" xml:space="preserve">
+    <value>Добавить этот перевод в избранное</value>
+  </data>
+  <data name="Workspace_InputBoxName" xml:space="preserve">
+    <value>Текст для перевода</value>
+  </data>
+  <data name="Workspace_InputHint" xml:space="preserve">
+    <value>Начните печатать или вставьте текст…</value>
+  </data>
+  <data name="Workspace_InputTranslitName" xml:space="preserve">
+    <value>Транслитерация исходника</value>
+  </data>
+  <data name="Workspace_InputTranslitTip" xml:space="preserve">
+    <value>Исходный текст латиницей</value>
+  </data>
+  <data name="Workspace_InsightsTip" xml:space="preserve">
+    <value>Оттенки смысла и варианты для отдельных слов</value>
+  </data>
+  <data name="Workspace_InsightsTitle" xml:space="preserve">
+    <value>Разбор слов</value>
+  </data>
+  <data name="Workspace_MicName" xml:space="preserve">
+    <value>Надиктовать исходный текст через микрофон</value>
+  </data>
+  <data name="Workspace_OutputBoxName" xml:space="preserve">
+    <value>Результат перевода</value>
+  </data>
+  <data name="Workspace_OutputHint" xml:space="preserve">
+    <value>Здесь появится перевод</value>
+  </data>
+  <data name="Workspace_OutputTranslitName" xml:space="preserve">
+    <value>Транслитерация перевода</value>
+  </data>
+  <data name="Workspace_OutputTranslitTip" xml:space="preserve">
+    <value>Перевод латиницей</value>
+  </data>
+  <data name="Workspace_PasteName" xml:space="preserve">
+    <value>Вставить из буфера обмена</value>
+  </data>
+  <data name="Workspace_PasteTip" xml:space="preserve">
+    <value>Вставить из буфера обмена (Ctrl+Shift+V)</value>
+  </data>
+  <data name="Workspace_RevertOutputName" xml:space="preserve">
+    <value>Вернуть исходный перевод</value>
+  </data>
+  <data name="Workspace_RevertOutputTip" xml:space="preserve">
+    <value>Вернуться к первоначальному переводу</value>
+  </data>
+  <data name="Workspace_SaveAudioTitle" xml:space="preserve">
+    <value>Сохранить озвученный перевод</value>
+  </data>
+  <data name="Workspace_SourceTitle" xml:space="preserve">
+    <value>Исходный текст</value>
+  </data>
+  <data name="Workspace_SourceTitleTip" xml:space="preserve">
+    <value>Введите текст для перевода. Ctrl+K переводит фокус сюда из любого места</value>
+  </data>
+  <data name="Workspace_SpeakHelp" xml:space="preserve">
+    <value>Ctrl+клик сгенерирует озвучку заново вместо воспроизведения из кэша</value>
+  </data>
+  <data name="Workspace_SpeakName" xml:space="preserve">
+    <value>Озвучить перевод</value>
+  </data>
+  <data name="Workspace_SplitterTip" xml:space="preserve">
+    <value>Потяните, чтобы изменить размер областей</value>
+  </data>
+  <data name="Workspace_StaleText" xml:space="preserve">
+    <value>Устарело — исходный текст или параметры изменились</value>
+  </data>
+  <data name="Workspace_StaleUpdate" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Workspace_StaleUpdateName" xml:space="preserve">
+    <value>Перевести устаревший результат заново</value>
+  </data>
+  <data name="Workspace_StaleUpdateTip" xml:space="preserve">
+    <value>Перевести заново (Ctrl+Enter)</value>
+  </data>
+  <data name="Workspace_TranslateAnywayTip" xml:space="preserve">
+    <value>Разрешить отправку этого текста без сохранения в историю</value>
+  </data>
+  <data name="Workspace_TranslationTitle" xml:space="preserve">
+    <value>Перевод</value>
+  </data>
+  <data name="Workspace_TranslationTitleTip" xml:space="preserve">
+    <value>Результат перевода — можно редактировать вручную или применить варианты ниже</value>
+  </data>
+  <data name="Workspace_UseAlternativeName" xml:space="preserve">
+    <value>Использовать этот вариант</value>
+  </data>
+  <data name="Workspace_UseAlternativeTip" xml:space="preserve">
+    <value>Использовать этот вариант в качестве перевода</value>
+  </data>
+  <data name="Workspace_UseVariantName" xml:space="preserve">
+    <value>Использовать этот вариант</value>
+  </data>
+  <data name="Workspace_UseVariantTip" xml:space="preserve">
+    <value>Применить этот вариант к переводу (заменяет выделение или естественно адаптирует фразу)</value>
+  </data>
+  <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
+    <value>Сравнение версий</value>
+  </data>
+  <data name="Workspace_VersionDiffHeader" xml:space="preserve">
+    <value>Изменения по сравнению с исходным переводом</value>
+  </data>
+  <data name="Workspace_VersionDiffName" xml:space="preserve">
+    <value>Сравнить с исходным переводом</value>
+  </data>
+  <data name="Workspace_VersionDiffTip" xml:space="preserve">
+    <value>Сравнить текущий перевод с первоначальным</value>
+  </data>
+</root>

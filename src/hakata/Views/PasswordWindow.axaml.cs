@@ -30,14 +30,16 @@ public partial class PasswordWindow : Window
         ConfirmBox.IsVisible = setMode;
         SwitchProfileButton.IsVisible = !setMode && allowSwitchProfile;
         ResetProfileButton.IsVisible = !setMode && allowResetProfile;
-        Title = setMode ? "Set profile password" : "Unlock profile";
+        Title = setMode ? Loc.T("Dialog_SetProfilePasswordTitle") : Loc.T("Dialog_UnlockProfileTitle");
         TitleText.Text = setMode
-            ? "Set a profile password"
-            : string.IsNullOrWhiteSpace(profileName) ? "Unlock profile" : $"Unlock '{profileName}'";
+            ? Loc.T("Dialog_SetAProfilePasswordTitle")
+            : string.IsNullOrWhiteSpace(profileName)
+                ? Loc.T("Dialog_UnlockProfileTitle")
+                : Loc.T("Dialog_UnlockNamedProfileTitle", profileName);
         HintText.Text = setMode
-            ? "The password protects this profile's settings, API keys, and history so the folder can move across machines. Forgetting the password means losing access to the encrypted data."
-            : "This profile is password-protected. Enter the password to open it.";
-        OkButton.Content = setMode ? "Set password" : "Unlock";
+            ? Loc.T("Dialog_SetPasswordHint")
+            : Loc.T("Dialog_UnlockPasswordHint");
+        OkButton.Content = setMode ? Loc.T("Dialog_SetPasswordButton") : Loc.T("Dialog_Unlock");
         PasswordBox.TextChanged += (_, _) => Validate();
         ConfirmBox.TextChanged += (_, _) => Validate();
         Opened += (_, _) =>
@@ -48,7 +50,7 @@ public partial class PasswordWindow : Window
         Validate();
     }
 
-    const string LockoutMessage = "Too many failed attempts - restart the app to try again";
+    static string LockoutMessage => Loc.T("Dialog_PasswordLockout");
 
     void ApplyLockoutState()
     {
@@ -73,7 +75,7 @@ public partial class PasswordWindow : Window
         // "Wrong password" from OnOk; any keystroke clears the message again here)
         if (setMode && password is { Length: > 0 } && confirm is { Length: > 0 } && confirm != password)
         {
-            ErrorText.Text = "Passwords don't match";
+            ErrorText.Text = Loc.T("Dialog_PasswordsDoNotMatch");
             ErrorText.IsVisible = true;
         }
         else
@@ -99,7 +101,7 @@ public partial class PasswordWindow : Window
             }
             else
             {
-                ErrorText.Text = "Wrong password";
+                ErrorText.Text = Loc.T("Dialog_WrongPassword");
                 ErrorText.IsVisible = true;
                 PasswordBox.Focus();
                 PasswordBox.SelectAll();
@@ -119,12 +121,12 @@ public partial class PasswordWindow : Window
 
     async void OnResetProfile(object? sender, RoutedEventArgs e) => await SafeUi.Guard(async () =>
     {
-        var label = string.IsNullOrWhiteSpace(profileName) ? "this profile" : $"'{profileName}'";
+        var label = string.IsNullOrWhiteSpace(profileName) ? Loc.T("Dialog_ThisProfile") : $"'{profileName}'";
         var confirmed = await ConfirmWindow.AskAsync(
             this,
-            $"Reset {label}?",
-            "This will permanently delete all settings, API keys, and encrypted translation history in this profile so you can start fresh. This cannot be undone.",
-            "Reset profile",
+            Loc.T("Dialog_ResetProfileConfirmTitle", label),
+            Loc.T("Dialog_ResetProfileConfirmMessage"),
+            Loc.T("Dialog_ResetProfileButton"),
             isDanger: true);
         if (!confirmed) return;
         resetRequested = true;

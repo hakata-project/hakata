@@ -80,7 +80,7 @@ public sealed class SettingsService
         // planted settings.json from it (Program.Main refuses such a root at startup; this guards
         // every direct load) - defaults plus a notice, and nothing is ever written back
         if (StoreFile.DirNotWritableByCurrentUser(AppSettings.Dir))
-            return Transient($"the data directory {AppSettings.Dir} is not writable by this user (owned by someone else?); using defaults, changes are not saved");
+            return Transient(Loc.T("Services_Settings_DirNotWritable", AppSettings.Dir));
         if (!File.Exists(AppSettings.FilePath)) return FreshInstall();
         try
         {
@@ -95,7 +95,7 @@ public sealed class SettingsService
             var isEncrypted = HistoryCrypto.IsEncrypted(bytes);
             if (!isEncrypted && diskKeyRead.Kind != HistoryCrypto.KeyKind.Missing)
             {
-                return Transient("plaintext settings.json refused because a profile key already exists; changes are not saved this run");
+                return Transient(Loc.T("Services_Settings_PlaintextRefused"));
             }
             if (isEncrypted)
             {
@@ -103,8 +103,8 @@ public sealed class SettingsService
                 if (key is null)
                 {
                     return Transient(keyRead.Kind == HistoryCrypto.KeyKind.Password
-                        ? "settings.json is password-protected - unlock the profile to load it"
-                        : "settings.json is encrypted but history.key could not be read (another user or machine); changes are not saved this run");
+                        ? Loc.T("Services_Settings_PasswordProtected")
+                        : Loc.T("Services_Settings_KeyUnreadable"));
                 }
                 try
                 {
@@ -112,7 +112,7 @@ public sealed class SettingsService
                 }
                 catch (CryptographicException)
                 {
-                    return Transient("settings.json does not match history.key (replaced key file or moved store); changes are not saved this run");
+                    return Transient(Loc.T("Services_Settings_KeyMismatch"));
                 }
             }
 
@@ -306,30 +306,30 @@ public sealed class SettingsService
         [
             new TranslationPreset
             {
-                Name = "In-game chat",
-                Context = "Short player chat in an online game, where slang, abbreviations and missing punctuation are normal.",
+                Name = Loc.T("Services_Preset_InGameChat_Name"),
+                Context = Loc.T("Services_Preset_InGameChat_Context"),
                 Formality = Formality.Informal,
                 Complexity = Complexity.Simple,
             },
             new TranslationPreset
             {
-                Name = "Legal contract",
-                Context = "A legal contract, where defined terms and clause numbering must stay exactly as written.",
+                Name = Loc.T("Services_Preset_LegalContract_Name"),
+                Context = Loc.T("Services_Preset_LegalContract_Context"),
                 Formality = Formality.Formal,
                 Complexity = Complexity.Complex,
                 Style = Style.Literal,
             },
             new TranslationPreset
             {
-                Name = "Academic abstract",
-                Context = "An academic abstract, where the terminology must stay precise and the argument intact.",
+                Name = Loc.T("Services_Preset_AcademicAbstract_Name"),
+                Context = Loc.T("Services_Preset_AcademicAbstract_Context"),
                 Formality = Formality.Formal,
                 Complexity = Complexity.Complex,
             },
             new TranslationPreset
             {
-                Name = "Customer support reply",
-                Context = "A customer support reply, which should be friendly, clear and answer the question directly.",
+                Name = Loc.T("Services_Preset_CustomerSupport_Name"),
+                Context = Loc.T("Services_Preset_CustomerSupport_Context"),
                 Formality = Formality.Formal,
                 Complexity = Complexity.Simple,
             },
@@ -341,16 +341,16 @@ public sealed class SettingsService
     {
         var settings = new AppSettings();
         settings.RecoveryNotice = StoreFile.MoveAside(AppSettings.FilePath, ".bad") is { } name
-            ? $"settings.json was not readable and was kept as {name}"
-            : "settings.json was not readable and could not be kept";
+            ? Loc.T("Services_Settings_CorruptKept", name)
+            : Loc.T("Services_Settings_CorruptLost");
         return settings;
     }
 
-    static AppSettings Transient(string notice = "settings.json could not be read (locked or denied); changes are not saved this run") =>
+    static AppSettings Transient(string? notice = null) =>
         new()
         {
             PersistenceDisabled = true,
-            RecoveryNotice = notice,
+            RecoveryNotice = notice ?? Loc.T("Services_Settings_TransientNotice"),
         };
 
     public void Save()
@@ -359,7 +359,7 @@ public sealed class SettingsService
         StoreFile.EnsurePrivateDir(dir);
         dek ??= HistoryCrypto.LoadOrCreateKey(dir);
         if (dek is null)
-            throw new InvalidOperationException("profile key is locked or unreadable");
+            throw new InvalidOperationException(Loc.T("Services_Settings_ProfileKeyLocked"));
         // write beside the file and rename, so a crash mid-save cannot truncate settings.json
         WriteEncrypted(filePath, dek, Settings);
         catalogCache.SaveIfMissing();
@@ -403,7 +403,7 @@ public sealed class SettingsService
             canonical,
             s => s.FavoriteLanguages,
             (s, list) => s.FavoriteLanguages = NormalizeFavoriteLanguages(list),
-            "Could not save favorite languages: ",
+            Loc.T("Services_Settings_SaveFavoriteLanguagesFailed"),
             report,
             out saveFailed);
         FavoriteLanguagesChanged?.Invoke();
@@ -425,7 +425,7 @@ public sealed class SettingsService
             modelId.Trim(),
             s => s.FavoriteModels,
             (s, list) => s.FavoriteModels = NormalizeFavoriteModels(list),
-            "Could not save favorite models: ",
+            Loc.T("Services_Settings_SaveFavoriteModelsFailed"),
             report,
             out saveFailed);
         FavoriteModelsChanged?.Invoke();

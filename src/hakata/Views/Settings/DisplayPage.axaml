@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.DisplayPage"
@@ -8,20 +9,35 @@
              x:CompileBindings="True">
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Display"
-                          Subtitle="Theme, transliteration, hotkeys, system tray, and history sidebar."
-                          HelpExplanation="Theme: the ☀ button in the main window header. Transliteration adds a Latin-letter line under texts in Cyrillic, Arabic, CJK, kana, Hangul, Indic or Thai: it is one extra request per run after the translation lands, and Latin-to-Latin pairs are skipped."/>
+                          Title="{loc:Tr Settings_Display_Title}"
+                          Subtitle="{loc:Tr Settings_Display_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Display_Help}"/>
 
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel>
-        <c:SettingsSection Header="Appearance &amp; translation">
+        <c:SettingsSection Header="{loc:Tr Settings_Display_Appearance_Header}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Theme"
-                         Description="Color palette across all windows">
-            <c:SearchablePicker x:Name="ThemeBox" Width="180" ShowSearch="False"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_Language_Title}"
+                         Description="{loc:Tr Settings_Display_Language_Desc}">
+            <c:SearchablePicker x:Name="UiLanguageBox" Width="210" ShowSearch="False"
+                      ItemsSource="{x:Static vm:SettingsViewModel.UiLanguageChoices}"
+                      SelectedItem="{Binding SelectedUiLanguage, Mode=TwoWay}"
+                      AutomationProperties.Name="{loc:Tr Settings_Display_Language_AutoName}">
+              <c:SearchablePicker.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+UiLanguageChoice">
+                  <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+              </c:SearchablePicker.ItemTemplate>
+            </c:SearchablePicker>
+          </c:SettingsRow>
+
+          <c:SettingsRow Title="{loc:Tr Settings_Display_Theme_Title}"
+                         Description="{loc:Tr Settings_Display_Theme_Desc}"
+                         ShowDivider="True">
+            <c:SearchablePicker x:Name="ThemeBox" Width="210" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
                       SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
-                      AutomationProperties.Name="Application theme">
+                      AutomationProperties.Name="{loc:Tr Settings_Display_Theme_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+ThemeChoice">
                   <TextBlock Text="{Binding Label}"/>
@@ -30,109 +46,109 @@
             </c:SearchablePicker>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Alternatives count"
-                         Description="How many alternative translations to request (1 extra request per run)"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
+                         Description="{loc:Tr Settings_Display_Alternatives_Desc}"
                          ShowDivider="True">
             <NumericUpDown x:Name="AlternativesCountBox"
                            Minimum="1" Maximum="5" Increment="1" FormatString="0"
                            Value="{Binding AlternativesCount, Mode=TwoWay}"
-                           AutomationProperties.Name="Alternatives count"/>
+                           AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="Transliteration">
+        <c:SettingsSection Header="{loc:Tr Settings_Display_Translit_Header}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Show transliteration"
-                         Description="Romanise text written in a non-Latin script">
+          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitEnable_Title}"
+                         Description="{loc:Tr Settings_Display_TranslitEnable_Desc}">
             <ToggleSwitch x:Name="TransliterationToggle" IsChecked="{Binding Transliteration, Mode=TwoWay}"
-                          AutomationProperties.Name="Show transliteration"
-                          ToolTip.Tip="Romanise text written in a non-Latin script"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_TranslitEnable_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_TranslitEnable_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Character limit"
-                         Description="Max source characters to transliterate (0 turns it off)"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitLimit_Title}"
+                         Description="{loc:Tr Settings_Display_TranslitLimit_Desc}"
                          IsEnabled="{Binding Transliteration}"
                          ShowDivider="True">
             <NumericUpDown x:Name="TranslitLimitBox" Minimum="0"
                            Maximum="100000" Increment="50" FormatString="0"
                            Value="{Binding TransliterationMaxChars, Mode=TwoWay}"
-                           AutomationProperties.Name="Transliteration character limit"/>
+                           AutomationProperties.Name="{loc:Tr Settings_Display_TranslitLimit_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Also under original text"
-                         Description="Leave off to keep the source pane clean and romanise the translation only"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitSource_Title}"
+                         Description="{loc:Tr Settings_Display_TranslitSource_Desc}"
                          IsEnabled="{Binding Transliteration}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="TransliterationSourceToggle" IsChecked="{Binding TransliterationOnSource, Mode=TwoWay}"
-                          AutomationProperties.Name="Show transliteration under original text"
-                          ToolTip.Tip="Leave off to keep the source pane clean and romanise the translation only"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="History &amp; privacy">
+        <c:SettingsSection Header="{loc:Tr Settings_Display_History_Header}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Sidebar width"
-                         Description="Width in pixels - or drag the sidebar edge in the main window">
+          <c:SettingsRow Title="{loc:Tr Settings_Display_SidebarWidth_Title}"
+                         Description="{loc:Tr Settings_Display_SidebarWidth_Desc}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <NumericUpDown x:Name="SidebarWidthBox"
                              Minimum="{Binding SidebarWidthMin}" Maximum="{Binding SidebarWidthMax}"
                              Increment="10" FormatString="0"
                              Value="{Binding SidebarWidth, Mode=TwoWay}"
-                             AutomationProperties.Name="History sidebar width in pixels"/>
-              <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="Reset"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_SidebarWidth_AutoName}"/>
+              <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Display_SidebarReset_Label}"
                             Command="{Binding ResetSidebarWidthCommand}"
-                            ToolTip.Tip="Back to the default width; applies on Save"
-                            AutomationProperties.Name="Reset the history sidebar width to the default"/>
+                            ToolTip.Tip="{loc:Tr Settings_Display_SidebarReset_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_SidebarReset_AutoName}"/>
             </StackPanel>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Keep alternatives &amp; insights"
-                         Description="Save extras with each history entry for instant restore without a new request"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_SaveExtras_Title}"
+                         Description="{loc:Tr Settings_Display_SaveExtras_Desc}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="SaveExtrasToggle" IsChecked="{Binding SaveExtras, Mode=TwoWay}"
-                          AutomationProperties.Name="Keep alternatives and insights with history entries"
-                          ToolTip.Tip="Store alternative translations and word insights with each history entry, so restoring one shows them again without a new request"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_SaveExtras_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_SaveExtras_Tip}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="Quick translate &amp; hotkeys">
+        <c:SettingsSection Header="{loc:Tr Settings_Display_QuickTranslate_Header}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Global hotkey"
-                         Description="Capture selected text from any app and translate it (Windows)">
+          <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
+                         Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}">
             <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
-                          AutomationProperties.Name="Enable global hotkey"
-                          ToolTip.Tip="Register a system-wide shortcut to translate selected text from any application"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Shortcut"
-                         Description="Modifier + key combination, e.g. Ctrl+Alt+T or Ctrl+Shift+Q"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
+                         Description="{loc:Tr Settings_Display_Shortcut_Desc}"
                          IsEnabled="{Binding GlobalHotkeyEnabled}"
                          ShowDivider="True">
             <TextBox x:Name="GlobalHotkeyBox"
                      Width="220"
                      Text="{Binding GlobalHotkey, Mode=TwoWay}"
-                     PlaceholderText="Ctrl+Alt+T"
-                     AutomationProperties.Name="Global hotkey shortcut"/>
+                     PlaceholderText="{loc:Tr Settings_Display_Shortcut_Placeholder}"
+                     AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Double Ctrl+C"
-                         Description="Trigger quick translate when copying the same text twice in a row (Windows)"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
+                         Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
-                          AutomationProperties.Name="Enable double Ctrl+C quick translate"
-                          ToolTip.Tip="Pressing Ctrl+C twice quickly on selected text opens quick translate"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_DoubleCopy_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="On trigger"
-                         Description="Show the compact popup or translate and paste directly over the selection"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
+                         Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="320" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
                       SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
-                      AutomationProperties.Name="Quick translate trigger action">
+                      AutomationProperties.Name="{loc:Tr Settings_Display_OnTrigger_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
                   <TextBlock Text="{Binding Label}"/>
@@ -141,47 +157,47 @@
             </c:SearchablePicker>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Default target language"
-                         Description="Target language the quick popup starts with (independent from the main window)"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTarget_Title}"
+                         Description="{loc:Tr Settings_Display_QuickTarget_Desc}"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTargetLangBox" Width="220"
+            <c:SearchablePicker x:Name="QuickTargetLangBox" Width="320"
                       ItemsSource="{Binding QuickTargetLangChoices}"
                       SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
-                      SearchPlaceholder="Search language…"
-                      SearchAutomationName="Search target language"
-                      AutomationProperties.Name="Quick translate default target language">
+                      SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                      SearchAutomationName="{loc:Tr Settings_Display_QuickTarget_SearchAutoName}"
+                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickTarget_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding Name}"/>
+                  <TextBlock Text="{Binding DisplayName}"/>
                 </DataTemplate>
               </c:SearchablePicker.ItemTemplate>
             </c:SearchablePicker>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Fallback language"
-                         Description="Used when the selected text is already in your default target language"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickFallback_Title}"
+                         Description="{loc:Tr Settings_Display_QuickFallback_Desc}"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="220"
+            <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="320"
                       ItemsSource="{Binding QuickFallbackLangChoices}"
                       SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
-                      SearchPlaceholder="Search language…"
-                      SearchAutomationName="Search fallback language"
-                      AutomationProperties.Name="Quick translate fallback language">
+                      SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                      SearchAutomationName="{loc:Tr Settings_Display_QuickFallback_SearchAutoName}"
+                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickFallback_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding Name}"/>
+                  <TextBlock Text="{Binding DisplayName}"/>
                 </DataTemplate>
               </c:SearchablePicker.ItemTemplate>
             </c:SearchablePicker>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Default preset"
-                         Description="Style or preset bundle used by Quick Translate"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPreset_Title}"
+                         Description="{loc:Tr Settings_Display_QuickPreset_Desc}"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickPresetBox" Width="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickPresetBox" Width="320" ShowSearch="False"
                       ItemsSource="{Binding QuickPresetChoices}"
                       SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
-                      AutomationProperties.Name="Quick translate default preset">
+                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickPreset_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="models:QuickPresetChoice">
                   <TextBlock Text="{Binding Name}"/>
@@ -190,13 +206,13 @@
             </c:SearchablePicker>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Quality tier"
-                         Description="Model tier used by Quick Translate"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTier_Title}"
+                         Description="{loc:Tr Settings_Display_QuickTier_Desc}"
                          ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTierBox" Width="220" ShowSearch="False"
+            <c:SearchablePicker x:Name="QuickTierBox" Width="320" ShowSearch="False"
                       ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
                       SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
-                      AutomationProperties.Name="Quick translate quality tier">
+                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickTier_AutoName}">
               <c:SearchablePicker.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
                   <TextBlock Text="{Binding Label}"/>
@@ -207,31 +223,31 @@
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="System tray">
+        <c:SettingsSection Header="{loc:Tr Settings_Display_Tray_Header}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Show tray icon"
-                         Description="Keep Hakata in the notification area for quick access">
+          <c:SettingsRow Title="{loc:Tr Settings_Display_ShowTray_Title}"
+                         Description="{loc:Tr Settings_Display_ShowTray_Desc}">
             <ToggleSwitch x:Name="ShowTrayIconToggle" IsChecked="{Binding ShowTrayIcon, Mode=TwoWay}"
-                          AutomationProperties.Name="Show tray icon"
-                          ToolTip.Tip="Show an icon in the system tray for quick translate and window access"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_ShowTray_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_ShowTray_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Minimize to tray on close"
-                         Description="Closing the main window hides it to the tray instead of exiting"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_MinToTray_Title}"
+                         Description="{loc:Tr Settings_Display_MinToTray_Desc}"
                          IsEnabled="{Binding ShowTrayIcon}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="MinimizeToTrayToggle" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
-                          AutomationProperties.Name="Minimize to tray on close"
-                          ToolTip.Tip="Hide the main window to the system tray when closed; use Exit in the tray menu to quit"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_MinToTray_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_MinToTray_Tip}"/>
           </c:SettingsRow>
 
-          <c:SettingsRow Title="Start minimized in tray"
-                         Description="Launch quietly in the background without opening the main window (or pass --tray)"
+          <c:SettingsRow Title="{loc:Tr Settings_Display_StartInTray_Title}"
+                         Description="{loc:Tr Settings_Display_StartInTray_Desc}"
                          IsEnabled="{Binding ShowTrayIcon}"
                          ShowDivider="True">
             <ToggleSwitch x:Name="StartInTrayToggle" IsChecked="{Binding StartInTray, Mode=TwoWay}"
-                          AutomationProperties.Name="Start minimized in tray"
-                          ToolTip.Tip="Start in the notification area instead of showing the main window on launch"/>
+                          AutomationProperties.Name="{loc:Tr Settings_Display_StartInTray_AutoName}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_StartInTray_Tip}"/>
           </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>

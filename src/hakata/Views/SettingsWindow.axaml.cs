@@ -61,9 +61,11 @@ public partial class SettingsWindow : Window
         // closing abandons the view model; its pending probe must not keep running past the dialog
         Closed += (_, _) =>
         {
+            Loc.Instance.LanguageChanged -= OnLanguageChanged;
             ClearHighlight();
             viewModel.Dispose();
         };
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Tabs.TemplateApplied += OnTabsTemplateApplied;
 
@@ -122,8 +124,11 @@ public partial class SettingsWindow : Window
         confirmingDiscard = true;
         try
         {
-            var discard = await ConfirmWindow.AskAsync(this, "Discard changes?",
-                "Settings were edited but not saved. Close without saving?", "Discard", isDanger: true);
+            var discard = await ConfirmWindow.AskAsync(this,
+                Loc.T("Settings_Discard_Title"),
+                Loc.T("Settings_Discard_Message"),
+                Loc.T("Settings_Discard_Confirm"),
+                isDanger: true);
             if (discard)
             {
                 closeConfirmed = true;
@@ -339,6 +344,13 @@ public partial class SettingsWindow : Window
     {
         ClearSearch();
         searchBox?.Focus();
+    }
+
+    void OnLanguageChanged()
+    {
+        searchIndex = null;
+        if (!string.IsNullOrWhiteSpace(searchBox?.Text))
+            UpdateSearchResults();
     }
 
     void OnSearchTextChanged(object? sender, TextChangedEventArgs e) => UpdateSearchResults();

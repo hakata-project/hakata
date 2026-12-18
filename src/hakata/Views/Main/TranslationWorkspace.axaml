@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Name="WorkspaceRoot"
@@ -14,27 +15,27 @@
       <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,Auto,*">
-            <TextBlock Classes="paneTitle" Text="Source" VerticalAlignment="Center"
-                       ToolTip.Tip="Type here to translate. Ctrl+K puts the caret in the source box from anywhere"/>
+            <TextBlock Classes="paneTitle" Text="{loc:Tr Workspace_SourceTitle}" VerticalAlignment="Center"
+                       ToolTip.Tip="{loc:Tr Workspace_SourceTitleTip}"/>
             <Button Grid.Column="1" Classes="linkButton" Command="{Binding LockDetectedCommand}"
                     VerticalAlignment="Center" Margin="8,0,0,0"
                     IsVisible="{Binding HasDetected}"
-                    ToolTip.Tip="Click to lock this as the source language"
-                    AutomationProperties.Name="Lock detected source language">
+                    ToolTip.Tip="{loc:Tr Common_LockDetectedTip}"
+                    AutomationProperties.Name="{loc:Tr Common_LockDetectedName}">
               <c:ChipBadge x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
             </Button>
             <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
               <c:IconButton x:Name="PasteButton" Icon="ContentPaste" Classes="paneAction"
-                            Click="OnPaste" ToolTip.Tip="Paste from clipboard (Ctrl+Shift+V)"
-                            AutomationProperties.Name="Paste from the clipboard"/>
+                            Click="OnPaste" ToolTip.Tip="{loc:Tr Workspace_PasteTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_PasteName}"/>
               <c:IconButton x:Name="MicButton" Icon="{Binding Dictation.MicIcon}" Classes="paneAction"
                             Command="{Binding Dictation.ToggleMicCommand}" IsEnabled="{Binding Dictation.MicEnabled}"
                             ToolTip.Tip="{Binding Dictation.MicTip}"
-                            AutomationProperties.Name="Dictate the source text with the microphone"/>
+                            AutomationProperties.Name="{loc:Tr Workspace_MicName}"/>
               <c:IconButton x:Name="ClearInputButton" Icon="Eraser" Classes="paneAction"
                             Command="{Binding ClearInputCommand}"
-                            ToolTip.Tip="Empty the source and its translation"
-                            AutomationProperties.Name="Clear the source and the translation"/>
+                            ToolTip.Tip="{loc:Tr Workspace_ClearInputTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_ClearInputName}"/>
             </WrapPanel>
           </Grid>
         </Border>
@@ -53,36 +54,36 @@
                        VerticalAlignment="Center"/>
             <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal">
               <Button x:Name="ClearSecretButton"
-                      Content="Clear"
+                      Content="{loc:Tr Common_Clear}"
                       Command="{Binding ClearInputCommand}"
                       Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
-                      ToolTip.Tip="Clear the source text"
-                      AutomationProperties.Name="Clear source text"/>
+                      ToolTip.Tip="{loc:Tr Common_ClearSourceTip}"
+                      AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
               <Button x:Name="TranslateAnywayButton"
-                      Content="Translate anyway"
+                      Content="{loc:Tr Common_TranslateAnyway}"
                       Command="{Binding TranslateAnywayCommand}"
                       IsVisible="{Binding IsSecretBlocked}"
                       IsEnabled="{Binding CanRunSecretAction}"
                       Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
-                      ToolTip.Tip="Allow sending this text without saving it to history"
-                      AutomationProperties.Name="Translate anyway"/>
+                      ToolTip.Tip="{loc:Tr Workspace_TranslateAnywayTip}"
+                      AutomationProperties.Name="{loc:Tr Common_TranslateAnyway}"/>
               <Button x:Name="MaskAndTranslateButton"
-                      Content="Mask &amp; translate"
+                      Content="{loc:Tr Common_MaskAndTranslate}"
                       Command="{Binding MaskAndTranslateCommand}"
                       IsVisible="{Binding CanMaskSecret}"
                       IsEnabled="{Binding CanRunSecretAction}"
                       Margin="0,0,6,0" Padding="8,2" FontSize="11" MinHeight="0"
-                      ToolTip.Tip="Replace detected secrets with [REDACTED] and translate"
-                      AutomationProperties.Name="Mask and translate"/>
+                      ToolTip.Tip="{loc:Tr Common_MaskAndTranslateTip}"
+                      AutomationProperties.Name="{loc:Tr Common_MaskAndTranslateName}"/>
               <Button x:Name="MaskAndRestoreButton"
-                      Content="Translate safely"
+                      Content="{loc:Tr Common_TranslateSafely}"
                       Classes="primary"
                       Command="{Binding MaskAndRestoreTranslateCommand}"
                       IsVisible="{Binding CanMaskSecret}"
                       IsEnabled="{Binding CanRunSecretAction}"
                       Padding="8,2" FontSize="11" MinHeight="0"
-                      ToolTip.Tip="Send placeholders to the provider and restore secrets locally in the translation"
-                      AutomationProperties.Name="Translate safely without sending secrets"/>
+                      ToolTip.Tip="{loc:Tr Common_TranslateSafelyTip}"
+                      AutomationProperties.Name="{loc:Tr Common_TranslateSafelyName}"/>
             </WrapPanel>
           </Grid>
         </Border>
@@ -93,68 +94,68 @@
               <TextBox x:Name="InputBox" Classes="bare body" AcceptsReturn="True" TextWrapping="Wrap"
                        Background="Transparent"
                        Text="{Binding InputText, Mode=TwoWay}" VerticalContentAlignment="Top"
-                       AutomationProperties.Name="Text to translate"/>
+                       AutomationProperties.Name="{loc:Tr Workspace_InputBoxName}"/>
               <TextBlock x:Name="InputHint" IsVisible="{Binding InputHintVisible}" IsHitTestVisible="False"
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
-                         Text="Start typing or paste text…"/>
+                         Text="{loc:Tr Workspace_InputHint}"/>
             </Grid>
             <TextBlock x:Name="InputTranslit" Grid.Row="1" Classes="hint" FontStyle="Italic" Margin="0,6,0,0"
                        Text="{Binding TranslitSource}" IsVisible="{Binding HasTranslitSource}"
-                       ToolTip.Tip="The source text in Latin letters"
-                       AutomationProperties.Name="Source transliteration"/>
+                       ToolTip.Tip="{loc:Tr Workspace_InputTranslitTip}"
+                       AutomationProperties.Name="{loc:Tr Workspace_InputTranslitName}"/>
           </Grid>
         </ScrollViewer>
       </Grid>
     </Border>
 
     <GridSplitter Grid.Column="1" Width="5" MinWidth="5" ResizeDirection="Columns" Classes="paneSplitter"
-                  ToolTip.Tip="Drag to resize the panes"/>
+                  ToolTip.Tip="{loc:Tr Workspace_SplitterTip}"/>
 
     <!-- Translation pane -->
     <Border Grid.Column="2" MinWidth="170" Classes="paneCard">
       <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="paneHead">
           <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Classes="paneTitle" Text="Translation" VerticalAlignment="Center"
-                       ToolTip.Tip="Translation result - edit directly or apply alternatives below"/>
+            <TextBlock Classes="paneTitle" Text="{loc:Tr Workspace_TranslationTitle}" VerticalAlignment="Center"
+                       ToolTip.Tip="{loc:Tr Workspace_TranslationTitleTip}"/>
             <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
               <c:IconButton x:Name="RevertOutputButton" Icon="Restore" Classes="paneAction"
                             Command="{Binding RevertOutputCommand}" IsVisible="{Binding CanRevertOutput}"
-                            ToolTip.Tip="Revert to the original translation"
-                            AutomationProperties.Name="Revert to original translation"/>
+                            ToolTip.Tip="{loc:Tr Workspace_RevertOutputTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_RevertOutputName}"/>
               <c:IconButton x:Name="VersionDiffButton" Icon="FileCompare" Classes="paneAction"
                             Command="{Binding ToggleVersionDiffCommand}" IsVisible="{Binding CanRevertOutput}"
-                            ToolTip.Tip="Compare current translation with the original"
-                            AutomationProperties.Name="Compare with original translation"/>
+                            ToolTip.Tip="{loc:Tr Workspace_VersionDiffTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_VersionDiffName}"/>
               <c:IconButton x:Name="CopyButton" Icon="ContentCopy" Classes="paneAction"
                             Click="OnCopy" IsEnabled="{Binding HasOutput}"
-                            ToolTip.Tip="Copy the translation to the clipboard (Ctrl+Shift+C, or Ctrl+C on a selection)"
-                            AutomationProperties.Name="Copy the translation"/>
+                            ToolTip.Tip="{loc:Tr Workspace_CopyOutputTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_CopyOutputName}"/>
               <c:IconButton x:Name="FavoriteOutputButton" Icon="{Binding History.CurrentFavoriteIcon}"
                             Classes="paneAction" Command="{Binding History.ToggleCurrentFavoriteCommand}"
                             IsEnabled="{Binding History.HasCurrent}" ToolTip.Tip="{Binding History.CurrentFavoriteTip}"
-                            AutomationProperties.Name="Favorite this translation"/>
+                            AutomationProperties.Name="{loc:Tr Workspace_FavoriteOutputName}"/>
               <c:IconButton x:Name="SpeakButton" Icon="{Binding Speak.SoundIcon}" Classes="paneAction"
                             Command="{Binding Speak.ToggleCommand}" IsEnabled="{Binding CanSpeak}"
                             ToolTip.Tip="{Binding Speak.SoundTip}"
-                            AutomationProperties.Name="Read the translation aloud"
-                            AutomationProperties.HelpText="Ctrl+click renders the translation again instead of replaying the cached clip"/>
+                            AutomationProperties.Name="{loc:Tr Workspace_SpeakName}"
+                            AutomationProperties.HelpText="{loc:Tr Workspace_SpeakHelp}"/>
               <c:IconButton x:Name="ExportSoundButton" Icon="Download" Classes="paneAction"
                             Click="OnExportSound" IsEnabled="{Binding CanExportSound}"
-                            ToolTip.Tip="Save the spoken translation as an audio file"
-                            AutomationProperties.Name="Export the spoken translation as an audio file"/>
+                            ToolTip.Tip="{loc:Tr Workspace_ExportSoundTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_ExportSoundName}"/>
               <c:IconButton x:Name="AlternativesButton" Icon="CompareHorizontal" Classes="paneAction"
                             Command="{Binding AlternativesCommand}" IsEnabled="{Binding ExtrasEnabled}"
-                            ToolTip.Tip="Ask for 3 alternative renderings"
-                            AutomationProperties.Name="Alternative translations"/>
+                            ToolTip.Tip="{loc:Tr Workspace_AlternativesTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_AlternativesTitle}"/>
               <c:IconButton x:Name="InsightsButton" Icon="Spellcheck" Classes="paneAction"
                             Command="{Binding InsightsCommand}" IsEnabled="{Binding ExtrasEnabled}"
-                            ToolTip.Tip="Nuance variants for individual words"
-                            AutomationProperties.Name="Word insights"/>
+                            ToolTip.Tip="{loc:Tr Workspace_InsightsTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_InsightsTitle}"/>
               <c:IconButton x:Name="BackTranslateButton" Icon="Translate" Classes="paneAction"
                             Command="{Binding BackTranslateCommand}" IsEnabled="{Binding ExtrasEnabled}"
-                            ToolTip.Tip="Back-translate result to the source language to verify meaning"
-                            AutomationProperties.Name="Back-translate result"/>
+                            ToolTip.Tip="{loc:Tr Workspace_BackTranslateTip}"
+                            AutomationProperties.Name="{loc:Tr Workspace_BackTranslateName}"/>
             </WrapPanel>
           </Grid>
         </Border>
@@ -162,12 +163,12 @@
                 Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
                 BorderThickness="0,0,0,1" Padding="14,6">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="field" Text="Outdated - source or options changed" VerticalAlignment="Center"
+            <TextBlock Classes="field" Text="{loc:Tr Workspace_StaleText}" VerticalAlignment="Center"
                        Foreground="{DynamicResource Warn}"/>
-            <Button Grid.Column="1" Content="Update" Command="{Binding TranslateCommand}"
+            <Button Grid.Column="1" Content="{loc:Tr Workspace_StaleUpdate}" Command="{Binding TranslateCommand}"
                     IsEnabled="{Binding HasProvider}" Padding="8,2" FontSize="11" MinHeight="0"
-                    ToolTip.Tip="Translate again (Ctrl+Enter)"
-                    AutomationProperties.Name="Retranslate outdated output"/>
+                    ToolTip.Tip="{loc:Tr Workspace_StaleUpdateTip}"
+                    AutomationProperties.Name="{loc:Tr Workspace_StaleUpdateName}"/>
           </Grid>
         </Border>
         <ScrollViewer x:Name="OutputScroll" Grid.Row="2">
@@ -178,51 +179,51 @@
                        Background="Transparent"
                        VerticalContentAlignment="Top"
                        LostFocus="OnOutputLostFocus"
-                       AutomationProperties.Name="Translation result"/>
+                       AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}"/>
               <TextBlock x:Name="OutputHint" IsVisible="{Binding OutputHintVisible}" IsHitTestVisible="False"
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
-                         Text="The translation appears here"/>
+                         Text="{loc:Tr Workspace_OutputHint}"/>
             </Grid>
 
             <TextBlock x:Name="OutputTranslit" Classes="hint" FontStyle="Italic"
                        Text="{Binding TranslitTarget}" IsVisible="{Binding HasTranslitTarget}"
-                       ToolTip.Tip="The translation in Latin letters"
-                       AutomationProperties.Name="Translation transliteration"/>
+                       ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
+                       AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
 
-            <c:ResultCard x:Name="VersionDiffPanel" Header="Changes from original"
+            <c:ResultCard x:Name="VersionDiffPanel" Header="{loc:Tr Workspace_VersionDiffHeader}"
                           IsVisible="{Binding VersionDiffVisible}"
                           CloseCommand="{Binding CloseVersionDiffCommand}"
-                          CloseTip="Close version diff"
-                          CloseAutomationName="Close version diff">
+                          CloseTip="{loc:Tr Workspace_CloseVersionDiff}"
+                          CloseAutomationName="{loc:Tr Workspace_CloseVersionDiff}">
               <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8">
                 <c:DiffTextBlock x:Name="VersionDiffText"
                                  OldText="{Binding OriginalOutputText}"
                                  NewText="{Binding OutputText}"
                                  ShowDiff="True"
                                  Classes="body" TextWrapping="Wrap"
-                                 AutomationProperties.Name="Version diff"/>
+                                 AutomationProperties.Name="{loc:Tr Workspace_VersionDiffAutomationName}"/>
               </Border>
             </c:ResultCard>
 
-            <c:ResultCard x:Name="BackTranslationPanel" Header="Back-translation"
+            <c:ResultCard x:Name="BackTranslationPanel" Header="{loc:Tr Workspace_BackTranslationHeader}"
                           IsVisible="{Binding BackTranslationVisible}"
                           Description="{Binding BackTranslationDescription}"
                           DescriptionIsError="{Binding BackTranslationFailed}"
                           CloseCommand="{Binding CloseBackTranslationCommand}"
-                          CloseTip="Close back-translation"
-                          CloseAutomationName="Close back-translation">
+                          CloseTip="{loc:Tr Workspace_CloseBackTranslation}"
+                          CloseAutomationName="{loc:Tr Workspace_CloseBackTranslation}">
               <c:ResultCard.HeaderActions>
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                  <ToggleButton x:Name="BackTranslationDiffToggle" Content="Diff vs source"
+                  <ToggleButton x:Name="BackTranslationDiffToggle" Content="{loc:Tr Workspace_BackTranslationDiff}"
                                 Classes="cardToggle"
                                 IsChecked="{Binding ShowBackTranslationDiff, Mode=TwoWay}"
-                                ToolTip.Tip="Highlight differences against the source text"
-                                AutomationProperties.Name="Toggle back-translation diff"/>
+                                ToolTip.Tip="{loc:Tr Workspace_BackTranslationDiffTip}"
+                                AutomationProperties.Name="{loc:Tr Workspace_BackTranslationDiffName}"/>
                   <c:IconButton Icon="ContentCopy" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
                                 Click="OnCopyBackTranslation"
                                 IsEnabled="{Binding BackTranslationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                ToolTip.Tip="Copy the back-translation to the clipboard"
-                                AutomationProperties.Name="Copy back-translation"/>
+                                ToolTip.Tip="{loc:Tr Workspace_CopyBackTranslationTip}"
+                                AutomationProperties.Name="{loc:Tr Workspace_CopyBackTranslationName}"/>
                 </StackPanel>
               </c:ResultCard.HeaderActions>
               <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8"
@@ -232,23 +233,23 @@
                                  NewText="{Binding BackTranslationText}"
                                  ShowDiff="{Binding ShowBackTranslationDiff}"
                                  Classes="body" TextWrapping="Wrap"
-                                 AutomationProperties.Name="Back-translation result"/>
+                                 AutomationProperties.Name="{loc:Tr Workspace_BackTranslationResultName}"/>
               </Border>
             </c:ResultCard>
 
-            <c:ResultCard x:Name="AlternativesPanel" Header="Alternative translations"
+            <c:ResultCard x:Name="AlternativesPanel" Header="{loc:Tr Workspace_AlternativesTitle}"
                           IsVisible="{Binding AlternativesVisible}"
                           Description="{Binding AlternativesDescription}"
                           DescriptionIsError="{Binding AlternativesFailed}"
                           CloseCommand="{Binding CloseAlternativesCommand}"
-                          CloseTip="Close and do not keep these in history"
-                          CloseAutomationName="Close alternative translations">
+                          CloseTip="{loc:Tr Workspace_CloseNotKeptTip}"
+                          CloseAutomationName="{loc:Tr Workspace_CloseAlternativesName}">
               <c:ResultCard.HeaderActions>
-                <ToggleButton x:Name="AlternativesDiffToggle" Content="Diff"
+                <ToggleButton x:Name="AlternativesDiffToggle" Content="{loc:Tr Workspace_AlternativesDiff}"
                               Classes="cardToggle"
                               IsChecked="{Binding ShowAlternativesDiff, Mode=TwoWay}"
-                              ToolTip.Tip="Highlight differences against the current translation"
-                              AutomationProperties.Name="Toggle alternatives diff"/>
+                              ToolTip.Tip="{loc:Tr Workspace_AlternativesDiffTip}"
+                              AutomationProperties.Name="{loc:Tr Workspace_AlternativesDiffName}"/>
               </c:ResultCard.HeaderActions>
               <ItemsControl x:Name="AlternativesList" ItemsSource="{Binding Alternatives}">
                 <ItemsControl.ItemTemplate>
@@ -266,12 +267,12 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Top">
                           <c:IconButton Icon="Check"
                                         Click="OnApplyAlternative"
-                                        ToolTip.Tip="Use this alternative as the translation"
-                                        AutomationProperties.Name="Use this alternative"/>
+                                        ToolTip.Tip="{loc:Tr Workspace_UseAlternativeTip}"
+                                        AutomationProperties.Name="{loc:Tr Workspace_UseAlternativeName}"/>
                           <c:IconButton Icon="ContentCopy"
                                         Click="OnCopyAlternative"
-                                        ToolTip.Tip="Copy this alternative to the clipboard"
-                                        AutomationProperties.Name="Copy this alternative"/>
+                                        ToolTip.Tip="{loc:Tr Workspace_CopyAlternativeTip}"
+                                        AutomationProperties.Name="{loc:Tr Workspace_CopyAlternativeName}"/>
                         </StackPanel>
                       </Grid>
                     </Border>
@@ -280,13 +281,13 @@
               </ItemsControl>
             </c:ResultCard>
 
-            <c:ResultCard x:Name="InsightsPanel" Header="Word insights"
+            <c:ResultCard x:Name="InsightsPanel" Header="{loc:Tr Workspace_InsightsTitle}"
                           IsVisible="{Binding InsightsVisible}"
                           Description="{Binding InsightsDescription}"
                           DescriptionIsError="{Binding InsightsFailed}"
                           CloseCommand="{Binding CloseInsightsCommand}"
-                          CloseTip="Close and do not keep these in history"
-                          CloseAutomationName="Close word insights">
+                          CloseTip="{loc:Tr Workspace_CloseNotKeptTip}"
+                          CloseAutomationName="{loc:Tr Workspace_CloseInsightsName}">
               <ItemsControl x:Name="InsightsList" ItemsSource="{Binding Insights}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="models:WordInsight">
@@ -310,12 +311,12 @@
                                   <c:IconButton Icon="Check"
                                                 Click="OnApplyInsightVariant"
                                                 IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
-                                                ToolTip.Tip="Apply this variant to the translation (replaces selection, or adapts the sentence naturally)"
-                                                AutomationProperties.Name="Use this variant"/>
+                                                ToolTip.Tip="{loc:Tr Workspace_UseVariantTip}"
+                                                AutomationProperties.Name="{loc:Tr Workspace_UseVariantName}"/>
                                   <c:IconButton Icon="ContentCopy"
                                                 Click="OnCopyAlternative"
-                                                ToolTip.Tip="Copy this variant to the clipboard"
-                                                AutomationProperties.Name="Copy this variant"/>
+                                                ToolTip.Tip="{loc:Tr Workspace_CopyVariantTip}"
+                                                AutomationProperties.Name="{loc:Tr Workspace_CopyVariantName}"/>
                                 </StackPanel>
                               </Grid>
                             </Border>

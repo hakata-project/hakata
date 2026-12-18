@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Hakata.Controls;
+using Hakata.Infrastructure;
 
 namespace Hakata.Views.Settings;
 
@@ -45,7 +46,7 @@ public static class SettingsSearchIndex
         for (var tabIndex = 0; tabIndex < tabs.ItemCount; tabIndex++)
         {
             if (tabs.Items[tabIndex] is not NavTabItem tab) continue;
-            var tabLabel = tab.Label ?? $"Tab {tabIndex + 1}";
+            var tabLabel = tab.Label ?? Loc.T("Settings_Search_TabFallback", tabIndex + 1);
             if (tab.Content is not ILogical root) continue;
 
             Walk(root, tabIndex, tab, tabLabel, currentSection: null, entries, ref order);
@@ -177,7 +178,9 @@ public static class SettingsSearchIndex
                     Tab = tab,
                     TabLabel = tabLabel,
                     Section = currentSection,
-                    Title = string.IsNullOrWhiteSpace(tier.Title) ? "Tier" : $"{tier.Title} tier",
+                    Title = string.IsNullOrWhiteSpace(tier.Title)
+                        ? Loc.T("Settings_Search_TierFallback")
+                        : Loc.T("Settings_Search_TierFormat", tier.Title),
                     Description = tier.Subtitle,
                     Target = tier,
                     Order = order++,
@@ -187,7 +190,7 @@ public static class SettingsSearchIndex
             case SettingsSection section:
                 // ProfilesPage binds Header dynamically to SelectedHeader; never cache a profile name in search breadcrumbs.
                 var sectionHeader = section.Name == "ProfileInspectorSection"
-                    ? "Manage profiles"
+                    ? Loc.T("Settings_Search_ManageProfiles")
                     : section.Header;
                 var nextSection = sectionHeader ?? currentSection;
                 var hasRows = false;
@@ -233,62 +236,81 @@ public static class SettingsSearchIndex
         switch (control.Name)
         {
             case "ProviderList":
-                AddEntry(entries, tabIndex, tab, tabLabel, null, "Provider name",
-                    "Name shown in the Models and Speech provider pickers", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, null, "Base URL",
-                    "OpenAI-compatible API endpoint URL (e.g. https://host/v1)", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, null, "API key",
-                    "Bearer API key (optional for local providers)", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, null, "Default model",
-                    "Provider default model used when a tier does not specify one", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, null, "Additional models",
-                    "Extra model IDs shown in the quick switcher and tier pickers", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null,
+                    Loc.T("Settings_Search_ProviderName_Title"),
+                    Loc.T("Settings_Search_ProviderName_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null,
+                    Loc.T("Settings_Search_BaseUrl_Title"),
+                    Loc.T("Settings_Search_BaseUrl_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null,
+                    Loc.T("Settings_Search_ApiKey_Title"),
+                    Loc.T("Settings_Search_ApiKey_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null,
+                    Loc.T("Settings_Search_DefaultModel_Title"),
+                    Loc.T("Settings_Search_DefaultModel_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, null,
+                    Loc.T("Settings_Search_AdditionalModels_Title"),
+                    Loc.T("Settings_Search_AdditionalModels_Desc"), null, control, ref order);
                 return true;
 
             case "CustomHeadersPanel":
-                AddEntry(entries, tabIndex, tab, tabLabel, "Advanced network", "Custom headers",
-                    "Extra HTTP headers sent on provider requests (e.g. HTTP-Referer, X-Title)", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel,
+                    Loc.T("Settings_Providers_NetworkAdvanced_Title"),
+                    Loc.T("Settings_Search_CustomHeaders_Title"),
+                    Loc.T("Settings_Search_CustomHeaders_Desc"), null, control, ref order);
                 return true;
 
             case "OpenFolderButton":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Open profile folder",
-                    "Open this profile's data folder in your file manager", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_OpenProfileFolder_Title"),
+                    Loc.T("Settings_Search_OpenProfileFolder_Desc"), null, control, ref order);
                 return true;
 
             case "CreateProfilePanel":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "New profile",
-                    "Create a new profile workspace", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_NewProfile_Title"),
+                    Loc.T("Settings_Search_NewProfile_Desc"), null, control, ref order);
                 return true;
 
             case "RenameProfilePanel":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Rename profile",
-                    "Rename the selected profile", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_RenameProfile_Title"),
+                    Loc.T("Settings_Search_RenameProfile_Desc"), null, control, ref order);
                 return true;
 
             case "SwitchProfileButton":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Switch profile",
-                    "Load the selected profile in the current window", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_SwitchProfile_Title"),
+                    Loc.T("Settings_Search_SwitchProfile_Desc"), null, control, ref order);
                 return true;
 
             case "FocusProfileButton":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Focus profile window",
-                    "Bring the other window running this profile to the front", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_FocusProfile_Title"),
+                    Loc.T("Settings_Search_FocusProfile_Desc"), null, control, ref order);
                 return true;
 
             case "ProfileActionsPanel":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "New window",
-                    "Launch the selected profile in a separate window", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Set as default",
-                    "Open the selected profile automatically on a plain launch", "Startup default profile", control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Clone profile",
-                    "Create a new profile with a copy of this profile's settings and API keys", null, control, ref order);
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Delete profile",
-                    "Delete the selected profile and all of its data", null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_NewWindow_Title"),
+                    Loc.T("Settings_Search_NewWindow_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_SetDefault_Title"),
+                    Loc.T("Settings_Search_SetDefault_Desc"),
+                    Loc.T("Settings_Search_SetDefault_Help"), control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_CloneProfile_Title"),
+                    Loc.T("Settings_Search_CloneProfile_Desc"), null, control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_DeleteProfile_Title"),
+                    Loc.T("Settings_Search_DeleteProfile_Desc"), null, control, ref order);
                 return true;
 
             case "ResetProfileButton":
-                AddEntry(entries, tabIndex, tab, tabLabel, currentSection, "Reset profile",
-                    "Erase all settings, API keys, and history in this profile to start fresh", "Forgot password", control, ref order);
+                AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
+                    Loc.T("Settings_Search_ResetProfile_Title"),
+                    Loc.T("Settings_Search_ResetProfile_Desc"),
+                    Loc.T("Settings_Search_ResetProfile_Help"), control, ref order);
                 return true;
 
             default:

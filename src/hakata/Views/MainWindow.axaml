@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Hakata.Infrastructure"
         xmlns:m="using:Hakata.Views.Main"
         xmlns:models="using:Hakata.Models"
         xmlns:vm="using:Hakata.ViewModels"
@@ -28,7 +29,7 @@
       <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Width="5" ResizeDirection="Columns"
                     Classes="paneSplitter"
                     IsVisible="{Binding Chrome.SidebarVisible}"
-                    ToolTip.Tip="Drag to resize the history sidebar"/>
+                    ToolTip.Tip="{loc:Tr Main_SidebarSplitterTip}"/>
 
       <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto">
         <m:TranslationOptionsBar x:Name="OptionsBarView" Grid.Row="0"/>

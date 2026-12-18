@@ -120,7 +120,7 @@ internal sealed class UpdateService : IUpdateService
             if (throwOnErrorStatus)
             {
                 throw new HttpRequestException(
-                    $"The update server returned an unexpected response ({response.StatusCode}).",
+                    Loc.T("Services_Updates_UnexpectedResponse", response.StatusCode),
                     null,
                     response.StatusCode);
             }

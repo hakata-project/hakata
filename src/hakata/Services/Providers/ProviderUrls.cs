@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -48,7 +49,7 @@ public static class ProviderUrls
     static string RequireAbsolute(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out _)
             ? url
-            : throw new HttpRequestException($"The provider base URL '{url}' is not an absolute URL");
+            : throw new HttpRequestException(Loc.T("Errors_ProviderBaseUrlNotAbsolute", url));
 
     // A pasted base URL may carry a query (?token=...) or a fragment: appending a suffix after it
     // would land the suffix inside the query, so every request would 404 and the pasted token

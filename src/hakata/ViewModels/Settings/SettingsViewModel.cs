@@ -22,6 +22,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly HttpClient http;
     readonly bool ownsHttp;
     readonly IThemeApplier? themeApplier;
+    readonly ILanguageApplier? languageApplier;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -35,6 +36,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private decimal transliterationMaxChars;
     [ObservableProperty] private decimal sidebarWidth;
     [ObservableProperty] private ThemeChoice selectedTheme;
+    [ObservableProperty] private UiLanguageChoice selectedUiLanguage;
     [ObservableProperty] private bool transliterationOnSource;
     [ObservableProperty] private bool saveExtras;
     [ObservableProperty] private decimal alternativesCount;
@@ -68,7 +70,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     /// <summary>The Save button says there is something to lose: any persisted field was edited
     /// since the dialog opened or the last successful Save.</summary>
-    public string SaveText => IsDirty ? "Save (unsaved changes)  Enter" : "Save  Enter";
+    public string SaveText => IsDirty
+        ? Loc.T("Settings_SaveDirty")
+        : Loc.T("Settings_Save");
 
     partial void OnIsDirtyChanged(bool value) => OnPropertyChanged(nameof(SaveText));
 
@@ -78,39 +82,68 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     string? lastSoundModel;
     string? lastSoundProvider;
 
-    public sealed record ThemeChoice(ThemeMode Value, string Label);
+    public sealed class ThemeChoice(ThemeMode value, string labelKey) : LocChoice<ThemeMode>(value, labelKey);
 
     public static IReadOnlyList<ThemeChoice> ThemeChoices { get; } =
     [
-        new(ThemeMode.System, "Follow OS"),
-        new(ThemeMode.Light, "Light"),
-        new(ThemeMode.Dark, "Dark"),
+        new(ThemeMode.System, "Settings_Display_Theme_System"),
+        new(ThemeMode.Light, "Settings_Display_Theme_Light"),
+        new(ThemeMode.Dark, "Settings_Display_Theme_Dark"),
     ];
 
-    public sealed record QuickTranslateActionChoice(QuickTranslateAction Value, string Label);
+    public sealed class UiLanguageChoice : Observable
+    {
+        readonly string? labelKey;
+        readonly string? fixedLabel;
+
+        internal UiLanguageChoice(string code, string? labelKey, string? fixedLabel = null)
+        {
+            Code = code;
+            this.labelKey = labelKey;
+            this.fixedLabel = fixedLabel;
+            if (labelKey is not null)
+                Loc.Instance.LanguageChanged += Refresh;
+        }
+
+        public string Code { get; }
+        public string Label => labelKey is not null ? Loc.T(labelKey) : fixedLabel ?? Code;
+        internal void Refresh() => OnPropertyChanged(nameof(Label));
+        public override string ToString() => Label;
+    }
+
+    public static IReadOnlyList<UiLanguageChoice> UiLanguageChoices { get; } =
+    [
+        new(Loc.SystemCode, "Settings_Display_Language_System"),
+        .. Loc.Supported.Select(o => new UiLanguageChoice(o.Code, null, o.NativeName)),
+    ];
+
+    public sealed class QuickTranslateActionChoice(QuickTranslateAction value, string labelKey)
+        : LocChoice<QuickTranslateAction>(value, labelKey);
 
     public static IReadOnlyList<QuickTranslateActionChoice> QuickTranslateActionChoices { get; } =
     [
-        new(QuickTranslateAction.ShowPopup, "Show quick translate popup"),
-        new(QuickTranslateAction.PasteResult, "Translate and paste result"),
+        new(QuickTranslateAction.ShowPopup, "Settings_Display_QuickAction_Popup"),
+        new(QuickTranslateAction.PasteResult, "Settings_Display_QuickAction_Paste"),
     ];
 
-    public sealed record SecretProtectionLevelChoice(SecretProtectionLevel Value, string Label);
+    public sealed class SecretProtectionLevelChoice(SecretProtectionLevel value, string labelKey)
+        : LocChoice<SecretProtectionLevel>(value, labelKey);
 
     public static IReadOnlyList<SecretProtectionLevelChoice> SecretProtectionLevelChoices { get; } =
     [
-        new(SecretProtectionLevel.Standard, "Standard (API keys, tokens, credentials)"),
-        new(SecretProtectionLevel.Strict, "Strict (+ payment cards, crypto keys, tighter entropy)"),
-        new(SecretProtectionLevel.Off, "Off"),
+        new(SecretProtectionLevel.Standard, "Settings_Security_Level_Standard"),
+        new(SecretProtectionLevel.Strict, "Settings_Security_Level_Strict"),
+        new(SecretProtectionLevel.Off, "Settings_Security_Level_Off"),
     ];
 
-    public sealed record QualityTierChoice(QualityTier Value, string Label);
+    public sealed class QualityTierChoice(QualityTier value, string labelKey)
+        : LocChoice<QualityTier>(value, labelKey);
 
     public static IReadOnlyList<QualityTierChoice> QuickTierChoices { get; } =
     [
-        new(QualityTier.Basic, "Basic"),
-        new(QualityTier.Standard, "Standard"),
-        new(QualityTier.Best, "Best"),
+        new(QualityTier.Basic, "Tier_Basic"),
+        new(QualityTier.Standard, "Tier_Standard"),
+        new(QualityTier.Best, "Tier_Best"),
     ];
 
     public IReadOnlyList<LangItem> QuickTargetLangChoices { get; }
@@ -191,7 +224,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         nameof(SpeechUrl), nameof(SoundVoice), nameof(SoundUrl), nameof(SpeechPricePerMinute),
         nameof(SoundPricePerMChars), nameof(CacheSound), nameof(SoundCacheEntries), nameof(Transliteration),
-        nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(TransliterationOnSource),
+        nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(SelectedUiLanguage), nameof(TransliterationOnSource),
         nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
@@ -294,8 +327,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>No provider on file: the dialog presents itself as first-run setup.</summary>
     public bool IsFirstRun { get; }
 
-    public string WindowTitle => IsFirstRun ? "Set up your provider" : "Settings";
-    public string CancelText => IsFirstRun ? "Later  Esc" : "Cancel  Esc";
+    public string WindowTitle => IsFirstRun ? Loc.T("Settings_Title_FirstRun") : Loc.T("Settings_Title");
+    public string CancelText => IsFirstRun ? Loc.T("Settings_Cancel_FirstRun") : Loc.T("Settings_Cancel");
 
     /// <summary>The dialog owns no window reference: it asks whoever wired it up to close.</summary>
     public event EventHandler? CloseRequested;
@@ -306,20 +339,22 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public SettingsViewModel(SettingsService settingsService)
         : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
-            themeApplier: null, profileSwitcher: null) { }
+            themeApplier: null, profileSwitcher: null, languageApplier: null) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http,
-        IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null)
-        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher) { }
+        IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null,
+        ILanguageApplier? languageApplier = null)
+        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier) { }
 
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
-        IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher)
+        IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier)
     {
         loading = true;
         this.settingsService = settingsService;
         this.http = http;
         this.ownsHttp = ownsHttp;
         this.themeApplier = themeApplier;
+        this.languageApplier = languageApplier;
         var settings = settingsService.Settings;
         speechUrl = settings.SpeechUrl;
         soundVoice = settings.SoundVoice;
@@ -346,6 +381,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         networkAdvancedExpanded = !string.IsNullOrWhiteSpace(proxyUrl) || CustomHeaders.Count > 0;
         sidebarWidth = (decimal)settings.SidebarWidth;
         selectedTheme = ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme) ?? ThemeChoices[0];
+        selectedUiLanguage = ResolveUiLanguageChoice(settings.UiLanguage);
         globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
         globalHotkey = string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : settings.GlobalHotkey;
         doubleCopyEnabled = settings.DoubleCopyEnabled;
@@ -356,8 +392,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         skipSecretCheckForLocalProviders = settings.SkipSecretCheckForLocalProviders;
         selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
         var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
-        QuickTargetLangChoices = [new LangItem("", "Follow main window"), .. langs];
-        QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)"), .. langs];
+        QuickTargetLangChoices = [new LangItem("", "Follow main window", "Settings_Display_QuickTargetFollow"), .. langs];
+        QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)", "Settings_Display_QuickFallbackAuto"), .. langs];
         QuickPresetChoices = new(QuickTranslatePresets.BuildChoices(settings));
         selectedQuickTargetLang = QuickTargetLangChoices.FirstOrDefault(l => string.Equals(l.Iso, settings.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
             ?? QuickTargetLangChoices[0];
@@ -400,10 +436,30 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RefreshSoundVoices();
         }
         settingsService.FavoriteModelsChanged += OnFavoriteModelsChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         // no catalog fetch on open (#0081): it lagged the dialog, and the Refresh button or a
         // connection-field edit loads the pickers on demand
         loading = false;
         baseline = CaptureSnapshot();
+    }
+
+    static UiLanguageChoice ResolveUiLanguageChoice(string? code)
+    {
+        var normalized = string.IsNullOrWhiteSpace(code) ? Loc.SystemCode : code.Trim();
+        return UiLanguageChoices.FirstOrDefault(c => string.Equals(c.Code, normalized, StringComparison.OrdinalIgnoreCase))
+            ?? UiLanguageChoices[0];
+    }
+
+    partial void OnSelectedUiLanguageChanged(UiLanguageChoice value)
+    {
+        if (!loading && value is not null)
+            languageApplier?.Apply(value.Code);
+    }
+
+    void OnLanguageChanged()
+    {
+        Notify(nameof(WindowTitle), nameof(CancelText), nameof(SaveText),
+            nameof(SpeechUrlHint), nameof(SoundUrlHint));
     }
 
     void RefreshQuickPresetChoices()
@@ -494,6 +550,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public void Dispose()
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        languageApplier?.Apply(settingsService.Settings.UiLanguage);
         settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();
         Glossary.Dispose();

@@ -60,12 +60,28 @@ internal sealed partial class UpdateViewModel : Observable
         Render(this.installer.CanStage
             ? this.installer.HasPendingUpdate ? UpdateViewState.Staged : UpdateViewState.Ready
             : this.installer.IsAvailable ? UpdateViewState.InfoElevated : UpdateViewState.InfoPortable);
+
+        var weak = new WeakReference<UpdateViewModel>(this);
+        Action? onLanguageChanged = null;
+        onLanguageChanged = () =>
+        {
+            if (weak.TryGetTarget(out var vm))
+            {
+                vm.Notify(nameof(Heading), nameof(VersionSummary), nameof(StateText),
+                    nameof(IgnoreText), nameof(ReleaseNotes), nameof(Notes));
+            }
+            else if (onLanguageChanged is not null)
+            {
+                Loc.Instance.LanguageChanged -= onLanguageChanged;
+            }
+        };
+        Loc.Instance.LanguageChanged += onLanguageChanged;
     }
 
-    public string Heading => "A new version is available";
+    public string Heading => Loc.T("VM_Update_Heading");
     public string NewVersion => $"v{resp.Tag}";
     public string CurrentVersion => $"v{metadata.Version}";
-    public string VersionSummary => $"You are running {CurrentVersion}.";
+    public string VersionSummary => Loc.T("VM_Update_VersionSummary", CurrentVersion);
 
     /// <summary>The notes as plain text (the fallback and what tests read); the window draws <see cref="Notes"/>.</summary>
     public string ReleaseNotes => ReleaseNotesFormatter.ToPlainText(resp.ReleaseNotes);
@@ -79,16 +95,15 @@ internal sealed partial class UpdateViewModel : Observable
     // what the current state says, apart from Status (a refused link)
     public string StateText => State switch
     {
-        UpdateViewState.InfoPortable =>
-            "Portable: verify the zip against SHA256SUMS.txt on the release page, then unpack it over this folder. Settings are kept.",
+        UpdateViewState.InfoPortable => Loc.T("VM_Update_StateInfoPortable"),
         UpdateViewState.InfoElevated => stagedVersion is { Length: > 0 }
-            ? $"v{stagedVersion} downloaded - applies on the next launch without admin rights."
-            : "Running as administrator - relaunch normally to download and install updates, or use the release page.",
-        UpdateViewState.Downloading => "Downloading…",
-        UpdateViewState.DownloadFailed => "The download could not be completed - try again, or use the release page.",
-        UpdateViewState.Staged => $"v{stagedVersion} downloaded - applies on next restart.",
-        UpdateViewState.RestartFailed => "The restart could not be started.",
-        UpdateViewState.DiscardFailed => "The downloaded update could not be removed.",
+            ? Loc.T("VM_Update_StateInfoElevatedStaged", stagedVersion)
+            : Loc.T("VM_Update_StateInfoElevated"),
+        UpdateViewState.Downloading => Loc.T("VM_Update_StateDownloading"),
+        UpdateViewState.DownloadFailed => Loc.T("VM_Update_StateDownloadFailed"),
+        UpdateViewState.Staged => Loc.T("VM_Update_StateStaged", stagedVersion),
+        UpdateViewState.RestartFailed => Loc.T("VM_Update_StateRestartFailed"),
+        UpdateViewState.DiscardFailed => Loc.T("VM_Update_StateDiscardFailed"),
         _ => "",
     };
 
@@ -100,7 +115,7 @@ internal sealed partial class UpdateViewModel : Observable
     public bool CanDownload => State is UpdateViewState.Ready or UpdateViewState.DownloadFailed;
     public bool ShowRestart => IsStagedState;
     public bool ShowProgress => State == UpdateViewState.Downloading || IsStagedState;
-    public string IgnoreText => IsStagedState ? "Discard download" : "Ignore";
+    public string IgnoreText => IsStagedState ? Loc.T("VM_Update_DiscardDownload") : Loc.T("VM_Update_Ignore");
 
     public bool IsOpenLinkEnabled => LinkGuard.IsFetchableLink(resp.Url, out _);
 
@@ -184,6 +199,6 @@ internal sealed partial class UpdateViewModel : Observable
     {
         // resp.Url must be a trusted HTTPS release page for the app repository before reaching the OS handler
         if (!UpdateService.IsTrustedReleaseUrl(resp.Url, metadata) || !LinkGuard.OpenExternal(resp.Url))
-            Status = "Could not open the release page: unsafe or unopenable link.";
+            Status = Loc.T("VM_Update_OpenLinkFailed");
     }
 }

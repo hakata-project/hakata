@@ -26,6 +26,22 @@ public sealed partial class ModelMenuViewModel : Observable
         this.tier = tier;
         this.setStatus = setStatus;
         this.refreshHeaderLabel = refreshHeaderLabel;
+
+        var weak = new WeakReference<ModelMenuViewModel>(this);
+        Action? onLanguageChanged = null;
+        onLanguageChanged = () =>
+        {
+            if (weak.TryGetTarget(out var vm))
+            {
+                if (vm.ModelMenuTitle.Length > 0)
+                    _ = vm.LoadModelMenuAsync();
+            }
+            else if (onLanguageChanged is not null)
+            {
+                Loc.Instance.LanguageChanged -= onLanguageChanged;
+            }
+        };
+        Loc.Instance.LanguageChanged += onLanguageChanged;
     }
 
     /// <summary>One row of the header model menu; an empty <see cref="ModelChoice.Id"/> means the provider's default.</summary>
@@ -43,12 +59,12 @@ public sealed partial class ModelMenuViewModel : Observable
         if (!settingsService.Settings.HasProvider)
         {
             // the menu then offers only its Settings row
-            ModelMenuTitle = "Model";
-            ModelMenuStatus = "no provider connected";
+            ModelMenuTitle = Loc.T("VM_ModelMenu_TitleEmpty");
+            ModelMenuStatus = Loc.T("VM_ModelMenu_NoProvider");
             ModelChoices.Clear();
             return Task.CompletedTask;
         }
-        ModelMenuTitle = $"Model - {TierName(tier())} tier";
+        ModelMenuTitle = Loc.T("VM_ModelMenu_TitleTier", TierName(tier()));
         ModelMenuStatus = "";
         FillModelChoices();
         return Task.CompletedTask;
@@ -66,7 +82,7 @@ public sealed partial class ModelMenuViewModel : Observable
         ModelChoices.Clear();
         // the provider's own default gets its own row (empty id = send the default)
         if (fallback.Length > 0)
-            ModelChoices.Add(new ModelChoice("", $"provider default · {fallback}", ProviderConfig.SameName(fallback, current)));
+            ModelChoices.Add(new ModelChoice("", Loc.T("VM_ModelMenu_ProviderDefault", fallback), ProviderConfig.SameName(fallback, current)));
         foreach (var id in offered)
             if (!ProviderConfig.SameName(id, fallback))
                 ModelChoices.Add(new ModelChoice(id, id, ProviderConfig.SameName(id, current)));
@@ -98,20 +114,20 @@ public sealed partial class ModelMenuViewModel : Observable
             // Mutate applies before it saves, so the pick is already live - only the persist
             // failed; say so and still republish the header label
             refreshHeaderLabel();
-            setStatus("Model switched, but settings could not be saved: " + ex.Message);
+            setStatus(Loc.T("VM_ModelMenu_PickSaveFailed", ex.Message));
             return;
         }
         setStatus(picked.Length > 0
-            ? $"{TierName(currentTier)} tier now sends {picked}"
-            : $"{TierName(currentTier)} tier back on the provider default");
+            ? Loc.T("VM_ModelMenu_TierSendsModel", TierName(currentTier), picked)
+            : Loc.T("VM_ModelMenu_TierBackToDefault", TierName(currentTier)));
         refreshHeaderLabel(); // republishes the header label
         FillModelChoices();
     }
 
     static string TierName(QualityTier value) => value switch
     {
-        QualityTier.Basic => "Basic",
-        QualityTier.Best => "Best",
-        _ => "Standard",
+        QualityTier.Basic => Loc.T("VM_Tier_Basic"),
+        QualityTier.Best => Loc.T("VM_Tier_Best"),
+        _ => Loc.T("VM_Tier_Standard"),
     };
 }

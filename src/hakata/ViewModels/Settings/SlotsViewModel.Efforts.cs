@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using Hakata.Infrastructure;
 using Hakata.Services;
 
 namespace Hakata.ViewModels;
@@ -11,7 +12,7 @@ public sealed partial class SlotsViewModel
     /// <summary>One row of an effort dropdown. The empty value is the provider default, which sends no parameter.</summary>
     public sealed record EffortChoice(string Value)
     {
-        public string Label => Value.Length == 0 ? "provider default" : Value;
+        public string Label => Value.Length == 0 ? Loc.T("SettingsVM_Slots_ProviderDefault") : Value;
         public override string ToString() => Label;
     }
 
@@ -93,11 +94,19 @@ public sealed partial class SlotsViewModel
         FillEfforts(BestEfforts, best, BestEffort);
 
         // the whole explanation lives in the tooltip beside the label: the dialog stays a form
-        EffortHint = "Each tier offers the efforts its own provider publishes for the model it sends to " +
-                     "(OpenRouter: reasoning.supported_efforts; a provider that namespaces its metadata nests the same " +
-                     "list under that namespace, as reasoning.supported); a model that publishes " +
-                     "none gets the common names. Sent as reasoning_effort to reasoning models; the empty choice sends " +
-                     "nothing. A tier that sets an effort also drops the temperature, which reasoning models reject.";
+        EffortHint = Loc.T("SettingsVM_Slots_EffortHint");
+        RaiseEffortChoices();
+    }
+
+    void RefreshEffortLabels()
+    {
+        foreach (var target in new[] { EffortChoices, BasicEfforts, StandardEfforts, BestEfforts })
+        {
+            if (target.Count == 0) continue;
+            var items = target.ToList();
+            target.Clear();
+            foreach (var item in items) target.Add(item);
+        }
         RaiseEffortChoices();
     }
 

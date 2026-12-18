@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Hakata.Infrastructure;
 
 namespace Hakata.Controls;
 
@@ -32,6 +33,22 @@ public class HelpDot : Button
         set => SetValue(ExplanationProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
+        Sync();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnLanguageChanged() => Sync();
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -40,7 +57,7 @@ public class HelpDot : Button
 
     void Sync()
     {
-        AutomationProperties.SetName(this, Explanation ?? "Help");
+        AutomationProperties.SetName(this, Explanation ?? Loc.T("Controls_HelpDot_Help"));
         ToolTip.SetTip(this, Explanation);
     }
 

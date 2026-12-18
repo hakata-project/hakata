@@ -16,6 +16,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Infrastructure;
 using Material.Icons;
 
 namespace Hakata.Controls;
@@ -41,10 +42,8 @@ public class ModelPicker : UserControl
     public static readonly StyledProperty<bool> ShowClearButtonProperty =
         AvaloniaProperty.Register<ModelPicker, bool>(nameof(ShowClearButton), true);
 
-    public static readonly StyledProperty<string> EmptyHintProperty =
-        AvaloniaProperty.Register<ModelPicker, string>(
-            nameof(EmptyHint),
-            "No models loaded yet. Click Reload above or type a model ID.");
+    public static readonly StyledProperty<string?> EmptyHintProperty =
+        AvaloniaProperty.Register<ModelPicker, string?>(nameof(EmptyHint));
 
     public static readonly StyledProperty<bool> IsDropDownOpenProperty =
         AvaloniaProperty.Register<ModelPicker, bool>(
@@ -95,11 +94,13 @@ public class ModelPicker : UserControl
         set => SetValue(ShowClearButtonProperty, value);
     }
 
-    public string EmptyHint
+    public string? EmptyHint
     {
         get => GetValue(EmptyHintProperty);
         set => SetValue(EmptyHintProperty, value);
     }
+
+    string EffectiveEmptyHint => EmptyHint ?? Loc.T("Controls_ModelPicker_EmptyHint");
 
     public bool IsDropDownOpen
     {
@@ -130,8 +131,6 @@ public class ModelPicker : UserControl
             IconSize = 13,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTip.SetTip(clearButton, "Clear (use default)");
-        AutomationProperties.SetName(clearButton, "Clear");
         clearButton.Click += OnClearClick;
 
         dropButton = new IconButton
@@ -141,7 +140,6 @@ public class ModelPicker : UserControl
             IconSize = 16,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(dropButton, "Browse models");
         dropButton.Click += OnDropClick;
 
         inputBox = new TextBox
@@ -158,12 +156,7 @@ public class ModelPicker : UserControl
         inputBox.TextChanged += OnInputTextChanged;
         inputBox.KeyDown += OnInputKeyDown;
 
-        list = new PickerList
-        {
-            SearchPlaceholder = "Search…",
-            EmptyText = "No matches",
-            SearchAutomationName = "Search models",
-        };
+        list = new PickerList();
         list.RowCommitted += (_, row) =>
         {
             Text = row.Id;
@@ -200,23 +193,44 @@ public class ModelPicker : UserControl
         root.Children.Add(popup);
         Content = root;
 
+        SyncLocalizedLabels();
         UpdateButtons();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         if (watchedItems is not null)
         {
             watchedItems.CollectionChanged -= OnItemsChanged;
             watchedItems.CollectionChanged += OnItemsChanged;
         }
+        OnLanguageChanged();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (watchedItems is not null) watchedItems.CollectionChanged -= OnItemsChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnLanguageChanged()
+    {
+        SyncLocalizedLabels();
+        UpdateButtons();
+        if (IsDropDownOpen) SyncPopupItems();
+    }
+
+    void SyncLocalizedLabels()
+    {
+        ToolTip.SetTip(clearButton, Loc.T("Controls_ModelPicker_ClearTip"));
+        AutomationProperties.SetName(clearButton, Loc.T("Controls_ModelPicker_ClearName"));
+        AutomationProperties.SetName(dropButton, Loc.T("Controls_ModelPicker_BrowseName"));
+        list.SearchAutomationName = Loc.T("Controls_ModelPicker_SearchName");
+        list.RefreshLocalizedLabels();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -362,15 +376,16 @@ public class ModelPicker : UserControl
 
     void ShowEmptyHint()
     {
+        var hint = EffectiveEmptyHint;
         var hintBlock = new TextBlock
         {
-            Text = EmptyHint,
+            Text = hint,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 280,
             FontSize = 12,
             Focusable = true,
         };
-        AutomationProperties.SetName(hintBlock, EmptyHint);
+        AutomationProperties.SetName(hintBlock, hint);
         var flyout = new Flyout
         {
             Content = hintBlock,
@@ -438,8 +453,8 @@ public class ModelPicker : UserControl
                     IsStarred: isFav,
                     HasRowAction: canStar,
                     RowActionIcon: isFav ? MaterialIconKind.Star : MaterialIconKind.StarOutline,
-                    RowActionTip: isFav ? "Remove from favorites" : "Add to favorites",
-                    RowActionName: isFav ? $"Unstar {id}" : $"Star {id}");
+                    RowActionTip: isFav ? Loc.T("Controls_ModelPicker_RemoveFavoriteTip") : Loc.T("Controls_ModelPicker_AddFavoriteTip"),
+                    RowActionName: isFav ? Loc.T("Controls_ModelPicker_UnstarName", id) : Loc.T("Controls_ModelPicker_StarName", id));
                 if (isFav) favRows.Add(row);
                 else otherRows.Add(row);
             }
@@ -530,11 +545,11 @@ public class ModelPicker : UserControl
         var hasItems = HasItems();
         if (!hasItems && IsDropDownOpen) IsDropDownOpen = false;
         dropButton.Opacity = IsEnabled && hasItems ? 0.8 : 0.4;
-        AutomationProperties.SetHelpText(dropButton, hasItems ? null : EmptyHint);
+        AutomationProperties.SetHelpText(dropButton, hasItems ? null : EffectiveEmptyHint);
         dropButton.Icon = IsDropDownOpen ? MaterialIconKind.MenuUp : MaterialIconKind.MenuDown;
         var tip = hasItems
-            ? "Browse available models"
-            : "No models loaded yet - click Reload or type a model ID";
+            ? Loc.T("Controls_ModelPicker_BrowseTip")
+            : Loc.T("Controls_ModelPicker_NoModelsTip");
         if (tip != lastDropTip)
         {
             lastDropTip = tip;

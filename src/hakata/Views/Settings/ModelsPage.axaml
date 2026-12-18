@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.ModelsPage"
              x:DataType="vm:SettingsViewModel"
@@ -17,13 +18,13 @@
 
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
-                          Title="Model routing"
-                          Subtitle="Choose which provider, model, and reasoning effort each quality tier uses."
-                          HelpExplanation="Each quality tier - Basic, Standard, Best - can pick its own provider, model, and reasoning effort. Leave a model empty to use that provider's default model. Detect and transliteration stay on Basic, while alternatives and word insights follow the tier you translated with.">
-      <c:IconButton Classes="settings" Icon="Refresh" Label="Reload"
+                          Title="{loc:Tr Settings_Models_Title}"
+                          Subtitle="{loc:Tr Settings_Models_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Models_Help}">
+      <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_Common_Reload_Label}"
                     Command="{Binding Providers.RefreshModelsCommand}"
-                    ToolTip.Tip="Load or refresh every provider's model list"
-                    AutomationProperties.Name="Reload models"/>
+                    ToolTip.Tip="{loc:Tr Settings_Models_Reload_Tip}"
+                    AutomationProperties.Name="{loc:Tr Settings_Common_ReloadModels_AutoName}"/>
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
@@ -33,134 +34,134 @@
         <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
         <TextBlock Classes="hint"
-                   Text="Model lists from your providers aren't loaded yet - click Reload above to fetch them, or type a model ID."
+                   Text="{loc:Tr Settings_Models_LoadHint}"
                    IsVisible="{Binding Providers.ShowLoadHint}"/>
 
-        <c:SettingsSection Header="Quality tiers"
-                           Description="Leave a model empty to use the provider's default model."
+        <c:SettingsSection Header="{loc:Tr Settings_Models_Tiers_Header}"
+                           Description="{loc:Tr Settings_Models_Tiers_Desc}"
                            Spacing="10">
           <StackPanel Spacing="8">
-            <Grid Classes="fieldRow" ColumnDefinitions="100,*,156">
-              <TextBlock Grid.Column="0" Classes="field" Text="Tier"/>
+            <Grid Classes="fieldRow" ColumnDefinitions="100,*,228">
+              <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Width="120" Margin="0,0,8,0" Classes="field" Text="Provider"
+                <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field" Text="{loc:Tr Settings_Common_Provider_Label}"
                            IsVisible="{Binding Providers.HasMultipleProviders}"/>
-                <TextBlock Grid.Column="1" Classes="field" Text="Model"/>
+                <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
               </Grid>
-              <TextBlock Grid.Column="2" Classes="field" Text="Effort"/>
+              <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
             </Grid>
 
-            <c:TierRoutingRow Title="Basic" Subtitle="Detect &amp; translit"
+            <c:TierRoutingRow Title="{loc:Tr Settings_Models_Basic_Title}" Subtitle="{loc:Tr Settings_Models_Basic_Subtitle}"
                               ShowProvider="{Binding Providers.HasMultipleProviders}"
                               Providers="{Binding Slots.BasicProviders}"
                               SelectedProvider="{Binding Slots.BasicProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
-                              ProviderToolTip="Provider for the Basic tier"
-                              ProviderAutomationName="Basic tier provider"
+                              ProviderToolTip="{loc:Tr Settings_Models_Basic_ProviderTip}"
+                              ProviderAutomationName="{loc:Tr Settings_Models_Basic_ProviderAutoName}"
                               ModelText="{Binding Slots.BasicModel, Mode=TwoWay}"
                               Models="{Binding Slots.BasicProviderModels}"
                               FavoriteModels="{Binding FavoriteModels}"
                               ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
                               ModelPlaceholder="{Binding Slots.BasicFallbackHint}"
                               ModelToolTip="{Binding Slots.BasicRouteTip}"
-                              ModelAutomationName="Basic tier model"
+                              ModelAutomationName="{loc:Tr Settings_Models_Basic_ModelAutoName}"
                               Efforts="{Binding Slots.BasicEfforts}"
                               SelectedEffort="{Binding Slots.BasicEffortChoice, Mode=TwoWay}"
                               EffortTemplate="{StaticResource EffortChoiceTemplate}"
-                              EffortToolTip="Reasoning effort for the Basic tier"
-                              EffortAutomationName="Basic tier reasoning effort"/>
+                              EffortToolTip="{loc:Tr Settings_Models_Basic_EffortTip}"
+                              EffortAutomationName="{loc:Tr Settings_Models_Basic_EffortAutoName}"/>
 
-            <c:TierRoutingRow Title="Standard" Subtitle="Everyday runs"
+            <c:TierRoutingRow Title="{loc:Tr Settings_Models_Standard_Title}" Subtitle="{loc:Tr Settings_Models_Standard_Subtitle}"
                               ShowProvider="{Binding Providers.HasMultipleProviders}"
                               Providers="{Binding Slots.StandardProviders}"
                               SelectedProvider="{Binding Slots.StandardProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
-                              ProviderToolTip="Provider for the Standard tier"
-                              ProviderAutomationName="Standard tier provider"
+                              ProviderToolTip="{loc:Tr Settings_Models_Standard_ProviderTip}"
+                              ProviderAutomationName="{loc:Tr Settings_Models_Standard_ProviderAutoName}"
                               ModelText="{Binding Slots.StandardModel, Mode=TwoWay}"
                               Models="{Binding Slots.StandardProviderModels}"
                               FavoriteModels="{Binding FavoriteModels}"
                               ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
                               ModelPlaceholder="{Binding Slots.StandardFallbackHint}"
                               ModelToolTip="{Binding Slots.StandardRouteTip}"
-                              ModelAutomationName="Standard tier model"
+                              ModelAutomationName="{loc:Tr Settings_Models_Standard_ModelAutoName}"
                               Efforts="{Binding Slots.StandardEfforts}"
                               SelectedEffort="{Binding Slots.StandardEffortChoice, Mode=TwoWay}"
                               EffortTemplate="{StaticResource EffortChoiceTemplate}"
-                              EffortToolTip="Reasoning effort for the Standard tier"
-                              EffortAutomationName="Standard tier reasoning effort"/>
+                              EffortToolTip="{loc:Tr Settings_Models_Standard_EffortTip}"
+                              EffortAutomationName="{loc:Tr Settings_Models_Standard_EffortAutoName}"/>
 
-            <c:TierRoutingRow Title="Best" Subtitle="Nuanced &amp; complex"
+            <c:TierRoutingRow Title="{loc:Tr Settings_Models_Best_Title}" Subtitle="{loc:Tr Settings_Models_Best_Subtitle}"
                               ShowProvider="{Binding Providers.HasMultipleProviders}"
                               Providers="{Binding Slots.BestProviders}"
                               SelectedProvider="{Binding Slots.BestProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
-                              ProviderToolTip="Provider for the Best tier"
-                              ProviderAutomationName="Best tier provider"
+                              ProviderToolTip="{loc:Tr Settings_Models_Best_ProviderTip}"
+                              ProviderAutomationName="{loc:Tr Settings_Models_Best_ProviderAutoName}"
                               ModelText="{Binding Slots.BestModel, Mode=TwoWay}"
                               Models="{Binding Slots.BestProviderModels}"
                               FavoriteModels="{Binding FavoriteModels}"
                               ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
                               ModelPlaceholder="{Binding Slots.BestFallbackHint}"
                               ModelToolTip="{Binding Slots.BestRouteTip}"
-                              ModelAutomationName="Best tier model"
+                              ModelAutomationName="{loc:Tr Settings_Models_Best_ModelAutoName}"
                               Efforts="{Binding Slots.BestEfforts}"
                               SelectedEffort="{Binding Slots.BestEffortChoice, Mode=TwoWay}"
                               EffortTemplate="{StaticResource EffortChoiceTemplate}"
-                              EffortToolTip="Reasoning effort for the Best tier"
-                              EffortAutomationName="Best tier reasoning effort"/>
+                              EffortToolTip="{loc:Tr Settings_Models_Best_EffortTip}"
+                              EffortAutomationName="{loc:Tr Settings_Models_Best_EffortAutoName}"/>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="Default reasoning effort"
-                           Description="Applies to all tiers unless overridden above."
+        <c:SettingsSection Header="{loc:Tr Settings_Models_DefaultEffort_Header}"
+                           Description="{loc:Tr Settings_Models_DefaultEffort_Desc}"
                            Spacing="6">
           <c:SettingsSection.HeaderAction>
             <c:HelpDot Explanation="{Binding Slots.EffortHint}"/>
           </c:SettingsSection.HeaderAction>
-          <c:SettingsRow Title="All tiers"
-                         Description="Base reasoning effort sent when a tier does not specify its own">
+          <c:SettingsRow Title="{loc:Tr Settings_Models_AllTiers_Title}"
+                         Description="{loc:Tr Settings_Models_AllTiers_Desc}">
             <c:SearchablePicker x:Name="EffortBox" MinWidth="180" ShowSearch="False"
                       ItemsSource="{Binding Slots.EffortChoices}"
                       SelectedItem="{Binding Slots.ReasoningEffortChoice, Mode=TwoWay}"
                       ItemTemplate="{StaticResource EffortChoiceTemplate}"
-                      ToolTip.Tip="Default effort; the per-tier fields above override it"
-                      AutomationProperties.Name="Default reasoning effort for all tiers"/>
+                      ToolTip.Tip="{loc:Tr Settings_Models_AllTiers_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_Models_AllTiers_AutoName}"/>
           </c:SettingsRow>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="Translation fidelity"
-                           Description="How closely translations stick to the source wording by default.">
+        <c:SettingsSection Header="{loc:Tr Settings_Models_Fidelity_Header}"
+                           Description="{loc:Tr Settings_Models_Fidelity_Desc}">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="Wording style"
-                         Description="Balanced (0.2) is recommended for most translations"
-                         HelpExplanation="Controls how literal vs. creative the translation is (model temperature). Exact (0.0) stays as close and consistent as possible; Balanced (0.2, default) works best for most translations; Natural (0.6) and Creative (1.0) allow freer phrasing. Ignored by reasoning models.">
+          <c:SettingsRow Title="{loc:Tr Settings_Models_WordingStyle_Title}"
+                         Description="{loc:Tr Settings_Models_WordingStyle_Desc}"
+                         HelpExplanation="{loc:Tr Settings_Models_WordingStyle_Help}">
             <StackPanel Spacing="4">
               <Border Classes="segTrack neutral" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                  <ToggleButton x:Name="ExactFidelityBtn" Classes="seg neutral" Content="Exact" Padding="12,5"
+                  <ToggleButton x:Name="ExactFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityExact_Content}" Padding="12,5"
                                 Command="{Binding SelectExactFidelityCommand}"
                                 IsChecked="{Binding IsExactFidelity, Mode=OneWay}"
-                                ToolTip.Tip="Most literal and consistent wording (0.0)"
-                                AutomationProperties.Name="Wording style: Exact"/>
-                  <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg neutral" Content="Balanced" Padding="12,5"
+                                ToolTip.Tip="{loc:Tr Settings_Models_FidelityExact_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Models_FidelityExact_AutoName}"/>
+                  <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityBalanced_Content}" Padding="12,5"
                                 Command="{Binding SelectBalancedFidelityCommand}"
                                 IsChecked="{Binding IsBalancedFidelity, Mode=OneWay}"
-                                ToolTip.Tip="Accurate with natural phrasing (0.2, default)"
-                                AutomationProperties.Name="Wording style: Balanced"/>
-                  <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg neutral" Content="Natural" Padding="12,5"
+                                ToolTip.Tip="{loc:Tr Settings_Models_FidelityBalanced_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Models_FidelityBalanced_AutoName}"/>
+                  <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityNatural_Content}" Padding="12,5"
                                 Command="{Binding SelectNaturalFidelityCommand}"
                                 IsChecked="{Binding IsNaturalFidelity, Mode=OneWay}"
-                                ToolTip.Tip="Freer, more idiomatic phrasing (0.6)"
-                                AutomationProperties.Name="Wording style: Natural"/>
-                  <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg neutral" Content="Creative" Padding="12,5"
+                                ToolTip.Tip="{loc:Tr Settings_Models_FidelityNatural_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Models_FidelityNatural_AutoName}"/>
+                  <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityCreative_Content}" Padding="12,5"
                                 Command="{Binding SelectCreativeFidelityCommand}"
                                 IsChecked="{Binding IsCreativeFidelity, Mode=OneWay}"
-                                ToolTip.Tip="Varied and expressive phrasing (1.0)"
-                                AutomationProperties.Name="Wording style: Creative"/>
+                                ToolTip.Tip="{loc:Tr Settings_Models_FidelityCreative_Tip}"
+                                AutomationProperties.Name="{loc:Tr Settings_Models_FidelityCreative_AutoName}"/>
                 </StackPanel>
               </Border>
-              <TextBlock Classes="hint" Text="Ignored on tiers where reasoning effort is set."
+              <TextBlock Classes="hint" Text="{loc:Tr Settings_Models_EffortOverridesFidelity}"
                          IsVisible="{Binding ShowEffortOverridesFidelity}"/>
             </StackPanel>
           </c:SettingsRow>
@@ -169,64 +170,64 @@
 
           <StackPanel Spacing="8">
             <c:DisclosureToggle IsChecked="{Binding ModelsAdvancedExpanded, Mode=TwoWay}"
-                                Label="Advanced"
-                                AutomationProperties.Name="Toggle advanced model parameters"/>
+                                Label="{loc:Tr Settings_Models_Advanced_Label}"
+                                AutomationProperties.Name="{loc:Tr Settings_Models_Advanced_AutoName}"/>
 
             <StackPanel Spacing="10" IsVisible="{Binding ModelsAdvancedExpanded}">
-              <c:SettingsRow Title="Exact temperature"
-                             Description="Fine-tune sampling randomness (0.0 to 2.0)">
+              <c:SettingsRow Title="{loc:Tr Settings_Models_Temperature_Title}"
+                             Description="{loc:Tr Settings_Models_Temperature_Desc}">
                 <StackPanel Spacing="4">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <NumericUpDown x:Name="TemperatureBox"
                                    Minimum="0" Maximum="2" Increment="0.1" FormatString="0.0#"
                                    Value="{Binding Temperature, Mode=TwoWay}"
-                                   AutomationProperties.Name="Exact temperature"/>
-                    <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="Reset"
+                                   AutomationProperties.Name="{loc:Tr Settings_Models_Temperature_Title}"/>
+                    <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Common_Reset_Label}"
                                   Command="{Binding ResetTemperatureCommand}"
-                                  ToolTip.Tip="Back to Balanced (0.2)"
-                                  AutomationProperties.Name="Reset temperature to default"/>
+                                  ToolTip.Tip="{loc:Tr Settings_Models_ResetTemperature_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_ResetTemperature_AutoName}"/>
                   </StackPanel>
-                  <TextBlock Classes="hint error" Text="High creativity (&gt; 1.0) may reduce translation accuracy."
+                  <TextBlock Classes="hint error" Text="{loc:Tr Settings_Models_HighCreativityWarning}"
                              IsVisible="{Binding ShowHighCreativityWarning}"/>
                 </StackPanel>
               </c:SettingsRow>
 
-              <c:SettingsRow Title="Limit output length"
-                             Description="Leave off to let the provider choose the maximum response length"
-                             HelpExplanation="Sets max_tokens on requests. Only needed if a provider or gateway requires an explicit output limit or cuts off long translations."
+              <c:SettingsRow Title="{loc:Tr Settings_Models_LimitMaxTokens_Title}"
+                             Description="{loc:Tr Settings_Models_LimitMaxTokens_Desc}"
+                             HelpExplanation="{loc:Tr Settings_Models_LimitMaxTokens_Help}"
                              ShowDivider="True">
                 <ToggleSwitch x:Name="LimitMaxTokensToggle"
                               IsChecked="{Binding LimitMaxTokens, Mode=TwoWay}"
-                              AutomationProperties.Name="Limit output length"/>
+                              AutomationProperties.Name="{loc:Tr Settings_Models_LimitMaxTokens_Title}"/>
               </c:SettingsRow>
 
-              <c:SettingsRow Title="Max tokens"
-                             Description="Maximum output tokens per response"
+              <c:SettingsRow Title="{loc:Tr Settings_Models_MaxTokens_Title}"
+                             Description="{loc:Tr Settings_Models_MaxTokens_Desc}"
                              IsVisible="{Binding LimitMaxTokens}"
                              ShowDivider="True">
                 <NumericUpDown x:Name="MaxTokensBox"
                                Minimum="1" Maximum="1000000" Increment="256" FormatString="0"
                                Value="{Binding MaxTokens, Mode=TwoWay}"
-                               AutomationProperties.Name="Maximum output tokens"/>
+                               AutomationProperties.Name="{loc:Tr Settings_Models_MaxTokens_AutoName}"/>
               </c:SettingsRow>
 
-              <c:SettingsRow Title="Auto-split long texts"
-                             Description="Split long inputs by paragraphs or sentences with context carried across parts"
-                             HelpExplanation="Prevents providers and local models from truncating or rejecting long inputs. Turn off to always send the entire text in one request."
+              <c:SettingsRow Title="{loc:Tr Settings_Models_AutoSplit_Title}"
+                             Description="{loc:Tr Settings_Models_AutoSplit_Desc}"
+                             HelpExplanation="{loc:Tr Settings_Models_AutoSplit_Help}"
                              ShowDivider="True">
                 <ToggleSwitch x:Name="ChunkLongInputToggle"
                               IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
-                              AutomationProperties.Name="Auto-split long texts"/>
+                              AutomationProperties.Name="{loc:Tr Settings_Models_AutoSplit_Title}"/>
               </c:SettingsRow>
 
-              <c:SettingsRow Title="Split threshold"
-                             Description="Characters above which auto-splitting starts (lower for small local context windows)"
+              <c:SettingsRow Title="{loc:Tr Settings_Models_SplitThreshold_Title}"
+                             Description="{loc:Tr Settings_Models_SplitThreshold_Desc}"
                              IsVisible="{Binding ChunkLongInput}"
                              ShowDivider="True">
                 <NumericUpDown x:Name="ChunkThresholdBox"
                                Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
                                Value="{Binding ChunkThreshold, Mode=TwoWay}"
-                               AutomationProperties.Name="Split threshold in characters"/>
+                               AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
               </c:SettingsRow>
             </StackPanel>
           </StackPanel>

@@ -28,13 +28,15 @@ public sealed partial class SlotsViewModel
     void FillProviders(ObservableCollection<ProviderChoice> target, string? stored)
     {
         var first = owner.Providers.Rows.FirstOrDefault();
-        var defaultLabel = first is null ? "Default" : $"Default ({first.Label})";
+        var defaultLabel = first is null
+            ? Loc.T("SettingsVM_Slots_DefaultProvider")
+            : Loc.T("SettingsVM_Slots_DefaultProviderNamed", first.Label);
         var wanted = new List<ProviderChoice> { new("", defaultLabel) };
         foreach (var row in owner.Providers.Rows)
             wanted.Add(new ProviderChoice(row.Label, row.Label));
         var name = stored?.Trim() ?? "";
         if (name.Length > 0 && !wanted.Any(p => ProviderConfig.SameName(p.Value, name)))
-            wanted.Add(new ProviderChoice(name, $"{name} (missing)"));
+            wanted.Add(new ProviderChoice(name, Loc.T("SettingsVM_Slots_MissingProvider", name)));
 
         CollectionSync.ReplaceIfChanged(target, wanted);
     }
@@ -144,7 +146,7 @@ public sealed partial class SlotsViewModel
         if (CatalogApi.PublishedPriceFor(row.ChatCatalog, id) is not { } price) return;
         (PublishedInput, PublishedOutput, HasPublishedPrices) = (price.Input, price.Output, true);
         if (reportStatus)
-            owner.Providers.AppendStatus($" Prices from the listing: {price.Input} in / {price.Output} out per 1M tokens.");
+            owner.Providers.AppendStatus(" " + Loc.T("SettingsVM_Slots_PricesFromListing", price.Input, price.Output));
     }
 
     /// <summary>Rebuilds the slot pickers from the fresh listings, then the slot labels.</summary>

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Main.MainHeader"
@@ -11,12 +12,12 @@
     <Grid ColumnDefinitions="Auto,*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <c:IconButton x:Name="SidebarToggle" Icon="Menu" IconSize="16" Padding="6,3" MinHeight="28"
-                      Command="{Binding Chrome.ToggleSidebarCommand}" ToolTip.Tip="Toggle sidebar (history)"
-                      AutomationProperties.Name="Toggle history sidebar"/>
+                      Command="{Binding Chrome.ToggleSidebarCommand}" ToolTip.Tip="{loc:Tr Main_ToggleSidebarTip}"
+                      AutomationProperties.Name="{loc:Tr Main_ToggleSidebarName}"/>
         <Image Source="/Assets/app.png" Width="18" Height="18" Stretch="Uniform"
                VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"
                IsHitTestVisible="False"/>
-        <TextBlock Text="Translate" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Text="{loc:Tr Main_HeaderTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
 
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -24,8 +25,8 @@
                 Classes.unconfigured="{Binding !HasProvider}"
                 Click="OnModelButtonClick" VerticalAlignment="Center" Margin="0,0,4,0"
                 Padding="8,3" MinHeight="28"
-                AutomationProperties.Name="Switch the model the current quality tier sends"
-                ToolTip.Tip="Switch the model the current quality tier sends. Provider and model pickers are in Settings.">
+                AutomationProperties.Name="{loc:Tr Main_ModelButtonName}"
+                ToolTip.Tip="{loc:Tr Main_ModelButtonTip}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="CreationOutline" IconSize="13" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" MaxWidth="180" VerticalAlignment="Center"/>
@@ -59,7 +60,7 @@
                 </ScrollViewer>
                 <Border Height="1" Background="{DynamicResource LineSoft}" Margin="4,4"/>
                 <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Click="OnSettings" Content="Provider &amp; models in Settings…"/>
+                        Click="OnSettings" Content="{loc:Tr Main_ProviderModelsInSettings}"/>
               </StackPanel>
             </Flyout>
           </Button.Flyout>
@@ -68,8 +69,8 @@
         <Button x:Name="ProfileButton" Classes="providerLabel"
                 Click="OnProfileButtonClick" VerticalAlignment="Center" Margin="0,0,4,0"
                 Padding="8,3" MinHeight="28"
-                AutomationProperties.Name="Switch profile"
-                ToolTip.Tip="Active workspace profile. Click to switch or manage profiles.">
+                AutomationProperties.Name="{loc:Tr Main_ProfileButtonName}"
+                ToolTip.Tip="{loc:Tr Main_ProfileButtonTip}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="AccountOutline" IconSize="13" VerticalAlignment="Center"/>
             <TextBlock x:Name="ProfileLabel" Text="default" TextTrimming="CharacterEllipsis" MaxWidth="110" VerticalAlignment="Center"/>
@@ -81,7 +82,7 @@
                 <x:String>picker</x:String>
               </Flyout.FlyoutPresenterClasses>
               <StackPanel Width="260" Spacing="2">
-                <TextBlock Classes="title" Text="Profiles" Margin="8,4,8,2"/>
+                <TextBlock Classes="title" Text="{loc:Tr Main_ProfilesTitle}" Margin="8,4,8,2"/>
                 <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">
                   <ItemsControl x:Name="ProfileMenuList">
                     <ItemsControl.ItemTemplate>
@@ -103,41 +104,41 @@
                 </ScrollViewer>
                 <Border Height="1" Background="{DynamicResource LineSoft}" Margin="4,4"/>
                 <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Click="OnManageProfiles" Content="Manage profiles…"/>
+                        Click="OnManageProfiles" Content="{loc:Tr Main_ManageProfiles}"/>
               </StackPanel>
             </Flyout>
           </Button.Flyout>
         </Button>
 
         <c:IconButton x:Name="ShortcutsButton" Icon="KeyboardOutline" IconSize="16" Padding="6,3" MinHeight="28"
-                      ToolTip.Tip="Keyboard shortcuts" AutomationProperties.Name="Keyboard shortcuts">
+                      ToolTip.Tip="{loc:Tr Main_ShortcutsTitle}" AutomationProperties.Name="{loc:Tr Main_ShortcutsTitle}">
           <c:IconButton.Flyout>
             <Flyout Placement="Bottom" VerticalOffset="5">
-              <StackPanel Width="290" Spacing="6">
-                <TextBlock Classes="title" Text="Keyboard shortcuts"/>
+              <StackPanel Width="360" Spacing="6">
+                <TextBlock Classes="title" Text="{loc:Tr Main_ShortcutsTitle}"/>
                 <Grid ColumnDefinitions="115,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                   <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Enter"/>
-                  <TextBlock Grid.Row="0" Grid.Column="1" Classes="small" Text="Translate"/>
+                  <TextBlock Grid.Row="0" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutTranslate}"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+K"/>
-                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="Focus source box"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutFocusSource}"/>
                   <TextBlock Grid.Row="2" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+N"/>
-                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="small" Text="New translation"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutNew}"/>
                   <TextBlock Grid.Row="3" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Shift+V"/>
-                  <TextBlock Grid.Row="3" Grid.Column="1" Classes="small" Text="Paste into source"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutPaste}"/>
                   <TextBlock Grid.Row="4" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Shift+C"/>
-                  <TextBlock Grid.Row="4" Grid.Column="1" Classes="small" Text="Copy translation"/>
+                  <TextBlock Grid.Row="4" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCopy}"/>
                   <TextBlock Grid.Row="5" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Shift+S"/>
-                  <TextBlock Grid.Row="5" Grid.Column="1" Classes="small" Text="Swap languages"/>
+                  <TextBlock Grid.Row="5" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSwap}"/>
                   <TextBlock Grid.Row="6" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+B"/>
-                  <TextBlock Grid.Row="6" Grid.Column="1" Classes="small" Text="Toggle history sidebar"/>
+                  <TextBlock Grid.Row="6" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutToggleSidebar}"/>
                   <TextBlock Grid.Row="7" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+1…9"/>
-                  <TextBlock Grid.Row="7" Grid.Column="1" Classes="small" Text="Select preset 1–9"/>
+                  <TextBlock Grid.Row="7" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSelectPreset}"/>
                   <TextBlock Grid.Row="8" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+P"/>
-                  <TextBlock Grid.Row="8" Grid.Column="1" Classes="small" Text="Next preset"/>
+                  <TextBlock Grid.Row="8" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutNextPreset}"/>
                   <TextBlock Grid.Row="9" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+,"/>
-                  <TextBlock Grid.Row="9" Grid.Column="1" Classes="small" Text="Settings"/>
+                  <TextBlock Grid.Row="9" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSettings}"/>
                   <TextBlock Grid.Row="10" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
-                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="Cancel run, recording, or playback"/>
+                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCancel}"/>
                 </Grid>
               </StackPanel>
             </Flyout>
@@ -145,11 +146,11 @@
         </c:IconButton>
 
         <c:IconButton x:Name="ThemeButton" Icon="{Binding Chrome.ThemeIcon}" IconSize="16" Padding="6,3" MinHeight="28"
-                      Command="{Binding Chrome.ToggleThemeCommand}" ToolTip.Tip="Appearance: light → dark → follow the OS"
-                      AutomationProperties.Name="Appearance"/>
+                      Command="{Binding Chrome.ToggleThemeCommand}" ToolTip.Tip="{loc:Tr Main_AppearanceTip}"
+                      AutomationProperties.Name="{loc:Tr Main_AppearanceName}"/>
 
-        <c:IconButton Icon="{Binding Chrome.SettingsIcon}" IconSize="16" Label="Settings" Padding="9,3" MinHeight="28" Click="OnSettings"
-                      ToolTip.Tip="{Binding Chrome.SettingsTip}" AutomationProperties.Name="Settings"/>
+        <c:IconButton Icon="{Binding Chrome.SettingsIcon}" IconSize="16" Label="{loc:Tr Common_Settings}" Padding="9,3" MinHeight="28" Click="OnSettings"
+                      ToolTip.Tip="{Binding Chrome.SettingsTip}" AutomationProperties.Name="{loc:Tr Common_Settings}"/>
       </StackPanel>
     </Grid>
   </Border>

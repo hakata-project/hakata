@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Hakata.Infrastructure;
 
 namespace Hakata.Services;
 
@@ -25,7 +26,10 @@ public sealed record SecretGuardOptions(
 }
 
 /// <summary>Location of a matched secret within the scanned input text.</summary>
-public sealed record SecretSpan(int Start, int Length, string Kind, string? Preview = null);
+public sealed record SecretSpan(int Start, int Length, string Kind, string? Preview = null)
+{
+    internal string? CanonicalKind { get; init; }
+}
 
 /// <summary>Single masked entry captured for optional local round-trip restoration.</summary>
 public sealed record SecretMaskEntry(string Placeholder, string OriginalValue, string Kind);
@@ -94,7 +98,7 @@ public sealed record SecretDetection(
             ? $" ({Spans[0].Preview})"
             : "";
         return Count > 1
-            ? $"{Kind}{preview} (+{Count - 1} more)"
+            ? Loc.T("Services_Secret_SummaryMore", Kind, preview, Count - 1)
             : $"{Kind}{preview}";
     }
 }
@@ -221,15 +225,19 @@ public static partial class SecretGuard
         }
 
         if (incomplete)
-            return new SecretDetection("unverified content (scan incomplete)", 1, Spans: [], IsIncomplete: true);
+            return new SecretDetection(Loc.T("Services_Secret_UnverifiedIncomplete"), 1, Spans: [], IsIncomplete: true);
 
         if (LooksLikeStandaloneOpaqueToken(prepared.Clean.AsSpan(), opts))
         {
             var (origStart, origLength) = prepared.MapToOriginal(0, prepared.Clean.Length);
             if (origLength > 0 && !IsAllowlisted(text.AsSpan(origStart, origLength), opts.Allowlist))
             {
-                var span = new SecretSpan(origStart, origLength, "opaque login or API token", FormatPreview(text, origStart, origLength, "opaque login or API token"));
-                return new SecretDetection("opaque login or API token", 1, [span]);
+                var opaqueKind = Loc.T("Services_Secret_OpaqueToken");
+                var span = new SecretSpan(origStart, origLength, opaqueKind, FormatPreview(text, origStart, origLength, "opaque login or API token"))
+                {
+                    CanonicalKind = "opaque login or API token",
+                };
+                return new SecretDetection(opaqueKind, 1, [span]);
             }
         }
 
@@ -352,7 +360,7 @@ public static partial class SecretGuard
     /// so the user can identify which secret was flagged without exposing the credential.
     /// </summary>
     public static string FormatPreview(string text, SecretSpan span) =>
-        FormatPreview(text, span.Start, span.Length, span.Kind);
+        FormatPreview(text, span.Start, span.Length, span.CanonicalKind ?? span.Kind);
 
     static string FormatPreview(string text, int start, int length, string kind)
     {

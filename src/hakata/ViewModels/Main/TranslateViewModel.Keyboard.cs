@@ -157,7 +157,7 @@ public partial class TranslateViewModel
         }
         else
         {
-            Status = "Clipboard has no text";
+            Status = Loc.T("VM_Translate_ClipboardEmpty");
         }
     }
 
@@ -174,7 +174,9 @@ public partial class TranslateViewModel
     public async Task CopyTextAsync(string text)
     {
         if (KeyboardHost is { } host) await host.SetClipboardTextAsync(text);
-        if (Status != "Copied")
+        var copiedText = Loc.T("VM_Translate_Copied");
+        if (!string.Equals(Status, copiedStatusText, StringComparison.Ordinal) &&
+            !string.Equals(Status, copiedText, StringComparison.Ordinal))
         {
             statusBeforeCopy = Status;
             isErrorBeforeCopy = IsError;
@@ -183,12 +185,14 @@ public partial class TranslateViewModel
             statusDetailBeforeCopy = StatusDetail;
             statusSettingsTabBeforeCopy = StatusSettingsTab;
         }
-        Status = "Copied";
+        copiedStatusText = copiedText;
+        Status = copiedText;
         var nextCts = Cts.Replace(ref copyStatusCts, cancelPrevious: true);
         _ = RestoreStatusAfterCopyAsync(nextCts.Token);
     }
 
     CancellationTokenSource? copyStatusCts;
+    string? copiedStatusText;
     string statusBeforeCopy = "";
     bool isErrorBeforeCopy;
     bool isTranslationErrorBeforeCopy;
@@ -200,8 +204,9 @@ public partial class TranslateViewModel
     {
         try { await Task.Delay(2000, token); }
         catch (OperationCanceledException) { return; }
-        if (!disposed && Status == "Copied")
+        if (!disposed && string.Equals(Status, copiedStatusText, StringComparison.Ordinal))
         {
+            copiedStatusText = null;
             Status = statusBeforeCopy;
             IsError = isErrorBeforeCopy;
             isTranslationError = isTranslationErrorBeforeCopy;

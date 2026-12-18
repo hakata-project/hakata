@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Hakata.Controls"
+        xmlns:loc="using:Hakata.Infrastructure"
         xmlns:mi="using:Material.Icons.Avalonia"
         xmlns:views="using:Hakata.Views"
         x:Class="Hakata.Views.ProfilePickerWindow"
         x:CompileBindings="True"
-        Title="Choose profile"
+        Title="{loc:Tr Dialog_ChooseProfileTitle}"
         Width="460"
         MinWidth="400"
         Classes="dialog">
@@ -16,16 +17,16 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <mi:MaterialIcon Kind="AccountGroupOutline" IconSize="18"
                              Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="TitleText" Text="Choose profile" Classes="dialogTitle" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TitleText" Text="{loc:Tr Dialog_ChooseProfileTitle}" Classes="dialogTitle" VerticalAlignment="Center"/>
           </StackPanel>
           <TextBlock x:Name="HintText" Classes="small muted" TextWrapping="Wrap" LineHeight="18"
-                     Text="Select a workspace to open for this session."/>
+                     Text="{loc:Tr Dialog_ChooseProfileHint}"/>
         </StackPanel>
 
         <Border Background="{DynamicResource PaneBg}" BorderBrush="{DynamicResource LineSoft}"
                 BorderThickness="1" CornerRadius="8" Padding="4">
           <ListBox x:Name="List" MaxHeight="260" Background="Transparent" BorderThickness="0"
-                   AutomationProperties.Name="Profiles"
+                   AutomationProperties.Name="{loc:Tr Dialog_ProfilesListName}"
                    SelectionChanged="OnSelectionChanged"
                    DoubleTapped="OnRowDoubleTapped">
             <ListBox.ItemTemplate>
@@ -43,8 +44,8 @@
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding Name}" Classes="title" VerticalAlignment="Center"/>
-                      <c:ChipBadge Text="Open" Foreground="{DynamicResource Warn}" IsVisible="{Binding Running}"/>
-                      <c:ChipBadge Text="Startup default" IsVisible="{Binding IsLaunchDefault}"/>
+                      <c:ChipBadge Text="{loc:Tr Dialog_ProfileBadgeOpen}" Foreground="{DynamicResource Warn}" IsVisible="{Binding Running}"/>
+                      <c:ChipBadge Text="{loc:Tr Dialog_ProfileBadgeStartupDefault}" IsVisible="{Binding IsLaunchDefault}"/>
                       <mi:MaterialIcon Kind="LockOutline" IconSize="12"
                                        Foreground="{DynamicResource TextMuted}"
                                        IsVisible="{Binding IsProtected}"
@@ -63,11 +64,11 @@
     <Border Grid.Row="1" Classes="dialogFooter">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <!-- manager mode only: at the startup picker nothing is running yet, so there is nothing to run beside -->
-        <Button x:Name="NewInstanceButton" Content="Open in new window" Click="OnOpenNew"
+        <Button x:Name="NewInstanceButton" Content="{loc:Tr Dialog_OpenInNewWindow}" Click="OnOpenNew"
                 Classes="dialogAction" HorizontalAlignment="Left" IsVisible="False"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
-          <Button x:Name="OpenButton" Content="Open" Click="OnOpen" Classes="dialogPrimary" IsDefault="True"/>
+          <Button x:Name="CancelButton" Content="{loc:Tr Common_Cancel}" Click="OnCancel" Classes="dialogAction" IsCancel="True"/>
+          <Button x:Name="OpenButton" Content="{loc:Tr Common_Open}" Click="OnOpen" Classes="dialogPrimary" IsDefault="True"/>
         </StackPanel>
       </Grid>
     </Border>

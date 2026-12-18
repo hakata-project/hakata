@@ -24,6 +24,10 @@ public sealed class TrayController : IDisposable
     readonly bool forceShowForSession;
     readonly NativeMenu menu;
     readonly NativeMenuItem toggleWindowItem;
+    readonly NativeMenuItem quickTranslateItem;
+    readonly NativeMenuItem translateClipboardItem;
+    readonly NativeMenuItem settingsItem;
+    readonly NativeMenuItem exitItem;
 
     TrayIcon? trayIcon;
     MainWindow? currentWindow;
@@ -37,19 +41,19 @@ public sealed class TrayController : IDisposable
         this.forceShowForSession = forceShowForSession;
         this.onExitRequested = onExitRequested;
 
-        toggleWindowItem = new NativeMenuItem("Show Hakata");
+        toggleWindowItem = new NativeMenuItem(Loc.T("Tray_ShowHakata"));
         toggleWindowItem.Click += (_, _) => OnToggleWindow();
 
-        var quickTranslateItem = new NativeMenuItem("Quick translate");
+        quickTranslateItem = new NativeMenuItem(Loc.T("Tray_QuickTranslate"));
         quickTranslateItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: false);
 
-        var translateClipboardItem = new NativeMenuItem("Translate clipboard");
+        translateClipboardItem = new NativeMenuItem(Loc.T("Tray_TranslateClipboard"));
         translateClipboardItem.Click += (_, _) => currentWindow?.OpenQuickTranslateFromTray(fromClipboard: true);
 
-        var settingsItem = new NativeMenuItem("Settings…");
+        settingsItem = new NativeMenuItem(Loc.T("Tray_Settings"));
         settingsItem.Click += (_, _) => currentWindow?.OpenSettingsFromTray();
 
-        var exitItem = new NativeMenuItem("Exit");
+        exitItem = new NativeMenuItem(Loc.T("Tray_Exit"));
         exitItem.Click += (_, _) => this.onExitRequested();
 
         menu = new NativeMenu();
@@ -62,6 +66,8 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exitItem);
         menu.Opening += (_, _) => RefreshMenuState();
+
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
 
     public bool IsActive => !disposed && trayIcon is { IsVisible: true };
@@ -114,7 +120,7 @@ public sealed class TrayController : IDisposable
     }
 
     internal static string FormatToggleLabel(bool isWindowShown) =>
-        isWindowShown ? "Hide to tray" : "Show Hakata";
+        isWindowShown ? Loc.T("Tray_HideToTray") : Loc.T("Tray_ShowHakata");
 
     internal static bool IsWindowShown(Window? window) =>
         window is { IsVisible: true } && window.WindowState != WindowState.Minimized;
@@ -170,6 +176,27 @@ public sealed class TrayController : IDisposable
     void RefreshMenuState()
     {
         toggleWindowItem.Header = FormatToggleLabel(CanHideToTray(currentWindow));
+    }
+
+    void OnLanguageChanged()
+    {
+        if (disposed) return;
+        if (Dispatcher.UIThread.CheckAccess())
+            RefreshLocalizedLabels();
+        else
+            Dispatcher.UIThread.Post(RefreshLocalizedLabels);
+    }
+
+    void RefreshLocalizedLabels()
+    {
+        if (disposed) return;
+        toggleWindowItem.Header = FormatToggleLabel(CanHideToTray(currentWindow));
+        quickTranslateItem.Header = Loc.T("Tray_QuickTranslate");
+        translateClipboardItem.Header = Loc.T("Tray_TranslateClipboard");
+        settingsItem.Header = Loc.T("Tray_Settings");
+        exitItem.Header = Loc.T("Tray_Exit");
+        if (trayIcon is not null)
+            trayIcon.ToolTipText = FormatToolTip(currentProfileName);
     }
 
     void SyncIcon()
@@ -257,6 +284,7 @@ public sealed class TrayController : IDisposable
     {
         if (disposed) return;
         disposed = true;
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         DetachCurrent();
         RemoveTrayIcon();
     }

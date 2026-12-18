@@ -20,6 +20,7 @@ public static class AppServices
     {
         profileDek ??= HistoryCrypto.LoadKey(AppSettings.Dir);
         var settings = SettingsService.Load(profileDek);
+        Loc.Instance.Apply(settings.UiLanguage);
         var history = new History();
         if (profileDek is not null) history.AdoptKey(profileDek);
         history.Load();
@@ -47,6 +48,7 @@ public static class AppServices
         services.AddSingleton<ISpeechProvider>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
         services.AddSingleton<IModelCatalog>(sp => sp.GetRequiredService<OpenAiCompatibleProvider>());
         services.AddSingleton<IThemeApplier, AvaloniaThemeApplier>();
+        services.AddSingleton<ILanguageApplier, LocLanguageApplier>();
         services.AddSingleton<IProfileSwitcher>(_ =>
             Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
         services.AddSingleton(sp => new TranslationCoordinator(sp.GetRequiredService<ITranslationProvider>(), settings, history));
@@ -67,7 +69,8 @@ public static class AppServices
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
-            sp.GetRequiredService<IProfileSwitcher>()));
+            sp.GetRequiredService<IProfileSwitcher>(),
+            sp.GetRequiredService<ILanguageApplier>()));
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();

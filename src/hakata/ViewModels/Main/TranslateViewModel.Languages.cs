@@ -30,7 +30,7 @@ public sealed partial class TranslateViewModel
         SetDetectedLang("");
         SetLanguages(iso, to);
         settings.SourceLang = iso;
-        Status = $"Source set to {LanguageNames.Label(iso)}";
+        Status = Loc.T("VM_Translate_SourceSetTo", LanguageNames.Label(iso));
     }
 
     string EffectiveSwapSource()
@@ -97,7 +97,9 @@ public sealed partial class TranslateViewModel
 
     public bool HasActiveGlossary => ActiveGlossaryCount > 0;
 
-    public string ActiveGlossaryLabel => ActiveGlossaryCount == 1 ? "Glossary · 1" : $"Glossary · {ActiveGlossaryCount}";
+    public string ActiveGlossaryLabel => ActiveGlossaryCount == 1
+        ? Loc.T("VM_Translate_GlossaryOne")
+        : Loc.T("VM_Translate_GlossaryCount", ActiveGlossaryCount);
 
     public void RefreshGlossary()
     {
@@ -122,7 +124,7 @@ public sealed partial class TranslateViewModel
         if (value is not null)
         {
             syncingLanguages = true;
-            try { SourceText = value.Name; }
+            try { SourceText = value.DisplayName; }
             finally { syncingLanguages = false; }
         }
         if (value is { Iso: not "auto" })
@@ -155,7 +157,7 @@ public sealed partial class TranslateViewModel
         if (value is not null)
         {
             syncingLanguages = true;
-            try { TargetText = value.Name; }
+            try { TargetText = value.DisplayName; }
             finally { syncingLanguages = false; }
 
             var currentSource = ResolveSource(settings.SourceLang);
@@ -233,11 +235,11 @@ public sealed partial class TranslateViewModel
 
     static string FavoriteTipFor(string? iso, bool isFavorite)
     {
-        if (iso is null) return "Favorite this language";
+        if (iso is null) return Loc.T("VM_Translate_FavoriteLanguageTip");
         var name = LanguageNames.Label(iso);
         return isFavorite
-            ? $"Remove {name} from favorite languages"
-            : $"Add {name} to favorite languages";
+            ? Loc.T("VM_Translate_RemoveFavoriteLanguageTip", name)
+            : Loc.T("VM_Translate_AddFavoriteLanguageTip", name);
     }
 
     [RelayCommand(CanExecute = nameof(CanFavoriteSource))]
@@ -255,8 +257,8 @@ public sealed partial class TranslateViewModel
         var added = settingsService.ToggleFavoriteLanguage(iso, msg => statusSink.Error(msg), out var saveFailed);
         if (added is null || saveFailed) return;
         statusSink.Info(added.Value
-            ? $"Added {LanguageNames.Label(iso)} to favorite languages"
-            : $"Removed {LanguageNames.Label(iso)} from favorite languages");
+            ? Loc.T("VM_Translate_AddedFavoriteLanguage", LanguageNames.Label(iso))
+            : Loc.T("VM_Translate_RemovedFavoriteLanguage", LanguageNames.Label(iso)));
     }
 
     void OnFavoriteLanguagesChanged()
@@ -330,7 +332,7 @@ public sealed partial class TranslateViewModel
         RefreshGlossary();
         NotifyFavoriteLanguagesChanged();
         if (markStale)
-            MarkStale("Languages changed");
+            MarkStale("VM_Translate_StaleLanguagesChanged");
         RefreshSecretDetection();
     }
 
@@ -339,9 +341,9 @@ public sealed partial class TranslateViewModel
     {
         var parts = new List<string>();
         if (UnknownLanguage(SourceText, SourceLanguages, SourceSelected) is { } source)
-            parts.Add($"\u201c{source}\u201d is not a known language \u2014 detection will be used.");
+            parts.Add(Loc.T("VM_Translate_UnknownSourceLanguage", source));
         if (UnknownLanguage(TargetText, TargetLanguages, TargetSelected) is { } target)
-            parts.Add($"\u201c{target}\u201d is not a known language \u2014 the previous target stays.");
+            parts.Add(Loc.T("VM_Translate_UnknownTargetLanguage", target));
         return string.Join(" ", parts);
     }
 

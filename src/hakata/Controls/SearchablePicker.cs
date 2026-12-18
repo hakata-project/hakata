@@ -16,6 +16,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Infrastructure;
 using Material.Icons;
 using Material.Icons.Avalonia;
 
@@ -49,13 +50,13 @@ public class PickerList : UserControl
         AvaloniaProperty.Register<PickerList, IReadOnlyList<PickerRow>?>(nameof(Items));
 
     public static readonly StyledProperty<string?> SearchPlaceholderProperty =
-        AvaloniaProperty.Register<PickerList, string?>(nameof(SearchPlaceholder), "Search…");
+        AvaloniaProperty.Register<PickerList, string?>(nameof(SearchPlaceholder));
 
     public static readonly StyledProperty<string?> EmptyTextProperty =
-        AvaloniaProperty.Register<PickerList, string?>(nameof(EmptyText), "No matches");
+        AvaloniaProperty.Register<PickerList, string?>(nameof(EmptyText));
 
     public static readonly StyledProperty<string?> SearchAutomationNameProperty =
-        AvaloniaProperty.Register<PickerList, string?>(nameof(SearchAutomationName), "Search");
+        AvaloniaProperty.Register<PickerList, string?>(nameof(SearchAutomationName));
 
     public static readonly StyledProperty<bool> ShowSearchProperty =
         AvaloniaProperty.Register<PickerList, bool>(nameof(ShowSearch), true);
@@ -94,13 +95,10 @@ public class PickerList : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
         };
-        ToolTip.SetTip(clearSearchButton, "Clear search (Ctrl+L)");
-        AutomationProperties.SetName(clearSearchButton, "Clear search");
         clearSearchButton.Click += OnClearSearchClick;
 
         searchBox = new TextBox
         {
-            PlaceholderText = SearchPlaceholder,
             FontSize = 12,
             Height = 28,
             MinHeight = 28,
@@ -108,7 +106,6 @@ public class PickerList : UserControl
             InnerLeftContent = searchIcon,
             InnerRightContent = clearSearchButton,
         };
-        AutomationProperties.SetName(searchBox, SearchAutomationName ?? "Search");
         searchBox.TextChanged += OnSearchTextChanged;
         searchBox.KeyDown += OnSearchKeyDown;
 
@@ -132,7 +129,6 @@ public class PickerList : UserControl
 
         emptyLabel = new TextBlock
         {
-            Text = EmptyText,
             FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 14),
@@ -154,6 +150,7 @@ public class PickerList : UserControl
         body.Children.Add(searchBox);
         body.Children.Add(listHost);
         Content = body;
+        SyncLocalizedLabels();
         RefreshFilteredRows();
     }
 
@@ -243,17 +240,34 @@ public class PickerList : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         if (watchedItems is not null)
         {
             watchedItems.CollectionChanged -= OnItemsCollectionChanged;
             watchedItems.CollectionChanged += OnItemsCollectionChanged;
         }
+        SyncLocalizedLabels();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (watchedItems is not null) watchedItems.CollectionChanged -= OnItemsCollectionChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    internal void RefreshLocalizedLabels() => SyncLocalizedLabels();
+
+    void OnLanguageChanged() => SyncLocalizedLabels();
+
+    void SyncLocalizedLabels()
+    {
+        ToolTip.SetTip(clearSearchButton, Loc.T("Controls_Picker_ClearSearchTip"));
+        AutomationProperties.SetName(clearSearchButton, Loc.T("Controls_Picker_ClearSearchName"));
+        searchBox.PlaceholderText = SearchPlaceholder ?? Loc.T("Controls_Picker_SearchPlaceholder");
+        AutomationProperties.SetName(searchBox, SearchAutomationName ?? Loc.T("Controls_Picker_SearchName"));
+        emptyLabel.Text = EmptyText ?? Loc.T("Controls_Picker_NoMatches");
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -268,15 +282,15 @@ public class PickerList : UserControl
         }
         else if (change.Property == SearchPlaceholderProperty)
         {
-            searchBox.PlaceholderText = change.GetNewValue<string?>();
+            searchBox.PlaceholderText = change.GetNewValue<string?>() ?? Loc.T("Controls_Picker_SearchPlaceholder");
         }
         else if (change.Property == EmptyTextProperty)
         {
-            emptyLabel.Text = change.GetNewValue<string?>() ?? "";
+            emptyLabel.Text = change.GetNewValue<string?>() ?? Loc.T("Controls_Picker_NoMatches");
         }
         else if (change.Property == SearchAutomationNameProperty)
         {
-            AutomationProperties.SetName(searchBox, change.GetNewValue<string?>() ?? "");
+            AutomationProperties.SetName(searchBox, change.GetNewValue<string?>() ?? Loc.T("Controls_Picker_SearchName"));
         }
         else if (change.Property == ShowSearchProperty)
         {
@@ -538,13 +552,13 @@ public class SearchablePicker : UserControl
         AvaloniaProperty.Register<SearchablePicker, string?>(nameof(PlaceholderText));
 
     public static readonly StyledProperty<string?> SearchPlaceholderProperty =
-        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(SearchPlaceholder), "Search…");
+        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(SearchPlaceholder));
 
     public static readonly StyledProperty<string?> EmptyTextProperty =
-        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(EmptyText), "No matches");
+        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(EmptyText));
 
     public static readonly StyledProperty<string?> SearchAutomationNameProperty =
-        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(SearchAutomationName), "Search");
+        AvaloniaProperty.Register<SearchablePicker, string?>(nameof(SearchAutomationName));
 
     public static readonly StyledProperty<ICommand?> RowActionCommandProperty =
         AvaloniaProperty.Register<SearchablePicker, ICommand?>(nameof(RowActionCommand));
@@ -779,18 +793,29 @@ public class SearchablePicker : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         if (watchedItemsSource is not null)
         {
             watchedItemsSource.CollectionChanged -= OnItemsSourceCollectionChanged;
             watchedItemsSource.CollectionChanged += OnItemsSourceCollectionChanged;
         }
+        OnLanguageChanged();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (watchedItemsSource is not null)
             watchedItemsSource.CollectionChanged -= OnItemsSourceCollectionChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnLanguageChanged()
+    {
+        list.RefreshLocalizedLabels();
+        if (ItemsSource is not null) RebuildRowsFromItemsSource();
+        UpdateTriggerDisplay();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

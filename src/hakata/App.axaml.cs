@@ -50,6 +50,8 @@ public partial class App : Application, IProfileSwitcher
     {
         try
         {
+            Loc.Instance.Apply(Loc.SystemCode);
+            Loc.PreloadAll();
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
             // The unlock dialog and the profile picker are the windows before MainWindow exists, so shut down on main-window close, not last-window close.

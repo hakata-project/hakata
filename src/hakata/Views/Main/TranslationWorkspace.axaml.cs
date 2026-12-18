@@ -156,15 +156,15 @@ public partial class TranslationWorkspace : UserControl
             };
             var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Save the spoken translation",
+                Title = Loc.T("Workspace_SaveAudioTitle"),
                 SuggestedFileName = "translation" + ext,
                 DefaultExtension = ext.TrimStart('.'),
-                FileTypeChoices = [new FilePickerFileType("Audio") { Patterns = ["*" + ext] }],
+                FileTypeChoices = [new FilePickerFileType(Loc.T("Workspace_AudioFileType")) { Patterns = ["*" + ext] }],
             });
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
             await stream.WriteAsync(audio);
-            vm.Status = $"Saved {file.Name}";
+            vm.Status = Loc.T("Workspace_AudioSaved", file.Name);
         }
         finally
         {

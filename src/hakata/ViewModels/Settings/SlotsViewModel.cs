@@ -39,6 +39,15 @@ public sealed partial class SlotsViewModel : Observable
         RefreshSlotProviders();
         RefreshProviderModels();
         RefreshEfforts(); // seeds the dropdowns: provider default first, then the stand-in vocabulary
+        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+    }
+
+    void RefreshLocalized()
+    {
+        RefreshSlotProviders();
+        RaiseSlotTexts();
+        EffortHint = Loc.T("SettingsVM_Slots_EffortHint");
+        RefreshEffortLabels();
     }
 
     // ---- a slot: the provider and model one route sends, plus its reasoning effort ----
@@ -215,8 +224,10 @@ public sealed partial class SlotsViewModel : Observable
         get
         {
             var row = owner.Providers.Rows.FirstOrDefault();
-            if (row is null) return "no provider yet";
-            return row.Model?.Trim() is { Length: > 0 } model ? ProvidersViewModel.Label(row.Label, model) : "no model set";
+            if (row is null) return Loc.T("SettingsVM_Slots_NoProviderYet");
+            return row.Model?.Trim() is { Length: > 0 } model
+                ? ProvidersViewModel.Label(row.Label, model)
+                : Loc.T("SettingsVM_Slots_NoModelSet");
         }
     }
 
@@ -224,13 +235,20 @@ public sealed partial class SlotsViewModel : Observable
     string TierFallbackHint(string? providerName)
     {
         var row = owner.Providers.Row(providerName);
-        return row is null ? "no provider yet" : SlotRouting.FallbackHint(row.Model);
+        if (row is null) return Loc.T("SettingsVM_Slots_NoProviderYet");
+        return row.Model?.Trim() is { Length: > 0 } model
+            ? Loc.T("SettingsVM_Slots_DefaultModelHint", model)
+            : Loc.T("SettingsVM_Slots_NoDefaultModelSet");
     }
 
     string TierRouteTip(string? providerName, string? model)
     {
         var row = owner.Providers.Row(providerName);
-        return row is null ? "Add a provider first" : SlotRouting.RouteTip(row.Label, SentModel(model, row));
+        if (row is null) return Loc.T("SettingsVM_Slots_AddProviderFirst");
+        var effective = SentModel(model, row).Trim();
+        return effective.Length > 0
+            ? Loc.T("SettingsVM_Slots_SendsToModel", row.Label, effective)
+            : Loc.T("SettingsVM_Slots_SendsToNoModel", row.Label);
     }
 
     public string BasicFallbackHint => TierFallbackHint(BasicProvider);

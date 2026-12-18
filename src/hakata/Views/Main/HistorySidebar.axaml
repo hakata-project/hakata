@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
@@ -12,11 +13,11 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,10,10,8">
 
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-        <TextBlock Text="History" Classes="title"
+        <TextBlock Text="{loc:Tr History_Title}" Classes="title"
                    VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
         <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Padding="5,2"
                       Command="{Binding Chrome.ToggleSidebarCommand}"
-                      ToolTip.Tip="Hide sidebar (Ctrl+B)" AutomationProperties.Name="Hide sidebar"/>
+                      ToolTip.Tip="{loc:Tr History_HideSidebarTip}" AutomationProperties.Name="{loc:Tr History_HideSidebarName}"/>
       </Grid>
 
       <!-- segmented filter bar -->
@@ -39,8 +40,8 @@
 
       <StackPanel Grid.Row="2" Spacing="3" Margin="0,0,0,6">
         <TextBox x:Name="HistorySearch" Text="{Binding History.SearchText, Mode=TwoWay}"
-                 PlaceholderText="Search history" KeyDown="OnSearchKeyDown"
-                 AutomationProperties.Name="Search history">
+                 PlaceholderText="{loc:Tr History_SearchPlaceholder}" KeyDown="OnSearchKeyDown"
+                 AutomationProperties.Name="{loc:Tr History_SearchPlaceholder}">
           <TextBox.InnerLeftContent>
             <mi:MaterialIcon Kind="Magnify" IconSize="14" Margin="8,0,0,0"
                              VerticalAlignment="Center" IsHitTestVisible="False"
@@ -50,7 +51,7 @@
             <c:IconButton x:Name="ClearHistorySearchButton" Icon="Close" IconSize="14" Padding="4,0" Margin="0,0,4,0" MinHeight="0"
                           Classes="quiet" IsVisible="{Binding History.HasSearchText}"
                           Command="{Binding History.ClearSearchCommand}"
-                          ToolTip.Tip="Clear search (Esc)" AutomationProperties.Name="Clear history search"/>
+                          ToolTip.Tip="{loc:Tr History_ClearSearchTip}" AutomationProperties.Name="{loc:Tr History_ClearSearchName}"/>
           </TextBox.InnerRightContent>
         </TextBox>
         <TextBlock Classes="field" Foreground="{DynamicResource TextFaint}" Margin="2,0,0,0"
@@ -65,8 +66,8 @@
                  SelectedItem="{Binding History.SelectedEntry, Mode=TwoWay}">
           <ListBox.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="Copy translation" Command="{Binding History.CopyTranslationCommand}"/>
-              <MenuItem Header="Copy source" Command="{Binding History.CopySourceCommand}"/>
+              <MenuItem Header="{loc:Tr History_CopyTranslation}" Command="{Binding History.CopyTranslationCommand}"/>
+              <MenuItem Header="{loc:Tr History_CopySource}" Command="{Binding History.CopySourceCommand}"/>
               <Separator/>
               <MenuItem Header="{Binding History.FavoriteText}" Command="{Binding History.ToggleFavoriteCommand}"/>
               <MenuItem Header="{Binding History.DeleteButtonText}" Command="{Binding History.DeleteSelectedCommand}"
@@ -97,18 +98,18 @@
                                   VerticalAlignment="Center" Classes="rowAction quiet"
                                   IsVisible="{Binding HasOutputPreview}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.CopyOutputForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="Copy translation"
-                                  AutomationProperties.Name="Copy entry translation"/>
+                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_CopyTranslation}"
+                                  AutomationProperties.Name="{loc:Tr History_CopyEntryTranslationName}"/>
                     <c:IconButton Icon="StarOutline" Padding="4,0" MinHeight="0"
                                   VerticalAlignment="Center" Classes="rowAction quiet" IsVisible="{Binding !Favorite}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="Add to favorites"
-                                  AutomationProperties.Name="Add entry to favorites"/>
+                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_AddToFavorites}"
+                                  AutomationProperties.Name="{loc:Tr History_AddEntryToFavoritesName}"/>
                     <c:IconButton Icon="Star" Padding="4,0" MinHeight="0"
                                   VerticalAlignment="Center" Classes="quiet starred" IsVisible="{Binding Favorite}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="Remove from favorites"
-                                  AutomationProperties.Name="Remove entry from favorites"/>
+                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_RemoveFromFavorites}"
+                                  AutomationProperties.Name="{loc:Tr History_RemoveEntryFromFavoritesName}"/>
                   </StackPanel>
                 </Grid>
               </Grid>
@@ -126,8 +127,8 @@
           <Button Classes="linkButton" HorizontalAlignment="Center"
                   IsVisible="{Binding History.HasSearchText}"
                   Command="{Binding History.ClearSearchCommand}"
-                  AutomationProperties.Name="Clear search">
-            <TextBlock Classes="link" Text="Clear search"/>
+                  AutomationProperties.Name="{loc:Tr History_ClearSearch}">
+            <TextBlock Classes="link" Text="{loc:Tr History_ClearSearch}"/>
           </Button>
         </StackPanel>
       </Grid>
@@ -141,7 +142,7 @@
                      VerticalAlignment="Center"/>
           <c:IconButton Icon="Close" IconSize="12" Padding="4,1" MinHeight="0" Classes="quiet"
                         Command="{Binding History.ClearSelectionCommand}"
-                        ToolTip.Tip="Deselect all (Esc)" AutomationProperties.Name="Clear selection"/>
+                        ToolTip.Tip="{loc:Tr History_DeselectAllTip}" AutomationProperties.Name="{loc:Tr History_ClearSelectionName}"/>
         </StackPanel>
         <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" HorizontalAlignment="Center">
           <c:IconButton x:Name="FavoriteButton" Icon="{Binding History.FavoriteIcon}"
@@ -149,23 +150,23 @@
                         IsEnabled="{Binding History.CanAct}"
                         Command="{Binding History.ToggleFavoriteCommand}"
                         ToolTip.Tip="{Binding History.FavoriteTip}"
-                        AutomationProperties.Name="Favorite the selected translation"/>
+                        AutomationProperties.Name="{loc:Tr History_FavoriteSelectedName}"/>
           <c:IconButton x:Name="DeleteSelectedButton" Icon="Delete" Label="{Binding History.DeleteRailText}"
                         Command="{Binding History.DeleteSelectedCommand}" ToolTip.Tip="{Binding History.DeleteTip}"
                         Classes.armed="{Binding History.DeleteArmed}"
                         IsVisible="{Binding History.ShowDeleteInFooter}"
-                        AutomationProperties.Name="Delete selected history entries"/>
+                        AutomationProperties.Name="{loc:Tr History_DeleteSelectedName}"/>
           <c:IconButton x:Name="ClearHistoryButton" Icon="DeleteSweep" Label="{Binding History.ClearButtonText}"
                         IsEnabled="{Binding History.HasEntries}"
                         Command="{Binding History.ClearCommand}" ToolTip.Tip="{Binding History.ClearTip}"
                         Classes.armed="{Binding History.ClearArmed}"
                         IsVisible="{Binding !History.ShowDeleteInFooter}"
-                        AutomationProperties.Name="Clear history"/>
+                        AutomationProperties.Name="{loc:Tr History_ClearHistoryName}"/>
         </WrapPanel>
         <TextBlock x:Name="SpendLabel" Classes="field" Text="{Binding History.SummaryLabel}"
                    IsVisible="{Binding History.HasSummary}"
                    HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
-                   ToolTip.Tip="Stored history count and estimated total spend"/>
+                   ToolTip.Tip="{loc:Tr History_SummaryTip}"/>
       </StackPanel>
     </Grid>
   </Border>

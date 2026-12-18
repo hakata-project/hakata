@@ -50,7 +50,10 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         this.addCost = addCost;
         // deleting, starring or clearing an entry changes which clips are allowed to stay
         history.Changed += Prune;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
+
+    void OnLanguageChanged() => Notify(nameof(SoundLabel), nameof(SoundTip));
 
     public SpeakViewModel(ISpeechProvider provider, AppSettings settings, ISpeechPlayer player, History history,
         Func<HistoryEntry?> currentEntry, Func<string> textToSpeak, Action<string> status, Action<bool> setError,
@@ -64,6 +67,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     // the history outlives a profile swap's view model; an undisposed subscription would leak it
     public void Dispose()
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         history.Changed -= Prune;
         Cts.CancelAndDispose(ref cts);
         Cts.CancelAndDispose(ref exportCts);
@@ -95,10 +99,10 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     CancellationTokenSource? exportCts;
 
     public MaterialIconKind SoundIcon => IsSpeaking ? MaterialIconKind.Stop : MaterialIconKind.VolumeHigh;
-    public string SoundLabel => IsSpeaking ? "Stop" : "Listen";
+    public string SoundLabel => IsSpeaking ? Loc.T("VM_Speak_Stop") : Loc.T("VM_Speak_Listen");
     public string SoundTip => IsSpeaking
-        ? "Stop the spoken translation"
-        : "Hear the translation read out by the provider's text-to-speech model. Ctrl+click renders it again";
+        ? Loc.T("VM_Speak_TipStop")
+        : Loc.T("VM_Speak_TipListen");
 
     partial void OnIsSpeakingChanged(bool value) => Notify(nameof(SoundIcon), nameof(SoundLabel), nameof(SoundTip));
 
@@ -119,7 +123,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
-            status.Info("Translate first, then export the audio");
+            status.Info(Loc.T("VM_Speak_TranslateBeforeExport"));
             return null;
         }
         var (entry, key) = CacheKeyFor(text);
@@ -132,12 +136,12 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         try
         {
             var (audio, mimeType) = await RenderAsync(text, entry, key, token);
-            status.Info("Audio ready to save");
+            status.Info(Loc.T("VM_Speak_AudioReady"));
             return (audio, mimeType);
         }
         catch (OperationCanceledException)
         {
-            status.Info("Export cancelled");
+            status.Info(Loc.T("VM_Speak_ExportCancelled"));
             return null;
         }
         catch (Exception ex)
@@ -156,7 +160,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     async Task<(byte[] Audio, string MimeType)> RenderAsync(string text, HistoryEntry? entry, string key, CancellationToken ct)
     {
         var model = settings.EffectiveSoundModel;
-        status.Info(model.Length > 0 ? $"Rendering speech with {model}…" : "Rendering speech…");
+        status.Info(model.Length > 0 ? Loc.T("VM_Speak_RenderingWithModel", model) : Loc.T("VM_Speak_Rendering"));
         var (audio, mimeType, cost) = await coordinator.TrackAsync(() => provider.SpeakAsync(text, ct));
         addCost(entry, cost); // billed to the entry that was current when the render started
         // no entry means nothing owns this clip, so it is played and not stored
@@ -189,13 +193,13 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var detection = SecretGuard.Detect(text, settings.BuildSecretGuardOptions());
         if (detection is null)
             return false;
-        status.Info($"Speech paused - possible {detection.FormatSummary()} detected.");
+        status.Info(Loc.T("VM_Speak_SecretBlocked", detection.FormatSummary()));
         return true;
     }
 
     // a status line that names the fix; the raw provider detail stays on the tooltip
     void ReportError(Exception ex) =>
-        status.ReportProviderError(ProviderErrors.StatusMessage(ex, "Sound", RequestUrl()), ex);
+        status.ReportProviderError(ProviderErrors.StatusMessage(ex, Loc.T("VM_Speak_WhatSound"), RequestUrl()), ex);
 
     async Task Run(bool force)
     {
@@ -209,7 +213,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
-            status.Info("Translate first, then listen");
+            status.Info(Loc.T("VM_Speak_TranslateBeforeListen"));
             return;
         }
 
@@ -225,7 +229,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             if (cached is { } hit)
             {
                 ct.ThrowIfCancellationRequested();
-                status.Info("Speaking cached audio…");
+                status.Info(Loc.T("VM_Speak_SpeakingCached"));
                 await coordinator.TrackAsync(() => Task.Run(() =>
                 {
                     if (!ct.IsCancellationRequested) player.Play(hit.Audio, hit.MimeType);
@@ -237,17 +241,19 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                     return;
                 var (audio, mimeType) = await RenderAsync(text, entry, key, ct);
                 ct.ThrowIfCancellationRequested();
-                status.Info("Speaking…");
+                status.Info(Loc.T("VM_Speak_Speaking"));
                 await coordinator.TrackAsync(() => Task.Run(() =>
                 {
                     if (!ct.IsCancellationRequested) player.Play(audio, mimeType);
                 }));
             }
-            status.Info(ct.IsCancellationRequested ? "Playback stopped" : fromCache ? "Played from cache" : "Playback finished");
+            status.Info(ct.IsCancellationRequested
+                ? Loc.T("VM_Speak_PlaybackStopped")
+                : fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
         }
         catch (OperationCanceledException)
         {
-            status.Info("Playback stopped");
+            status.Info(Loc.T("VM_Speak_PlaybackStopped"));
         }
         catch (Exception ex)
         {

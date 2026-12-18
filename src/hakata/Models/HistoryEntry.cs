@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Hakata.Infrastructure;
 
 namespace Hakata.Models;
 
@@ -201,14 +202,15 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         get
         {
             var d = DateTime.UtcNow - At;
-            if (d < TimeSpan.FromMinutes(1)) return "just now";
-            if (d < TimeSpan.FromHours(1)) return AgoText((int)d.TotalMinutes, "minute");
-            if (d < TimeSpan.FromDays(1)) return AgoText((int)d.TotalHours, "hour");
-            return AgoText((int)d.TotalDays, "day");
+            if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_JustNow");
+            if (d < TimeSpan.FromHours(1)) return AgoText((int)d.TotalMinutes, "Models_History_MinuteAgo", "Models_History_MinutesAgo");
+            if (d < TimeSpan.FromDays(1)) return AgoText((int)d.TotalHours, "Models_History_HourAgo", "Models_History_HoursAgo");
+            return AgoText((int)d.TotalDays, "Models_History_DayAgo", "Models_History_DaysAgo");
         }
     }
 
-    static string AgoText(int count, string unit) => $"{count} {unit}{(count == 1 ? "" : "s")} ago";
+    static string AgoText(int count, string singularKey, string pluralKey) =>
+        Loc.Plural(singularKey, pluralKey, count);
 
     /// <summary>The same age in a form that fits a 210px sidebar next to the target language and the cost.</summary>
     public string AgoShort
@@ -216,10 +218,10 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         get
         {
             var d = DateTime.UtcNow - At;
-            if (d < TimeSpan.FromMinutes(1)) return "now";
-            if (d < TimeSpan.FromHours(1)) return $"{(int)d.TotalMinutes} min";
-            if (d < TimeSpan.FromDays(1)) return $"{(int)d.TotalHours} h";
-            return $"{(int)d.TotalDays} d";
+            if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_Now");
+            if (d < TimeSpan.FromHours(1)) return Loc.T("Models_History_MinShort", (int)d.TotalMinutes);
+            if (d < TimeSpan.FromDays(1)) return Loc.T("Models_History_HourShort", (int)d.TotalHours);
+            return Loc.T("Models_History_DayShort", (int)d.TotalDays);
         }
     }
 
@@ -264,7 +266,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     static string ShortLang(string iso)
     {
         if (string.IsNullOrWhiteSpace(iso)) return "?";
-        if (string.Equals(iso, "auto", StringComparison.OrdinalIgnoreCase)) return "Auto";
+        if (string.Equals(iso, "auto", StringComparison.OrdinalIgnoreCase)) return Loc.T("Models_History_Auto");
         return iso.Replace('_', '-').ToUpperInvariant();
     }
 

@@ -15,6 +15,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Infrastructure;
 using Hakata.Models;
 using Material.Icons;
 using Material.Icons.Avalonia;
@@ -176,8 +177,6 @@ public class LanguagePicker : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
         };
-        ToolTip.SetTip(clearSearchButton, "Clear search (Ctrl+L)");
-        AutomationProperties.SetName(clearSearchButton, "Clear search");
         clearSearchButton.Click += OnClearSearchClick;
 
         var searchIcon = new MaterialIcon
@@ -192,7 +191,6 @@ public class LanguagePicker : UserControl
 
         searchBox = new TextBox
         {
-            PlaceholderText = "Search language…",
             FontSize = 12,
             Height = 28,
             MinHeight = 28,
@@ -200,7 +198,6 @@ public class LanguagePicker : UserControl
             InnerLeftContent = searchIcon,
             InnerRightContent = clearSearchButton,
         };
-        AutomationProperties.SetName(searchBox, "Search language");
         searchBox.TextChanged += OnSearchTextChanged;
         searchBox.KeyDown += OnSearchKeyDown;
 
@@ -219,7 +216,6 @@ public class LanguagePicker : UserControl
 
         emptyLabel = new TextBlock
         {
-            Text = "No matching languages",
             FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 14),
@@ -269,6 +265,7 @@ public class LanguagePicker : UserControl
         root.Children.Add(popup);
         Content = root;
 
+        SyncLocalizedLabels();
         UpdateTriggerDisplay();
     }
 
@@ -277,7 +274,7 @@ public class LanguagePicker : UserControl
         var item = row?.Item;
         var nameBlock = new TextBlock
         {
-            Text = item?.Name ?? "",
+            Text = item?.DisplayName ?? "",
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 12.5,
@@ -306,11 +303,11 @@ public class LanguagePicker : UserControl
         starBtn.Classes.Add("quiet");
         starBtn.Classes.Add(item?.IsFavorite == true ? "starred" : "rowAction");
         ToolTip.SetTip(starBtn, item?.IsFavorite == true
-            ? "Remove from favorite languages"
-            : "Add to favorite languages");
+            ? Loc.T("Controls_LanguagePicker_RemoveFavoriteTip")
+            : Loc.T("Controls_LanguagePicker_AddFavoriteTip"));
         AutomationProperties.SetName(starBtn, item?.IsFavorite == true
-            ? $"Remove {item.Name} from favorite languages"
-            : $"Add {item?.Name} to favorite languages");
+            ? Loc.T("Controls_LanguagePicker_RemoveFavoriteName", item.DisplayName)
+            : Loc.T("Controls_LanguagePicker_AddFavoriteName", item?.DisplayName ?? ""));
         if (item is not null)
         {
             var iso = item.Iso;
@@ -337,17 +334,37 @@ public class LanguagePicker : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         if (watchedItems is not null)
         {
             watchedItems.CollectionChanged -= OnItemsCollectionChanged;
             watchedItems.CollectionChanged += OnItemsCollectionChanged;
         }
+        OnLanguageChanged();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (watchedItems is not null) watchedItems.CollectionChanged -= OnItemsCollectionChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnLanguageChanged()
+    {
+        SyncLocalizedLabels();
+        UpdateTriggerDisplay();
+        if (IsDropDownOpen) RefreshFilteredRows();
+    }
+
+    void SyncLocalizedLabels()
+    {
+        ToolTip.SetTip(clearSearchButton, Loc.T("Controls_Picker_ClearSearchTip"));
+        AutomationProperties.SetName(clearSearchButton, Loc.T("Controls_Picker_ClearSearchName"));
+        searchBox.PlaceholderText = Loc.T("Controls_LanguagePicker_SearchPlaceholder");
+        AutomationProperties.SetName(searchBox, Loc.T("Controls_LanguagePicker_SearchName"));
+        emptyLabel.Text = Loc.T("Controls_LanguagePicker_NoMatches");
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -414,7 +431,7 @@ public class LanguagePicker : UserControl
 
     void UpdateTriggerDisplay()
     {
-        var label = SelectedItem?.Name;
+        var label = SelectedItem?.DisplayName;
         if (string.IsNullOrWhiteSpace(label)) label = FallbackText;
         var isPlaceholder = string.IsNullOrWhiteSpace(label);
         if (isPlaceholder) label = PlaceholderText ?? "";
@@ -425,6 +442,7 @@ public class LanguagePicker : UserControl
         if (!isFav && SelectedItem is null && !string.IsNullOrWhiteSpace(FallbackText) && ItemsSource is { } items)
         {
             var match = items.FirstOrDefault(l =>
+                string.Equals(l.DisplayName, FallbackText, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(l.Name, FallbackText, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(l.Iso, FallbackText, StringComparison.OrdinalIgnoreCase));
             isFav = match?.IsFavorite == true;
@@ -664,6 +682,7 @@ public class LanguagePicker : UserControl
     }
 
     static bool MatchesQuery(string query, LangItem item) =>
+        FuzzyMatch.Matches(query, item.DisplayName) ||
         FuzzyMatch.Matches(query, item.Name) ||
         string.Equals(item.Iso, query, StringComparison.OrdinalIgnoreCase);
 }
