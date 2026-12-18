@@ -351,21 +351,49 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     static string SecretPausedStatus => Loc.T("VM_Translate_SecretPaused");
 
-    void RefreshSecretDetection(bool ignoreSafeMask = false)
+    void RefreshSecretDetection(bool resetAllowed = false, bool ignoreSafeMask = false)
     {
         var source = SourceText ?? "";
         var trimmed = source.Trim();
         var routeUrl = ActiveRoute.BaseUrl;
         var sourceIso = SourceSelected?.Iso ?? "auto";
-        var mayUseBasic = (IsQuickModelTier || Tier != QualityTier.Basic) &&
+        var mayUseBasic = (sessionModelOverride is not null || IsQuickModelTier || Tier != QualityTier.Basic) &&
             (sourceIso == "auto" ||
-             (!skipMismatchOnce && LocalLanguageDetector.CheckScriptAndDetect(trimmed, sourceIso, out _)));
+             (!skipMismatchOnce && LocalLanguageDetector.CheckScriptAndDetect(trimmed, sourceIso, out _)) ||
+             settings.Transliteration);
         secretGuard.RefreshSecretDetection(
             source,
             isQuickTranslate: true,
             routeUrl,
             mayUseBasic,
+            resetAllowed: resetAllowed,
             ignoreSafeMask: ignoreSafeMask);
+    }
+
+    void HandleRouteChanged()
+    {
+        var wasBlocked = IsSecretBlocked;
+        RefreshSecretDetection(resetAllowed: true);
+        if (IsSecretBlocked)
+        {
+            CancelDebounce();
+            if (IsBusy)
+            {
+                run++;
+                coordinator.Cancel();
+                IsBusy = false;
+            }
+            Status = SecretPausedStatus;
+            IsError = false;
+            return;
+        }
+        if (wasBlocked && string.Equals(Status, SecretPausedStatus, StringComparison.Ordinal))
+        {
+            Status = "";
+            IsError = false;
+        }
+        if (!disposed && !string.IsNullOrWhiteSpace(SourceText))
+            RunTranslate();
     }
 
     void RunTranslate()
@@ -408,8 +436,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             lastSourceIso = value.Iso;
         OnPropertyChanged(nameof(CanSwap));
         OnPropertyChanged(nameof(LanguageSummary));
-        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
-            RunTranslate();
+        if (!suppressAutoRetranslate)
+        {
+            var wasBlocked = IsSecretBlocked;
+            RefreshSecretDetection();
+            if (IsSecretBlocked)
+            {
+                Status = SecretPausedStatus;
+                IsError = false;
+                return;
+            }
+            if (wasBlocked && string.Equals(Status, SecretPausedStatus, StringComparison.Ordinal))
+            {
+                Status = "";
+                IsError = false;
+            }
+            if (!disposed && !string.IsNullOrWhiteSpace(SourceText))
+                RunTranslate();
+        }
     }
 
     partial void OnTargetSelectedChanged(LangItem? value)
@@ -460,16 +504,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         lastEntry = null;
         NotifyTierProperties();
-        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
-            RunTranslate();
+        if (!suppressAutoRetranslate)
+            HandleRouteChanged();
     }
 
     partial void OnUseQuickModelOverrideChanged(bool value)
     {
         lastEntry = null;
         NotifyTierProperties();
-        if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
-            RunTranslate();
+        if (!suppressAutoRetranslate)
+            HandleRouteChanged();
     }
 
     void NotifyTierProperties() => Notify(
@@ -598,8 +642,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var wasQuick = UseQuickModelOverride;
         UseQuickModelOverride = true;
         NotifyTierProperties();
-        if (hadSession && wasQuick && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
-            RunTranslate();
+        if (hadSession && wasQuick)
+            HandleRouteChanged();
     }
 
     [RelayCommand] void SelectBasicTier() => SelectTier(QualityTier.Basic);
@@ -633,9 +677,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             Tier = value;
         }
-        else if (hadSession && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
+        else if (hadSession)
         {
-            RunTranslate();
+            HandleRouteChanged();
         }
         // A toggle button writes IsChecked locally when clicked, so republish even if the tier did not change.
         NotifyTierProperties();
@@ -689,8 +733,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         lastEntry = null;
         NotifyTierProperties();
         LoadModelMenu();
-        if (!string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
-            RunTranslate();
+        HandleRouteChanged();
     }
 
     [RelayCommand]
@@ -1011,7 +1054,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(IsOutputStale));
             Status = formatSuccessStatus(outcome);
             IsError = false;
-            if (settings.Transliteration && !HasSecretWarning && !string.IsNullOrWhiteSpace(OutputText) &&
+            if (settings.Transliteration && saveToHistory && !string.IsNullOrWhiteSpace(OutputText) &&
                 (settings.TransliterationMaxChars <= 0 || OutputText.Length <= settings.TransliterationMaxChars))
             {
                 var effectiveFrom = from == "auto" && detectedIso.Length > 0 ? detectedIso : from;

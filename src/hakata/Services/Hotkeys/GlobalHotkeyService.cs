@@ -488,17 +488,29 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text,
-        bool sensitive = false, IntPtr ownerHwnd = default)
+        bool sensitive = false, IntPtr ownerHwnd = default, Func<IntPtr, string, bool>? setSensitive = null)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
             try
             {
-                if (sensitive && OperatingSystem.IsWindows() &&
-                    Win32Input.TrySetSensitiveClipboardText(ownerHwnd, text))
+                if (sensitive && setSensitive is not null)
+                {
+                    if (setSensitive(ownerHwnd, text))
+                        return true;
+                }
+                else if (sensitive && OperatingSystem.IsWindows())
+                {
+                    // Never fall back to unprotected SetTextAsync for sensitive text on Windows;
+                    // retry Win32 sensitive clipboard write on transient OpenClipboard contention.
+                    if (Win32Input.TrySetSensitiveClipboardText(ownerHwnd, text))
+                        return true;
+                }
+                else
+                {
+                    await clipboard.SetTextAsync(text);
                     return true;
-                await clipboard.SetTextAsync(text);
-                return true;
+                }
             }
             catch
             {

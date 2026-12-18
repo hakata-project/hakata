@@ -118,7 +118,6 @@ public static partial class SecretGuard
 
     static readonly Rule[] RarePrefixIgnoreCaseRules =
     [
-        new(CurlCredentialsRegex(), "curl credentials", "Services_Secret_CurlCredentials", true, false, MaskGroup1: true, SingleSubstring: "curl", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 14),
         new(BearerTokenRegex(), "Bearer token", "Services_Secret_BearerToken", true, true, MaskGroup1: true, SingleSubstring: "bearer", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 19),
         new(SlackWebhookRegex(), "Slack webhook URL", "Services_Secret_SlackWebhook", false, false, SingleSubstring: "hooks.slack.com", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 48),
         new(DiscordWebhookRegex(), "Discord webhook URL", "Services_Secret_DiscordWebhook", false, false, SingleSubstring: "webhooks/", SubstringComparison: StringComparison.OrdinalIgnoreCase, MinLength: 55),
@@ -129,16 +128,18 @@ public static partial class SecretGuard
     static readonly SearchValues<string> GlobalRarePrefixOrdinal =
         BuildGlobalPrefixes(RarePrefixOrdinalRules, StringComparison.Ordinal);
 
-    // Case-insensitive SIMD gate for the few rare-prefix rules that match case-insensitively.
+    // Case-insensitive SIMD gate for the few rare-prefix rules (plus the multi-flag curl scanner) that match case-insensitively.
     static readonly SearchValues<string> GlobalRarePrefixIgnoreCase =
-        BuildGlobalPrefixes(RarePrefixIgnoreCaseRules, StringComparison.OrdinalIgnoreCase);
+        BuildGlobalPrefixes(RarePrefixIgnoreCaseRules, StringComparison.OrdinalIgnoreCase, "curl");
 
-    static SearchValues<string> BuildGlobalPrefixes(Rule[] rules, StringComparison comparison)
+    static SearchValues<string> BuildGlobalPrefixes(Rule[] rules, StringComparison comparison, params string[] extraTerms)
     {
         var comparer = comparison == StringComparison.OrdinalIgnoreCase
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
         var prefixes = new HashSet<string>(comparer);
+        foreach (var extra in extraTerms)
+            prefixes.Add(extra);
         foreach (var rule in rules)
         {
             if (rule.SingleSubstring is { } sub)
@@ -292,8 +293,11 @@ public static partial class SecretGuard
     [GeneratedRegex(@"\b(?:x-api-key|x-auth-token|x-access-token|x-session-token|x-csrf-token|x-xsrf-token|x-functions-key|x-goog-api-key|x-amz-security-token|ocp-apim-subscription-key|xi-api-key|private-token)[""']?\s*:\s*[""']?([A-Za-z0-9._~+/=-]{8,})[""']?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
     private static partial Regex CustomApiHeaderRegex();
 
-    [GeneratedRegex(@"(?:^|\s)curl\b[^\r\n]{0,240}\s(?:(?:-u|--user|-U|--proxy-user)\s+[""']?([^\s:""']+:[^\s""']+)[""']?|--oauth2-bearer\s+[""']?([A-Za-z0-9._~+/=-]{10,})[""']?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
-    private static partial Regex CurlCredentialsRegex();
+    [GeneratedRegex(@"(?:^|\s)curl\b[^\r\n]{0,1024}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
+    private static partial Regex CurlCommandLineRegex();
+
+    [GeneratedRegex(@"(?<=\s)(?:(?:-u\s+|-U\s+|--(?:proxy-)?user(?:\s+|=))[""']?([^\s:""']+:[^\s""']+)[""']?|--oauth2-bearer(?:\s+|=)[""']?([A-Za-z0-9._~+/=-]{10,})[""']?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
+    private static partial Regex CurlCredentialFlagRegex();
 
     [GeneratedRegex(@"\bBearer\s+([A-Za-z0-9._~+/=-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
     private static partial Regex BearerTokenRegex();

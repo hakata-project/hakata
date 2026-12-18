@@ -63,7 +63,11 @@ public static partial class SecretGuard
 
         public bool TryAdd(int matchStart, int matchEnd, int maskStart, int maskEnd, string kind, string kindKey)
         {
-            if (Overlaps(matchStart, matchEnd))
+            // Deduplicate on the actual secret span rather than broad surrounding syntax so a wide
+            // wrapper match (e.g. curl flags, URL auth, SAS query, GCP JSON) cannot hide distinct secrets inside it.
+            var spanStart = maskEnd > maskStart ? maskStart : matchStart;
+            var spanEnd = maskEnd > maskStart ? maskEnd : matchEnd;
+            if (Overlaps(spanStart, spanEnd))
                 return true;
 
             var (origStart, origLength) = prepared.MapToOriginal(maskStart, maskEnd);
@@ -74,7 +78,7 @@ public static partial class SecretGuard
                 return false;
 
             MatchedSpans ??= [];
-            MatchedSpans.Add((matchStart, matchEnd));
+            MatchedSpans.Add((spanStart, spanEnd));
 
             var localizedKind = Loc.T(kindKey);
             if (origLength > 0)
@@ -213,6 +217,43 @@ public static partial class SecretGuard
             ExtraValidator.LuhnCard => PassesLuhn(candidate),
             _ => true,
         };
+    }
+
+    static bool ScanCurlCredentials(string scan, ref ScanState state)
+    {
+        try
+        {
+            var scanSpan = scan.AsSpan();
+            foreach (var cmd in CurlCommandLineRegex().EnumerateMatches(scanSpan))
+            {
+                var cmdStart = cmd.Index;
+                var cmdText = scan.Substring(cmdStart, cmd.Length);
+                var flag = CurlCredentialFlagRegex().Match(cmdText);
+                while (flag.Success)
+                {
+                    var valGroup = flag.Groups[1].Success ? flag.Groups[1] : flag.Groups[2];
+                    if (valGroup.Success)
+                    {
+                        var valSlice = scanSpan.Slice(cmdStart + valGroup.Index, valGroup.Length);
+                        if (!IsPlaceholder(valSlice))
+                        {
+                            var mStart = cmdStart + flag.Index;
+                            var mEnd = mStart + flag.Length;
+                            var vStart = cmdStart + valGroup.Index;
+                            var vEnd = vStart + valGroup.Length;
+                            if (!state.TryAdd(mStart, mEnd, vStart, vEnd, "curl credentials", "Services_Secret_CurlCredentials"))
+                                return false;
+                        }
+                    }
+                    flag = flag.NextMatch();
+                }
+            }
+            return true;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     static bool ScanCookieHeaders(string scan, ref ScanState state)

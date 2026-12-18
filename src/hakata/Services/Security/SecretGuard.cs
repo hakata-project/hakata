@@ -171,6 +171,9 @@ public static partial class SecretGuard
 
         if (hasRareIgnoreCase)
         {
+            if (scanSpan.Contains("curl".AsSpan(), StringComparison.OrdinalIgnoreCase) &&
+                !ScanCurlCredentials(scan, ref state))
+                incomplete = true;
             if (!RunRuleBucket(scan, scanSpan, RarePrefixIgnoreCaseRules, opts.Level, ref state))
                 incomplete = true;
         }

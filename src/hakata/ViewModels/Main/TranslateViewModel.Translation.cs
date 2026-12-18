@@ -362,11 +362,11 @@ public sealed partial class TranslateViewModel
         shownLanguages = CurrentLanguageSnapshot();
         // the run's own partial text: the pane may have changed hands while streaming
         var streamed = "";
+        var saveToHistory = !HasSecretWarning;
         try
         {
             IsBusy = true;
             Status = Loc.T("VM_Translate_Translating");
-            var saveToHistory = !HasSecretWarning;
             var outcome = await coordinator.TranslateAsync(text, from, to, Chrome.Tier,
                 soFar => { streamed = soFar; if (myRun == shown) SetOutputSystem(soFar); },
                 iso => { if (myRun == shown) SetDetectedLang(iso); },
@@ -417,7 +417,7 @@ public sealed partial class TranslateViewModel
         {
             if (disposed || myRun != run) return;
             var usage = new TokenUsage(TokenUsage.Estimate(text), TokenUsage.Estimate(streamed), Estimated: true);
-            if (streamed.Trim().Length > 0 && !HasSecretWarning)
+            if (streamed.Trim().Length > 0 && saveToHistory)
             {
                 var entry = coordinator.Commit(text, streamed, from, to, usage);
                 History.Refresh(); // the partial is in the list even if the user moved on

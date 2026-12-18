@@ -1250,4 +1250,257 @@ public partial class SelfTest
         Assert.Single(parsedLong);
         Assert.True(parsedLong[0].Source.Length <= 512);
     }
+
+    sealed class GatedSecretTranslationStub : StubTranslationProvider
+    {
+        public int TranslateCalls;
+        public int TransliterationCalls;
+        public TaskCompletionSource FirstChunkYielded { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseStream { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string ChunkPrefix { get; set; } = "Translated ";
+
+        public void ResetGate()
+        {
+            FirstChunkYielded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ReleaseStream = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Interlocked.Increment(ref TranslateCalls);
+            yield return ChunkPrefix;
+            FirstChunkYielded.TrySetResult();
+            await ReleaseStream.Task.WaitAsync(ct);
+            yield return text;
+        }
+
+        public override Task<(string Source, string Translation)> TransliterationAsync(
+            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            Interlocked.Increment(ref TransliterationCalls);
+            return Task.FromResult(("src", "tgt"));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SecuritySensitiveClipboardRetriesAndFailsClosed()
+    {
+        var window = new Avalonia.Controls.Window();
+        window.Show();
+        try
+        {
+            var clipboard = window.Clipboard!;
+            await clipboard.ClearAsync();
+            var attempts = 0;
+
+            // Transient failure retries the sensitive writer and never falls back to unprotected SetTextAsync.
+            var ok = await GlobalHotkeyService.TrySetClipboardTextAsync(
+                clipboard, "secret-value", sensitive: true, ownerHwnd: IntPtr.Zero,
+                setSensitive: (_, _) => ++attempts >= 2);
+            Assert.True(ok);
+            Assert.Equal(2, attempts);
+            Assert.Null(await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+
+            // Persistent failure exhausts retries and fails closed without calling SetTextAsync.
+            attempts = 0;
+            var failed = await GlobalHotkeyService.TrySetClipboardTextAsync(
+                clipboard, "secret-value", sensitive: true, ownerHwnd: IntPtr.Zero,
+                setSensitive: (_, _) => { attempts++; return false; });
+            Assert.False(failed);
+            Assert.Equal(3, attempts);
+            Assert.Null(await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+
+            // Non-sensitive writes still use the standard clipboard API.
+            var plain = await GlobalHotkeyService.TrySetClipboardTextAsync(clipboard, "plain-text", sensitive: false);
+            Assert.True(plain);
+            Assert.Equal("plain-text", await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public void SecuritySecretGuardMasksCoOccurringSecretsAndMultipleCurlFlags()
+    {
+        // Curl command carrying both Authorization Bearer and -u credentials: both must be masked.
+        var bearer = Tok("my_secret_", "bearer_token_", "9876543210");
+        var basicCred = Tok("admin:", "pass1234", "secret");
+        var curlMixed = $"curl -H \"Authorization: Bearer {bearer}\" -u {basicCred} https://api.example.com";
+        var curlMixedDet = SecretGuard.Detect(curlMixed);
+        Assert.NotNull(curlMixedDet);
+        Assert.True(curlMixedDet!.Count >= 2);
+        var curlMixedMasked = SecretGuard.Mask(curlMixed, curlMixedDet);
+        Assert.DoesNotContain(bearer, curlMixedMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain(basicCred, curlMixedMasked, StringComparison.Ordinal);
+        Assert.Null(SecretGuard.Detect(curlMixedMasked));
+
+        var curlRoundTrip = SecretGuard.MaskForRoundTrip(curlMixed, curlMixedDet);
+        Assert.DoesNotContain(bearer, curlRoundTrip.MaskedText, StringComparison.Ordinal);
+        Assert.DoesNotContain(basicCred, curlRoundTrip.MaskedText, StringComparison.Ordinal);
+        Assert.Equal(curlMixed, curlRoundTrip.Restore(curlRoundTrip.MaskedText));
+
+        // Multiple credential flags on a single curl command line: all flags must be masked.
+        var userCred = Tok("user1:", "pass1", "abc");
+        var proxyCred = Tok("proxyuser:", "proxypass2", "xyz");
+        var oauthTok = Tok("myOAuth", "BearerToken", "1234567890");
+        var curlMulti = $"curl -u {userCred} -U {proxyCred} --oauth2-bearer {oauthTok} https://example.com";
+        var curlMultiDet = SecretGuard.Detect(curlMulti);
+        Assert.NotNull(curlMultiDet);
+        Assert.True(curlMultiDet!.Count >= 3);
+        var curlMultiMasked = SecretGuard.Mask(curlMulti, curlMultiDet);
+        Assert.DoesNotContain(userCred, curlMultiMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain(proxyCred, curlMultiMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain(oauthTok, curlMultiMasked, StringComparison.Ordinal);
+        Assert.Null(SecretGuard.Detect(curlMultiMasked));
+
+        // URL with embedded password AND secret query param: both must be masked.
+        var urlPass = Tok("pass", "1234", "Secret");
+        var queryKey = Tok("mySecret", "ApiKey", "9876543210");
+        var urlBoth = $"https://user:{urlPass}@api.example.com?api_key={queryKey}";
+        var urlDet = SecretGuard.Detect(urlBoth);
+        Assert.NotNull(urlDet);
+        Assert.True(urlDet!.Count >= 2);
+        var urlMasked = SecretGuard.Mask(urlBoth, urlDet);
+        Assert.DoesNotContain(urlPass, urlMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain(queryKey, urlMasked, StringComparison.Ordinal);
+        Assert.Null(SecretGuard.Detect(urlMasked));
+
+        // GCP service account JSON containing another secret between anchor fields: both must be masked.
+        var gcpKeyId = Tok("0123456789abcdef", "0123456789abcdef");
+        var embeddedPat = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var gcpJson = $"{{\"type\":\"service_account\",\"note\":\"{embeddedPat}\",\"private_key_id\":\"{gcpKeyId}\"}}";
+        var gcpDet = SecretGuard.Detect(gcpJson);
+        Assert.NotNull(gcpDet);
+        Assert.True(gcpDet!.Count >= 2);
+        var gcpMasked = SecretGuard.Mask(gcpJson, gcpDet);
+        Assert.DoesNotContain(gcpKeyId, gcpMasked, StringComparison.Ordinal);
+        Assert.DoesNotContain(embeddedPat, gcpMasked, StringComparison.Ordinal);
+        Assert.Null(SecretGuard.Detect(gcpMasked));
+    }
+
+    [Fact]
+    public async Task SecurityMainWindowCancelAfterSecretEditSkipsHistory()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "cloud", BaseUrl = "https://api.example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var history = new History();
+        var stub = new GatedSecretTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new TranslateViewModel(
+            new SettingsService(settings), history, coordinator, new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+        var fakeKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        vm.InputText = $"Translate {fakeKey} now";
+        Assert.True(vm.IsSecretBlocked);
+
+        var runTask = vm.TranslateAnywayCommand.ExecuteAsync(null);
+        await stub.FirstChunkYielded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // Editing the input clears live HasSecretWarning before Cancel() runs; partial secret text must NOT be persisted.
+        vm.InputText = "clean text";
+        Assert.False(vm.HasSecretWarning);
+        vm.Cancel();
+        await runTask;
+
+        Assert.Empty(history.Entries);
+    }
+
+    [Fact]
+    public async Task SecurityQuickTranslatePreventsBasicTranslitAndRouteSwitchLeaks()
+    {
+        var fakeKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+
+        // Part 1: Editing SourceText to clean text mid-stream must not send restored secrets to Basic transliteration.
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig { Name = "cloud-a", BaseUrl = "https://api-a.example.com/v1", ApiKey = "ka", Model = "m-a" },
+                new ProviderConfig { Name = "cloud-b", BaseUrl = "https://api-b.example.com/v1", ApiKey = "kb", Model = "m-b" },
+                new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m-local" },
+            ],
+            SourceLang = "en",
+            TargetLang = "ja",
+            BasicProvider = "cloud-a",
+            StandardProvider = "cloud-a",
+            BestProvider = "cloud-b",
+            QuickTranslateTier = QualityTier.Standard,
+            Transliteration = true,
+            SkipSecretCheckForLocalProviders = true,
+        };
+        var stub = new GatedSecretTranslationStub { ChunkPrefix = "翻訳 " };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history)
+        {
+            AutoRetranslateDelayMs = 60_000,
+        };
+
+        vm.LoadTrigger($"Translate {fakeKey} please", IntPtr.Zero);
+        Assert.True(vm.IsSecretBlocked);
+
+        var safeTask = vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+        await stub.FirstChunkYielded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        vm.SourceText = "clean text";
+        Assert.False(vm.HasSecretWarning);
+        stub.ReleaseStream.TrySetResult();
+        await safeTask;
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Contains(fakeKey, vm.OutputText, StringComparison.Ordinal);
+        Assert.Equal(0, stub.TransliterationCalls);
+
+        // Part 2: Local sessionModelOverride while Tier == Basic still checks cloud Basic when Source == auto.
+        stub.ResetGate();
+        stub.ReleaseStream.TrySetResult();
+        vm.LoadTrigger($"Translate {fakeKey} now", IntPtr.Zero);
+        vm.SelectBasicTierCommand.Execute(null);
+        vm.PickModel(new QuickModelChoice("local", "m-local", "local · m-local", false));
+        Assert.True(vm.IsSecretBlocked);
+
+        // Part 3: Local active route with explicit source still checks cloud Basic when Transliteration is enabled.
+        vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+        Assert.True(vm.IsSecretBlocked);
+
+        // Part 4: One-time AllowOnce on Cloud A must NOT leak when switching tier or picking Cloud B.
+        settings.Transliteration = false;
+        var callsBefore = stub.TranslateCalls;
+        vm.LoadTrigger($"Translate {fakeKey} safely", IntPtr.Zero);
+        vm.SelectStandardTierCommand.Execute(null);
+        Assert.True(vm.IsSecretBlocked);
+        await vm.TranslateAnywayCommand.ExecuteAsync(null);
+        Assert.Equal(callsBefore + 1, stub.TranslateCalls);
+        Assert.False(vm.IsSecretBlocked);
+
+        vm.SelectBestTierCommand.Execute(null);
+        Assert.True(vm.IsSecretBlocked);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(callsBefore + 1, stub.TranslateCalls);
+
+        // Re-allow on Cloud B, then PickModel back to Cloud A: must re-block and not auto-translate.
+        await vm.TranslateAnywayCommand.ExecuteAsync(null);
+        Assert.Equal(callsBefore + 2, stub.TranslateCalls);
+        vm.PickModel(new QuickModelChoice("cloud-a", "m-a", "cloud-a · m-a", false));
+        Assert.True(vm.IsSecretBlocked);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(callsBefore + 2, stub.TranslateCalls);
+
+        // Part 5: Switching from Cloud to Local (when Basic is also local) unblocks and translates automatically.
+        settings.BasicProvider = "local";
+        vm.PickModel(new QuickModelChoice("local", "m-local", "local · m-local", false));
+        Assert.False(vm.IsSecretBlocked);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(callsBefore + 3, stub.TranslateCalls);
+    }
 }
