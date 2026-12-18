@@ -26,10 +26,13 @@ public sealed partial class TranslateViewModel
     {
         if (!CanLockDetected) return;
         var iso = detectedLang;
-        var to = ResolveTarget(settings.TargetLang);
         SetDetectedLang("");
-        SetLanguages(iso, to);
+        SetSourceOnly(iso);
+        lastSourceIso = iso;
+        shownLanguages = shownLanguages with { Source = iso.ToLowerInvariant() };
         settings.SourceLang = iso;
+        OnLanguageInputChanged(markStale: false);
+        UpdateStaleState("VM_Translate_StaleLanguagesChanged", showStatus: false);
         Status = Loc.T("VM_Translate_SourceSetTo", LanguageNames.Label(iso));
     }
 

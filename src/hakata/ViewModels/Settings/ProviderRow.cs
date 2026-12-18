@@ -19,6 +19,7 @@ public sealed partial class ProviderRow : Observable
 {
     readonly ProvidersViewModel owner;
     readonly Dictionary<string, ModelPrice> modelPrices;
+    readonly HashSet<string> initialExplicitPriceKeys;
 
     public ProviderRow(ProvidersViewModel owner, ProviderConfig config)
     {
@@ -28,6 +29,7 @@ public sealed partial class ProviderRow : Observable
         apiKey = config.ApiKey;
         model = config.Model;
         modelPrices = ClonePrices(config.ModelPrices);
+        initialExplicitPriceKeys = new HashSet<string>(modelPrices.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var id in config.ExtraModels ?? [])
             ExtraModels.Add(new ExtraModelRow(id, Models, RemoveExtraModel, OnExtraModelEdited));
         extraModelsExpanded = ExtraModels.Count > 0;
@@ -144,16 +146,51 @@ public sealed partial class ProviderRow : Observable
 
     string ModelKey => Model?.Trim() ?? "";
 
-    bool HasManualPrice =>
-        modelPrices.TryGetValue(ModelKey, out var price) && (price.Input > 0 || price.Output > 0);
+    internal bool CatalogPublishesPrices =>
+        ChatCatalog.Any(m => m.PromptPerMTok is > 0 && m.CompletionPerMTok is > 0);
+
+    internal bool HasManualPriceFor(string? modelId) =>
+        modelPrices.TryGetValue(modelId?.Trim() ?? "", out var price) && (price.Input > 0 || price.Output > 0);
+
+    bool HasManualPrice => HasManualPriceFor(ModelKey);
+
+    internal IReadOnlyList<(string ModelKey, double Input, double Output)> PriceSnapshot() =>
+        modelPrices
+            .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => (kv.Key.ToLowerInvariant(), kv.Value.Input, kv.Value.Output))
+            .ToList();
+
+    internal void CommitPriceBaseline()
+    {
+        initialExplicitPriceKeys.Clear();
+        foreach (var key in modelPrices.Keys)
+            initialExplicitPriceKeys.Add(key);
+    }
 
     (double Input, double Output) CurrentPrice()
     {
         if (modelPrices.TryGetValue(ModelKey, out var manual))
             return (manual.Input, manual.Output);
-        if (CatalogApi.PublishedPriceFor(ChatCatalog, Model) is { } published)
+        if (CatalogApi.PublishedPriceFor(ChatCatalog, ModelKey) is { } published)
             return published;
         return (0, 0);
+    }
+
+    void ApplyManualPrice(double nextInput, double nextOutput, string changedProperty)
+    {
+        var key = ModelKey;
+        var published = CatalogApi.PublishedPriceFor(ChatCatalog, key);
+        var matchesUnoverriddenDefault = published is { } pub
+            ? Math.Abs(nextInput - pub.Input) < 1e-9 && Math.Abs(nextOutput - pub.Output) < 1e-9
+            : nextInput == 0 && nextOutput == 0;
+
+        if (!initialExplicitPriceKeys.Contains(key) && matchesUnoverriddenDefault)
+            modelPrices.Remove(key);
+        else
+            modelPrices[key] = new ModelPrice { Input = nextInput, Output = nextOutput };
+
+        Notify(changedProperty, nameof(PriceHint), nameof(HasPriceHint));
+        owner.OnPriceChanged();
     }
 
     public decimal? InputPrice
@@ -163,11 +200,8 @@ public sealed partial class ProviderRow : Observable
         {
             var next = Math.Max(0, (double)(value ?? 0m));
             var (currentInput, currentOutput) = CurrentPrice();
-            if (Math.Abs(next - currentInput) < 1e-9 && modelPrices.ContainsKey(ModelKey)) return;
-            if (Math.Abs(next - currentInput) < 1e-9 && next == 0 && currentOutput == 0) return;
-            modelPrices[ModelKey] = new ModelPrice { Input = next, Output = currentOutput };
-            Notify(nameof(InputPrice), nameof(PriceHint), nameof(HasPriceHint));
-            owner.OnPriceChanged();
+            if (Math.Abs(next - currentInput) < 1e-9) return;
+            ApplyManualPrice(next, currentOutput, nameof(InputPrice));
         }
     }
 
@@ -178,11 +212,8 @@ public sealed partial class ProviderRow : Observable
         {
             var next = Math.Max(0, (double)(value ?? 0m));
             var (currentInput, currentOutput) = CurrentPrice();
-            if (Math.Abs(next - currentOutput) < 1e-9 && modelPrices.ContainsKey(ModelKey)) return;
-            if (Math.Abs(next - currentOutput) < 1e-9 && currentInput == 0 && next == 0) return;
-            modelPrices[ModelKey] = new ModelPrice { Input = currentInput, Output = next };
-            Notify(nameof(OutputPrice), nameof(PriceHint), nameof(HasPriceHint));
-            owner.OnPriceChanged();
+            if (Math.Abs(next - currentOutput) < 1e-9) return;
+            ApplyManualPrice(currentInput, next, nameof(OutputPrice));
         }
     }
 
@@ -191,8 +222,7 @@ public sealed partial class ProviderRow : Observable
     {
         get
         {
-            if (IsLocalEndpoint || ChatCatalog.Count == 0 || HasManualPrice) return "";
-            if (ChatCatalog.Any(m => m.PromptPerMTok is > 0 && m.CompletionPerMTok is > 0)) return "";
+            if (IsLocalEndpoint || ChatCatalog.Count == 0 || HasManualPrice || CatalogPublishesPrices) return "";
             return Loc.T("SettingsVM_Slots_NoPublishedPrices", Label);
         }
     }

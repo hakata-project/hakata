@@ -287,8 +287,21 @@ public sealed partial class ProfilesViewModel : Observable
         var rebuilt = previousName is null || !wanted.Any(r => Profiles.NameEquals(r.Name, previousName));
         Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, previousName)) ?? Rows.FirstOrDefault();
         if (rebuilt) RenameName = Selected?.Name ?? ""; // the row list changed: the field must name the row that is selected now
+        if (multi.Count > 0)
+        {
+            var reconciled = new List<ProfileRow>(multi.Count);
+            foreach (var prev in multi)
+            {
+                if (Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prev.Name)) is { } match &&
+                    !reconciled.Any(r => Profiles.NameEquals(r.Name, match.Name)))
+                    reconciled.Add(match);
+            }
+            multi = reconciled;
+        }
         DeleteArmed = false;
+        BulkDeleteArmed = false;
         PasswordArmed = false;
+        NotifyMulti();
         NotifySelectedProperties();
         Notify(nameof(NewNameHint));
         Notify(nameof(HasNewNameHint));

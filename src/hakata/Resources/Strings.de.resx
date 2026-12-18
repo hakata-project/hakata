@@ -3070,13 +3070,13 @@
     <value>Löschen bestätigen ({0})</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
-    <value>Klicke erneut auf „Löschen bestätigen“, um {0} Profile und alle Daten zu entfernen</value>
+    <value>Klicke erneut auf „Löschen bestätigen“, um {0} Profil und alle seine Daten zu entfernen|Klicke erneut auf „Löschen bestätigen“, um {0} Profile und alle Daten zu entfernen</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
-    <value>{0} Profile gelöscht</value>
+    <value>{0} Profil gelöscht|{0} Profile gelöscht</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
-    <value>{0} Profile gelöscht, {1} übersprungen</value>
+    <value>{0} Profil gelöscht, {1} übersprungen|{0} Profile gelöscht, {1} übersprungen</value>
   </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Profil „{0}“ gelöscht</value>

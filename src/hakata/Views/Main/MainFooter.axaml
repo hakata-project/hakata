@@ -38,7 +38,7 @@
                       <Button Grid.Column="1" Classes="linkButton" Command="{Binding Usage.OpenPricingPageCommand}"
                               IsVisible="{Binding Usage.HasPricingUrl}" VerticalAlignment="Center"
                               ToolTip.Tip="{Binding Usage.PricingUrl}">
-                        <TextBlock Classes="link" FontSize="11" Text="{Binding Usage.PricingLinkText}"/>
+                        <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Settings_Providers_PricingLink}"/>
                       </Button>
                     </Grid>
                     <Grid ColumnDefinitions="Auto,6,Auto,*,Auto,4,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">

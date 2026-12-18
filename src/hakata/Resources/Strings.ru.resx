@@ -3070,13 +3070,13 @@
     <value>Подтвердить удаление ({0})</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
-    <value>Нажмите «Подтвердить удаление» ещё раз, чтобы удалить профилей: {0}, и все их данные</value>
+    <value>Нажмите «Подтвердить удаление» ещё раз, чтобы удалить {0} профиль и все его данные|Нажмите «Подтвердить удаление» ещё раз, чтобы удалить {0} профиля и все их данные|Нажмите «Подтвердить удаление» ещё раз, чтобы удалить {0} профилей и все их данные</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
-    <value>Удалено профилей: {0}</value>
+    <value>Удалён {0} профиль|Удалено {0} профиля|Удалено {0} профилей</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
-    <value>Удалено профилей: {0}, пропущено: {1}</value>
+    <value>Удалён {0} профиль, пропущено: {1}|Удалено {0} профиля, пропущено: {1}|Удалено {0} профилей, пропущено: {1}</value>
   </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Удалён профиль «{0}»</value>

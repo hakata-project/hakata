@@ -31,8 +31,9 @@ public static class CatalogApi
     /// <summary>The published per-1M price pair for a model id, rounded for the settings fields; null when absent.</summary>
     public static (double Input, double Output)? PublishedPriceFor(IEnumerable<ModelListing> catalog, string? modelId)
     {
-        if (string.IsNullOrWhiteSpace(modelId)) return null;
-        var listing = catalog.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
+        var id = modelId?.Trim() ?? "";
+        if (id.Length == 0) return null;
+        var listing = catalog.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
         if (listing?.PromptPerMTok is not { } prompt || listing.CompletionPerMTok is not { } completion) return null;
         return (Math.Round(prompt, 4), Math.Round(completion, 4));
     }

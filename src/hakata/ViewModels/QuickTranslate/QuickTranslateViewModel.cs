@@ -401,6 +401,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             FindByIso(TargetLanguages, lastSourceIso) is not null)
         {
             SetTargetSelection(lastSourceIso);
+            userPickedTargetManually = true;
+            RuleBadgeText = "";
         }
         if (value is not null)
             lastSourceIso = value.Iso;
@@ -507,7 +509,11 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(SourceLanguages));
             OnPropertyChanged(nameof(TargetLanguages));
             var nextSourceIso = preserveSession ? prevSourceIso : "auto";
-            var nextTargetIso = preserveSession && userPickedTargetManually
+            var preserveTarget = preserveSession &&
+                (userPickedTargetManually ||
+                 (nextSourceIso != "auto" &&
+                  !string.Equals(prevTargetIso, nextSourceIso, StringComparison.OrdinalIgnoreCase)));
+            var nextTargetIso = preserveTarget
                 ? prevTargetIso
                 : QuickTranslatePresets.ResolveDefaultTargetIso(settings);
             SourceSelected = FindByIso(SourceLanguages, nextSourceIso) ?? SourceLanguages[0];

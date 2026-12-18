@@ -47,11 +47,11 @@ public static class ProviderPresetCatalog
 
     public static ProviderPreset? FindByBaseUrl(string? baseUrl)
     {
-        var url = baseUrl?.Trim() ?? "";
+        var url = (baseUrl?.Trim() ?? "").TrimEnd('/');
         if (url.Length == 0) return null;
         return All.FirstOrDefault(p =>
             p.BaseUrl.Length > 0 &&
-            string.Equals(p.BaseUrl, url, StringComparison.OrdinalIgnoreCase));
+            string.Equals(p.BaseUrl.TrimEnd('/'), url, StringComparison.OrdinalIgnoreCase));
     }
 
     public static MaterialIconKind IconFor(string? name, string? baseUrl)

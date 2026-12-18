@@ -3070,13 +3070,13 @@
     <value>Confirmer la suppression ({0})</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
-    <value>Cliquez à nouveau sur Confirmer la suppression pour retirer {0} profils et toutes leurs données</value>
+    <value>Cliquez à nouveau sur Confirmer la suppression pour retirer {0} profil et toutes ses données|Cliquez à nouveau sur Confirmer la suppression pour retirer {0} profils et toutes leurs données</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
-    <value>{0} profils supprimés</value>
+    <value>{0} profil supprimé|{0} profils supprimés</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
-    <value>{0} profils supprimés, {1} ignorés</value>
+    <value>{0} profil supprimé, {1} ignorés|{0} profils supprimés, {1} ignorés</value>
   </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Profil « {0} » supprimé</value>

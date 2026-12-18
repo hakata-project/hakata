@@ -1957,6 +1957,61 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public async Task QuickTranslatePinnedPreserveSessionDoesNotCollapseToSameLanguageAfterLockDetectedOrSourceSwap()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateTargetLang = "ru",
+            QuickTranslateFallbackLang = "en",
+            QuickTranslateTier = QualityTier.Standard,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+
+        // 1. Russian input with default target=ru auto-flips target to en; LockDetected fixes Source=ru, Target=en.
+        vm.LoadTrigger("Привет, как у тебя сегодня дела?", (IntPtr)11);
+        for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+        Assert.True(vm.CanLockDetected);
+
+        vm.LockDetectedCommand.Execute(null);
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+
+        // Next trigger in pinned session must keep ru -> en instead of resetting target to ru (ru -> ru).
+        vm.LoadTrigger("Доброе утро, всё отлично!", (IntPtr)22, preserveSession: true);
+        for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+        Assert.Contains("Доброе утро", vm.OutputText);
+
+        // 2. Picking Source equal to default Target auto-flips Target and must also survive preserveSession reload.
+        vm.LoadTrigger("", (IntPtr)33, preserveSession: false);
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "ru");
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+
+        vm.LoadTrigger("Ещё один текст", (IntPtr)44, preserveSession: true);
+        for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+        Assert.Contains("Ещё один текст", vm.OutputText);
+    }
+
     sealed class RouteRecordingStub : StubTranslationProvider, ITranslationProvider
     {
         public int Calls { get; private set; }

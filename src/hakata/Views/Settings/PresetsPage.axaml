@@ -27,7 +27,7 @@
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel Spacing="12">
         <!-- Saved presets list card -->
-        <Border Classes="card page" Padding="3,12">
+        <Border Classes="card page" Padding="14,12">
           <StackPanel Spacing="0">
             <Border Classes="emptyState" IsVisible="{Binding !Items.Count}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -38,7 +38,7 @@
               </Grid>
             </Border>
 
-            <ListBox x:Name="PresetList" Classes="accentList"
+            <ListBox x:Name="PresetList" Classes="accentList" Margin="-11,0,-11,0"
                      ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
                      MaxHeight="250" IsVisible="{Binding !!Items.Count}"
                      AutomationProperties.Name="{loc:Tr Settings_Presets_List_AutoName}">

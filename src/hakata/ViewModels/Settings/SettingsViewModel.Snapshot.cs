@@ -84,8 +84,9 @@ public sealed partial class SettingsViewModel
         string ApiKey,
         string Model,
         EquatableList<string> ExtraModels,
-        decimal? InputPrice,
-        decimal? OutputPrice);
+        EquatableList<ModelPriceSnapshot> ModelPrices);
+
+    sealed record ModelPriceSnapshot(string ModelKey, double Input, double Output);
 
     sealed record CustomHeaderSnapshot(string Name, string Value);
     sealed record LanguageRouteRuleSnapshot(bool Enabled, string SourceIso, string TargetIso);
@@ -115,8 +116,8 @@ public sealed partial class SettingsViewModel
                 r.ApiKey ?? "",
                 r.Model ?? "",
                 new EquatableList<string>(r.ExtraModels.Select(e => e.Id ?? "").ToList()),
-                r.InputPrice,
-                r.OutputPrice)).ToList()),
+                new EquatableList<ModelPriceSnapshot>(
+                    r.PriceSnapshot().Select(p => new ModelPriceSnapshot(p.ModelKey, p.Input, p.Output)).ToList()))).ToList()),
         CustomHeaders: new EquatableList<CustomHeaderSnapshot>(
             CustomHeaders.Select(h => new CustomHeaderSnapshot(h.Name ?? "", h.Value ?? "")).ToList()),
         LanguageRouteRules: new EquatableList<LanguageRouteRuleSnapshot>(

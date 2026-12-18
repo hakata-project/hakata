@@ -1158,4 +1158,95 @@ public partial class SelfTest
             }
         });
     }
+
+    [AvaloniaFact]
+    public void ProviderPricingDirtyTrackingCatalogLoadAndHintsWorkCleanly()
+    {
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig
+                {
+                    Name = "OpenAI",
+                    BaseUrl = "https://api.openai.com/v1/",
+                    ApiKey = "sk-test",
+                    Model = "gpt-4o",
+                },
+            ],
+        };
+        var service = new SettingsService(settings);
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(service, http);
+        var row = vm.Providers.Rows[0];
+
+        // Trailing slash still resolves preset PricingUrl.
+        Assert.Equal("https://platform.openai.com/docs/pricing", row.PricingUrl);
+        Assert.True(row.HasPricingUrl);
+
+        // Editing price on model A and switching default model back to B keeps Settings dirty.
+        row.Model = "gpt-4o-mini";
+        row.InputPrice = 0.15m;
+        row.OutputPrice = 0.60m;
+        Assert.True(vm.IsDirty);
+        row.Model = "gpt-4o";
+        Assert.True(vm.IsDirty, "dirty state must track prices edited on other models too");
+
+        // Reverting that manual price back to 0 clears IsDirty and removes the empty override.
+        row.Model = "gpt-4o-mini";
+        row.InputPrice = 0m;
+        row.OutputPrice = 0m;
+        row.Model = "gpt-4o";
+        Assert.False(vm.IsDirty);
+        Assert.Empty(row.ToConfig().ModelPrices);
+
+        // Loading a catalog with published prices while Settings is already dirty must not pin IsDirty=true once user reverts.
+        vm.QuickTranslatePinByDefault = true;
+        Assert.True(vm.IsDirty);
+        row.ChatCatalog = [new ModelListing("gpt-4o", 2.5, 10.0), new ModelListing("custom-free", null, null)];
+        row.RefreshPriceHint();
+        vm.OnCatalogsLoaded();
+        Assert.Equal(2.5m, row.InputPrice);
+        Assert.Equal(10.0m, row.OutputPrice);
+
+        // No-op writeback of the displayed published price must not freeze it as a manual override.
+        row.InputPrice = 2.5m;
+        row.OutputPrice = 10.0m;
+        Assert.Empty(row.ToConfig().ModelPrices);
+
+        // Reverting the user's only edit clears IsDirty cleanly even though catalog prices loaded in between.
+        vm.QuickTranslatePinByDefault = false;
+        Assert.False(vm.IsDirty);
+
+        // Provider that publishes catalog prices must not trigger "does not publish prices" status when active model lacks a listing price.
+        row.Model = "custom-free";
+        vm.Providers.ModelStatus = "Loaded.";
+        vm.Slots.OnCatalogsLoaded(reportStatus: true);
+        Assert.Equal("Loaded.", vm.Providers.ModelStatus);
+
+        // Provider without any published catalog prices suppresses the warning once manual prices are set.
+        row.ChatCatalog = [new ModelListing("gpt-4o", null, null)];
+        row.Model = "gpt-4o";
+        row.InputPrice = 5.0m;
+        vm.Providers.ModelStatus = "Loaded.";
+        vm.Slots.OnCatalogsLoaded(reportStatus: true);
+        Assert.Equal("Loaded.", vm.Providers.ModelStatus);
+
+        // UsageViewModel.PricingUrl handles trailing slashes and PricingLinkText notifies on live language change.
+        var catalog = new OpenAiCompatibleProvider(http, settings);
+        using var usage = new UsageViewModel(service, catalog);
+        Assert.Equal("https://platform.openai.com/docs/pricing", usage.PricingUrl);
+        var notified = new List<string>();
+        usage.PropertyChanged += (_, e) => { if (e.PropertyName is not null) notified.Add(e.PropertyName); };
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply(prevLang == "ru" ? "en" : "ru");
+            Assert.Contains(nameof(UsageViewModel.PricingLinkText), notified);
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+        }
+    }
 }

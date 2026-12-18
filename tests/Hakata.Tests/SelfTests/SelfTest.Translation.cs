@@ -1075,4 +1075,54 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public async Task LockDetectedAfterTargetChangePreservesShownTargetInStaleCheck()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                SourceLang = "auto",
+                TargetLang = "en",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "test-key", Model = "mock" }],
+            };
+            var history = new History(dir);
+            var stub = new EchoTranslationStub();
+            var provider = new OpenAiCompatibleProvider(new HttpClient(), settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(stub, settings, history), provider, new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "Привет, как у тебя сегодня дела?";
+            await vm.TranslateAsync();
+            Assert.False(vm.IsStale);
+            Assert.True(vm.LockDetectedCommand.CanExecute(null));
+
+            // Change target away from shown English translation -> stale.
+            var french = vm.TargetLanguages.Find(l => l.Iso == "fr");
+            var english = vm.TargetLanguages.Find(l => l.Iso == "en");
+            Assert.NotNull(french);
+            Assert.NotNull(english);
+            vm.TargetSelected = french;
+            Assert.True(vm.IsStale);
+
+            // Locking detected source must NOT adopt French as the shown target.
+            vm.LockDetectedCommand.Execute(null);
+            Assert.Equal("ru", vm.SourceSelected?.Iso);
+            Assert.Equal("fr", vm.TargetSelected?.Iso);
+            Assert.True(vm.IsStale);
+
+            // Reverting target back to English clears stale; switching back to French marks stale again.
+            vm.TargetSelected = english;
+            Assert.False(vm.IsStale);
+            vm.TargetSelected = french;
+            Assert.True(vm.IsStale);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

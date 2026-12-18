@@ -26,13 +26,20 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         settings = settingsService.Settings;
         // the three price writers can no longer each forget to notify
         settingsService.PricesChanged += OnPricesChanged;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
 
         // OpenRouter-style providers publish per-model prices on /models; fill an untouched pair once, quietly.
         TryAutoPriceCurrentRoute();
     }
 
     // the settings service outlives a profile swap's view model; an undisposed subscription would leak it
-    public void Dispose() => settingsService.PricesChanged -= OnPricesChanged;
+    public void Dispose()
+    {
+        settingsService.PricesChanged -= OnPricesChanged;
+        Loc.Instance.LanguageChanged -= OnLanguageChanged;
+    }
+
+    void OnLanguageChanged() => OnPropertyChanged(nameof(PricingLinkText));
 
     [ObservableProperty] private string usageLabel = "";
 

@@ -79,7 +79,8 @@ public sealed partial class SlotsViewModel
         var id = SlotRouting.SentModel(model, row.Model);
         if (CatalogApi.PublishedPriceFor(row.ChatCatalog, id) is not { } price)
         {
-            if (reportStatus && !row.IsLocalEndpoint && row.ChatCatalog.Count > 0)
+            if (reportStatus && !row.IsLocalEndpoint && row.ChatCatalog.Count > 0 &&
+                !row.CatalogPublishesPrices && !row.HasManualPriceFor(id))
             {
                 var pricingUrl = ProviderPresetCatalog.FindByBaseUrl(row.BaseUrl)?.PricingUrl;
                 var message = !string.IsNullOrEmpty(pricingUrl)

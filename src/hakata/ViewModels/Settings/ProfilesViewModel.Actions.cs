@@ -156,22 +156,31 @@ public sealed partial class ProfilesViewModel
         if (!BulkDeleteArmed)
         {
             BulkDeleteArmed = true;
-            Say(Loc.T("SettingsVM_Profiles_BulkDeletePrompt", targets.Count));
+            Say(Loc.Plural("SettingsVM_Profiles_BulkDeletePrompt", targets.Count));
             return;
         }
+        var totalSelected = multi.Count;
         var deleted = 0;
         string? error = null;
         foreach (var row in targets)
         {
             try { Profiles.Delete(Profiles.BaseDir, row.Name); deleted++; }
-            catch (Exception ex) { error = ex.Message; }
+            catch (Exception ex) { error ??= ex.Message; }
         }
-        var skipped = multi.Count - deleted;
+        var skipped = totalSelected - deleted;
         Refresh();
-        if (error is not null) Say(error, error: true);
-        else Say(skipped > 0
-            ? Loc.T("SettingsVM_Profiles_BulkDeletedSkipped", deleted, skipped)
-            : Loc.T("SettingsVM_Profiles_BulkDeleted", deleted));
+        if (error is not null)
+        {
+            Say(deleted > 0
+                ? $"{Loc.Plural("SettingsVM_Profiles_BulkDeleted", deleted)} — {error}"
+                : error, error: true);
+        }
+        else
+        {
+            Say(skipped > 0
+                ? Loc.Plural("SettingsVM_Profiles_BulkDeletedSkipped", deleted, skipped)
+                : Loc.Plural("SettingsVM_Profiles_BulkDeleted", deleted));
+        }
     }
 
     [RelayCommand]

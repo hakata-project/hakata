@@ -903,4 +903,56 @@ public partial class SelfTest
             try { Directory.Delete(baseDir, recursive: true); } catch { }
         }
     }
+
+    [AvaloniaFact]
+    public void ProfilesViewModelBulkDeleteReconcilesSelectionDisarmsOnRefreshAndPluralizes()
+    {
+        var baseDir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        var savedHome = Environment.GetEnvironmentVariable("HAKATA_HOME");
+        var savedOverride = AppSettings.DirOverride;
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+            Environment.SetEnvironmentVariable("HAKATA_HOME", baseDir);
+            Directory.CreateDirectory(Profiles.DefaultDir(baseDir));
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+            Profiles.Create(baseDir, "Work");
+            Profiles.Create(baseDir, "Temp");
+
+            var vm = new ProfilesViewModel();
+            var defRow = vm.Rows.First(r => r.IsDefault);
+            var workRow = vm.Rows.First(r => r.Name == "Work");
+
+            // Select Default (skipped) + Work (1 deletable): first click arms with singular prompt.
+            vm.SetSelection([defRow, workRow]);
+            Assert.True(vm.IsMultiSelected);
+            Assert.True(vm.CanBulkDelete);
+            vm.BulkDeleteCommand.Execute(null);
+            Assert.True(vm.BulkDeleteArmed);
+            Assert.Contains("1 profile ", vm.Status);
+
+            // Refresh must disarm BulkDeleteArmed just like DeleteArmed.
+            vm.Refresh();
+            Assert.False(vm.BulkDeleteArmed);
+            Assert.True(vm.IsMultiSelected);
+
+            // Confirm delete removes Work, reconciles multi selection, disarms, and uses singular grammar.
+            vm.BulkDeleteCommand.Execute(null);
+            Assert.True(vm.BulkDeleteArmed);
+            vm.BulkDeleteCommand.Execute(null);
+            Assert.False(vm.BulkDeleteArmed);
+            Assert.False(vm.IsMultiSelected);
+            Assert.True(vm.ShowInspector);
+            Assert.Equal("Deleted 1 profile, skipped 1", vm.Status);
+            Assert.DoesNotContain(vm.Rows, r => r.Name == "Work");
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+            AppSettings.DirOverride = savedOverride;
+            Environment.SetEnvironmentVariable("HAKATA_HOME", savedHome);
+            try { Directory.Delete(baseDir, recursive: true); } catch { }
+        }
+    }
 }

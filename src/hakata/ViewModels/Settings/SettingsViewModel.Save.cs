@@ -127,6 +127,7 @@ public sealed partial class SettingsViewModel
             LabelRefreshRequested?.Invoke();
             return;
         }
+        foreach (var row in Providers.Rows) row.CommitPriceBaseline();
         baseline = CaptureSnapshot();
         IsDirty = false;
         CloseRequested?.Invoke(this, EventArgs.Empty);
