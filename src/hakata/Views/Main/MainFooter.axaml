@@ -33,7 +33,14 @@
                     <x:String>compact</x:String>
                   </Flyout.FlyoutPresenterClasses>
                   <StackPanel Spacing="6">
-                    <TextBlock Text="{loc:Tr Footer_PricePerMillionTitle}" Classes="title"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <TextBlock Text="{loc:Tr Footer_PricePerMillionTitle}" Classes="title" VerticalAlignment="Center"/>
+                      <Button Grid.Column="1" Classes="linkButton" Command="{Binding Usage.OpenPricingPageCommand}"
+                              IsVisible="{Binding Usage.HasPricingUrl}" VerticalAlignment="Center"
+                              ToolTip.Tip="{Binding Usage.PricingUrl}">
+                        <TextBlock Classes="link" FontSize="11" Text="{Binding Usage.PricingLinkText}"/>
+                      </Button>
+                    </Grid>
                     <Grid ColumnDefinitions="Auto,6,Auto,*,Auto,4,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
                       <TextBlock Grid.Row="0" Text="↑" Classes="field" FontWeight="SemiBold"
                                  Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>

@@ -224,6 +224,40 @@
                                      AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
                     </Grid>
 
+                    <!-- Per-1M token pricing (cloud providers only) -->
+                    <StackPanel Spacing="6" IsVisible="{Binding !IsLocalEndpoint}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="field" Text="{loc:Tr Footer_PricePerMillionTitle}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Classes="linkButton" Command="{Binding OpenPricingPageCommand}"
+                                IsVisible="{Binding HasPricingUrl}" VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding PricingUrl}">
+                          <TextBlock Classes="link" FontSize="11" Text="{Binding PricingLinkText}"/>
+                        </Button>
+                      </Grid>
+                      <StackPanel Orientation="Horizontal" Spacing="24">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="↑" Classes="field" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{loc:Tr Footer_PriceRequest}" Classes="field" VerticalAlignment="Center"/>
+                          <TextBlock Text="$" Classes="field" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                          <NumericUpDown Classes="price"
+                                         Value="{Binding InputPrice, Mode=TwoWay}"
+                                         AutomationProperties.Name="{loc:Tr Footer_PriceRequestName}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="↓" Classes="field" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{loc:Tr Footer_PriceResponse}" Classes="field" VerticalAlignment="Center"/>
+                          <TextBlock Text="$" Classes="field" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                          <NumericUpDown Classes="price"
+                                         Value="{Binding OutputPrice, Mode=TwoWay}"
+                                         AutomationProperties.Name="{loc:Tr Footer_PriceResponseName}"/>
+                        </StackPanel>
+                      </StackPanel>
+                      <TextBlock Text="{Binding PriceHint}" IsVisible="{Binding HasPriceHint}"
+                                 Classes="hint" TextWrapping="Wrap"/>
+                    </StackPanel>
+
                     <TextBlock Text="{Binding HttpWarn}"
                                IsVisible="{Binding HttpWarn, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
                                Classes="hint error"

@@ -77,7 +77,18 @@ public sealed partial class SlotsViewModel
         if (row is null) return;
         // the model the tier actually sends: the slot's own, else the row's default model
         var id = SlotRouting.SentModel(model, row.Model);
-        if (CatalogApi.PublishedPriceFor(row.ChatCatalog, id) is not { } price) return;
+        if (CatalogApi.PublishedPriceFor(row.ChatCatalog, id) is not { } price)
+        {
+            if (reportStatus && !row.IsLocalEndpoint && row.ChatCatalog.Count > 0)
+            {
+                var pricingUrl = ProviderPresetCatalog.FindByBaseUrl(row.BaseUrl)?.PricingUrl;
+                var message = !string.IsNullOrEmpty(pricingUrl)
+                    ? Loc.T("SettingsVM_Slots_NoPublishedPricesUrl", row.Label, pricingUrl)
+                    : Loc.T("SettingsVM_Slots_NoPublishedPrices", row.Label);
+                owner.Providers.AppendStatus(" " + message);
+            }
+            return;
+        }
         (PublishedInput, PublishedOutput, HasPublishedPrices) = (price.Input, price.Output, true);
         if (reportStatus)
             owner.Providers.AppendStatus(" " + Loc.T("SettingsVM_Slots_PricesFromListing", price.Input, price.Output));

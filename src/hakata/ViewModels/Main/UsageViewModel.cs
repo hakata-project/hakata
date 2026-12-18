@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -79,12 +80,31 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         UsageLabel = entry.UsageLabel;
     }
 
+    public string? PricingUrl
+    {
+        get
+        {
+            var route = settings.Route(settings.Tier);
+            if (SecretGuard.IsLocalEndpoint(route.BaseUrl)) return null;
+            return ProviderPresetCatalog.FindByBaseUrl(route.BaseUrl)?.PricingUrl;
+        }
+    }
+
+    public bool HasPricingUrl => !string.IsNullOrEmpty(PricingUrl);
+    public string PricingLinkText => Loc.T("Settings_Providers_PricingLink");
+
+    [RelayCommand]
+    void OpenPricingPage() => LinkGuard.OpenExternal(PricingUrl);
+
     /// <summary>Refreshes footer price bindings after the active tier or model changes, and auto-prices
     /// an unconfigured non-local route when the provider publishes a catalog price.</summary>
     public void RefreshForRoute()
     {
         OnPropertyChanged(nameof(InputPrice));
         OnPropertyChanged(nameof(OutputPrice));
+        OnPropertyChanged(nameof(PricingUrl));
+        OnPropertyChanged(nameof(HasPricingUrl));
+        OnPropertyChanged(nameof(PricingLinkText));
         RepriceLastRun();
         TryAutoPriceCurrentRoute();
     }

@@ -251,6 +251,7 @@ public sealed partial class ProvidersViewModel : Observable
     }
 
     internal void ProviderModelChanged() => owner.OnDefaultModelChanged();
+    internal void OnPriceChanged() => owner.OnPriceChanged();
 
     /// <summary>A row's extra-models line changed: the pickers widen, the slot labels follow.</summary>
     internal void OnExtraModelsChanged() => owner.OnExtraModelsChanged();
@@ -330,6 +331,7 @@ public sealed partial class ProvidersViewModel : Observable
 
             var chat = result.Chat!;
             row.ChatCatalog = chat;
+            row.RefreshPriceHint();
             Fill(row.Models, chat.Select(m => m.Id));
             row.SpeechCatalog = result.Speech;
             row.SoundCatalog = result.Sound;
@@ -397,6 +399,7 @@ public sealed partial class ProvidersViewModel : Observable
             if (f.Chat is { } chat)
             {
                 f.Row.ChatCatalog = chat;
+                f.Row.RefreshPriceHint();
                 Fill(f.Row.Models, chat.Select(m => m.Id));
                 if (f.PickedDefault is { Length: > 0 } id)
                 {

@@ -613,6 +613,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     /// <summary>A row's default model changed: the efforts and prices read the model a slot sends to.</summary>
     internal void OnDefaultModelChanged() { MarkDirty(); Slots.OnDefaultModelChanged(); }
+    internal void OnPriceChanged() => MarkDirty();
 
     /// <summary>The listings answered: rebuild the slots, then the voice picker, and clear the error.</summary>
     internal void OnCatalogsLoaded()

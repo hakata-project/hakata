@@ -3255,6 +3255,12 @@
   <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
     <value>Precios del listado: {0} entrada / {1} salida por 1M de tokens.</value>
   </data>
+  <data name="SettingsVM_Slots_NoPublishedPrices" xml:space="preserve">
+    <value>{0} no publica precios en su lista de modelos, por lo que no se muestra el coste. Introduce los precios manualmente.</value>
+  </data>
+  <data name="SettingsVM_Slots_NoPublishedPricesUrl" xml:space="preserve">
+    <value>{0} no publica precios en su lista de modelos, por lo que no se muestra el coste. Introduce los precios manualmente (ver {1}).</value>
+  </data>
   <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
     <value>predet. proveedor</value>
   </data>
@@ -4381,6 +4387,9 @@
   </data>
   <data name="Settings_Providers_PrimaryBadge" xml:space="preserve">
     <value>Principal</value>
+  </data>
+  <data name="Settings_Providers_PricingLink" xml:space="preserve">
+    <value>Ver precios ↗</value>
   </data>
   <data name="Settings_Providers_LocalBadge" xml:space="preserve">
     <value>Local</value>

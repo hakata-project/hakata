@@ -142,10 +142,76 @@ public sealed partial class ProviderRow : Observable
     internal void RaiseKeyVisibility() =>
         Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyIcon));
 
+    string ModelKey => Model?.Trim() ?? "";
+
+    bool HasManualPrice =>
+        modelPrices.TryGetValue(ModelKey, out var price) && (price.Input > 0 || price.Output > 0);
+
+    (double Input, double Output) CurrentPrice()
+    {
+        if (modelPrices.TryGetValue(ModelKey, out var manual))
+            return (manual.Input, manual.Output);
+        if (CatalogApi.PublishedPriceFor(ChatCatalog, Model) is { } published)
+            return published;
+        return (0, 0);
+    }
+
+    public decimal? InputPrice
+    {
+        get => (decimal)CurrentPrice().Input;
+        set
+        {
+            var next = Math.Max(0, (double)(value ?? 0m));
+            var (currentInput, currentOutput) = CurrentPrice();
+            if (Math.Abs(next - currentInput) < 1e-9 && modelPrices.ContainsKey(ModelKey)) return;
+            if (Math.Abs(next - currentInput) < 1e-9 && next == 0 && currentOutput == 0) return;
+            modelPrices[ModelKey] = new ModelPrice { Input = next, Output = currentOutput };
+            Notify(nameof(InputPrice), nameof(PriceHint), nameof(HasPriceHint));
+            owner.OnPriceChanged();
+        }
+    }
+
+    public decimal? OutputPrice
+    {
+        get => (decimal)CurrentPrice().Output;
+        set
+        {
+            var next = Math.Max(0, (double)(value ?? 0m));
+            var (currentInput, currentOutput) = CurrentPrice();
+            if (Math.Abs(next - currentOutput) < 1e-9 && modelPrices.ContainsKey(ModelKey)) return;
+            if (Math.Abs(next - currentOutput) < 1e-9 && currentInput == 0 && next == 0) return;
+            modelPrices[ModelKey] = new ModelPrice { Input = currentInput, Output = next };
+            Notify(nameof(OutputPrice), nameof(PriceHint), nameof(HasPriceHint));
+            owner.OnPriceChanged();
+        }
+    }
+
+    /// <summary>Explains why cost stays hidden when a cloud provider's /models response carries no prices.</summary>
+    public string PriceHint
+    {
+        get
+        {
+            if (IsLocalEndpoint || ChatCatalog.Count == 0 || HasManualPrice) return "";
+            if (ChatCatalog.Any(m => m.PromptPerMTok is > 0 && m.CompletionPerMTok is > 0)) return "";
+            return Loc.T("SettingsVM_Slots_NoPublishedPrices", Label);
+        }
+    }
+
+    public bool HasPriceHint => PriceHint.Length > 0;
+    public string? PricingUrl => IsLocalEndpoint ? null : ProviderPresetCatalog.FindByBaseUrl(BaseUrl)?.PricingUrl;
+    public bool HasPricingUrl => !string.IsNullOrEmpty(PricingUrl);
+    public string PricingLinkText => Loc.T("Settings_Providers_PricingLink");
+
+    internal void RefreshPriceHint() =>
+        Notify(nameof(InputPrice), nameof(OutputPrice), nameof(PriceHint), nameof(HasPriceHint),
+            nameof(PricingUrl), nameof(HasPricingUrl));
+
     /// <summary>Refreshes localized display labels when the active UI language changes.</summary>
     internal void RefreshLocalized() =>
         Notify(nameof(ExtraModelsHeader), nameof(Label), nameof(KeyToggleText), nameof(HttpWarn),
-            nameof(HostSummary), nameof(ModelCountBadge), nameof(KeyPlaceholder));
+            nameof(HostSummary), nameof(ModelCountBadge), nameof(KeyPlaceholder),
+            nameof(PriceHint), nameof(HasPriceHint), nameof(PricingUrl), nameof(HasPricingUrl),
+            nameof(PricingLinkText));
 
     /// <summary>A key travels as a bearer header, so an http endpoint sends it unencrypted (except loopback).</summary>
     public string HttpWarn =>
@@ -178,7 +244,7 @@ public sealed partial class ProviderRow : Observable
     partial void OnNameChanged(string? oldValue, string? newValue)
     {
         owner.RenameProvider(this, oldValue, newValue);
-        Notify(nameof(Label), nameof(ProviderIcon));
+        Notify(nameof(Label), nameof(ProviderIcon), nameof(PriceHint), nameof(HasPriceHint), nameof(PricingUrl), nameof(HasPricingUrl));
     }
 
     partial void OnBaseUrlChanged(string? value)
@@ -186,7 +252,8 @@ public sealed partial class ProviderRow : Observable
         owner.ProviderConnectionChanged();
         RowStatus = "";
         RowStatusDetail = "";
-        Notify(nameof(HttpWarn), nameof(IsLocalEndpoint), nameof(ProviderIcon), nameof(HostSummary), nameof(KeyPlaceholder));
+        Notify(nameof(HttpWarn), nameof(IsLocalEndpoint), nameof(ProviderIcon), nameof(HostSummary),
+            nameof(KeyPlaceholder), nameof(PriceHint), nameof(HasPriceHint), nameof(PricingUrl), nameof(HasPricingUrl));
     }
 
     partial void OnApiKeyChanged(string? value)
@@ -199,7 +266,7 @@ public sealed partial class ProviderRow : Observable
     partial void OnModelChanged(string? value)
     {
         owner.ProviderModelChanged();
-        OnPropertyChanged(nameof(HostSummary));
+        Notify(nameof(HostSummary), nameof(InputPrice), nameof(OutputPrice), nameof(PriceHint), nameof(HasPriceHint));
     }
 
     // extras only widen the pickers: not a connection change, so no reload of the listings.
@@ -221,6 +288,9 @@ public sealed partial class ProviderRow : Observable
 
     [RelayCommand]
     void AddExtraModel() => ExtraModels.Add(new ExtraModelRow("", Models, RemoveExtraModel, OnExtraModelEdited));
+
+    [RelayCommand]
+    void OpenPricingPage() => LinkGuard.OpenExternal(PricingUrl);
 
     [RelayCommand]
     void Remove() => owner.RemoveProvider(this);

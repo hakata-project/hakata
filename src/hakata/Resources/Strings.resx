@@ -3255,6 +3255,12 @@
   <data name="SettingsVM_Slots_PricesFromListing" xml:space="preserve">
     <value>Prices from the listing: {0} in / {1} out per 1M tokens.</value>
   </data>
+  <data name="SettingsVM_Slots_NoPublishedPrices" xml:space="preserve">
+    <value>{0} does not publish prices in its model list, so the cost is not shown. Enter the prices manually.</value>
+  </data>
+  <data name="SettingsVM_Slots_NoPublishedPricesUrl" xml:space="preserve">
+    <value>{0} does not publish prices in its model list, so the cost is not shown. Enter the prices manually (see {1}).</value>
+  </data>
   <data name="SettingsVM_Slots_ProviderDefault" xml:space="preserve">
     <value>provider default</value>
   </data>
@@ -4381,6 +4387,9 @@
   </data>
   <data name="Settings_Providers_PrimaryBadge" xml:space="preserve">
     <value>Primary</value>
+  </data>
+  <data name="Settings_Providers_PricingLink" xml:space="preserve">
+    <value>View pricing ↗</value>
   </data>
   <data name="Settings_Providers_LocalBadge" xml:space="preserve">
     <value>Local</value>

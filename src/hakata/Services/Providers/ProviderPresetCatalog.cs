@@ -15,7 +15,8 @@ public sealed record ProviderPreset(
     MaterialIconKind Icon,
     bool IsLocal = false,
     string? LabelKey = null,
-    string? ApiKeyUrl = null)
+    string? ApiKeyUrl = null,
+    string? PricingUrl = null)
 {
     public string Label => LabelKey is not null ? Loc.T(LabelKey) : Name;
 }
@@ -26,13 +27,16 @@ public static class ProviderPresetCatalog
     public static IReadOnlyList<ProviderPreset> All { get; } =
     [
         new("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6.2-sol", MaterialIconKind.CreationOutline,
-            ApiKeyUrl: "https://platform.openai.com/api-keys"),
+            ApiKeyUrl: "https://platform.openai.com/api-keys",
+            PricingUrl: "https://platform.openai.com/docs/pricing"),
         new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-3.8-flash", MaterialIconKind.Routes,
             ApiKeyUrl: "https://openrouter.ai/keys"),
         new("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", MaterialIconKind.AutoAwesome,
-            ApiKeyUrl: "https://aistudio.google.com/apikey"),
+            ApiKeyUrl: "https://aistudio.google.com/apikey",
+            PricingUrl: "https://ai.google.dev/gemini-api/docs/pricing"),
         new("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-flash", MaterialIconKind.CompassOutline,
-            ApiKeyUrl: "https://platform.deepseek.com/api_keys"),
+            ApiKeyUrl: "https://platform.deepseek.com/api_keys",
+            PricingUrl: "https://api-docs.deepseek.com/quick_start/pricing"),
         new("ollama", "Ollama", "http://localhost:11434/v1", "gemma4:12b", MaterialIconKind.Laptop,
             IsLocal: true, LabelKey: "Onboarding_Provider_PresetOllama"),
         new("lmstudio", "LM Studio", "http://localhost:1234/v1", "", MaterialIconKind.Laptop,
