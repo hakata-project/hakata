@@ -958,4 +958,121 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void RevertingOptionsOrLanguagesBackToShownTranslationClearsStale()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var preset = new TranslationPreset
+            {
+                Id = "formal-work",
+                Name = "Formal Work",
+                Formality = Formality.Formal,
+                Complexity = Complexity.Complex,
+                Style = Style.Literal,
+                SpeakerGender = Gender.Male,
+                AddresseeGender = Gender.Female,
+                Context = "Board meeting",
+            };
+            var settings = new AppSettings
+            {
+                Tier = QualityTier.Best,
+                SourceLang = "ru",
+                TargetLang = "en",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://stub/v1", ApiKey = "test-key", Model = "mock" }],
+            };
+            settings.Options.Formality = Formality.Informal;
+            settings.Options.Context = "Casual Developer Chat";
+            settings.Options.Presets.Add(preset);
+
+            var history = new History(dir);
+            var entry = new HistoryEntry { From = "ru", To = "en", Source = "привет", Output = "hey" };
+            history.Add(entry);
+            var provider = new OpenAiCompatibleProvider(new HttpClient(), settings);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+
+            // Restore establishes the shown translation snapshot (source + options + languages)
+            vm.History.SelectedEntry = entry;
+            Assert.False(vm.IsStale);
+
+            // Quality tier: Best -> Basic -> Best
+            vm.Chrome.SelectBasicTierCommand.Execute(null);
+            Assert.True(vm.IsStale);
+            vm.Chrome.SelectBestTierCommand.Execute(null);
+            Assert.False(vm.IsStale);
+
+            // Formality: Informal -> Formal -> Informal
+            vm.Chrome.SetFormalityCommand.Execute(((int)Formality.Formal).ToString());
+            Assert.True(vm.IsStale);
+            vm.Chrome.SetFormalityCommand.Execute(((int)Formality.Informal).ToString());
+            Assert.False(vm.IsStale);
+
+            // Complexity: Standard -> Simple -> Standard
+            vm.Chrome.SetComplexityCommand.Execute(((int)Complexity.Simple).ToString());
+            Assert.True(vm.IsStale);
+            vm.Chrome.SetComplexityCommand.Execute(((int)Complexity.Standard).ToString());
+            Assert.False(vm.IsStale);
+
+            // Style: Natural -> Creative -> Natural
+            vm.Chrome.SetStyleCommand.Execute(((int)Style.Creative).ToString());
+            Assert.True(vm.IsStale);
+            vm.Chrome.SetStyleCommand.Execute(((int)Style.Natural).ToString());
+            Assert.False(vm.IsStale);
+
+            // Speaker & Addressee
+            vm.Chrome.SpeakerIndex = (int)Gender.Male;
+            Assert.True(vm.IsStale);
+            vm.Chrome.SpeakerIndex = (int)Gender.Unknown;
+            Assert.False(vm.IsStale);
+
+            vm.Chrome.AddresseeIndex = (int)Gender.Female;
+            Assert.True(vm.IsStale);
+            vm.Chrome.AddresseeIndex = (int)Gender.Unknown;
+            Assert.False(vm.IsStale);
+
+            // Context edit and revert
+            vm.Presets.Context = "Something else";
+            Assert.True(vm.IsStale);
+            vm.Presets.Context = "Casual Developer Chat";
+            Assert.False(vm.IsStale);
+
+            // Preset select -> clear + restore option values back to shown snapshot
+            vm.Presets.SelectedPreset = preset;
+            Assert.True(vm.IsStale);
+            vm.Presets.ClearPresetCommand.Execute(null);
+            vm.Chrome.SetFormalityCommand.Execute(((int)Formality.Informal).ToString());
+            vm.Chrome.SetComplexityCommand.Execute(((int)Complexity.Standard).ToString());
+            vm.Chrome.SetStyleCommand.Execute(((int)Style.Natural).ToString());
+            vm.Chrome.SpeakerIndex = (int)Gender.Unknown;
+            vm.Chrome.AddresseeIndex = (int)Gender.Unknown;
+            Assert.False(vm.IsStale);
+
+            // Combined: source edited back while an option is still changed must stay stale until option is reverted too
+            vm.Chrome.SetFormalityCommand.Execute(((int)Formality.Formal).ToString());
+            vm.InputText = "привет!";
+            Assert.True(vm.IsStale);
+            vm.InputText = "привет";
+            Assert.True(vm.IsStale);
+            vm.Chrome.SetFormalityCommand.Execute(((int)Formality.Informal).ToString());
+            Assert.False(vm.IsStale);
+
+            // Language switch and revert
+            var french = vm.TargetLanguages.Find(l => l.Iso == "fr");
+            var english = vm.TargetLanguages.Find(l => l.Iso == "en");
+            Assert.NotNull(french);
+            Assert.NotNull(english);
+            vm.TargetSelected = french;
+            Assert.True(vm.IsStale);
+            vm.TargetSelected = english;
+            Assert.False(vm.IsStale);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

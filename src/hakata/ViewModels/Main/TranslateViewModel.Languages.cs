@@ -82,6 +82,8 @@ public sealed partial class TranslateViewModel
         {
             syncingLanguages = false;
         }
+        if (!markStale)
+            shownLanguages = CurrentLanguageSnapshot();
         OnLanguageInputChanged(markStale);
     }
 
@@ -329,7 +331,7 @@ public sealed partial class TranslateViewModel
         RefreshGlossary();
         NotifyFavoriteLanguagesChanged();
         if (markStale)
-            MarkStale("VM_Translate_StaleLanguagesChanged");
+            UpdateStaleState("VM_Translate_StaleLanguagesChanged");
         RefreshSecretDetection();
     }
 

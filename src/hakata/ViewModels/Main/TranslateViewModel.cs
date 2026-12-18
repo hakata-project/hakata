@@ -34,6 +34,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     string staleReasonKey = "VM_Translate_StaleSourceEdited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
     string shownSource = "";
+    /// <summary>The options and languages the shown output was produced with; reverting to them clears the stale flag.</summary>
+    OptionsSnapshot shownOptions;
+    LanguageSnapshot shownLanguages;
     string lastPresetContext = "";
     readonly SecretGuardViewModel secretGuard;
 
@@ -184,6 +187,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             statusSink, AddCost, coordinator, isQuickTranslate: false);
         Speak.PropertyChanged += OnSpeakPropertyChanged;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
+        shownOptions = CurrentOptionsSnapshot();
+        shownLanguages = CurrentLanguageSnapshot();
     }
 
     void OnLanguageChanged()
@@ -295,8 +300,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// <summary>Sets the current tier's model override (see <see cref="ModelMenu"/>).</summary>
     public void PickModel(string? id)
     {
-        MarkOptionsChanged();
         ModelMenu.PickModel(id);
+        MarkOptionsChanged(showStatus: false);
         RefreshSecretDetection(resetAllowed: true);
     }
 
@@ -437,15 +442,73 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(StatusTip));
     }
 
-    /// <summary>Options or languages changed: the shown result no longer reflects them until a re-run.</summary>
-    void MarkOptionsChanged() => MarkStale("VM_Translate_StaleOptionsChanged");
+    readonly record struct OptionsSnapshot(
+        QualityTier Tier,
+        string Model,
+        Formality Formality,
+        Complexity Complexity,
+        Style Style,
+        Gender Speaker,
+        Gender Addressee,
+        string Context);
 
-    void MarkStale(string reasonKey)
+    readonly record struct LanguageSnapshot(string Source, string Target);
+
+    OptionsSnapshot CurrentOptionsSnapshot()
     {
-        staleReasonKey = reasonKey;
-        var stale = OutputText.Trim().Length > 0;
-        if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
-            showingStaleStatus = true;
+        var o = settings.Options;
+        return new(
+            Chrome.Tier,
+            settings.Route(Chrome.Tier).Model,
+            o.Formality,
+            o.Complexity,
+            o.Style,
+            o.SpeakerGender,
+            o.AddresseeGender,
+            o.ActiveContext.Trim());
+    }
+
+    LanguageSnapshot CurrentLanguageSnapshot() => new(
+        LanguageKey(SourceSelected, SourceText, SourceLanguages, "auto"),
+        LanguageKey(TargetSelected, TargetText, TargetLanguages, settings.TargetLang));
+
+    static string LanguageKey(LangItem? selected, string? text, IReadOnlyList<LangItem> items, string fallback)
+    {
+        if (selected is not null) return selected.Iso.ToLowerInvariant();
+        var trimmed = text?.Trim() ?? "";
+        if (trimmed.Length == 0) return fallback.ToLowerInvariant();
+        return (LanguageCatalog.Find(items, trimmed)?.Iso ?? trimmed).ToLowerInvariant();
+    }
+
+    /// <summary>Options or languages changed: the shown result no longer reflects them until a re-run.</summary>
+    void MarkOptionsChanged(bool showStatus = true) => UpdateStaleState("VM_Translate_StaleOptionsChanged", showStatus);
+
+    void UpdateStaleState(string preferredReasonKey, bool showStatus = true)
+    {
+        var sourceChanged = (InputText?.Trim() ?? "") != shownSource;
+        var optionsChanged = CurrentOptionsSnapshot() != shownOptions;
+        var languagesChanged = CurrentLanguageSnapshot() != shownLanguages;
+        var stale = OutputText.Trim().Length > 0 && (sourceChanged || optionsChanged || languagesChanged);
+
+        if (stale)
+        {
+            staleReasonKey = preferredReasonKey switch
+            {
+                "VM_Translate_StaleSourceEdited" when sourceChanged => preferredReasonKey,
+                "VM_Translate_StaleLanguagesChanged" when languagesChanged => preferredReasonKey,
+                "VM_Translate_StaleOptionsChanged" when optionsChanged => preferredReasonKey,
+                _ when sourceChanged => "VM_Translate_StaleSourceEdited",
+                _ when languagesChanged => "VM_Translate_StaleLanguagesChanged",
+                _ => "VM_Translate_StaleOptionsChanged",
+            };
+            if (showStatus && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
+                showingStaleStatus = true;
+        }
+        else
+        {
+            showingStaleStatus = false;
+        }
+
         IsStale = stale;
         NotifyStatusPresentation();
     }
@@ -473,15 +536,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         LanguageHintIsWarn = false;
         SetDetectedLang("");
         // an edit leaves the shown result stale until the next run replaces it - unless the edit
-        // returns the input to the text the shown output was produced from
-        staleReasonKey = "VM_Translate_StaleSourceEdited";
-        var stale = OutputText.Trim().Length > 0 && (value?.Trim() ?? "") != shownSource;
-        if (stale && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
-            showingStaleStatus = true;
-        else if (!stale)
-            showingStaleStatus = false;
-        IsStale = stale;
-        NotifyStatusPresentation(); // the reason may have changed while IsStale did not
+        // returns the input (and options/languages) to what the shown output was produced from
+        UpdateStaleState("VM_Translate_StaleSourceEdited");
         OnPropertyChanged(nameof(CanRetry));
         RefreshSecretDetection();
     }

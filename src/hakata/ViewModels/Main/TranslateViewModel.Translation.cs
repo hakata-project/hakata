@@ -69,6 +69,7 @@ public sealed partial class TranslateViewModel
         History.Current = entry;
         // shownSource first: assigning InputText before it would read as an edit and flicker IsStale
         shownSource = entry.Source.Trim();
+        shownOptions = CurrentOptionsSnapshot();
         InputText = entry.Source;
         SetOutputSystem(entry.Output);
         outputDirty = false;
@@ -107,6 +108,7 @@ public sealed partial class TranslateViewModel
         shown++;
         History.Current = null;
         shownSource = "";
+        shownOptions = CurrentOptionsSnapshot();
         SetOutputSystem("");
         outputDirty = false;
         SetLanguages(fromIso, toIso);
@@ -227,6 +229,8 @@ public sealed partial class TranslateViewModel
         NotifyRevertState();
         IsStale = false;
         shownSource = source.Trim();
+        shownOptions = CurrentOptionsSnapshot();
+        shownLanguages = CurrentLanguageSnapshot();
 
         try
         {
@@ -354,6 +358,8 @@ public sealed partial class TranslateViewModel
             SetDetectedLang(localDetectedIso);
         IsStale = false;
         shownSource = text; // the run's source: edits away from it go stale, edits back clear it
+        shownOptions = CurrentOptionsSnapshot();
+        shownLanguages = CurrentLanguageSnapshot();
         // the run's own partial text: the pane may have changed hands while streaming
         var streamed = "";
         try
@@ -543,6 +549,8 @@ public sealed partial class TranslateViewModel
         ResetResult();
         NotifyRevertState();
         shownSource = "";
+        shownOptions = CurrentOptionsSnapshot();
+        shownLanguages = CurrentLanguageSnapshot();
         IsStale = false;
     }
 
