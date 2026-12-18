@@ -3057,6 +3057,27 @@
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
     <value>Klicken Sie erneut auf „Löschen bestätigen“, um „{0}“ und alle seine Daten zu entfernen</value>
   </data>
+  <data name="SettingsVM_Profiles_BulkTitle" xml:space="preserve">
+    <value>{0} Profile ausgewählt</value>
+  </data>
+  <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
+    <value>Wähle ein einzelnes Profil zum Bearbeiten. Beim Löschen werden integrierte, laufende und Startstandard-Profile übersprungen.</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
+    <value>Ausgewählte löschen ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkConfirmDelete" xml:space="preserve">
+    <value>Löschen bestätigen ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
+    <value>Klicke erneut auf „Löschen bestätigen“, um {0} Profile und alle Daten zu entfernen</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
+    <value>{0} Profile gelöscht</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
+    <value>{0} Profile gelöscht, {1} übersprungen</value>
+  </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Profil „{0}“ gelöscht</value>
   </data>

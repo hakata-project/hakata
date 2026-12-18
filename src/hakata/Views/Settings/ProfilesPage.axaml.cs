@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -101,6 +102,12 @@ public partial class ProfilesPage : UserControl
             Program.LogCrash(ex);
             profiles.Say(Loc.T("Settings_Profiles_Clone_Error", row.Name, ex.Message), error: true);
         }
+    }
+
+    void OnProfileSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not ProfilesViewModel profiles || sender is not ListBox list) return;
+        profiles.SetSelection(list.SelectedItems?.OfType<ProfilesViewModel.ProfileRow>() ?? []);
     }
 
     void OnProfileDoubleTapped(object? sender, TappedEventArgs e)

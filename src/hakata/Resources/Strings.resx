@@ -3057,6 +3057,27 @@
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
     <value>Click Confirm delete again to remove '{0}' and all its data</value>
   </data>
+  <data name="SettingsVM_Profiles_BulkTitle" xml:space="preserve">
+    <value>{0} profiles selected</value>
+  </data>
+  <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
+    <value>Click a profile to edit it; hold Shift or Ctrl to select several. Built-in, running and startup-default profiles are skipped when deleting.</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
+    <value>Delete selected ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkConfirmDelete" xml:space="preserve">
+    <value>Confirm delete ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
+    <value>Click Confirm delete again to remove {0} profiles and all their data</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
+    <value>Deleted {0} profiles</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
+    <value>Deleted {0} profiles, skipped {1}</value>
+  </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Deleted profile '{0}'</value>
   </data>

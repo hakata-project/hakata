@@ -3057,6 +3057,27 @@
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
     <value>Нажмите «Подтвердить удаление» ещё раз, чтобы удалить «{0}» и все его данные</value>
   </data>
+  <data name="SettingsVM_Profiles_BulkTitle" xml:space="preserve">
+    <value>Выбрано профилей: {0}</value>
+  </data>
+  <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
+    <value>Выберите один профиль, чтобы изменить его. Встроенный, запущенный и профиль запуска по умолчанию при удалении пропускаются.</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
+    <value>Удалить выбранные ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkConfirmDelete" xml:space="preserve">
+    <value>Подтвердить удаление ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
+    <value>Нажмите «Подтвердить удаление» ещё раз, чтобы удалить профилей: {0}, и все их данные</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
+    <value>Удалено профилей: {0}</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
+    <value>Удалено профилей: {0}, пропущено: {1}</value>
+  </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Удалён профиль «{0}»</value>
   </data>

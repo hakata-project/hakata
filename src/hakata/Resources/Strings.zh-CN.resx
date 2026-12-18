@@ -3057,6 +3057,27 @@
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
     <value>再次点击“确认删除”以移除“{0}”及其全部数据</value>
   </data>
+  <data name="SettingsVM_Profiles_BulkTitle" xml:space="preserve">
+    <value>已选择 {0} 个配置文件</value>
+  </data>
+  <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
+    <value>单击单个配置文件即可编辑。删除时会跳过内置、正在运行和启动默认的配置文件。</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
+    <value>删除所选 ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkConfirmDelete" xml:space="preserve">
+    <value>确认删除 ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
+    <value>再次点击“确认删除”以移除 {0} 个配置文件及其所有数据</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
+    <value>已删除 {0} 个配置文件</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
+    <value>已删除 {0} 个配置文件，跳过 {1} 个</value>
+  </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>已删除配置文件“{0}”</value>
   </data>

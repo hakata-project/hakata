@@ -40,6 +40,36 @@ public sealed partial class ProfilesViewModel : Observable
         : Loc.T("SettingsVM_Profiles_RemovePasswordAuto");
 
     public bool HasSelected => Selected is not null;
+
+    // multi-select: the list can hold several rows; the single-row inspector is for exactly one, bulk actions for more
+    List<ProfileRow> multi = [];
+    [ObservableProperty] private bool bulkDeleteArmed;
+    public bool IsMultiSelected => multi.Count > 1;
+    public bool ShowInspector => HasSelected && !IsMultiSelected;
+    public string BulkTitle => Loc.T("SettingsVM_Profiles_BulkTitle", multi.Count);
+    public string BulkDeleteText => BulkDeleteArmed
+        ? Loc.T("SettingsVM_Profiles_BulkConfirmDelete", DeletableCount)
+        : Loc.T("SettingsVM_Profiles_BulkDelete", DeletableCount);
+    int DeletableCount => multi.Count(IsBulkDeletable);
+    public bool CanBulkDelete => DeletableCount > 0;
+
+    static bool IsBulkDeletable(ProfileRow r) => r is { IsDefault: false, IsRunning: false, Running: false, IsLaunchDefault: false };
+
+    /// <summary>The list's full selection (the view pushes it on every selection change).</summary>
+    public void SetSelection(IEnumerable<ProfileRow> rows)
+    {
+        multi = rows.ToList();
+        BulkDeleteArmed = false;
+        NotifyMulti();
+    }
+
+    void NotifyMulti()
+    {
+        Notify(nameof(IsMultiSelected), nameof(ShowInspector), nameof(BulkTitle),
+            nameof(BulkDeleteText), nameof(CanBulkDelete));
+    }
+
+    partial void OnBulkDeleteArmedChanged(bool value) => Notify(nameof(BulkDeleteText));
     public string SelectedName => Selected?.Name ?? "";
     public string SelectedDir => Selected?.Dir ?? "";
     public string SelectedSubtitle => Selected?.Subtitle ?? "";
@@ -128,6 +158,7 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(DeleteText), nameof(RemovePasswordText),
             nameof(DeleteAutomationName), nameof(RemovePasswordAutomationName),
             nameof(SelectedHeader), nameof(SelectedSubtitle), nameof(CannotModifyReason),
+            nameof(BulkTitle), nameof(BulkDeleteText),
             nameof(NewNameHint), nameof(CloneNameHint), nameof(ProfileCountText));
     }
 
@@ -178,6 +209,7 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(DeleteAutomationName));
         Notify(nameof(RemovePasswordAutomationName));
         Notify(nameof(HasSelected));
+        Notify(nameof(ShowInspector));
         Notify(nameof(SelectedName));
         Notify(nameof(SelectedDir));
         Notify(nameof(SelectedSubtitle));

@@ -146,6 +146,34 @@ public sealed partial class ProfilesViewModel
         Guarded(() => Profiles.Delete(Profiles.BaseDir, row.Name), Loc.T("SettingsVM_Profiles_Deleted", row.Name));
     }
 
+    /// <summary>Deletes every selected profile that may be deleted (not built-in, running, or the startup default); two clicks.</summary>
+    [RelayCommand]
+    void BulkDelete()
+    {
+        if (Switching()) return;
+        var targets = multi.Where(IsBulkDeletable).ToList();
+        if (targets.Count == 0) return;
+        if (!BulkDeleteArmed)
+        {
+            BulkDeleteArmed = true;
+            Say(Loc.T("SettingsVM_Profiles_BulkDeletePrompt", targets.Count));
+            return;
+        }
+        var deleted = 0;
+        string? error = null;
+        foreach (var row in targets)
+        {
+            try { Profiles.Delete(Profiles.BaseDir, row.Name); deleted++; }
+            catch (Exception ex) { error = ex.Message; }
+        }
+        var skipped = multi.Count - deleted;
+        Refresh();
+        if (error is not null) Say(error, error: true);
+        else Say(skipped > 0
+            ? Loc.T("SettingsVM_Profiles_BulkDeletedSkipped", deleted, skipped)
+            : Loc.T("SettingsVM_Profiles_BulkDeleted", deleted));
+    }
+
     [RelayCommand]
     async Task Switch()
     {

@@ -102,6 +102,7 @@
             <!-- Workspaces list -->
             <ListBox x:Name="ProfileList" Classes="accentList"
                      ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                     SelectionMode="Multiple" SelectionChanged="OnProfileSelectionChanged"
                      MaxHeight="240" DoubleTapped="OnProfileDoubleTapped"
                      AutomationProperties.Name="{loc:Tr Settings_Profiles_List_AutoName}">
               <ListBox.ItemTemplate>
@@ -177,8 +178,25 @@
           </Grid>
         </Border>
 
+        <!-- Bulk actions: several profiles selected -->
+        <Border x:Name="ProfileBulkSection" Classes="card page" IsVisible="{Binding IsMultiSelected}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding BulkTitle}" FontSize="15" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextMain}"/>
+            <TextBlock Classes="hint" Text="{loc:Tr Settings_Profiles_Bulk_Hint}" TextWrapping="Wrap"/>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+              <c:IconButton Classes="settings" Icon="Delete"
+                            Label="{Binding BulkDeleteText}"
+                            Command="{Binding BulkDeleteCommand}"
+                            IsEnabled="{Binding CanBulkDelete}"
+                            Classes.armed="{Binding BulkDeleteArmed}"
+                            AutomationProperties.Name="{Binding BulkDeleteText}"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
         <!-- Card 2: Selected profile inspector -->
-        <Border x:Name="ProfileInspectorSection" Classes="card page" IsVisible="{Binding HasSelected}">
+        <Border x:Name="ProfileInspectorSection" Classes="card page" IsVisible="{Binding ShowInspector}">
           <StackPanel Spacing="12">
             <!-- Hero identity header with primary contextual CTA -->
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">

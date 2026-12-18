@@ -3057,6 +3057,27 @@
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
     <value>Haz clic en Confirmar eliminación de nuevo para borrar '{0}' y todos sus datos</value>
   </data>
+  <data name="SettingsVM_Profiles_BulkTitle" xml:space="preserve">
+    <value>{0} perfiles seleccionados</value>
+  </data>
+  <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
+    <value>Haz clic en un solo perfil para editarlo. Al eliminar se omiten los perfiles integrados, en ejecución y el de inicio predeterminado.</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
+    <value>Eliminar seleccionados ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkConfirmDelete" xml:space="preserve">
+    <value>Confirmar eliminación ({0})</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletePrompt" xml:space="preserve">
+    <value>Vuelve a hacer clic en Confirmar eliminación para quitar {0} perfiles y todos sus datos</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeleted" xml:space="preserve">
+    <value>{0} perfiles eliminados</value>
+  </data>
+  <data name="SettingsVM_Profiles_BulkDeletedSkipped" xml:space="preserve">
+    <value>{0} perfiles eliminados, {1} omitidos</value>
+  </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
     <value>Perfil '{0}' eliminado</value>
   </data>
