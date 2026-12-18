@@ -19,6 +19,7 @@ public sealed partial class SettingsViewModel
     sealed record SettingsSnapshot(
         EquatableList<ProviderSnapshot> Providers,
         EquatableList<CustomHeaderSnapshot> CustomHeaders,
+        EquatableList<LanguageRouteRuleSnapshot> LanguageRouteRules,
         string BasicModel,
         string StandardModel,
         string BestModel,
@@ -63,6 +64,8 @@ public sealed partial class SettingsViewModel
         bool DoubleCopyEnabled,
         bool QuickTranslateProtectSecrets,
         bool ProtectSecretsInMainWindow,
+        bool LanguageRulesInQuickTranslate,
+        bool LanguageRulesInMainWindow,
         SecretProtectionLevel SecretProtectionLevel,
         bool SkipSecretCheckForLocalProviders,
         QuickTranslateAction QuickTranslateAction,
@@ -82,6 +85,7 @@ public sealed partial class SettingsViewModel
         EquatableList<string> ExtraModels);
 
     sealed record CustomHeaderSnapshot(string Name, string Value);
+    sealed record LanguageRouteRuleSnapshot(bool Enabled, string SourceIso, string TargetIso);
 
     sealed class EquatableList<T>(IReadOnlyList<T> items) : IEquatable<EquatableList<T>>
     {
@@ -110,6 +114,8 @@ public sealed partial class SettingsViewModel
                 new EquatableList<string>(r.ExtraModels.Select(e => e.Id ?? "").ToList()))).ToList()),
         CustomHeaders: new EquatableList<CustomHeaderSnapshot>(
             CustomHeaders.Select(h => new CustomHeaderSnapshot(h.Name ?? "", h.Value ?? "")).ToList()),
+        LanguageRouteRules: new EquatableList<LanguageRouteRuleSnapshot>(
+            LanguageRouteRules.Select(r => new LanguageRouteRuleSnapshot(r.Enabled, r.Source?.Iso ?? "", r.Target?.Iso ?? "")).ToList()),
         BasicModel: Slots.BasicModel ?? "",
         StandardModel: Slots.StandardModel ?? "",
         BestModel: Slots.BestModel ?? "",
@@ -154,6 +160,8 @@ public sealed partial class SettingsViewModel
         DoubleCopyEnabled: DoubleCopyEnabled,
         QuickTranslateProtectSecrets: QuickTranslateProtectSecrets,
         ProtectSecretsInMainWindow: ProtectSecretsInMainWindow,
+        LanguageRulesInQuickTranslate: LanguageRulesInQuickTranslate,
+        LanguageRulesInMainWindow: LanguageRulesInMainWindow,
         SecretProtectionLevel: SelectedSecretProtectionLevel?.Value ?? SecretProtectionLevel.Standard,
         SkipSecretCheckForLocalProviders: SkipSecretCheckForLocalProviders,
         QuickTranslateAction: SelectedQuickTranslateAction?.Value ?? QuickTranslateAction.ShowPopup,

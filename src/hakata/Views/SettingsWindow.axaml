@@ -90,6 +90,10 @@
         <s:SpeechPage x:Name="SpeechPageView"/>
       </c:NavTabItem>
 
+      <c:NavTabItem x:Name="TranslationTab" Icon="Translate" Label="{loc:Tr Settings_Tab_Translation}">
+        <s:TranslationPage x:Name="TranslationPageView"/>
+      </c:NavTabItem>
+
       <c:NavTabItem x:Name="QuickTranslateTab" Icon="FlashOutline" Label="{loc:Tr Settings_Tab_QuickTranslate}">
         <s:QuickTranslatePage x:Name="QuickTranslatePageView"/>
       </c:NavTabItem>

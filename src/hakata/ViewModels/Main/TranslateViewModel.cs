@@ -23,6 +23,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     bool disposed;
     bool suppressOutputEdit;
     bool outputDirty;
+    string? manualTargetForText;
     bool syncingLanguages;
     string lastSourceIso = "auto";
     string lastTargetIso = "en";

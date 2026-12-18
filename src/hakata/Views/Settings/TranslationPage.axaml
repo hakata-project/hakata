@@ -1,0 +1,216 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:mi="using:Material.Icons.Avalonia"
+             xmlns:models="using:Hakata.Models"
+             xmlns:vm="using:Hakata.ViewModels"
+             x:Class="Hakata.Views.Settings.TranslationPage"
+             x:DataType="vm:SettingsViewModel"
+             x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,*">
+    <c:SettingsPageHeader Grid.Row="0"
+                          Title="{loc:Tr Settings_Translation_Title}"
+                          Subtitle="{loc:Tr Settings_Translation_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Translation_Help}"/>
+
+    <ScrollViewer Grid.Row="1" Classes="page">
+      <StackPanel Spacing="12">
+        <c:SettingsSection Icon="SwapHorizontal"
+                           Header="{loc:Tr Settings_Display_LanguageRules_Header}"
+                           Description="{loc:Tr Settings_Display_LanguageRules_Desc}"
+                           Spacing="10">
+          <c:SettingsSection.HeaderAction>
+            <c:IconButton x:Name="AddLanguageRuleButton"
+                          Classes="settings"
+                          Icon="PlusThick"
+                          Label="{loc:Tr Settings_Display_LanguageRules_Add}"
+                          IsEnabled="{Binding AnyLanguageRulesEnabled}"
+                          Command="{Binding AddLanguageRouteRuleCommand}"
+                          ToolTip.Tip="{loc:Tr Settings_Display_LanguageRules_AddTip}"
+                          AutomationProperties.Name="{loc:Tr Settings_Display_LanguageRules_AddAutoName}"/>
+          </c:SettingsSection.HeaderAction>
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Translation_RulesQuick_Title}"
+                           Description="{loc:Tr Settings_Translation_RulesQuick_Desc}">
+              <ToggleSwitch x:Name="LanguageRulesQuickToggle"
+                            IsChecked="{Binding LanguageRulesInQuickTranslate, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Translation_RulesQuick_AutoName}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Translation_RulesMain_Title}"
+                           Description="{loc:Tr Settings_Translation_RulesMain_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="LanguageRulesMainToggle"
+                            IsChecked="{Binding LanguageRulesInMainWindow, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Translation_RulesMain_AutoName}"/>
+            </c:SettingsRow>
+
+            <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+            <StackPanel Spacing="6" IsEnabled="{Binding AnyLanguageRulesEnabled}">
+              <TextBlock Classes="hint"
+                         Text="{loc:Tr Settings_Display_LanguageRules_Empty}"
+                         IsVisible="{Binding !LanguageRouteRules.Count}"/>
+              <ItemsControl x:Name="LanguageRulesList" ItemsSource="{Binding LanguageRouteRules}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="6"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LanguageRouteRuleRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding Enabled, Mode=TwoWay}"
+                              VerticalAlignment="Center"
+                              MinWidth="0" Padding="0"
+                              ToolTip.Tip="{loc:Tr Settings_Display_LanguageRules_EnableTip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Display_LanguageRules_EnableAutoName}"/>
+                    <c:SearchablePicker Grid.Column="1"
+                                        IsEnabled="{Binding Enabled}"
+                                        ItemsSource="{Binding SourceLanguages}"
+                                        SelectedItem="{Binding Source, Mode=TwoWay}"
+                                        SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                        AutomationProperties.Name="{loc:Tr Common_SourceLanguage}">
+                      <c:SearchablePicker.ItemTemplate>
+                        <DataTemplate x:DataType="models:LangItem">
+                          <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                      </c:SearchablePicker.ItemTemplate>
+                    </c:SearchablePicker>
+                    <mi:MaterialIcon Grid.Column="2" Kind="ArrowRight" IconSize="15"
+                                     Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                    <c:SearchablePicker Grid.Column="3"
+                                        IsEnabled="{Binding Enabled}"
+                                        ItemsSource="{Binding TargetLanguages}"
+                                        SelectedItem="{Binding Target, Mode=TwoWay}"
+                                        SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                        AutomationProperties.Name="{loc:Tr Common_TargetLanguage}">
+                      <c:SearchablePicker.ItemTemplate>
+                        <DataTemplate x:DataType="models:LangItem">
+                          <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                      </c:SearchablePicker.ItemTemplate>
+                    </c:SearchablePicker>
+                    <c:IconButton Grid.Column="4" Icon="Close" Classes="quiet"
+                                  Command="{Binding RemoveCommand}"
+                                  ToolTip.Tip="{loc:Tr Settings_Display_LanguageRules_RemoveTip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_LanguageRules_RemoveAutoName}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="TuneVariant"
+                           Header="{loc:Tr Settings_Models_Fidelity_Header}"
+                           Description="{loc:Tr Settings_Models_Fidelity_Desc}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Models_WordingStyle_Title}"
+                           Description="{loc:Tr Settings_Models_WordingStyle_Desc}"
+                           HelpExplanation="{loc:Tr Settings_Models_WordingStyle_Help}">
+              <StackPanel Spacing="4">
+                <Border Classes="segTrack neutral" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <ToggleButton x:Name="ExactFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityExact_Content}" Padding="12,5"
+                                  Command="{Binding SelectExactFidelityCommand}"
+                                  IsChecked="{Binding IsExactFidelity, Mode=OneWay}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityExact_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityExact_AutoName}"/>
+                    <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityBalanced_Content}" Padding="12,5"
+                                  Command="{Binding SelectBalancedFidelityCommand}"
+                                  IsChecked="{Binding IsBalancedFidelity, Mode=OneWay}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityBalanced_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityBalanced_AutoName}"/>
+                    <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityNatural_Content}" Padding="12,5"
+                                  Command="{Binding SelectNaturalFidelityCommand}"
+                                  IsChecked="{Binding IsNaturalFidelity, Mode=OneWay}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityNatural_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityNatural_AutoName}"/>
+                    <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityCreative_Content}" Padding="12,5"
+                                  Command="{Binding SelectCreativeFidelityCommand}"
+                                  IsChecked="{Binding IsCreativeFidelity, Mode=OneWay}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityCreative_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityCreative_AutoName}"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="hint" Text="{loc:Tr Settings_Models_EffortOverridesFidelity}"
+                           IsVisible="{Binding ShowEffortOverridesFidelity}"/>
+              </StackPanel>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
+                           Description="{loc:Tr Settings_Display_Alternatives_Desc}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="AlternativesCountBox"
+                             Minimum="1" Maximum="5" Increment="1" FormatString="0"
+                             Value="{Binding AlternativesCount, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="TextBoxMultipleOutline"
+                           Header="{loc:Tr Settings_Translation_LongTexts_Header}"
+                           Description="{loc:Tr Settings_Translation_LongTexts_Desc}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Models_AutoSplit_Title}"
+                           Description="{loc:Tr Settings_Models_AutoSplit_Desc}"
+                           HelpExplanation="{loc:Tr Settings_Models_AutoSplit_Help}">
+              <ToggleSwitch x:Name="ChunkLongInputToggle"
+                            IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Models_AutoSplit_Title}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Models_SplitThreshold_Title}"
+                           Description="{loc:Tr Settings_Models_SplitThreshold_Desc}"
+                           IsVisible="{Binding ChunkLongInput}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="ChunkThresholdBox"
+                             Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
+                             Value="{Binding ChunkThreshold, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="AlphabeticalVariant"
+                           Header="{loc:Tr Settings_Display_Translit_Header}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitEnable_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitEnable_Desc}">
+              <ToggleSwitch x:Name="TransliterationToggle" IsChecked="{Binding Transliteration, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitEnable_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitEnable_Tip}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitLimit_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitLimit_Desc}"
+                           IsEnabled="{Binding Transliteration}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="TranslitLimitBox" Minimum="0"
+                             Maximum="100000" Increment="50" FormatString="0"
+                             Value="{Binding TransliterationMaxChars, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_TranslitLimit_AutoName}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitSource_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitSource_Desc}"
+                           IsEnabled="{Binding Transliteration}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="TransliterationSourceToggle" IsChecked="{Binding TransliterationOnSource, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1624,7 +1624,7 @@
     <value>トレイに最小化して起動</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>表示言語、テーマ、音訳、履歴サイドバー、システムトレイの動作。</value>
+    <value>表示言語、テーマ、履歴サイドバー、システムトレイの動作。</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>アプリのテーマ</value>
@@ -4546,5 +4546,77 @@
   </data>
   <data name="Quick_ModelMenuTitle" xml:space="preserve">
     <value>この翻訳に使うモデル</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Header" xml:space="preserve">
+    <value>言語ルーティングルール</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Desc" xml:space="preserve">
+    <value>原文が「自動」のとき、検出された言語を指定した翻訳先へ常に翻訳します（メイン画面・クイック翻訳の両方で有効）。</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Add" xml:space="preserve">
+    <value>ルールを追加</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddTip" xml:space="preserve">
+    <value>検出言語のルーティングルールを追加</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddAutoName" xml:space="preserve">
+    <value>言語ルーティングルールを追加</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Empty" xml:space="preserve">
+    <value>ルールはまだありません。例：日本語 → 英語、フランス語 → 日本語。</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveTip" xml:space="preserve">
+    <value>ルールを削除</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveAutoName" xml:space="preserve">
+    <value>言語ルーティングルールを削除</value>
+  </data>
+  <data name="Settings_Tab_Translation" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="Settings_Translation_Title" xml:space="preserve">
+    <value>翻訳</value>
+  </data>
+  <data name="Settings_Translation_Subtitle" xml:space="preserve">
+    <value>言語ルーティングルール、表現スタイル、候補数、長文分割、音訳の設定。</value>
+  </data>
+  <data name="Settings_Translation_Help" xml:space="preserve">
+    <value>メイン画面とクイック翻訳の両方に適用される翻訳動作（言語ルール、正確さ、候補数、長文分割、音訳）を設定します。</value>
+  </data>
+  <data name="Settings_Translation_AnyOtherLanguage" xml:space="preserve">
+    <value>その他のすべての言語</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Header" xml:space="preserve">
+    <value>長文処理</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
+    <value>長いテキストを自動的に分割して翻訳します。</value>
+  </data>
+  <data name="VM_Translate_RuleRouted" xml:space="preserve">
+    <value>ルール: {0} → {1}</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableTip" xml:space="preserve">
+    <value>ルールを削除せずに有効／一時停止を切り替え</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableAutoName" xml:space="preserve">
+    <value>言語ルーティングルールを有効化</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Title" xml:space="preserve">
+    <value>クイック翻訳に適用</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Desc" xml:space="preserve">
+    <value>クイック翻訳ポップアップおよび即時貼り付けで言語ルーティングルールを使用します。</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_AutoName" xml:space="preserve">
+    <value>クイック翻訳で言語ルーティングルールを適用</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Title" xml:space="preserve">
+    <value>メイン画面に適用</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Desc" xml:space="preserve">
+    <value>メイン画面で原文が「自動」のときに言語ルーティングルールを使用します。</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
+    <value>メイン画面で言語ルーティングルールを適用</value>
   </data>
 </root>

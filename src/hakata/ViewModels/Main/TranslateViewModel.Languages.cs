@@ -156,6 +156,8 @@ public sealed partial class TranslateViewModel
         if (syncingLanguages) return;
         if (value is not null)
         {
+            var trimmedInput = (InputText ?? "").Trim();
+            manualTargetForText = trimmedInput.Length > 0 ? trimmedInput : null;
             syncingLanguages = true;
             try { TargetText = value.DisplayName; }
             finally { syncingLanguages = false; }

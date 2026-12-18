@@ -1624,7 +1624,7 @@
     <value>Start minimized in tray</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Language, theme, transliteration, history sidebar, and system tray behavior.</value>
+    <value>Interface language, theme, history sidebar, and system tray behavior.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Application theme</value>
@@ -4546,5 +4546,77 @@
   </data>
   <data name="Quick_ModelMenuTitle" xml:space="preserve">
     <value>Model for this translation</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Header" xml:space="preserve">
+    <value>Language routing rules</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Desc" xml:space="preserve">
+    <value>When source language is set to Auto, always translate a detected language into a specific target (applies to both main window and Quick Translate).</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Add" xml:space="preserve">
+    <value>Add rule</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddTip" xml:space="preserve">
+    <value>Add a detected-language routing rule</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddAutoName" xml:space="preserve">
+    <value>Add language routing rule</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Empty" xml:space="preserve">
+    <value>No rules yet. Example: Japanese → English, or French → Japanese.</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveTip" xml:space="preserve">
+    <value>Remove language routing rule</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveAutoName" xml:space="preserve">
+    <value>Remove language routing rule</value>
+  </data>
+  <data name="Settings_Tab_Translation" xml:space="preserve">
+    <value>Translation</value>
+  </data>
+  <data name="Settings_Translation_Title" xml:space="preserve">
+    <value>Translation</value>
+  </data>
+  <data name="Settings_Translation_Subtitle" xml:space="preserve">
+    <value>Language routing rules, wording style, alternatives, long-text splitting, and transliteration.</value>
+  </data>
+  <data name="Settings_Translation_Help" xml:space="preserve">
+    <value>Control how translations behave in both the main window and Quick Translate: automatic language routing rules, wording fidelity, alternatives count, chunking, and transliteration.</value>
+  </data>
+  <data name="Settings_Translation_AnyOtherLanguage" xml:space="preserve">
+    <value>Any other language</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Header" xml:space="preserve">
+    <value>Long texts</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
+    <value>Automatically split long inputs into chunks so translations stay fast and complete.</value>
+  </data>
+  <data name="VM_Translate_RuleRouted" xml:space="preserve">
+    <value>Rule: {0} → {1}</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableTip" xml:space="preserve">
+    <value>Enable or pause this routing rule without deleting it</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableAutoName" xml:space="preserve">
+    <value>Enable language routing rule</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Title" xml:space="preserve">
+    <value>Apply in Quick Translate</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Desc" xml:space="preserve">
+    <value>Use language routing rules when translating from the Quick Translate popup or instant paste.</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_AutoName" xml:space="preserve">
+    <value>Apply language routing rules in Quick Translate</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Title" xml:space="preserve">
+    <value>Apply in main window</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Desc" xml:space="preserve">
+    <value>Use language routing rules in the main window when source language is set to Auto.</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
+    <value>Apply language routing rules in main window</value>
   </data>
 </root>

@@ -103,6 +103,9 @@ public sealed partial class SettingsViewModel
         settings.QuickTranslateFallbackLang = SelectedQuickFallbackLang.Iso;
         settings.QuickTranslatePresetId = SelectedQuickPreset.Id;
         settings.QuickTranslateTier = SelectedQuickTier.Value;
+        settings.LanguageRulesInQuickTranslate = LanguageRulesInQuickTranslate;
+        settings.LanguageRulesInMainWindow = LanguageRulesInMainWindow;
+        settings.LanguageRouteRules = BuildLanguageRouteRules();
         settings.ShowTrayIcon = ShowTrayIcon;
         settings.MinimizeToTray = MinimizeToTray;
         settings.StartInTray = StartInTray;
@@ -147,4 +150,20 @@ public sealed partial class SettingsViewModel
         .Select(h => new CustomHeader { Name = h.Name?.Trim() ?? "", Value = h.Value ?? "" })
         .Where(h => h.Name.Length > 0)
         .ToList();
+
+    internal List<LanguageRouteRule> BuildLanguageRouteRules()
+    {
+        var list = new List<LanguageRouteRule>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in LanguageRouteRules)
+        {
+            var src = row.Source?.Iso?.Trim() ?? "";
+            var tgt = row.Target?.Iso?.Trim() ?? "";
+            if (src.Length == 0 || tgt.Length == 0) continue;
+            if (string.Equals(src, tgt, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!seen.Add(src)) continue;
+            list.Add(new LanguageRouteRule { Enabled = row.Enabled, SourceIso = src, TargetIso = tgt });
+        }
+        return list;
+    }
 }

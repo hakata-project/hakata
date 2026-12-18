@@ -664,12 +664,12 @@ public partial class UiTests : SelfTestBase
         settings.Show();
         Pump(10);
         var tabs = VisualExtensions.GetVisualDescendants(settings).OfType<TabControl>().FirstOrDefault();
-        if (tabs is not null) tabs.SelectedIndex = 1; // ModelsPage
+        if (tabs is not null) tabs.SelectedIndex = 3; // TranslationPage
         Pump(8);
 
-        var exact = settings.FindControl<Hakata.Views.Settings.ModelsPage>("ModelsPageView")?
+        var exact = settings.FindControl<Hakata.Views.Settings.TranslationPage>("TranslationPageView")?
             .FindControl<ToggleButton>("ExactFidelityBtn");
-        var balanced = settings.FindControl<Hakata.Views.Settings.ModelsPage>("ModelsPageView")?
+        var balanced = settings.FindControl<Hakata.Views.Settings.TranslationPage>("TranslationPageView")?
             .FindControl<ToggleButton>("BalancedFidelityBtn");
         Assert.NotNull(exact);
         Assert.NotNull(balanced);

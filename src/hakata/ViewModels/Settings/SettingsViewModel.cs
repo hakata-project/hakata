@@ -307,6 +307,100 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public ObservableCollection<CustomHeaderRow> CustomHeaders { get; } = [];
 
+    /// <summary>One auto-detect language routing rule row: when detected source matches Source, route to Target.</summary>
+    public sealed partial class LanguageRouteRuleRow : Observable
+    {
+        readonly SettingsViewModel owner;
+        bool adjusting;
+
+        internal LanguageRouteRuleRow(SettingsViewModel owner, LangItem? source, LangItem? target, bool enabled = true)
+        {
+            this.owner = owner;
+            this.source = source;
+            this.target = target;
+            this.enabled = enabled;
+        }
+
+        public IReadOnlyList<LangItem> SourceLanguages => owner.RouteRuleSourceLanguages;
+        public IReadOnlyList<LangItem> TargetLanguages => owner.RouteRuleLanguages;
+
+        [ObservableProperty] private bool enabled;
+        [ObservableProperty] private LangItem? source;
+        [ObservableProperty] private LangItem? target;
+
+        partial void OnEnabledChanged(bool value) => owner.MarkDirty();
+
+        partial void OnSourceChanged(LangItem? value)
+        {
+            if (!adjusting && value is not null && Target is not null &&
+                string.Equals(value.Iso, Target.Iso, StringComparison.OrdinalIgnoreCase))
+            {
+                adjusting = true;
+                try
+                {
+                    Target = TargetLanguages.FirstOrDefault(l => !string.Equals(l.Iso, value.Iso, StringComparison.OrdinalIgnoreCase));
+                }
+                finally { adjusting = false; }
+            }
+            owner.MarkDirty();
+        }
+
+        partial void OnTargetChanged(LangItem? value)
+        {
+            if (!adjusting && value is not null && Source is not null &&
+                string.Equals(value.Iso, Source.Iso, StringComparison.OrdinalIgnoreCase))
+            {
+                adjusting = true;
+                try
+                {
+                    Source = SourceLanguages.FirstOrDefault(l => !string.Equals(l.Iso, value.Iso, StringComparison.OrdinalIgnoreCase));
+                }
+                finally { adjusting = false; }
+            }
+            owner.MarkDirty();
+        }
+
+        internal void RefreshLanguages()
+        {
+            var srcIso = Source?.Iso;
+            var tgtIso = Target?.Iso;
+            OnPropertyChanged(nameof(SourceLanguages));
+            OnPropertyChanged(nameof(TargetLanguages));
+            adjusting = true;
+            try
+            {
+                if (srcIso is not null)
+                    Source = SourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, srcIso, StringComparison.OrdinalIgnoreCase)) ?? Source;
+                if (tgtIso is not null)
+                    Target = TargetLanguages.FirstOrDefault(l => string.Equals(l.Iso, tgtIso, StringComparison.OrdinalIgnoreCase)) ?? Target;
+            }
+            finally { adjusting = false; }
+        }
+
+        [RelayCommand]
+        void Remove() => owner.RemoveLanguageRouteRule(this);
+    }
+
+    [ObservableProperty] private bool languageRulesInQuickTranslate = true;
+    [ObservableProperty] private bool languageRulesInMainWindow = true;
+    public bool AnyLanguageRulesEnabled => LanguageRulesInQuickTranslate || LanguageRulesInMainWindow;
+
+    partial void OnLanguageRulesInQuickTranslateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AnyLanguageRulesEnabled));
+        MarkDirty();
+    }
+
+    partial void OnLanguageRulesInMainWindowChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AnyLanguageRulesEnabled));
+        MarkDirty();
+    }
+
+    public IReadOnlyList<LangItem> RouteRuleSourceLanguages { get; private set; } = [];
+    public IReadOnlyList<LangItem> RouteRuleLanguages { get; private set; } = [];
+    public ObservableCollection<LanguageRouteRuleRow> LanguageRouteRules { get; } = [];
+
     /// <summary>Stand-in for a provider that publishes no voice list: the OpenAI names.</summary>
     static readonly string[] FallbackVoices = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
 
@@ -363,6 +457,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         foreach (var header in settings.CustomHeaders ?? [])
             CustomHeaders.Add(new CustomHeaderRow(this, header.Name, header.Value));
         CustomHeaders.CollectionChanged += (_, _) => MarkDirty();
+        languageRulesInQuickTranslate = settings.LanguageRulesInQuickTranslate;
+        languageRulesInMainWindow = settings.LanguageRulesInMainWindow;
+        RouteRuleLanguages = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
+        RouteRuleSourceLanguages = BuildRouteRuleSourceLanguages(RouteRuleLanguages);
+        foreach (var rule in settings.LanguageRouteRules ?? [])
+        {
+            if (rule is null) continue;
+            var src = RouteRuleSourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, rule.SourceIso, StringComparison.OrdinalIgnoreCase));
+            var tgt = RouteRuleLanguages.FirstOrDefault(l => string.Equals(l.Iso, rule.TargetIso, StringComparison.OrdinalIgnoreCase));
+            if (src is not null && tgt is not null && !string.Equals(src.Iso, tgt.Iso, StringComparison.OrdinalIgnoreCase))
+                LanguageRouteRules.Add(new LanguageRouteRuleRow(this, src, tgt, rule.Enabled));
+        }
+        LanguageRouteRules.CollectionChanged += (_, _) => MarkDirty();
         modelsAdvancedExpanded = limitMaxTokens || settings.ChunkThreshold != TextChunker.LongInputThreshold || (temperature is not (0.0m or 0.2m or 0.6m or 1.0m));
         networkAdvancedExpanded = !string.IsNullOrWhiteSpace(proxyUrl) || CustomHeaders.Count > 0;
         sidebarWidth = (decimal)settings.SidebarWidth;
@@ -533,6 +640,37 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     void AddCustomHeader() => CustomHeaders.Add(new CustomHeaderRow(this, "", ""));
 
     internal void RemoveCustomHeader(CustomHeaderRow row) => CustomHeaders.Remove(row);
+
+    static IReadOnlyList<LangItem> BuildRouteRuleSourceLanguages(IReadOnlyList<LangItem> concrete)
+    {
+        var list = new List<LangItem>(concrete.Count + 1)
+        {
+            new(AppSettings.AnyOtherLanguageIso, Loc.T("Settings_Translation_AnyOtherLanguage"), ""),
+        };
+        list.AddRange(concrete);
+        return list;
+    }
+
+    [RelayCommand]
+    void AddLanguageRouteRule()
+    {
+        if (RouteRuleLanguages.Count < 2) return;
+        var usedSources = new HashSet<string>(
+            LanguageRouteRules.Where(r => r.Source is not null).Select(r => r.Source!.Iso),
+            StringComparer.OrdinalIgnoreCase);
+        var defaultTargetIso = string.IsNullOrWhiteSpace(settingsService.Settings.TargetLang) ? "en" : settingsService.Settings.TargetLang;
+        var src = RouteRuleLanguages.FirstOrDefault(l => !usedSources.Contains(l.Iso))
+                  ?? RouteRuleSourceLanguages.FirstOrDefault(l => !usedSources.Contains(l.Iso))
+                  ?? RouteRuleLanguages[0];
+        var tgt = RouteRuleLanguages.FirstOrDefault(l =>
+                      string.Equals(l.Iso, defaultTargetIso, StringComparison.OrdinalIgnoreCase) &&
+                      !string.Equals(l.Iso, src.Iso, StringComparison.OrdinalIgnoreCase))
+                  ?? RouteRuleLanguages.FirstOrDefault(l => !string.Equals(l.Iso, src.Iso, StringComparison.OrdinalIgnoreCase))
+                  ?? RouteRuleLanguages[1];
+        LanguageRouteRules.Add(new LanguageRouteRuleRow(this, src, tgt));
+    }
+
+    internal void RemoveLanguageRouteRule(LanguageRouteRuleRow row) => LanguageRouteRules.Remove(row);
 
     public void Dispose()
     {

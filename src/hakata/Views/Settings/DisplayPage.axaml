@@ -49,38 +49,6 @@
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Icon="AlphabeticalVariant"
-                           Header="{loc:Tr Settings_Display_Translit_Header}"
-                           Spacing="10">
-          <StackPanel Spacing="10">
-            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitEnable_Title}"
-                           Description="{loc:Tr Settings_Display_TranslitEnable_Desc}">
-              <ToggleSwitch x:Name="TransliterationToggle" IsChecked="{Binding Transliteration, Mode=TwoWay}"
-                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitEnable_AutoName}"
-                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitEnable_Tip}"/>
-            </c:SettingsRow>
-
-            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitLimit_Title}"
-                           Description="{loc:Tr Settings_Display_TranslitLimit_Desc}"
-                           IsEnabled="{Binding Transliteration}"
-                           ShowDivider="True">
-              <NumericUpDown x:Name="TranslitLimitBox" Minimum="0"
-                             Maximum="100000" Increment="50" FormatString="0"
-                             Value="{Binding TransliterationMaxChars, Mode=TwoWay}"
-                             AutomationProperties.Name="{loc:Tr Settings_Display_TranslitLimit_AutoName}"/>
-            </c:SettingsRow>
-
-            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitSource_Title}"
-                           Description="{loc:Tr Settings_Display_TranslitSource_Desc}"
-                           IsEnabled="{Binding Transliteration}"
-                           ShowDivider="True">
-              <ToggleSwitch x:Name="TransliterationSourceToggle" IsChecked="{Binding TransliterationOnSource, Mode=TwoWay}"
-                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
-                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
-            </c:SettingsRow>
-          </StackPanel>
-        </c:SettingsSection>
-
         <c:SettingsSection Icon="History"
                            Header="{loc:Tr Settings_Display_History_Header}"
                            Spacing="10">

@@ -1657,6 +1657,79 @@ public partial class SelfTest
         Assert.Equal("main-best", recorder.LastRoute?.Model);
     }
 
+    [Fact]
+    public async Task LanguageRouteRulesRouteAutoDetectedLanguagesInQuickAndMainWindow()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "auto",
+            TargetLang = "en",
+            QuickTranslateTargetLang = "en",
+            LanguageRouteRules =
+            [
+                new LanguageRouteRule { SourceIso = "ja", TargetIso = "en" },
+                new LanguageRouteRule { SourceIso = AppSettings.AnyOtherLanguageIso, TargetIso = "ja" },
+            ],
+        };
+        Assert.Equal("en", settings.ResolveLanguageRouteRule("ja"));
+        Assert.Equal("ja", settings.ResolveLanguageRouteRule("fr"));
+        Assert.Equal("ja", settings.ResolveLanguageRouteRule("ru"));
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+
+        // Quick Translate: Cyrillic (ru) detected -> routed to ja even though default target is en.
+        using var quickVm = new QuickTranslateViewModel(settingsService, coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+        quickVm.LoadTrigger("Привет, мир!", IntPtr.Zero);
+        for (var i = 0; i < 40 && (quickVm.IsBusy || string.IsNullOrEmpty(quickVm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("ja", quickVm.TargetSelected?.Iso);
+        Assert.StartsWith("[ru->ja]", quickVm.OutputText);
+        Assert.True(quickVm.HasRuleBadge);
+
+        // Manual target selection in Quick Translate overrides the rule for that session and clears the badge.
+        quickVm.TargetSelected = quickVm.TargetLanguages.First(l => l.Iso == "de");
+        Assert.False(quickVm.HasRuleBadge);
+        for (var i = 0; i < 40 && (quickVm.IsBusy || !quickVm.OutputText.StartsWith("[ru->de]")); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.StartsWith("[ru->de]", quickVm.OutputText);
+
+        // Main window: Cyrillic (ru) detected with Source=auto -> routed to ja without overwriting settings.TargetLang.
+        using var mainVm = new TranslateViewModel(
+            settingsService, history, coordinator,
+            new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+        mainVm.SourceSelected = mainVm.SourceLanguages.First(l => l.Iso == "auto");
+        mainVm.TargetSelected = mainVm.TargetLanguages.First(l => l.Iso == "en");
+        mainVm.InputText = "Привет, мир!";
+        await mainVm.TranslateAsync();
+        Assert.Equal("ja", mainVm.TargetSelected?.Iso);
+        Assert.StartsWith("[ru->ja]", mainVm.OutputText);
+        Assert.Equal("en", settings.TargetLang);
+
+        // Main window: manual Target pick for the same text is respected (rule does not fight the user).
+        mainVm.TargetSelected = mainVm.TargetLanguages.First(l => l.Iso == "de");
+        await mainVm.TranslateAsync();
+        Assert.Equal("de", mainVm.TargetSelected?.Iso);
+        Assert.StartsWith("[ru->de]", mainVm.OutputText);
+
+        // Disabled rule is skipped cleanly, and per-window scope toggles isolate Quick vs Main.
+        settings.LanguageRulesInMainWindow = false;
+        Assert.Null(settings.ResolveLanguageRouteRule("ru", isQuickTranslate: false));
+        Assert.Equal("ja", settings.ResolveLanguageRouteRule("ru", isQuickTranslate: true));
+        settings.LanguageRulesInMainWindow = true;
+        settings.LanguageRulesInQuickTranslate = false;
+        Assert.Null(settings.ResolveLanguageRouteRule("ru", isQuickTranslate: true));
+        Assert.Equal("ja", settings.ResolveLanguageRouteRule("ru", isQuickTranslate: false));
+        settings.LanguageRulesInQuickTranslate = true;
+        settings.LanguageRouteRules[1].Enabled = false;
+        Assert.Null(settings.ResolveLanguageRouteRule("ru", isQuickTranslate: true));
+    }
+
     sealed class RouteRecordingStub : StubTranslationProvider, ITranslationProvider
     {
         public int Calls { get; private set; }

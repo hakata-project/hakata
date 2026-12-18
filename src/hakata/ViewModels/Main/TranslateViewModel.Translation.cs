@@ -369,6 +369,8 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         string? mismatchedFrom = null;
         string? flipHint = null;
+        var allowRouteRule = manualTargetForText is null || !string.Equals(manualTargetForText, text, StringComparison.Ordinal);
+        var targetChosenByRule = false;
         LanguageDetectionResult? localDet = null;
         if (from != "auto")
         {
@@ -389,7 +391,17 @@ public sealed partial class TranslateViewModel
         {
             from = localDet.Iso;
             localDetectedIso = localDet.Iso;
-            if (string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
+            if (allowRouteRule && settings.ResolveLanguageRouteRule(localDet.Iso, isQuickTranslate: false) is { } ruledTarget)
+            {
+                targetChosenByRule = true;
+                if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
+                {
+                    to = ruledTarget;
+                    SetLanguages("auto", to);
+                    flipHint = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(localDet.Iso), LanguageNames.Label(to));
+                }
+            }
+            else if (string.Equals(localDet.Iso, to, StringComparison.OrdinalIgnoreCase))
             {
                 if (mismatchedFrom is not null && !string.Equals(mismatchedFrom, localDet.Iso, StringComparison.OrdinalIgnoreCase))
                 {
@@ -418,7 +430,8 @@ public sealed partial class TranslateViewModel
         }
 
         settings.SourceLang = mismatchedFrom is not null || localDetectedIso is not null ? "auto" : from;
-        settings.TargetLang = to;
+        if (!targetChosenByRule)
+            settings.TargetLang = to;
         var hint = LanguageHintFor();
         LanguageHint = flipHint is not null
             ? (hint.Length > 0 ? $"{flipHint} {hint}" : flipHint)
@@ -448,6 +461,18 @@ public sealed partial class TranslateViewModel
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
+                    if (allowRouteRule && settings.ResolveLanguageRouteRule(detectedIso, isQuickTranslate: false) is { } ruledTarget)
+                    {
+                        targetChosenByRule = true;
+                        if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
+                        {
+                            to = ruledTarget;
+                            SetLanguages("auto", to);
+                            LanguageHint = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(to));
+                            LanguageHintIsWarn = false;
+                        }
+                        return to;
+                    }
                     if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
                         return to;
                     if (mismatchedFrom is null || string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase))
@@ -611,6 +636,7 @@ public sealed partial class TranslateViewModel
         IsBusy = false;
         allowedSecretText = null;
         currentSecretDetection = null;
+        manualTargetForText = null;
         History.Current = null;
         InputText = "";
         SetOutputSystem("");

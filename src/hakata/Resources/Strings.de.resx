@@ -1624,7 +1624,7 @@
     <value>Minimiert im Infobereich starten</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Sprache, Design, Transliteration, Verlauf und Verhalten im Infobereich.</value>
+    <value>Sprache, Design, Verlauf und Verhalten im Infobereich.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Anwendungsdesign</value>
@@ -4546,5 +4546,77 @@
   </data>
   <data name="Quick_ModelMenuTitle" xml:space="preserve">
     <value>Modell für diese Übersetzung</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Header" xml:space="preserve">
+    <value>Sprachweiterleitungsregeln</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Desc" xml:space="preserve">
+    <value>Bei automatischer Spracherkennung eine erkannte Sprache immer in eine bestimmte Zielsprache übersetzen (Hauptfenster und Schnellübersetzung).</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Add" xml:space="preserve">
+    <value>Regel hinzufügen</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddTip" xml:space="preserve">
+    <value>Regel für erkannte Sprache hinzufügen</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_AddAutoName" xml:space="preserve">
+    <value>Sprachweiterleitungsregel hinzufügen</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_Empty" xml:space="preserve">
+    <value>Noch keine Regeln. Beispiel: Japanisch → Englisch oder Französisch → Japanisch.</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveTip" xml:space="preserve">
+    <value>Regel entfernen</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_RemoveAutoName" xml:space="preserve">
+    <value>Sprachweiterleitungsregel entfernen</value>
+  </data>
+  <data name="Settings_Tab_Translation" xml:space="preserve">
+    <value>Übersetzung</value>
+  </data>
+  <data name="Settings_Translation_Title" xml:space="preserve">
+    <value>Übersetzung</value>
+  </data>
+  <data name="Settings_Translation_Subtitle" xml:space="preserve">
+    <value>Sprachweiterleitungsregeln, Formulierungsstil, Alternativen, lange Texte und Transliteration.</value>
+  </data>
+  <data name="Settings_Translation_Help" xml:space="preserve">
+    <value>Steuern Sie das Übersetzungsverhalten im Hauptfenster und in der Schnellübersetzung: Sprachregeln, Stil, Anzahl der Alternativen, Aufteilung langer Texte und Transliteration.</value>
+  </data>
+  <data name="Settings_Translation_AnyOtherLanguage" xml:space="preserve">
+    <value>Jede andere Sprache</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Header" xml:space="preserve">
+    <value>Lange Texte</value>
+  </data>
+  <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
+    <value>Lange Eingaben automatisch in Abschnitte aufteilen.</value>
+  </data>
+  <data name="VM_Translate_RuleRouted" xml:space="preserve">
+    <value>Regel: {0} → {1}</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableTip" xml:space="preserve">
+    <value>Regel aktivieren oder vorübergehend pausieren</value>
+  </data>
+  <data name="Settings_Display_LanguageRules_EnableAutoName" xml:space="preserve">
+    <value>Sprachweiterleitungsregel aktivieren</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Title" xml:space="preserve">
+    <value>In Schnellübersetzung anwenden</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_Desc" xml:space="preserve">
+    <value>Sprachregeln im Schnellübersetzungs-Popup und beim direkten Einfügen verwenden.</value>
+  </data>
+  <data name="Settings_Translation_RulesQuick_AutoName" xml:space="preserve">
+    <value>Sprachregeln in Schnellübersetzung anwenden</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Title" xml:space="preserve">
+    <value>Im Hauptfenster anwenden</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_Desc" xml:space="preserve">
+    <value>Sprachregeln im Hauptfenster verwenden, wenn die Quellsprache auf Automatisch steht.</value>
+  </data>
+  <data name="Settings_Translation_RulesMain_AutoName" xml:space="preserve">
+    <value>Sprachregeln im Hauptfenster anwenden</value>
   </data>
 </root>

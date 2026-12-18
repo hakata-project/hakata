@@ -29,6 +29,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     bool disposed;
     bool suppressAutoRetranslate;
     bool skipMismatchOnce;
+    bool userPickedTargetManually;
     string detectedIso = "";
     string lastSourceIso = "auto";
     string lastTargetIso = "en";
@@ -69,6 +70,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [ObservableProperty] private string outputText = "";
     [ObservableProperty] private string translitTarget = "";
     [ObservableProperty] private string detected = "";
+    [ObservableProperty] private string ruleBadgeText = "";
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string? statusDetail;
     [ObservableProperty] private int? statusSettingsTab;
@@ -84,6 +86,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [ObservableProperty] private IntPtr targetWindow;
 
     public string DetectedBadgeText => string.IsNullOrEmpty(Detected) ? "" : Loc.T("Quick_DetectedBadge", Detected);
+    public bool HasRuleBadge => RuleBadgeText.Length > 0;
+    public bool HasDetectedOrRuleBadge => !string.IsNullOrEmpty(Detected) || HasRuleBadge;
     public bool HasSource => !string.IsNullOrEmpty(SourceText);
     public bool HasOutput => !string.IsNullOrWhiteSpace(OutputText);
     public bool HasTranslitTarget => TranslitTarget.Length > 0;
@@ -235,7 +239,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
-    partial void OnDetectedChanged(string value) => OnPropertyChanged(nameof(DetectedBadgeText));
+    partial void OnDetectedChanged(string value) => Notify(nameof(DetectedBadgeText), nameof(HasDetectedOrRuleBadge));
+    partial void OnRuleBadgeTextChanged(string value) => Notify(nameof(HasRuleBadge), nameof(HasDetectedOrRuleBadge));
 
     partial void OnStatusChanged(string value)
     {
@@ -507,6 +512,11 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
         if (value is not null)
             lastTargetIso = value.Iso;
+        if (!suppressAutoRetranslate)
+        {
+            userPickedTargetManually = true;
+            RuleBadgeText = "";
+        }
         OnPropertyChanged(nameof(LanguageSummary));
         OnPropertyChanged(nameof(IsTargetPinned));
         OnPropertyChanged(nameof(PinTargetIcon));
@@ -555,6 +565,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         lastEntry = null;
         lastTranslatedSource = null;
         sessionModelOverride = null;
+        userPickedTargetManually = false;
         safeMaskedSource = null;
         allowedSecretText = null;
         suppressAutoRetranslate = true;
@@ -581,6 +592,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         NotifyTargetFavoriteState();
         OutputText = "";
         TranslitTarget = "";
+        RuleBadgeText = "";
         SetDetectedIso("");
         Status = "";
         IsError = false;
@@ -740,7 +752,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     void OpenQuickTranslateSettings()
     {
         if (disposed) return;
-        OpenSettingsRequested?.Invoke(3);
+        OpenSettingsRequested?.Invoke(4);
         if (!IsPinned)
             CloseRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -954,6 +966,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Status = runningStatus;
         OutputText = "";
         TranslitTarget = "";
+        RuleBadgeText = "";
         SetDetectedIso("");
 
         try
@@ -1005,7 +1018,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             {
                 from = localIso;
                 SetDetectedIso(localIso);
-                if (string.Equals(localIso, to, StringComparison.OrdinalIgnoreCase))
+                if (!userPickedTargetManually &&
+                    settings.ResolveLanguageRouteRule(localIso, isQuickTranslate: true) is { } ruledTarget &&
+                    FindByIso(TargetLanguages, ruledTarget) is not null)
+                {
+                    if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
+                        RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(localIso), LanguageNames.Label(ruledTarget));
+                    to = ruledTarget;
+                    SetTargetSelection(ruledTarget);
+                }
+                else if (string.Equals(localIso, to, StringComparison.OrdinalIgnoreCase))
                 {
                     var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, localIso, StringComparison.OrdinalIgnoreCase)
                         ? mismatchedFrom
@@ -1043,6 +1065,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 {
                     if (myRun != run || disposed)
                         throw new OperationCanceledException();
+                    if (!userPickedTargetManually &&
+                        settings.ResolveLanguageRouteRule(detectedIso, isQuickTranslate: true) is { } ruledTarget &&
+                        FindByIso(TargetLanguages, ruledTarget) is not null)
+                    {
+                        if (!string.Equals(to, ruledTarget, StringComparison.OrdinalIgnoreCase))
+                            RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(ruledTarget));
+                        to = ruledTarget;
+                        SetTargetSelection(ruledTarget);
+                        return ruledTarget;
+                    }
                     if (!string.Equals(detectedIso, to, StringComparison.OrdinalIgnoreCase))
                         return to;
                     var smartTarget = mismatchedFrom is not null && !string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase)
@@ -1238,6 +1270,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         SourceText = "";
         OutputText = "";
         TranslitTarget = "";
+        RuleBadgeText = "";
         IsSourceCollapsed = false;
         SetDetectedIso("");
         Status = Loc.T("VM_Quick_Cleared");

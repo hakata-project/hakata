@@ -250,14 +250,19 @@
                             AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
             </StackPanel>
           </Grid>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
-                      IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0"
+                      IsVisible="{Binding HasDetectedOrRuleBadge}">
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
+                    IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     ToolTip.Tip="{loc:Tr Common_LockDetectedTip}"
                     AutomationProperties.Name="{loc:Tr Common_LockDetectedName}">
               <c:ChipBadge Text="{Binding DetectedBadgeText}"
                            Foreground="{DynamicResource TextFaint}"/>
             </Button>
+            <c:ChipBadge x:Name="RuleBadge"
+                         Text="{Binding RuleBadgeText}"
+                         IsVisible="{Binding HasRuleBadge}"
+                         Foreground="{DynamicResource AccentForeground}"/>
           </StackPanel>
         </Grid>
       </Border>

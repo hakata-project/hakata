@@ -152,126 +152,58 @@
           </c:SettingsRow>
         </c:SettingsSection>
 
-        <c:SettingsSection Icon="TuneVariant"
-                           Header="{loc:Tr Settings_Models_Fidelity_Header}"
-                           Description="{loc:Tr Settings_Models_Fidelity_Desc}"
-                           Spacing="10">
+        <Border Classes="card page">
           <StackPanel Spacing="10">
-            <c:SettingsRow Title="{loc:Tr Settings_Models_WordingStyle_Title}"
-                           Description="{loc:Tr Settings_Models_WordingStyle_Desc}"
-                           HelpExplanation="{loc:Tr Settings_Models_WordingStyle_Help}">
-              <StackPanel Spacing="4">
-                <Border Classes="segTrack neutral" HorizontalAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <ToggleButton x:Name="ExactFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityExact_Content}" Padding="12,5"
-                                  Command="{Binding SelectExactFidelityCommand}"
-                                  IsChecked="{Binding IsExactFidelity, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityExact_Tip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityExact_AutoName}"/>
-                    <ToggleButton x:Name="BalancedFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityBalanced_Content}" Padding="12,5"
-                                  Command="{Binding SelectBalancedFidelityCommand}"
-                                  IsChecked="{Binding IsBalancedFidelity, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityBalanced_Tip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityBalanced_AutoName}"/>
-                    <ToggleButton x:Name="NaturalFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityNatural_Content}" Padding="12,5"
-                                  Command="{Binding SelectNaturalFidelityCommand}"
-                                  IsChecked="{Binding IsNaturalFidelity, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityNatural_Tip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityNatural_AutoName}"/>
-                    <ToggleButton x:Name="CreativeFidelityBtn" Classes="seg neutral" Content="{loc:Tr Settings_Models_FidelityCreative_Content}" Padding="12,5"
-                                  Command="{Binding SelectCreativeFidelityCommand}"
-                                  IsChecked="{Binding IsCreativeFidelity, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Models_FidelityCreative_Tip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Models_FidelityCreative_AutoName}"/>
-                  </StackPanel>
-                </Border>
-                <TextBlock Classes="hint" Text="{loc:Tr Settings_Models_EffortOverridesFidelity}"
-                           IsVisible="{Binding ShowEffortOverridesFidelity}"/>
-              </StackPanel>
-            </c:SettingsRow>
-
-            <Border Height="1" Background="{DynamicResource LineSoft}"/>
-
-            <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <mi:MaterialIcon Kind="TuneVariant" Width="16" Height="16"
+                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
               <c:DisclosureToggle IsChecked="{Binding ModelsAdvancedExpanded, Mode=TwoWay}"
                                   Label="{loc:Tr Settings_Models_Advanced_Label}"
                                   AutomationProperties.Name="{loc:Tr Settings_Models_Advanced_AutoName}"/>
+            </StackPanel>
 
-              <StackPanel Spacing="10" IsVisible="{Binding ModelsAdvancedExpanded}">
-                <c:SettingsRow Title="{loc:Tr Settings_Models_Temperature_Title}"
-                               Description="{loc:Tr Settings_Models_Temperature_Desc}">
-                  <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <NumericUpDown x:Name="TemperatureBox"
-                                     Minimum="0" Maximum="2" Increment="0.1" FormatString="0.0#"
-                                     Value="{Binding Temperature, Mode=TwoWay}"
-                                     AutomationProperties.Name="{loc:Tr Settings_Models_Temperature_Title}"/>
-                      <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Common_Reset_Label}"
-                                    Command="{Binding ResetTemperatureCommand}"
-                                    ToolTip.Tip="{loc:Tr Settings_Models_ResetTemperature_Tip}"
-                                    AutomationProperties.Name="{loc:Tr Settings_Models_ResetTemperature_AutoName}"/>
-                    </StackPanel>
-                    <TextBlock Classes="hint error" Text="{loc:Tr Settings_Models_HighCreativityWarning}"
-                               IsVisible="{Binding ShowHighCreativityWarning}"/>
+            <StackPanel Spacing="10" IsVisible="{Binding ModelsAdvancedExpanded}">
+              <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+              <c:SettingsRow Title="{loc:Tr Settings_Models_Temperature_Title}"
+                             Description="{loc:Tr Settings_Models_Temperature_Desc}">
+                <StackPanel Spacing="4">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown x:Name="TemperatureBox"
+                                   Minimum="0" Maximum="2" Increment="0.1" FormatString="0.0#"
+                                   Value="{Binding Temperature, Mode=TwoWay}"
+                                   AutomationProperties.Name="{loc:Tr Settings_Models_Temperature_Title}"/>
+                    <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Common_Reset_Label}"
+                                  Command="{Binding ResetTemperatureCommand}"
+                                  ToolTip.Tip="{loc:Tr Settings_Models_ResetTemperature_Tip}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Models_ResetTemperature_AutoName}"/>
                   </StackPanel>
-                </c:SettingsRow>
+                  <TextBlock Classes="hint error" Text="{loc:Tr Settings_Models_HighCreativityWarning}"
+                             IsVisible="{Binding ShowHighCreativityWarning}"/>
+                </StackPanel>
+              </c:SettingsRow>
 
-                <c:SettingsRow Title="{loc:Tr Settings_Models_LimitMaxTokens_Title}"
-                               Description="{loc:Tr Settings_Models_LimitMaxTokens_Desc}"
-                               HelpExplanation="{loc:Tr Settings_Models_LimitMaxTokens_Help}"
-                               ShowDivider="True">
-                  <ToggleSwitch x:Name="LimitMaxTokensToggle"
-                                IsChecked="{Binding LimitMaxTokens, Mode=TwoWay}"
-                                AutomationProperties.Name="{loc:Tr Settings_Models_LimitMaxTokens_Title}"/>
-                </c:SettingsRow>
+              <c:SettingsRow Title="{loc:Tr Settings_Models_LimitMaxTokens_Title}"
+                             Description="{loc:Tr Settings_Models_LimitMaxTokens_Desc}"
+                             HelpExplanation="{loc:Tr Settings_Models_LimitMaxTokens_Help}"
+                             ShowDivider="True">
+                <ToggleSwitch x:Name="LimitMaxTokensToggle"
+                              IsChecked="{Binding LimitMaxTokens, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Tr Settings_Models_LimitMaxTokens_Title}"/>
+              </c:SettingsRow>
 
-                <c:SettingsRow Title="{loc:Tr Settings_Models_MaxTokens_Title}"
-                               Description="{loc:Tr Settings_Models_MaxTokens_Desc}"
-                               IsVisible="{Binding LimitMaxTokens}"
-                               ShowDivider="True">
-                  <NumericUpDown x:Name="MaxTokensBox"
-                                 Minimum="1" Maximum="1000000" Increment="256" FormatString="0"
-                                 Value="{Binding MaxTokens, Mode=TwoWay}"
-                                 AutomationProperties.Name="{loc:Tr Settings_Models_MaxTokens_AutoName}"/>
-                </c:SettingsRow>
-              </StackPanel>
+              <c:SettingsRow Title="{loc:Tr Settings_Models_MaxTokens_Title}"
+                             Description="{loc:Tr Settings_Models_MaxTokens_Desc}"
+                             IsVisible="{Binding LimitMaxTokens}"
+                             ShowDivider="True">
+                <NumericUpDown x:Name="MaxTokensBox"
+                               Minimum="1" Maximum="1000000" Increment="256" FormatString="0"
+                               Value="{Binding MaxTokens, Mode=TwoWay}"
+                               AutomationProperties.Name="{loc:Tr Settings_Models_MaxTokens_AutoName}"/>
+              </c:SettingsRow>
             </StackPanel>
           </StackPanel>
-        </c:SettingsSection>
-
-        <c:SettingsSection Icon="TextBoxMultipleOutline"
-                           Header="{loc:Tr Settings_Models_Translation_Header}"
-                           Description="{loc:Tr Settings_Models_Translation_Desc}"
-                           Spacing="10">
-          <StackPanel Spacing="10">
-            <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
-                           Description="{loc:Tr Settings_Display_Alternatives_Desc}">
-              <NumericUpDown x:Name="AlternativesCountBox"
-                             Minimum="1" Maximum="5" Increment="1" FormatString="0"
-                             Value="{Binding AlternativesCount, Mode=TwoWay}"
-                             AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
-            </c:SettingsRow>
-
-            <c:SettingsRow Title="{loc:Tr Settings_Models_AutoSplit_Title}"
-                           Description="{loc:Tr Settings_Models_AutoSplit_Desc}"
-                           HelpExplanation="{loc:Tr Settings_Models_AutoSplit_Help}"
-                           ShowDivider="True">
-              <ToggleSwitch x:Name="ChunkLongInputToggle"
-                            IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
-                            AutomationProperties.Name="{loc:Tr Settings_Models_AutoSplit_Title}"/>
-            </c:SettingsRow>
-
-            <c:SettingsRow Title="{loc:Tr Settings_Models_SplitThreshold_Title}"
-                           Description="{loc:Tr Settings_Models_SplitThreshold_Desc}"
-                           IsVisible="{Binding ChunkLongInput}"
-                           ShowDivider="True">
-              <NumericUpDown x:Name="ChunkThresholdBox"
-                             Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
-                             Value="{Binding ChunkThreshold, Mode=TwoWay}"
-                             AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
-            </c:SettingsRow>
-          </StackPanel>
-        </c:SettingsSection>
+        </Border>
       </StackPanel>
     </ScrollViewer>
   </Grid>

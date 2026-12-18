@@ -124,6 +124,15 @@ public enum QuickTranslateAction
     PasteResult,
 }
 
+/// <summary>Auto-detect language routing rule: when detected source language matches <see cref="SourceIso"/>,
+/// automatically route translation to <see cref="TargetIso"/>.</summary>
+public sealed class LanguageRouteRule
+{
+    public bool Enabled { get; set; } = true;
+    public string SourceIso { get; set; } = "";
+    public string TargetIso { get; set; } = "";
+}
+
 public sealed record ProviderRoute(
     string Provider,
     string BaseUrl,
@@ -207,7 +216,8 @@ public sealed class AppSettings
     public const double MinSidebarWidth = 150; // the splitter and the settings input clamp to these
     public const double MaxSidebarWidth = 420;
     public double SidebarWidth { get; set; } = DefaultSidebarWidth; // dragged width of the history sidebar
-    public const int SettingsTabCount = 10; // the TabItems of SettingsWindow.axaml
+    public const int SettingsTabCount = 11; // the TabItems of SettingsWindow.axaml
+    public const string AnyOtherLanguageIso = "*";
     public int SettingsTab { get; set; } // the tab the settings dialog opens on, remembered across runs
     public bool OnboardingCompleted { get; set; } // true once the user completes or skips the first-run wizard
     public QualityTier Tier { get; set; } = QualityTier.Standard;
@@ -278,6 +288,36 @@ public sealed class AppSettings
     public string QuickTranslateProvider { get; set; } = "";
     public string QuickTranslateModel { get; set; } = "";
     public string QuickTranslateEffort { get; set; } = "";
+    public bool LanguageRulesInQuickTranslate { get; set; } = true;
+    public bool LanguageRulesInMainWindow { get; set; } = true;
+    public List<LanguageRouteRule> LanguageRouteRules { get; set; } = [];
+
+    /// <summary>Returns the configured target language ISO for <paramref name="detectedIso"/> when an
+    /// explicit auto-detect language routing rule matches (exact match first, then "*" wildcard), or null otherwise.</summary>
+    public string? ResolveLanguageRouteRule(string? detectedIso, bool isQuickTranslate = true)
+    {
+        if (isQuickTranslate ? !LanguageRulesInQuickTranslate : !LanguageRulesInMainWindow)
+            return null;
+        var src = detectedIso?.Trim() ?? "";
+        if (src.Length == 0 || string.Equals(src, "auto", StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (LanguageRouteRules is not { Count: > 0 })
+            return null;
+        string? wildcardTarget = null;
+        foreach (var rule in LanguageRouteRules)
+        {
+            if (rule is null || !rule.Enabled) continue;
+            var ruleSrc = rule.SourceIso?.Trim() ?? "";
+            var ruleTgt = rule.TargetIso?.Trim() ?? "";
+            if (ruleSrc.Length == 0 || ruleTgt.Length == 0) continue;
+            if (string.Equals(ruleTgt, src, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(ruleSrc, src, StringComparison.OrdinalIgnoreCase))
+                return ruleTgt;
+            if (wildcardTarget is null && string.Equals(ruleSrc, AnyOtherLanguageIso, StringComparison.Ordinal))
+                wildcardTarget = ruleTgt;
+        }
+        return wildcardTarget;
+    }
 
     /// <summary>True when Quick Translate has a dedicated provider, model, or reasoning-effort override.</summary>
     [JsonIgnore]
