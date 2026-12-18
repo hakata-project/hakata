@@ -70,10 +70,13 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     // the history outlives a profile swap's view model; an undisposed subscription would leak it
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         history.Changed -= Prune;
         Cts.CancelAndDispose(ref cts);
         Cts.CancelAndDispose(ref exportCts);
+        player.Stop();
     }
 
     /// <summary>
@@ -100,6 +103,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     [ObservableProperty] private bool isExporting;
     CancellationTokenSource? cts;
     CancellationTokenSource? exportCts;
+    bool disposed;
 
     public MaterialIconKind SoundIcon => IsSpeaking ? MaterialIconKind.Stop : MaterialIconKind.VolumeHigh;
     public string SoundLabel => IsSpeaking ? Loc.T("VM_Speak_Stop") : Loc.T("VM_Speak_Listen");
@@ -139,22 +143,22 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         try
         {
             var (audio, mimeType) = await RenderAsync(text, entry, key, token);
-            status.Info(Loc.T("VM_Speak_AudioReady"));
+            if (!disposed) status.Info(Loc.T("VM_Speak_AudioReady"));
             return (audio, mimeType);
         }
         catch (OperationCanceledException)
         {
-            status.Info(Loc.T("VM_Speak_ExportCancelled"));
+            if (!disposed) status.Info(Loc.T("VM_Speak_ExportCancelled"));
             return null;
         }
         catch (Exception ex)
         {
-            ReportError(ex);
+            if (!disposed) ReportError(ex);
             return null;
         }
         finally
         {
-            IsExporting = false;
+            if (!disposed) IsExporting = false;
         }
     }
 
@@ -250,21 +254,24 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                     if (!ct.IsCancellationRequested) player.Play(audio, mimeType);
                 }));
             }
-            status.Info(ct.IsCancellationRequested
-                ? Loc.T("VM_Speak_PlaybackStopped")
-                : fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+            if (!disposed)
+            {
+                status.Info(ct.IsCancellationRequested
+                    ? Loc.T("VM_Speak_PlaybackStopped")
+                    : fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+            }
         }
         catch (OperationCanceledException)
         {
-            status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+            if (!disposed) status.Info(Loc.T("VM_Speak_PlaybackStopped"));
         }
         catch (Exception ex)
         {
-            ReportError(ex);
+            if (!disposed) ReportError(ex);
         }
         finally
         {
-            IsSpeaking = false;
+            if (!disposed) IsSpeaking = false;
         }
     }
 

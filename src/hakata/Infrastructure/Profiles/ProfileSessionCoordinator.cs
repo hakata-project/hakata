@@ -30,6 +30,9 @@ internal sealed class ProfileSessionCoordinator
             Environment.SetEnvironmentVariable("HAKATA_MANAGER_ONLY", null);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the manager must not end the process
             var picked = await ProfilePickerWindow.RunManager(desktop, Profiles.List(Profiles.BaseDir), Profiles.ActiveName(Profiles.BaseDir));
+            // RunManager assigns desktop.MainWindow to the picker, and Avalonia leaves it set after close;
+            // clear it so deferred StartInTray assignment in App.OnFrameworkInitializationCompleted runs cleanly.
+            desktop.MainWindow = null;
             var newDir = picked is null ? null : Profiles.DirOf(Profiles.BaseDir, picked);
             if (newDir is null || !Program.Guard.TryAcquire(newDir))
             {
@@ -131,11 +134,12 @@ internal sealed class ProfileSessionCoordinator
         switching = true;
         try
         {
-            if (!Program.Guard.TrySwitch(newDir)) return false; // another instance owns the target; old guard untouched
+            // Keep the old profile's guard held until commit: another instance cannot steal oldDir
+            // while a password prompt is open, and rollback is deterministic without retrying locks.
+            using var pendingGuard = Program.Guard.TryBeginSwitch(newDir);
+            if (pendingGuard is null) return false; // another instance owns the target; old guard untouched
             var oldDir = AppSettings.Dir;
             AppSettings.DirOverride = newDir;
-            // invariant from here on: Program.Guard.CurrentDir == AppSettings.Dir - every failure
-            // path below restores the two together, they never diverge
             var oldWindow = desktop?.MainWindow;
             var oldServices = getServices();
             var committed = false;
@@ -145,7 +149,7 @@ internal sealed class ProfileSessionCoordinator
             {
                 // disabling the old window and building the new graph must stay inside this try:
                 // the catch below is the only rollback path, and a throw before it would leave the
-                // old window disabled with the guard and dir stuck on the new profile
+                // old window disabled with the dir stuck on the new profile
                 if (oldWindow is not null) oldWindow.IsEnabled = false; // no input on the old window during the swap
                 byte[]? targetDek = null;
                 if (HistoryCrypto.ReadKey(newDir).Kind == HistoryCrypto.KeyKind.Password)
@@ -167,8 +171,9 @@ internal sealed class ProfileSessionCoordinator
                 desktop!.MainWindow = newWindow;
                 newWindow.Show();
                 SingleInstanceBridge.DrainPendingRaise(desktop); // a raise that arrived during the swap
-                // commit point: the old graph gets closed and disposed below, so nothing after this
+                // commit point: hand over the single-instance guard and services; nothing after this
                 // line may roll the swap back (a rollback would revive disposed services)
+                Program.Guard.CommitSwitch(pendingGuard);
                 commitServices(newServices);
                 committed = true;
             }
@@ -177,24 +182,9 @@ internal sealed class ProfileSessionCoordinator
                 // past the commit point there is nothing left to roll back to; unreachable today because
                 // the commit is the last statement of the try, and it must stay that way
                 if (committed) return true;
-                // any exception or cancel: roll the dir and the guard back together, keep the old window;
-                // re-take the guard FIRST - while it still points at the new profile, the dir must stay
-                // there too, or the guard and AppSettings.Dir diverge (invariant above)
-                for (var i = 0; ; i++)
-                {
-                    if (Program.Guard.TrySwitch(oldDir))
-                    {
-                        AppSettings.DirOverride = oldDir;
-                        break;
-                    }
-                    if (i >= 30)
-                    {
-                        // the old guard could not be re-taken: the dir follows the guard (invariant above)
-                        AppSettings.DirOverride = Program.Guard.CurrentDir;
-                        break;
-                    }
-                    await Task.Delay(100);
-                }
+                // oldDir's guard was never released: drop the staged target guard and restore oldDir
+                pendingGuard.Dispose();
+                AppSettings.DirOverride = oldDir;
                 newServices?.Dispose();
                 try { newWindow?.Close(); } catch (Exception) { /* a window that never showed */ }
                 if (desktop is not null && !ReferenceEquals(desktop.MainWindow, oldWindow))

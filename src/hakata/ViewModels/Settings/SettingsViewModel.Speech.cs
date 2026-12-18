@@ -17,15 +17,19 @@ public sealed partial class SettingsViewModel
     internal void RefreshSoundVoices()
     {
         var provider = Slots.SoundProvider?.Trim() ?? "";
-        var catalog = Providers.Row(provider)?.SoundCatalog ?? Array.Empty<ModelListing>();
+        var row = Providers.Row(provider);
+        var catalog = row?.SoundCatalog ?? Array.Empty<ModelListing>();
         var id = Slots.SoundModel?.Trim() ?? "";
         var modelChanged = lastSoundModel is not null &&
                            (!string.Equals(id, lastSoundModel, StringComparison.OrdinalIgnoreCase) ||
                             !ProviderConfig.SameName(provider, lastSoundProvider));
+        var rowChanged = lastSoundRow is not null && !ReferenceEquals(row, lastSoundRow);
         lastSoundModel = id;
         lastSoundProvider = provider;
+        lastSoundRow = row;
 
-        var resolution = SpeechVoiceResolver.Resolve(catalog, id, SoundVoice, modelChanged, loading, FallbackVoices);
+        var resolution = SpeechVoiceResolver.Resolve(catalog, id, SoundVoice, modelChanged, loading, FallbackVoices,
+            providerChanged: rowChanged);
         CollectionSync.ReplaceIfChanged(SoundVoices, resolution.Voices);
 
         if (resolution.NextVoice is null)

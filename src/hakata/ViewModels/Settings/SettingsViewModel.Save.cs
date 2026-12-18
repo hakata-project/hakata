@@ -115,6 +115,7 @@ public sealed partial class SettingsViewModel
         // below then performs a single atomic write of the same file.
         try
         {
+            Slots.ApplyPublishedPrices(reportStatus: false);
             if (Slots.HasPublishedPrices) settingsService.SetPrices(settings.Route(settings.Tier), Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
             settingsService.Save();
         }

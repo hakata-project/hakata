@@ -39,6 +39,9 @@ public sealed partial class Loc : INotifyPropertyChanged
 
     static readonly ResourceManager ResManager = new("hakata.Resources.Strings", typeof(Loc).Assembly);
     static readonly CultureInfo DefaultCulture = CultureInfo.GetCultureInfo(DefaultCode);
+    // Capture the process's initial OS UI culture before Apply() mutates CultureInfo.CurrentUICulture,
+    // so resolving "system" after previewing or switching locales still returns to the real OS language.
+    static readonly CultureInfo SystemUiCulture = CultureInfo.CurrentUICulture;
 
     static readonly PropertyChangedEventArgs IndexerChangedArgs = new("Item[]");
     static readonly ConcurrentDictionary<string, PropertyChangedEventArgs> PropertyArgsCache = new(StringComparer.Ordinal);
@@ -419,11 +422,11 @@ public sealed partial class Loc : INotifyPropertyChanged
     public static string ResolveLanguageCode(string? setting, CultureInfo? uiCulture = null)
     {
         if (string.IsNullOrWhiteSpace(setting))
-            return ResolveFromCulture(uiCulture ?? CultureInfo.CurrentUICulture);
+            return ResolveFromCulture(uiCulture ?? SystemUiCulture);
 
         var raw = setting.AsSpan().Trim();
         if (raw.Equals(SystemCode, StringComparison.OrdinalIgnoreCase))
-            return ResolveFromCulture(uiCulture ?? CultureInfo.CurrentUICulture);
+            return ResolveFromCulture(uiCulture ?? SystemUiCulture);
 
         if (MatchCanonicalSpan(raw) is { } exact)
             return exact;

@@ -54,7 +54,17 @@ public sealed class History : IDisposable
     /// <summary>The unlocked data key, for stores that share it (none yet - the sound cache keeps its own).</summary>
     internal byte[]? DataKey => dataKey;
 
-    internal void AdoptKey(byte[] dek) => dataKey = dek;
+    internal void AdoptKey(byte[] dek)
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            var copy = (byte[])dek.Clone();
+            if (dataKey is not null)
+                CryptographicOperations.ZeroMemory(dataKey);
+            dataKey = copy;
+        }
+    }
 
     public History(string? dir = null)
     {

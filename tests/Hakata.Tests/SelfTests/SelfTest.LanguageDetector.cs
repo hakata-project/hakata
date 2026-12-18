@@ -1,5 +1,7 @@
 using System;
 using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
 using Xunit;
 
 namespace Hakata;
@@ -189,5 +191,34 @@ public partial class SelfTest
         var det = LocalLanguageDetector.Detect("İstanbul çok güzel");
         Assert.NotNull(det);
         Assert.Equal("tr", det!.Iso);
+    }
+
+    [Fact]
+    public void LocalLanguageDetectorSharedScriptsDeferToLlmAndDualScriptsDoNotMismatch()
+    {
+        // Shared scripts (Devanagari, Hebrew, Bengali, Ethiopic) must stay below 0.80 so preflight defers
+        // minority languages (Marathi, Nepali, Yiddish, Assamese, Tigrinya) to LLM detection instead of locking to 1.0.
+        var dev = LocalLanguageDetector.Detect("तुम्ही कसे आहात? आज हवामान छान आहे.");
+        Assert.NotNull(dev);
+        Assert.True(dev!.Confidence < 0.80);
+        var marathiPreflight = TranslationRouteResolver.ResolvePreflight(
+            new AppSettings(), "तुम्ही कसे आहात? आज हवामान छान आहे.", "auto", "hi", isQuickTranslate: false, allowRouteRule: false);
+        Assert.Equal("auto", marathiPreflight.From);
+        Assert.Null(marathiPreflight.SameLanguageIso);
+
+        var heb = LocalLanguageDetector.Detect("אַ גוטן טאָג, ווי גייט עס דיר היינט?");
+        Assert.NotNull(heb);
+        Assert.True(heb!.Confidence < 0.80);
+        var yiddishPreflight = TranslationRouteResolver.ResolvePreflight(
+            new AppSettings(), "אַ גוטן טאָג, ווי גייט עס דיר היינט?", "auto", "he", isQuickTranslate: false, allowRouteRule: false);
+        Assert.Equal("auto", yiddishPreflight.From);
+        Assert.Null(yiddishPreflight.SameLanguageIso);
+
+        // Divehi (Thaana), Kurmanji Kurdish (Latin), Latin Serbian, and Latin Uzbek must not falsely mismatch.
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("އައްސަލާމު ޢަލައިކުމް ކިހިނެއްތަ", "dv"));
+        Assert.Equal("dv", LocalLanguageDetector.DetectUnambiguous("އައްސަލާމު ޢަލައިކުމް ކިހިނެއްތަ"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Silav, tu çawa yî îro?", "ku"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Zdravo, kako si danas? Hvala puno!", "sr"));
+        Assert.False(LocalLanguageDetector.IsScriptIncompatible("Salom, bugun qalaysiz? Katta rahmat!", "uz"));
     }
 }

@@ -12,6 +12,8 @@ public partial class QuickTranslatePage : UserControl
     bool isRecordingHotkey;
     string? savedHotkeyText;
 
+    internal bool IsRecordingHotkey => isRecordingHotkey;
+
     public QuickTranslatePage()
     {
         InitializeComponent();

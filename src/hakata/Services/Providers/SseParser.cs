@@ -10,16 +10,27 @@ namespace Hakata.Services;
 /// finish reasons, and the rule that decides a stream ended mid-answer.</summary>
 public static class SseParser
 {
-    internal readonly record struct SseLineResult(bool IsDone, string? Delta, string? FinishReason, TokenUsage? Usage);
+    internal readonly record struct SseLineResult(bool IsDone, string? Delta, string? FinishReason, TokenUsage? Usage, string? Error = null);
 
     /// <summary>Parses an SSE line in a single JSON pass for streaming hot paths.</summary>
     internal static SseLineResult ParseLine(string line)
     {
-        if (!line.StartsWith("data:", StringComparison.Ordinal)) return default;
-        var data = line.AsMemory(5).Trim();
-        if (data.IsEmpty) return default;
-        if (data.Span.SequenceEqual("[DONE]"))
-            return new SseLineResult(IsDone: true, Delta: null, FinishReason: "", Usage: null);
+        ReadOnlyMemory<char> data;
+        if (line.StartsWith("data:", StringComparison.Ordinal))
+        {
+            data = line.AsMemory(5).Trim();
+            if (data.IsEmpty) return default;
+            if (data.Span.SequenceEqual("[DONE]"))
+                return new SseLineResult(IsDone: true, Delta: null, FinishReason: "", Usage: null);
+        }
+        else
+        {
+            // Some OpenAI-compatible gateways return a raw JSON error object with HTTP 200 instead of SSE.
+            var trimmed = line.AsMemory().Trim();
+            if (trimmed.IsEmpty || trimmed.Span[0] != '{' || !trimmed.Span.Contains("\"error\"", StringComparison.Ordinal))
+                return default;
+            data = trimmed;
+        }
 
         try
         {
@@ -31,6 +42,13 @@ public static class SseParser
             {
                 try { usage = ExtractUsage(root); }
                 catch (Exception) { } // a malformed usage line (string/float counters, junk) is not fatal
+            }
+
+            if (data.Span.Contains("\"error\"", StringComparison.Ordinal) &&
+                Jsons.TryProp(root, "error", out var errorEl) && errorEl.ValueKind != JsonValueKind.Null)
+            {
+                return new SseLineResult(IsDone: false, Delta: null, FinishReason: "", Usage: usage,
+                    Error: ProviderHttp.Describe(data.ToString()));
             }
 
             string? delta = null;

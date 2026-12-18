@@ -188,6 +188,8 @@ internal sealed class QuickTranslateCoordinator
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
                     var pasted = await hotkeyService!.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, getClipboard() ?? popup.Clipboard,
                         expectedPid: trigger.TargetPid, sensitive: sensitive);
+                    if (gen != quickTriggerGen || !CanOpen)
+                        return;
                     if (pasted)
                     {
                         keepToast = true;

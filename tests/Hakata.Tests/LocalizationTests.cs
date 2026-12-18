@@ -608,4 +608,25 @@ public sealed class LocalizationTests : SelfTestBase
             Loc.Instance.Apply("en");
         }
     }
+
+    [AvaloniaFact]
+    public void Loc_ApplySystemAfterPreviewRestoresInitialSystemLocale()
+    {
+        var initialSystem = Loc.ResolveLanguageCode(Loc.SystemCode);
+        var other = initialSystem == "fr" ? "de" : "fr";
+        try
+        {
+            Loc.Instance.Apply(other);
+            Assert.Equal(other, Loc.Instance.CurrentCode);
+
+            // Resolving "system" must still return to the initial OS UI locale even after Apply() mutated CurrentUICulture.
+            Assert.Equal(initialSystem, Loc.ResolveLanguageCode(Loc.SystemCode));
+            Loc.Instance.Apply(Loc.SystemCode);
+            Assert.Equal(initialSystem, Loc.Instance.CurrentCode);
+        }
+        finally
+        {
+            Loc.Instance.Apply("en");
+        }
+    }
 }

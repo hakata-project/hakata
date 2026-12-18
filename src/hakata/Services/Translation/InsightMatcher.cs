@@ -92,7 +92,8 @@ internal static class InsightMatcher
     }
 
     /// <summary>Finds the first occurrence of <paramref name="candidate"/> in <paramref name="text"/>
-    /// whose alphanumeric edges sit on word boundaries.</summary>
+    /// whose alphanumeric edges sit on word boundaries (unspaced scripts such as CJK and Thai do not
+    /// require whitespace boundaries).</summary>
     internal static bool TryFindBounded(string text, string candidate, StringComparison comparison, out int index)
     {
         var pos = 0;
@@ -100,9 +101,11 @@ internal static class InsightMatcher
         {
             var hit = text.IndexOf(candidate, pos, comparison);
             if (hit < 0) break;
-            var leftOk = hit == 0 || !char.IsLetterOrDigit(candidate[0]) || !char.IsLetterOrDigit(text[hit - 1]);
+            var leftOk = hit == 0 || !char.IsLetterOrDigit(candidate[0]) || IsUnspacedScriptChar(candidate[0])
+                || !char.IsLetterOrDigit(text[hit - 1]) || IsUnspacedScriptChar(text[hit - 1]);
             var end = hit + candidate.Length;
-            var rightOk = end == text.Length || !char.IsLetterOrDigit(candidate[^1]) || !char.IsLetterOrDigit(text[end]);
+            var rightOk = end == text.Length || !char.IsLetterOrDigit(candidate[^1]) || IsUnspacedScriptChar(candidate[^1])
+                || !char.IsLetterOrDigit(text[end]) || IsUnspacedScriptChar(text[end]);
             if (leftOk && rightOk)
             {
                 index = hit;
@@ -113,4 +116,15 @@ internal static class InsightMatcher
         index = -1;
         return false;
     }
+
+    static bool IsUnspacedScriptChar(char c) =>
+        c is (>= '\u3040' and <= '\u30FF') // Hiragana, Katakana
+          or (>= '\u31F0' and <= '\u31FF') // Katakana Phonetic Extensions
+          or (>= '\u3400' and <= '\u4DBF') // CJK Extension A
+          or (>= '\u4E00' and <= '\u9FFF') // CJK Unified Ideographs
+          or (>= '\uF900' and <= '\uFAFF') // CJK Compatibility Ideographs
+          or (>= '\u0E00' and <= '\u0E7F') // Thai
+          or (>= '\u0E80' and <= '\u0EFF') // Lao
+          or (>= '\u1000' and <= '\u109F') // Burmese / Myanmar
+          or (>= '\u1780' and <= '\u17FF'); // Khmer
 }

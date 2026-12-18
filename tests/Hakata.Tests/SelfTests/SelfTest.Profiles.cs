@@ -8,6 +8,8 @@ using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
+using Hakata.Views;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hakata;
@@ -953,6 +955,133 @@ public partial class SelfTest
             AppSettings.DirOverride = savedOverride;
             Environment.SetEnvironmentVariable("HAKATA_HOME", savedHome);
             try { Directory.Delete(baseDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void InstanceGuardStagedSwitchKeepsOldGuardUntilCommit()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hakata-guard-staged-" + Guid.NewGuid().ToString("n"));
+        var dirA = Path.Combine(root, "a");
+        var dirB = Path.Combine(root, "b");
+        Directory.CreateDirectory(dirA);
+        Directory.CreateDirectory(dirB);
+        using var guard = new InstanceGuard();
+        try
+        {
+            Assert.True(guard.TryAcquire(dirA));
+            Assert.True(InstanceGuard.IsHeld(dirA));
+
+            // Begin switch to B: BOTH A and B must be held simultaneously until commit/rollback.
+            using (var pending = guard.TryBeginSwitch(dirB))
+            {
+                Assert.NotNull(pending);
+                Assert.True(InstanceGuard.IsHeld(dirA));
+                Assert.True(InstanceGuard.IsHeld(dirB));
+                using var rival = new InstanceGuard();
+                Assert.False(rival.TryAcquire(dirA));
+                Assert.False(rival.TryAcquire(dirB));
+            }
+
+            // Disposing pending without commit releases B while keeping A held.
+            Assert.True(InstanceGuard.IsHeld(dirA));
+            Assert.False(InstanceGuard.IsHeld(dirB));
+            Assert.Equal(Profiles.CanonicalDir(dirA), guard.CurrentDir);
+
+            // Commit transfers ownership to B and releases A.
+            using (var pending = guard.TryBeginSwitch(dirB))
+            {
+                Assert.NotNull(pending);
+                guard.CommitSwitch(pending!);
+            }
+            Assert.False(InstanceGuard.IsHeld(dirA));
+            Assert.True(InstanceGuard.IsHeld(dirB));
+            Assert.Equal(Profiles.CanonicalDir(dirB), guard.CurrentDir);
+        }
+        finally
+        {
+            guard.Dispose();
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    [AvaloniaFact]
+    public void AppServicesDisposesHistoryClonesDekAndDoesNotCaptureTransientPopups()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-di-" + Guid.NewGuid().ToString("n"));
+        var savedOverride = AppSettings.DirOverride;
+        Directory.CreateDirectory(dir);
+        AppSettings.DirOverride = dir;
+        try
+        {
+            var callerDek = new byte[32];
+            System.Security.Cryptography.RandomNumberGenerator.Fill(callerDek);
+            var originalDek = (byte[])callerDek.Clone();
+
+            var sp = AppServices.Create(callerDek);
+            var history = sp.GetRequiredService<History>();
+            var settingsService = sp.GetRequiredService<SettingsService>();
+            var quickFactory = sp.GetRequiredService<Func<QuickTranslateWindow>>();
+            var settingsFactory = sp.GetRequiredService<Func<SettingsWindow>>();
+
+            // History and SettingsService own independent clones; caller's buffer is untouched.
+            Assert.NotNull(history.DataKey);
+            Assert.False(ReferenceEquals(callerDek, history.DataKey));
+            Assert.Equal(originalDek, callerDek);
+
+            // Transient popup/dialog factories must not register VMs in root ServiceProvider._disposables.
+            var weakVm = CreateAndDisposePopup(quickFactory);
+            var weakSettingsVm = CreateAndDisposeSettings(settingsFactory);
+            for (var i = 0; i < 4 && (weakVm.IsAlive || weakSettingsVm.IsAlive); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Assert.False(weakVm.IsAlive, "QuickTranslateViewModel must not be pinned by root ServiceProvider");
+            Assert.False(weakSettingsVm.IsAlive, "SettingsViewModel must not be pinned by root ServiceProvider");
+
+            // Disposing ServiceProvider disposes History (zeroing its DataKey) without corrupting callerDek.
+            sp.Dispose();
+            Assert.Null(history.DataKey);
+            Assert.Equal(originalDek, callerDek);
+
+            // Disposing History alone must not zero SettingsService's DEK copy.
+            var sp2 = AppServices.Create(callerDek);
+            var h2 = sp2.GetRequiredService<History>();
+            var s2 = sp2.GetRequiredService<SettingsService>();
+            h2.Dispose();
+            s2.Save(); // must still encrypt using its own unzeroed DEK copy
+            Assert.True(File.Exists(Path.Combine(dir, "settings.json")));
+            sp2.Dispose();
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static WeakReference CreateAndDisposePopup(Func<QuickTranslateWindow> factory)
+        {
+            var w = factory();
+            var vm = (QuickTranslateViewModel)w.DataContext!;
+            var weak = new WeakReference(vm);
+            w.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            w.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            return weak;
+        }
+
+        static WeakReference CreateAndDisposeSettings(Func<SettingsWindow> factory)
+        {
+            var w = factory();
+            var vm = (SettingsViewModel)w.DataContext!;
+            var weak = new WeakReference(vm);
+            w.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            w.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            return weak;
         }
     }
 }

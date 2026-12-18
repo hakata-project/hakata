@@ -226,6 +226,10 @@ public sealed partial class SlotViewModel : Observable
         switch (kind)
         {
             case Kind.ChatTier:
+                slots.ApplyPublishedPrices(reportStatus: false);
+                slots.RefreshEfforts();
+                Notify(nameof(FallbackHint), nameof(RouteTip));
+                break;
             case Kind.QuickTranslate:
                 slots.RefreshEfforts();
                 Notify(nameof(FallbackHint), nameof(RouteTip));

@@ -1249,4 +1249,123 @@ public partial class SelfTest
             Loc.Instance.Apply(prevLang);
         }
     }
+
+    [Fact]
+    public void ClearingAndRetypingProviderNameDoesNotHijackDefaultSlots()
+    {
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+                new ProviderConfig { Name = "Provider 2", BaseUrl = "https://api.groq.com/openai/v1", Model = "llama-3" },
+            ],
+            BasicProvider = "",
+            StandardProvider = "",
+            BestProvider = "Provider 2",
+            QuickTranslateProvider = "",
+            SpeechProvider = "",
+            SoundProvider = "",
+        };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+
+        // Select-all + Backspace -> retype on Provider 2 must NOT hijack default ("") slots, while keeping Best bound.
+        var row2 = vm.Providers.Rows[1];
+        row2.Name = "";
+        row2.Name = "G";
+        row2.Name = "Groq";
+
+        Assert.Equal("", vm.Slots.BasicProvider);
+        Assert.Equal("", vm.Slots.StandardProvider);
+        Assert.Equal("Groq", vm.Slots.BestProvider);
+        Assert.Equal("", vm.Slots.QuickTranslateProvider);
+        Assert.Equal("", vm.Slots.SpeechProvider);
+        Assert.Equal("", vm.Slots.SoundProvider);
+    }
+
+    [Fact]
+    public void SwitchingSlotProviderOrModelClearsStalePublishedPricesOnSave()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-stale-price-" + Guid.NewGuid().ToString("n"));
+        var savedOverride = AppSettings.DirOverride;
+        Directory.CreateDirectory(dir);
+        AppSettings.DirOverride = dir;
+        try
+        {
+            var settings = new AppSettings
+            {
+                Tier = QualityTier.Standard,
+                Providers =
+                [
+                    new ProviderConfig { Name = "OpenRouter", BaseUrl = "https://openrouter.ai/api/v1", Model = "openai/gpt-4o" },
+                    new ProviderConfig { Name = "Ollama", BaseUrl = "http://localhost:11434/v1", Model = "llama3" },
+                ],
+                StandardProvider = "OpenRouter",
+                StandardModel = "openai/gpt-4o",
+            };
+            using var service = new SettingsService(settings);
+            using var http = new HttpClient();
+            using var vm = new SettingsViewModel(service, http);
+
+            vm.Providers.Row("OpenRouter")!.ChatCatalog =
+            [
+                new ModelListing("openai/gpt-4o", 2.5, 10.0),
+            ];
+            vm.OnCatalogsLoaded();
+            Assert.True(vm.Slots.HasPublishedPrices);
+
+            // Switch active tier to free local Ollama, then Save: Ollama must NOT inherit OpenRouter's published price.
+            vm.Slots.StandardProvider = "Ollama";
+            vm.Slots.StandardModel = "";
+            Assert.False(vm.Slots.HasPublishedPrices);
+
+            vm.SaveCommand.Execute(null);
+            var ollama = settings.Providers.First(p => p.Name == "Ollama");
+            Assert.Empty(ollama.ModelPrices);
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ReopeningSettingsPreservesCustomAndNonDefaultSoundVoices()
+    {
+        using var http = new HttpClient();
+
+        // Custom voice on a provider without a TTS catalog survives opening Settings and empty catalog load.
+        var customSettings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "kokoro", BaseUrl = "http://localhost:8880/v1", Model = "c1" }],
+            SoundModel = "kokoro",
+            SoundVoice = "af_heart",
+        };
+        using (var vm = new SettingsViewModel(new SettingsService(customSettings), http))
+        {
+            Assert.Equal("af_heart", vm.SoundVoice);
+            vm.OnCatalogsLoaded();
+            Assert.Equal("af_heart", vm.SoundVoice);
+        }
+
+        // Non-default catalog voice survives opening Settings before catalog arrives and stays selected once loaded.
+        var catalogSettings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p1", BaseUrl = "https://p1.example/v1", Model = "c1" }],
+            SoundModel = "tts-a",
+            SoundVoice = "voice-a2",
+        };
+        using (var vm = new SettingsViewModel(new SettingsService(catalogSettings), http))
+        {
+            Assert.Equal("voice-a2", vm.SoundVoice);
+            vm.Providers.Row("p1")!.SoundCatalog =
+            [
+                new ModelListing("tts-a", null, null, Voices: ["voice-a1", "voice-a2"], DefaultVoice: "voice-a1"),
+            ];
+            vm.OnCatalogsLoaded();
+            Assert.Equal("voice-a2", vm.SoundVoice);
+        }
+    }
 }

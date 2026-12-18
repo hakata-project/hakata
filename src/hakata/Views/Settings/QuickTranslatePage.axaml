@@ -47,6 +47,7 @@
                          AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
                 <c:IconButton x:Name="RecordHotkeyButton"
                               Classes="settings fieldRow"
+                              Focusable="False"
                               Icon="KeyboardOutline"
                               Label="{loc:Tr Settings_Display_Shortcut_Record}"
                               Click="OnRecordHotkeyClick"

@@ -20,11 +20,13 @@ public sealed partial class ProviderRow : Observable
     readonly ProvidersViewModel owner;
     readonly Dictionary<string, ModelPrice> modelPrices;
     readonly HashSet<string> initialExplicitPriceKeys;
+    string lastNonEmptyName;
 
     public ProviderRow(ProvidersViewModel owner, ProviderConfig config)
     {
         this.owner = owner;
         name = config.Name;
+        lastNonEmptyName = config.Name?.Trim() ?? "";
         baseUrl = config.BaseUrl;
         apiKey = config.ApiKey;
         model = config.Model;
@@ -273,7 +275,13 @@ public sealed partial class ProviderRow : Observable
 
     partial void OnNameChanged(string? oldValue, string? newValue)
     {
-        owner.RenameProvider(this, oldValue, newValue);
+        var trimmedNew = newValue?.Trim() ?? "";
+        // Remember the last non-empty name across select-all + Backspace -> retype so slots bound to
+        // this provider follow the rename cleanly without collapsing into "" or hijacking default slots.
+        var from = !string.IsNullOrWhiteSpace(oldValue) ? oldValue.Trim() : lastNonEmptyName;
+        if (trimmedNew.Length > 0)
+            lastNonEmptyName = trimmedNew;
+        owner.RenameProvider(this, from, trimmedNew);
         Notify(nameof(Label), nameof(ProviderIcon), nameof(PriceHint), nameof(HasPriceHint), nameof(PricingUrl), nameof(HasPricingUrl));
     }
 

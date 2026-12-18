@@ -24,7 +24,8 @@ internal static class SpeechVoiceResolver
         string? currentVoice,
         bool modelChanged,
         bool loading,
-        IReadOnlyList<string> fallbackVoices)
+        IReadOnlyList<string> fallbackVoices,
+        bool providerChanged = false)
     {
         var id = modelId?.Trim() ?? "";
         var listing = id.Length > 0
@@ -49,11 +50,14 @@ internal static class SpeechVoiceResolver
             return new VoiceResolution(wanted, fallback, IsAuto: false);
 
         // Initial load / catalog answer: fill an empty voice from the published default, or replace one
-        // that is invalid for the loaded model.
+        // that is invalid for the loaded model. When no TTS catalog exists (catalog.Count == 0),
+        // fallbackVoices is only a suggestion list—never wipe a saved custom or not-yet-loaded voice
+        // unless the active sound provider actually changed.
         var current = currentVoice?.Trim() ?? "";
         if (current.Length == 0 && detected is { Length: > 0 })
             return new VoiceResolution(wanted, detected, IsAuto: true);
-        if (current.Length > 0 && !wanted.Contains(current, StringComparer.OrdinalIgnoreCase))
+        if (current.Length > 0 && (catalog.Count > 0 || providerChanged) &&
+            !wanted.Contains(current, StringComparer.OrdinalIgnoreCase))
         {
             var replacement = detected is { Length: > 0 } ? detected
                 : declared is { Count: > 0 } ? declared[0]

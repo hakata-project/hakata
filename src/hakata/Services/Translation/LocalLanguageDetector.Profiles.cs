@@ -6,38 +6,44 @@ namespace Hakata.Infrastructure;
 
 public static partial class LocalLanguageDetector
 {
-    static string?[] CreateUniqueScriptIsos()
+    static ScriptMapping?[] CreateUniqueScriptIsos()
     {
-        var map = new string?[ScriptCount];
-        map[(int)ScriptFamily.Greek] = "el";
-        map[(int)ScriptFamily.Hebrew] = "he";
-        map[(int)ScriptFamily.Thai] = "th";
-        map[(int)ScriptFamily.Georgian] = "ka";
-        map[(int)ScriptFamily.Armenian] = "hy";
-        map[(int)ScriptFamily.Devanagari] = "hi";
-        map[(int)ScriptFamily.Bengali] = "bn";
-        map[(int)ScriptFamily.Tamil] = "ta";
-        map[(int)ScriptFamily.Telugu] = "te";
-        map[(int)ScriptFamily.Kannada] = "kn";
-        map[(int)ScriptFamily.Malayalam] = "ml";
-        map[(int)ScriptFamily.Gujarati] = "gu";
-        map[(int)ScriptFamily.Gurmukhi] = "pa";
-        map[(int)ScriptFamily.Oriya] = "or";
-        map[(int)ScriptFamily.Burmese] = "my";
-        map[(int)ScriptFamily.Khmer] = "km";
-        map[(int)ScriptFamily.Lao] = "lo";
-        map[(int)ScriptFamily.Sinhala] = "si";
-        map[(int)ScriptFamily.Ethiopic] = "am";
+        // Scripts shared by multiple languages (Devanagari: hi/mr/ne/sa, Hebrew: he/yi,
+        // Bengali: bn/as, Ethiopic: am/ti) report moderate confidence (< 0.80) so preflight
+        // auto-detection defers to the LLM instead of misclassifying minority languages as 1.0.
+        const double SharedScriptConfidence = 0.65;
+        var map = new ScriptMapping?[ScriptCount];
+        map[(int)ScriptFamily.Greek] = new("el", 1.0);
+        map[(int)ScriptFamily.Hebrew] = new("he", SharedScriptConfidence);
+        map[(int)ScriptFamily.Thai] = new("th", 1.0);
+        map[(int)ScriptFamily.Georgian] = new("ka", 1.0);
+        map[(int)ScriptFamily.Armenian] = new("hy", 1.0);
+        map[(int)ScriptFamily.Devanagari] = new("hi", SharedScriptConfidence);
+        map[(int)ScriptFamily.Bengali] = new("bn", SharedScriptConfidence);
+        map[(int)ScriptFamily.Tamil] = new("ta", 1.0);
+        map[(int)ScriptFamily.Telugu] = new("te", 1.0);
+        map[(int)ScriptFamily.Kannada] = new("kn", 1.0);
+        map[(int)ScriptFamily.Malayalam] = new("ml", 1.0);
+        map[(int)ScriptFamily.Gujarati] = new("gu", 1.0);
+        map[(int)ScriptFamily.Gurmukhi] = new("pa", 1.0);
+        map[(int)ScriptFamily.Oriya] = new("or", 1.0);
+        map[(int)ScriptFamily.Burmese] = new("my", 1.0);
+        map[(int)ScriptFamily.Khmer] = new("km", 1.0);
+        map[(int)ScriptFamily.Lao] = new("lo", 1.0);
+        map[(int)ScriptFamily.Sinhala] = new("si", 1.0);
+        map[(int)ScriptFamily.Ethiopic] = new("am", SharedScriptConfidence);
+        map[(int)ScriptFamily.Thaana] = new("dv", 1.0);
         return map;
     }
 
-    static FrozenDictionary<string, ScriptFamily> BuildIsoToScript()
+    static FrozenDictionary<string, ExpectedScripts> BuildIsoToScript()
     {
-        var map = new Dictionary<string, ScriptFamily>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, ExpectedScripts>(StringComparer.OrdinalIgnoreCase);
 
-        static void AddGroup(Dictionary<string, ScriptFamily> dict, ScriptFamily script, params ReadOnlySpan<string> isos)
+        static void AddGroup(Dictionary<string, ExpectedScripts> dict, ScriptFamily script, params ReadOnlySpan<string> isos)
         {
-            foreach (var iso in isos) dict[iso] = script;
+            var entry = new ExpectedScripts(script);
+            foreach (var iso in isos) dict[iso] = entry;
         }
 
         AddGroup(map, ScriptFamily.Latin,
@@ -48,40 +54,46 @@ public static partial class LocalLanguageDetector
             "mg", "mi", "sm", "sn", "so", "su", "xh", "yo", "zu");
 
         AddGroup(map, ScriptFamily.Cyrillic,
-            "ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "tg", "mn", "uz",
+            "ru", "uk", "be", "bg", "mk", "kk", "ky", "tg", "mn",
             "ab", "av", "ba", "bua", "ce", "cu", "cv", "os", "sah", "tt", "tyv");
 
         AddGroup(map, ScriptFamily.Arabic,
-            "ar", "fa", "ur", "ps", "sd", "ug", "ckb", "ku", "bal", "dv");
+            "ar", "fa", "ur", "ps", "sd", "ug", "ckb", "bal");
+
+        // Dual-script languages: Serbian & Uzbek use both Cyrillic and Latin; Kurdish (ku) uses Latin (Kurmanji) or Arabic.
+        map["sr"] = new(ScriptFamily.Cyrillic, ScriptFamily.Latin);
+        map["uz"] = new(ScriptFamily.Cyrillic, ScriptFamily.Latin);
+        map["ku"] = new(ScriptFamily.Latin, ScriptFamily.Arabic);
+        map["dv"] = new(ScriptFamily.Thaana);
 
         AddGroup(map, ScriptFamily.Devanagari,
             "hi", "mr", "ne", "sa", "bho", "bh", "mai", "doi", "kok", "ava");
 
-        map["ja"] = ScriptFamily.Kana;
-        map["ko"] = ScriptFamily.Hangul;
-        map["zh"] = ScriptFamily.Han;
-        map["yue"] = ScriptFamily.Han;
-        map["el"] = ScriptFamily.Greek;
-        map["he"] = ScriptFamily.Hebrew;
-        map["yi"] = ScriptFamily.Hebrew;
-        map["th"] = ScriptFamily.Thai;
-        map["lo"] = ScriptFamily.Lao;
-        map["bn"] = ScriptFamily.Bengali;
-        map["as"] = ScriptFamily.Bengali;
-        map["pa"] = ScriptFamily.Gurmukhi;
-        map["gu"] = ScriptFamily.Gujarati;
-        map["or"] = ScriptFamily.Oriya;
-        map["ta"] = ScriptFamily.Tamil;
-        map["te"] = ScriptFamily.Telugu;
-        map["kn"] = ScriptFamily.Kannada;
-        map["ml"] = ScriptFamily.Malayalam;
-        map["si"] = ScriptFamily.Sinhala;
-        map["my"] = ScriptFamily.Burmese;
-        map["km"] = ScriptFamily.Khmer;
-        map["am"] = ScriptFamily.Ethiopic;
-        map["ti"] = ScriptFamily.Ethiopic;
-        map["ka"] = ScriptFamily.Georgian;
-        map["hy"] = ScriptFamily.Armenian;
+        map["ja"] = new(ScriptFamily.Kana);
+        map["ko"] = new(ScriptFamily.Hangul);
+        map["zh"] = new(ScriptFamily.Han);
+        map["yue"] = new(ScriptFamily.Han);
+        map["el"] = new(ScriptFamily.Greek);
+        map["he"] = new(ScriptFamily.Hebrew);
+        map["yi"] = new(ScriptFamily.Hebrew);
+        map["th"] = new(ScriptFamily.Thai);
+        map["lo"] = new(ScriptFamily.Lao);
+        map["bn"] = new(ScriptFamily.Bengali);
+        map["as"] = new(ScriptFamily.Bengali);
+        map["pa"] = new(ScriptFamily.Gurmukhi);
+        map["gu"] = new(ScriptFamily.Gujarati);
+        map["or"] = new(ScriptFamily.Oriya);
+        map["ta"] = new(ScriptFamily.Tamil);
+        map["te"] = new(ScriptFamily.Telugu);
+        map["kn"] = new(ScriptFamily.Kannada);
+        map["ml"] = new(ScriptFamily.Malayalam);
+        map["si"] = new(ScriptFamily.Sinhala);
+        map["my"] = new(ScriptFamily.Burmese);
+        map["km"] = new(ScriptFamily.Khmer);
+        map["am"] = new(ScriptFamily.Ethiopic);
+        map["ti"] = new(ScriptFamily.Ethiopic);
+        map["ka"] = new(ScriptFamily.Georgian);
+        map["hy"] = new(ScriptFamily.Armenian);
 
         return map.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }

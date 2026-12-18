@@ -1303,8 +1303,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [RelayCommand]
     void Cancel()
     {
-        if (IsBusy) coordinator.Cancel();
-        else CloseRequested?.Invoke(this, EventArgs.Empty);
+        var stopped = false;
+        if (IsBusy) { coordinator.Cancel(); stopped = true; }
+        if (Speak?.IsSpeaking == true) { Speak.Cancel(); stopped = true; }
+        if (!stopped) CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

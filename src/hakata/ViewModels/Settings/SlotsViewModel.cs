@@ -134,6 +134,7 @@ public sealed partial class SlotsViewModel : Observable
         RefreshSlotProviders();
         RefreshProviderModels();
         if (owner.Providers.HasLoadedAnyCatalog) RefreshSlotModels();
+        ApplyPublishedPrices(reportStatus: false);
         RefreshEfforts();
         RaiseSlotTexts();
         owner.RefreshSoundVoices();
@@ -145,10 +146,11 @@ public sealed partial class SlotsViewModel : Observable
     /// </summary>
     internal void OnProviderRenamed(string? oldName, string? newName)
     {
-        if (oldName is not null)
+        var from = oldName?.Trim() ?? "";
+        var to = newName?.Trim() ?? "";
+        // Never rename from "" (which represents Default on every slot) or to "" (transient clear mid-edit).
+        if (from.Length > 0 && to.Length > 0)
         {
-            var from = oldName.Trim();
-            var to = newName?.Trim() ?? "";
             foreach (var slot in allSlots)
                 slot.RenameProvider(from, to);
         }

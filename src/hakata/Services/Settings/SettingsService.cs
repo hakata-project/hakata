@@ -12,7 +12,7 @@ namespace Hakata.Services;
 /// The only writer of settings.json. Save points, and nothing else: main window close, settings
 /// dialog save (theme included), the theme toggle, preset edits and an auto-filled price.
 /// </summary>
-public sealed class SettingsService
+public sealed class SettingsService : IDisposable
 {
     public AppSettings Settings { get; }
 
@@ -21,14 +21,16 @@ public sealed class SettingsService
     readonly string dir = AppSettings.Dir;
     readonly string filePath = AppSettings.FilePath;
     readonly ModelCatalogCache catalogCache;
+    readonly object dekGate = new();
     byte[]? dek;
+    bool disposed;
 
     public SettingsService(AppSettings settings) : this(settings, dek: null) { }
 
     internal SettingsService(AppSettings settings, byte[]? dek)
     {
         Settings = settings;
-        this.dek = dek;
+        this.dek = dek is null ? null : (byte[])dek.Clone();
         catalogCache = new ModelCatalogCache(dir, () => Settings.PersistenceDisabled, () => this.dek);
     }
 
@@ -38,7 +40,31 @@ public sealed class SettingsService
     internal void SetCachedCatalogs(string url, string apiKey, CachedCatalogs catalogs) =>
         catalogCache.Set(url, apiKey, catalogs);
 
-    internal void AdoptKey(byte[] key) => dek = key;
+    internal void AdoptKey(byte[] key)
+    {
+        lock (dekGate)
+        {
+            if (disposed) return;
+            var copy = (byte[])key.Clone();
+            if (dek is not null)
+                CryptographicOperations.ZeroMemory(dek);
+            dek = copy;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (dekGate)
+        {
+            if (disposed) return;
+            disposed = true;
+            if (dek is not null)
+            {
+                CryptographicOperations.ZeroMemory(dek);
+                dek = null;
+            }
+        }
+    }
 
     /// <summary>Encrypts a legacy plaintext settings.json in <paramref name="profileDir"/> if present
     /// (no-op when missing, already encrypted, or unreadable).</summary>
@@ -224,11 +250,24 @@ public sealed class SettingsService
     {
         if (Settings.PersistenceDisabled) return; // a store this run could not read is never overwritten
         StoreFile.EnsurePrivateDir(dir);
-        dek ??= HistoryCrypto.LoadOrCreateKey(dir);
-        if (dek is null)
-            throw new InvalidOperationException(Loc.T("Services_Settings_ProfileKeyLocked"));
-        // write beside the file and rename, so a crash mid-save cannot truncate settings.json
-        WriteEncrypted(filePath, dek, Settings);
+        byte[] keyCopy;
+        lock (dekGate)
+        {
+            if (disposed) return;
+            dek ??= HistoryCrypto.LoadOrCreateKey(dir);
+            if (dek is null)
+                throw new InvalidOperationException(Loc.T("Services_Settings_ProfileKeyLocked"));
+            keyCopy = (byte[])dek.Clone();
+        }
+        try
+        {
+            // write beside the file and rename, so a crash mid-save cannot truncate settings.json
+            WriteEncrypted(filePath, keyCopy, Settings);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(keyCopy);
+        }
         catalogCache.SaveIfMissing();
         Saved?.Invoke();
     }

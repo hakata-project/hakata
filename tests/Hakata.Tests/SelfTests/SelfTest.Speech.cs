@@ -998,4 +998,86 @@ public partial class SelfTest
             return Task.FromResult(res);
         }
     }
+
+    sealed class BlockingSpeechPlayer : ISpeechPlayer
+    {
+        readonly ManualResetEventSlim stopped = new(false);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int StopCalls;
+        public bool IsPlaying { get; private set; }
+
+        public void Play(byte[] audio, string mimeType)
+        {
+            IsPlaying = true;
+            Started.TrySetResult();
+            stopped.Wait(TimeSpan.FromSeconds(5));
+            IsPlaying = false;
+        }
+
+        public void Stop()
+        {
+            Interlocked.Increment(ref StopCalls);
+            stopped.Set();
+        }
+
+        public void Dispose()
+        {
+            Stop();
+            stopped.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task SpeakViewModelDisposeStopsActivePlaybackAndQuickTranslateCancelStopsSpeak()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-speak-dispose-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+                CacheSound = false,
+            };
+            using var service = new SettingsService(settings);
+            using var history = new History(dir);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var player = new BlockingSpeechPlayer();
+            var speech = new StubSpeech();
+
+            using (var vm = new QuickTranslateViewModel(service, coordinator, history, speech, player))
+            {
+                vm.OutputText = "Hello world";
+                var closeCount = 0;
+                vm.CloseRequested += (_, _) => closeCount++;
+
+                var playTask = vm.Speak!.ToggleCommand.ExecuteAsync(null);
+                await player.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                Assert.True(vm.Speak.IsSpeaking);
+
+                // First Cancel stops active speech instead of closing the popup.
+                vm.CancelCommand.Execute(null);
+                await playTask;
+                Assert.True(player.StopCalls >= 1);
+                Assert.Equal(0, closeCount);
+
+                // Second Cancel closes when idle.
+                vm.CancelCommand.Execute(null);
+                Assert.Equal(1, closeCount);
+            }
+
+            // Disposing SpeakViewModel directly while playing must also stop the player.
+            var player2 = new BlockingSpeechPlayer();
+            var speakVm = new SpeakViewModel(speech, settings, player2, history, () => null, () => "Hello", _ => { }, _ => { }, (_, _) => { }, coordinator);
+            var task2 = speakVm.ToggleCommand.ExecuteAsync(null);
+            await player2.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            speakVm.Dispose();
+            await task2;
+            Assert.True(player2.StopCalls >= 1);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

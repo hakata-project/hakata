@@ -265,6 +265,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
 
         var finish = "";
         var done = false;
+        TokenUsage? lastUsage = null;
         await using var stream = await res.Content.ReadAsStreamAsync(deadline.Token);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var lines = ProviderHttp.ReadLines(reader, ProviderHttp.MaxSseLine, deadline.Token, StreamIdleTimeout).GetAsyncEnumerator(deadline.Token);
@@ -282,16 +283,25 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 var maybe = lines.Current;
                 // an overlong line means a broken or hostile endpoint: the stream is taken as cut
                 if (maybe is not { } line) { onCut?.Invoke(true); yield break; }
-                // the last chunk carries the billing counters, but can also carry text - parse both in one JSON pass
+                // the last chunk carries the billing counters, but can also carry text - parse both in one JSON pass;
+                // providers like Gemini emit cumulative usage on every chunk, so keep only the latest snapshot per stream
                 var parsed = SseParser.ParseLine(line);
-                if (parsed.Usage is { } usage) onUsage?.Invoke(usage);
+                if (parsed.Usage is { } usage) lastUsage = usage;
+                if (parsed.Error is { Length: > 0 } err) throw new HttpRequestException(err);
                 if (parsed.IsDone) { done = true; break; } // [DONE] is terminal: what follows is not part of the answer
                 if (parsed.Delta is { Length: > 0 } delta) yield return delta;
-                if (parsed.FinishReason is { Length: > 0 } reason) finish = reason;
+                if (parsed.FinishReason is { Length: > 0 } reason)
+                {
+                    finish = reason;
+                    if (string.Equals(reason, "error", StringComparison.OrdinalIgnoreCase))
+                        throw new HttpRequestException(ProviderHttp.Describe(
+                            line.StartsWith("data:", StringComparison.Ordinal) ? line[5..].Trim() : line));
+                }
             }
         }
         finally
         {
+            if (lastUsage is { } finalUsage) onUsage?.Invoke(finalUsage);
             await lines.DisposeAsync();
         }
         onCut?.Invoke(SseParser.StreamWasCut(done, finish));

@@ -35,6 +35,63 @@ public sealed class InstanceGuard : IDisposable
         return true;
     }
 
+    /// <summary>Staged guard for a pending hot profile switch: holds the target profile's guard while
+    /// keeping the current profile's guard alive until <see cref="CommitSwitch"/> or disposal.</summary>
+    public sealed class PendingSwitch : IDisposable
+    {
+        internal string Dir { get; }
+        Mutex? mutex;
+        EventWaitHandle? showEvent;
+        FileStream? lockFile;
+        internal bool Committed { get; private set; }
+
+        internal PendingSwitch(string dir, Mutex? mutex, EventWaitHandle? showEvent, FileStream? lockFile)
+        {
+            Dir = dir;
+            this.mutex = mutex;
+            this.showEvent = showEvent;
+            this.lockFile = lockFile;
+        }
+
+        internal (Mutex? Mutex, EventWaitHandle? ShowEvent, FileStream? LockFile) TakeOwnership()
+        {
+            Committed = true;
+            var owned = (mutex, showEvent, lockFile);
+            mutex = null;
+            showEvent = null;
+            lockFile = null;
+            return owned;
+        }
+
+        public void Dispose()
+        {
+            if (Committed) return;
+            mutex?.Dispose(); mutex = null;
+            showEvent?.Dispose(); showEvent = null;
+            lockFile?.Dispose(); lockFile = null;
+        }
+    }
+
+    /// <summary>Acquires <paramref name="dir"/>'s guard without releasing the current guard so a hot
+    /// switch cannot lose the old profile if password unlock or setup is cancelled. Call
+    /// <see cref="CommitSwitch"/> on commit, or dispose the returned handle to roll back cleanly.</summary>
+    public PendingSwitch? TryBeginSwitch(string dir)
+    {
+        dir = Profiles.CanonicalDir(dir);
+        if (CurrentDir is { } current && Profiles.SameDir(dir, current)) return null;
+        if (!TryAcquireInto(dir, out var m, out var ev, out var f)) return null;
+        return new PendingSwitch(dir, m, ev, f);
+    }
+
+    /// <summary>Commits a staged switch, swapping ownership to the new guard and releasing the old one.</summary>
+    public void CommitSwitch(PendingSwitch pending)
+    {
+        if (pending.Committed) return;
+        var (m, ev, f) = pending.TakeOwnership();
+        Release();
+        Assign(pending.Dir, m, ev, f);
+    }
+
     /// <summary>Acquire the new profile's guard, then release the old; false (old kept) when the new is taken.
     /// The same dir (any spelling of it) is a true no-op: true, and the guard is not released.</summary>
     public bool TrySwitch(string dir)

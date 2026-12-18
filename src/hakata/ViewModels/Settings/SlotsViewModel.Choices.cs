@@ -63,7 +63,7 @@ public sealed partial class SlotsViewModel
     /// dialog-local stash; <see cref="SettingsViewModel"/>.Save applies it, so Cancel leaves the
     /// live prices untouched.
     /// </summary>
-    void ApplyPublishedPrices(bool reportStatus = true)
+    internal void ApplyPublishedPrices(bool reportStatus = true)
     {
         HasPublishedPrices = false;
         // the tier's own provider, not simply the first: prices belong to the model actually sent

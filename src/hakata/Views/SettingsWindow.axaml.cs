@@ -35,7 +35,16 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         search = new SettingsSearchController(Tabs);
-        viewModel.CloseRequested += (_, _) => Close();
+        void OnCloseRequested(object? sender, EventArgs e) => Close();
+        void OnUpdateFound(UpdateResponse u)
+        {
+            if (!IsVisible) return;
+            // both surfaces: the window over this dialog and the main window's header cog, which otherwise stays a plain cog until restart
+            if (Owner is MainWindow main) main.ViewModel.Chrome.ShowUpdate(u.Tag);
+            UpdaterWindow.ShowFor(this, u, new AppMetadata(), viewModel.IgnoreUpdate, (settingsService ?? viewModel.Service).Settings);
+        }
+
+        viewModel.CloseRequested += OnCloseRequested;
         // closing via the window chrome with unsaved edits asks first; a profile hot-swap or update
         // restart closes this window as part of the transition and must not block on a prompt
         Closing += (_, e) =>
@@ -49,6 +58,8 @@ public partial class SettingsWindow : Window
         // closing abandons the view model; its pending probe must not keep running past the dialog
         Closed += (_, _) =>
         {
+            viewModel.CloseRequested -= OnCloseRequested;
+            viewModel.About.UpdateFound -= OnUpdateFound;
             search.Dispose();
             viewModel.Dispose();
         };
@@ -74,12 +85,7 @@ public partial class SettingsWindow : Window
         AboutPageView.DataContext = viewModel.About;
 
         // a release found on the About page opens the update window, owned by this dialog
-        viewModel.About.UpdateFound += u =>
-        {
-            // both surfaces: the window over this dialog and the main window's header cog, which otherwise stays a plain cog until restart
-            if (Owner is MainWindow main) main.ViewModel.Chrome.ShowUpdate(u.Tag);
-            UpdaterWindow.ShowFor(this, u, new AppMetadata(), viewModel.IgnoreUpdate, (settingsService ?? viewModel.Service).Settings);
-        };
+        viewModel.About.UpdateFound += OnUpdateFound;
         // first run is "Set up your provider": what the build is can wait until a provider is on file
         AboutTab.IsVisible = !viewModel.IsFirstRun;
         // profiles can change while the dialog is closed (another instance, the picker): reload on
@@ -135,6 +141,10 @@ public partial class SettingsWindow : Window
     /// <summary>Esc closes open popups, search, or inline panels before cancelling; Ctrl+F focuses search; search navigation routes to the rail.</summary>
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        // Let the global hotkey recorder capture Escape and Ctrl/Win+F chords directly.
+        if (QuickTranslatePageView.IsRecordingHotkey)
+            return;
+
         if (e.Key == Key.F && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
             e.Handled = true;

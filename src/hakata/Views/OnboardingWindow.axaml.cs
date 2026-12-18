@@ -20,9 +20,11 @@ public partial class OnboardingWindow : Window
         InitializeComponent();
         DataContext = viewModel;
 
-        viewModel.CloseRequested += (_, _) => Close();
+        void OnCloseRequested(object? sender, EventArgs e) => Close();
+        viewModel.CloseRequested += OnCloseRequested;
         Closed += (_, _) =>
         {
+            viewModel.CloseRequested -= OnCloseRequested;
             viewModel.MarkDismissed();
             viewModel.Dispose();
         };

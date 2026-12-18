@@ -45,18 +45,22 @@ public static partial class LocalLanguageDetector
         Lao,
         Sinhala,
         Ethiopic,
+        Thaana,
     }
 
-    const int ScriptCount = (int)ScriptFamily.Ethiopic + 1;
+    const int ScriptCount = (int)ScriptFamily.Thaana + 1;
     const int MaxScanLetters = 8192;
     const int MaxScoreLetters = 4096;
     const int StackWordBufLen = 128;
     const int CharFastTableSize = 0x0700;
 
-    static readonly string?[] UniqueScriptIsoByFamily = CreateUniqueScriptIsos();
+    readonly record struct ScriptMapping(string Iso, double Confidence);
+    readonly record struct ExpectedScripts(ScriptFamily Primary, ScriptFamily Secondary = ScriptFamily.Other);
 
-    static readonly FrozenDictionary<string, ScriptFamily> IsoToScript = BuildIsoToScript();
-    static readonly FrozenDictionary<string, ScriptFamily>.AlternateLookup<ReadOnlySpan<char>> IsoToScriptLookup =
+    static readonly ScriptMapping?[] UniqueScriptIsoByFamily = CreateUniqueScriptIsos();
+
+    static readonly FrozenDictionary<string, ExpectedScripts> IsoToScript = BuildIsoToScript();
+    static readonly FrozenDictionary<string, ExpectedScripts>.AlternateLookup<ReadOnlySpan<char>> IsoToScriptLookup =
         IsoToScript.GetAlternateLookup<ReadOnlySpan<char>>();
 
     sealed record LanguageProfile(
@@ -270,10 +274,8 @@ public static partial class LocalLanguageDetector
         if (latin * 10 <= totalLetters * 4 &&
             cyrillic * 10 <= totalLetters * 4 &&
             arabic * 10 <= totalLetters * 4 &&
-            TryUniqueScript(scriptCounts, totalLetters) is { } uniqueIso)
+            TryUniqueScript(scriptCounts, totalLetters, out iso, out confidence))
         {
-            iso = uniqueIso;
-            confidence = 1.0;
             return true;
         }
 
@@ -643,21 +645,23 @@ public static partial class LocalLanguageDetector
         return IsExpectedScriptMismatch(scriptCounts, totalLetters, expected.Value);
     }
 
-    static bool IsExpectedScriptMismatch(ReadOnlySpan<int> scriptCounts, int totalLetters, ScriptFamily expected)
+    static bool IsExpectedScriptMismatch(ReadOnlySpan<int> scriptCounts, int totalLetters, ExpectedScripts expected)
     {
-        if (expected == ScriptFamily.Han)
+        if (expected.Primary == ScriptFamily.Han)
         {
             var kana = scriptCounts[(int)ScriptFamily.Kana];
             if (kana >= 2 && kana * 10 >= totalLetters)
                 return true;
         }
-        var matching = expected == ScriptFamily.Kana
+        var matching = expected.Primary == ScriptFamily.Kana
             ? scriptCounts[(int)ScriptFamily.Kana] + scriptCounts[(int)ScriptFamily.Han]
-            : scriptCounts[(int)expected];
+            : scriptCounts[(int)expected.Primary];
+        if (expected.Secondary != ScriptFamily.Other)
+            matching += scriptCounts[(int)expected.Secondary];
         return matching * 10 < totalLetters * 2;
     }
 
-    static ScriptFamily? ExpectedScriptFor(ReadOnlySpan<char> iso)
+    static ExpectedScripts? ExpectedScriptFor(ReadOnlySpan<char> iso)
     {
         var sep = iso.IndexOf('_');
         if (sep >= 0) iso = iso[..sep];
@@ -711,16 +715,21 @@ public static partial class LocalLanguageDetector
         return string.Equals(detectedIso, "en", StringComparison.OrdinalIgnoreCase) ? null : "en";
     }
 
-    static string? TryUniqueScript(ReadOnlySpan<int> counts, int total)
+    static bool TryUniqueScript(ReadOnlySpan<int> counts, int total, out string iso, out double confidence)
     {
         var threshold = total * 0.6;
         for (var i = 0; i < UniqueScriptIsoByFamily.Length; i++)
         {
-            var iso = UniqueScriptIsoByFamily[i];
-            if (iso is not null && counts[i] >= threshold)
-                return iso;
+            if (UniqueScriptIsoByFamily[i] is { } mapping && counts[i] >= threshold)
+            {
+                iso = mapping.Iso;
+                confidence = mapping.Confidence;
+                return true;
+            }
         }
-        return null;
+        iso = string.Empty;
+        confidence = 0;
+        return false;
     }
 
     static void ScanScripts(
@@ -829,6 +838,7 @@ public static partial class LocalLanguageDetector
         if (cp is >= 0x1E00 and <= 0x1EFF) return ScriptFamily.Latin;
         if (cp is >= 0x1F00 and <= 0x1FFF) return ScriptFamily.Greek;
         if (cp is (>= 0x0750 and <= 0x077F) or (>= 0x08A0 and <= 0x08FF)) return ScriptFamily.Arabic;
+        if (cp is >= 0x0780 and <= 0x07BF) return ScriptFamily.Thaana;
         if (cp is >= 0x0E00 and <= 0x0E7F) return ScriptFamily.Thai;
         if (cp is >= 0x0E80 and <= 0x0EFF) return ScriptFamily.Lao;
         if (cp is >= 0x0900 and <= 0x097F) return ScriptFamily.Devanagari;

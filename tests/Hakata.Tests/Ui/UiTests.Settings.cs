@@ -1,8 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -203,6 +205,77 @@ public partial class UiTests
                 Assert.Contains(deleteMatches, e => ReferenceEquals(e.Tab, profilesTab));
                 var folderMatches = SettingsSearchIndex.Search(index, "Open profile folder");
                 Assert.Contains(folderMatches, e => ReferenceEquals(e.Tab, profilesTab));
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void HotkeyRecordingCancelButtonDoesNotRestartAndCapturesEscapeAndCtrlF()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settings = services.GetRequiredService<SettingsService>().Settings;
+            settings.GlobalHotkeyEnabled = true;
+            settings.GlobalHotkey = "Ctrl+Alt+T";
+
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var quickTab = window.FindControl<Control>("QuickTranslateTab")!;
+                tabs.SelectedItem = quickTab;
+                Pump(10);
+
+                var page = window.FindControl<Hakata.Views.Settings.QuickTranslatePage>("QuickTranslatePageView")!;
+                var box = page.FindControl<TextBox>("GlobalHotkeyBox")!;
+                var button = page.FindControl<IconButton>("RecordHotkeyButton")!;
+
+                // 1. Clicking Cancel on RecordHotkeyButton must not trigger LostFocus -> immediate restart.
+                Assert.False(button.Focusable);
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.True(page.IsRecordingHotkey);
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.False(page.IsRecordingHotkey);
+                Assert.Equal("Ctrl+Alt+T", box.Text);
+
+                // 2. Pressing Escape while recording cancels recording without closing SettingsWindow.
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.True(page.IsRecordingHotkey);
+                box.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Escape,
+                    Source = box,
+                });
+                Pump(4);
+                Assert.False(page.IsRecordingHotkey);
+                Assert.True(window.IsVisible);
+                Assert.Equal("Ctrl+Alt+T", box.Text);
+
+                // 3. Pressing Ctrl+Shift+F while recording binds the hotkey instead of focusing Settings search.
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.True(page.IsRecordingHotkey);
+                box.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.F,
+                    KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift,
+                    Source = box,
+                });
+                Pump(4);
+                Assert.False(page.IsRecordingHotkey);
+                Assert.Equal("Ctrl+Shift+F", box.Text);
             }
             finally
             {

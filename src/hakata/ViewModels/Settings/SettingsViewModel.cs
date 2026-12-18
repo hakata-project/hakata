@@ -82,6 +82,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     bool loading;
     string? lastSoundModel;
     string? lastSoundProvider;
+    ProviderRow? lastSoundRow;
 
     public sealed class ThemeChoice(ThemeMode value, string labelKey) : LocChoice<ThemeMode>(value, labelKey);
 

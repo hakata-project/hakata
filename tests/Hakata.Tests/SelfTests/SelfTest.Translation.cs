@@ -1125,4 +1125,98 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    sealed class StaticSseHandler(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "text/event-stream"),
+            });
+    }
+
+    [Fact]
+    public async Task SseMultiChunkUsageDoesNotOvercountAndMidStreamErrorsThrow()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+        };
+
+        // Multi-chunk cumulative usage (e.g. Gemini OpenAI-compat): must take latest snapshot per stream, not sum every chunk.
+        var multiUsageSse = string.Join("\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":1}}",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":2}}",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"!\"}}],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":3,\"cost\":0.002}}",
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":3,\"cost\":0.002}}",
+            "data: [DONE]");
+        using (var http = new HttpClient(new StaticSseHandler(multiUsageSse)))
+        {
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            TokenUsage? usage = null;
+            var sb = new StringBuilder();
+            await foreach (var delta in provider.TranslateAsync("Hi", "en", "fr", new TranslationOptions(), QualityTier.Standard,
+                TestContext.Current.CancellationToken, u => usage = u))
+                sb.Append(delta);
+            Assert.Equal("Hello!", sb.ToString());
+            Assert.NotNull(usage);
+            Assert.Equal(100, usage!.PromptTokens);
+            Assert.Equal(3, usage.CompletionTokens);
+            Assert.Equal(0.002, usage.ReportedCost!.Value, 6);
+        }
+
+        // HTTP 200 mid-stream SSE error envelope must throw HttpRequestException.
+        var sseError = "data: {\"error\":{\"message\":\"upstream rate limit exceeded\"}}\n";
+        using (var http = new HttpClient(new StaticSseHandler(sseError)))
+        {
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            {
+                await foreach (var _ in provider.TranslateAsync("Hi", "en", "fr", new TranslationOptions(), QualityTier.Standard,
+                    TestContext.Current.CancellationToken)) { }
+            });
+            Assert.Contains("upstream rate limit exceeded", ex.Message, StringComparison.Ordinal);
+        }
+
+        // HTTP 200 SSE finish_reason: "error" must throw HttpRequestException.
+        var finishError = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"error\"}]}\ndata: [DONE]\n";
+        using (var http = new HttpClient(new StaticSseHandler(finishError)))
+        {
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            {
+                await foreach (var _ in provider.TranslateAsync("Hi", "en", "fr", new TranslationOptions(), QualityTier.Standard,
+                    TestContext.Current.CancellationToken)) { }
+            });
+        }
+
+        // Non-SSE HTTP 200 JSON error body must also throw HttpRequestException.
+        var rawJsonError = "{\"error\":{\"message\":\"model overloaded\"}}";
+        using (var http = new HttpClient(new StaticSseHandler(rawJsonError)))
+        {
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            {
+                await foreach (var _ in provider.TranslateAsync("Hi", "en", "fr", new TranslationOptions(), QualityTier.Standard,
+                    TestContext.Current.CancellationToken)) { }
+            });
+            Assert.Contains("model overloaded", ex.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void InsightMatcherMatchesMidSentenceWordsInUnspacedScripts()
+    {
+        var jpInsight = new WordInsight { Word = "cat", Current = "猫" };
+        Assert.True(InsightMatcher.TryApplyVariant("私は猫が好きです", jpInsight, "犬", 0, 0, out var jpUpdated));
+        Assert.Equal("私は犬が好きです", jpUpdated.UpdatedText);
+
+        var thInsight = new WordInsight { Word = "hello", Current = "สวัสดี" };
+        Assert.True(InsightMatcher.TryApplyVariant("ครับสวัสดีครับ", thInsight, "หวัดดี", 0, 0, out var thUpdated));
+        Assert.Equal("ครับหวัดดีครับ", thUpdated.UpdatedText);
+
+        // Latin word-boundary guard remains intact.
+        var enInsight = new WordInsight { Word = "cat", Current = "cat" };
+        Assert.False(InsightMatcher.TryApplyVariant("category", enInsight, "dog", 0, 0, out _));
+    }
 }

@@ -18,15 +18,21 @@ public static class AppServices
 {
     public static IServiceCollection AddHakata(this IServiceCollection services, byte[]? profileDek = null)
     {
+        var loadedLocalDek = profileDek is null;
         profileDek ??= HistoryCrypto.LoadKey(AppSettings.Dir);
         var settings = SettingsService.Load(profileDek);
         Loc.Instance.Apply(settings.UiLanguage);
         var history = new History();
         if (profileDek is not null) history.AdoptKey(profileDek);
         history.Load();
+        var settingsService = new SettingsService(settings, profileDek);
+        if (loadedLocalDek && profileDek is not null)
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(profileDek);
 
         services.AddSingleton(settings);
-        services.AddSingleton(history);
+        // Registered via factory so ServiceProvider.Dispose() disposes History/SettingsService
+        // (closes SQLite in-memory anchor and zeroes their cloned DEK copies).
+        services.AddSingleton(_ => history);
         // no redirects: a 302 must not silently re-POST the chat body somewhere else; EnsureOk reports it.
         // Registered via factory so the DI container disposes the client with the graph (hot profile swap).
         // The connect callback is the credential gate: a request carrying an
@@ -40,7 +46,7 @@ public static class AppServices
         {
             Timeout = TimeSpan.FromMinutes(5),
         });
-        services.AddSingleton(new SettingsService(settings, profileDek));
+        services.AddSingleton(_ => settingsService);
         services.AddSingleton<IAudioRecorder, MicrophoneRecorder>();
         services.AddSingleton<ISpeechPlayer, SpeechPlayer>();
         services.AddSingleton(sp => new OpenAiCompatibleProvider(sp.GetRequiredService<HttpClient>(), settings));
@@ -65,26 +71,37 @@ public static class AppServices
             sp.GetRequiredService<IThemeApplier>()));
         // History stays the singleton above: resolving it must not build a second TranslateViewModel
         // graph (theme re-apply, auto-price probe, history.Changed leak) on every settings open
-        services.AddTransient(sp => new SettingsViewModel(
+        static SettingsViewModel CreateSettingsViewModel(IServiceProvider sp) => new(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
             sp.GetRequiredService<IProfileSwitcher>(),
-            sp.GetRequiredService<ILanguageApplier>()));
-        services.AddTransient(sp => new OnboardingViewModel(
+            sp.GetRequiredService<ILanguageApplier>());
+        static OnboardingViewModel CreateOnboardingViewModel(IServiceProvider sp) => new(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
-            sp.GetRequiredService<ILanguageApplier>()));
+            sp.GetRequiredService<ILanguageApplier>());
+
+        services.AddTransient(CreateSettingsViewModel);
+        services.AddTransient(CreateOnboardingViewModel);
 
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
         services.AddTransient<OnboardingWindow>();
         services.AddTransient<QuickTranslateViewModel>();
         services.AddTransient<QuickTranslateWindow>();
-        services.AddSingleton<Func<SettingsWindow>>(sp => () => sp.GetRequiredService<SettingsWindow>());
-        services.AddSingleton<Func<OnboardingWindow>>(sp => () => sp.GetRequiredService<OnboardingWindow>());
-        services.AddSingleton<Func<QuickTranslateWindow>>(sp => () => sp.GetRequiredService<QuickTranslateWindow>());
+        // Construct transient dialog/popup windows and their IDisposable view models outside root
+        // container tracking so closed popups are not retained in ServiceProvider._disposables forever;
+        // each window/coordinator owns disposal of its own view model on close.
+        services.AddSingleton<Func<SettingsWindow>>(sp => () => new SettingsWindow(
+            CreateSettingsViewModel(sp),
+            sp.GetRequiredService<History>(),
+            sp.GetRequiredService<SettingsService>()));
+        services.AddSingleton<Func<OnboardingWindow>>(sp => () => new OnboardingWindow(
+            CreateOnboardingViewModel(sp)));
+        services.AddSingleton<Func<QuickTranslateWindow>>(sp => () => new QuickTranslateWindow(
+            ActivatorUtilities.CreateInstance<QuickTranslateViewModel>(sp)));
         return services;
     }
 
