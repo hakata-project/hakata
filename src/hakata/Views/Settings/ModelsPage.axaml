@@ -62,14 +62,14 @@
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
                            Text="{loc:Tr Settings_Common_Provider_Label}"
-                           IsVisible="{Binding Providers.HasMultipleProviders}"/>
+                           IsVisible="{Binding Slots.ShowModelsProviderHeader}"/>
                 <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
               </Grid>
               <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
             </Grid>
 
             <c:TierRoutingRow Title="{loc:Tr Settings_Models_Basic_Title}" Subtitle="{loc:Tr Settings_Models_Basic_Subtitle}"
-                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              ShowProvider="{Binding Slots.ShowBasicProvider}"
                               Providers="{Binding Slots.BasicProviders}"
                               SelectedProvider="{Binding Slots.BasicProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
@@ -91,7 +91,7 @@
             <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
             <c:TierRoutingRow Title="{loc:Tr Settings_Models_Standard_Title}" Subtitle="{loc:Tr Settings_Models_Standard_Subtitle}"
-                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              ShowProvider="{Binding Slots.ShowStandardProvider}"
                               Providers="{Binding Slots.StandardProviders}"
                               SelectedProvider="{Binding Slots.StandardProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
@@ -113,7 +113,7 @@
             <Border Height="1" Background="{DynamicResource LineSoft}"/>
 
             <c:TierRoutingRow Title="{loc:Tr Settings_Models_Best_Title}" Subtitle="{loc:Tr Settings_Models_Best_Subtitle}"
-                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              ShowProvider="{Binding Slots.ShowBestProvider}"
                               Providers="{Binding Slots.BestProviders}"
                               SelectedProvider="{Binding Slots.BestProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"

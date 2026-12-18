@@ -1395,4 +1395,75 @@ public partial class SelfTest
         Assert.Equal(["p1"], vm.QuickPresetChoices.Where(c => c.Id is "p1" or "p2").Select(c => c.Id).ToList());
         Assert.Equal("", vm.SelectedQuickPreset.Id);
     }
+
+    [AvaloniaFact]
+    public void QuickTranslateFollowingTierAllowsSaveWithoutProviderDefaultModel()
+    {
+        using var http = new HttpClient();
+        var svc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "" }],
+            BasicModel = "m-basic",
+            StandardModel = "m-standard",
+            BestModel = "m-best",
+            QuickTranslateProvider = "",
+            QuickTranslateModel = "",
+        });
+        using var vm = new SettingsViewModel(svc, http);
+        var closed = false;
+        vm.CloseRequested += (_, _) => closed = true;
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal("", vm.Error);
+        Assert.True(closed);
+    }
+
+    [AvaloniaFact]
+    public void DeleteProviderClearsBoundSlotsAndMissingProviderStaysVisible()
+    {
+        using var http = new HttpClient();
+        var svc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-5-mini" },
+                new ProviderConfig { Name = "DeepSeek", BaseUrl = "https://api.deepseek.com/v1", Model = "deepseek-chat" },
+            ],
+            BestProvider = "DeepSeek",
+            BestModel = "deepseek-reasoner",
+            BestEffort = "high",
+        });
+        using var vm = new SettingsViewModel(svc, http);
+
+        // Removing DeepSeek resets Best cleanly so deepseek-reasoner does not leak onto OpenAI and Save succeeds.
+        vm.Providers.RemoveProvider(vm.Providers.Rows[1]);
+        Assert.Equal("", vm.Slots.BestProvider);
+        Assert.Equal("", vm.Slots.BestModel);
+        Assert.Equal("", vm.Slots.BestEffort);
+
+        var closed = false;
+        vm.CloseRequested += (_, _) => closed = true;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("", vm.Error);
+        Assert.True(closed);
+
+        // A pre-existing dangling provider from disk stays visible even with only 1 provider configured,
+        // and its fallback hint reports the missing provider instead of Provider 1's default model.
+        var danglingSvc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-5-mini" }],
+            BestProvider = "GhostProvider",
+            BestModel = "",
+        });
+        using var danglingVm = new SettingsViewModel(danglingSvc, http);
+        Assert.False(danglingVm.Providers.HasMultipleProviders);
+        Assert.True(danglingVm.Slots.ShowBestProvider);
+        Assert.True(danglingVm.Slots.ShowModelsProviderHeader);
+        Assert.Contains("GhostProvider", danglingVm.Slots.BestFallbackHint);
+        Assert.DoesNotContain("gpt-5-mini", danglingVm.Slots.BestFallbackHint);
+    }
 }

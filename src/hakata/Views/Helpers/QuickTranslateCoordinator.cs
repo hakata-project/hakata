@@ -24,6 +24,7 @@ internal sealed class QuickTranslateCoordinator
 
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
+    QuickTranslateViewModel? activeHeadlessVm;
     int quickTriggerGen;
     uint quickTargetPid;
 
@@ -136,6 +137,7 @@ internal sealed class QuickTranslateCoordinator
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
+        activeHeadlessVm?.CancelCommand.Execute(null);
         quickToast?.Close();
         quickToast = null;
 
@@ -178,17 +180,22 @@ internal sealed class QuickTranslateCoordinator
                 };
                 toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
 
+                activeHeadlessVm = vm;
                 vm.SourceText = trigger.Text;
                 vm.TargetWindow = trigger.TargetWindow;
                 var ok = await vm.TranslateAsync();
+                if (ReferenceEquals(activeHeadlessVm, vm))
+                    activeHeadlessVm = null;
                 if (gen != quickTriggerGen || !CanOpen)
                     return;
 
                 if (ok)
                 {
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
+                    // Only auto-paste if the user is still in the window they triggered from; never
+                    // steal focus back to a window they already left while waiting on the model.
                     var pasted = await hotkeyService!.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, getClipboard() ?? popup.Clipboard,
-                        expectedPid: trigger.TargetPid, sensitive: sensitive);
+                        expectedPid: trigger.TargetPid, sensitive: sensitive, requireForeground: true);
                     if (gen != quickTriggerGen || !CanOpen)
                         return;
                     if (pasted)
@@ -220,6 +227,8 @@ internal sealed class QuickTranslateCoordinator
         }
         finally
         {
+            if (ReferenceEquals(activeHeadlessVm, vm))
+                activeHeadlessVm = null;
             if (!keepToast && toast is not null)
                 toast.Close();
             if (!showed)

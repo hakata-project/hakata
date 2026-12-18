@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>新建快速翻译弹窗时默认处于固定状态</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>无法复制到剪贴板</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>切换配置文件？</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>正在进行翻译或语音录制。切换配置文件将取消当前操作。</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>仍要切换</value>
+  </data>
 </root>

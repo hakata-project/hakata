@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -366,5 +367,66 @@ public sealed class OnboardingTests : SelfTestBase
         vm.NextCommand.Execute(null); // Finish
         Assert.Equal(1, closedCount);
         Assert.Single(settings.Providers);
+    }
+
+    [Fact]
+    public void Wizard_RerunWithExistingProviders_PreservesAllProvidersAndPrices()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            Providers =
+            [
+                new ProviderConfig
+                {
+                    Name = "OpenAI",
+                    BaseUrl = "https://api.openai.com/v1",
+                    ApiKey = "sk-existing",
+                    Model = "gpt-5-mini",
+                    ExtraModels = ["gpt-5"],
+                    ModelPrices = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["gpt-5-mini"] = new() { Input = 0.25, Output = 2.0 },
+                    },
+                },
+            ],
+        };
+        var service = new SettingsService(settings);
+        using var vm = new OnboardingViewModel(service);
+
+        // Existing provider is preloaded into AddedProviders and next unused preset is prepared in the form.
+        Assert.Single(vm.AddedProviders);
+        Assert.Equal("OpenAI", vm.AddedProviders[0].Config.Name);
+        Assert.NotEqual("OpenAI", vm.ProviderName);
+
+        // Editing and re-adding the existing provider must preserve its ModelPrices too.
+        vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+        Assert.Empty(vm.AddedProviders);
+        Assert.Equal("OpenAI", vm.ProviderName);
+        Assert.Equal("sk-existing", vm.ApiKey);
+        vm.AddAnotherProviderCommand.Execute(null);
+        Assert.Single(vm.AddedProviders);
+
+        // Add Ollama as a second provider and finish the wizard.
+        vm.NextCommand.Execute(null); // Step 0 -> 1
+        var ollama = Assert.Single(vm.Presets, p => p.Id == "ollama");
+        vm.SelectPresetCommand.Execute(ollama);
+        vm.Model = "gemma4:12b";
+        vm.NextCommand.Execute(null); // Step 1 -> 2
+        vm.NextCommand.Execute(null); // Finish
+
+        Assert.True(vm.Completed);
+        Assert.Equal(2, settings.Providers.Count);
+        Assert.Equal("OpenAI", settings.Providers[0].Name);
+        Assert.Equal("sk-existing", settings.Providers[0].ApiKey);
+        Assert.Equal("gpt-5-mini", settings.Providers[0].Model);
+        Assert.Equal(["gpt-5"], settings.Providers[0].ExtraModels);
+        Assert.True(settings.Providers[0].TryGetPrice("gpt-5-mini", out var keptPrice));
+        Assert.Equal(0.25, keptPrice.Input);
+        Assert.Equal(2.0, keptPrice.Output);
+
+        Assert.Equal("Ollama", settings.Providers[1].Name);
+        Assert.Equal("gemma4:12b", settings.Providers[1].Model);
     }
 }

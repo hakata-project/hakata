@@ -1,5 +1,7 @@
 using System;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -170,7 +172,7 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null,
-        uint expectedPid = 0, bool sensitive = false)
+        uint expectedPid = 0, bool sensitive = false, bool requireForeground = false)
     {
         if (string.IsNullOrEmpty(text)) return false;
 
@@ -180,6 +182,10 @@ public sealed class GlobalHotkeyService : IDisposable
         if (OperatingSystem.IsWindows() && targetWindow != IntPtr.Zero && !IsOwnProcessWindow(targetWindow))
         {
             if (!Win32Input.IsWindow(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                return false;
+            // In background PasteResult mode, never steal focus or overwrite the clipboard if the user
+            // already switched away from the originating window while waiting on the model.
+            if (requireForeground && !Win32Input.IsTargetForeground(targetWindow))
                 return false;
         }
 
@@ -196,21 +202,29 @@ public sealed class GlobalHotkeyService : IDisposable
         if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
             return false;
 
-        await Task.Delay(40);
-        if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-            return false;
-
-        _ = Win32Input.SetForegroundWindow(targetWindow);
-        for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
+        if (requireForeground)
         {
-            await Task.Delay(30);
+            if (!Win32Input.IsTargetForeground(targetWindow))
+                return false;
+        }
+        else
+        {
+            await Task.Delay(40);
             if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                 return false;
-            if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
-        }
 
-        if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-            return false;
+            _ = Win32Input.SetForegroundWindow(targetWindow);
+            for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
+            {
+                await Task.Delay(30);
+                if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                    return false;
+                if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
+            }
+
+            if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                return false;
+        }
 
         var sent = Win32Input.SendPasteShortcut();
         if (sent && isSensitive)
@@ -388,37 +402,72 @@ public sealed class GlobalHotkeyService : IDisposable
         cKeyDownAt = Environment.TickCount64;
 
         var seq = Win32Input.GetClipboardSequenceNumber();
-        if (!ctrlCTracker.OnPress(seq, DateTimeOffset.UtcNow, out var seqBeforeFirst)) return;
+        var now = DateTimeOffset.UtcNow;
+        if (!ctrlCTracker.OnPress(seq, foreground, now, out _, out var seqAtSecond)) return;
 
-        doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), DateTimeOffset.UtcNow);
+        // Snapshot press #1's clipboard digest before suppressing WM_CLIPBOARDUPDATE so we can
+        // verify press #2 copied the same text (and didn't merely copy a different selection).
+        doubleCopy.TryCopyLastHash(now, out var firstPressHash);
+        doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), now);
         var cursor = Win32Input.GetCursorPosition();
         var pid = Win32Input.GetWindowProcessId(foreground);
-        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, foreground, pid, cursor));
+        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqAtSecond, firstPressHash, foreground, pid, cursor));
     }
 
-    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, IntPtr foreground, uint targetPid, PixelPoint cursor)
+    async Task HandleDoubleCtrlCAsync(uint seqAtSecond, byte[]? firstPressHash, IntPtr foreground, uint targetPid, PixelPoint cursor)
     {
-        if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
-        var clipboard = hostWindow?.Clipboard;
-        if (clipboard is null) return;
+        try
+        {
+            if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
+            var clipboard = hostWindow?.Clipboard;
+            if (clipboard is null) return;
 
-        if (!await WaitForClipboardChangeAsync(seqBeforeFirst, maxAttempts: 6,
-                () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled))
-            return;
+            // Require press #2 itself to advance the clipboard sequence so empty-selection presses
+            // or terminal SIGINT (Ctrl+C without a clipboard write) never false-trigger.
+            if (!await WaitForClipboardChangeAsync(seqAtSecond, maxAttempts: 6,
+                    () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled))
+                return;
 
-        if (Win32Input.IsClipboardMonitoringExcluded())
-            return;
+            if (Win32Input.GetForegroundWindow() != foreground)
+                return;
 
-        var text = await TryReadClipboardTextAsync(clipboard);
-        if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
-        if (string.IsNullOrWhiteSpace(text)) return;
+            if (Win32Input.IsClipboardMonitoringExcluded())
+                return;
 
-        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
-            text.Trim(),
-            foreground,
-            cursor,
-            FromDoubleCopy: true,
-            TargetPid: targetPid));
+            var text = await TryReadClipboardTextAsync(clipboard);
+            if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
+            if (string.IsNullOrWhiteSpace(text)) return;
+
+            if (firstPressHash is not null)
+            {
+                var secondHash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
+                try
+                {
+                    if (!CryptographicOperations.FixedTimeEquals(firstPressHash, secondHash))
+                    {
+                        // User copied different text on press #2: treat it as a fresh first copy instead of double-copy.
+                        doubleCopy.SeedCopy(text, DateTimeOffset.UtcNow);
+                        return;
+                    }
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(secondHash);
+                }
+            }
+
+            QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+                text.Trim(),
+                foreground,
+                cursor,
+                FromDoubleCopy: true,
+                TargetPid: targetPid));
+        }
+        finally
+        {
+            if (firstPressHash is not null)
+                CryptographicOperations.ZeroMemory(firstPressHash);
+        }
     }
 
     [SupportedOSPlatform("windows")]

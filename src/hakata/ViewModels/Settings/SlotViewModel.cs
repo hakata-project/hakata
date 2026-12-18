@@ -81,6 +81,13 @@ public sealed partial class SlotViewModel : Observable
         }
     }
 
+    /// <summary>True when this slot names a provider that no longer exists in the provider list.</summary>
+    public bool IsProviderMissing =>
+        Provider?.Trim() is { Length: > 0 } name && settings.Providers.RowExact(name) is null;
+
+    /// <summary>Keep the provider picker visible when multiple providers exist OR this slot references a missing provider.</summary>
+    public bool ShowProvider => settings.Providers.HasMultipleProviders || IsProviderMissing;
+
     /// <summary>Selected provider item matching <see cref="Provider"/>.</summary>
     public SlotsViewModel.ProviderChoice ProviderChoice
     {
@@ -133,6 +140,7 @@ public sealed partial class SlotViewModel : Observable
 
     string TierFallbackHint(string? providerName)
     {
+        if (IsProviderMissing) return Loc.T("SettingsVM_Slots_MissingProvider", Provider!.Trim());
         var row = settings.Providers.Row(providerName);
         if (row is null) return Loc.T("SettingsVM_Slots_NoProviderYet");
         return row.Model?.Trim() is { Length: > 0 } m
@@ -142,6 +150,7 @@ public sealed partial class SlotViewModel : Observable
 
     string TierRouteTip(string? providerName, string? modelId)
     {
+        if (IsProviderMissing) return Loc.T("SettingsVM_Slots_MissingProvider", Provider!.Trim());
         var row = settings.Providers.Row(providerName);
         if (row is null) return Loc.T("SettingsVM_Slots_AddProviderFirst");
         var effective = SlotRouting.SentModel(modelId, row.Model).Trim();
@@ -153,6 +162,14 @@ public sealed partial class SlotViewModel : Observable
     internal void RenameProvider(string from, string to)
     {
         if (ProviderConfig.SameName(Provider, from)) Provider = to;
+    }
+
+    internal void ClearIfProvider(string removedName)
+    {
+        if (!ProviderConfig.SameName(Provider, removedName)) return;
+        Provider = "";
+        Model = "";
+        if (IsChat) Effort = "";
     }
 
     internal void RefreshProviders(IReadOnlyList<SlotsViewModel.ProviderChoice> baseChoices)
@@ -172,7 +189,8 @@ public sealed partial class SlotViewModel : Observable
         }
 
         CollectionSync.ReplaceIfChanged(Providers, wanted);
-        OnPropertyChanged(nameof(ProviderChoice));
+        Notify(nameof(ProviderChoice), nameof(IsProviderMissing), nameof(ShowProvider));
+        if (IsChat) Notify(nameof(FallbackHint), nameof(RouteTip));
     }
 
     internal void RefreshProviderModels()
@@ -221,7 +239,7 @@ public sealed partial class SlotViewModel : Observable
         if (!isModel)
         {
             RefreshProviderModels();
-            OnPropertyChanged(nameof(ProviderChoice));
+            Notify(nameof(ProviderChoice), nameof(IsProviderMissing), nameof(ShowProvider));
         }
         switch (kind)
         {

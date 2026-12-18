@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
     bool confirmingDiscard;
     bool skipInitialActivate;
     internal bool OnboardingRequested { get; private set; }
+    internal bool HasUnsavedChanges => viewModel.IsDirty;
 
     public SettingsWindow() : this(new SettingsViewModel(new SettingsService(new AppSettings())), new History()) { }
 

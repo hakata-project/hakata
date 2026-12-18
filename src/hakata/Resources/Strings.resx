@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>Keep new Quick Translate popups pinned by default</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>Could not copy to clipboard</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>Switch profile?</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>A translation or voice recording is in progress. Switching profiles will cancel it.</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>Switch anyway</value>
+  </data>
 </root>

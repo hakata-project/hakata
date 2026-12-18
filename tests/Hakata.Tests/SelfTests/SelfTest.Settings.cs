@@ -1444,4 +1444,21 @@ public partial class SelfTest
         unhostedVm.CancelCommand.Execute(null);
         Assert.Equal(["en"], applierUnhosted.Applied);
     }
+
+    [AvaloniaFact]
+    public void RouteRuleAnyOtherLanguageWildcardHasLocalizedDisplayName()
+    {
+        using var http = new HttpClient();
+        var svc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+        });
+        using var vm = new SettingsViewModel(svc, http);
+
+        var wildcard = vm.RouteRuleSourceLanguages[0];
+        Assert.Equal(AppSettings.AnyOtherLanguageIso, wildcard.Iso);
+        Assert.False(string.IsNullOrWhiteSpace(wildcard.DisplayName));
+        Assert.Equal(Loc.T("Settings_Translation_AnyOtherLanguage"), wildcard.DisplayName);
+    }
 }

@@ -13,21 +13,29 @@ public sealed partial class SettingsViewModel
     // ---- save ------------------------------------------------------------
 
     /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
-    string? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl) =>
-        SettingsValidator.Validate(
+    string? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl)
+    {
+        var tierSlots = new List<(string Slot, string? ProviderName, string? Model)>(4)
+        {
+            ("Basic", Slots.BasicProvider, Slots.BasicModel),
+            ("Standard", Slots.StandardProvider, Slots.StandardModel),
+            ("Best", Slots.BestProvider, Slots.BestModel),
+        };
+        // Quick Translate with no provider override falls back to QuickTranslateTier (already validated above);
+        // only validate it directly when an explicit provider override is selected.
+        if (!string.IsNullOrWhiteSpace(Slots.QuickTranslateProvider))
+            tierSlots.Add(("Quick Translate", Slots.QuickTranslateProvider, Slots.QuickTranslateModel));
+
+        return SettingsValidator.Validate(
             rows.Select(r => r.ToConfig()).ToList(),
-            [
-                ("Basic", Slots.BasicProvider, Slots.BasicModel),
-                ("Standard", Slots.StandardProvider, Slots.StandardModel),
-                ("Best", Slots.BestProvider, Slots.BestModel),
-                ("Quick Translate", Slots.QuickTranslateProvider, Slots.QuickTranslateModel),
-            ],
+            tierSlots,
             speechUrl,
             soundUrl,
             ProxyUrl,
             CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList(),
             GlobalHotkeyEnabled,
             GlobalHotkey);
+    }
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
     internal void IgnoreUpdate(string tag) =>

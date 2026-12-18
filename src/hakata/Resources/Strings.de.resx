@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>Neue Quick-Translate-Popups standardmäßig angeheftet lassen</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>Kopieren in die Zwischenablage fehlgeschlagen</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>Profil wechseln?</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>Eine Übersetzung oder Sprachaufnahme läuft gerade. Durch den Profilwechsel wird sie abgebrochen.</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>Trotzdem wechseln</value>
+  </data>
 </root>

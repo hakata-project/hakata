@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -15,6 +17,7 @@ using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hakata;
@@ -2169,5 +2172,103 @@ public partial class SelfTest
         {
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
+    }
+
+    sealed class BlockingQuickCoordinatorProvider(
+        TaskCompletionSource started,
+        TaskCompletionSource release,
+        Action onCancel) : StubTranslationProvider
+    {
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            started.TrySetResult();
+            using var reg = ct.Register(onCancel);
+            await release.Task.WaitAsync(ct);
+            yield return "hallo";
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateCoordinatorIsIsolatedFromMainWindow()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mainCancelled = false;
+
+        var provider = new BlockingQuickCoordinatorProvider(started, release, () => mainCancelled = true);
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "de",
+        };
+        using var services = new ServiceCollection()
+            .AddHakata()
+            .AddSingleton<ITranslationProvider>(provider)
+            .AddSingleton(new SettingsService(settings))
+            .BuildServiceProvider();
+
+        var mainVm = services.GetRequiredService<TranslateViewModel>();
+        var qtFactory = services.GetRequiredService<Func<QuickTranslateWindow>>();
+
+        mainVm.InputText = "hello";
+        var mainTask = mainVm.TranslateCommand.ExecuteAsync(null);
+        await started.Task;
+
+        var qtWin = qtFactory();
+        var qtVm = Assert.IsType<QuickTranslateViewModel>(qtWin.DataContext);
+        qtVm.CancelCommand.Execute(null);
+        qtVm.Dispose();
+        qtWin.Close();
+
+        Assert.False(mainCancelled);
+        Assert.True(mainVm.IsBusy);
+
+        release.TrySetResult();
+        await mainTask;
+        Assert.Equal("hallo", mainVm.OutputText);
+    }
+
+    [Fact]
+    public void DoubleCtrlCRequiresSameForegroundWindowAndDetectsDifferentSecondCopy()
+    {
+        var tracker = new DoubleCtrlCTracker();
+        var t0 = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var browserHwnd = new IntPtr(0x1001);
+        var terminalHwnd = new IntPtr(0x2002);
+
+        // Press #1 in browser, Press #2 in terminal within window -> must NOT trigger.
+        Assert.False(tracker.OnPress(10, browserHwnd, t0, out _, out _));
+        Assert.False(tracker.OnPress(11, terminalHwnd, t0 + TimeSpan.FromMilliseconds(250), out _, out _));
+
+        // Second press in the same terminal window DOES trigger and reports sequence at press #2.
+        Assert.True(tracker.OnPress(12, terminalHwnd, t0 + TimeSpan.FromMilliseconds(500), out var seqBeforeFirst, out var seqAtSecond));
+        Assert.Equal(11u, seqBeforeFirst);
+        Assert.Equal(12u, seqAtSecond);
+
+        // DoubleCopyDetector hash snapshot + SeedCopy distinguishes same vs different text.
+        var detector = new DoubleCopyDetector();
+        Assert.False(detector.OnClipboardText("first", t0));
+        Assert.True(detector.TryCopyLastHash(t0 + TimeSpan.FromMilliseconds(200), out var firstHash));
+        Assert.NotNull(firstHash);
+        try
+        {
+            var sameHash = SHA256.HashData(Encoding.UTF8.GetBytes("first"));
+            var diffHash = SHA256.HashData(Encoding.UTF8.GetBytes("second"));
+            Assert.True(CryptographicOperations.FixedTimeEquals(firstHash, sameHash));
+            Assert.False(CryptographicOperations.FixedTimeEquals(firstHash, diffHash));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(firstHash);
+        }
+
+        // SeedCopy clears suppression and makes the new text the baseline for a subsequent double-copy.
+        detector.SuppressFor(TimeSpan.FromMilliseconds(600), t0 + TimeSpan.FromMilliseconds(200));
+        detector.SeedCopy("second", t0 + TimeSpan.FromMilliseconds(250));
+        Assert.True(detector.OnClipboardText("second", t0 + TimeSpan.FromMilliseconds(500)));
     }
 }

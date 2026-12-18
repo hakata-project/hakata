@@ -1,7 +1,11 @@
 using System;
+using System.ComponentModel;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Hakata.Models;
 using Hakata.ViewModels;
 
@@ -10,14 +14,66 @@ namespace Hakata.Views.Main;
 public partial class HistorySidebar : UserControl
 {
     HistoryViewModel? attachedHistory;
+    bool rightClickedEmptySpace;
 
     public HistorySidebar()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        HistoryList.AddHandler(PointerPressedEvent, OnHistoryListPointerPressed, RoutingStrategies.Tunnel);
+        if (HistoryList.ContextMenu is { } menu)
+        {
+            menu.Opening += OnContextMenuOpening;
+            menu.Closed += OnContextMenuClosed;
+        }
     }
 
     public void CloseContextMenu() => HistoryList.ContextMenu?.Close();
+
+    void OnHistoryListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(HistoryList).Properties.IsRightButtonPressed) return;
+        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item?.DataContext is HistoryEntry entry)
+        {
+            rightClickedEmptySpace = false;
+            var selected = HistoryList.SelectedItems;
+            if (selected is null || !selected.Contains(entry))
+            {
+                if (selected is { Count: > 0 })
+                    selected.Clear();
+                HistoryList.SelectedItem = entry;
+            }
+        }
+        else
+        {
+            rightClickedEmptySpace = true;
+        }
+    }
+
+    void OnContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        var empty = rightClickedEmptySpace;
+        rightClickedEmptySpace = false;
+        if (DataContext is not TranslateViewModel vm || vm.History.IsEmpty || empty ||
+            (HistoryList.SelectedItems?.Count ?? 0) == 0)
+        {
+            e.Cancel = true;
+            return;
+        }
+        vm.History.IsContextMenuOpen = true;
+    }
+
+    void OnContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        rightClickedEmptySpace = false;
+        if (DataContext is TranslateViewModel vm)
+        {
+            vm.History.IsContextMenuOpen = false;
+            if (vm.History.DeleteArmed)
+                vm.History.Disarm();
+        }
+    }
 
     void OnDataContextChanged(object? sender, EventArgs e)
     {

@@ -86,10 +86,27 @@ public static class AppServices
         services.AddTransient(CreateSettingsViewModel);
         services.AddTransient(CreateOnboardingViewModel);
 
+        static QuickTranslateViewModel CreateQuickTranslateViewModel(IServiceProvider sp)
+        {
+            var settingsSvc = sp.GetRequiredService<SettingsService>();
+            var hist = sp.GetRequiredService<History>();
+            var qtCoordinator = new TranslationCoordinator(
+                sp.GetRequiredService<ITranslationProvider>(),
+                settingsSvc.Settings,
+                hist);
+            return new QuickTranslateViewModel(
+                settingsSvc,
+                qtCoordinator,
+                hist,
+                sp.GetService<ISpeechProvider>(),
+                sp.GetService<ISpeechPlayer>(),
+                ownsCoordinator: true);
+        }
+
         services.AddTransient<MainWindow>();
         services.AddTransient<SettingsWindow>();
         services.AddTransient<OnboardingWindow>();
-        services.AddTransient<QuickTranslateViewModel>();
+        services.AddTransient(CreateQuickTranslateViewModel);
         services.AddTransient<QuickTranslateWindow>();
         // Construct transient dialog/popup windows and their IDisposable view models outside root
         // container tracking so closed popups are not retained in ServiceProvider._disposables forever;
@@ -101,7 +118,7 @@ public static class AppServices
         services.AddSingleton<Func<OnboardingWindow>>(sp => () => new OnboardingWindow(
             CreateOnboardingViewModel(sp)));
         services.AddSingleton<Func<QuickTranslateWindow>>(sp => () => new QuickTranslateWindow(
-            ActivatorUtilities.CreateInstance<QuickTranslateViewModel>(sp)));
+            CreateQuickTranslateViewModel(sp)));
         return services;
     }
 
@@ -245,5 +262,5 @@ sealed class NullProfileSwitcher : IProfileSwitcher
 {
     public static readonly NullProfileSwitcher Instance = new();
     public bool IsSwitching => false;
-    public Task<bool> SwitchProfileAsync(string name) => Task.FromResult(false);
+    public Task<ProfileSwitchResult> SwitchProfileAsync(string name) => Task.FromResult(ProfileSwitchResult.Failed);
 }

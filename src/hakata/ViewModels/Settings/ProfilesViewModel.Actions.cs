@@ -212,8 +212,8 @@ public sealed partial class ProfilesViewModel
         {
             if (switcher.IsSwitching) return; // a double-tap lands here while the first switch runs: no false error
             Say(""); // a previous refusal must not linger under a switch that is running now
-            var ok = await switcher.SwitchProfileAsync(row.Name);
-            if (!ok) Say(Loc.T("SettingsVM_Profiles_SwitchFailed"), error: true);
+            var result = await switcher.SwitchProfileAsync(row.Name);
+            if (result == ProfileSwitchResult.Failed) Say(Loc.T("SettingsVM_Profiles_SwitchFailed"), error: true);
         }
         Refresh();
     }

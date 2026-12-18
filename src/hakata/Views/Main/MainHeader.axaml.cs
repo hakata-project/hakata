@@ -79,7 +79,17 @@ public partial class MainHeader : UserControl
             return;
         }
         if (Application.Current is App app && !app.IsSwitching)
-            _ = SafeUi.Guard(() => app.SwitchProfileAsync(choice.Name));
+        {
+            _ = SafeUi.Guard(async () =>
+            {
+                var result = await app.SwitchProfileAsync(choice.Name);
+                if (result == ProfileSwitchResult.Failed && DataContext is TranslateViewModel vm)
+                {
+                    vm.Status = Loc.T("SettingsVM_Profiles_SwitchFailed");
+                    vm.IsError = true;
+                }
+            });
+        }
     }
 
     void OnManageProfiles(object? sender, RoutedEventArgs e)

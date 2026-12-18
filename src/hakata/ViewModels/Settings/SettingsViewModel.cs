@@ -604,6 +604,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>A row was renamed: the slots store names, so the rename carries them.</summary>
     internal void OnProviderRenamed(string? oldName, string? newName) { MarkDirty(); Slots.OnProviderRenamed(oldName, newName); }
 
+    /// <summary>A row was removed: clear any slot explicitly bound to it so stale provider/model pairs cannot linger or deadlock Save.</summary>
+    internal void OnProviderRemoved(string? removedName) { MarkDirty(); Slots.OnProviderRemoved(removedName); }
+
     /// <summary>The speech provider changed: the speech URL hint names the new endpoint.</summary>
     internal void OnSpeechProviderChanged() { MarkDirty(); OnPropertyChanged(nameof(SpeechUrlHint)); }
 
@@ -658,7 +661,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         var list = new List<LangItem>(concrete.Count + 1)
         {
-            new(AppSettings.AnyOtherLanguageIso, Loc.T("Settings_Translation_AnyOtherLanguage"), ""),
+            new(AppSettings.AnyOtherLanguageIso, Loc.T("Settings_Translation_AnyOtherLanguage"), "Settings_Translation_AnyOtherLanguage"),
         };
         list.AddRange(concrete);
         return list;

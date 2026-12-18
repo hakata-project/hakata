@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>新しいクイック翻訳ポップアップを既定でピン留め状態にする</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>クリップボードにコピーできませんでした</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>プロファイルを切り替えますか？</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>翻訳または音声録音が進行中です。プロファイルを切り替えるとキャンセルされます。</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>このまま切り替える</value>
+  </data>
 </root>

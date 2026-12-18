@@ -152,7 +152,7 @@ public partial class App : Application, IProfileSwitcher
     /// whole service graph (settings/history/providers) in-process, then shows a new MainWindow and
     /// closes the old one. A locked target profile prompts for its history password; a refused switch
     /// (target owned by another instance) or a cancelled unlock rolls back to the old profile.</summary>
-    public Task<bool> SwitchProfileAsync(string name) =>
+    public Task<ProfileSwitchResult> SwitchProfileAsync(string name) =>
         profileSession.SwitchProfileAsync(
             name,
             ApplicationLifetime as IClassicDesktopStyleApplicationLifetime,

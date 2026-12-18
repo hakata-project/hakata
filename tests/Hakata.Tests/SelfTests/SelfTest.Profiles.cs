@@ -1084,4 +1084,31 @@ public partial class SelfTest
             return weak;
         }
     }
+
+    sealed class StubProfileSwitcher(ProfileSwitchResult result) : IProfileSwitcher
+    {
+        public bool IsSwitching => false;
+        public Task<ProfileSwitchResult> SwitchProfileAsync(string name) => Task.FromResult(result);
+    }
+
+    [AvaloniaFact]
+    public async Task ProfilesViewModelCancelledSwitchShowsNoErrorAndFailedSwitchShowsError() => await WithTempHomeAsync(async _ =>
+    {
+        var baseDir = Profiles.BaseDir;
+        Profiles.Create(baseDir, "other");
+
+        var cancelSwitcher = new StubProfileSwitcher(ProfileSwitchResult.Cancelled);
+        var vmCancel = new ProfilesViewModel(cancelSwitcher);
+        var otherRow = Assert.Single(vmCancel.Rows, r => r.Name == "other");
+        await vmCancel.SwitchToCommand.ExecuteAsync(otherRow);
+        Assert.False(vmCancel.StatusIsError);
+        Assert.Equal("", vmCancel.Status);
+
+        var failSwitcher = new StubProfileSwitcher(ProfileSwitchResult.Failed);
+        var vmFail = new ProfilesViewModel(failSwitcher);
+        var otherRow2 = Assert.Single(vmFail.Rows, r => r.Name == "other");
+        await vmFail.SwitchToCommand.ExecuteAsync(otherRow2);
+        Assert.True(vmFail.StatusIsError);
+        Assert.Equal(Loc.T("SettingsVM_Profiles_SwitchFailed"), vmFail.Status);
+    });
 }

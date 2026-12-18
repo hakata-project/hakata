@@ -64,6 +64,7 @@ public sealed partial class SlotsViewModel : Observable
             [nameof(SlotViewModel.Provider)] = prefix + "Provider",
             [nameof(SlotViewModel.ModelText)] = prefix + "ModelText",
             [nameof(SlotViewModel.ProviderChoice)] = prefix + "ProviderChoice",
+            [nameof(SlotViewModel.ShowProvider)] = "Show" + prefix + "Provider",
         };
         if (includeEffort)
         {
@@ -75,7 +76,11 @@ public sealed partial class SlotsViewModel : Observable
         slot.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is { } name && map.TryGetValue(name, out var target))
+            {
                 OnPropertyChanged(target);
+                if (name == nameof(SlotViewModel.ShowProvider))
+                    OnPropertyChanged(nameof(ShowModelsProviderHeader));
+            }
         };
     }
 
@@ -140,6 +145,14 @@ public sealed partial class SlotsViewModel : Observable
         owner.RefreshSoundVoices();
     }
 
+    public bool ShowBasicProvider => Basic.ShowProvider;
+    public bool ShowStandardProvider => Standard.ShowProvider;
+    public bool ShowBestProvider => Best.ShowProvider;
+    public bool ShowQuickTranslateProvider => QuickTranslate.ShowProvider;
+    public bool ShowSpeechProvider => Speech.ShowProvider;
+    public bool ShowSoundProvider => Sound.ShowProvider;
+    public bool ShowModelsProviderHeader => ShowBasicProvider || ShowStandardProvider || ShowBestProvider;
+
     /// <summary>
     /// A row was renamed: the slots store names, not rows, so a rename has to carry them
     /// or they silently reroute.
@@ -157,6 +170,15 @@ public sealed partial class SlotsViewModel : Observable
         RefreshSlotProviders();
         RefreshProviderModels();
         RaiseSlotTexts();
+    }
+
+    /// <summary>A row was deleted: reset slots explicitly bound to it so stale models don't leak to another provider or deadlock Save.</summary>
+    internal void OnProviderRemoved(string? removedName)
+    {
+        var removed = removedName?.Trim() ?? "";
+        if (removed.Length == 0) return;
+        foreach (var slot in allSlots)
+            slot.ClearIfProvider(removed);
     }
 
     /// <summary>A row's default model changed: the efforts and prices read the model a slot sends to.</summary>

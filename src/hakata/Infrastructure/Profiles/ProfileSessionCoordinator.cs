@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -14,9 +15,10 @@ namespace Hakata.Infrastructure;
 /// active-profile pointer updates.</summary>
 internal sealed class ProfileSessionCoordinator
 {
+    bool confirming;
     bool switching;
 
-    public bool IsSwitching => switching;
+    public bool IsSwitching => confirming || switching;
 
     /// <summary>Runs startup profile selection (manager-only or auto-picker) and password unlock,
     /// returning the initialized DI container or <c>null</c> when startup should exit.</summary>
@@ -132,7 +134,7 @@ internal sealed class ProfileSessionCoordinator
     /// whole service graph (settings/history/providers) in-process, then shows a new MainWindow and
     /// closes the old one. A locked target profile prompts for its history password; a refused switch
     /// (target owned by another instance) or a cancelled unlock rolls back to the old profile.</summary>
-    public async Task<bool> SwitchProfileAsync(
+    public async Task<ProfileSwitchResult> SwitchProfileAsync(
         string name,
         IClassicDesktopStyleApplicationLifetime? desktop,
         Func<ServiceProvider?> getServices,
@@ -141,38 +143,80 @@ internal sealed class ProfileSessionCoordinator
     {
         var baseDir = Profiles.BaseDir;
         var newDir = Profiles.DirOf(baseDir, name);
-        if (newDir is null) return false;
-        if (Profiles.SameDir(newDir, AppSettings.Dir)) return true; // already active
-        if (switching) return false;
+        if (newDir is null) return ProfileSwitchResult.Failed;
+        if (Profiles.SameDir(newDir, AppSettings.Dir)) return ProfileSwitchResult.Switched; // already active
+        if (confirming || switching) return ProfileSwitchResult.Cancelled;
+
+        var oldWindow = desktop?.MainWindow;
+        var dialogOwner = oldWindow?.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? oldWindow;
+
+        // Confirm before setting switching=true (App.IsTransitioning) so open dialogs and active work
+        // are never silently discarded.
+        confirming = true;
+        try
+        {
+            if (oldWindow?.OwnedWindows.OfType<SettingsWindow>()
+                    .FirstOrDefault(w => w.IsVisible && w.HasUnsavedChanges) is { } dirtySettings)
+            {
+                var discard = await ConfirmWindow.AskAsync(
+                    dirtySettings,
+                    Loc.T("Settings_Discard_Title"),
+                    Loc.T("Settings_Discard_Message"),
+                    Loc.T("Settings_Discard_Confirm"),
+                    isDanger: true);
+                if (!discard) return ProfileSwitchResult.Cancelled;
+            }
+
+            if (oldWindow is MainWindow oldMainBusy &&
+                (oldMainBusy.ViewModel.IsBusy || oldMainBusy.ViewModel.IsExtraBusy ||
+                 oldMainBusy.ViewModel.Dictation.IsRecording || oldMainBusy.ViewModel.Dictation.IsTranscribing))
+            {
+                var proceed = await ConfirmWindow.AskAsync(
+                    dialogOwner ?? oldWindow,
+                    Loc.T("Dialog_SwitchProfileBusyTitle"),
+                    Loc.T("Dialog_SwitchProfileBusyMessage"),
+                    Loc.T("Dialog_SwitchProfileBusyConfirm"),
+                    isDanger: true);
+                if (!proceed) return ProfileSwitchResult.Cancelled;
+            }
+        }
+        finally
+        {
+            confirming = false;
+        }
+
         switching = true;
         try
         {
             // Keep the old profile's guard held until commit: another instance cannot steal oldDir
             // while a password prompt is open, and rollback is deterministic without retrying locks.
             using var pendingGuard = Program.Guard.TryBeginSwitch(newDir);
-            if (pendingGuard is null) return false; // another instance owns the target; old guard untouched
+            if (pendingGuard is null) return ProfileSwitchResult.Failed; // another instance owns the target; old guard untouched
             var oldDir = AppSettings.Dir;
             AppSettings.DirOverride = newDir;
-            var oldWindow = desktop?.MainWindow;
+            oldWindow = desktop?.MainWindow;
+            dialogOwner = oldWindow?.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? oldWindow;
             var oldServices = getServices();
             var committed = false;
             MainWindow? newWindow = null;
             ServiceProvider? newServices = null;
             try
             {
-                // disabling the old window and building the new graph must stay inside this try:
-                // the catch below is the only rollback path, and a throw before it would leave the
-                // old window disabled with the dir stuck on the new profile
-                if (oldWindow is not null) oldWindow.IsEnabled = false; // no input on the old window during the swap
+                // disabling the old window (and any modal dialog above it) and building the new graph
+                // must stay inside this try: the catch below is the only rollback path, and a throw
+                // before it would leave windows disabled with the dir stuck on the new profile
+                if (oldWindow is not null) oldWindow.IsEnabled = false;
+                if (dialogOwner is not null && !ReferenceEquals(dialogOwner, oldWindow))
+                    dialogOwner.IsEnabled = false;
                 byte[]? targetDek = null;
                 if (HistoryCrypto.ReadKey(newDir).Kind == HistoryCrypto.KeyKind.Password)
                 {
-                    var unlock = await PasswordWindow.PromptProfileUnlockAsync(oldWindow, newDir, name, allowSwitchProfile: false);
+                    var unlock = await PasswordWindow.PromptProfileUnlockAsync(dialogOwner, newDir, name, allowSwitchProfile: false);
                     if (unlock.Dek is null)
                         throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                     targetDek = unlock.Dek;
                 }
-                newServices = await CreateServicesAndUnlockAsync(oldWindow, targetDek)
+                newServices = await CreateServicesAndUnlockAsync(dialogOwner, targetDek)
                     ?? throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                 // build and show the new window before committing: everything up to here is still reversible
                 newWindow = newServices.GetRequiredService<MainWindow>();
@@ -190,11 +234,13 @@ internal sealed class ProfileSessionCoordinator
                 commitServices(newServices);
                 committed = true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // past the commit point there is nothing left to roll back to; unreachable today because
                 // the commit is the last statement of the try, and it must stay that way
-                if (committed) return true;
+                if (committed) return ProfileSwitchResult.Switched;
+                if (ex is not OperationCanceledException)
+                    Program.LogCrash(ex);
                 // oldDir's guard was never released: drop the staged target guard and restore oldDir
                 pendingGuard.Dispose();
                 AppSettings.DirOverride = oldDir;
@@ -203,8 +249,10 @@ internal sealed class ProfileSessionCoordinator
                 if (desktop is not null && !ReferenceEquals(desktop.MainWindow, oldWindow))
                     desktop.MainWindow = oldWindow;
                 if (oldWindow is MainWindow oldMainHotkeys) oldMainHotkeys.AttachHotkeys();
+                if (dialogOwner is not null && !ReferenceEquals(dialogOwner, oldWindow))
+                    dialogOwner.IsEnabled = true;
                 if (oldWindow is not null) oldWindow.IsEnabled = true;
-                return false;
+                return ex is OperationCanceledException ? ProfileSwitchResult.Cancelled : ProfileSwitchResult.Failed;
             }
             try { attachTray(newWindow, newServices.GetRequiredService<SettingsService>(), name); }
             catch (Exception) { /* best-effort after commit; post-commit cleanup below must still run */ }
@@ -230,7 +278,7 @@ internal sealed class ProfileSessionCoordinator
             // the swap is committed, so a pointer failure must not report a failed switch - but the next
             // plain launch would open the old profile; retry, then note it in the launch dir's crash log
             await SetActivePointerAsync(baseDir, name);
-            return true;
+            return ProfileSwitchResult.Switched;
         }
         finally
         {

@@ -115,6 +115,14 @@ public sealed partial class ProvidersViewModel : Observable
     internal ProviderRow? Row(string? providerName) =>
         ProviderConfig.FirstNamed(Rows, providerName, r => r.Label, null);
 
+    /// <summary>Exact provider match by name without falling back to the first row; null when empty or missing.</summary>
+    internal ProviderRow? RowExact(string? providerName)
+    {
+        var name = providerName?.Trim() ?? "";
+        if (name.Length == 0) return null;
+        return Rows.FirstOrDefault(r => ProviderConfig.SameName(r.Label, name));
+    }
+
     internal static string Url(ProviderRow? row) => row?.BaseUrl?.Trim() ?? "";
 
     internal IReadOnlyList<string> ChatIds(ProviderRow row) => row.AllChatIds;
@@ -231,10 +239,12 @@ public sealed partial class ProvidersViewModel : Observable
 
     internal void RemoveProvider(ProviderRow row)
     {
+        var removedName = row.Label;
         CancelRowTest(row);
         Rows.Remove(row);
         RefreshPrimaryBadges();
         NotifyCatalogState();
+        owner.OnProviderRemoved(removedName);
         owner.OnProvidersChanged();
         QueueModelsReload();
     }

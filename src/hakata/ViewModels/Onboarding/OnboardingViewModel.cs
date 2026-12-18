@@ -38,6 +38,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     bool applyingPreset;
     bool draftDirty;
     bool draftSkipped;
+    Dictionary<string, ModelPrice>? draftModelPrices;
     bool localScanStarted;
     bool syncingTargetLang;
     bool userPickedTargetLang;
@@ -221,7 +222,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
 
         Presets = ProviderPresetCatalog.All.Select(p => new ProviderPreset(p)).ToList();
 
-        selectedPreset = Presets[0];
+        // Re-running Setup Wizard from Settings must preserve existing providers instead of wiping them.
+        foreach (var existing in settings.Providers)
+        {
+            if (!string.IsNullOrWhiteSpace(existing.BaseUrl))
+                AddedProviders.Add(new AddedProviderItem(CloneProvider(existing)));
+        }
+
+        selectedPreset = AddedProviders.Count > 0 ? PickNextUnusedPreset() : Presets[0];
         ApplyPreset(selectedPreset, markDirty: false);
         AddedProviders.CollectionChanged += (_, _) =>
             Notify(nameof(HasAddedProviders), nameof(CanSkipStep), nameof(HasConfiguredProvider), nameof(ReadySummaryText));
@@ -428,6 +436,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             Models.Clear();
             ExtraModels.Clear();
             ExtraModelsExpanded = false;
+            draftModelPrices = null;
             draftDirty = markDirty;
             draftSkipped = false;
         }
@@ -591,10 +600,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         AddedProviders.Add(new AddedProviderItem(BuildDraftConfig()));
 
         // Pick the next preset not yet in AddedProviders so adding a second provider feels effortless
-        var nextPreset = Presets.FirstOrDefault(p =>
-                p.Id != "custom" &&
-                !AddedProviders.Any(a => ProviderConfig.SameName(a.Config.Name, p.DefaultName)))
-            ?? Presets[^1];
+        var nextPreset = PickNextUnusedPreset();
 
         applyingPreset = true;
         try
@@ -660,6 +666,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             foreach (var extra in item.Config.ExtraModels ?? [])
                 ExtraModels.Add(new ExtraModelRow(extra, Models, RemoveExtraModel, OnExtraModelEdited));
             ExtraModelsExpanded = ExtraModels.Count > 0;
+            draftModelPrices = ClonePrices(item.Config.ModelPrices);
             draftDirty = true;
             draftSkipped = false;
         }
@@ -844,6 +851,34 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         return null;
     }
 
+    ProviderPreset PickNextUnusedPreset() =>
+        Presets.FirstOrDefault(p =>
+            p.Id != "custom" &&
+            !AddedProviders.Any(a => ProviderConfig.SameName(a.Config.Name, p.DefaultName)))
+        ?? Presets[^1];
+
+    static Dictionary<string, ModelPrice> ClonePrices(Dictionary<string, ModelPrice>? source)
+    {
+        var copy = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+        if (source is null) return copy;
+        foreach (var (key, value) in source)
+        {
+            if (value is not null)
+                copy[key] = new ModelPrice { Input = value.Input, Output = value.Output };
+        }
+        return copy;
+    }
+
+    static ProviderConfig CloneProvider(ProviderConfig src) => new()
+    {
+        Name = src.Name ?? "",
+        BaseUrl = src.BaseUrl ?? "",
+        ApiKey = src.ApiKey ?? "",
+        Model = src.Model ?? "",
+        ExtraModels = [.. src.ExtraModels ?? []],
+        ModelPrices = ClonePrices(src.ModelPrices),
+    };
+
     ProviderConfig BuildDraftConfig() => new()
     {
         Name = ProviderName.Trim() is { Length: > 0 } name ? name : "Provider 1",
@@ -851,6 +886,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         ApiKey = ApiKey.Trim(),
         Model = Model.Trim(),
         ExtraModels = ProviderRow.ParseIds(ExtraModels.Select(r => r.Id)),
+        ModelPrices = ClonePrices(draftModelPrices),
     };
 
     List<ProviderConfig> CollectConfiguredProviders()

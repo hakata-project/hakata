@@ -1252,5 +1252,26 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void HistoryContextMenuArmedDeleteDoesNotLeakIntoFooter()
+    {
+        using var history = new History();
+        var entry = new HistoryEntry { From = "en", To = "fr", Source = "one", Output = "un" };
+        history.Add(entry);
+        var vm = new HistoryViewModel(history, _ => { }, _ => { });
+        vm.SelectedEntry = entry;
+
+        vm.IsContextMenuOpen = true;
+        vm.DeleteSelectedCommand.Execute(null); // arm from context menu
+        Assert.True(vm.DeleteArmed);
+        Assert.False(vm.ShowDeleteInFooter);
+
+        // Dismissing context menu disarms and keeps footer on Clear.
+        vm.IsContextMenuOpen = false;
+        vm.Disarm();
+        Assert.False(vm.DeleteArmed);
+        Assert.False(vm.ShowDeleteInFooter);
+    }
+
     // ---- end to end against a local mock endpoint ------------------------
 }

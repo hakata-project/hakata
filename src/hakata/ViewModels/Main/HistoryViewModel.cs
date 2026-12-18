@@ -113,7 +113,19 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
     public bool HasSelection => Selection.Count > 0;
     public bool HasMultiSelection => Selection.Count > 1;
-    public bool ShowDeleteInFooter => HasMultiSelection || DeleteArmed;
+    bool isContextMenuOpen;
+    internal bool IsContextMenuOpen
+    {
+        get => isContextMenuOpen;
+        set
+        {
+            if (isContextMenuOpen == value) return;
+            isContextMenuOpen = value;
+            OnPropertyChanged(nameof(ShowDeleteInFooter));
+        }
+    }
+
+    public bool ShowDeleteInFooter => HasMultiSelection || (DeleteArmed && !IsContextMenuOpen);
     public bool HasSummary => TotalCount > 0 && !HasMultiSelection;
     public string SummaryLabel
     {

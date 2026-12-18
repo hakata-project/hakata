@@ -169,14 +169,14 @@
               <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
                 <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
                            Text="{loc:Tr Settings_Common_Provider_Label}"
-                           IsVisible="{Binding Providers.HasMultipleProviders}"/>
+                           IsVisible="{Binding Slots.ShowQuickTranslateProvider}"/>
                 <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
               </Grid>
               <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
             </Grid>
 
             <c:TierRoutingRow Title="{loc:Tr Settings_Models_Quick_Title}" Subtitle="{loc:Tr Settings_Models_Quick_Subtitle}"
-                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              ShowProvider="{Binding Slots.ShowQuickTranslateProvider}"
                               Providers="{Binding Slots.QuickTranslateProviders}"
                               SelectedProvider="{Binding Slots.QuickTranslateProviderChoice, Mode=TwoWay}"
                               ProviderTemplate="{StaticResource ProviderChoiceTemplate}"

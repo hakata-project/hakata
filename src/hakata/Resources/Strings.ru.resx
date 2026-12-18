@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>Открывать новые окна Quick Translate закреплёнными по умолчанию</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>Не удалось скопировать в буфер обмена</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>Переключить профиль?</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>Идёт перевод или запись голоса. Переключение профиля отменит текущую операцию.</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>Всё равно переключить</value>
+  </data>
 </root>

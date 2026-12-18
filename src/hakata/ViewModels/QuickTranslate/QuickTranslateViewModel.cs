@@ -25,6 +25,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 {
     readonly SettingsService settingsService;
     readonly TranslationCoordinator coordinator;
+    readonly bool ownsCoordinator;
     readonly History? history;
     int run;
     bool disposed;
@@ -155,10 +156,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         TranslationCoordinator coordinator,
         History? history = null,
         ISpeechProvider? speechProvider = null,
-        ISpeechPlayer? speechPlayer = null)
+        ISpeechPlayer? speechPlayer = null,
+        bool ownsCoordinator = false)
     {
         this.settingsService = settingsService;
         this.coordinator = coordinator;
+        this.ownsCoordinator = ownsCoordinator;
         this.history = history;
         secretGuard = new SecretGuardViewModel(settings);
         secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
@@ -1422,5 +1425,6 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;
         if (IsBusy) coordinator.Cancel();
+        if (ownsCoordinator) coordinator.Dispose();
     }
 }

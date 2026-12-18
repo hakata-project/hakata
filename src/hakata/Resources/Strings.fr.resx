@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>Garder les nouvelles fenêtres Quick Translate épinglées par défaut</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>Impossible de copier dans le presse-papiers</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>Changer de profil ?</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>Une traduction ou un enregistrement vocal est en cours. Changer de profil l'annulera.</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>Changer quand même</value>
+  </data>
 </root>

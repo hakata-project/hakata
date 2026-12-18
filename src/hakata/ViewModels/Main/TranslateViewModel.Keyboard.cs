@@ -46,7 +46,7 @@ public partial class TranslateViewModel
         void FocusInput();
         Task OpenSettingsAsync();
         Task<string?> GetClipboardTextAsync();
-        Task SetClipboardTextAsync(string text);
+        Task<bool> SetClipboardTextAsync(string text);
     }
 
     internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
@@ -175,7 +175,16 @@ public partial class TranslateViewModel
     /// run's own status line, which comes back when the acknowledgement ends.</summary>
     public async Task CopyTextAsync(string text)
     {
-        if (KeyboardHost is { } host) await host.SetClipboardTextAsync(text);
+        if (KeyboardHost is { } host)
+        {
+            if (!await host.SetClipboardTextAsync(text))
+            {
+                Cts.CancelAndDispose(ref copyStatusCts);
+                Status = Loc.T("VM_Translate_CopyFailed");
+                IsError = true;
+                return;
+            }
+        }
         var copiedText = Loc.T("VM_Translate_Copied");
         if (!string.Equals(Status, copiedStatusText, StringComparison.Ordinal) &&
             !string.Equals(Status, copiedText, StringComparison.Ordinal))

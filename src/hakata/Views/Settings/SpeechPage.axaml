@@ -47,7 +47,7 @@
           <StackPanel Spacing="10">
             <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
                            Description="{loc:Tr Settings_Speech_SttProvider_Desc}"
-                           IsVisible="{Binding Providers.HasMultipleProviders}">
+                           IsVisible="{Binding Slots.ShowSpeechProvider}">
               <c:SearchablePicker x:Name="SpeechProviderBox" Width="260" ShowSearch="False"
                                   ItemsSource="{Binding Slots.SpeechProviders}"
                                   SelectedItem="{Binding Slots.SpeechProviderChoice, Mode=TwoWay}"
@@ -57,7 +57,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
                            Description="{loc:Tr Settings_Speech_Default_Desc}"
-                           ShowDivider="{Binding Providers.HasMultipleProviders}"
+                           ShowDivider="{Binding Slots.ShowSpeechProvider}"
                            HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
               <c:ModelPicker x:Name="SpeechModelBox" Width="260"
                              Text="{Binding Slots.SpeechModel, Mode=TwoWay}"
@@ -94,7 +94,7 @@
           <StackPanel Spacing="10">
             <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
                            Description="{loc:Tr Settings_Speech_TtsProvider_Desc}"
-                           IsVisible="{Binding Providers.HasMultipleProviders}">
+                           IsVisible="{Binding Slots.ShowSoundProvider}">
               <c:SearchablePicker x:Name="SoundProviderBox" Width="260" ShowSearch="False"
                                   ItemsSource="{Binding Slots.SoundProviders}"
                                   SelectedItem="{Binding Slots.SoundProviderChoice, Mode=TwoWay}"
@@ -104,7 +104,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
                            Description="{loc:Tr Settings_Speech_Default_Desc}"
-                           ShowDivider="{Binding Providers.HasMultipleProviders}"
+                           ShowDivider="{Binding Slots.ShowSoundProvider}"
                            HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
               <c:ModelPicker x:Name="SoundModelBox" Width="260"
                              Text="{Binding Slots.SoundModel, Mode=TwoWay}"

@@ -38,6 +38,35 @@ public sealed class DoubleCopyDetector
         lock (gate) ResetCore();
     }
 
+    /// <summary>Copies the digest of the most recent clipboard copy if it falls within <see cref="maxInterval"/>.</summary>
+    public bool TryCopyLastHash(DateTimeOffset now, out byte[]? hashCopy)
+    {
+        lock (gate)
+        {
+            if (lastTextHash is not null && now - lastCopyAt <= maxInterval)
+            {
+                hashCopy = (byte[])lastTextHash.Clone();
+                return true;
+            }
+            hashCopy = null;
+            return false;
+        }
+    }
+
+    /// <summary>Records <paramref name="text"/> as the baseline first copy (clearing any active suppression)
+    /// when a second Ctrl+C copied different text than the first.</summary>
+    public void SeedCopy(string? text, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            suppressUntil = DateTimeOffset.MinValue;
+            ResetCore();
+            if (string.IsNullOrWhiteSpace(text)) return;
+            lastCopyAt = now;
+            lastTextHash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
+        }
+    }
+
     void ResetCore()
     {
         lastCopyAt = DateTimeOffset.MinValue;
@@ -104,6 +133,7 @@ public sealed class DoubleCtrlCTracker
     readonly TimeSpan maxInterval;
     DateTimeOffset lastPressAt = DateTimeOffset.MinValue;
     uint seqBeforeFirst;
+    IntPtr firstForeground;
     DateTimeOffset suppressUntil = DateTimeOffset.MinValue;
 
     public DoubleCtrlCTracker(TimeSpan? minInterval = null, TimeSpan? maxInterval = null)
@@ -119,34 +149,52 @@ public sealed class DoubleCtrlCTracker
             var until = now + duration;
             if (until > suppressUntil) suppressUntil = until;
             lastPressAt = DateTimeOffset.MinValue;
+            firstForeground = IntPtr.Zero;
         }
     }
 
     public void Reset()
     {
-        lock (gate) lastPressAt = DateTimeOffset.MinValue;
+        lock (gate)
+        {
+            lastPressAt = DateTimeOffset.MinValue;
+            firstForeground = IntPtr.Zero;
+        }
     }
 
-    public bool OnPress(uint clipboardSequence, DateTimeOffset now, out uint sequenceBeforeFirstPress)
+    public bool OnPress(uint clipboardSequence, DateTimeOffset now, out uint sequenceBeforeFirstPress) =>
+        OnPress(clipboardSequence, IntPtr.Zero, now, out sequenceBeforeFirstPress, out _);
+
+    public bool OnPress(
+        uint clipboardSequence,
+        IntPtr foreground,
+        DateTimeOffset now,
+        out uint sequenceBeforeFirstPress,
+        out uint sequenceAtSecondPress)
     {
         lock (gate)
         {
             sequenceBeforeFirstPress = 0;
+            sequenceAtSecondPress = 0;
             if (now <= suppressUntil) return false;
 
+            var sameWindow = foreground == IntPtr.Zero || firstForeground == IntPtr.Zero || foreground == firstForeground;
             var elapsed = now - lastPressAt;
-            if (lastPressAt != DateTimeOffset.MinValue && elapsed < minInterval)
+            if (lastPressAt != DateTimeOffset.MinValue && sameWindow && elapsed < minInterval)
                 return false;
 
-            if (lastPressAt != DateTimeOffset.MinValue && elapsed <= maxInterval)
+            if (lastPressAt != DateTimeOffset.MinValue && sameWindow && elapsed <= maxInterval)
             {
                 sequenceBeforeFirstPress = seqBeforeFirst;
+                sequenceAtSecondPress = clipboardSequence;
                 lastPressAt = DateTimeOffset.MinValue;
+                firstForeground = IntPtr.Zero;
                 return true;
             }
 
             lastPressAt = now;
             seqBeforeFirst = clipboardSequence;
+            firstForeground = foreground;
             return false;
         }
     }

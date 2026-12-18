@@ -23,6 +23,7 @@ public partial class QuickTranslateWindow : Window
     bool userResized;
     PixelPoint? anchorCursor;
     bool placedAboveCursor;
+    int deactivationGen;
 
     public QuickTranslateWindow() : this(null!) { }
 
@@ -70,6 +71,11 @@ public partial class QuickTranslateWindow : Window
             }
         }
 
+        var modelFlyout = ModelButton.Flyout;
+        var srcFlyout = SourceBox.ContextFlyout;
+        var outFlyout = OutputBox.ContextFlyout;
+        var statusFlyout = StatusText.ContextFlyout;
+
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.ActivateRequested += OnActivateRequested;
         viewModel.TriggerLoaded += OnTriggerLoaded;
@@ -79,6 +85,13 @@ public partial class QuickTranslateWindow : Window
         {
             isClosed = true;
             outputScrollPin.Detach();
+            SourceLangCombo.DropDownClosed -= OnComboDropDownClosed;
+            TargetLangCombo.DropDownClosed -= OnComboDropDownClosed;
+            PresetCombo.DropDownClosed -= OnComboDropDownClosed;
+            if (modelFlyout is not null) modelFlyout.Closed -= OnFlyoutClosed;
+            if (srcFlyout is not null) srcFlyout.Closed -= OnFlyoutClosed;
+            if (outFlyout is not null) outFlyout.Closed -= OnFlyoutClosed;
+            if (statusFlyout is not null) statusFlyout.Closed -= OnFlyoutClosed;
             viewModel.CloseRequested -= OnCloseRequested;
             viewModel.ActivateRequested -= OnActivateRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
@@ -102,11 +115,19 @@ public partial class QuickTranslateWindow : Window
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
         PresetCombo.DropDownClosed += OnComboDropDownClosed;
+        if (modelFlyout is not null) modelFlyout.Closed += OnFlyoutClosed;
+        if (srcFlyout is not null) srcFlyout.Closed += OnFlyoutClosed;
+        if (outFlyout is not null) outFlyout.Closed += OnFlyoutClosed;
+        if (statusFlyout is not null) statusFlyout.Closed += OnFlyoutClosed;
         SizeChanged += OnWindowSizeChanged;
 
         Opened += (_, _) => ScheduleInitialFocus();
-        Activated += (_, _) => hasBeenActivated = true;
-        Deactivated += (_, _) => _ = HandleDeactivatedAsync();
+        Activated += (_, _) =>
+        {
+            hasBeenActivated = true;
+            deactivationGen++;
+        };
+        Deactivated += (_, _) => ScheduleDeactivationCheck();
     }
 
     bool IsAnyDropDownOpen =>
@@ -125,6 +146,8 @@ public partial class QuickTranslateWindow : Window
     {
         var vm = DataContext as QuickTranslateViewModel;
         var choice = (sender as Button)?.CommandParameter as QuickModelChoice;
+        deactivationGen++;
+        if (!isClosed && IsVisible) Activate();
         ModelButton.Flyout?.Hide();
         if (vm is not null && choice is not null)
             vm.PickModel(choice);
@@ -147,11 +170,17 @@ public partial class QuickTranslateWindow : Window
         vm.OpenSettingsForErrorCommand.Execute(null);
     }
 
-    async Task HandleDeactivatedAsync()
+    void ScheduleDeactivationCheck()
+    {
+        var gen = ++deactivationGen;
+        _ = HandleDeactivatedAsync(gen);
+    }
+
+    async Task HandleDeactivatedAsync(int gen)
     {
         if (isClosed || !hasBeenActivated || !IsVisible) return;
-        await Task.Delay(60);
-        if (isClosed || !hasBeenActivated || !IsVisible || IsActive) return;
+        await Task.Delay(80);
+        if (gen != deactivationGen || isClosed || !hasBeenActivated || !IsVisible || IsActive) return;
         if (IsAnyDropDownOpen) return;
         if (DataContext is QuickTranslateViewModel vm && (vm.IsInserting || vm.IsPinned)) return;
         Close();
@@ -185,8 +214,19 @@ public partial class QuickTranslateWindow : Window
 
     void OnComboDropDownClosed(object? sender, EventArgs e)
     {
-        if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
-            Focus();
+        if (IsActive)
+        {
+            if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
+                Focus();
+            return;
+        }
+        ScheduleDeactivationCheck();
+    }
+
+    void OnFlyoutClosed(object? sender, EventArgs e)
+    {
+        if (!IsActive)
+            ScheduleDeactivationCheck();
     }
 
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)

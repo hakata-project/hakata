@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Material.Icons;
@@ -426,8 +427,12 @@ public partial class UiTests : SelfTestBase
         public System.Threading.Tasks.Task OpenSettingsAsync() => System.Threading.Tasks.Task.CompletedTask;
         public async System.Threading.Tasks.Task<string?> GetClipboardTextAsync() =>
             clipboard is { } cb ? await cb.TryGetTextAsync() : null;
-        public System.Threading.Tasks.Task SetClipboardTextAsync(string text) =>
-            clipboard is { } cb ? cb.SetTextAsync(text) : System.Threading.Tasks.Task.CompletedTask;
+        public async System.Threading.Tasks.Task<bool> SetClipboardTextAsync(string text)
+        {
+            if (clipboard is not { } cb) return false;
+            await cb.SetTextAsync(text);
+            return true;
+        }
     }
 
     [AvaloniaFact]
@@ -1123,5 +1128,98 @@ public partial class UiTests : SelfTestBase
                 quick.Close();
             }
         });
+    }
+
+    sealed class FailingClipboardKeyboardHost : TranslateViewModel.IKeyboardHost
+    {
+        public void FocusInput() { }
+        public System.Threading.Tasks.Task OpenSettingsAsync() => System.Threading.Tasks.Task.CompletedTask;
+        public System.Threading.Tasks.Task<string?> GetClipboardTextAsync() => System.Threading.Tasks.Task.FromResult<string?>(null);
+        public System.Threading.Tasks.Task<bool> SetClipboardTextAsync(string text) => System.Threading.Tasks.Task.FromResult(false);
+    }
+
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task CopyFailureReportsErrorInsteadOfCopied()
+    {
+        using var services = AppServices.Create();
+        var vm = services.GetRequiredService<TranslateViewModel>();
+        vm.KeyboardHost = new FailingClipboardKeyboardHost();
+        vm.OutputText = "bonjour";
+
+        await vm.CopyOutputAsync();
+
+        Assert.True(vm.IsError);
+        Assert.Equal(Loc.T("VM_Translate_CopyFailed"), vm.Status);
+        Assert.NotEqual(Loc.T("VM_Translate_Copied"), vm.Status);
+    }
+
+    [AvaloniaFact]
+    public void PickerListAltGrModifiersDoNotTriggerShortcuts()
+    {
+        var list = new PickerList
+        {
+            ShowSearch = true,
+            Items =
+            [
+                new PickerRow("pl", "Polish", HasRowAction: true),
+                new PickerRow("es", "Spanish", HasRowAction: true),
+            ],
+        };
+        var win = new Window { Content = list, Width = 320, Height = 360 };
+        win.Show();
+        try
+        {
+            Pump(4);
+            var actionCount = 0;
+            list.RowActionInvoked += (_, _) => actionCount++;
+
+            var searchBox = VisualExtensions.GetVisualDescendants(list).OfType<TextBox>().First();
+            searchBox.Text = "pol";
+
+            // AltGr emits Control | Alt on Windows European layouts.
+            var altGr = KeyModifiers.Control | KeyModifiers.Alt;
+            foreach (var key in new[] { Key.S, Key.D, Key.C, Key.L })
+            {
+                var args = new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = key,
+                    KeyModifiers = altGr,
+                    Source = searchBox,
+                };
+                searchBox.RaiseEvent(args);
+                Assert.False(args.Handled, $"AltGr+{key} must not be swallowed as a picker shortcut");
+            }
+
+            Assert.Equal(0, actionCount);
+            Assert.Equal("pol", searchBox.Text);
+
+            // Clean Ctrl+L still clears the search box, and clean Alt+S still invokes row action.
+            var clearArgs = new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.L,
+                KeyModifiers = KeyModifiers.Control,
+                Source = searchBox,
+            };
+            searchBox.RaiseEvent(clearArgs);
+            Assert.True(clearArgs.Handled);
+            Assert.Equal("", searchBox.Text);
+
+            var starArgs = new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.S,
+                KeyModifiers = KeyModifiers.Alt,
+                Source = searchBox,
+            };
+            searchBox.RaiseEvent(starArgs);
+            Assert.True(starArgs.Handled);
+            Assert.Equal(1, actionCount);
+        }
+        finally
+        {
+            win.Close();
+        }
     }
 }

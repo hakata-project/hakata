@@ -33,11 +33,20 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     Task TranslateViewModel.IKeyboardHost.OpenSettingsAsync() => OpenSettingsAsync();
     async Task<string?> TranslateViewModel.IKeyboardHost.GetClipboardTextAsync() =>
         Clipboard is { } cb ? await cb.TryGetTextAsync() : null;
-    Task TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text)
+    async Task<bool> TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text)
     {
         if (hotkeyService is not null)
-            return hotkeyService.TryCopyTextAsync(text, Clipboard);
-        return Clipboard is { } cb ? cb.SetTextAsync(text) : Task.CompletedTask;
+            return await hotkeyService.TryCopyTextAsync(text, Clipboard);
+        if (Clipboard is not { } cb) return false;
+        try
+        {
+            await cb.SetTextAsync(text);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     readonly DispatcherTimer agoTimer;

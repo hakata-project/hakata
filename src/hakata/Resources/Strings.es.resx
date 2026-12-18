@@ -4661,4 +4661,16 @@
   <data name="Settings_Display_QuickPinByDefault_Tip" xml:space="preserve">
     <value>Mantener fijadas por defecto las nuevas ventanas de Quick Translate</value>
   </data>
+  <data name="VM_Translate_CopyFailed" xml:space="preserve">
+    <value>No se pudo copiar al portapapeles</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyTitle" xml:space="preserve">
+    <value>¿Cambiar de perfil?</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyMessage" xml:space="preserve">
+    <value>Hay una traducción o grabación de voz en curso. Cambiar de perfil la cancelará.</value>
+  </data>
+  <data name="Dialog_SwitchProfileBusyConfirm" xml:space="preserve">
+    <value>Cambiar de todos modos</value>
+  </data>
 </root>

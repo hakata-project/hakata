@@ -345,10 +345,10 @@ public partial class UiTests
     sealed class RecordingProfileSwitcher(System.Action<string> onSwitch) : IProfileSwitcher
     {
         public bool IsSwitching => false;
-        public System.Threading.Tasks.Task<bool> SwitchProfileAsync(string name)
+        public System.Threading.Tasks.Task<ProfileSwitchResult> SwitchProfileAsync(string name)
         {
             onSwitch(name);
-            return System.Threading.Tasks.Task.FromResult(true);
+            return System.Threading.Tasks.Task.FromResult(ProfileSwitchResult.Switched);
         }
     }
 }
