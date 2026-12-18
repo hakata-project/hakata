@@ -217,9 +217,12 @@ public static class SettingsSearchIndex
                 return hasRows;
 
             default:
-                var anyRow = node is Control ctrl && TryAddControlEntries(ctrl, tabIndex, tab, tabLabel, currentSection, entries, ref order);
+                var nextDefaultSection = node is Control named && named.Name == "ProfileInspectorSection"
+                    ? Loc.T("Settings_Search_ManageProfiles")
+                    : currentSection;
+                var anyRow = node is Control ctrl && TryAddControlEntries(ctrl, tabIndex, tab, tabLabel, nextDefaultSection, entries, ref order);
                 foreach (var child in node.GetLogicalChildren())
-                    anyRow |= Walk(child, tabIndex, tab, tabLabel, currentSection, entries, ref order);
+                    anyRow |= Walk(child, tabIndex, tab, tabLabel, nextDefaultSection, entries, ref order);
                 return anyRow;
         }
     }
@@ -301,6 +304,9 @@ public static class SettingsSearchIndex
                 AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
                     Loc.T("Settings_Search_CloneProfile_Title"),
                     Loc.T("Settings_Search_CloneProfile_Desc"), null, control, ref order);
+                return true;
+
+            case "DeleteProfileButton":
                 AddEntry(entries, tabIndex, tab, tabLabel, currentSection,
                     Loc.T("Settings_Search_DeleteProfile_Title"),
                     Loc.T("Settings_Search_DeleteProfile_Desc"), null, control, ref order);

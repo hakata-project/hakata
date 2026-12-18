@@ -3,6 +3,7 @@
              xmlns:c="using:Hakata.Controls"
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:m="using:Hakata.Models"
+             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.PresetsPage"
              x:DataType="vm:PresetsViewModel"
@@ -23,53 +24,93 @@
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
-        <Border Classes="card page" Padding="12,10">
+      <StackPanel Spacing="12">
+        <!-- Saved presets list card -->
+        <Border Classes="card page" Padding="14,12">
           <StackPanel Spacing="0">
-            <TextBlock Text="{loc:Tr Settings_Presets_Empty}" Classes="hint" Margin="4,4"
-                       IsVisible="{Binding !Items.Count}"/>
-            <ListBox x:Name="PresetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
-                     MaxHeight="240" IsVisible="{Binding !!Items.Count}"
+            <Border Classes="emptyState" IsVisible="{Binding !Items.Count}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <mi:MaterialIcon Kind="BookmarkMultipleOutline" IconSize="18"
+                                 Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{loc:Tr Settings_Presets_Empty}" Classes="hint"
+                           VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+
+            <ListBox x:Name="PresetList" Classes="accentList"
+                     ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                     MaxHeight="250" IsVisible="{Binding !!Items.Count}"
                      AutomationProperties.Name="{loc:Tr Settings_Presets_List_AutoName}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="m:TranslationPreset">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Name}" Classes="title" VerticalAlignment="Center"/>
-                  <TextBlock Text="{Binding Context}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:TranslationPreset">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                            Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                            BorderThickness="1" VerticalAlignment="Center">
+                      <mi:MaterialIcon Kind="BookmarkOutline" IconSize="16"
+                                       Foreground="{DynamicResource AccentForeground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Context}" Classes="hint"
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </StackPanel>
         </Border>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Presets_Manage_Header}"
-                           Description="{loc:Tr Settings_Presets_Manage_Desc}">
-          <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBox x:Name="NewPresetNameBox" Text="{Binding NewPresetName, Mode=TwoWay}" PlaceholderText="{loc:Tr Settings_Presets_Name_Placeholder}"
-                     AutomationProperties.Name="{loc:Tr Settings_Presets_Name_AutoName}"/>
-            <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="ContentSaveOutline" Label="{loc:Tr Settings_Presets_SaveAs_Label}"
-                          Command="{Binding AddPresetCommand}"
-                          ToolTip.Tip="{loc:Tr Settings_Presets_SaveAs_Tip}"
-                          AutomationProperties.Name="{loc:Tr Settings_Presets_SaveAs_Label}"/>
-            <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="PencilOutline" Label="{loc:Tr Settings_Common_Rename_Label}"
-                          Command="{Binding RenamePresetCommand}"
-                          ToolTip.Tip="{loc:Tr Settings_Presets_Rename_Tip}"
-                          AutomationProperties.Name="{loc:Tr Settings_Presets_Rename_AutoName}"/>
-          </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:IconButton Classes="settings" Icon="ArrowUp" Label="{loc:Tr Settings_Common_MoveUp_Label}" Command="{Binding MoveUpCommand}"
-                          ToolTip.Tip="{loc:Tr Settings_Presets_MoveUp_Tip}"
-                          AutomationProperties.Name="{loc:Tr Settings_Presets_MoveUp_AutoName}"/>
-            <c:IconButton Classes="settings" Icon="ArrowDown" Label="{loc:Tr Settings_Common_MoveDown_Label}" Command="{Binding MoveDownCommand}"
-                          ToolTip.Tip="{loc:Tr Settings_Presets_MoveDown_Tip}"
-                          AutomationProperties.Name="{loc:Tr Settings_Presets_MoveDown_AutoName}"/>
-            <c:IconButton Classes="settings" Icon="Delete" Label="{Binding DeleteText}" Command="{Binding DeletePresetCommand}"
-                          Classes.armed="{Binding DeleteArmed}"
-                          ToolTip.Tip="{Binding DeleteTip}"
-                          AutomationProperties.Name="{Binding DeleteAutomationName}"/>
-          </StackPanel>
+        <!-- Manage presets card -->
+        <c:SettingsSection Icon="BookmarkPlusOutline"
+                           Header="{loc:Tr Settings_Presets_Manage_Header}"
+                           Description="{loc:Tr Settings_Presets_Manage_Desc}"
+                           Spacing="12">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBox x:Name="NewPresetNameBox" Text="{Binding NewPresetName, Mode=TwoWay}"
+                       PlaceholderText="{loc:Tr Settings_Presets_Name_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Presets_Name_AutoName}">
+                <TextBox.InnerLeftContent>
+                  <mi:MaterialIcon Kind="BookmarkOutline" IconSize="15" Margin="9,0,0,0"
+                                   VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource TextMuted}"/>
+                </TextBox.InnerLeftContent>
+              </TextBox>
+              <c:IconButton Classes="settings fieldRow primary" Grid.Column="1" Icon="ContentSaveOutline"
+                            Label="{loc:Tr Settings_Presets_SaveAs_Label}"
+                            Command="{Binding AddPresetCommand}"
+                            ToolTip.Tip="{loc:Tr Settings_Presets_SaveAs_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Presets_SaveAs_Label}"/>
+              <c:IconButton Classes="settings fieldRow" Grid.Column="2" Icon="PencilOutline"
+                            Label="{loc:Tr Settings_Common_Rename_Label}"
+                            Command="{Binding RenamePresetCommand}"
+                            ToolTip.Tip="{loc:Tr Settings_Presets_Rename_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_Presets_Rename_AutoName}"/>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <c:IconButton Classes="settings" Icon="ArrowUp" Label="{loc:Tr Settings_Common_MoveUp_Label}"
+                              Command="{Binding MoveUpCommand}"
+                              ToolTip.Tip="{loc:Tr Settings_Presets_MoveUp_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Presets_MoveUp_AutoName}"/>
+                <c:IconButton Classes="settings" Icon="ArrowDown" Label="{loc:Tr Settings_Common_MoveDown_Label}"
+                              Command="{Binding MoveDownCommand}"
+                              ToolTip.Tip="{loc:Tr Settings_Presets_MoveDown_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Presets_MoveDown_AutoName}"/>
+              </StackPanel>
+              <c:IconButton Grid.Column="1" Classes="settings" Icon="Delete" Label="{Binding DeleteText}"
+                            Command="{Binding DeletePresetCommand}"
+                            Classes.armed="{Binding DeleteArmed}"
+                            ToolTip.Tip="{Binding DeleteTip}"
+                            AutomationProperties.Name="{Binding DeleteAutomationName}"/>
+            </Grid>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

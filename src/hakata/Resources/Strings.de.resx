@@ -2160,6 +2160,9 @@
   <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
     <value>Startstandard</value>
   </data>
+  <data name="Settings_Profiles_Badge_Protected" xml:space="preserve">
+    <value>Geschützt</value>
+  </data>
   <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
     <value>Profilpasswort ändern</value>
   </data>
@@ -2204,6 +2207,12 @@
   </data>
   <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
     <value>Neuer Name für geklontes Profil…</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Desc" xml:space="preserve">
+    <value>Diesen Arbeitsbereich und seine lokalen Daten dauerhaft zurücksetzen oder löschen</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Title" xml:space="preserve">
+    <value>Arbeitsbereich entfernen</value>
   </data>
   <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
     <value>Ausgewähltes Profil und alle zugehörigen Daten löschen</value>
@@ -2300,6 +2309,9 @@
   </data>
   <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
     <value>Ausgewähltes Profil umbenennen</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Title" xml:space="preserve">
+    <value>Name des Arbeitsbereichs</value>
   </data>
   <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
     <value>Gesperrtes Profil zurücksetzen</value>

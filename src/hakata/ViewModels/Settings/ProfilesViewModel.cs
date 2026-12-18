@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Material.Icons;
 using Hakata.Infrastructure;
 using Hakata.Models;
 
@@ -43,8 +44,14 @@ public sealed partial class ProfilesViewModel : Observable
     public string SelectedDir => Selected?.Dir ?? "";
     public string SelectedSubtitle => Selected?.Subtitle ?? "";
     public string SelectedHeader => Selected is { } row ? row.Name : Loc.T("SettingsVM_Profiles_SelectedHeaderFallback");
+    public bool SelectedIsRunning => Selected is { IsRunning: true };
+    public bool SelectedIsRunningElsewhere => Selected is { Running: true };
+    public bool SelectedIsLaunchDefault => Selected is { IsLaunchDefault: true };
     public bool SelectedIsProtected => Selected is { IsProtected: true };
     public bool SelectedIsUnprotected => Selected is { IsProtected: false };
+    public MaterialIconKind SelectedAvatarIcon => Selected?.AvatarIcon ?? MaterialIconKind.AccountOutline;
+    public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
+    public MaterialIconKind StatusIcon => StatusIsError ? MaterialIconKind.AlertCircleOutline : MaterialIconKind.CheckCircleOutline;
     public bool CanManagePassword => Selected is { Running: false };
     public bool CanResetSelected => Selected is { IsRunning: false, Running: false, IsProtected: true };
     public bool CanCloneSelected => Selected is { Running: false };
@@ -138,6 +145,10 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(CanConfirmClone));
     }
 
+    partial void OnStatusChanged(string value) => Notify(nameof(HasStatus));
+
+    partial void OnStatusIsErrorChanged(bool value) => Notify(nameof(StatusIcon));
+
     partial void OnDeleteArmedChanged(bool value)
     {
         Notify(nameof(DeleteText));
@@ -171,8 +182,12 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(SelectedDir));
         Notify(nameof(SelectedSubtitle));
         Notify(nameof(SelectedHeader));
+        Notify(nameof(SelectedIsRunning));
+        Notify(nameof(SelectedIsRunningElsewhere));
+        Notify(nameof(SelectedIsLaunchDefault));
         Notify(nameof(SelectedIsProtected));
         Notify(nameof(SelectedIsUnprotected));
+        Notify(nameof(SelectedAvatarIcon));
         Notify(nameof(CanManagePassword));
         Notify(nameof(CanResetSelected));
         Notify(nameof(CanCloneSelected));
@@ -265,6 +280,14 @@ public sealed partial class ProfilesViewModel : Observable
         public bool CanSwitch => !IsRunning && !Running;
         public bool CanFocus => Running;
         public bool IsFree => !IsRunning && !Running;
+
+        public MaterialIconKind AvatarIcon => (IsRunning, Running, IsProtected) switch
+        {
+            (true, _, _) => MaterialIconKind.AccountCheckOutline,
+            (_, true, _) => MaterialIconKind.ApplicationOutline,
+            (_, _, true) => MaterialIconKind.ShieldLockOutline,
+            _ => MaterialIconKind.AccountOutline,
+        };
 
         public string Subtitle => (IsDefault, IsRunning, Running, IsLaunchDefault, IsProtected) switch
         {

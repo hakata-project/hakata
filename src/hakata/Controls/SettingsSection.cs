@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Material.Icons;
 
 namespace Hakata.Controls;
 
@@ -18,8 +19,18 @@ public class SettingsSection : ContentControl
     public static readonly StyledProperty<object?> HeaderActionProperty =
         AvaloniaProperty.Register<SettingsSection, object?>(nameof(HeaderAction));
 
+    public static readonly StyledProperty<MaterialIconKind?> IconProperty =
+        AvaloniaProperty.Register<SettingsSection, MaterialIconKind?>(nameof(Icon));
+
     public static readonly StyledProperty<double> SpacingProperty =
         AvaloniaProperty.Register<SettingsSection, double>(nameof(Spacing), 8d);
+
+    /// <summary>Optional Material icon shown in a subtle badge beside the section header.</summary>
+    public MaterialIconKind? Icon
+    {
+        get => GetValue(IconProperty);
+        set => SetValue(IconProperty, value);
+    }
 
     /// <summary>The section title shown above the content.</summary>
     public string? Header

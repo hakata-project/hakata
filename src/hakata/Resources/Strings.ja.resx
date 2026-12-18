@@ -2160,6 +2160,9 @@
   <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
     <value>起動時の既定</value>
   </data>
+  <data name="Settings_Profiles_Badge_Protected" xml:space="preserve">
+    <value>保護済み</value>
+  </data>
   <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
     <value>プロファイルパスワードを変更</value>
   </data>
@@ -2204,6 +2207,12 @@
   </data>
   <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
     <value>新しい複製プロファイル名…</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Desc" xml:space="preserve">
+    <value>このワークスペースとローカルデータを完全に初期化または削除します</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Title" xml:space="preserve">
+    <value>ワークスペースの削除</value>
   </data>
   <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
     <value>選択したプロファイルとすべてのデータを削除します</value>
@@ -2300,6 +2309,9 @@
   </data>
   <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
     <value>選択中のプロファイル名を変更します</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Title" xml:space="preserve">
+    <value>ワークスペース名</value>
   </data>
   <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
     <value>ロックされたプロファイルをリセット</value>

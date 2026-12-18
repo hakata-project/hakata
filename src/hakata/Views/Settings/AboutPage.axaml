@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.AboutPage"
              x:DataType="vm:AboutViewModel"
@@ -13,26 +14,35 @@
                           HelpExplanation="{loc:Tr Settings_About_Help}"/>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
-        <Border Classes="card page">
+      <StackPanel Spacing="12">
+        <!-- App hero card -->
+        <Border Classes="card page" Padding="18,16">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-            <Image Source="/Assets/app.png" Width="52" Height="52" Stretch="Uniform"
-                   VerticalAlignment="Top"
-                   RenderOptions.BitmapInterpolationMode="HighQuality"
-                   AutomationProperties.Name="{loc:Tr Settings_About_Icon_AutoName}"/>
-            <StackPanel Grid.Column="1" Spacing="5">
+            <Border Grid.Column="0" Width="64" Height="64" CornerRadius="14"
+                    Background="{DynamicResource AccentSoft}"
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                    VerticalAlignment="Center" Padding="8">
+              <Image Source="/Assets/app.png" Stretch="Uniform"
+                     RenderOptions.BitmapInterpolationMode="HighQuality"
+                     AutomationProperties.Name="{loc:Tr Settings_About_Icon_AutoName}"/>
+            </Border>
+
+            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding SoftwareName}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <c:ChipBadge Text="{Binding VersionLabel}"/>
+                <TextBlock Text="{Binding SoftwareName}" FontSize="17" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                <c:ChipBadge Classes="accent" Text="{Binding VersionLabel}" Padding="8,2"/>
               </StackPanel>
-              <TextBlock Classes="hint"
-                         Text="{loc:Tr Settings_About_Tagline}"/>
+              <TextBlock Classes="hint" Text="{loc:Tr Settings_About_Tagline}"/>
               <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,2,0,0">
                 <Button Classes="linkButton"
                         IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
                         ToolTip.Tip="{loc:Tr Settings_About_ProjectPage_Tip}"
                         AutomationProperties.Name="{loc:Tr Settings_About_ProjectPage_AutoName}">
-                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_ProjectPage_Text}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <mi:MaterialIcon Kind="OpenInNew" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
+                    <TextBlock Classes="link" Text="{loc:Tr Settings_About_ProjectPage_Text}"/>
+                  </StackPanel>
                 </Button>
                 <TextBlock Classes="field" Text="·" IsVisible="{Binding HasRepository}" VerticalAlignment="Center"/>
                 <TextBlock Classes="field" Text="{Binding Copyright}" VerticalAlignment="Center"/>
@@ -49,7 +59,10 @@
           </Grid>
         </Border>
 
-        <c:SettingsSection Header="{loc:Tr Settings_About_Updates_Header}">
+        <!-- Updates section -->
+        <c:SettingsSection Icon="Update"
+                           Header="{loc:Tr Settings_About_Updates_Header}"
+                           Spacing="10">
           <c:SettingsSection.HeaderAction>
             <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_About_CheckUpdates_Label}"
                           Command="{Binding CheckCommand}"
@@ -58,27 +71,50 @@
           </c:SettingsSection.HeaderAction>
 
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_About_AutoCheck_Title}"
-                         Description="{loc:Tr Settings_About_AutoCheck_Desc}">
-            <ToggleSwitch IsChecked="{Binding AutoCheck, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_About_AutoCheck_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_About_AutoCheck_Title}"
+                           Description="{loc:Tr Settings_About_AutoCheck_Desc}">
+              <ToggleSwitch IsChecked="{Binding AutoCheck, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_AutoCheck_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
+            </c:SettingsRow>
 
-          <TextBlock Classes="hint" IsVisible="{Binding NoReleaseFeed}"
-                     Text="{loc:Tr Settings_About_NoReleaseFeed}"/>
-          <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding HasStatus}"/>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasUpdate}">
-            <TextBlock Classes="small" Text="{Binding UpdateSummary}" VerticalAlignment="Center"
-                       TextWrapping="Wrap"/>
-            <Button Grid.Column="1" Classes="linkButton"
-                    VerticalAlignment="Center"
-                    Command="{Binding ShowDetailsCommand}"
-                    ToolTip.Tip="{loc:Tr Settings_About_WhatsNew_Tip}"
-                    AutomationProperties.Name="{loc:Tr Settings_About_WhatsNew_AutoName}">
-              <TextBlock Classes="link" Text="{loc:Tr Settings_About_WhatsNew_Text}"/>
-            </Button>
-          </Grid>
+            <Border Classes="infoCallout" IsVisible="{Binding NoReleaseFeed}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <mi:MaterialIcon Kind="InformationOutline" IconSize="14"
+                                 Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="hint" Text="{loc:Tr Settings_About_NoReleaseFeed}"
+                           VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+
+            <Border Classes="infoCallout" IsVisible="{Binding HasStatus}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <mi:MaterialIcon Kind="InformationOutline" IconSize="14"
+                                 Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="hint" Text="{Binding Status}"
+                           VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+
+            <Border Background="{DynamicResource AccentSoft}"
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                    CornerRadius="7" Padding="11,8"
+                    IsVisible="{Binding HasUpdate}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <mi:MaterialIcon Grid.Column="0" Kind="DownloadCircleOutline" IconSize="16"
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="small" Text="{Binding UpdateSummary}"
+                           Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"
+                           TextWrapping="Wrap"/>
+                <Button Grid.Column="2" Classes="linkButton"
+                        VerticalAlignment="Center"
+                        Command="{Binding ShowDetailsCommand}"
+                        ToolTip.Tip="{loc:Tr Settings_About_WhatsNew_Tip}"
+                        AutomationProperties.Name="{loc:Tr Settings_About_WhatsNew_AutoName}">
+                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_WhatsNew_Text}"/>
+                </Button>
+              </Grid>
+            </Border>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

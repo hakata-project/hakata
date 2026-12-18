@@ -149,4 +149,65 @@ public partial class UiTests
             }
         });
     }
+
+    [AvaloniaFact]
+    public void SettingsWindowProfilesTabCreateSelectAndCloneFlow()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settingsService = services.GetRequiredService<SettingsService>();
+            settingsService.Settings.Providers.Add(new ProviderConfig
+            {
+                Name = "OpenAI",
+                BaseUrl = "https://api.example.com/v1",
+                Model = "gpt-4o",
+            });
+
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var profilesTab = window.FindControl<Control>("ProfilesTab")!;
+                tabs.SelectedItem = profilesTab;
+                Pump(10);
+
+                var profiles = vm.Profiles;
+                profiles.NewName = "Work";
+                Assert.True(profiles.CanCreateNew);
+                profiles.CreateCommand.Execute(null);
+                Pump(8);
+
+                Assert.Equal(2, profiles.Rows.Count);
+                Assert.Equal("Work", profiles.Selected?.Name);
+                Assert.True(profiles.HasStatus);
+                Assert.False(profiles.StatusIsError);
+                Assert.True(profiles.CanSwitchSelected);
+                Assert.True(profiles.CanModifySelected);
+                Assert.True(profiles.CanDeleteSelected);
+
+                profiles.StartCloneCommand.Execute(null);
+                Pump(4);
+                Assert.True(profiles.IsCloning);
+                Assert.True(profiles.CanConfirmClone);
+                profiles.CancelCloneCommand.Execute(null);
+                Pump(4);
+                Assert.False(profiles.IsCloning);
+
+                // Verify settings search indexes the redesigned ProfilesPage controls under Manage profiles
+                var index = SettingsSearchIndex.Build(tabs);
+                var deleteMatches = SettingsSearchIndex.Search(index, "Delete profile");
+                Assert.Contains(deleteMatches, e => ReferenceEquals(e.Tab, profilesTab));
+                var folderMatches = SettingsSearchIndex.Search(index, "Open profile folder");
+                Assert.Contains(folderMatches, e => ReferenceEquals(e.Tab, profilesTab));
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
 }

@@ -1221,21 +1221,31 @@
             <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
-        <!-- a settings card with a section title, optional description, and optional right-aligned action -->
+        <!-- a settings card with an optional icon badge, section title, optional description, and optional right-aligned action -->
         <Style Selector="c|SettingsSection">
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="PART_Card" Classes="card page">
                         <StackPanel Spacing="{TemplateBinding Spacing}">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <StackPanel Spacing="2">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                        Background="{DynamicResource AccentSoft}"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+                                    <mi:MaterialIcon Kind="{TemplateBinding Icon}" IconSize="17"
+                                                     Foreground="{DynamicResource AccentForeground}"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                     <TextBlock Text="{TemplateBinding Header}" Classes="title"/>
                                     <TextBlock Text="{TemplateBinding Description}" Classes="hint"
                                                IsVisible="{TemplateBinding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                                 </StackPanel>
-                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding HeaderAction}"
+                                <ContentPresenter Grid.Column="2" Content="{TemplateBinding HeaderAction}"
                                                   VerticalAlignment="Center"/>
                             </Grid>
+                            <Border Height="1" Background="{DynamicResource LineSoft}"
+                                    IsVisible="{TemplateBinding Icon, Converter={x:Static conv:ObjectConverters.IsNotNull}}"/>
                             <ContentPresenter Content="{TemplateBinding Content}"/>
                         </StackPanel>
                     </Border>
@@ -1245,6 +1255,81 @@
         <Style Selector="c|SettingsSection.searchMatch /template/ Border#PART_Card">
             <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+
+        <!-- shared settings-page primitives: accent-striped lists, info callouts, status banners, empty states -->
+        <Style Selector="ListBox.accentList">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0,0,8,0"/>
+        </Style>
+        <Style Selector="ListBox.accentList ListBoxItem">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Row" Background="Transparent"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            BorderThickness="3,0,0,0" BorderBrush="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.accentList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.accentList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.accentList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.accentList ListBoxItem:pointerover /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        </Style>
+        <Style Selector="ListBox.accentList ListBoxItem:selected /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="ListBox.accentList ListBoxItem:selected:pointerover /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="Border.statusBanner">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="11,8"/>
+        </Style>
+        <Style Selector="Border.statusBanner.error">
+            <Setter Property="Background" Value="{DynamicResource DiffRemovedBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        </Style>
+        <Style Selector="mi|MaterialIcon.statusBannerIcon">
+            <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="mi|MaterialIcon.statusBannerIcon.error">
+            <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+        </Style>
+        <Style Selector="Border.infoCallout">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,7"/>
+        </Style>
+        <Style Selector="Border.emptyState">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="14,12"/>
         </Style>
         <!-- two-column setting row inside a SettingsSection -->
         <Style Selector="c|SettingsRow">

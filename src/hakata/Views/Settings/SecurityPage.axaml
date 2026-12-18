@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Hakata.Controls"
              xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.SecurityPage"
              x:DataType="vm:SettingsViewModel"
@@ -13,8 +14,10 @@
                           HelpExplanation="{loc:Tr Settings_Security_Help}"/>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
-        <c:SettingsSection Header="{loc:Tr Settings_Security_Protection_Header}">
+      <StackPanel Spacing="12">
+        <c:SettingsSection Icon="ShieldLockOutline"
+                           Header="{loc:Tr Settings_Security_Protection_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
             <c:SettingsRow Title="{loc:Tr Settings_Security_QuickProtect_Title}"
                            Description="{loc:Tr Settings_Security_QuickProtect_Desc}">
@@ -35,10 +38,10 @@
                            Description="{loc:Tr Settings_Security_Sensitivity_Desc}"
                            IsEnabled="{Binding AnySecretProtectionEnabled}"
                            ShowDivider="True">
-              <c:SearchablePicker x:Name="SecretProtectionLevelBox" Width="380" ShowSearch="False"
-                        ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
-                        SelectedItem="{Binding SelectedSecretProtectionLevel, Mode=TwoWay}"
-                        AutomationProperties.Name="{loc:Tr Settings_Security_Sensitivity_AutoName}">
+              <c:SearchablePicker x:Name="SecretProtectionLevelBox" Width="340" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.SecretProtectionLevelChoices}"
+                                  SelectedItem="{Binding SelectedSecretProtectionLevel, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Security_Sensitivity_AutoName}">
                 <c:SearchablePicker.ItemTemplate>
                   <DataTemplate x:DataType="vm:SettingsViewModel+SecretProtectionLevelChoice">
                     <TextBlock Text="{Binding Label}"/>
@@ -49,7 +52,9 @@
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Security_LocalHistory_Header}">
+        <c:SettingsSection Icon="DatabaseLockOutline"
+                           Header="{loc:Tr Settings_Security_LocalHistory_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
             <c:SettingsRow Title="{loc:Tr Settings_Security_SkipLocal_Title}"
                            Description="{loc:Tr Settings_Security_SkipLocal_Desc}"
@@ -59,8 +64,14 @@
                             ToolTip.Tip="{loc:Tr Settings_Security_SkipLocal_Tip}"/>
             </c:SettingsRow>
 
-            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Text="{loc:Tr Settings_Security_HistoryNote}"/>
+            <Border Classes="infoCallout">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <mi:MaterialIcon Kind="LockOutline" IconSize="14"
+                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="hint" TextWrapping="Wrap"
+                           Text="{loc:Tr Settings_Security_HistoryNote}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

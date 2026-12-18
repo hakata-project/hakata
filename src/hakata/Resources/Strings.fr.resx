@@ -2160,6 +2160,9 @@
   <data name="Settings_Profiles_Badge_StartupDefault" xml:space="preserve">
     <value>Par défaut au démarrage</value>
   </data>
+  <data name="Settings_Profiles_Badge_Protected" xml:space="preserve">
+    <value>Protégé</value>
+  </data>
   <data name="Settings_Profiles_ChangePassword_AutoName" xml:space="preserve">
     <value>Modifier le mot de passe du profil</value>
   </data>
@@ -2204,6 +2207,12 @@
   </data>
   <data name="Settings_Profiles_CloneBar_Placeholder" xml:space="preserve">
     <value>Nom du nouveau profil cloné…</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Desc" xml:space="preserve">
+    <value>Réinitialiser ou supprimer définitivement cet espace de travail et ses données locales</value>
+  </data>
+  <data name="Settings_Profiles_Danger_Title" xml:space="preserve">
+    <value>Supprimer l'espace de travail</value>
   </data>
   <data name="Settings_Profiles_Delete_Tip" xml:space="preserve">
     <value>Supprimer le profil sélectionné et toutes ses données</value>
@@ -2300,6 +2309,9 @@
   </data>
   <data name="Settings_Profiles_Rename_Tip" xml:space="preserve">
     <value>Renommer le profil sélectionné</value>
+  </data>
+  <data name="Settings_Profiles_Rename_Title" xml:space="preserve">
+    <value>Nom de l'espace de travail</value>
   </data>
   <data name="Settings_Profiles_Reset_AutoName" xml:space="preserve">
     <value>Réinitialiser le profil verrouillé</value>

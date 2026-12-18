@@ -3,6 +3,7 @@
              xmlns:c="using:Hakata.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Settings.SpeechPage"
              x:DataType="vm:SettingsViewModel"
@@ -25,128 +26,140 @@
     </c:SettingsPageHeader>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
+      <StackPanel Spacing="12">
         <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Providers.ModelsLoading}"
                      Background="Transparent" Foreground="{DynamicResource Accent}"/>
-        <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
-                   IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Speech_Stt_Header}"
-                           Description="{loc:Tr Settings_Speech_Stt_Desc}">
+        <Border Classes="infoCallout"
+                IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <mi:MaterialIcon Kind="InformationOutline" IconSize="14"
+                             Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Classes="hint" Text="{Binding Providers.ModelStatus}"
+                       VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+
+        <c:SettingsSection Icon="MicrophoneOutline"
+                           Header="{loc:Tr Settings_Speech_Stt_Header}"
+                           Description="{loc:Tr Settings_Speech_Stt_Desc}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
-                         Description="{loc:Tr Settings_Speech_SttProvider_Desc}"
-                         IsVisible="{Binding Providers.HasMultipleProviders}">
-            <c:SearchablePicker x:Name="SpeechProviderBox" Width="240" ShowSearch="False"
-                      ItemsSource="{Binding Slots.SpeechProviders}"
-                      SelectedItem="{Binding Slots.SpeechProviderChoice, Mode=TwoWay}"
-                      ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
-                      AutomationProperties.Name="{loc:Tr Settings_Speech_SttProvider_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                           Description="{loc:Tr Settings_Speech_SttProvider_Desc}"
+                           IsVisible="{Binding Providers.HasMultipleProviders}">
+              <c:SearchablePicker x:Name="SpeechProviderBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.SpeechProviders}"
+                                  SelectedItem="{Binding Slots.SpeechProviderChoice, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Speech_SttProvider_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
-                         Description="{loc:Tr Settings_Speech_Default_Desc}"
-                         ShowDivider="{Binding Providers.HasMultipleProviders}"
-                         HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
-            <c:ModelPicker x:Name="SpeechModelBox" Width="240"
-                           Text="{Binding Slots.SpeechModel, Mode=TwoWay}"
-                           ItemsSource="{Binding Slots.SpeechProviderModels}"
-                           FavoriteModels="{Binding FavoriteModels}"
-                           ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_SttModel_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                           Description="{loc:Tr Settings_Speech_Default_Desc}"
+                           ShowDivider="{Binding Providers.HasMultipleProviders}"
+                           HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
+              <c:ModelPicker x:Name="SpeechModelBox" Width="260"
+                             Text="{Binding Slots.SpeechModel, Mode=TwoWay}"
+                             ItemsSource="{Binding Slots.SpeechProviderModels}"
+                             FavoriteModels="{Binding FavoriteModels}"
+                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                             PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_SttModel_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_SttUrl_Title}"
-                         Description="{loc:Tr Settings_Speech_Url_Desc}"
-                         HelpExplanation="{Binding SpeechUrlHint}"
-                         ShowDivider="True">
-            <TextBox x:Name="SpeechUrlBox" Width="240" Text="{Binding SpeechUrl, Mode=TwoWay}"
-                     PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
-                     AutomationProperties.Name="{loc:Tr Settings_Speech_SttUrl_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_SttUrl_Title}"
+                           Description="{loc:Tr Settings_Speech_Url_Desc}"
+                           HelpExplanation="{Binding SpeechUrlHint}"
+                           ShowDivider="True">
+              <TextBox x:Name="SpeechUrlBox" Width="260" Text="{Binding SpeechUrl, Mode=TwoWay}"
+                       PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Speech_SttUrl_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_SttPrice_Title}"
-                         Description="{loc:Tr Settings_Speech_Price_Desc}"
-                         ShowDivider="True">
-            <NumericUpDown x:Name="SpeechPriceBox" Classes="price"
-                           Value="{Binding SpeechPricePerMinute, Mode=TwoWay}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_SttPrice_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_SttPrice_Title}"
+                           Description="{loc:Tr Settings_Speech_Price_Desc}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="SpeechPriceBox" Classes="price"
+                             Value="{Binding SpeechPricePerMinute, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_SttPrice_AutoName}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Speech_Tts_Header}"
-                           Description="{loc:Tr Settings_Speech_Tts_Desc}">
+        <c:SettingsSection Icon="VolumeHigh"
+                           Header="{loc:Tr Settings_Speech_Tts_Header}"
+                           Description="{loc:Tr Settings_Speech_Tts_Desc}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
-                         Description="{loc:Tr Settings_Speech_TtsProvider_Desc}"
-                         IsVisible="{Binding Providers.HasMultipleProviders}">
-            <c:SearchablePicker x:Name="SoundProviderBox" Width="240" ShowSearch="False"
-                      ItemsSource="{Binding Slots.SoundProviders}"
-                      SelectedItem="{Binding Slots.SoundProviderChoice, Mode=TwoWay}"
-                      ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
-                      AutomationProperties.Name="{loc:Tr Settings_Speech_TtsProvider_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                           Description="{loc:Tr Settings_Speech_TtsProvider_Desc}"
+                           IsVisible="{Binding Providers.HasMultipleProviders}">
+              <c:SearchablePicker x:Name="SoundProviderBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.SoundProviders}"
+                                  SelectedItem="{Binding Slots.SoundProviderChoice, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource SpeechProviderChoiceTemplate}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Speech_TtsProvider_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
-                         Description="{loc:Tr Settings_Speech_Default_Desc}"
-                         ShowDivider="{Binding Providers.HasMultipleProviders}"
-                         HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
-            <c:ModelPicker x:Name="SoundModelBox" Width="240"
-                           Text="{Binding Slots.SoundModel, Mode=TwoWay}"
-                           ItemsSource="{Binding Slots.SoundProviderModels}"
-                           FavoriteModels="{Binding FavoriteModels}"
-                           ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
-                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_TtsModel_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                           Description="{loc:Tr Settings_Speech_Default_Desc}"
+                           ShowDivider="{Binding Providers.HasMultipleProviders}"
+                           HelpExplanation="{loc:Tr Settings_Speech_Model_Help}">
+              <c:ModelPicker x:Name="SoundModelBox" Width="260"
+                             Text="{Binding Slots.SoundModel, Mode=TwoWay}"
+                             ItemsSource="{Binding Slots.SoundProviderModels}"
+                             FavoriteModels="{Binding FavoriteModels}"
+                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                             PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_TtsModel_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_Voice_Title}"
-                         Description="{loc:Tr Settings_Speech_Default_Desc}"
-                         ShowDivider="True"
-                         HelpExplanation="{loc:Tr Settings_Speech_Voice_Help}">
-            <c:ModelPicker x:Name="SoundVoiceBox" Width="240"
-                           Text="{Binding SoundVoice, Mode=TwoWay}"
-                           ItemsSource="{Binding SoundVoices}"
-                           PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_Voice_Title}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_Voice_Title}"
+                           Description="{loc:Tr Settings_Speech_Default_Desc}"
+                           ShowDivider="True"
+                           HelpExplanation="{loc:Tr Settings_Speech_Voice_Help}">
+              <c:ModelPicker x:Name="SoundVoiceBox" Width="260"
+                             Text="{Binding SoundVoice, Mode=TwoWay}"
+                             ItemsSource="{Binding SoundVoices}"
+                             PlaceholderText="{loc:Tr Settings_Speech_Default_Placeholder}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_Voice_Title}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsUrl_Title}"
-                         Description="{loc:Tr Settings_Speech_Url_Desc}"
-                         HelpExplanation="{Binding SoundUrlHint}"
-                         ShowDivider="True">
-            <TextBox x:Name="SoundUrlBox" Width="240" Text="{Binding SoundUrl, Mode=TwoWay}"
-                     PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
-                     AutomationProperties.Name="{loc:Tr Settings_Speech_TtsUrl_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsUrl_Title}"
+                           Description="{loc:Tr Settings_Speech_Url_Desc}"
+                           HelpExplanation="{Binding SoundUrlHint}"
+                           ShowDivider="True">
+              <TextBox x:Name="SoundUrlBox" Width="260" Text="{Binding SoundUrl, Mode=TwoWay}"
+                       PlaceholderText="{loc:Tr Settings_Speech_Url_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Speech_TtsUrl_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsPrice_Title}"
-                         Description="{loc:Tr Settings_Speech_Price_Desc}"
-                         ShowDivider="True">
-            <NumericUpDown x:Name="SoundPriceBox" Classes="price"
-                           Value="{Binding SoundPricePerMChars, Mode=TwoWay}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_TtsPrice_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_TtsPrice_Title}"
+                           Description="{loc:Tr Settings_Speech_Price_Desc}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="SoundPriceBox" Classes="price"
+                             Value="{Binding SoundPricePerMChars, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_TtsPrice_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheAudio_Title}"
-                         Description="{loc:Tr Settings_Speech_CacheAudio_Desc}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="SoundCacheToggle" IsChecked="{Binding CacheSound, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Speech_CacheAudio_Title}"
-                          ToolTip.Tip="{loc:Tr Settings_Speech_CacheAudio_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheAudio_Title}"
+                           Description="{loc:Tr Settings_Speech_CacheAudio_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="SoundCacheToggle" IsChecked="{Binding CacheSound, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Speech_CacheAudio_Title}"
+                            ToolTip.Tip="{loc:Tr Settings_Speech_CacheAudio_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheEntries_Title}"
-                         Description="{loc:Tr Settings_Speech_CacheEntries_Desc}"
-                         IsEnabled="{Binding CacheSound}"
-                         ShowDivider="True">
-            <NumericUpDown x:Name="SoundCacheEntriesBox" Minimum="0"
-                           Maximum="200" Increment="5" FormatString="0"
-                           Value="{Binding SoundCacheEntries, Mode=TwoWay}"
-                           AutomationProperties.Name="{loc:Tr Settings_Speech_CacheEntries_Title}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Speech_CacheEntries_Title}"
+                           Description="{loc:Tr Settings_Speech_CacheEntries_Desc}"
+                           IsEnabled="{Binding CacheSound}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="SoundCacheEntriesBox" Minimum="0"
+                             Maximum="200" Increment="5" FormatString="0"
+                             Value="{Binding SoundCacheEntries, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Speech_CacheEntries_Title}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

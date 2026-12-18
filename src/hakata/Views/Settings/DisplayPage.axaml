@@ -14,241 +14,251 @@
                           HelpExplanation="{loc:Tr Settings_Display_Help}"/>
 
     <ScrollViewer Grid.Row="1" Classes="page">
-      <StackPanel>
-        <c:SettingsSection Header="{loc:Tr Settings_Display_Appearance_Header}">
+      <StackPanel Spacing="12">
+        <c:SettingsSection Icon="PaletteOutline"
+                           Header="{loc:Tr Settings_Display_Appearance_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Display_Language_Title}"
-                         Description="{loc:Tr Settings_Display_Language_Desc}">
-            <c:SearchablePicker x:Name="UiLanguageBox" Width="210" ShowSearch="False"
-                      ItemsSource="{x:Static vm:SettingsViewModel.UiLanguageChoices}"
-                      SelectedItem="{Binding SelectedUiLanguage, Mode=TwoWay}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_Language_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="vm:SettingsViewModel+UiLanguageChoice">
-                  <TextBlock Text="{Binding Label}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Language_Title}"
+                           Description="{loc:Tr Settings_Display_Language_Desc}">
+              <c:SearchablePicker x:Name="UiLanguageBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.UiLanguageChoices}"
+                                  SelectedItem="{Binding SelectedUiLanguage, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_Language_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+UiLanguageChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_Theme_Title}"
-                         Description="{loc:Tr Settings_Display_Theme_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="ThemeBox" Width="210" ShowSearch="False"
-                      ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
-                      SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_Theme_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="vm:SettingsViewModel+ThemeChoice">
-                  <TextBlock Text="{Binding Label}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Theme_Title}"
+                           Description="{loc:Tr Settings_Display_Theme_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="ThemeBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.ThemeChoices}"
+                                  SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_Theme_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+ThemeChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
-                         Description="{loc:Tr Settings_Display_Alternatives_Desc}"
-                         ShowDivider="True">
-            <NumericUpDown x:Name="AlternativesCountBox"
-                           Minimum="1" Maximum="5" Increment="1" FormatString="0"
-                           Value="{Binding AlternativesCount, Mode=TwoWay}"
-                           AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
+                           Description="{loc:Tr Settings_Display_Alternatives_Desc}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="AlternativesCountBox"
+                             Minimum="1" Maximum="5" Increment="1" FormatString="0"
+                             Value="{Binding AlternativesCount, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Display_Translit_Header}">
+        <c:SettingsSection Icon="AlphabeticalVariant"
+                           Header="{loc:Tr Settings_Display_Translit_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitEnable_Title}"
-                         Description="{loc:Tr Settings_Display_TranslitEnable_Desc}">
-            <ToggleSwitch x:Name="TransliterationToggle" IsChecked="{Binding Transliteration, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_TranslitEnable_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_TranslitEnable_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitEnable_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitEnable_Desc}">
+              <ToggleSwitch x:Name="TransliterationToggle" IsChecked="{Binding Transliteration, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitEnable_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitEnable_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitLimit_Title}"
-                         Description="{loc:Tr Settings_Display_TranslitLimit_Desc}"
-                         IsEnabled="{Binding Transliteration}"
-                         ShowDivider="True">
-            <NumericUpDown x:Name="TranslitLimitBox" Minimum="0"
-                           Maximum="100000" Increment="50" FormatString="0"
-                           Value="{Binding TransliterationMaxChars, Mode=TwoWay}"
-                           AutomationProperties.Name="{loc:Tr Settings_Display_TranslitLimit_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitLimit_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitLimit_Desc}"
+                           IsEnabled="{Binding Transliteration}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="TranslitLimitBox" Minimum="0"
+                             Maximum="100000" Increment="50" FormatString="0"
+                             Value="{Binding TransliterationMaxChars, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_TranslitLimit_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitSource_Title}"
-                         Description="{loc:Tr Settings_Display_TranslitSource_Desc}"
-                         IsEnabled="{Binding Transliteration}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="TransliterationSourceToggle" IsChecked="{Binding TransliterationOnSource, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitSource_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitSource_Desc}"
+                           IsEnabled="{Binding Transliteration}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="TransliterationSourceToggle" IsChecked="{Binding TransliterationOnSource, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Display_History_Header}">
+        <c:SettingsSection Icon="History"
+                           Header="{loc:Tr Settings_Display_History_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Display_SidebarWidth_Title}"
-                         Description="{loc:Tr Settings_Display_SidebarWidth_Desc}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <NumericUpDown x:Name="SidebarWidthBox"
-                             Minimum="{Binding SidebarWidthMin}" Maximum="{Binding SidebarWidthMax}"
-                             Increment="10" FormatString="0"
-                             Value="{Binding SidebarWidth, Mode=TwoWay}"
-                             AutomationProperties.Name="{loc:Tr Settings_Display_SidebarWidth_AutoName}"/>
-              <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Display_SidebarReset_Label}"
-                            Command="{Binding ResetSidebarWidthCommand}"
-                            ToolTip.Tip="{loc:Tr Settings_Display_SidebarReset_Tip}"
-                            AutomationProperties.Name="{loc:Tr Settings_Display_SidebarReset_AutoName}"/>
-            </StackPanel>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_SidebarWidth_Title}"
+                           Description="{loc:Tr Settings_Display_SidebarWidth_Desc}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <NumericUpDown x:Name="SidebarWidthBox"
+                               Minimum="{Binding SidebarWidthMin}" Maximum="{Binding SidebarWidthMax}"
+                               Increment="10" FormatString="0"
+                               Value="{Binding SidebarWidth, Mode=TwoWay}"
+                               AutomationProperties.Name="{loc:Tr Settings_Display_SidebarWidth_AutoName}"/>
+                <c:IconButton Classes="settings fieldRow" Icon="Restore" Label="{loc:Tr Settings_Display_SidebarReset_Label}"
+                              Command="{Binding ResetSidebarWidthCommand}"
+                              ToolTip.Tip="{loc:Tr Settings_Display_SidebarReset_Tip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Display_SidebarReset_AutoName}"/>
+              </StackPanel>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_SaveExtras_Title}"
-                         Description="{loc:Tr Settings_Display_SaveExtras_Desc}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="SaveExtrasToggle" IsChecked="{Binding SaveExtras, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_SaveExtras_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_SaveExtras_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_SaveExtras_Title}"
+                           Description="{loc:Tr Settings_Display_SaveExtras_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="SaveExtrasToggle" IsChecked="{Binding SaveExtras, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_SaveExtras_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_SaveExtras_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Display_QuickTranslate_Header}">
+        <c:SettingsSection Icon="FlashOutline"
+                           Header="{loc:Tr Settings_Display_QuickTranslate_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
-                         Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}">
-            <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
+                           Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}">
+              <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
-                         Description="{loc:Tr Settings_Display_Shortcut_Desc}"
-                         IsEnabled="{Binding GlobalHotkeyEnabled}"
-                         ShowDivider="True">
-            <TextBox x:Name="GlobalHotkeyBox"
-                     Width="220"
-                     Text="{Binding GlobalHotkey, Mode=TwoWay}"
-                     PlaceholderText="{loc:Tr Settings_Display_Shortcut_Placeholder}"
-                     AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
+                           Description="{loc:Tr Settings_Display_Shortcut_Desc}"
+                           IsEnabled="{Binding GlobalHotkeyEnabled}"
+                           ShowDivider="True">
+              <TextBox x:Name="GlobalHotkeyBox"
+                       Width="280"
+                       Text="{Binding GlobalHotkey, Mode=TwoWay}"
+                       PlaceholderText="{loc:Tr Settings_Display_Shortcut_Placeholder}"
+                       AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
-                         Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_DoubleCopy_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
+                           Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_DoubleCopy_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
-                         Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="320" ShowSearch="False"
-                      ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
-                      SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_OnTrigger_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
-                  <TextBlock Text="{Binding Label}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
+                           Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
+                                  SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_OnTrigger_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTarget_Title}"
-                         Description="{loc:Tr Settings_Display_QuickTarget_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTargetLangBox" Width="320"
-                      ItemsSource="{Binding QuickTargetLangChoices}"
-                      SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
-                      SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
-                      SearchAutomationName="{loc:Tr Settings_Display_QuickTarget_SearchAutoName}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickTarget_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding DisplayName}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTarget_Title}"
+                           Description="{loc:Tr Settings_Display_QuickTarget_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTargetLangBox" Width="280"
+                                  ItemsSource="{Binding QuickTargetLangChoices}"
+                                  SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
+                                  SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                  SearchAutomationName="{loc:Tr Settings_Display_QuickTarget_SearchAutoName}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickTarget_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:LangItem">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickFallback_Title}"
-                         Description="{loc:Tr Settings_Display_QuickFallback_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="320"
-                      ItemsSource="{Binding QuickFallbackLangChoices}"
-                      SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
-                      SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
-                      SearchAutomationName="{loc:Tr Settings_Display_QuickFallback_SearchAutoName}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickFallback_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="models:LangItem">
-                  <TextBlock Text="{Binding DisplayName}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickFallback_Title}"
+                           Description="{loc:Tr Settings_Display_QuickFallback_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="280"
+                                  ItemsSource="{Binding QuickFallbackLangChoices}"
+                                  SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
+                                  SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                  SearchAutomationName="{loc:Tr Settings_Display_QuickFallback_SearchAutoName}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickFallback_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:LangItem">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPreset_Title}"
-                         Description="{loc:Tr Settings_Display_QuickPreset_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickPresetBox" Width="320" ShowSearch="False"
-                      ItemsSource="{Binding QuickPresetChoices}"
-                      SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickPreset_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="models:QuickPresetChoice">
-                  <TextBlock Text="{Binding Name}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPreset_Title}"
+                           Description="{loc:Tr Settings_Display_QuickPreset_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickPresetBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{Binding QuickPresetChoices}"
+                                  SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickPreset_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:QuickPresetChoice">
+                    <TextBlock Text="{Binding Name}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTier_Title}"
-                         Description="{loc:Tr Settings_Display_QuickTier_Desc}"
-                         ShowDivider="True">
-            <c:SearchablePicker x:Name="QuickTierBox" Width="320" ShowSearch="False"
-                      ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
-                      SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
-                      AutomationProperties.Name="{loc:Tr Settings_Display_QuickTier_AutoName}">
-              <c:SearchablePicker.ItemTemplate>
-                <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
-                  <TextBlock Text="{Binding Label}"/>
-                </DataTemplate>
-              </c:SearchablePicker.ItemTemplate>
-            </c:SearchablePicker>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTier_Title}"
+                           Description="{loc:Tr Settings_Display_QuickTier_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTierBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
+                                  SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickTier_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
-        <c:SettingsSection Header="{loc:Tr Settings_Display_Tray_Header}">
+        <c:SettingsSection Icon="ApplicationOutline"
+                           Header="{loc:Tr Settings_Display_Tray_Header}"
+                           Spacing="10">
           <StackPanel Spacing="10">
-          <c:SettingsRow Title="{loc:Tr Settings_Display_ShowTray_Title}"
-                         Description="{loc:Tr Settings_Display_ShowTray_Desc}">
-            <ToggleSwitch x:Name="ShowTrayIconToggle" IsChecked="{Binding ShowTrayIcon, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_ShowTray_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_ShowTray_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_ShowTray_Title}"
+                           Description="{loc:Tr Settings_Display_ShowTray_Desc}">
+              <ToggleSwitch x:Name="ShowTrayIconToggle" IsChecked="{Binding ShowTrayIcon, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_ShowTray_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_ShowTray_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_MinToTray_Title}"
-                         Description="{loc:Tr Settings_Display_MinToTray_Desc}"
-                         IsEnabled="{Binding ShowTrayIcon}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="MinimizeToTrayToggle" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_MinToTray_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_MinToTray_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_MinToTray_Title}"
+                           Description="{loc:Tr Settings_Display_MinToTray_Desc}"
+                           IsEnabled="{Binding ShowTrayIcon}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="MinimizeToTrayToggle" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_MinToTray_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_MinToTray_Tip}"/>
+            </c:SettingsRow>
 
-          <c:SettingsRow Title="{loc:Tr Settings_Display_StartInTray_Title}"
-                         Description="{loc:Tr Settings_Display_StartInTray_Desc}"
-                         IsEnabled="{Binding ShowTrayIcon}"
-                         ShowDivider="True">
-            <ToggleSwitch x:Name="StartInTrayToggle" IsChecked="{Binding StartInTray, Mode=TwoWay}"
-                          AutomationProperties.Name="{loc:Tr Settings_Display_StartInTray_AutoName}"
-                          ToolTip.Tip="{loc:Tr Settings_Display_StartInTray_Tip}"/>
-          </c:SettingsRow>
+            <c:SettingsRow Title="{loc:Tr Settings_Display_StartInTray_Title}"
+                           Description="{loc:Tr Settings_Display_StartInTray_Desc}"
+                           IsEnabled="{Binding ShowTrayIcon}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="StartInTrayToggle" IsChecked="{Binding StartInTray, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_StartInTray_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_StartInTray_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>
