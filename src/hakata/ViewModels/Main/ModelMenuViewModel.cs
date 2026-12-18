@@ -27,21 +27,11 @@ public sealed partial class ModelMenuViewModel : Observable
         this.setStatus = setStatus;
         this.refreshHeaderLabel = refreshHeaderLabel;
 
-        var weak = new WeakReference<ModelMenuViewModel>(this);
-        Action? onLanguageChanged = null;
-        onLanguageChanged = () =>
+        Loc.SubscribeWeak(this, static vm =>
         {
-            if (weak.TryGetTarget(out var vm))
-            {
-                if (vm.ModelMenuTitle.Length > 0)
-                    _ = vm.LoadModelMenuAsync();
-            }
-            else if (onLanguageChanged is not null)
-            {
-                Loc.Instance.LanguageChanged -= onLanguageChanged;
-            }
-        };
-        Loc.Instance.LanguageChanged += onLanguageChanged;
+            if (vm.ModelMenuTitle.Length > 0)
+                _ = vm.LoadModelMenuAsync();
+        });
     }
 
     /// <summary>One row of the header model menu; an empty <see cref="ModelChoice.Id"/> means the provider's default.</summary>

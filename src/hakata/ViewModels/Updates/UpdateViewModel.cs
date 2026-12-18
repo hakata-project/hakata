@@ -61,21 +61,8 @@ internal sealed partial class UpdateViewModel : Observable
             ? this.installer.HasPendingUpdate ? UpdateViewState.Staged : UpdateViewState.Ready
             : this.installer.IsAvailable ? UpdateViewState.InfoElevated : UpdateViewState.InfoPortable);
 
-        var weak = new WeakReference<UpdateViewModel>(this);
-        Action? onLanguageChanged = null;
-        onLanguageChanged = () =>
-        {
-            if (weak.TryGetTarget(out var vm))
-            {
-                vm.Notify(nameof(Heading), nameof(VersionSummary), nameof(StateText),
-                    nameof(IgnoreText), nameof(ReleaseNotes), nameof(Notes));
-            }
-            else if (onLanguageChanged is not null)
-            {
-                Loc.Instance.LanguageChanged -= onLanguageChanged;
-            }
-        };
-        Loc.Instance.LanguageChanged += onLanguageChanged;
+        Loc.BindProperties(this, nameof(Heading), nameof(VersionSummary), nameof(StateText),
+            nameof(IgnoreText), nameof(ReleaseNotes), nameof(Notes));
     }
 
     public string Heading => Loc.T("VM_Update_Heading");

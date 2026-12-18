@@ -40,16 +40,7 @@ public sealed partial class ChromeViewModel : Observable
         themeApplier?.Apply(settings.Theme);
         themeIcon = ThemeIconFor(settings.Theme);
 
-        var weak = new WeakReference<ChromeViewModel>(this);
-        Action? onLanguageChanged = null;
-        onLanguageChanged = () =>
-        {
-            if (weak.TryGetTarget(out var vm))
-                vm.OnPropertyChanged(nameof(SettingsTip));
-            else if (onLanguageChanged is not null)
-                Loc.Instance.LanguageChanged -= onLanguageChanged;
-        };
-        Loc.Instance.LanguageChanged += onLanguageChanged;
+        Loc.BindProperties(this, nameof(SettingsTip));
     }
 
     public QualityTier Tier

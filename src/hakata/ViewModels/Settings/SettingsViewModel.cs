@@ -91,24 +91,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         new(ThemeMode.Dark, "Settings_Display_Theme_Dark"),
     ];
 
-    public sealed class UiLanguageChoice : Observable
+    public sealed class UiLanguageChoice(string code, string? labelKey, string? fixedLabel = null)
+        : LocChoice<string>(code, labelKey, fixedLabel)
     {
-        readonly string? labelKey;
-        readonly string? fixedLabel;
-
-        internal UiLanguageChoice(string code, string? labelKey, string? fixedLabel = null)
-        {
-            Code = code;
-            this.labelKey = labelKey;
-            this.fixedLabel = fixedLabel;
-            if (labelKey is not null)
-                Loc.Instance.LanguageChanged += Refresh;
-        }
-
-        public string Code { get; }
-        public string Label => labelKey is not null ? Loc.T(labelKey) : fixedLabel ?? Code;
-        internal void Refresh() => OnPropertyChanged(nameof(Label));
-        public override string ToString() => Label;
+        public string Code => Value;
     }
 
     public static IReadOnlyList<UiLanguageChoice> UiLanguageChoices { get; } =

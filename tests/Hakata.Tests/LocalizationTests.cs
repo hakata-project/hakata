@@ -498,4 +498,114 @@ public sealed class LocalizationTests : SelfTestBase
             }
         }
     }
+
+    sealed class DummyObservable : Observable
+    {
+        public int Calls { get; set; }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference CreateWeakSubscriber(List<string> firedProps)
+    {
+        var vm = new DummyObservable();
+        Loc.SubscribeWeak(vm, x => x.Calls++);
+        Loc.BindProperties(vm, "FirstProp", "SecondProp");
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not null) firedProps.Add(e.PropertyName);
+        };
+        Loc.Instance.Apply("ja");
+        Assert.Equal(1, vm.Calls);
+        Assert.Equal(["FirstProp", "SecondProp"], firedProps);
+        return new WeakReference(vm);
+    }
+
+    [AvaloniaFact]
+    public void Loc_SubscribeWeakAndBindProperties_FireAndAllowGc()
+    {
+        try
+        {
+            Loc.Instance.Apply("en");
+            var fired = new List<string>();
+            var wr = CreateWeakSubscriber(fired);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.False(wr.IsAlive);
+            fired.Clear();
+            Loc.Instance.Apply("de");
+            Assert.Empty(fired);
+        }
+        finally
+        {
+            Loc.Instance.Apply("en");
+        }
+    }
+
+    [Fact]
+    public void Loc_RegisterPluralRule_AllowsCustomLanguageRulesWithoutHardcoding()
+    {
+        Loc.RegisterPluralRule("uk", Loc.EastSlavicPluralRule);
+        Assert.Equal(0, Loc.PluralIndex("uk", 1, 3));
+        Assert.Equal(1, Loc.PluralIndex("uk", 2, 3));
+        Assert.Equal(2, Loc.PluralIndex("uk", 5, 3));
+
+        Loc.RegisterPluralRule("pt-BR", Loc.ZeroOrOnePluralRule);
+        Assert.Equal(0, Loc.PluralIndex("pt-BR", 0, 2));
+        Assert.Equal(1, Loc.PluralIndex("pt-BR", 2, 2));
+    }
+
+    [Fact]
+    public void Loc_PluralForms_SupportsZeroPrefixAndRegularForms()
+    {
+        var forms = new Loc.PluralForms("=0:No items|{0} item|{0} items");
+        Assert.True(forms.HasZeroForm);
+        Assert.Equal("No items", forms.ZeroText);
+        Assert.Equal(["{0} item", "{0} items"], forms.Texts);
+    }
+
+    [AvaloniaFact]
+    public void LocChoice_SupportsFixedLabelWithoutLocalizationKey()
+    {
+        try
+        {
+            var fixedChoice = new LocChoice<string>("ja", null, "日本語");
+            Assert.Equal("日本語", fixedChoice.Label);
+            Assert.Equal("日本語", fixedChoice.ToString());
+
+            var dynamicChoice = new LocChoice<string>("sys", "Settings_Display_Language_System");
+            Loc.Instance.Apply("en");
+            var enLabel = dynamicChoice.Label;
+            Loc.Instance.Apply("ja");
+            var jaLabel = dynamicChoice.Label;
+            Assert.NotEqual(enLabel, jaLabel);
+        }
+        finally
+        {
+            Loc.Instance.Apply("en");
+        }
+    }
+
+    [AvaloniaFact]
+    public void Loc_FormattingHelpers_UseActiveCultureAndSyncThreadCulture()
+    {
+        try
+        {
+            Loc.Instance.Apply("de");
+            Assert.Equal("de", CultureInfo.CurrentCulture.Name);
+            Assert.Equal("de", CultureInfo.CurrentUICulture.Name);
+            Assert.Equal("1.234,56", Loc.Number(1234.56m, "N2"));
+            Assert.Equal(new DateTime(2026, 3, 5).ToString("d", CultureInfo.GetCultureInfo("de")),
+                Loc.Date(new DateTime(2026, 3, 5)));
+
+            Loc.Instance.Apply("en");
+            Assert.Equal("1,234.56", Loc.Number(1234.56m, "N2"));
+        }
+        finally
+        {
+            Loc.Instance.Apply("en");
+        }
+    }
 }

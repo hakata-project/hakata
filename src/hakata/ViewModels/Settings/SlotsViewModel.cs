@@ -39,7 +39,7 @@ public sealed partial class SlotsViewModel : Observable
         RefreshSlotProviders();
         RefreshProviderModels();
         RefreshEfforts(); // seeds the dropdowns: provider default first, then the stand-in vocabulary
-        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+        Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
     }
 
     void RefreshLocalized()

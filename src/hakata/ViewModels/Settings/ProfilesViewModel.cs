@@ -100,7 +100,7 @@ public sealed partial class ProfilesViewModel : Observable
     {
         this.profileSwitcher = profileSwitcher;
         if (refresh) Refresh();
-        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+        Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
     }
 
     void RefreshLocalized()

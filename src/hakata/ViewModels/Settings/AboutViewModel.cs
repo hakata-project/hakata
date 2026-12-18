@@ -38,10 +38,8 @@ public sealed partial class AboutViewModel : Observable
         this.metadata = metadata;
         this.updates = updates;
         autoCheck = settings.CheckUpdatesOnLaunch;
-        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+        Loc.BindProperties(this, nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright), nameof(UpdateSummary));
     }
-
-    void RefreshLocalized() => Notify(nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright), nameof(UpdateSummary));
 
     public string SoftwareName => metadata.Title;
     public string VersionLabel => "v" + metadata.Version;

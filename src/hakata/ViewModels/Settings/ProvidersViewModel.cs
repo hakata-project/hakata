@@ -79,7 +79,7 @@ public sealed partial class ProvidersViewModel : Observable
         }
         // the dialog never opens on a bare list: a first row is always there to be typed into
         if (Rows.Count == 0) Rows.Add(new ProviderRow(this, new ProviderConfig { Name = NextProviderName() }));
-        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+        Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
     }
 
     void RefreshLocalized()
@@ -370,23 +370,5 @@ public sealed partial class ProvidersViewModel : Observable
         {
             return Array.Empty<ModelListing>();
         }
-    }
-}
-
-internal static class WeakLanguageSubscription
-{
-    /// <summary>Subscribes <paramref name="target"/> to <see cref="Loc.LanguageChanged"/> weakly so short-lived view models never leak.</summary>
-    internal static void Subscribe<T>(T target, Action<T> onChanged) where T : class
-    {
-        var weak = new WeakReference<T>(target);
-        Action? handler = null;
-        handler = () =>
-        {
-            if (weak.TryGetTarget(out var live))
-                onChanged(live);
-            else
-                Loc.Instance.LanguageChanged -= handler;
-        };
-        Loc.Instance.LanguageChanged += handler;
     }
 }

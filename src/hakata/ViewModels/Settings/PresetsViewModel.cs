@@ -33,11 +33,8 @@ public sealed partial class PresetsViewModel : Observable
         settings = settingsService.Settings;
         Items = new(settings.Options.Presets);
         selectedPreset = settings.Options.ActivePreset;
-        WeakLanguageSubscription.Subscribe(this, vm => vm.RefreshLocalized());
+        Loc.BindProperties(this, nameof(DeleteText), nameof(DeleteTip), nameof(DeleteAutomationName), nameof(ContextLabel));
     }
-
-    void RefreshLocalized() =>
-        Notify(nameof(DeleteText), nameof(DeleteTip), nameof(DeleteAutomationName), nameof(ContextLabel));
 
     /// <summary>Raised after a preset is added or renamed, so a flyout host can close.</summary>
     public event Action? PresetCommitted;

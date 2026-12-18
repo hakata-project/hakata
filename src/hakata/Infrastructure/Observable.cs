@@ -15,6 +15,8 @@ public abstract class Observable : ObservableObject
     {
         foreach (var name in names) OnPropertyChanged(name);
     }
+
+    internal void NotifyArgs(PropertyChangedEventArgs args) => OnPropertyChanged(args);
 }
 
 /// <summary>In-place <see cref="ObservableCollection{T}"/> sync for lists bound to a selection.</summary>
