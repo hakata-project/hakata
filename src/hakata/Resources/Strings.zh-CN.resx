@@ -1624,7 +1624,7 @@
     <value>启动时最小化到托盘</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>主题、音译、热键、系统托盘与历史侧边栏。</value>
+    <value>界面语言、主题、音译、历史记录侧边栏和系统托盘行为。</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>应用主题</value>
@@ -1645,7 +1645,7 @@
     <value>主题</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>显示</value>
+    <value>常规</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>音译</value>
@@ -2878,7 +2878,7 @@
     <value>关于</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>显示</value>
+    <value>常规</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>术语表</value>
@@ -3064,7 +3064,7 @@
     <value>“{0}”已存在。</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>请使用 1–32 个字母、数字、空格、&apos;.&apos;、&apos;_&apos; 或 &apos;-&apos;（不能为 &apos;default&apos;）。</value>
+    <value>请使用 1–32 个字母、数字、空格、'.'、'_' 或 '-'（不能为 'default'）。</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>移除密码</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>打开引导式配置向导</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>简洁</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>正式</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>随和</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>拖动以移动窗口</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>固定窗口</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>基础质量 (Ctrl+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>标准质量 (Ctrl+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>最佳质量 (Ctrl+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>切换原文高度</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>折叠原文</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>展开原文</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>正在翻译…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>已粘贴</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>点击窗口外时保持打开</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>取消固定（失去焦点时自动关闭）</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>录制</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>点击后按下组合键以设置全局快捷键</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>录制全局快捷键</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>请按下快捷键…（按 Esc 取消）</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>快速</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>快速翻译专用模型（可选）</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>快速翻译使用的服务商（留空则跟随质量档位）</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>快速翻译服务商</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>快速翻译模型</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>快速翻译的推理强度（留空则使用默认）</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>快速翻译推理强度</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>跟随快速翻译质量档位</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>留空时使用快速翻译质量档位（基础 / 标准 / 最佳）对应的模型。</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>专用</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>快速翻译专用模型 (Ctrl+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>快速翻译专用模型</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>全局触发方式、默认语言、预设以及快速翻译专用模型设置。</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>配置从其他应用触发快速翻译的方式、默认语言与预设，以及是否为快速翻译指定专用高速模型。</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>触发与行为</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>语言与预设</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>模型与质量</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>选择默认质量档位，或为快速翻译指定专用的服务商、模型和推理强度。</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>翻译与长文本</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>生成的备选译文数量以及长文本的自动分段设置。</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>切换本次翻译使用的模型</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>切换快速翻译模型</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>本次翻译模型</value>
   </data>
 </root>

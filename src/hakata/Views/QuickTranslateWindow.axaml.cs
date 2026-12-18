@@ -1,7 +1,9 @@
 using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -16,6 +18,8 @@ public partial class QuickTranslateWindow : Window
     bool hasBeenActivated;
     bool isClosed;
     bool userInteractedWithSource;
+    bool hasStartedStreaming;
+    bool userResized;
     PixelPoint? anchorCursor;
     bool placedAboveCursor;
 
@@ -38,18 +42,36 @@ public partial class QuickTranslateWindow : Window
         void OnTriggerLoaded(object? sender, EventArgs e)
         {
             userInteractedWithSource = false;
+            hasStartedStreaming = false;
+            ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
             ScheduleInitialFocus();
         }
         void OnSourceFocusRequested(object? sender, EventArgs e)
         {
             userInteractedWithSource = true;
+            viewModel.ExpandSource();
             SourceBox.Focus();
+        }
+        void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (isClosed) return;
+            if (e.PropertyName == nameof(QuickTranslateViewModel.IsSourceCollapsed))
+            {
+                ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
+            }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && viewModel.IsBusy)
+            {
+                if (!string.IsNullOrEmpty(viewModel.OutputText))
+                    hasStartedStreaming = true;
+                ScrollOutputToEndIfPinned();
+            }
         }
 
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.ActivateRequested += OnActivateRequested;
         viewModel.TriggerLoaded += OnTriggerLoaded;
         viewModel.SourceFocusRequested += OnSourceFocusRequested;
+        viewModel.PropertyChanged += OnVmPropertyChanged;
         Closed += (_, _) =>
         {
             isClosed = true;
@@ -57,11 +79,21 @@ public partial class QuickTranslateWindow : Window
             viewModel.ActivateRequested -= OnActivateRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
             viewModel.SourceFocusRequested -= OnSourceFocusRequested;
+            viewModel.PropertyChanged -= OnVmPropertyChanged;
             viewModel.Dispose();
         };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
-        SourceBox.AddHandler(PointerPressedEvent, (_, _) => userInteractedWithSource = true, RoutingStrategies.Tunnel);
-        SourceBox.AddHandler(KeyDownEvent, (_, _) => userInteractedWithSource = true, RoutingStrategies.Tunnel);
+        SourceBox.AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            userInteractedWithSource = true;
+            viewModel.ExpandSource();
+        }, RoutingStrategies.Tunnel);
+        SourceBox.AddHandler(KeyDownEvent, (_, _) =>
+        {
+            userInteractedWithSource = true;
+            viewModel.ExpandSource();
+        }, RoutingStrategies.Tunnel);
+        StatusText.AddHandler(PointerPressedEvent, OnStatusPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
@@ -74,7 +106,53 @@ public partial class QuickTranslateWindow : Window
     }
 
     bool IsAnyDropDownOpen =>
-        SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen || PresetCombo.IsDropDownOpen;
+        SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen ||
+        PresetCombo.IsDropDownOpen || ModelButton.Flyout?.IsOpen == true;
+
+    void OnModelButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is QuickTranslateViewModel vm)
+            vm.LoadModelMenu();
+    }
+
+    void OnModelPicked(object? sender, RoutedEventArgs e)
+    {
+        var vm = DataContext as QuickTranslateViewModel;
+        var choice = (sender as Button)?.CommandParameter as QuickModelChoice;
+        ModelButton.Flyout?.Hide();
+        if (vm is not null && choice is not null)
+            vm.PickModel(choice);
+    }
+
+    void OnOpenModelSettings(object? sender, RoutedEventArgs e)
+    {
+        var vm = DataContext as QuickTranslateViewModel;
+        ModelButton.Flyout?.Hide();
+        vm?.OpenQuickTranslateSettingsCommand.Execute(null);
+    }
+
+    void ApplySourceCollapsedHeight(bool collapsed) =>
+        SourceBox.MaxHeight = collapsed ? 44 : 130;
+
+    void ScrollOutputToEndIfPinned()
+    {
+        var maxOffset = Math.Max(0, OutputScroll.Extent.Height - OutputScroll.Viewport.Height);
+        if (maxOffset - OutputScroll.Offset.Y <= 36)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!isClosed)
+                    OutputScroll.ScrollToEnd();
+            }, DispatcherPriority.Background);
+        }
+    }
+
+    void OnStatusPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not QuickTranslateViewModel vm || !vm.HasStatusSettingsTab) return;
+        e.Handled = true;
+        vm.OpenSettingsForErrorCommand.Execute(null);
+    }
 
     async Task HandleDeactivatedAsync()
     {
@@ -82,7 +160,7 @@ public partial class QuickTranslateWindow : Window
         await Task.Delay(60);
         if (isClosed || !hasBeenActivated || !IsVisible || IsActive) return;
         if (IsAnyDropDownOpen) return;
-        if (DataContext is QuickTranslateViewModel vm && vm.IsInserting) return;
+        if (DataContext is QuickTranslateViewModel vm && (vm.IsInserting || vm.IsPinned)) return;
         Close();
     }
 
@@ -96,7 +174,7 @@ public partial class QuickTranslateWindow : Window
             Dispatcher.UIThread.Post(() =>
             {
                 if (isClosed || !IsVisible || userInteractedWithSource) return;
-                if (SourceBox.IsKeyboardFocusWithin || IsAnyDropDownOpen) return;
+                if (SourceBox.IsKeyboardFocusWithin || OutputBox.IsKeyboardFocusWithin || IsAnyDropDownOpen) return;
                 if (!string.IsNullOrWhiteSpace(vm.SourceText))
                     Focus();
             }, DispatcherPriority.Background);
@@ -120,7 +198,7 @@ public partial class QuickTranslateWindow : Window
 
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (!IsVisible || !e.HeightChanged || e.NewSize.Height <= e.PreviousSize.Height) return;
+        if (!IsVisible || userResized || !e.HeightChanged || e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
 
@@ -138,7 +216,7 @@ public partial class QuickTranslateWindow : Window
             {
                 y = cursor.Y - popupHeight - pad;
             }
-            else if (Position.Y + popupHeight > area.Bottom && cursor.Y - popupHeight - pad >= area.Y)
+            else if (!hasStartedStreaming && Position.Y + popupHeight > area.Bottom && cursor.Y - popupHeight - pad >= area.Y)
             {
                 placedAboveCursor = true;
                 y = cursor.Y - popupHeight - pad;
@@ -199,19 +277,37 @@ public partial class QuickTranslateWindow : Window
         BeginMoveDrag(e);
     }
 
+    void OnResizeGripPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        userResized = true;
+        anchorCursor = null;
+        if (SizeToContent != SizeToContent.Manual)
+        {
+            var currentHeight = Bounds.Height > 0 ? Bounds.Height : Height;
+            SizeToContent = SizeToContent.Manual;
+            if (!double.IsNaN(currentHeight) && currentHeight >= MinHeight)
+                Height = currentHeight;
+            OutputScroll.MaxHeight = double.PositiveInfinity;
+        }
+        BeginResizeDrag(WindowEdge.SouthEast, e);
+        e.Handled = true;
+    }
+
     internal static bool ShouldStartWindowDrag(object? source) =>
         source is not Visual v ||
         (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
          v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
          v.FindAncestorOfType<Button>(includeSelf: true) is null &&
+         v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null &&
          v.FindAncestorOfType<TextBox>(includeSelf: true) is null);
 
     void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not QuickTranslateViewModel vm) return;
 
-        // Let open dropdowns handle Escape / Enter natively.
-        if (SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen || PresetCombo.IsDropDownOpen) return;
+        // Let open dropdowns or flyouts handle Escape / Enter natively.
+        if (IsAnyDropDownOpen) return;
 
         if (e.Key == Key.Escape)
         {
@@ -220,25 +316,93 @@ public partial class QuickTranslateWindow : Window
             return;
         }
 
+        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        if (alt || meta) return;
+
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (ctrl && e.Key == Key.Enter)
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        if (ctrl && !shift && e.Key == Key.Enter)
         {
             _ = SafeUi.Guard(vm.TranslateAsync);
             e.Handled = true;
             return;
         }
 
+        if (ctrl && shift && e.Key == Key.C)
+        {
+            if (vm.HasOutput)
+                vm.CopyCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && shift && e.Key == Key.S)
+        {
+            if (vm.CanSwap)
+                vm.SwapCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && !shift && e.Key == Key.O)
+        {
+            if (vm.CanOpenInMain)
+                vm.OpenInMainCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && !shift && (e.Key == Key.D0 || e.Key == Key.NumPad0))
+        {
+            if (vm.HasQuickModelOverride)
+                vm.SelectQuickModelTierCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && !shift && (e.Key == Key.D1 || e.Key == Key.NumPad1))
+        {
+            vm.SelectBasicTierCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && !shift && (e.Key == Key.D2 || e.Key == Key.NumPad2))
+        {
+            vm.SelectStandardTierCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && !shift && (e.Key == Key.D3 || e.Key == Key.NumPad3))
+        {
+            vm.SelectBestTierCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Enter &&
             e.KeyModifiers == KeyModifiers.None &&
-            vm.CanInsert &&
             !SourceBox.IsKeyboardFocusWithin &&
+            !OutputBox.IsKeyboardFocusWithin &&
             (e.Source is not Visual v ||
              (v.FindAncestorOfType<SearchablePicker>(includeSelf: true) is null &&
               v.FindAncestorOfType<LanguagePicker>(includeSelf: true) is null &&
-              v.FindAncestorOfType<Button>(includeSelf: true) is null)))
+              v.FindAncestorOfType<Button>(includeSelf: true) is null &&
+              v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null)))
         {
-            vm.InsertCommand.Execute(null);
-            e.Handled = true;
+            if (vm.CanInsert)
+            {
+                vm.InsertCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.HasOutput)
+            {
+                vm.CopyCommand.Execute(null);
+                e.Handled = true;
+            }
         }
     }
 }

@@ -1624,7 +1624,7 @@
     <value>Minimiert im Infobereich starten</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Design, Transliteration, Tastenkürzel, Infobereich und Verlaufsleiste.</value>
+    <value>Sprache, Design, Transliteration, Verlauf und Verhalten im Infobereich.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Anwendungsdesign</value>
@@ -1645,7 +1645,7 @@
     <value>Design</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>Darstellung</value>
+    <value>Allgemein</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>Transliteration</value>
@@ -2878,7 +2878,7 @@
     <value>Über</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>Darstellung</value>
+    <value>Allgemein</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>Glossar</value>
@@ -3064,7 +3064,7 @@
     <value>„{0}“ existiert bereits.</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>Verwenden Sie 1–32 Buchstaben, Ziffern, Leerzeichen, &apos;.&apos;, &apos;_&apos; oder &apos;-&apos; (nicht &apos;default&apos;).</value>
+    <value>Verwenden Sie 1–32 Buchstaben, Ziffern, Leerzeichen, '.', '_' oder '-' (nicht 'default').</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>Passwort entfernen</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>Geführten Einrichtungsassistenten öffnen</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>Prägnant</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>Formell</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>Locker</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>Ziehen, um das Fenster zu verschieben</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>Fenster angeheftet lassen</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>Basisqualität (Strg+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>Standardqualität (Strg+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>Beste Qualität (Strg+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>Quelltextgröße umschalten</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>Quelltext einklappen</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>Quelltext ausklappen</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>Übersetze…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>Eingefügt</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>Fenster bei Klick außerhalb geöffnet lassen</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>Fenster lösen (bei Fokusverlust automatisch schließen)</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>Kopiert</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>Aufnehmen</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>Klicken und Tastenkombination für das globale Tastenkürzel drücken</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>Globales Tastenkürzel aufnehmen</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>Tastenkürzel drücken… (Esc zum Abbrechen)</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>Schnell</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>Optionales eigenes Modell für Schnellübersetzung</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>Anbieter für Schnellübersetzung (leer = Qualitätsstufe verwenden)</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>Anbieter für Schnellübersetzung</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>Modell für Schnellübersetzung</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>Reasoning-Aufwand für Schnellübersetzung (leer = Standard)</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>Reasoning-Aufwand für Schnellübersetzung</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>Qualitätsstufe folgen</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>Leer lassen, um das Modell der Schnellübersetzungs-Qualitätsstufe zu verwenden.</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>Schnell</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>Eigenes Schnellübersetzungs-Modell (Strg+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>Eigenes Schnellübersetzungs-Modell</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>Schnellübersetzung</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>Schnellübersetzung</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>Globale Auslöser, Standardsprachen, Vorlage und eigenes Modell für die Schnellübersetzung.</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>Legen Sie fest, wie die Schnellübersetzung aus anderen Apps gestartet wird, welche Sprachen und Vorlage verwendet werden und ob ein eigenes schnelles Modell genutzt wird.</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>Auslöser &amp; Verhalten</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>Sprachen &amp; Vorlage</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>Modell &amp; Qualität</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>Wählen Sie die Standard-Qualitätsstufe oder weisen Sie einen eigenen Anbieter, ein Modell und den Reasoning-Aufwand zu.</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>Übersetzung &amp; lange Texte</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>Anzahl der Alternativen und automatische Aufteilung langer Texte in Abschnitte.</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>Modell für diese Übersetzung wechseln</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>Modell für Schnellübersetzung wechseln</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>Modell für diese Übersetzung</value>
   </data>
 </root>

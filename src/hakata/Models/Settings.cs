@@ -207,7 +207,7 @@ public sealed class AppSettings
     public const double MinSidebarWidth = 150; // the splitter and the settings input clamp to these
     public const double MaxSidebarWidth = 420;
     public double SidebarWidth { get; set; } = DefaultSidebarWidth; // dragged width of the history sidebar
-    public const int SettingsTabCount = 9; // the TabItems of SettingsWindow.axaml
+    public const int SettingsTabCount = 10; // the TabItems of SettingsWindow.axaml
     public int SettingsTab { get; set; } // the tab the settings dialog opens on, remembered across runs
     public bool OnboardingCompleted { get; set; } // true once the user completes or skips the first-run wizard
     public QualityTier Tier { get; set; } = QualityTier.Standard;
@@ -275,6 +275,16 @@ public sealed class AppSettings
     public string QuickTranslateFallbackLang { get; set; } = "";
     public string QuickTranslatePresetId { get; set; } = "";
     public QualityTier QuickTranslateTier { get; set; } = QualityTier.Standard;
+    public string QuickTranslateProvider { get; set; } = "";
+    public string QuickTranslateModel { get; set; } = "";
+    public string QuickTranslateEffort { get; set; } = "";
+
+    /// <summary>True when Quick Translate has a dedicated provider, model, or reasoning-effort override.</summary>
+    [JsonIgnore]
+    public bool HasQuickTranslateModelOverride =>
+        !string.IsNullOrWhiteSpace(QuickTranslateProvider) ||
+        !string.IsNullOrWhiteSpace(QuickTranslateModel) ||
+        !string.IsNullOrWhiteSpace(QuickTranslateEffort);
 
     // system tray and background launch
     public bool ShowTrayIcon { get; set; } = true;
@@ -349,6 +359,32 @@ public sealed class AppSettings
         var connection = Connection(provider);
         return MakeRoute(connection, FirstNonEmpty(model, connection.Model).Trim(),
             FirstNonEmpty(effort, ReasoningEffort).Trim());
+    }
+
+    /// <summary>
+    /// Route for Quick Translate when its dedicated override slot is configured; falls back to
+    /// <see cref="Route(QualityTier)"/> for any unspecified field so partial overrides (e.g. model-only
+    /// or effort-only) inherit the rest from <paramref name="fallbackTier"/>.
+    /// </summary>
+    public ProviderRoute QuickTranslateRoute(QualityTier fallbackTier)
+    {
+        var fallback = Route(fallbackTier);
+        if (!HasQuickTranslateModelOverride)
+            return fallback;
+        var hasProvider = !string.IsNullOrWhiteSpace(QuickTranslateProvider);
+        var connection = hasProvider ? Connection(QuickTranslateProvider) : Connection(fallback.Provider);
+        var model = FirstNonEmpty(QuickTranslateModel, hasProvider ? connection.Model : fallback.Model).Trim();
+        var effort = FirstNonEmpty(QuickTranslateEffort, fallback.Effort).Trim();
+        return MakeRoute(connection, model, effort);
+    }
+
+    /// <summary>Builds a route for an explicit provider and model (used by the Quick Translate flyout switcher).</summary>
+    public ProviderRoute RouteFor(string? providerName, string? model, string? effort = null)
+    {
+        var connection = Connection(providerName);
+        var resolvedModel = FirstNonEmpty(model, connection.Model).Trim();
+        var resolvedEffort = FirstNonEmpty(effort, ReasoningEffort).Trim();
+        return MakeRoute(connection, resolvedModel, resolvedEffort);
     }
 
     /// <summary>The connection the mic uploads to; the speech model never falls back to the chat model.</summary>

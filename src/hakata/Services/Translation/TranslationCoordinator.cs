@@ -85,12 +85,13 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null,
         Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null,
-        bool saveToHistory = true) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory));
+        bool saveToHistory = true, ProviderRoute? routeOverride = null) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride));
 
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress,
-        Func<string, string>? resolveTarget, TranslationOptions? optionsOverride, bool saveToHistory)
+        Func<string, string>? resolveTarget, TranslationOptions? optionsOverride, bool saveToHistory,
+        ProviderRoute? routeOverride)
     {
         using var runCts = Begin();
         try
@@ -98,7 +99,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             var ct = runCts.Token;
             var started = DateTime.UtcNow;
             var resolvedFrom = from;
-            var mainRoute = settings.Route(tier);
+            var mainRoute = routeOverride ?? settings.Route(tier);
             if (from == "auto")
             {
                 TokenUsage? detected = null;
@@ -129,8 +130,11 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 var buffer = new StringBuilder();
                 TokenUsage? reported = null;
                 var truncated = false;
+                var singleStream = routeOverride is not null
+                    ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, u => reported = u, cut => truncated = cut)
+                    : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, u => reported = u, cut => truncated = cut);
                 await StreamSingleAsync(
-                    provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, u => reported = u, cut => truncated = cut),
+                    singleStream,
                     buffer,
                     () => onText(buffer.ToString()));
 
@@ -159,9 +163,13 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 var chunkBuffer = new StringBuilder();
                 TokenUsage? chunkReported = null;
                 var chunkTruncated = false;
+                var chunkStream = routeOverride is not null
+                    ? provider.TranslateChunkWithRouteAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, routeOverride, ct,
+                        u => chunkReported = u, cut => chunkTruncated = cut)
+                    : provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct,
+                        u => chunkReported = u, cut => chunkTruncated = cut);
                 await StreamSingleAsync(
-                    provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct,
-                        u => chunkReported = u, cut => chunkTruncated = cut),
+                    chunkStream,
                     chunkBuffer,
                     () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
 

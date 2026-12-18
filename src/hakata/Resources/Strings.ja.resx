@@ -1624,7 +1624,7 @@
     <value>トレイに最小化して起動</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>テーマ、ローマ字表記、ホットキー、システムトレイ、履歴サイドバー。</value>
+    <value>表示言語、テーマ、音訳、履歴サイドバー、システムトレイの動作。</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>アプリのテーマ</value>
@@ -1645,7 +1645,7 @@
     <value>テーマ</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>表示</value>
+    <value>一般</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>ローマ字表記</value>
@@ -2878,7 +2878,7 @@
     <value>情報</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>表示</value>
+    <value>一般</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>用語集</value>
@@ -3064,7 +3064,7 @@
     <value>「{0}」はすでに存在します。</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>1～32文字の英数字、スペース、&apos;.&apos;、&apos;_&apos;、&apos;-&apos; を使用してください（&apos;default&apos; は不可）。</value>
+    <value>1～32文字の英数字、スペース、'.'、'_'、'-' を使用してください（'default' は不可）。</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>パスワードを解除</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>ガイド付きセットアップウィザードを開く</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>デフォルト</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>簡潔</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>フォーマル</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>カジュアル</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>ドラッグして移動</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>ウィンドウを固定</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>基本品質 (Ctrl+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>標準品質 (Ctrl+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>最高品質 (Ctrl+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>原文の表示サイズを切り替え</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>原文を折りたたむ</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>原文を展開する</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>翻訳中…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>貼り付けました</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>外側をクリックしてもウィンドウを閉じない</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>固定を解除（フォーカスを外すと自動で閉じる）</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>コピーしました</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>記録</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>クリックしてグローバルショートカットのキーを押してください</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>グローバルショートカットを記録</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>キーを押してください… (Esc でキャンセル)</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>クイック</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>クイック翻訳専用のモデル（任意）</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>クイック翻訳のプロバイダー（空欄の場合は品質ティアに従う）</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>クイック翻訳プロバイダー</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>クイック翻訳モデル</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>クイック翻訳の推論レベル（空欄の場合はデフォルト）</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>クイック翻訳の推論レベル</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>クイック翻訳の品質ティアに従う</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>空欄にすると、クイック翻訳の品質ティア（基本・標準・最高）のモデルが使われます。</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>専用</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>クイック翻訳専用モデル (Ctrl+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>クイック翻訳専用モデル</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>クイック翻訳</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>クイック翻訳</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>グローバル起動、既定の言語・プリセット、専用モデルの設定。</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>他のアプリからの起動方法、既定の言語やプリセット、クイック翻訳専用の高速モデルを設定します。</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>起動と動作</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>言語とプリセット</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>モデルと品質</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>既定の品質ティアを選ぶか、クイック翻訳専用のプロバイダー・モデル・推論レベルを指定します。</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>翻訳と長文処理</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>翻訳候補の数と、長いテキストの自動分割設定。</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>この翻訳のモデルを切り替え</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>クイック翻訳のモデルを切り替え</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>この翻訳に使うモデル</value>
   </data>
 </root>

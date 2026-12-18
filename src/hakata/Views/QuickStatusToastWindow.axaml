@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="using:Material.Icons.Avalonia"
+        x:Class="Hakata.Views.QuickStatusToastWindow"
+        ShowActivated="False"
+        Focusable="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        WindowDecorations="None"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+  <Border Background="{DynamicResource PanelBg}"
+          BorderBrush="{DynamicResource Line}"
+          BorderThickness="1"
+          CornerRadius="16"
+          Padding="12,6"
+          IsHitTestVisible="False">
+    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <mi:MaterialIcon x:Name="StatusIcon"
+                       Kind="Translate"
+                       IconSize="15"
+                       Foreground="{DynamicResource Accent}"
+                       VerticalAlignment="Center"/>
+      <TextBlock x:Name="StatusLabel"
+                 FontSize="12"
+                 FontWeight="Medium"
+                 Foreground="{DynamicResource TextMain}"
+                 VerticalAlignment="Center"/>
+      <ProgressBar x:Name="BusyBar"
+                   IsIndeterminate="True"
+                   Width="36" Height="3"
+                   VerticalAlignment="Center"
+                   Background="{DynamicResource LineSoft}"
+                   Foreground="{DynamicResource Accent}"/>
+    </StackPanel>
+  </Border>
+</Window>

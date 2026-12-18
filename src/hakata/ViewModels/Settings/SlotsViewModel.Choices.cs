@@ -19,6 +19,7 @@ public sealed partial class SlotsViewModel
     public ObservableCollection<ProviderChoice> BasicProviders { get; } = [];
     public ObservableCollection<ProviderChoice> StandardProviders { get; } = [];
     public ObservableCollection<ProviderChoice> BestProviders { get; } = [];
+    public ObservableCollection<ProviderChoice> QuickTranslateProviders { get; } = [];
     public ObservableCollection<ProviderChoice> SpeechProviders { get; } = [];
     public ObservableCollection<ProviderChoice> SoundProviders { get; } = [];
 
@@ -46,6 +47,7 @@ public sealed partial class SlotsViewModel
         FillProviders(BasicProviders, BasicProvider);
         FillProviders(StandardProviders, StandardProvider);
         FillProviders(BestProviders, BestProvider);
+        FillProviders(QuickTranslateProviders, QuickTranslateProvider);
         FillProviders(SpeechProviders, SpeechProvider);
         FillProviders(SoundProviders, SoundProvider);
         RaiseProviderChoices();
@@ -53,7 +55,7 @@ public sealed partial class SlotsViewModel
 
     void RaiseProviderChoices() => Notify(
         nameof(BasicProviderChoice), nameof(StandardProviderChoice), nameof(BestProviderChoice),
-        nameof(SpeechProviderChoice), nameof(SoundProviderChoice));
+        nameof(QuickTranslateProviderChoice), nameof(SpeechProviderChoice), nameof(SoundProviderChoice));
 
     static ProviderChoice FindProvider(ObservableCollection<ProviderChoice> choices, string? value)
     {
@@ -79,6 +81,12 @@ public sealed partial class SlotsViewModel
         set { if (value is not null) BestProvider = value.Value; }
     }
 
+    public ProviderChoice QuickTranslateProviderChoice
+    {
+        get => FindProvider(QuickTranslateProviders, QuickTranslateProvider);
+        set { if (value is not null) QuickTranslateProvider = value.Value; }
+    }
+
     public ProviderChoice SpeechProviderChoice
     {
         get => FindProvider(SpeechProviders, SpeechProvider);
@@ -96,6 +104,7 @@ public sealed partial class SlotsViewModel
         ProvidersViewModel.Fill(BasicProviderModels, ChatModelsFor(BasicProvider));
         ProvidersViewModel.Fill(StandardProviderModels, ChatModelsFor(StandardProvider));
         ProvidersViewModel.Fill(BestProviderModels, ChatModelsFor(BestProvider));
+        ProvidersViewModel.Fill(QuickTranslateProviderModels, ChatModelsFor(QuickTranslateProvider));
         ProvidersViewModel.Fill(SpeechProviderModels, SpeechModelsFor(SpeechProvider));
         ProvidersViewModel.Fill(SoundProviderModels, SoundModelsFor(SoundProvider));
     }
@@ -154,7 +163,7 @@ public sealed partial class SlotsViewModel
     {
         // the three chat tiers share the chat ids, speech and sound have their own
         var chatIds = owner.Providers.Labels(owner.Providers.ChatIds).ToList();
-        foreach (var picker in new[] { BasicModels, StandardModels, BestModels })
+        foreach (var picker in new[] { BasicModels, StandardModels, BestModels, QuickTranslateModels })
             ProvidersViewModel.Fill(picker, chatIds);
         ProvidersViewModel.Fill(SpeechModels, owner.Providers.Labels(owner.Providers.SpeechIds));
         ProvidersViewModel.Fill(SoundModels, owner.Providers.Labels(owner.Providers.SoundIds));

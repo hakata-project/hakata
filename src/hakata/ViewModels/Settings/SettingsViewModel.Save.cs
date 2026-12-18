@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel
                 ("Basic", Slots.BasicProvider, Slots.BasicModel),
                 ("Standard", Slots.StandardProvider, Slots.StandardModel),
                 ("Best", Slots.BestProvider, Slots.BestModel),
+                ("Quick Translate", Slots.QuickTranslateProvider, Slots.QuickTranslateModel),
             ],
             speechUrl,
             soundUrl,
@@ -50,9 +51,11 @@ public sealed partial class SettingsViewModel
         settings.BasicModel = Slots.BasicModel?.Trim() ?? "";
         settings.StandardModel = Slots.StandardModel?.Trim() ?? "";
         settings.BestModel = Slots.BestModel?.Trim() ?? "";
+        settings.QuickTranslateModel = Slots.QuickTranslateModel?.Trim() ?? "";
         settings.BasicProvider = Known(Slots.BasicProvider, providers);
         settings.StandardProvider = Known(Slots.StandardProvider, providers);
         settings.BestProvider = Known(Slots.BestProvider, providers);
+        settings.QuickTranslateProvider = Known(Slots.QuickTranslateProvider, providers);
         settings.SpeechProvider = Known(Slots.SpeechProvider, providers);
         settings.SoundProvider = Known(Slots.SoundProvider, providers);
         settings.SpeechModel = Slots.SpeechModel?.Trim() ?? "";
@@ -68,6 +71,7 @@ public sealed partial class SettingsViewModel
         settings.BasicEffort = Slots.BasicEffort?.Trim() ?? "";
         settings.StandardEffort = Slots.StandardEffort?.Trim() ?? "";
         settings.BestEffort = Slots.BestEffort?.Trim() ?? "";
+        settings.QuickTranslateEffort = Slots.QuickTranslateEffort?.Trim() ?? "";
         settings.Transliteration = Transliteration;
         settings.TransliterationMaxChars = (int)TransliterationMaxChars;
         settings.TransliterationOnSource = TransliterationOnSource;

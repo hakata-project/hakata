@@ -90,12 +90,8 @@
         <s:SpeechPage x:Name="SpeechPageView"/>
       </c:NavTabItem>
 
-      <c:NavTabItem Icon="PaletteOutline" Label="{loc:Tr Settings_Tab_Display}">
-        <s:DisplayPage x:Name="DisplayPageView"/>
-      </c:NavTabItem>
-
-      <c:NavTabItem x:Name="ProfilesTab" Icon="AccountGroupOutline" Label="{loc:Tr Settings_Tab_Profiles}">
-        <s:ProfilesPage x:Name="ProfilesPageView"/>
+      <c:NavTabItem x:Name="QuickTranslateTab" Icon="FlashOutline" Label="{loc:Tr Settings_Tab_QuickTranslate}">
+        <s:QuickTranslatePage x:Name="QuickTranslatePageView"/>
       </c:NavTabItem>
 
       <c:NavTabItem x:Name="PresetsTab" Icon="BookmarkMultipleOutline" Label="{loc:Tr Settings_Tab_Presets}">
@@ -104,6 +100,14 @@
 
       <c:NavTabItem x:Name="GlossaryTab" Icon="BookAlphabet" Label="{loc:Tr Settings_Tab_Glossary}">
         <s:GlossaryPage x:Name="GlossaryPageView"/>
+      </c:NavTabItem>
+
+      <c:NavTabItem Icon="CogOutline" Label="{loc:Tr Settings_Tab_Display}">
+        <s:DisplayPage x:Name="DisplayPageView"/>
+      </c:NavTabItem>
+
+      <c:NavTabItem x:Name="ProfilesTab" Icon="AccountGroupOutline" Label="{loc:Tr Settings_Tab_Profiles}">
+        <s:ProfilesPage x:Name="ProfilesPageView"/>
       </c:NavTabItem>
 
       <c:NavTabItem x:Name="SecurityTab" Icon="ShieldCheckOutline" Label="{loc:Tr Settings_Tab_Security}">

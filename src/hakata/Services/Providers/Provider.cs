@@ -18,10 +18,20 @@ public interface ITranslationProvider
         TranslationOptions options, QualityTier tier, CancellationToken ct, Action<TokenUsage>? onUsage = null,
         Action<bool>? onCut = null);
 
+    IAsyncEnumerable<string> TranslateWithRouteAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ProviderRoute routeOverride, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateAsync(text, from, to, options, tier, ct, onUsage, onCut);
+
     IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
         TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
         TranslateAsync(text, from, to, options, tier, ct, onUsage, onCut);
+
+    IAsyncEnumerable<string> TranslateChunkWithRouteAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ChunkContext context, ProviderRoute routeOverride, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateChunkAsync(text, from, to, options, tier, context, ct, onUsage, onCut);
 
     Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -69,22 +79,33 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     public IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
         TranslationOptions options, QualityTier tier, CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
-        TranslateCoreAsync(text, from, to, options, tier, context: null, ct, onUsage, onCut);
+        TranslateCoreAsync(text, from, to, options, tier, context: null, routeOverride: null, ct, onUsage, onCut);
+
+    public IAsyncEnumerable<string> TranslateWithRouteAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ProviderRoute routeOverride, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateCoreAsync(text, from, to, options, tier, context: null, routeOverride, ct, onUsage, onCut);
 
     public IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
         TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
-        TranslateCoreAsync(text, from, to, options, tier, context, ct, onUsage, onCut);
+        TranslateCoreAsync(text, from, to, options, tier, context, routeOverride: null, ct, onUsage, onCut);
+
+    public IAsyncEnumerable<string> TranslateChunkWithRouteAsync(string text, string from, string to,
+        TranslationOptions options, QualityTier tier, ChunkContext context, ProviderRoute routeOverride, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        TranslateCoreAsync(text, from, to, options, tier, context, routeOverride, ct, onUsage, onCut);
 
     async IAsyncEnumerable<string> TranslateCoreAsync(string text, string from, string to,
-        TranslationOptions options, QualityTier tier, ChunkContext? context, [EnumeratorCancellation] CancellationToken ct,
+        TranslationOptions options, QualityTier tier, ChunkContext? context, ProviderRoute? routeOverride,
+        [EnumeratorCancellation] CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
     {
-        // the tier decides which provider and model answer; the fence is a per-run nonce so a source
-        // text that itself carries the closing tag cannot close the fence and speak as instructions
+        // the tier decides which provider and model answer (unless a dedicated route override is supplied);
+        // the fence is a per-run nonce so a source text that itself carries the closing tag cannot close the fence and speak as instructions
         var fence = NewFence();
         var system = Prompts.TranslateSystem(from, to, options, tier, fence);
-        var route = settings.Route(tier);
+        var route = routeOverride ?? settings.Route(tier);
         var usage = SumUsage(onUsage);
         var soFar = new StringBuilder();
         var cut = false;

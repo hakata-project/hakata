@@ -178,7 +178,7 @@
     <value>Las contraseñas no coinciden</value>
   </data>
   <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
-    <value>&apos;{0}&apos; ya está abierto en otra ventana. Enfócala o abre otro espacio de trabajo.</value>
+    <value>'{0}' ya está abierto en otra ventana. Enfócala o abre otro espacio de trabajo.</value>
   </data>
   <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
     <value>El perfil ya está abierto</value>
@@ -247,7 +247,7 @@
     <value>Desbloquear historial</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
-    <value>Desbloquear &apos;{0}&apos;</value>
+    <value>Desbloquear '{0}'</value>
   </data>
   <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
     <value>Este perfil está protegido con contraseña. Introdúcela para abrirlo.</value>
@@ -265,7 +265,7 @@
     <value>el host de archivos {0} solo resuelve a direcciones locales o privadas</value>
   </data>
   <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
-    <value>La URL base del proveedor &apos;{0}&apos; no es una URL absoluta</value>
+    <value>La URL base del proveedor '{0}' no es una URL absoluta</value>
   </data>
   <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
     <value>la respuesta del proveedor se cortó antes de tiempo: {0} de {1} bytes</value>
@@ -1243,7 +1243,7 @@
     <value>La reproducción de audio requiere Windows o Linux.</value>
   </data>
   <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
-    <value>El fragmento WAV &apos;{0}&apos; supera el final del flujo.</value>
+    <value>El fragmento WAV '{0}' supera el final del flujo.</value>
   </data>
   <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
     <value>Formato contenedor WAV no permitido: {0}</value>
@@ -1624,7 +1624,7 @@
     <value>Iniciar minimizado en la bandeja</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Tema, transliteración, atajos, bandeja del sistema e historial.</value>
+    <value>Idioma, tema, transliteración, historial y comportamiento en la bandeja del sistema.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Tema de la aplicación</value>
@@ -1645,7 +1645,7 @@
     <value>Tema</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>Pantalla</value>
+    <value>General</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>Transliteración</value>
@@ -2176,7 +2176,7 @@
     <value>Clonar ajustes del perfil</value>
   </data>
   <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
-    <value>No se pudo clonar &apos;{0}&apos;: {1}</value>
+    <value>No se pudo clonar '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
     <value>Clonar…</value>
@@ -2266,34 +2266,34 @@
     <value>Abrir la carpeta de datos de este perfil en el explorador de archivos</value>
   </data>
   <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
-    <value>No se pudo cambiar la contraseña de &apos;{0}&apos;: {1}</value>
+    <value>No se pudo cambiar la contraseña de '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
-    <value>Haz clic en Confirmar eliminación de nuevo para quitar la contraseña de &apos;{0}&apos;</value>
+    <value>Haz clic en Confirmar eliminación de nuevo para quitar la contraseña de '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
     <value>Proteger los ajustes, claves API e historial de este perfil con una contraseña</value>
   </data>
   <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
-    <value>Protección con contraseña activada para &apos;{0}&apos;</value>
+    <value>Protección con contraseña activada para '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>No se pudo leer la clave del historial de &apos;{0}&apos;</value>
+    <value>No se pudo leer la clave del historial de '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
-    <value>Protección con contraseña quitada de &apos;{0}&apos;</value>
+    <value>Protección con contraseña quitada de '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
-    <value>No se pudo quitar la contraseña de &apos;{0}&apos;: {1}</value>
+    <value>No se pudo quitar la contraseña de '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
-    <value>No se pudo establecer la contraseña para &apos;{0}&apos;: {1}</value>
+    <value>No se pudo establecer la contraseña para '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_Title" xml:space="preserve">
     <value>Contraseña del perfil</value>
   </data>
   <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
-    <value>Contraseña actualizada para &apos;{0}&apos;</value>
+    <value>Contraseña actualizada para '{0}'</value>
   </data>
   <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
     <value>Quitar la protección con contraseña de este perfil</value>
@@ -2323,13 +2323,13 @@
     <value>Esto eliminará permanentemente todos los ajustes, claves API e historial cifrado de este perfil para poder usarlo de nuevo. No se puede deshacer.</value>
   </data>
   <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
-    <value>¿Restablecer &apos;{0}&apos;?</value>
+    <value>¿Restablecer '{0}'?</value>
   </data>
   <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
-    <value>&apos;{0}&apos; restablecido: todos los datos eliminados</value>
+    <value>'{0}' restablecido: todos los datos eliminados</value>
   </data>
   <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
-    <value>No se pudo restablecer &apos;{0}&apos;: {1}</value>
+    <value>No se pudo restablecer '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
     <value>Restablecer perfil…</value>
@@ -2878,7 +2878,7 @@
     <value>Acerca de</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>Pantalla</value>
+    <value>General</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>Glosario</value>
@@ -2998,13 +2998,13 @@
     <value>abierto</value>
   </data>
   <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
-    <value>Esta ventana ya está usando &apos;{0}&apos;</value>
+    <value>Esta ventana ya está usando '{0}'</value>
   </data>
   <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
     <value>Esta ventana ya está usando ese perfil</value>
   </data>
   <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
-    <value>Ventana de &apos;{0}&apos; traída al frente</value>
+    <value>Ventana de '{0}' traída al frente</value>
   </data>
   <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
     <value>El perfil predeterminado integrado no se puede renombrar ni eliminar.</value>
@@ -3016,10 +3016,10 @@
     <value>Cambia a otro perfil antes de renombrar o eliminar este.</value>
   </data>
   <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
-    <value>Ajustes y claves API clonados de &apos;{0}&apos; en &apos;{1}&apos;</value>
+    <value>Ajustes y claves API clonados de '{0}' en '{1}'</value>
   </data>
   <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
-    <value>Cierra la otra ventana que usa &apos;{0}&apos; antes de clonarlo</value>
+    <value>Cierra la otra ventana que usa '{0}' antes de clonarlo</value>
   </data>
   <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
     <value>Confirmar eliminación</value>
@@ -3034,7 +3034,7 @@
     <value>1 perfil</value>
   </data>
   <data name="SettingsVM_Profiles_Created" xml:space="preserve">
-    <value>Perfil &apos;{0}&apos; creado</value>
+    <value>Perfil '{0}' creado</value>
   </data>
   <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
     <value>El perfil predeterminado es integrado y no se puede eliminar</value>
@@ -3052,19 +3052,19 @@
     <value>Eliminar perfil</value>
   </data>
   <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
-    <value>Un inicio normal abre &apos;{0}&apos;: fija otro perfil como predeterminado al inicio antes de eliminarlo</value>
+    <value>Un inicio normal abre '{0}': fija otro perfil como predeterminado al inicio antes de eliminarlo</value>
   </data>
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
-    <value>Haz clic en Confirmar eliminación de nuevo para borrar &apos;{0}&apos; y todos sus datos</value>
+    <value>Haz clic en Confirmar eliminación de nuevo para borrar '{0}' y todos sus datos</value>
   </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
-    <value>Perfil &apos;{0}&apos; eliminado</value>
+    <value>Perfil '{0}' eliminado</value>
   </data>
   <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
-    <value>&apos;{0}&apos; ya existe.</value>
+    <value>'{0}' ya existe.</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>Usa entre 1 y 32 letras, números, espacios, &apos;.&apos;, &apos;_&apos; o &apos;-&apos; (no &apos;default&apos;).</value>
+    <value>Usa entre 1 y 32 letras, números, espacios, '.', '_' o '-' (no 'default').</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>Quitar contraseña</value>
@@ -3076,13 +3076,13 @@
     <value>Quitar contraseña del perfil</value>
   </data>
   <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
-    <value>&apos;{0}&apos; renombrado a &apos;{1}&apos;</value>
+    <value>'{0}' renombrado a '{1}'</value>
   </data>
   <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
-    <value>&apos;{0}&apos; está abierto en otra instancia; ciérralo allí primero</value>
+    <value>'{0}' está abierto en otra instancia; ciérralo allí primero</value>
   </data>
   <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
-    <value>Esta instancia está usando &apos;{0}&apos;; cambia primero a otro perfil</value>
+    <value>Esta instancia está usando '{0}'; cambia primero a otro perfil</value>
   </data>
   <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
     <value>Perfil seleccionado</value>
@@ -3091,7 +3091,7 @@
     <value>Selecciona primero un perfil</value>
   </data>
   <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
-    <value>&apos;{0}&apos; es ahora el predeterminado para inicios normales</value>
+    <value>'{0}' es ahora el predeterminado para inicios normales</value>
   </data>
   <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
     <value>Activo en esta ventana</value>
@@ -3306,7 +3306,7 @@
     <value>Novedades</value>
   </data>
   <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
-    <value>Cabecera personalizada &quot;{0}&quot; inválida.</value>
+    <value>Cabecera personalizada "{0}" inválida.</value>
   </data>
   <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
     <value>Toda cabecera personalizada necesita un nombre.</value>
@@ -3315,10 +3315,10 @@
     <value>Añade primero un proveedor: pega su enlace API.</value>
   </data>
   <data name="Validation_ProviderDuplicateName" xml:space="preserve">
-    <value>Hay dos proveedores llamados &quot;{0}&quot;.</value>
+    <value>Hay dos proveedores llamados "{0}".</value>
   </data>
   <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
-    <value>El proveedor &quot;{0}&quot; necesita una URL base http(s).</value>
+    <value>El proveedor "{0}" necesita una URL base http(s).</value>
   </data>
   <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
     <value>Todo proveedor necesita una URL base http(s).</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>Abrir el asistente de configuración</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>Predeterminado</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>Conciso</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>Formal</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>Informal</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>Arrastra para mover la ventana</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>Mantener ventana abierta</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>Calidad básica (Ctrl+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>Calidad estándar (Ctrl+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>Máxima calidad (Ctrl+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>Alternar tamaño del texto original</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>Contraer texto original</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>Expandir texto original</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>Traduciendo…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>Pegado</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>Mantener abierta la ventana al hacer clic fuera</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>Desanclar ventana (cerrar al perder el foco)</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>Copiado</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>Grabar</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>Haz clic y pulsa una combinación de teclas para el atajo global</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>Grabar atajo global</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>Pulsa el atajo… (Esc para cancelar)</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>Rápido</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>Modelo dedicado opcional para traducción rápida</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>Proveedor para traducción rápida (vacío para seguir el nivel de calidad)</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>Proveedor de traducción rápida</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>Modelo de traducción rápida</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>Esfuerzo de razonamiento para traducción rápida (vacío para usar el predeterminado)</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>Esfuerzo de razonamiento para traducción rápida</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>Seguir el nivel de traducción rápida</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>Déjalo vacío para usar el modelo del nivel de calidad de traducción rápida.</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>Rápido</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>Modelo dedicado de traducción rápida (Ctrl+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>Modelo dedicado de traducción rápida</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>Traducción rápida</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>Traducción rápida</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>Atajos globales, idiomas predeterminados, plantilla y modelo dedicado para la traducción rápida.</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>Configura cómo se activa la traducción rápida desde otras aplicaciones, sus idiomas y plantilla predeterminados, y si utiliza un modelo rápido dedicado.</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>Activación y comportamiento</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>Idiomas y plantilla</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>Modelo y calidad</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>Elige el nivel de calidad predeterminado o asigna un proveedor, modelo y esfuerzo de razonamiento dedicados.</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>Traducción y textos largos</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>Número de alternativas generadas y división automática de textos largos en fragmentos.</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>Cambiar el modelo para esta traducción</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>Cambiar modelo de traducción rápida</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>Modelo para esta traducción</value>
   </data>
 </root>

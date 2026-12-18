@@ -27,21 +27,21 @@ public static class QuickTranslatePresets
         var glossary = settings.Options?.Glossary ?? [];
         var list = new List<QuickPresetChoice>
         {
-            new(NeutralId, "Default", CloneWithGlossary(glossary)),
-            new(ConciseId, "Concise", new TranslationOptions
+            new(NeutralId, Loc.T("Quick_Preset_Default"), CloneWithGlossary(glossary)),
+            new(ConciseId, Loc.T("Quick_Preset_Concise"), new TranslationOptions
             {
                 Complexity = Complexity.Simple,
                 Style = Style.Natural,
                 Context = "Concise, direct phrasing without filler or wordiness, preserving full meaning.",
                 Glossary = glossary,
             }),
-            new(FormalId, "Formal", new TranslationOptions
+            new(FormalId, Loc.T("Quick_Preset_Formal"), new TranslationOptions
             {
                 Formality = Formality.Formal,
                 Style = Style.Natural,
                 Glossary = glossary,
             }),
-            new(CasualId, "Casual", new TranslationOptions
+            new(CasualId, Loc.T("Quick_Preset_Casual"), new TranslationOptions
             {
                 Formality = Formality.Informal,
                 Style = Style.Natural,

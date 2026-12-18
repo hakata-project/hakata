@@ -25,9 +25,11 @@ public sealed partial class SlotsViewModel : Observable
         basicModel = settings.BasicModel;
         standardModel = settings.StandardModel;
         bestModel = settings.BestModel;
+        quickTranslateModel = settings.QuickTranslateModel;
         basicProvider = settings.BasicProvider;
         standardProvider = settings.StandardProvider;
         bestProvider = settings.BestProvider;
+        quickTranslateProvider = settings.QuickTranslateProvider;
         speechProvider = settings.SpeechProvider;
         soundProvider = settings.SoundProvider;
         speechModel = settings.SpeechModel;
@@ -36,6 +38,7 @@ public sealed partial class SlotsViewModel : Observable
         basicEffort = settings.BasicEffort;
         standardEffort = settings.StandardEffort;
         bestEffort = settings.BestEffort;
+        quickTranslateEffort = settings.QuickTranslateEffort;
         RefreshSlotProviders();
         RefreshProviderModels();
         RefreshEfforts(); // seeds the dropdowns: provider default first, then the stand-in vocabulary
@@ -54,9 +57,11 @@ public sealed partial class SlotsViewModel : Observable
     [ObservableProperty] private string? basicModel;
     [ObservableProperty] private string? standardModel;
     [ObservableProperty] private string? bestModel;
+    [ObservableProperty] private string? quickTranslateModel;
     [ObservableProperty] private string? basicProvider;
     [ObservableProperty] private string? standardProvider;
     [ObservableProperty] private string? bestProvider;
+    [ObservableProperty] private string? quickTranslateProvider;
     [ObservableProperty] private string? speechProvider;
     [ObservableProperty] private string? soundProvider;
     [ObservableProperty] private string? speechModel;
@@ -65,6 +70,7 @@ public sealed partial class SlotsViewModel : Observable
     [ObservableProperty] private string? basicEffort;
     [ObservableProperty] private string? standardEffort;
     [ObservableProperty] private string? bestEffort;
+    [ObservableProperty] private string? quickTranslateEffort;
     [ObservableProperty] private string effortHint = "";
 
     /// <summary>
@@ -74,6 +80,7 @@ public sealed partial class SlotsViewModel : Observable
     public BatchObservableCollection<string> BasicModels { get; } = [];
     public BatchObservableCollection<string> StandardModels { get; } = [];
     public BatchObservableCollection<string> BestModels { get; } = [];
+    public BatchObservableCollection<string> QuickTranslateModels { get; } = [];
     public BatchObservableCollection<string> SpeechModels { get; } = [];
     public BatchObservableCollection<string> SoundModels { get; } = [];
 
@@ -81,6 +88,7 @@ public sealed partial class SlotsViewModel : Observable
     public BatchObservableCollection<string> BasicProviderModels { get; } = [];
     public BatchObservableCollection<string> StandardProviderModels { get; } = [];
     public BatchObservableCollection<string> BestProviderModels { get; } = [];
+    public BatchObservableCollection<string> QuickTranslateProviderModels { get; } = [];
     public BatchObservableCollection<string> SpeechProviderModels { get; } = [];
     public BatchObservableCollection<string> SoundProviderModels { get; } = [];
 
@@ -110,6 +118,7 @@ public sealed partial class SlotsViewModel : Observable
             if (ProviderConfig.SameName(BasicProvider, from)) BasicProvider = to;
             if (ProviderConfig.SameName(StandardProvider, from)) StandardProvider = to;
             if (ProviderConfig.SameName(BestProvider, from)) BestProvider = to;
+            if (ProviderConfig.SameName(QuickTranslateProvider, from)) QuickTranslateProvider = to;
             if (ProviderConfig.SameName(SpeechProvider, from)) SpeechProvider = to;
             if (ProviderConfig.SameName(SoundProvider, from)) SoundProvider = to;
         }
@@ -166,18 +175,19 @@ public sealed partial class SlotsViewModel : Observable
             owner.Providers.Rows.Select(r => (r.Label, Models: kind(r))).ToList());
 
     void RaiseSlotTexts() => Notify(nameof(BasicModelText), nameof(StandardModelText), nameof(BestModelText),
-        nameof(SpeechModelText), nameof(SoundModelText), nameof(FallbackModelHint),
-        nameof(BasicFallbackHint), nameof(StandardFallbackHint), nameof(BestFallbackHint),
-        nameof(BasicRouteTip), nameof(StandardRouteTip), nameof(BestRouteTip));
+        nameof(QuickTranslateModelText), nameof(SpeechModelText), nameof(SoundModelText), nameof(FallbackModelHint),
+        nameof(BasicFallbackHint), nameof(StandardFallbackHint), nameof(BestFallbackHint), nameof(QuickTranslateFallbackHint),
+        nameof(BasicRouteTip), nameof(StandardRouteTip), nameof(BestRouteTip), nameof(QuickTranslateRouteTip));
 
-    /// <summary>Keys the five slots; the three chat tiers share the chat ids, speech and sound have their own.</summary>
-    enum SlotTier { Basic, Standard, Best, Speech, Sound }
+    /// <summary>Keys the slots; chat tiers and Quick Translate share the chat ids, speech and sound have their own.</summary>
+    enum SlotTier { Basic, Standard, Best, QuickTranslate, Speech, Sound }
 
     string Text(SlotTier tier) => tier switch
     {
         SlotTier.Basic => SlotText(BasicProvider, BasicModel, owner.Providers.ChatIds),
         SlotTier.Standard => SlotText(StandardProvider, StandardModel, owner.Providers.ChatIds),
         SlotTier.Best => SlotText(BestProvider, BestModel, owner.Providers.ChatIds),
+        SlotTier.QuickTranslate => SlotText(QuickTranslateProvider, QuickTranslateModel, owner.Providers.ChatIds),
         SlotTier.Speech => SlotText(SpeechProvider, SpeechModel, owner.Providers.SpeechIds),
         _ => SlotText(SoundProvider, SoundModel, owner.Providers.SoundIds),
     };
@@ -191,6 +201,7 @@ public sealed partial class SlotsViewModel : Observable
             case SlotTier.Basic: (BasicProvider, BasicModel) = (provider, model); break;
             case SlotTier.Standard: (StandardProvider, StandardModel) = (provider, model); break;
             case SlotTier.Best: (BestProvider, BestModel) = (provider, model); break;
+            case SlotTier.QuickTranslate: (QuickTranslateProvider, QuickTranslateModel) = (provider, model); break;
             case SlotTier.Speech: (SpeechProvider, SpeechModel) = (provider, model); break;
             default: (SoundProvider, SoundModel) = (provider, model); break;
         }
@@ -201,6 +212,7 @@ public sealed partial class SlotsViewModel : Observable
         SlotTier.Basic => BasicProvider,
         SlotTier.Standard => StandardProvider,
         SlotTier.Best => BestProvider,
+        SlotTier.QuickTranslate => QuickTranslateProvider,
         SlotTier.Speech => SpeechProvider,
         _ => SoundProvider,
     };
@@ -215,6 +227,7 @@ public sealed partial class SlotsViewModel : Observable
     public string BasicModelText { get => Text(SlotTier.Basic); set => SetText(SlotTier.Basic, value); }
     public string StandardModelText { get => Text(SlotTier.Standard); set => SetText(SlotTier.Standard, value); }
     public string BestModelText { get => Text(SlotTier.Best); set => SetText(SlotTier.Best, value); }
+    public string QuickTranslateModelText { get => Text(SlotTier.QuickTranslate); set => SetText(SlotTier.QuickTranslate, value); }
     public string SpeechModelText { get => Text(SlotTier.Speech); set => SetText(SlotTier.Speech, value); }
     public string SoundModelText { get => Text(SlotTier.Sound); set => SetText(SlotTier.Sound, value); }
 
@@ -254,10 +267,17 @@ public sealed partial class SlotsViewModel : Observable
     public string BasicFallbackHint => TierFallbackHint(BasicProvider);
     public string StandardFallbackHint => TierFallbackHint(StandardProvider);
     public string BestFallbackHint => TierFallbackHint(BestProvider);
+    public string QuickTranslateFallbackHint => !string.IsNullOrWhiteSpace(QuickTranslateProvider)
+        ? TierFallbackHint(QuickTranslateProvider)
+        : Loc.T("SettingsVM_Slots_QuickFallbackHint");
 
     public string BasicRouteTip => TierRouteTip(BasicProvider, BasicModel);
     public string StandardRouteTip => TierRouteTip(StandardProvider, StandardModel);
     public string BestRouteTip => TierRouteTip(BestProvider, BestModel);
+    public string QuickTranslateRouteTip =>
+        !string.IsNullOrWhiteSpace(QuickTranslateProvider) || !string.IsNullOrWhiteSpace(QuickTranslateModel)
+            ? TierRouteTip(QuickTranslateProvider, QuickTranslateModel)
+            : Loc.T("SettingsVM_Slots_QuickFallbackTip");
 
     // a slot that moved to another provider shows it in the label and, for speech, in the URL hint;
     // the efforts follow too, so a tier never keeps offering what the old provider published - and
@@ -269,6 +289,7 @@ public sealed partial class SlotsViewModel : Observable
             SlotTier.Basic => nameof(BasicModelText),
             SlotTier.Standard => nameof(StandardModelText),
             SlotTier.Best => nameof(BestModelText),
+            SlotTier.QuickTranslate => nameof(QuickTranslateModelText),
             SlotTier.Speech => nameof(SpeechModelText),
             _ => nameof(SoundModelText),
         });
@@ -279,10 +300,10 @@ public sealed partial class SlotsViewModel : Observable
         }
         switch (tier)
         {
-            case SlotTier.Basic or SlotTier.Standard or SlotTier.Best:
+            case SlotTier.Basic or SlotTier.Standard or SlotTier.Best or SlotTier.QuickTranslate:
                 RefreshEfforts();
-                Notify(nameof(BasicFallbackHint), nameof(StandardFallbackHint), nameof(BestFallbackHint),
-                    nameof(BasicRouteTip), nameof(StandardRouteTip), nameof(BestRouteTip));
+                Notify(nameof(BasicFallbackHint), nameof(StandardFallbackHint), nameof(BestFallbackHint), nameof(QuickTranslateFallbackHint),
+                    nameof(BasicRouteTip), nameof(StandardRouteTip), nameof(BestRouteTip), nameof(QuickTranslateRouteTip));
                 break;
             case SlotTier.Speech:
                 if (!isModel) owner.OnSpeechProviderChanged();
@@ -297,11 +318,13 @@ public sealed partial class SlotsViewModel : Observable
     partial void OnBasicModelChanged(string? value) => OnSlotChanged(SlotTier.Basic, isModel: true);
     partial void OnStandardModelChanged(string? value) => OnSlotChanged(SlotTier.Standard, isModel: true);
     partial void OnBestModelChanged(string? value) => OnSlotChanged(SlotTier.Best, isModel: true);
+    partial void OnQuickTranslateModelChanged(string? value) => OnSlotChanged(SlotTier.QuickTranslate, isModel: true);
     partial void OnSpeechModelChanged(string? value) => OnSlotChanged(SlotTier.Speech, isModel: true);
     partial void OnSoundModelChanged(string? value) => OnSlotChanged(SlotTier.Sound, isModel: true);
     partial void OnBasicProviderChanged(string? value) => OnSlotChanged(SlotTier.Basic, isModel: false);
     partial void OnStandardProviderChanged(string? value) => OnSlotChanged(SlotTier.Standard, isModel: false);
     partial void OnBestProviderChanged(string? value) => OnSlotChanged(SlotTier.Best, isModel: false);
+    partial void OnQuickTranslateProviderChanged(string? value) => OnSlotChanged(SlotTier.QuickTranslate, isModel: false);
     partial void OnSpeechProviderChanged(string? value) => OnSlotChanged(SlotTier.Speech, isModel: false);
     partial void OnSoundProviderChanged(string? value) => OnSlotChanged(SlotTier.Sound, isModel: false);
 }

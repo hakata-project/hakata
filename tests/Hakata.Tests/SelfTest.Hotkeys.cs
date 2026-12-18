@@ -1446,6 +1446,246 @@ public partial class SelfTest
         Assert.Equal("Hallo", outcome.Entry.Output);
     }
 
+    [Fact]
+    public async Task QuickTranslatePinStaleDebounceCollapseAndErrorSettingsLinkWork()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history)
+        {
+            AutoRetranslateDelayMs = 40,
+        };
+
+        var closed = 0;
+        var copied = "";
+        vm.CloseRequested += (_, _) => closed++;
+        vm.CopyRequested += text => copied = text;
+
+        // Long text starts collapsed and expands cleanly.
+        var longSource = new string('a', 90);
+        vm.LoadTrigger(longSource, IntPtr.Zero);
+        Assert.True(vm.CanCollapseSource);
+        Assert.True(vm.IsSourceCollapsed);
+        vm.ExpandSource();
+        Assert.False(vm.IsSourceCollapsed);
+
+        // Wait for initial trigger translation to finish.
+        for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.False(vm.IsOutputStale);
+
+        // Editing source marks output stale immediately and debounced auto-retranslate refreshes it.
+        vm.SourceText = "Hello updated";
+        Assert.True(vm.IsOutputStale);
+        for (var i = 0; i < 40 && (vm.IsOutputStale || vm.IsBusy || !vm.OutputText.Contains("Hello updated")); i++)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.False(vm.IsOutputStale);
+        Assert.Contains("Hello updated", vm.OutputText);
+
+        // When pinned, Copy keeps the window open and reports Copied.
+        vm.TogglePinWindowCommand.Execute(null);
+        Assert.True(vm.IsPinned);
+        vm.CopyCommand.Execute(null);
+        Assert.Equal(vm.OutputText, copied);
+        Assert.Equal(0, closed);
+        Assert.Equal(Loc.T("VM_Quick_Copied"), vm.Status);
+
+        // When unpinned, Copy closes the window.
+        vm.TogglePinWindowCommand.Execute(null);
+        Assert.False(vm.IsPinned);
+        vm.CopyCommand.Execute(null);
+        Assert.Equal(1, closed);
+
+        // Missing provider sets error + Settings tab link.
+        var noProviderSettings = new AppSettings();
+        using var noProviderCoord = new TranslationCoordinator(stub, noProviderSettings, history);
+        using var noProviderVm = new QuickTranslateViewModel(new SettingsService(noProviderSettings), noProviderCoord, history);
+        int? openedTab = null;
+        noProviderVm.OpenSettingsRequested += tab => openedTab = tab;
+        noProviderVm.SourceText = "hello";
+        Assert.False(await noProviderVm.TranslateAsync());
+        Assert.True(noProviderVm.IsError);
+        Assert.True(noProviderVm.HasStatusSettingsTab);
+        Assert.Equal(ProviderErrors.ProvidersTab, noProviderVm.StatusSettingsTab);
+        noProviderVm.OpenSettingsForErrorCommand.Execute(null);
+        Assert.Equal(ProviderErrors.ProvidersTab, openedTab);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindowShortcutsWorkForCopyTierAndEnterFallback()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateTier = QualityTier.Standard,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var stub = new EchoTranslationStub();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+        var copied = new List<string>();
+        vm.CopyRequested += text => copied.Add(text);
+        vm.TogglePinWindowCommand.Execute(null);
+
+        var window = new QuickTranslateWindow(vm);
+        window.Show();
+        try
+        {
+            vm.LoadTrigger("Hello", IntPtr.Zero);
+            for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+
+            // Ctrl+3 switches to Best tier.
+            window.KeyPressQwerty(PhysicalKey.Digit3, RawInputModifiers.Control);
+            Assert.Equal(QualityTier.Best, vm.Tier);
+
+            // Ctrl+Shift+C copies output.
+            window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Assert.Single(copied);
+
+            // Bare Enter falls back to Copy when CanInsert is false (TargetWindow == 0).
+            window.Focus();
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Equal(2, copied.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Fact]
+    public void QuickTranslatePageTryFormatAvaloniaHotkeyFormatsValidAndRejectsBareKeys()
+    {
+        Assert.True(Hakata.Views.Settings.QuickTranslatePage.TryFormatAvaloniaHotkey(
+            Key.T, KeyModifiers.Control | KeyModifiers.Alt, out var tCombo));
+        Assert.Equal("Ctrl+Alt+T", tCombo);
+
+        Assert.True(Hakata.Views.Settings.QuickTranslatePage.TryFormatAvaloniaHotkey(
+            Key.F9, KeyModifiers.Control | KeyModifiers.Shift, out var f9Combo));
+        Assert.Equal("Ctrl+Shift+F9", f9Combo);
+
+        Assert.False(Hakata.Views.Settings.QuickTranslatePage.TryFormatAvaloniaHotkey(
+            Key.T, KeyModifiers.None, out _));
+    }
+
+    [Fact]
+    public async Task QuickTranslateDedicatedModelOverrideRoutesAndSwitchesBackToTiers()
+    {
+        var settings = new AppSettings
+        {
+            Providers =
+            [
+                new ProviderConfig { Name = "main", BaseUrl = "https://main.example/v1", Model = "main-std" },
+                new ProviderConfig { Name = "fast", BaseUrl = "https://fast.example/v1", Model = "fast-default" },
+            ],
+            SourceLang = "en",
+            TargetLang = "ru",
+            StandardProvider = "main",
+            StandardModel = "main-std",
+            BestProvider = "main",
+            BestModel = "main-best",
+            QuickTranslateTier = QualityTier.Standard,
+            QuickTranslateProvider = "fast",
+            QuickTranslateModel = "fast-lite",
+            QuickTranslateEffort = "none",
+        };
+
+        Assert.True(settings.HasQuickTranslateModelOverride);
+        var quickRoute = settings.QuickTranslateRoute(QualityTier.Standard);
+        Assert.Equal("fast", quickRoute.Provider);
+        Assert.Equal("fast-lite", quickRoute.Model);
+        Assert.Equal("none", quickRoute.Effort);
+
+        var recorder = new RouteRecordingStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(recorder, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+
+        Assert.True(vm.HasQuickModelOverride);
+        Assert.True(vm.IsQuickModelTier);
+        Assert.False(vm.IsStandardTier);
+        Assert.Equal("fast-lite", vm.ModelLabel);
+
+        vm.SourceText = "Hello";
+        Assert.True(await vm.TranslateAsync());
+        Assert.Equal("fast-lite", recorder.LastRoute?.Model);
+        Assert.Equal("none", recorder.LastRoute?.Effort);
+
+        // Switching to Best overrides Quick and routes through Best tier (no route override).
+        vm.SelectBestTierCommand.Execute(null);
+        Assert.False(vm.IsQuickModelTier);
+        Assert.True(vm.IsBestTier);
+        Assert.Equal("main-best", vm.ModelLabel);
+        for (var i = 0; i < 40 && (vm.IsBusy || recorder.Calls < 2); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Null(recorder.LastRoute);
+
+        // Switching back to Quick restores the dedicated model override.
+        vm.SelectQuickModelTierCommand.Execute(null);
+        Assert.True(vm.IsQuickModelTier);
+        Assert.Equal("fast-lite", vm.ModelLabel);
+        for (var i = 0; i < 40 && (vm.IsBusy || recorder.Calls < 3); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("fast-lite", recorder.LastRoute?.Model);
+
+        // Picking an ad-hoc model from the flyout overrides for the session and retranslates immediately.
+        vm.LoadModelMenu();
+        var picked = Assert.Single(vm.ModelChoices, c => c.Model == "main-best");
+        vm.PickModel(picked);
+        Assert.Equal("main-best", vm.ModelLabel);
+        Assert.False(vm.IsQuickModelTier);
+        for (var i = 0; i < 40 && (vm.IsBusy || recorder.Calls < 4); i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("main-best", recorder.LastRoute?.Model);
+    }
+
+    sealed class RouteRecordingStub : StubTranslationProvider, ITranslationProvider
+    {
+        public int Calls { get; private set; }
+        public ProviderRoute? LastRoute { get; private set; }
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Calls++;
+            LastRoute = null;
+            await Task.Yield();
+            yield return $"[{tier}] {text}";
+            onCut?.Invoke(false);
+        }
+
+        public async IAsyncEnumerable<string> TranslateWithRouteAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ProviderRoute routeOverride,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Calls++;
+            LastRoute = routeOverride;
+            await Task.Yield();
+            yield return $"[{routeOverride.Model}] {text}";
+            onCut?.Invoke(false);
+        }
+    }
+
     sealed class GatedTranslationStub(TaskCompletionSource started, TaskCompletionSource release) : StubTranslationProvider
     {
         public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,

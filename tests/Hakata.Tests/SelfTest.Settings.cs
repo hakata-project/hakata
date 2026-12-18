@@ -1890,7 +1890,7 @@ public partial class SelfTest
             window.Show();
             try
             {
-                vm.SettingsTab = 5;
+                vm.SettingsTab = 4;
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var presetBox = window.FindControl<Hakata.Views.Settings.PresetsPage>("PresetsPageView")?
                     .FindControl<TextBox>("NewPresetNameBox");
@@ -1903,7 +1903,7 @@ public partial class SelfTest
                 Assert.False(closed);
                 Assert.Contains(vm.Presets.Items, p => p.Name == "Legal contract");
 
-                vm.SettingsTab = 4;
+                vm.SettingsTab = 7;
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var profilesPage = window.FindControl<Hakata.Views.Settings.ProfilesPage>("ProfilesPageView");
                 var newProfileBox = profilesPage?.FindControl<TextBox>("NewProfileNameBox");
@@ -3141,7 +3141,7 @@ public partial class SelfTest
                 Assert.False(noResults.IsVisible);
                 var match = Assert.IsType<Hakata.Views.Settings.SettingsSearchEntry>(resultsList.SelectedItem);
                 Assert.Equal("Show transliteration", match.Title);
-                Assert.Equal(3, match.TabIndex);
+                Assert.Equal(6, match.TabIndex);
             }
             finally { window.Close(); }
         }

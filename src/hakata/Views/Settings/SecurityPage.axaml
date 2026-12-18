@@ -49,30 +49,29 @@
                 </c:SearchablePicker.ItemTemplate>
               </c:SearchablePicker>
             </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Security_SkipLocal_Title}"
+                           Description="{loc:Tr Settings_Security_SkipLocal_Desc}"
+                           IsEnabled="{Binding IsSecretDetectionActive}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="SkipLocalSecretsToggle" IsChecked="{Binding SkipSecretCheckForLocalProviders, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Security_SkipLocal_Title}"
+                            ToolTip.Tip="{loc:Tr Settings_Security_SkipLocal_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
         <c:SettingsSection Icon="DatabaseLockOutline"
                            Header="{loc:Tr Settings_Security_LocalHistory_Header}"
                            Spacing="10">
-          <StackPanel Spacing="10">
-            <c:SettingsRow Title="{loc:Tr Settings_Security_SkipLocal_Title}"
-                           Description="{loc:Tr Settings_Security_SkipLocal_Desc}"
-                           IsEnabled="{Binding IsSecretDetectionActive}">
-              <ToggleSwitch x:Name="SkipLocalSecretsToggle" IsChecked="{Binding SkipSecretCheckForLocalProviders, Mode=TwoWay}"
-                            AutomationProperties.Name="{loc:Tr Settings_Security_SkipLocal_Title}"
-                            ToolTip.Tip="{loc:Tr Settings_Security_SkipLocal_Tip}"/>
-            </c:SettingsRow>
-
-            <Border Classes="infoCallout">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <mi:MaterialIcon Kind="LockOutline" IconSize="14"
-                                 Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Classes="hint" TextWrapping="Wrap"
-                           Text="{loc:Tr Settings_Security_HistoryNote}" VerticalAlignment="Center"/>
-              </Grid>
-            </Border>
-          </StackPanel>
+          <Border Classes="infoCallout">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <mi:MaterialIcon Kind="LockOutline" IconSize="14"
+                               Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Classes="hint" TextWrapping="Wrap"
+                         Text="{loc:Tr Settings_Security_HistoryNote}" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
         </c:SettingsSection>
       </StackPanel>
     </ScrollViewer>

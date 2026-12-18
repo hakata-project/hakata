@@ -446,6 +446,21 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
         </Style>
         <!-- Picker trigger button, placeholder, chevron, and favorite star -->
+        <Style Selector=":is(c|SearchablePicker)">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Content="{TemplateBinding Content}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
         <Style Selector="Button.pickerTrigger">
             <Setter Property="Background" Value="{DynamicResource PageBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -705,9 +720,9 @@
         <Style Selector="c|TierRoutingRow">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="PART_Highlight" CornerRadius="6" Padding="6,4" Margin="-6,-4"
+                    <Border Name="PART_Highlight" CornerRadius="6" Padding="5,3" Margin="-6,-4"
                             Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                        <Grid Classes="fieldRow" ColumnDefinitions="100,*,228">
+                        <Grid Classes="fieldRow" ColumnDefinitions="100,*,180">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
                                 <TextBlock Text="{TemplateBinding Title}" Classes="tier" FontWeight="SemiBold"/>
                                 <TextBlock Text="{TemplateBinding Subtitle}" Classes="hint"/>

@@ -57,18 +57,16 @@
                            Description="{loc:Tr Settings_Models_Tiers_Desc}"
                            Spacing="10">
           <StackPanel Spacing="8">
-            <Border Background="{DynamicResource ControlBg}" CornerRadius="6" Padding="8,5" Margin="-2,0">
-              <Grid Classes="fieldRow" ColumnDefinitions="100,*,228">
-                <TextBlock Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="{loc:Tr Settings_Models_Col_Tier}"/>
-                <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-                  <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field" FontWeight="SemiBold"
-                             Text="{loc:Tr Settings_Common_Provider_Label}"
-                             IsVisible="{Binding Providers.HasMultipleProviders}"/>
-                  <TextBlock Grid.Column="1" Classes="field" FontWeight="SemiBold" Text="{loc:Tr Settings_Common_Model_Label}"/>
-                </Grid>
-                <TextBlock Grid.Column="2" Classes="field" FontWeight="SemiBold" Text="{loc:Tr Settings_Models_Col_Effort}"/>
+            <Grid Classes="fieldRow" ColumnDefinitions="100,*,180" Margin="0,0,0,2">
+              <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
+                           Text="{loc:Tr Settings_Common_Provider_Label}"
+                           IsVisible="{Binding Providers.HasMultipleProviders}"/>
+                <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
               </Grid>
-            </Border>
+              <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
+            </Grid>
 
             <c:TierRoutingRow Title="{loc:Tr Settings_Models_Basic_Title}" Subtitle="{loc:Tr Settings_Models_Basic_Subtitle}"
                               ShowProvider="{Binding Providers.HasMultipleProviders}"
@@ -236,27 +234,42 @@
                                  Value="{Binding MaxTokens, Mode=TwoWay}"
                                  AutomationProperties.Name="{loc:Tr Settings_Models_MaxTokens_AutoName}"/>
                 </c:SettingsRow>
-
-                <c:SettingsRow Title="{loc:Tr Settings_Models_AutoSplit_Title}"
-                               Description="{loc:Tr Settings_Models_AutoSplit_Desc}"
-                               HelpExplanation="{loc:Tr Settings_Models_AutoSplit_Help}"
-                               ShowDivider="True">
-                  <ToggleSwitch x:Name="ChunkLongInputToggle"
-                                IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
-                                AutomationProperties.Name="{loc:Tr Settings_Models_AutoSplit_Title}"/>
-                </c:SettingsRow>
-
-                <c:SettingsRow Title="{loc:Tr Settings_Models_SplitThreshold_Title}"
-                               Description="{loc:Tr Settings_Models_SplitThreshold_Desc}"
-                               IsVisible="{Binding ChunkLongInput}"
-                               ShowDivider="True">
-                  <NumericUpDown x:Name="ChunkThresholdBox"
-                                 Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
-                                 Value="{Binding ChunkThreshold, Mode=TwoWay}"
-                                 AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
-                </c:SettingsRow>
               </StackPanel>
             </StackPanel>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="TextBoxMultipleOutline"
+                           Header="{loc:Tr Settings_Models_Translation_Header}"
+                           Description="{loc:Tr Settings_Models_Translation_Desc}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Alternatives_Title}"
+                           Description="{loc:Tr Settings_Display_Alternatives_Desc}">
+              <NumericUpDown x:Name="AlternativesCountBox"
+                             Minimum="1" Maximum="5" Increment="1" FormatString="0"
+                             Value="{Binding AlternativesCount, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Display_Alternatives_AutoName}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Models_AutoSplit_Title}"
+                           Description="{loc:Tr Settings_Models_AutoSplit_Desc}"
+                           HelpExplanation="{loc:Tr Settings_Models_AutoSplit_Help}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="ChunkLongInputToggle"
+                            IsChecked="{Binding ChunkLongInput, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Models_AutoSplit_Title}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Models_SplitThreshold_Title}"
+                           Description="{loc:Tr Settings_Models_SplitThreshold_Desc}"
+                           IsVisible="{Binding ChunkLongInput}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="ChunkThresholdBox"
+                             Minimum="500" Maximum="1000000" Increment="1000" FormatString="0"
+                             Value="{Binding ChunkThreshold, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

@@ -120,7 +120,7 @@ public sealed class TrayTests : SelfTestBase
             var settings = new AppSettings
             {
                 Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.example.com/v1", Model = "gpt-4o" }],
-                SettingsTab = 3,
+                SettingsTab = 6,
                 ShowTrayIcon = true,
                 MinimizeToTray = true,
                 StartInTray = false,

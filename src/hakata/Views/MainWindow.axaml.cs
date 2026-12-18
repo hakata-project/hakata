@@ -27,6 +27,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     QuickTranslateWindow? quickPopup;
+    QuickStatusToastWindow? quickToast;
     internal QuickTranslateWindow? QuickPopup => quickPopup;
     int quickTriggerGen;
     string? activeHotkeyError;
@@ -108,7 +109,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ApplySidebarColumn();
 
         HeaderView.SettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync());
-        HeaderView.ProfilesSettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync(4));
+        HeaderView.ProfilesSettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync(7));
         FooterView.NewRequested += (_, _) =>
         {
             ViewModel.ClearAllCommand.Execute(null);
@@ -206,6 +207,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             DetachHotkeys();
             quickPopup?.Close();
             quickPopup = null;
+            quickToast?.Close();
+            quickToast = null;
         };
     }
 
@@ -635,6 +638,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         var gen = ++quickTriggerGen;
         quickPopup?.Close();
+        quickToast?.Close();
+        quickToast = null;
         var popup = createQuickTranslateWindow();
         if (popup.DataContext is not QuickTranslateViewModel vm)
         {
@@ -643,6 +648,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         }
 
         var showed = false;
+        QuickStatusToastWindow? toast = null;
+        var keepToast = false;
         try
         {
             if (settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
@@ -651,6 +658,15 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 settingsService.Settings.HasProvider &&
                 hotkeyService is not null)
             {
+                toast = new QuickStatusToastWindow();
+                quickToast = toast;
+                toast.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(quickToast, toast))
+                        quickToast = null;
+                };
+                toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
+
                 vm.SourceText = trigger.Text;
                 vm.TargetWindow = trigger.TargetWindow;
                 var ok = await vm.TranslateAsync();
@@ -663,7 +679,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                         SecretGuard.Detect(vm.OutputText, settingsService.Settings.BuildSecretGuardOptions()) is not null;
                     var pasted = await hotkeyService.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, Clipboard ?? popup.Clipboard,
                         expectedPid: trigger.TargetPid, sensitive: sensitive);
-                    if (pasted) return;
+                    if (pasted)
+                    {
+                        keepToast = true;
+                        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
+                        return;
+                    }
                     vm.Status = Loc.T("Main_QuickPasteFailed");
                     vm.IsError = true;
                 }
@@ -675,6 +696,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                     vm.Status = Loc.T("Main_QuickNoTranslation");
                 }
                 // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
+                toast.Close();
+                toast = null;
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);
                 showed = true;
                 return;
@@ -685,6 +708,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         }
         finally
         {
+            if (!keepToast && toast is not null)
+                toast.Close();
             if (!showed)
             {
                 vm.Dispose();
@@ -720,6 +745,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             if (closed) return;
             ViewModel.LoadFromQuickTranslate(src, from, to, entry);
             ShowFromTray();
+        };
+        vm.OpenSettingsRequested += tab =>
+        {
+            if (closed) return;
+            ShowFromTray();
+            _ = SafeUi.Guard(() => OpenSettingsAsync(tab));
         };
         popup.Closed += (_, _) =>
         {

@@ -175,10 +175,10 @@
     <value>Password</value>
   </data>
   <data name="Dialog_PasswordsDoNotMatch" xml:space="preserve">
-    <value>Passwords don&apos;t match</value>
+    <value>Passwords don't match</value>
   </data>
   <data name="Dialog_ProfileAlreadyOpenHint" xml:space="preserve">
-    <value>&apos;{0}&apos; is already open in another window. Focus it or open a different workspace.</value>
+    <value>'{0}' is already open in another window. Focus it or open a different workspace.</value>
   </data>
   <data name="Dialog_ProfileAlreadyOpenTitle" xml:space="preserve">
     <value>Profile already open</value>
@@ -229,7 +229,7 @@
     <value>Set password</value>
   </data>
   <data name="Dialog_SetPasswordHint" xml:space="preserve">
-    <value>The password protects this profile&apos;s settings, API keys, and history so the folder can move across machines. Forgetting the password means losing access to the encrypted data.</value>
+    <value>The password protects this profile's settings, API keys, and history so the folder can move across machines. Forgetting the password means losing access to the encrypted data.</value>
   </data>
   <data name="Dialog_SetProfilePasswordTitle" xml:space="preserve">
     <value>Set profile password</value>
@@ -247,7 +247,7 @@
     <value>Unlock history</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
-    <value>Unlock &apos;{0}&apos;</value>
+    <value>Unlock '{0}'</value>
   </data>
   <data name="Dialog_UnlockPasswordHint" xml:space="preserve">
     <value>This profile is password-protected. Enter the password to open it.</value>
@@ -265,13 +265,13 @@
     <value>the file host {0} resolves only to local or private addresses</value>
   </data>
   <data name="Errors_ProviderBaseUrlNotAbsolute" xml:space="preserve">
-    <value>The provider base URL &apos;{0}&apos; is not an absolute URL</value>
+    <value>The provider base URL '{0}' is not an absolute URL</value>
   </data>
   <data name="Errors_ProviderBodyCutShort" xml:space="preserve">
-    <value>the provider&apos;s answer was cut short: {0} of {1} bytes</value>
+    <value>the provider's answer was cut short: {0} of {1} bytes</value>
   </data>
   <data name="Errors_ProviderBodyTimeout" xml:space="preserve">
-    <value>the provider&apos;s answer timed out after {0:0.#} minutes</value>
+    <value>the provider's answer timed out after {0:0.#} minutes</value>
   </data>
   <data name="Errors_ProviderBodyTooBig" xml:space="preserve">
     <value>the provider answered with more than the {0} byte limit</value>
@@ -283,7 +283,7 @@
     <value>{0} failed: {1}</value>
   </data>
   <data name="Errors_ProviderHttpStatus" xml:space="preserve">
-    <value>The provider answered {0} - check that provider&apos;s settings</value>
+    <value>The provider answered {0} - check that provider's settings</value>
   </data>
   <data name="Errors_ProviderNoDetails" xml:space="preserve">
     <value>no details from the provider</value>
@@ -298,7 +298,7 @@
     <value>Rate limited by the provider - wait a moment or switch model/tier</value>
   </data>
   <data name="Errors_ProviderServerError" xml:space="preserve">
-    <value>The provider&apos;s server failed ({0}) - try again shortly</value>
+    <value>The provider's server failed ({0}) - try again shortly</value>
   </data>
   <data name="Errors_ProviderStreamDeadline" xml:space="preserve">
     <value>the stream exceeded its {0:0.##}s deadline</value>
@@ -487,7 +487,7 @@
     <value>No translation returned.</value>
   </data>
   <data name="Main_QuickPasteFailed" xml:space="preserve">
-    <value>Couldn&apos;t paste into the target app.</value>
+    <value>Couldn't paste into the target app.</value>
   </data>
   <data name="Main_ShortcutCancel" xml:space="preserve">
     <value>Cancel run, recording, or playback</value>
@@ -775,7 +775,7 @@
     <value>Restore preset options</value>
   </data>
   <data name="Options_RestorePresetTip" xml:space="preserve">
-    <value>Re-apply the selected preset&apos;s tone options</value>
+    <value>Re-apply the selected preset's tone options</value>
   </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Save as preset</value>
@@ -1231,7 +1231,7 @@
     <value>Empty posts to {0}. Set this when the chat URL has no transcription route (OpenRouter, Ollama, gateway compat paths).</value>
   </data>
   <data name="Services_Speech_EmptyUrlHintSimple" xml:space="preserve">
-    <value>Empty posts to {0} on the provider&apos;s base URL.</value>
+    <value>Empty posts to {0} on the provider's base URL.</value>
   </data>
   <data name="Services_Speech_MicUnsupportedPlatform" xml:space="preserve">
     <value>Microphone capture needs Windows or Linux.</value>
@@ -1243,7 +1243,7 @@
     <value>Audio playback needs Windows or Linux.</value>
   </data>
   <data name="Services_Speech_WavChunkPastEnd" xml:space="preserve">
-    <value>WAV chunk &apos;{0}&apos; extends past end of stream.</value>
+    <value>WAV chunk '{0}' extends past end of stream.</value>
   </data>
   <data name="Services_Speech_WavDisallowedContainer" xml:space="preserve">
     <value>Disallowed WAV container format: {0}</value>
@@ -1369,7 +1369,7 @@
     <value>Show the release notes</value>
   </data>
   <data name="Settings_About_WhatsNew_Text" xml:space="preserve">
-    <value>What&apos;s new</value>
+    <value>What's new</value>
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>Open the update window with the release notes</value>
@@ -1624,7 +1624,7 @@
     <value>Start minimized in tray</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Theme, transliteration, hotkeys, system tray, and history sidebar.</value>
+    <value>Language, theme, transliteration, history sidebar, and system tray behavior.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Application theme</value>
@@ -1645,7 +1645,7 @@
     <value>Theme</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>Display</value>
+    <value>General</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>Transliteration</value>
@@ -1960,7 +1960,7 @@
     <value>Freer, more idiomatic phrasing (0.6)</value>
   </data>
   <data name="Settings_Models_Help" xml:space="preserve">
-    <value>Each quality tier - Basic, Standard, Best - can pick its own provider, model, and reasoning effort. Leave a model empty to use that provider&apos;s default model. Detect and transliteration stay on Basic, while alternatives and word insights follow the tier you translated with.</value>
+    <value>Each quality tier - Basic, Standard, Best - can pick its own provider, model, and reasoning effort. Leave a model empty to use that provider's default model. Detect and transliteration stay on Basic, while alternatives and word insights follow the tier you translated with.</value>
   </data>
   <data name="Settings_Models_HighCreativityWarning" xml:space="preserve">
     <value>High creativity (&gt; 1.0) may reduce translation accuracy.</value>
@@ -1975,7 +1975,7 @@
     <value>Limit output length</value>
   </data>
   <data name="Settings_Models_LoadHint" xml:space="preserve">
-    <value>Model lists from your providers aren&apos;t loaded yet - click Reload above to fetch them, or type a model ID.</value>
+    <value>Model lists from your providers aren't loaded yet - click Reload above to fetch them, or type a model ID.</value>
   </data>
   <data name="Settings_Models_MaxTokens_AutoName" xml:space="preserve">
     <value>Maximum output tokens</value>
@@ -1987,7 +1987,7 @@
     <value>Max tokens</value>
   </data>
   <data name="Settings_Models_Reload_Tip" xml:space="preserve">
-    <value>Load or refresh every provider&apos;s model list</value>
+    <value>Load or refresh every provider's model list</value>
   </data>
   <data name="Settings_Models_ResetTemperature_AutoName" xml:space="preserve">
     <value>Reset temperature to default</value>
@@ -2035,7 +2035,7 @@
     <value>Exact temperature</value>
   </data>
   <data name="Settings_Models_Tiers_Desc" xml:space="preserve">
-    <value>Leave a model empty to use the provider&apos;s default model.</value>
+    <value>Leave a model empty to use the provider's default model.</value>
   </data>
   <data name="Settings_Models_Tiers_Header" xml:space="preserve">
     <value>Quality tiers</value>
@@ -2170,19 +2170,19 @@
     <value>Change password…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Re-wrap this profile&apos;s history key with a new password</value>
+    <value>Re-wrap this profile's history key with a new password</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Clone profile settings</value>
   </data>
   <data name="Settings_Profiles_Clone_Error" xml:space="preserve">
-    <value>Could not clone &apos;{0}&apos;: {1}</value>
+    <value>Could not clone '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Clone_Label" xml:space="preserve">
     <value>Clone…</value>
   </data>
   <data name="Settings_Profiles_Clone_Tip" xml:space="preserve">
-    <value>Create a new profile with a copy of this profile&apos;s settings and API keys</value>
+    <value>Create a new profile with a copy of this profile's settings and API keys</value>
   </data>
   <data name="Settings_Profiles_CloneBar_CancelAutoName" xml:space="preserve">
     <value>Cancel clone profile</value>
@@ -2263,37 +2263,37 @@
     <value>Open folder</value>
   </data>
   <data name="Settings_Profiles_OpenFolder_Tip" xml:space="preserve">
-    <value>Open this profile&apos;s data folder in your file manager</value>
+    <value>Open this profile's data folder in your file manager</value>
   </data>
   <data name="Settings_Profiles_Password_ChangeError" xml:space="preserve">
-    <value>Could not change password for &apos;{0}&apos;: {1}</value>
+    <value>Could not change password for '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_ConfirmRemove" xml:space="preserve">
-    <value>Click Confirm remove again to remove password protection from &apos;{0}&apos;</value>
+    <value>Click Confirm remove again to remove password protection from '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Desc" xml:space="preserve">
-    <value>Protect this profile&apos;s settings, API keys, and history with a password</value>
+    <value>Protect this profile's settings, API keys, and history with a password</value>
   </data>
   <data name="Settings_Profiles_Password_Enabled" xml:space="preserve">
-    <value>Password protection enabled for &apos;{0}&apos;</value>
+    <value>Password protection enabled for '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>Could not read the history key for &apos;{0}&apos;</value>
+    <value>Could not read the history key for '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
-    <value>Password protection removed from &apos;{0}&apos;</value>
+    <value>Password protection removed from '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_RemoveError" xml:space="preserve">
-    <value>Could not remove password from &apos;{0}&apos;: {1}</value>
+    <value>Could not remove password from '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_SetError" xml:space="preserve">
-    <value>Could not set password for &apos;{0}&apos;: {1}</value>
+    <value>Could not set password for '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Password_Title" xml:space="preserve">
     <value>Profile password</value>
   </data>
   <data name="Settings_Profiles_Password_Updated" xml:space="preserve">
-    <value>Password updated for &apos;{0}&apos;</value>
+    <value>Password updated for '{0}'</value>
   </data>
   <data name="Settings_Profiles_RemovePassword_Tip" xml:space="preserve">
     <value>Remove password protection from this profile</value>
@@ -2323,13 +2323,13 @@
     <value>This will permanently delete all settings, API keys, and encrypted translation history in this profile so it can be used again. This cannot be undone.</value>
   </data>
   <data name="Settings_Profiles_Reset_ConfirmTitle" xml:space="preserve">
-    <value>Reset &apos;{0}&apos;?</value>
+    <value>Reset '{0}'?</value>
   </data>
   <data name="Settings_Profiles_Reset_Done" xml:space="preserve">
-    <value>Reset &apos;{0}&apos; - all data cleared</value>
+    <value>Reset '{0}' - all data cleared</value>
   </data>
   <data name="Settings_Profiles_Reset_Error" xml:space="preserve">
-    <value>Could not reset &apos;{0}&apos;: {1}</value>
+    <value>Could not reset '{0}': {1}</value>
   </data>
   <data name="Settings_Profiles_Reset_Label" xml:space="preserve">
     <value>Reset profile…</value>
@@ -2368,7 +2368,7 @@
     <value>Set password…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Wrap this profile&apos;s history key with a password</value>
+    <value>Wrap this profile's history key with a password</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>Profile status</value>
@@ -2437,7 +2437,7 @@
     <value>leave empty or click Reload</value>
   </data>
   <data name="Settings_Providers_DefaultModel_Tip" xml:space="preserve">
-    <value>This provider&apos;s default model: used by any tier routed to this provider without its own model override.</value>
+    <value>This provider's default model: used by any tier routed to this provider without its own model override.</value>
   </data>
   <data name="Settings_Providers_ExtraModel_AutoName" xml:space="preserve">
     <value>Optional model</value>
@@ -2452,10 +2452,10 @@
     <value>Toggle additional models</value>
   </data>
   <data name="Settings_Providers_ExtraModels_Desc" xml:space="preserve">
-    <value>Shown in the main window&apos;s quick model switcher and tier pickers, even if /models omits them.</value>
+    <value>Shown in the main window's quick model switcher and tier pickers, even if /models omits them.</value>
   </data>
   <data name="Settings_Providers_ExtraModels_Help" xml:space="preserve">
-    <value>Models listed here appear in the main window&apos;s header quick-switcher menu and in tier pickers, even if the provider&apos;s /models endpoint omits them.</value>
+    <value>Models listed here appear in the main window's header quick-switcher menu and in tier pickers, even if the provider's /models endpoint omits them.</value>
   </data>
   <data name="Settings_Providers_FirstRunHint" xml:space="preserve">
     <value>Paste the API link of any OpenAI-compatible provider. Its model list and default model are filled in from the link; add a key if the provider asks for one.</value>
@@ -2518,7 +2518,7 @@
     <value>HTTP proxy</value>
   </data>
   <data name="Settings_Providers_Reload_Tip" xml:space="preserve">
-    <value>Reload every provider&apos;s model list</value>
+    <value>Reload every provider's model list</value>
   </data>
   <data name="Settings_Providers_Remove_AutoName" xml:space="preserve">
     <value>Remove provider</value>
@@ -2548,13 +2548,13 @@
     <value>Test</value>
   </data>
   <data name="Settings_Providers_Test_Tip" xml:space="preserve">
-    <value>Check the URLs and keys against each provider&apos;s /models endpoint</value>
+    <value>Check the URLs and keys against each provider's /models endpoint</value>
   </data>
   <data name="Settings_Providers_Title" xml:space="preserve">
     <value>Providers</value>
   </data>
   <data name="Settings_Providers_ToggleKey_Tip" xml:space="preserve">
-    <value>Show or hide every provider&apos;s key</value>
+    <value>Show or hide every provider's key</value>
   </data>
   <data name="Settings_Save" xml:space="preserve">
     <value>Save  Enter</value>
@@ -2596,7 +2596,7 @@
     <value>Clear search</value>
   </data>
   <data name="Settings_Search_CloneProfile_Desc" xml:space="preserve">
-    <value>Create a new profile with a copy of this profile&apos;s settings and API keys</value>
+    <value>Create a new profile with a copy of this profile's settings and API keys</value>
   </data>
   <data name="Settings_Search_CloneProfile_Title" xml:space="preserve">
     <value>Clone profile</value>
@@ -2644,7 +2644,7 @@
     <value>No matching settings</value>
   </data>
   <data name="Settings_Search_OpenProfileFolder_Desc" xml:space="preserve">
-    <value>Open this profile&apos;s data folder in your file manager</value>
+    <value>Open this profile's data folder in your file manager</value>
   </data>
   <data name="Settings_Search_OpenProfileFolder_Title" xml:space="preserve">
     <value>Open profile folder</value>
@@ -2791,7 +2791,7 @@
     <value>The mic button in the source toolbar posts your recording to /audio/transcriptions. The sound button in the translation toolbar posts the translation to /audio/speech and plays what comes back. Both use the provider picked in each section below, and derive the URL from it when the override URL field is empty.</value>
   </data>
   <data name="Settings_Speech_Model_Help" xml:space="preserve">
-    <value>Picked from the provider&apos;s audio model list when it publishes one, or type any model ID. Leave empty to let the provider use its default.</value>
+    <value>Picked from the provider's audio model list when it publishes one, or type any model ID. Leave empty to let the provider use its default.</value>
   </data>
   <data name="Settings_Speech_Price_Desc" xml:space="preserve">
     <value>Manual fallback when provider omits cost</value>
@@ -2800,7 +2800,7 @@
     <value>Reload speech models</value>
   </data>
   <data name="Settings_Speech_Reload_Tip" xml:space="preserve">
-    <value>Load or refresh every provider&apos;s model and voice lists</value>
+    <value>Load or refresh every provider's model and voice lists</value>
   </data>
   <data name="Settings_Speech_Stt_Desc" xml:space="preserve">
     <value>Dictation from the source toolbar microphone.</value>
@@ -2869,7 +2869,7 @@
     <value>leave empty to derive it</value>
   </data>
   <data name="Settings_Speech_Voice_Help" xml:space="preserve">
-    <value>Voices published by the provider for the model above, or OpenAI voice names when no TTS catalog is published. Leave empty to use the provider&apos;s default voice.</value>
+    <value>Voices published by the provider for the model above, or OpenAI voice names when no TTS catalog is published. Leave empty to use the provider's default voice.</value>
   </data>
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Voice</value>
@@ -2878,7 +2878,7 @@
     <value>About</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>Display</value>
+    <value>General</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>Glossary</value>
@@ -2998,13 +2998,13 @@
     <value>open</value>
   </data>
   <data name="SettingsVM_Profiles_AlreadyUsingRow" xml:space="preserve">
-    <value>This window is already using &apos;{0}&apos;</value>
+    <value>This window is already using '{0}'</value>
   </data>
   <data name="SettingsVM_Profiles_AlreadyUsingThisWindow" xml:space="preserve">
     <value>This window is already using that profile</value>
   </data>
   <data name="SettingsVM_Profiles_BroughtToFront" xml:space="preserve">
-    <value>Brought &apos;{0}&apos; window to the front</value>
+    <value>Brought '{0}' window to the front</value>
   </data>
   <data name="SettingsVM_Profiles_CannotModifyDefault" xml:space="preserve">
     <value>The built-in default profile cannot be renamed or deleted.</value>
@@ -3016,10 +3016,10 @@
     <value>Switch to another profile before renaming or deleting this one.</value>
   </data>
   <data name="SettingsVM_Profiles_Cloned" xml:space="preserve">
-    <value>Cloned settings &amp; API keys from &apos;{0}&apos; into &apos;{1}&apos;</value>
+    <value>Cloned settings &amp; API keys from '{0}' into '{1}'</value>
   </data>
   <data name="SettingsVM_Profiles_CloseOtherBeforeClone" xml:space="preserve">
-    <value>Close the other window using &apos;{0}&apos; before cloning it</value>
+    <value>Close the other window using '{0}' before cloning it</value>
   </data>
   <data name="SettingsVM_Profiles_ConfirmDelete" xml:space="preserve">
     <value>Confirm delete</value>
@@ -3034,7 +3034,7 @@
     <value>1 profile</value>
   </data>
   <data name="SettingsVM_Profiles_Created" xml:space="preserve">
-    <value>Created profile &apos;{0}&apos;</value>
+    <value>Created profile '{0}'</value>
   </data>
   <data name="SettingsVM_Profiles_DefaultCannotDelete" xml:space="preserve">
     <value>The default profile is the built-in one and cannot be deleted</value>
@@ -3052,19 +3052,19 @@
     <value>Delete profile</value>
   </data>
   <data name="SettingsVM_Profiles_DeleteBlockedLaunchDefault" xml:space="preserve">
-    <value>A plain launch opens &apos;{0}&apos; - set another profile as the startup default before deleting it</value>
+    <value>A plain launch opens '{0}' - set another profile as the startup default before deleting it</value>
   </data>
   <data name="SettingsVM_Profiles_DeleteConfirmPrompt" xml:space="preserve">
-    <value>Click Confirm delete again to remove &apos;{0}&apos; and all its data</value>
+    <value>Click Confirm delete again to remove '{0}' and all its data</value>
   </data>
   <data name="SettingsVM_Profiles_Deleted" xml:space="preserve">
-    <value>Deleted profile &apos;{0}&apos;</value>
+    <value>Deleted profile '{0}'</value>
   </data>
   <data name="SettingsVM_Profiles_NameAlreadyExists" xml:space="preserve">
-    <value>&apos;{0}&apos; already exists.</value>
+    <value>'{0}' already exists.</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>Use 1–32 letters, numbers, spaces, &apos;.&apos;, &apos;_&apos;, or &apos;-&apos; (not &apos;default&apos;).</value>
+    <value>Use 1–32 letters, numbers, spaces, '.', '_', or '-' (not 'default').</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>Remove password</value>
@@ -3076,13 +3076,13 @@
     <value>Remove profile password</value>
   </data>
   <data name="SettingsVM_Profiles_Renamed" xml:space="preserve">
-    <value>Renamed &apos;{0}&apos; to &apos;{1}&apos;</value>
+    <value>Renamed '{0}' to '{1}'</value>
   </data>
   <data name="SettingsVM_Profiles_RunningElsewhereRefusal" xml:space="preserve">
-    <value>&apos;{0}&apos; is running in another instance - close it there first</value>
+    <value>'{0}' is running in another instance - close it there first</value>
   </data>
   <data name="SettingsVM_Profiles_RunningHereRefusal" xml:space="preserve">
-    <value>This instance is running in &apos;{0}&apos; - switch to another profile first</value>
+    <value>This instance is running in '{0}' - switch to another profile first</value>
   </data>
   <data name="SettingsVM_Profiles_SelectedHeaderFallback" xml:space="preserve">
     <value>Selected profile</value>
@@ -3091,7 +3091,7 @@
     <value>Select a profile first</value>
   </data>
   <data name="SettingsVM_Profiles_SetDefaultSuccess" xml:space="preserve">
-    <value>&apos;{0}&apos; is now the startup default for plain launches</value>
+    <value>'{0}' is now the startup default for plain launches</value>
   </data>
   <data name="SettingsVM_Profiles_Subtitle_ActiveHere" xml:space="preserve">
     <value>Active in this window</value>
@@ -3163,7 +3163,7 @@
     <value>Provider {0}</value>
   </data>
   <data name="SettingsVM_Providers_EnterApiLinkFirst" xml:space="preserve">
-    <value>Enter the provider&apos;s API link first.</value>
+    <value>Enter the provider's API link first.</value>
   </data>
   <data name="SettingsVM_Providers_ErrorFailure" xml:space="preserve">
     <value>{0}: {1}</value>
@@ -3303,10 +3303,10 @@
     <value>Update available</value>
   </data>
   <data name="Updater_WhatsNew" xml:space="preserve">
-    <value>What&apos;s new</value>
+    <value>What's new</value>
   </data>
   <data name="Validation_CustomHeaderInvalid" xml:space="preserve">
-    <value>Invalid custom header &quot;{0}&quot;.</value>
+    <value>Invalid custom header "{0}".</value>
   </data>
   <data name="Validation_CustomHeaderMissingName" xml:space="preserve">
     <value>Every custom header needs a name.</value>
@@ -3315,10 +3315,10 @@
     <value>Add a provider first: paste its API link.</value>
   </data>
   <data name="Validation_ProviderDuplicateName" xml:space="preserve">
-    <value>Two providers are named &quot;{0}&quot;.</value>
+    <value>Two providers are named "{0}".</value>
   </data>
   <data name="Validation_ProviderInvalidBaseUrl" xml:space="preserve">
-    <value>Provider &quot;{0}&quot; needs an http(s) base URL.</value>
+    <value>Provider "{0}" needs an http(s) base URL.</value>
   </data>
   <data name="Validation_ProviderMissingBaseUrl" xml:space="preserve">
     <value>Every provider needs an http(s) base URL.</value>
@@ -3705,7 +3705,7 @@
     <value>Stop</value>
   </data>
   <data name="VM_Speak_TipListen" xml:space="preserve">
-    <value>Hear the translation read out by the provider&apos;s text-to-speech model. Ctrl+click renders it again</value>
+    <value>Hear the translation read out by the provider's text-to-speech model. Ctrl+click renders it again</value>
   </data>
   <data name="VM_Speak_TipStop" xml:space="preserve">
     <value>Stop the spoken translation</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>Open the guided setup wizard</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>Concise</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>Formal</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>Casual</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>Drag to move popup</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>Keep window open</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>Basic quality (Ctrl+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>Standard quality (Ctrl+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>Best quality (Ctrl+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>Toggle source text size</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>Collapse source text</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>Expand source text</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>Translating…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>Pasted</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>Keep window open when clicking outside</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>Unpin window (auto-close when clicking outside)</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>Click and press a key combination to set the global hotkey</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>Record global hotkey</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>Press shortcut… (Esc to cancel)</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>Quick</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>Optional dedicated model for Quick Translate</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>Provider used for Quick Translate (leave empty to follow its quality tier)</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>Quick Translate provider</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>Quick Translate model</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>Reasoning effort for Quick Translate (leave empty to follow default)</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>Quick Translate reasoning effort</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>Follow Quick Translate tier</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>Leave empty to use the model from Quick Translate quality tier (Basic / Standard / Best).</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>Quick</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>Dedicated Quick Translate model (Ctrl+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>Dedicated Quick Translate model</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>Quick Translate</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>Quick Translate</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>Global triggers, default languages, preset, and dedicated model for the Quick Translate popup.</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>Configure how Quick Translate is triggered from other apps, which languages and preset it opens with, and whether it uses a dedicated fast model instead of its default quality tier.</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>Triggers &amp; behavior</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>Languages &amp; preset</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>Model &amp; quality</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>Choose the default quality tier or assign a dedicated provider, model, and reasoning effort for Quick Translate.</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>Translation &amp; long texts</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>How many alternatives are generated and how long inputs are split into chunks.</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>Switch model for this translation</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>Switch Quick Translate model</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>Model for this translation</value>
   </data>
 </root>

@@ -1,0 +1,139 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Hakata.Infrastructure;
+using Hakata.ViewModels;
+using Material.Icons;
+
+namespace Hakata.Views.Settings;
+
+public partial class QuickTranslatePage : UserControl
+{
+    bool isRecordingHotkey;
+    string? savedHotkeyText;
+
+    public QuickTranslatePage()
+    {
+        InitializeComponent();
+        GlobalHotkeyBox.AddHandler(KeyDownEvent, OnHotkeyBoxKeyDown, RoutingStrategies.Tunnel);
+        GlobalHotkeyBox.LostFocus += (_, _) =>
+        {
+            if (isRecordingHotkey)
+                StopRecording(restorePrevious: true);
+        };
+    }
+
+    void OnRecordHotkeyClick(object? sender, RoutedEventArgs e)
+    {
+        if (isRecordingHotkey)
+        {
+            StopRecording(restorePrevious: true);
+            return;
+        }
+        StartRecording();
+    }
+
+    void StartRecording()
+    {
+        isRecordingHotkey = true;
+        savedHotkeyText = GlobalHotkeyBox.Text;
+        GlobalHotkeyBox.IsReadOnly = true;
+        GlobalHotkeyBox.Text = "";
+        GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Recording");
+        RecordHotkeyButton.Icon = MaterialIconKind.Stop;
+        RecordHotkeyButton.Label = Loc.T("Common_Cancel");
+        GlobalHotkeyBox.Focus();
+    }
+
+    void StopRecording(bool restorePrevious)
+    {
+        isRecordingHotkey = false;
+        GlobalHotkeyBox.IsReadOnly = false;
+        GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Placeholder");
+        RecordHotkeyButton.Icon = MaterialIconKind.KeyboardOutline;
+        RecordHotkeyButton.Label = Loc.T("Settings_Display_Shortcut_Record");
+        if (restorePrevious && savedHotkeyText is not null)
+            GlobalHotkeyBox.Text = savedHotkeyText;
+        savedHotkeyText = null;
+    }
+
+    void OnHotkeyBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!isRecordingHotkey) return;
+
+        e.Handled = true;
+        if (e.Key == Key.Escape)
+        {
+            StopRecording(restorePrevious: true);
+            return;
+        }
+
+        if (IsModifierKey(e.Key))
+            return;
+
+        if (!TryFormatAvaloniaHotkey(e.Key, e.KeyModifiers, out var canonical))
+            return;
+
+        savedHotkeyText = null;
+        if (DataContext is SettingsViewModel vm)
+            vm.GlobalHotkey = canonical;
+        else
+            GlobalHotkeyBox.Text = canonical;
+        StopRecording(restorePrevious: false);
+    }
+
+    static bool IsModifierKey(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or
+        Key.LeftAlt or Key.RightAlt or
+        Key.LeftShift or Key.RightShift or
+        Key.LWin or Key.RWin;
+
+    internal static bool TryFormatAvaloniaHotkey(Key key, KeyModifiers modifiers, out string canonical)
+    {
+        canonical = "";
+        var mods = HotkeyModifiers.None;
+        if (modifiers.HasFlag(KeyModifiers.Control)) mods |= HotkeyModifiers.Control;
+        if (modifiers.HasFlag(KeyModifiers.Alt)) mods |= HotkeyModifiers.Alt;
+        if (modifiers.HasFlag(KeyModifiers.Shift)) mods |= HotkeyModifiers.Shift;
+        if (modifiers.HasFlag(KeyModifiers.Meta)) mods |= HotkeyModifiers.Win;
+        if (mods == HotkeyModifiers.None) return false;
+
+        var keyName = MapKeyName(key);
+        if (keyName is null) return false;
+
+        var candidate = GlobalHotkeyParser.Format(mods, keyName);
+        if (!GlobalHotkeyParser.TryParse(candidate, out var binding, out _) || binding is null)
+            return false;
+
+        canonical = binding.Canonical;
+        return true;
+    }
+
+    static string? MapKeyName(Key key) => key switch
+    {
+        >= Key.A and <= Key.Z => ((char)('A' + (key - Key.A))).ToString(),
+        >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
+        >= Key.F1 and <= Key.F24 => $"F{1 + (key - Key.F1)}",
+        Key.Space => "Space",
+        Key.Enter => "Enter",
+        Key.Tab => "Tab",
+        Key.Insert => "Insert",
+        Key.Delete => "Delete",
+        Key.Home => "Home",
+        Key.End => "End",
+        Key.PageUp => "PageUp",
+        Key.PageDown => "PageDown",
+        Key.Up => "Up",
+        Key.Down => "Down",
+        Key.Left => "Left",
+        Key.Right => "Right",
+        Key.OemSemicolon => ";",
+        Key.OemPlus => "=",
+        Key.OemComma => ",",
+        Key.OemMinus => "-",
+        Key.OemPeriod => ".",
+        Key.OemQuestion => "/",
+        Key.OemTilde => "`",
+        _ => null,
+    };
+}

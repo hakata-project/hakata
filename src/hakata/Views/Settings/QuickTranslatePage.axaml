@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:models="using:Hakata.Models"
+             xmlns:vm="using:Hakata.ViewModels"
+             x:Class="Hakata.Views.Settings.QuickTranslatePage"
+             x:DataType="vm:SettingsViewModel"
+             x:CompileBindings="True">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ProviderChoiceTemplate" x:DataType="vm:SlotsViewModel+ProviderChoice">
+      <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
+    <DataTemplate x:Key="EffortChoiceTemplate" x:DataType="vm:SlotsViewModel+EffortChoice">
+      <TextBlock Text="{Binding Label}"/>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid RowDefinitions="Auto,*">
+    <c:SettingsPageHeader Grid.Row="0"
+                          Title="{loc:Tr Settings_Quick_Title}"
+                          Subtitle="{loc:Tr Settings_Quick_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Quick_Help}"/>
+
+    <ScrollViewer Grid.Row="1" Classes="page">
+      <StackPanel Spacing="12">
+        <c:SettingsSection Icon="FlashOutline"
+                           Header="{loc:Tr Settings_Quick_Triggers_Header}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
+                           Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}">
+              <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
+                           Description="{loc:Tr Settings_Display_Shortcut_Desc}"
+                           IsEnabled="{Binding GlobalHotkeyEnabled}"
+                           ShowDivider="True">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox x:Name="GlobalHotkeyBox"
+                         Width="220"
+                         Text="{Binding GlobalHotkey, Mode=TwoWay}"
+                         PlaceholderText="{loc:Tr Settings_Display_Shortcut_Placeholder}"
+                         AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
+                <c:IconButton x:Name="RecordHotkeyButton"
+                              Classes="settings fieldRow"
+                              Icon="KeyboardOutline"
+                              Label="{loc:Tr Settings_Display_Shortcut_Record}"
+                              Click="OnRecordHotkeyClick"
+                              ToolTip.Tip="{loc:Tr Settings_Display_Shortcut_RecordTip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_RecordAutoName}"/>
+              </StackPanel>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
+                           Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_DoubleCopy_Tip}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
+                           Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
+                                  SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_OnTrigger_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+QuickTranslateActionChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="Translate"
+                           Header="{loc:Tr Settings_Quick_Languages_Header}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTarget_Title}"
+                           Description="{loc:Tr Settings_Display_QuickTarget_Desc}">
+              <c:SearchablePicker x:Name="QuickTargetLangBox" Width="280"
+                                  ItemsSource="{Binding QuickTargetLangChoices}"
+                                  SelectedItem="{Binding SelectedQuickTargetLang, Mode=TwoWay}"
+                                  SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                  SearchAutomationName="{loc:Tr Settings_Display_QuickTarget_SearchAutoName}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickTarget_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:LangItem">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickFallback_Title}"
+                           Description="{loc:Tr Settings_Display_QuickFallback_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickFallbackLangBox" Width="280"
+                                  ItemsSource="{Binding QuickFallbackLangChoices}"
+                                  SelectedItem="{Binding SelectedQuickFallbackLang, Mode=TwoWay}"
+                                  SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
+                                  SearchAutomationName="{loc:Tr Settings_Display_QuickFallback_SearchAutoName}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickFallback_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:LangItem">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickPreset_Title}"
+                           Description="{loc:Tr Settings_Display_QuickPreset_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="QuickPresetBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{Binding QuickPresetChoices}"
+                                  SelectedItem="{Binding SelectedQuickPreset, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickPreset_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="models:QuickPresetChoice">
+                    <TextBlock Text="{Binding Name}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
+        <c:SettingsSection Icon="Tune"
+                           Header="{loc:Tr Settings_Quick_Model_Header}"
+                           Description="{loc:Tr Settings_Quick_Model_Desc}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_Display_QuickTier_Title}"
+                           Description="{loc:Tr Settings_Display_QuickTier_Desc}">
+              <c:SearchablePicker x:Name="QuickTierBox" Width="280" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:SettingsViewModel.QuickTierChoices}"
+                                  SelectedItem="{Binding SelectedQuickTier, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Display_QuickTier_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SettingsViewModel+QualityTierChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+
+            <Border Height="1" Background="{DynamicResource LineSoft}"/>
+
+            <Grid Classes="fieldRow" ColumnDefinitions="100,*,180" Margin="0,0,0,2">
+              <TextBlock Grid.Column="0" Classes="field" Text="{loc:Tr Settings_Models_Col_Tier}"/>
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Width="140" Margin="0,0,8,0" Classes="field"
+                           Text="{loc:Tr Settings_Common_Provider_Label}"
+                           IsVisible="{Binding Providers.HasMultipleProviders}"/>
+                <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Settings_Common_Model_Label}"/>
+              </Grid>
+              <TextBlock Grid.Column="2" Classes="field" Text="{loc:Tr Settings_Models_Col_Effort}"/>
+            </Grid>
+
+            <c:TierRoutingRow Title="{loc:Tr Settings_Models_Quick_Title}" Subtitle="{loc:Tr Settings_Models_Quick_Subtitle}"
+                              ShowProvider="{Binding Providers.HasMultipleProviders}"
+                              Providers="{Binding Slots.QuickTranslateProviders}"
+                              SelectedProvider="{Binding Slots.QuickTranslateProviderChoice, Mode=TwoWay}"
+                              ProviderTemplate="{StaticResource ProviderChoiceTemplate}"
+                              ProviderToolTip="{loc:Tr Settings_Models_Quick_ProviderTip}"
+                              ProviderAutomationName="{loc:Tr Settings_Models_Quick_ProviderAutoName}"
+                              ModelText="{Binding Slots.QuickTranslateModel, Mode=TwoWay}"
+                              Models="{Binding Slots.QuickTranslateProviderModels}"
+                              FavoriteModels="{Binding FavoriteModels}"
+                              ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                              ModelPlaceholder="{Binding Slots.QuickTranslateFallbackHint}"
+                              ModelToolTip="{Binding Slots.QuickTranslateRouteTip}"
+                              ModelAutomationName="{loc:Tr Settings_Models_Quick_ModelAutoName}"
+                              Efforts="{Binding Slots.QuickTranslateEfforts}"
+                              SelectedEffort="{Binding Slots.QuickTranslateEffortChoice, Mode=TwoWay}"
+                              EffortTemplate="{StaticResource EffortChoiceTemplate}"
+                              EffortToolTip="{loc:Tr Settings_Models_Quick_EffortTip}"
+                              EffortAutomationName="{loc:Tr Settings_Models_Quick_EffortAutoName}"/>
+          </StackPanel>
+        </c:SettingsSection>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

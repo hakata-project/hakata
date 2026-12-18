@@ -10,10 +10,10 @@
         Title="{loc:Tr Quick_Title}"
         Icon="/Assets/app.png"
         Width="600"
-        MinWidth="480" MaxWidth="700"
+        MinWidth="460" MaxWidth="900"
         SizeToContent="Height"
-        MaxHeight="580"
-        CanResize="False"
+        MinHeight="220" MaxHeight="720"
+        CanResize="True"
         Topmost="True"
         ShowInTaskbar="False"
         WindowDecorations="None"
@@ -35,10 +35,20 @@
               Background="{DynamicResource PanelBg}"
               BorderBrush="{DynamicResource Line}"
               BorderThickness="0,0,0,1"
-              Padding="12,8"
+              Padding="8,8,10,8"
               PointerPressed="OnTitleBarPointerPressed">
-        <Grid ColumnDefinitions="*,Auto">
-          <Grid Grid.Column="0" ColumnDefinitions="*,Auto,*,Auto" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <mi:MaterialIcon x:Name="DragHandle"
+                           Grid.Column="0"
+                           Kind="DragVertical"
+                           IconSize="16"
+                           Foreground="{DynamicResource TextFaint}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,4,0"
+                           Cursor="SizeAll"
+                           ToolTip.Tip="{loc:Tr Quick_DragHandleTip}"/>
+
+          <Grid Grid.Column="1" ColumnDefinitions="*,Auto,*,Auto" Margin="0,0,8,0" VerticalAlignment="Center">
             <c:LanguagePicker x:Name="SourceLangCombo"
                               Grid.Column="0"
                               ItemsSource="{Binding SourceLanguages}"
@@ -75,7 +85,13 @@
                           AutomationProperties.Name="{loc:Tr Quick_PinTargetName}"/>
           </Grid>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+            <c:IconButton x:Name="PinWindowButton"
+                          Icon="{Binding PinWindowIcon}"
+                          MinHeight="28"
+                          Command="{Binding TogglePinWindowCommand}"
+                          ToolTip.Tip="{Binding PinWindowTip}"
+                          AutomationProperties.Name="{loc:Tr Quick_PinWindowName}"/>
             <c:IconButton Icon="Close"
                           MinHeight="28"
                           Command="{Binding CloseWindowCommand}"
@@ -85,13 +101,14 @@
         </Grid>
       </Border>
 
-      <!-- Compact presets ("заготовки") and quality tier bar -->
-      <Border Grid.Row="1"
+      <!-- Compact presets ("заготовки"), active model, and quality tier bar -->
+      <Border x:Name="PresetBar" Grid.Row="1"
               Background="{DynamicResource PaneBg}"
               BorderBrush="{DynamicResource LineSoft}"
               BorderThickness="0,0,0,1"
-              Padding="12,6">
-        <Grid ColumnDefinitions="Auto,*,Auto">
+              Padding="12,6"
+              PointerPressed="OnTitleBarPointerPressed">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
           <TextBlock Grid.Column="0" Text="{loc:Tr Common_Preset}" FontSize="11"
                      Foreground="{DynamicResource TextMuted}"
                      VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -102,7 +119,7 @@
                     ItemsSource="{Binding PresetChoices}"
                     SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
                     HorizontalAlignment="Left"
-                    MinWidth="140" MaxWidth="230" MinHeight="26" Padding="8,2" FontSize="12"
+                    MinWidth="120" MaxWidth="190" MinHeight="26" Padding="8,2" FontSize="12"
                     AutomationProperties.Name="{loc:Tr Quick_PresetName}">
             <c:SearchablePicker.ItemTemplate>
               <DataTemplate x:DataType="models:QuickPresetChoice">
@@ -111,19 +128,84 @@
             </c:SearchablePicker.ItemTemplate>
           </c:SearchablePicker>
 
-          <Border Grid.Column="2" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0">
+          <Button x:Name="ModelButton"
+                  Grid.Column="2"
+                  Classes="linkButton"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  Margin="8,0,0,0"
+                  Padding="4,2"
+                  Click="OnModelButtonClick"
+                  ToolTip.Tip="{loc:Tr Quick_ModelButtonTip}"
+                  AutomationProperties.Name="{loc:Tr Quick_ModelButtonName}">
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <TextBlock x:Name="ModelLabelText"
+                         Text="{Binding ModelLabel}"
+                         FontSize="11"
+                         Foreground="{DynamicResource TextMuted}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxWidth="150"
+                         VerticalAlignment="Center"/>
+              <mi:MaterialIcon Kind="ChevronDown" IconSize="12"
+                               Foreground="{DynamicResource TextFaint}"
+                               VerticalAlignment="Center"/>
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="Bottom" VerticalOffset="4">
+                <Flyout.FlyoutPresenterClasses>
+                  <x:String>picker</x:String>
+                </Flyout.FlyoutPresenterClasses>
+                <StackPanel Width="250" Spacing="2">
+                  <TextBlock Classes="title" Text="{loc:Tr Quick_ModelMenuTitle}" Margin="8,4,8,2"/>
+                  <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding ModelChoices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:QuickModelChoice">
+                          <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  Click="OnModelPicked" CommandParameter="{Binding}">
+                            <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
+                              <mi:MaterialIcon Grid.Column="0" Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AccentForeground}"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
+                                         VerticalAlignment="Center"/>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <Border Height="1" Background="{DynamicResource LineSoft}" Margin="4,4"/>
+                  <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Click="OnOpenModelSettings" Content="{loc:Tr Main_ProviderModelsInSettings}"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+
+          <Border Grid.Column="3" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0"
+                  ToolTip.Tip="{Binding ModelLabel}">
             <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton x:Name="QuickModelTierButton"
+                            Classes="seg" Content="{loc:Tr Quick_QualityQuick}" FontSize="11" Padding="7,3"
+                            IsVisible="{Binding HasQuickModelOverride}"
+                            Command="{Binding SelectQuickModelTierCommand}"
+                            IsChecked="{Binding IsQuickModelTier, Mode=OneWay}"
+                            ToolTip.Tip="{loc:Tr Quick_QualityQuickTip}"
+                            AutomationProperties.Name="{loc:Tr Quick_QualityQuickName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBasic}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBasicTierCommand}"
                             IsChecked="{Binding IsBasicTier, Mode=OneWay}"
+                            ToolTip.Tip="{loc:Tr Quick_QualityBasicTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityBasicName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityStandard}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectStandardTierCommand}"
                             IsChecked="{Binding IsStandardTier, Mode=OneWay}"
+                            ToolTip.Tip="{loc:Tr Quick_QualityStandardTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityStandardName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBest}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBestTierCommand}"
                             IsChecked="{Binding IsBestTier, Mode=OneWay}"
+                            ToolTip.Tip="{loc:Tr Quick_QualityBestTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityBestName}"/>
             </StackPanel>
           </Border>
@@ -136,15 +218,38 @@
               BorderThickness="0,0,0,1"
               Padding="12,8">
         <Grid RowDefinitions="Auto,Auto">
-          <TextBox x:Name="SourceBox"
-                   Classes="bare"
-                   Text="{Binding SourceText, Mode=TwoWay}"
-                   AcceptsReturn="True"
-                   TextWrapping="Wrap"
-                   MinHeight="46" MaxHeight="120"
-                   FontSize="13"
-                   PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
-                   AutomationProperties.Name="{loc:Tr Quick_SourceName}"/>
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBox x:Name="SourceBox"
+                     Grid.Column="0"
+                     Classes="bare"
+                     Text="{Binding SourceText, Mode=TwoWay}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="40" MaxHeight="130"
+                     FontSize="13"
+                     PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
+                     AutomationProperties.Name="{loc:Tr Quick_SourceName}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="6,0,0,0">
+              <c:IconButton x:Name="CollapseSourceButton"
+                            Icon="{Binding CollapseSourceIcon}"
+                            IconSize="15"
+                            Classes="quiet"
+                            MinHeight="24" Padding="4,2"
+                            IsVisible="{Binding CanCollapseSource}"
+                            Command="{Binding ToggleSourceCollapsedCommand}"
+                            ToolTip.Tip="{Binding CollapseSourceTip}"
+                            AutomationProperties.Name="{loc:Tr Quick_CollapseSourceName}"/>
+              <c:IconButton x:Name="ClearSourceButton"
+                            Icon="Eraser"
+                            IconSize="15"
+                            Classes="quiet"
+                            MinHeight="24" Padding="4,2"
+                            IsVisible="{Binding HasSource}"
+                            Command="{Binding ClearSourceCommand}"
+                            ToolTip.Tip="{loc:Tr Common_ClearSourceTip}"
+                            AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
+            </StackPanel>
+          </Grid>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
                       IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
@@ -208,15 +313,45 @@
         </Grid>
       </Border>
 
-      <!-- Translation output -->
-      <ScrollViewer Grid.Row="4" MaxHeight="240" Padding="12,10">
-        <SelectableTextBlock x:Name="OutputBlock"
-                             Text="{Binding OutputText}"
-                             TextWrapping="Wrap"
-                             FontSize="14"
-                             Foreground="{DynamicResource TextMain}"
-                             MinHeight="44"/>
-      </ScrollViewer>
+      <!-- Translation output (editable when idle, auto-scrolls while streaming) -->
+      <Grid Grid.Row="4">
+        <ScrollViewer x:Name="OutputScroll" MaxHeight="320" Padding="12,10,36,10">
+          <StackPanel Classes.stale="{Binding IsOutputStale}" Spacing="6">
+            <TextBox x:Name="OutputBox"
+                     Classes="bare"
+                     Text="{Binding OutputText, Mode=TwoWay}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     IsReadOnly="{Binding IsBusy}"
+                     FontSize="14"
+                     Foreground="{DynamicResource TextMain}"
+                     MinHeight="44"
+                     AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}"/>
+            <TextBlock x:Name="OutputTranslit"
+                       Classes="hint"
+                       FontStyle="Italic"
+                       TextWrapping="Wrap"
+                       Text="{Binding TranslitTarget}"
+                       IsVisible="{Binding HasTranslitTarget}"
+                       ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
+                       AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <c:IconButton x:Name="SpeakButton"
+                      Icon="{Binding Speak.SoundIcon}"
+                      IconSize="16"
+                      Classes="quiet"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="0,8,8,0"
+                      MinHeight="26" Padding="5,3"
+                      IsVisible="{Binding HasSpeak}"
+                      IsEnabled="{Binding CanSpeak}"
+                      Command="{Binding Speak.ToggleCommand}"
+                      ToolTip.Tip="{Binding Speak.SoundTip}"
+                      AutomationProperties.Name="{loc:Tr Workspace_SpeakName}"/>
+      </Grid>
 
       <!-- Footer -->
       <Border Grid.Row="5"
@@ -236,15 +371,17 @@
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <TextBlock Grid.Column="0"
-                       Classes="muted"
-                       Text="{Binding Status}"
-                       FontSize="11"
-                       Margin="0,0,8,0"
-                       Classes.error="{Binding IsError}"
-                       TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding Status}"
-                       VerticalAlignment="Center"/>
+            <SelectableTextBlock x:Name="StatusText"
+                                 Grid.Column="0"
+                                 Classes="muted"
+                                 Text="{Binding Status}"
+                                 FontSize="11"
+                                 Margin="0,0,8,0"
+                                 Classes.error="{Binding IsError}"
+                                 Classes.statusLink="{Binding HasStatusSettingsTab}"
+                                 TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding StatusTip}"
+                                 VerticalAlignment="Center"/>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
               <Button Content="{loc:Tr Common_Translate}"
@@ -278,6 +415,16 @@
           </Grid>
         </Grid>
       </Border>
+
+      <!-- Bottom-right resize grip for borderless window -->
+      <Border x:Name="ResizeGrip"
+              Grid.Row="5"
+              Width="12" Height="12"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Background="Transparent"
+              Cursor="BottomRightCorner"
+              PointerPressed="OnResizeGripPointerPressed"/>
     </Grid>
   </Border>
 </Window>

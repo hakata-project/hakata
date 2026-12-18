@@ -1624,7 +1624,7 @@
     <value>Запускать в трее</value>
   </data>
   <data name="Settings_Display_Subtitle" xml:space="preserve">
-    <value>Тема, транслитерация, горячие клавиши, системный трей и панель истории.</value>
+    <value>Язык интерфейса, тема, транслитерация, история и работа в системном трее.</value>
   </data>
   <data name="Settings_Display_Theme_AutoName" xml:space="preserve">
     <value>Тема оформления</value>
@@ -1645,7 +1645,7 @@
     <value>Тема</value>
   </data>
   <data name="Settings_Display_Title" xml:space="preserve">
-    <value>Интерфейс</value>
+    <value>Общие</value>
   </data>
   <data name="Settings_Display_Translit_Header" xml:space="preserve">
     <value>Транслитерация</value>
@@ -2878,7 +2878,7 @@
     <value>О программе</value>
   </data>
   <data name="Settings_Tab_Display" xml:space="preserve">
-    <value>Интерфейс</value>
+    <value>Общие</value>
   </data>
   <data name="Settings_Tab_Glossary" xml:space="preserve">
     <value>Глоссарий</value>
@@ -3064,7 +3064,7 @@
     <value>Профиль «{0}» уже существует.</value>
   </data>
   <data name="SettingsVM_Profiles_NameInvalid" xml:space="preserve">
-    <value>Используйте 1–32 буквы, цифры, пробелы, &apos;.&apos;, &apos;_&apos; или &apos;-&apos; (кроме &apos;default&apos;).</value>
+    <value>Используйте 1–32 буквы, цифры, пробелы, '.', '_' или '-' (кроме 'default').</value>
   </data>
   <data name="SettingsVM_Profiles_RemovePassword" xml:space="preserve">
     <value>Снять пароль</value>
@@ -4408,5 +4408,143 @@
   </data>
   <data name="Settings_Providers_Wizard_Tip" xml:space="preserve">
     <value>Открыть пошаговый мастер настройки</value>
+  </data>
+  <data name="Quick_Preset_Default" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="Quick_Preset_Concise" xml:space="preserve">
+    <value>Кратко</value>
+  </data>
+  <data name="Quick_Preset_Formal" xml:space="preserve">
+    <value>Официально</value>
+  </data>
+  <data name="Quick_Preset_Casual" xml:space="preserve">
+    <value>Разговорно</value>
+  </data>
+  <data name="Quick_DragHandleTip" xml:space="preserve">
+    <value>Перетащите, чтобы переместить окно</value>
+  </data>
+  <data name="Quick_PinWindowName" xml:space="preserve">
+    <value>Закрепить окно</value>
+  </data>
+  <data name="Quick_QualityBasicTip" xml:space="preserve">
+    <value>Базовое качество (Ctrl+1)</value>
+  </data>
+  <data name="Quick_QualityStandardTip" xml:space="preserve">
+    <value>Стандартное качество (Ctrl+2)</value>
+  </data>
+  <data name="Quick_QualityBestTip" xml:space="preserve">
+    <value>Лучшее качество (Ctrl+3)</value>
+  </data>
+  <data name="Quick_CollapseSourceName" xml:space="preserve">
+    <value>Свернуть или развернуть исходный текст</value>
+  </data>
+  <data name="Quick_CollapseSourceTip" xml:space="preserve">
+    <value>Свернуть исходный текст</value>
+  </data>
+  <data name="Quick_ExpandSourceTip" xml:space="preserve">
+    <value>Развернуть исходный текст</value>
+  </data>
+  <data name="Quick_ToastTranslating" xml:space="preserve">
+    <value>Перевод…</value>
+  </data>
+  <data name="Quick_ToastPasted" xml:space="preserve">
+    <value>Вставлено</value>
+  </data>
+  <data name="VM_Quick_PinWindowTip" xml:space="preserve">
+    <value>Не закрывать окно при клике вне его</value>
+  </data>
+  <data name="VM_Quick_UnpinWindowTip" xml:space="preserve">
+    <value>Открепить окно (автозакрытие при потере фокуса)</value>
+  </data>
+  <data name="VM_Quick_Copied" xml:space="preserve">
+    <value>Скопировано</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Record" xml:space="preserve">
+    <value>Записать</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordTip" xml:space="preserve">
+    <value>Нажмите и введите сочетание клавиш для глобального хоткея</value>
+  </data>
+  <data name="Settings_Display_Shortcut_RecordAutoName" xml:space="preserve">
+    <value>Записать глобальное сочетание клавиш</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Recording" xml:space="preserve">
+    <value>Нажмите клавиши… (Esc — отмена)</value>
+  </data>
+  <data name="Settings_Models_Quick_Title" xml:space="preserve">
+    <value>Быстрый</value>
+  </data>
+  <data name="Settings_Models_Quick_Subtitle" xml:space="preserve">
+    <value>Отдельная модель для Quick Translate (опционально)</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderTip" xml:space="preserve">
+    <value>Провайдер для Quick Translate (пусто — по выбранному уровню качества)</value>
+  </data>
+  <data name="Settings_Models_Quick_ProviderAutoName" xml:space="preserve">
+    <value>Провайдер для Quick Translate</value>
+  </data>
+  <data name="Settings_Models_Quick_ModelAutoName" xml:space="preserve">
+    <value>Модель для Quick Translate</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortTip" xml:space="preserve">
+    <value>Уровень рассуждения для Quick Translate (пусто — по умолчанию)</value>
+  </data>
+  <data name="Settings_Models_Quick_EffortAutoName" xml:space="preserve">
+    <value>Уровень рассуждения для Quick Translate</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackHint" xml:space="preserve">
+    <value>По уровню качества Quick Translate</value>
+  </data>
+  <data name="SettingsVM_Slots_QuickFallbackTip" xml:space="preserve">
+    <value>Оставьте пустым, чтобы использовать модель выбранного уровня качества (Базовый / Стандарт / Лучший).</value>
+  </data>
+  <data name="Quick_QualityQuick" xml:space="preserve">
+    <value>Быстр.</value>
+  </data>
+  <data name="Quick_QualityQuickTip" xml:space="preserve">
+    <value>Выделенная модель Quick Translate (Ctrl+0)</value>
+  </data>
+  <data name="Quick_QualityQuickName" xml:space="preserve">
+    <value>Выделенная модель Quick Translate</value>
+  </data>
+  <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
+    <value>Quick Translate</value>
+  </data>
+  <data name="Settings_Quick_Title" xml:space="preserve">
+    <value>Quick Translate</value>
+  </data>
+  <data name="Settings_Quick_Subtitle" xml:space="preserve">
+    <value>Глобальный запуск, языки, заготовка и выделенная модель для быстрого перевода.</value>
+  </data>
+  <data name="Settings_Quick_Help" xml:space="preserve">
+    <value>Настройте запуск Quick Translate из других приложений, языки и пресет по умолчанию, а также опциональную выделенную быструю модель.</value>
+  </data>
+  <data name="Settings_Quick_Triggers_Header" xml:space="preserve">
+    <value>Запуск и поведение</value>
+  </data>
+  <data name="Settings_Quick_Languages_Header" xml:space="preserve">
+    <value>Языки и заготовка</value>
+  </data>
+  <data name="Settings_Quick_Model_Header" xml:space="preserve">
+    <value>Модель и качество</value>
+  </data>
+  <data name="Settings_Quick_Model_Desc" xml:space="preserve">
+    <value>Выберите уровень качества по умолчанию или назначьте отдельного провайдера, модель и reasoning effort для Quick Translate.</value>
+  </data>
+  <data name="Settings_Models_Translation_Header" xml:space="preserve">
+    <value>Перевод и длинные тексты</value>
+  </data>
+  <data name="Settings_Models_Translation_Desc" xml:space="preserve">
+    <value>Количество альтернативных вариантов и автоматическое разбиение длинных текстов.</value>
+  </data>
+  <data name="Quick_ModelButtonTip" xml:space="preserve">
+    <value>Сменить модель для этого перевода</value>
+  </data>
+  <data name="Quick_ModelButtonName" xml:space="preserve">
+    <value>Выбрать модель для Quick Translate</value>
+  </data>
+  <data name="Quick_ModelMenuTitle" xml:space="preserve">
+    <value>Модель для этого перевода</value>
   </data>
 </root>

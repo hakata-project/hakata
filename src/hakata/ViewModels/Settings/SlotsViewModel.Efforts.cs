@@ -21,6 +21,7 @@ public sealed partial class SlotsViewModel
     public ObservableCollection<EffortChoice> BasicEfforts { get; } = [];
     public ObservableCollection<EffortChoice> StandardEfforts { get; } = [];
     public ObservableCollection<EffortChoice> BestEfforts { get; } = [];
+    public ObservableCollection<EffortChoice> QuickTranslateEfforts { get; } = [];
 
     static readonly string[] FallbackEfforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
@@ -81,17 +82,19 @@ public sealed partial class SlotsViewModel
         var basic = EffortsFor(BasicProvider, BasicModel);
         var standard = EffortsFor(StandardProvider, StandardModel);
         var best = EffortsFor(BestProvider, BestModel);
+        var quick = EffortsFor(QuickTranslateProvider, QuickTranslateModel);
         var shared = new EffortSupport(
-            basic.Declared.Concat(standard.Declared).Concat(best.Declared)
+            basic.Declared.Concat(standard.Declared).Concat(best.Declared).Concat(quick.Declared)
                 .Concat(owner.Providers.Rows.SelectMany(r => EffortsFor(r.Name, r.Model).Declared))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList(),
-            basic.Accepted || standard.Accepted || best.Accepted);
+            basic.Accepted || standard.Accepted || best.Accepted || quick.Accepted);
 
         FillEfforts(EffortChoices, shared, ReasoningEffort);
         FillEfforts(BasicEfforts, basic, BasicEffort);
         FillEfforts(StandardEfforts, standard, StandardEffort);
         FillEfforts(BestEfforts, best, BestEffort);
+        FillEfforts(QuickTranslateEfforts, quick, QuickTranslateEffort);
 
         // the whole explanation lives in the tooltip beside the label: the dialog stays a form
         EffortHint = Loc.T("SettingsVM_Slots_EffortHint");
@@ -100,7 +103,7 @@ public sealed partial class SlotsViewModel
 
     void RefreshEffortLabels()
     {
-        foreach (var target in new[] { EffortChoices, BasicEfforts, StandardEfforts, BestEfforts })
+        foreach (var target in new[] { EffortChoices, BasicEfforts, StandardEfforts, BestEfforts, QuickTranslateEfforts })
         {
             if (target.Count == 0) continue;
             var items = target.ToList();
@@ -112,7 +115,8 @@ public sealed partial class SlotsViewModel
 
     /// <summary>Rebuilds the items, so every dropdown repoints at the choice that matches its stored string.</summary>
     void RaiseEffortChoices() =>
-        Notify(nameof(ReasoningEffortChoice), nameof(BasicEffortChoice), nameof(StandardEffortChoice), nameof(BestEffortChoice));
+        Notify(nameof(ReasoningEffortChoice), nameof(BasicEffortChoice), nameof(StandardEffortChoice),
+            nameof(BestEffortChoice), nameof(QuickTranslateEffortChoice));
 
     static EffortChoice FindEffort(ObservableCollection<EffortChoice> choices, string? value)
     {
@@ -146,8 +150,15 @@ public sealed partial class SlotsViewModel
         set { if (value is not null) BestEffort = value.Value; }
     }
 
+    public EffortChoice QuickTranslateEffortChoice
+    {
+        get => FindEffort(QuickTranslateEfforts, QuickTranslateEffort);
+        set { if (value is not null) QuickTranslateEffort = value.Value; }
+    }
+
     partial void OnReasoningEffortChanged(string? value) => OnPropertyChanged(nameof(ReasoningEffortChoice));
     partial void OnBasicEffortChanged(string? value) => OnPropertyChanged(nameof(BasicEffortChoice));
     partial void OnStandardEffortChanged(string? value) => OnPropertyChanged(nameof(StandardEffortChoice));
     partial void OnBestEffortChanged(string? value) => OnPropertyChanged(nameof(BestEffortChoice));
+    partial void OnQuickTranslateEffortChanged(string? value) => OnPropertyChanged(nameof(QuickTranslateEffortChoice));
 }
