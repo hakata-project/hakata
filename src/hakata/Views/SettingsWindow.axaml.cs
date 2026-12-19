@@ -18,7 +18,8 @@ namespace Hakata.Views;
 
 public partial class SettingsWindow : Window
 {
-    readonly SettingsViewModel viewModel;
+    SettingsViewModel? viewModel;
+    SettingsService? settingsService;
     readonly SettingsSearchController search;
     // set when the user confirmed discarding unsaved edits in ConfirmDiscardAsync,
     // so the Closing handler below never re-asks
@@ -26,62 +27,24 @@ public partial class SettingsWindow : Window
     bool confirmingDiscard;
     bool skipInitialActivate;
     internal bool OnboardingRequested { get; private set; }
-    internal bool HasUnsavedChanges => viewModel.IsDirty;
+    internal bool HasUnsavedChanges => viewModel?.IsDirty == true;
 
     public SettingsWindow() : this(new SettingsViewModel(new SettingsService(new AppSettings())), new History()) { }
 
     public SettingsWindow(SettingsViewModel viewModel, History history, SettingsService? settingsService = null)
     {
         this.viewModel = viewModel;
+        this.settingsService = settingsService;
         InitializeComponent();
         DataContext = viewModel;
         search = new SettingsSearchController(Tabs);
-        void OnCloseRequested(object? sender, EventArgs e) => Close();
-        void OnUpdateFound(UpdateResponse u)
-        {
-            if (!IsVisible) return;
-            // both surfaces: the window over this dialog and the main window's header cog, which otherwise stays a plain cog until restart
-            if (Owner is MainWindow main) main.ViewModel.Chrome.ShowUpdate(u.Tag);
-            UpdaterWindow.ShowFor(this, u, new AppMetadata(), tag =>
-            {
-                viewModel.IgnoreUpdate(tag);
-                viewModel.About.ClearIgnoredUpdate(tag);
-                if (Owner is MainWindow mainWin) mainWin.ViewModel.Chrome.ShowUpdate("");
-            }, (settingsService ?? viewModel.Service).Settings);
-        }
 
         viewModel.CloseRequested += OnCloseRequested;
         // closing via the window chrome with unsaved edits asks first; a profile hot-swap or update
         // restart closes this window as part of the transition and must not block on a prompt
-        Closing += (_, e) =>
-        {
-            if (closeConfirmed || !viewModel.IsDirty) return;
-            if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
-            if (Application.Current is App { IsTransitioning: true }) return;
-            e.Cancel = true;
-            _ = SafeUi.Guard(ConfirmDiscardAsync);
-        };
+        Closing += OnWindowClosing;
         // closing abandons the view model; its pending probe must not keep running past the dialog
-        Closed += (_, _) =>
-        {
-            viewModel.CloseRequested -= OnCloseRequested;
-            viewModel.About.UpdateFound -= OnUpdateFound;
-            search.Dispose();
-            DataContext = null;
-            ProvidersPageView.DataContext = null;
-            ModelsPageView.DataContext = null;
-            SpeechPageView.DataContext = null;
-            TranslationPageView.DataContext = null;
-            QuickTranslatePageView.DataContext = null;
-            DisplayPageView.DataContext = null;
-            SecurityPageView.DataContext = null;
-            ProfilesPageView.DataContext = null;
-            PresetsPageView.DataContext = null;
-            GlossaryPageView.DataContext = null;
-            AboutPageView.DataContext = null;
-            Content = null;
-            viewModel.Dispose();
-        };
+        Closed += OnWindowClosed;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
 
@@ -90,11 +53,7 @@ public partial class SettingsWindow : Window
         PickerUi.EnableOnDemand(this);
 
         // wire child pages to their respective view models and window context
-        ProvidersPageView.SetupWizardRequested += (_, _) =>
-        {
-            OnboardingRequested = true;
-            Close();
-        };
+        ProvidersPageView.SetupWizardRequested += OnSetupWizardRequested;
         PresetsPageView.Initialize(viewModel, this);
         GlossaryPageView.Initialize(viewModel, this);
         ProfilesPageView.Initialize(history, settingsService ?? viewModel.Service, this);
@@ -110,27 +69,95 @@ public partial class SettingsWindow : Window
         // profiles can change while the dialog is closed (another instance, the picker): reload on
         // open and on subsequent activations off the UI thread; skip the initial Activated that
         // immediately follows Opened so the first open doesn't probe twice
-        Opened += (_, _) =>
-        {
-            skipInitialActivate = true;
-            _ = SafeUi.Guard(OnOpenedAsync);
-        };
-        Activated += (_, _) =>
-        {
-            if (skipInitialActivate) { skipInitialActivate = false; return; }
-            _ = SafeUi.Guard(viewModel.Profiles.RefreshAsync);
-        };
+        Opened += OnWindowOpened;
+        Activated += OnWindowActivated;
+    }
 
+    void OnCloseRequested(object? sender, EventArgs e) => Close();
+
+    void OnSetupWizardRequested(object? sender, EventArgs e)
+    {
+        OnboardingRequested = true;
+        Close();
+    }
+
+    void OnWindowOpened(object? sender, EventArgs e)
+    {
+        skipInitialActivate = true;
+        _ = SafeUi.Guard(OnOpenedAsync);
         // first run: the empty provider row is there to be typed into, so put the caret in it
-        if (viewModel.IsFirstRun) Opened += (_, _) => ProvidersPageView.FirstProviderField()?.Focus();
+        if (viewModel?.IsFirstRun == true)
+            ProvidersPageView.FirstProviderField()?.Focus();
+    }
+
+    void OnWindowActivated(object? sender, EventArgs e)
+    {
+        if (skipInitialActivate) { skipInitialActivate = false; return; }
+        if (viewModel is { } vm)
+            _ = SafeUi.Guard(vm.Profiles.RefreshAsync);
+    }
+
+    void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (closeConfirmed || viewModel is not { IsDirty: true }) return;
+        if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
+        if (Application.Current is App { IsTransitioning: true }) return;
+        e.Cancel = true;
+        _ = SafeUi.Guard(ConfirmDiscardAsync);
+    }
+
+    void OnWindowClosed(object? sender, EventArgs e)
+    {
+        var vm = viewModel;
+        viewModel = null;
+        settingsService = null;
+        if (vm is not null)
+        {
+            vm.CloseRequested -= OnCloseRequested;
+            vm.About.UpdateFound -= OnUpdateFound;
+        }
+        ProvidersPageView.SetupWizardRequested -= OnSetupWizardRequested;
+        PresetsPageView.Clear();
+        GlossaryPageView.Clear();
+        ProfilesPageView.Clear();
+        search.Dispose();
+        DataContext = null;
+        ProvidersPageView.DataContext = null;
+        ModelsPageView.DataContext = null;
+        SpeechPageView.DataContext = null;
+        TranslationPageView.DataContext = null;
+        QuickTranslatePageView.DataContext = null;
+        DisplayPageView.DataContext = null;
+        SecurityPageView.DataContext = null;
+        ProfilesPageView.DataContext = null;
+        PresetsPageView.DataContext = null;
+        GlossaryPageView.DataContext = null;
+        AboutPageView.DataContext = null;
+        Content = null;
+        vm?.Dispose();
+    }
+
+    void OnUpdateFound(UpdateResponse u)
+    {
+        if (!IsVisible || viewModel is not { } vm) return;
+        // both surfaces: the window over this dialog and the main window's header cog, which otherwise stays a plain cog until restart
+        if (Owner is MainWindow main) main.ViewModel.Chrome.ShowUpdate(u.Tag);
+        UpdaterWindow.ShowFor(this, u, new AppMetadata(), tag =>
+        {
+            if (viewModel is not { } currentVm) return;
+            currentVm.IgnoreUpdate(tag);
+            currentVm.About.ClearIgnoredUpdate(tag);
+            if (Owner is MainWindow mainWin) mainWin.ViewModel.Chrome.ShowUpdate("");
+        }, (settingsService ?? vm.Service).Settings);
     }
 
     /// <summary>Loads profiles off the UI thread and hydrates uncached provider catalogs after open.</summary>
     async Task OnOpenedAsync()
     {
-        if (viewModel.Providers.NeedsCatalogLoad)
-            viewModel.Providers.RefreshModelsCommand.Execute(null);
-        await viewModel.Profiles.RefreshAsync();
+        if (viewModel is not { } vm) return;
+        if (vm.Providers.NeedsCatalogLoad)
+            vm.Providers.RefreshModelsCommand.Execute(null);
+        await vm.Profiles.RefreshAsync();
     }
 
     /// <summary>The X was clicked with unsaved edits: offer to discard them, then close for real.</summary>
@@ -182,25 +209,27 @@ public partial class SettingsWindow : Window
                 return;
             if (search.ClearIfActive())
                 return;
-            if (viewModel.Glossary.DeleteArmed ||
-                viewModel.Presets.DeleteArmed ||
-                viewModel.Profiles.DeleteArmed ||
-                viewModel.Profiles.PasswordArmed ||
-                viewModel.Profiles.BulkDeleteArmed)
+            if (viewModel is not { } vm)
+                return;
+            if (vm.Glossary.DeleteArmed ||
+                vm.Presets.DeleteArmed ||
+                vm.Profiles.DeleteArmed ||
+                vm.Profiles.PasswordArmed ||
+                vm.Profiles.BulkDeleteArmed)
             {
-                viewModel.Glossary.DeleteArmed = false;
-                viewModel.Presets.DeleteArmed = false;
-                viewModel.Profiles.DeleteArmed = false;
-                viewModel.Profiles.PasswordArmed = false;
-                viewModel.Profiles.BulkDeleteArmed = false;
+                vm.Glossary.DeleteArmed = false;
+                vm.Presets.DeleteArmed = false;
+                vm.Profiles.DeleteArmed = false;
+                vm.Profiles.PasswordArmed = false;
+                vm.Profiles.BulkDeleteArmed = false;
                 return;
             }
-            if (ReferenceEquals(Tabs.SelectedItem, ProfilesTab) && viewModel.Profiles.IsCloning)
+            if (ReferenceEquals(Tabs.SelectedItem, ProfilesTab) && vm.Profiles.IsCloning)
             {
-                viewModel.Profiles.CancelCloneCommand.Execute(null);
+                vm.Profiles.CancelCloneCommand.Execute(null);
                 return;
             }
-            viewModel.CancelCommand.Execute(null);
+            vm.CancelCommand.Execute(null);
             return;
         }
 
@@ -224,7 +253,7 @@ public partial class SettingsWindow : Window
                 return;
         }
         e.Handled = true;
-        viewModel.SaveCommand.Execute(null);
+        viewModel?.SaveCommand.Execute(null);
     }
 
     bool CloseOpenPopups()

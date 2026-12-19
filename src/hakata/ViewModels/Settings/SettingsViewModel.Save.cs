@@ -29,6 +29,7 @@ public sealed partial class SettingsViewModel
         var seenSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in LanguageRouteRules)
         {
+            if (!rule.Enabled) continue;
             var src = rule.Source?.Iso?.Trim() ?? "";
             if (src.Length == 0) continue;
             if (!seenSources.Add(src))

@@ -39,7 +39,7 @@
             <SolidColorBrush x:Key="Warn" Color="#B45309"/>
             <SolidColorBrush x:Key="Danger" Color="#B91C1C"/>
             <SolidColorBrush x:Key="DangerText" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="DangerHover" Color="#B91C1C"/>
+            <SolidColorBrush x:Key="DangerHover" Color="#A31919"/>
             <SolidColorBrush x:Key="DangerPressed" Color="#991B1B"/>
             <SolidColorBrush x:Key="DiffAddedBg" Color="#2616A34A"/>
             <SolidColorBrush x:Key="DiffAddedFg" Color="#166534"/>

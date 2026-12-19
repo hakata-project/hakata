@@ -203,4 +203,40 @@ public partial class UiTests
         UpdaterWindow.ShowFor(hiddenOwner, new UpdateResponse("v9.9.9", "https://example.com", "notes"), new AppMetadata());
         Assert.Empty(hiddenOwner.OwnedWindows);
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task UpdaterRestartConfirmsBeforeArmingInstaller()
+    {
+        var installer = new StubUpdateInstaller();
+        var vm = new UpdateViewModel(new UpdateResponse("v9.9.9", "https://example.com", "notes"), new AppMetadata(), installer);
+        var exitFired = false;
+        vm.ExitRequested += () => exitFired = true;
+
+        // Declining confirmation must NOT arm Update.exe (WaitExitThenApply) or fire ExitRequested.
+        vm.ConfirmBeforeRestart = () => System.Threading.Tasks.Task.FromResult(false);
+        await vm.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(0, installer.WaitExitCalls);
+        Assert.False(exitFired);
+
+        // Confirming proceeds to arm Update.exe and raise ExitRequested.
+        vm.ConfirmBeforeRestart = () => System.Threading.Tasks.Task.FromResult(true);
+        await vm.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(1, installer.WaitExitCalls);
+        Assert.True(exitFired);
+    }
+
+    sealed class StubUpdateInstaller : IUpdateInstaller
+    {
+        public int WaitExitCalls { get; private set; }
+        public bool IsAvailable => true;
+        public bool CanStage => true;
+        public bool HasPendingUpdate => true;
+        public string? PendingVersion => "9.9.9";
+        public System.Threading.Tasks.Task<string?> CheckAsync(System.Threading.CancellationToken cancellationToken = default) =>
+            System.Threading.Tasks.Task.FromResult<string?>("9.9.9");
+        public System.Threading.Tasks.Task<string?> DownloadAsync(System.IProgress<double> progress, System.Threading.CancellationToken cancellationToken = default) =>
+            System.Threading.Tasks.Task.FromResult<string?>("9.9.9");
+        public bool WaitExitThenApply() { WaitExitCalls++; return true; }
+        public UpdateOutcome DiscardPending() => UpdateOutcome.Succeeded;
+    }
 }

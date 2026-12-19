@@ -33,10 +33,6 @@
     <Style Selector=":is(TabItem).nav:pointerover /template/ Border#Rail">
         <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
     </Style>
-    <Style Selector=":is(TabItem).nav:focus-visible /template/ Border#Rail">
-        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
-    </Style>
     <Style Selector=":is(TabItem).nav:selected">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -44,6 +40,15 @@
     <Style Selector=":is(TabItem).nav:selected /template/ Border#Rail">
         <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(TabItem).nav:focus-visible /template/ Border#Rail">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector=":is(TabItem).nav:selected:focus-visible /template/ Border#Rail">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="BorderThickness" Value="2"/>
     </Style>
     <Style Selector=":is(TabItem).nav:disabled">
         <Setter Property="Opacity" Value="0.5"/>

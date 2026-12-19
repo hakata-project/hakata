@@ -393,31 +393,38 @@ public partial class UiTests : SelfTestBase
     {
         using var services = AppServices.Create();
         var window = services.GetRequiredService<SettingsWindow>();
-        window.Show();
-        Pump(20);
-        var tabs = VisualExtensions.GetVisualDescendants(window)
-            .OfType<TabControl>().FirstOrDefault();
-        var failures = new List<string>();
-        for (var page = 0; page < (tabs?.ItemCount ?? 1); page++)
+        try
         {
-            if (tabs is not null) tabs.SelectedIndex = page;
-            Pump(8);
-            foreach (var up in VisualExtensions.GetVisualDescendants(window)
-                         .OfType<RepeatButton>()
-                         .Where(b => b.Name == "PART_IncreaseButton"))
+            window.Show();
+            Pump(20);
+            var tabs = VisualExtensions.GetVisualDescendants(window)
+                .OfType<TabControl>().FirstOrDefault();
+            var failures = new List<string>();
+            for (var page = 0; page < (tabs?.ItemCount ?? 1); page++)
             {
-                var down = VisualExtensions.GetVisualDescendants((Visual)up.Parent!)
-                               .OfType<RepeatButton>()
-                               .FirstOrDefault(b => b.Name == "PART_DecreaseButton");
-                if (down is null) { failures.Add("spin: increase button without a decrease sibling"); Console.WriteLine($"spin: increase button without a decrease sibling"); continue; }
-                var ok = Math.Abs(up.Bounds.Width - down.Bounds.Width) < 0.05
-                         && Math.Abs(up.Bounds.X + up.Bounds.Width - down.Bounds.X) < 0.05;
-                if (!ok) failures.Add($"spin: unequal pair up=[{up.Bounds.X:0.#}..{up.Bounds.Right:0.#}] down=[{down.Bounds.X:0.#}..{down.Bounds.Right:0.#}]");
-                Console.WriteLine($"{(ok ? "ok" : "UNEQUAL"),-7} up=[{up.Bounds.X:0.#}..{up.Bounds.Right:0.#}] down=[{down.Bounds.X:0.#}..{down.Bounds.Right:0.#}] gap={down.Bounds.X - up.Bounds.Right:0.#}");
+                if (tabs is not null) tabs.SelectedIndex = page;
+                Pump(8);
+                foreach (var up in VisualExtensions.GetVisualDescendants(window)
+                             .OfType<RepeatButton>()
+                             .Where(b => b.Name == "PART_IncreaseButton"))
+                {
+                    var down = VisualExtensions.GetVisualDescendants((Visual)up.Parent!)
+                                   .OfType<RepeatButton>()
+                                   .FirstOrDefault(b => b.Name == "PART_DecreaseButton");
+                    if (down is null) { failures.Add("spin: increase button without a decrease sibling"); Console.WriteLine($"spin: increase button without a decrease sibling"); continue; }
+                    var ok = Math.Abs(up.Bounds.Width - down.Bounds.Width) < 0.05
+                             && Math.Abs(up.Bounds.X + up.Bounds.Width - down.Bounds.X) < 0.05;
+                    if (!ok) failures.Add($"spin: unequal pair up=[{up.Bounds.X:0.#}..{up.Bounds.Right:0.#}] down=[{down.Bounds.X:0.#}..{down.Bounds.Right:0.#}]");
+                    Console.WriteLine($"{(ok ? "ok" : "UNEQUAL"),-7} up=[{up.Bounds.X:0.#}..{up.Bounds.Right:0.#}] down=[{down.Bounds.X:0.#}..{down.Bounds.Right:0.#}] gap={down.Bounds.X - up.Bounds.Right:0.#}");
+                }
             }
+            Console.WriteLine(failures.Count == 0 ? "spintest: spinner pairs identical" : $"spintest: {failures.Count} unequal pair(s)");
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
-        Console.WriteLine(failures.Count == 0 ? "spintest: spinner pairs identical" : $"spintest: {failures.Count} unequal pair(s)");
-        Assert.True(failures.Count == 0, string.Join("; ", failures));
+        finally
+        {
+            window.Close();
+        }
     }
 
     sealed class SpyKeyboardHost(Avalonia.Input.Platform.IClipboard? clipboard) : TranslateViewModel.IKeyboardHost
@@ -1237,5 +1244,62 @@ public partial class UiTests : SelfTestBase
         var asciiScore = (double)method!.Invoke(null, ["abcd"])!;
         var cjkScore = (double)method.Invoke(null, ["日本語訳"])!;
         Assert.True(cjkScore > asciiScore);
+    }
+
+    [AvaloniaFact]
+    public void SearchablePickerEmptyLanguagePickerStaysClosedAndDropDownClosedFocusWins()
+    {
+        var picker = new LanguagePicker { ItemsSource = Array.Empty<LangItem>() };
+        var target = new Button { Content = "FocusTarget" };
+        var panel = new StackPanel { Children = { picker, target } };
+        var win = new Window { Content = panel, Width = 320, Height = 200 };
+        win.Show();
+        try
+        {
+            // Empty LanguagePicker must stay closed even though EmptyText is set for search filtering.
+            picker.IsDropDownOpen = true;
+            Assert.False(picker.IsDropDownOpen);
+
+            // When DropDownClosed shifts focus (as QuickTranslateWindow does), picker must not steal it back.
+            picker.ItemsSource = new[] { new LangItem("en", "English"), new LangItem("de", "German") };
+            picker.DropDownClosed += (_, _) => target.Focus();
+            picker.IsDropDownOpen = true;
+            Pump(4);
+            Assert.True(picker.IsDropDownOpen);
+
+            var innerPicker = VisualExtensions.GetVisualDescendants(picker).OfType<SearchablePicker>().First();
+            var closeMethod = typeof(SearchablePicker).GetMethod("CloseAndFocusTrigger",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(closeMethod);
+            closeMethod!.Invoke(innerPicker, null);
+            Pump(4);
+
+            Assert.False(picker.IsDropDownOpen);
+            Assert.True(target.IsFocused);
+        }
+        finally
+        {
+            win.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SelectableTextBlockMatchesTypographyHintAndSmallStyles()
+    {
+        var hintBlock = new SelectableTextBlock { Classes = { "hint" }, Text = "translit" };
+        var smallBlock = new SelectableTextBlock { Classes = { "small" }, Text = "confirm" };
+        var win = new Window { Content = new StackPanel { Children = { hintBlock, smallBlock } }, Width = 300, Height = 200 };
+        win.Show();
+        try
+        {
+            Pump(4);
+            Assert.Equal(11, hintBlock.FontSize);
+            Assert.Equal(TextWrapping.Wrap, hintBlock.TextWrapping);
+            Assert.Equal(12, smallBlock.FontSize);
+        }
+        finally
+        {
+            win.Close();
+        }
     }
 }

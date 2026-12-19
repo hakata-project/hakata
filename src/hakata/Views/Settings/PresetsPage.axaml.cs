@@ -36,6 +36,12 @@ public partial class PresetsPage : UserControl
         owner = ownerWindow;
     }
 
+    internal void Clear()
+    {
+        rootVm = null;
+        owner = null;
+    }
+
     async void OnPresetsExport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;

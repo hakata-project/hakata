@@ -47,6 +47,12 @@ public partial class GlossaryPage : UserControl
         owner = ownerWindow;
     }
 
+    internal void Clear()
+    {
+        rootVm = null;
+        owner = null;
+    }
+
     async void OnGlossaryExport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;

@@ -74,6 +74,10 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
     </Style>
+    <Style Selector="RadioButton.pill:checked:focus-visible /template/ Border#Pill">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextMain}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
     <!-- the accent fill needs a dark label: the app-wide TextBlock style otherwise leaves it white on yellow -->
     <Style Selector="RadioButton.pill:checked /template/ ContentPresenter">
         <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentText}"/>
@@ -141,6 +145,9 @@
     </Style>
     <Style Selector=":is(ToggleButton).seg:checked:pressed /template/ Border#Seg">
         <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:checked:focus-visible /template/ Border#Seg">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextMain}"/>
     </Style>
     <Style Selector=":is(ToggleButton).seg /template/ ContentPresenter#PART_ContentPresenter,
                      :is(ToggleButton).seg:checked /template/ ContentPresenter#PART_ContentPresenter,

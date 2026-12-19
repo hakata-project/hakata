@@ -240,6 +240,12 @@
                             AutomationProperties.Name="{loc:Tr Options_DeletePresetName}"/>
               <c:ChipBadge x:Name="PresetModifiedBadge" Text="{loc:Tr Options_ModifiedBadge}" Foreground="{DynamicResource Warn}"
                            IsVisible="{Binding Presets.IsModified}"/>
+              <c:IconButton x:Name="UpdatePresetButton" Icon="ContentSaveOutline" Label="{loc:Tr Options_UpdatePreset}" Classes="optAction"
+                            Command="{Binding Presets.UpdatePresetCommand}"
+                            IsVisible="{Binding Presets.IsModified}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{loc:Tr Options_UpdatePresetTip}"
+                            AutomationProperties.Name="{loc:Tr Options_UpdatePresetName}"/>
               <c:IconButton x:Name="RestorePresetButton" Icon="Restore" Label="{loc:Tr Options_RestorePreset}" Classes="optAction"
                             Command="{Binding Presets.RestorePresetCommand}"
                             IsVisible="{Binding Presets.IsModified}"

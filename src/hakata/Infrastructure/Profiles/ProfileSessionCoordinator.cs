@@ -19,6 +19,7 @@ internal sealed class ProfileSessionCoordinator
     bool switching;
 
     public bool IsSwitching => confirming || switching;
+    public bool IsCommittingSwitch => switching;
 
     /// <summary>Runs startup profile selection (manager-only or auto-picker) and password unlock,
     /// returning the initialized DI container or <c>null</c> when startup should exit.</summary>

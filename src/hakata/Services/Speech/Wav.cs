@@ -41,7 +41,8 @@ public static class Wav
             }
             else if (id0 == 'd' && id1 == 'a' && id2 == 't' && id3 == 'a')
             {
-                dataBytes = size;
+                var remaining = Math.Max(0L, wav.Length - payload);
+                dataBytes = size == uint.MaxValue ? 0u : (uint)Math.Min((long)size, remaining);
                 foundData = true;
             }
 

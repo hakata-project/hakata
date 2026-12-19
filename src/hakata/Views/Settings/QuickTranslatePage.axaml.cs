@@ -12,6 +12,7 @@ public partial class QuickTranslatePage : UserControl
     bool isRecordingHotkey;
     bool recordButtonPressed;
     string? savedHotkeyText;
+    SettingsViewModel? recordingVm;
 
     internal bool IsRecordingHotkey => isRecordingHotkey;
 
@@ -21,6 +22,13 @@ public partial class QuickTranslatePage : UserControl
         GlobalHotkeyBox.AddHandler(KeyDownEvent, OnHotkeyBoxKeyDown, RoutingStrategies.Tunnel);
         RecordHotkeyButton.AddHandler(PointerPressedEvent, (_, _) => recordButtonPressed = true, RoutingStrategies.Tunnel);
         RecordHotkeyButton.AddHandler(PointerReleasedEvent, (_, _) => recordButtonPressed = false, RoutingStrategies.Tunnel);
+        RecordHotkeyButton.AddHandler(PointerCaptureLostEvent, (_, _) =>
+        {
+            recordButtonPressed = false;
+            if (isRecordingHotkey && !GlobalHotkeyBox.IsFocused && !GlobalHotkeyBox.IsKeyboardFocusWithin &&
+                !RecordHotkeyButton.IsFocused && !RecordHotkeyButton.IsKeyboardFocusWithin)
+                StopRecording(restorePrevious: true);
+        }, RoutingStrategies.Tunnel);
         GlobalHotkeyBox.LostFocus += (_, _) =>
         {
             if (isRecordingHotkey && !recordButtonPressed &&
@@ -60,7 +68,10 @@ public partial class QuickTranslatePage : UserControl
     {
         isRecordingHotkey = true;
         if (DataContext is SettingsViewModel vm)
+        {
+            recordingVm = vm;
             vm.SuspendGlobalHotkey();
+        }
         savedHotkeyText = GlobalHotkeyBox.Text;
         GlobalHotkeyBox.IsReadOnly = true;
         GlobalHotkeyBox.Text = "";
@@ -81,8 +92,10 @@ public partial class QuickTranslatePage : UserControl
         if (restorePrevious && savedHotkeyText is not null)
             GlobalHotkeyBox.Text = savedHotkeyText;
         savedHotkeyText = null;
-        if (wasRecording && DataContext is SettingsViewModel vm)
-            vm.ResumeGlobalHotkey();
+        var vm = recordingVm ?? DataContext as SettingsViewModel;
+        recordingVm = null;
+        if (wasRecording)
+            vm?.ResumeGlobalHotkey();
     }
 
     void OnHotkeyBoxKeyDown(object? sender, KeyEventArgs e)

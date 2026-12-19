@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia;
@@ -61,16 +62,36 @@ public partial class QuickTranslateWindow : Window
             {
                 ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
             }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.IsBusy) && viewModel.IsBusy)
+            {
+                outputScrollPin.Reset();
+            }
             else if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && viewModel.IsBusy)
             {
                 outputScrollPin.ScrollToEndIfPinned();
             }
         }
 
-        var modelFlyout = ModelButton.Flyout;
-        var srcFlyout = SourceBox.ContextFlyout;
-        var outFlyout = OutputBox.ContextFlyout;
-        var statusFlyout = StatusText.ContextFlyout;
+        var trackedFlyouts = new List<FlyoutBase>();
+        void TrackFlyout(FlyoutBase? flyout)
+        {
+            if (flyout is null || trackedFlyouts.Contains(flyout)) return;
+            trackedFlyouts.Add(flyout);
+            flyout.Closed += OnFlyoutClosed;
+        }
+        void OnControlFlyoutChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == ContextFlyoutProperty)
+                TrackFlyout(e.NewValue as FlyoutBase);
+        }
+
+        TrackFlyout(ModelButton.Flyout);
+        TrackFlyout(SourceBox.ContextFlyout);
+        TrackFlyout(OutputBox.ContextFlyout);
+        TrackFlyout(StatusText.ContextFlyout);
+        SourceBox.PropertyChanged += OnControlFlyoutChanged;
+        OutputBox.PropertyChanged += OnControlFlyoutChanged;
+        StatusText.PropertyChanged += OnControlFlyoutChanged;
 
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.ActivateRequested += OnActivateRequested;
@@ -84,10 +105,12 @@ public partial class QuickTranslateWindow : Window
             SourceLangCombo.DropDownClosed -= OnComboDropDownClosed;
             TargetLangCombo.DropDownClosed -= OnComboDropDownClosed;
             PresetCombo.DropDownClosed -= OnComboDropDownClosed;
-            if (modelFlyout is not null) modelFlyout.Closed -= OnFlyoutClosed;
-            if (srcFlyout is not null) srcFlyout.Closed -= OnFlyoutClosed;
-            if (outFlyout is not null) outFlyout.Closed -= OnFlyoutClosed;
-            if (statusFlyout is not null) statusFlyout.Closed -= OnFlyoutClosed;
+            SourceBox.PropertyChanged -= OnControlFlyoutChanged;
+            OutputBox.PropertyChanged -= OnControlFlyoutChanged;
+            StatusText.PropertyChanged -= OnControlFlyoutChanged;
+            foreach (var flyout in trackedFlyouts)
+                flyout.Closed -= OnFlyoutClosed;
+            trackedFlyouts.Clear();
             viewModel.CloseRequested -= OnCloseRequested;
             viewModel.ActivateRequested -= OnActivateRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
@@ -111,10 +134,6 @@ public partial class QuickTranslateWindow : Window
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
         PresetCombo.DropDownClosed += OnComboDropDownClosed;
-        if (modelFlyout is not null) modelFlyout.Closed += OnFlyoutClosed;
-        if (srcFlyout is not null) srcFlyout.Closed += OnFlyoutClosed;
-        if (outFlyout is not null) outFlyout.Closed += OnFlyoutClosed;
-        if (statusFlyout is not null) statusFlyout.Closed += OnFlyoutClosed;
         SizeChanged += OnWindowSizeChanged;
 
         Opened += (_, _) => ScheduleInitialFocus();

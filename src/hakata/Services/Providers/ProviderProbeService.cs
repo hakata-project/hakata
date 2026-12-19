@@ -109,10 +109,18 @@ internal static class ProviderProbeService
             }
         }
 
-        if (chat is not null && speech is not null && sound is not null)
+        if (chat is not null)
         {
-            settingsService.SetCachedCatalogs(url, key,
-                new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
+            if (speech is not null && sound is not null)
+            {
+                settingsService.SetCachedCatalogs(url, key,
+                    new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
+            }
+            else if (settingsService.GetCachedCatalogs(url, key) is { } existing)
+            {
+                settingsService.SetCachedCatalogs(url, key,
+                    new CachedCatalogs(chat, speech ?? existing.Speech, sound ?? existing.Sound, DateTimeOffset.UtcNow));
+            }
         }
 
         if (timedOut)

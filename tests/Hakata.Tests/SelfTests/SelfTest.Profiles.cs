@@ -1032,12 +1032,15 @@ public partial class SelfTest
             // Transient popup/dialog factories must not register VMs in root ServiceProvider._disposables.
             var weakVm = CreateAndDisposePopup(quickFactory);
             var weakSettingsVm = CreateAndDisposeSettings(settingsFactory);
-            for (var i = 0; i < 4 && (weakVm.IsAlive || weakSettingsVm.IsAlive); i++)
+            // Evict any Avalonia headless last-focused/last-active window slot before checking GC.
+            FlushHeadlessWindowSlot();
+            for (var i = 0; i < 6 && (weakVm.IsAlive || weakSettingsVm.IsAlive); i++)
             {
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                GC.Collect();
+                if (i > 0) System.Threading.Thread.Sleep(50);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
                 GC.WaitForPendingFinalizers();
-                GC.Collect();
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
             }
             Assert.False(weakVm.IsAlive, "QuickTranslateViewModel must not be pinned by root ServiceProvider");
             Assert.False(weakSettingsVm.IsAlive, "SettingsViewModel must not be pinned by root ServiceProvider");
@@ -1062,27 +1065,39 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static WeakReference CreateAndDisposePopup(Func<QuickTranslateWindow> factory)
         {
             var w = factory();
             var vm = (QuickTranslateViewModel)w.DataContext!;
             var weak = new WeakReference(vm);
             w.Show();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
             w.Close();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
             return weak;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void FlushHeadlessWindowSlot()
+        {
+            var dummy = new Avalonia.Controls.Window();
+            dummy.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
+            dummy.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static WeakReference CreateAndDisposeSettings(Func<SettingsWindow> factory)
         {
             var w = factory();
             var vm = (SettingsViewModel)w.DataContext!;
             var weak = new WeakReference(vm);
             w.Show();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
             w.Close();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Background);
             return weak;
         }
     }

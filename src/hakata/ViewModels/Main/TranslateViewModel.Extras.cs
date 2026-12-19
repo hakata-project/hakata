@@ -206,7 +206,7 @@ public partial class TranslateViewModel
     /// <summary>Replaces the current translation with the chosen whole-text alternative in one click.</summary>
     public bool ApplyAlternative(string text)
     {
-        if (IsBusy || string.IsNullOrEmpty(text)) return false;
+        if (!CanApplyAlternative || string.IsNullOrEmpty(text)) return false;
         ApplyOutputChange(History.Current, text);
         Status = Loc.T("VM_Translate_AppliedAlternative");
         return true;
@@ -216,7 +216,7 @@ public partial class TranslateViewModel
     /// Does not append to the end of the text when no match is found.</summary>
     public int ApplyInsightVariant(WordInsight? insight, string text, int selectionStart, int selectionEnd)
     {
-        if (IsBusy || string.IsNullOrEmpty(text)) return -1;
+        if (!CanApplyInsight || string.IsNullOrEmpty(text)) return -1;
         if (!InsightMatcher.TryApplyVariant(OutputText ?? "", insight, text, selectionStart, selectionEnd, out var result))
         {
             Status = Loc.T("VM_Translate_SelectPhraseToReplace");

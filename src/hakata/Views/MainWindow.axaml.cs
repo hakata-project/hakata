@@ -564,6 +564,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             WindowState = wasMaximizedBeforeTray || settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
         else if (wasMaximizedBeforeTray && WindowState == WindowState.Normal)
             WindowState = WindowState.Maximized;
+        wasMaximizedBeforeTray = false;
         Activate();
         var topDialog = OwnedWindows.LastOrDefault(w => w.IsVisible);
         if (topDialog is not null)

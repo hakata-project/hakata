@@ -402,6 +402,47 @@ public partial class UiTests
         });
     }
 
+    [AvaloniaFact]
+    public void SettingsWindowClosingWhileRecordingResumesGlobalHotkey()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settings = services.GetRequiredService<SettingsService>().Settings;
+            settings.Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k", Model = "m" },
+            ];
+            var hotkey = services.GetRequiredService<GlobalHotkeyService>();
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(8);
+            try
+            {
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                tabs.SelectedIndex = SettingsValidator.QuickTranslateTab;
+                Pump(8);
+                var qtPage = window.FindControl<Views.Settings.QuickTranslatePage>("QuickTranslatePageView")!;
+                var recordBtn = qtPage.FindControl<IconButton>("RecordHotkeyButton")!;
+                recordBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.True(qtPage.IsRecordingHotkey);
+
+                window.Close();
+                Pump(8);
+
+                var suspendedField = typeof(GlobalHotkeyService).GetField("hotkeySuspended",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.NotNull(suspendedField);
+                Assert.False((bool)suspendedField!.GetValue(hotkey)!);
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
     sealed class RecordingProfileSwitcher(System.Action<string> onSwitch) : IProfileSwitcher
     {
         public bool IsSwitching => false;

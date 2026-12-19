@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>Re-apply the selected preset's tone options</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>Update preset options</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>Save the current tone options into the selected preset</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>Updated preset: {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Save as preset</value>
   </data>

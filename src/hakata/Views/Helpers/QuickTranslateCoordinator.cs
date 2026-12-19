@@ -250,11 +250,7 @@ internal sealed class QuickTranslateCoordinator
                 if (TryGetPinnedPopup(out var pinnedFallback, out var pinnedFallbackVm))
                 {
                     quickTargetPid = trigger.TargetPid;
-                    pinnedFallbackVm.SourceText = vm.SourceText;
-                    pinnedFallbackVm.OutputText = vm.OutputText;
-                    pinnedFallbackVm.TargetWindow = trigger.TargetWindow;
-                    pinnedFallbackVm.Status = vm.Status;
-                    pinnedFallbackVm.IsError = vm.IsError;
+                    pinnedFallbackVm.ApplyFallbackFrom(vm, trigger.TargetWindow);
                     if (!pinnedFallback.IsVisible)
                         pinnedFallback.Show();
                     pinnedFallback.Activate();

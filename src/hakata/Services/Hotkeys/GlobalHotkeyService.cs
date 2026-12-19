@@ -41,6 +41,8 @@ public sealed class GlobalHotkeyService : IDisposable
     bool hookAttached;
     bool cKeyDown;
     long cKeyDownAt;
+    uint lastObservedClipboardSeq;
+    bool hasObservedClipboardSeq;
     int hotkeyCaptureGen;
     bool disposed;
 
@@ -344,7 +346,6 @@ public sealed class GlobalHotkeyService : IDisposable
     async Task<string> CaptureSelectedTextAsync(IClipboard clipboard, int gen)
     {
         var wasEmpty = Win32Input.CountClipboardFormats() == 0;
-        var previousWasSensitive = !wasEmpty && Win32Input.IsClipboardMonitoringExcluded();
         var previousText = wasEmpty ? null : await TryReadClipboardTextOnceAsync(clipboard);
         var previousSnapshot = !wasEmpty && previousText is null
             ? Win32Input.TrySnapshotNonTextClipboard(hostHandle)
@@ -362,7 +363,7 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             // Even if wait timed out or was superseded, restore prior clipboard if the copy actually landed late.
             if (!disposed && hostWindow is not null && Win32Input.GetClipboardSequenceNumber() != seqBefore)
-                await RestoreClipboardAsync(clipboard, previousText, previousWasSensitive, previousSnapshot, wasEmpty, copied: "", Win32Input.GetClipboardSequenceNumber());
+                await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied: "", Win32Input.GetClipboardSequenceNumber());
             return "";
         }
 
@@ -372,7 +373,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var seqAfterCopy = Win32Input.GetClipboardSequenceNumber();
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
-        await RestoreClipboardAsync(clipboard, previousText, previousWasSensitive, previousSnapshot, wasEmpty, copied, seqAfterCopy);
+        await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied, seqAfterCopy);
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
         return copied;
     }
@@ -381,7 +382,6 @@ public sealed class GlobalHotkeyService : IDisposable
     async Task RestoreClipboardAsync(
         IClipboard clipboard,
         string? previousText,
-        bool previousWasSensitive,
         Win32Input.ClipboardSnapshot? previousSnapshot,
         bool wasEmpty,
         string copied,
@@ -389,7 +389,8 @@ public sealed class GlobalHotkeyService : IDisposable
     {
         if (!string.IsNullOrEmpty(previousText))
         {
-            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: previousWasSensitive, hostHandle);
+            // Restoring prior clipboard text is a synthetic write; keep it out of clipboard history/cloud sync.
+            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, hostHandle);
         }
         else if (previousSnapshot is { Entries.Count: > 0 })
         {
@@ -448,18 +449,24 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var seq = Win32Input.GetClipboardSequenceNumber();
         var now = DateTimeOffset.UtcNow;
-        if (!ctrlCTracker.OnPress(seq, foreground, now, out _, out var seqAtSecond)) return;
+        if (!ctrlCTracker.OnPress(seq, foreground, now, out var seqBeforeFirst, out var seqAtSecond)) return;
 
-        // Snapshot press #1's clipboard digest before suppressing WM_CLIPBOARDUPDATE so we can
-        // verify press #2 copied the same text (and didn't merely copy a different selection).
-        doubleCopy.TryCopyLastHash(now, out var firstPressHash);
+        // Snapshot press #1's clipboard digest only when it actually came from press #1 (or later),
+        // never from an unrelated older copy before press #1.
+        byte[]? firstPressHash = null;
+        var hasHashFromFirstPress = hasObservedClipboardSeq && lastObservedClipboardSeq != seqBeforeFirst;
+        if (hasHashFromFirstPress)
+            doubleCopy.TryCopyLastHash(now, out firstPressHash);
+        var waitSeq = hasObservedClipboardSeq && seqAtSecond != lastObservedClipboardSeq
+            ? seqBeforeFirst
+            : seqAtSecond;
         doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), now);
         var cursor = Win32Input.GetCursorPosition();
         var pid = Win32Input.GetWindowProcessId(foreground);
-        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqAtSecond, firstPressHash, foreground, pid, cursor));
+        _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, waitSeq, firstPressHash, foreground, pid, cursor));
     }
 
-    async Task HandleDoubleCtrlCAsync(uint seqAtSecond, byte[]? firstPressHash, IntPtr foreground, uint targetPid, PixelPoint cursor)
+    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, uint waitSeq, byte[]? firstPressHash, IntPtr foreground, uint targetPid, PixelPoint cursor)
     {
         try
         {
@@ -467,11 +474,24 @@ public sealed class GlobalHotkeyService : IDisposable
             var clipboard = hostWindow?.Clipboard;
             if (clipboard is null) return;
 
-            // Require press #2 itself to advance the clipboard sequence so empty-selection presses
-            // or terminal SIGINT (Ctrl+C without a clipboard write) never false-trigger.
-            if (!await WaitForClipboardChangeAsync(seqAtSecond, maxAttempts: 6,
-                    () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled))
-                return;
+            if (waitSeq == seqBeforeFirst)
+            {
+                // Press #1 had not advanced the clipboard (or press #2 already landed before WM_INPUT):
+                // require the clipboard sequence to differ from seqBeforeFirst so terminal SIGINT never triggers.
+                if (!await WaitForClipboardChangeAsync(seqBeforeFirst, maxAttempts: 6,
+                        () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled))
+                    return;
+            }
+            else
+            {
+                // Press #1 already advanced the clipboard. Wait briefly for press #2 to land in case it
+                // writes different text, while still allowing apps that skip redundant identical writes.
+                _ = await WaitForClipboardChangeAsync(waitSeq, maxAttempts: 3,
+                    () => disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled);
+                if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
+                if (Win32Input.GetClipboardSequenceNumber() == seqBeforeFirst)
+                    return;
+            }
 
             if (Win32Input.GetForegroundWindow() != foreground)
                 return;
@@ -550,7 +570,14 @@ public sealed class GlobalHotkeyService : IDisposable
             if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
             var text = await TryReadClipboardTextAsync(clipboard);
             if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
-            if (!doubleCopy.OnClipboardText(text, now)) return;
+            var observedSeq = Win32Input.GetClipboardSequenceNumber();
+            var triggered = doubleCopy.OnClipboardText(text, now);
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                lastObservedClipboardSeq = observedSeq;
+                hasObservedClipboardSeq = true;
+            }
+            if (!triggered) return;
 
             ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
             var pid = Win32Input.GetWindowProcessId(foreground);

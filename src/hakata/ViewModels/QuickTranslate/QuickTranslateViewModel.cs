@@ -952,13 +952,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var myRun = ++run;
         var sourceSnapshot = (SourceText ?? "").Trim();
         lastEntry = null;
+        lastTranslatedSource = null;
         HasExplicitSkipStatus = false;
         IsBusy = true;
         IsError = false;
         Status = runningStatus;
+        OutputText = "";
         TranslitTarget = "";
         RuleBadgeText = "";
         SetDetectedIso("");
+        OnPropertyChanged(nameof(IsOutputStale));
 
         try
         {
@@ -1235,6 +1238,52 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             skipMismatchOnce = true;
             RunTranslate();
         }
+    }
+
+    /// <summary>Copies the result of a headless PasteResult run that fell back to an already-pinned popup
+    /// without firing a debounced re-translation or losing error/routing context.</summary>
+    internal void ApplyFallbackFrom(QuickTranslateViewModel source, IntPtr targetWindow)
+    {
+        if (disposed) return;
+        CancelDebounce();
+        if (IsBusy)
+        {
+            run++;
+            coordinator.Cancel();
+            IsBusy = false;
+        }
+
+        suppressAutoRetranslate = true;
+        try
+        {
+            if (source.SourceSelected?.Iso is { } srcIso && FindByIso(SourceLanguages, srcIso) is { } srcItem)
+                SourceSelected = srcItem;
+            if (source.TargetSelected?.Iso is { } tgtIso && FindByIso(TargetLanguages, tgtIso) is { } tgtItem)
+                TargetSelected = tgtItem;
+
+            SourceText = source.SourceText;
+            OutputText = source.OutputText;
+            TranslitTarget = source.TranslitTarget;
+            RuleBadgeText = source.RuleBadgeText;
+            SetDetectedIso(source.detectedIso);
+            TargetWindow = targetWindow;
+            lastEntry = source.lastEntry;
+            lastTranslatedSource = !string.IsNullOrWhiteSpace(source.OutputText)
+                ? (source.SourceText ?? "").Trim()
+                : null;
+            Status = source.Status;
+            StatusDetail = source.StatusDetail;
+            StatusSettingsTab = source.StatusSettingsTab;
+            IsError = source.IsError;
+            HasExplicitSkipStatus = source.HasExplicitSkipStatus;
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
+
+        OnPropertyChanged(nameof(IsOutputStale));
+        TriggerLoaded?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

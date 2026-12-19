@@ -90,6 +90,7 @@ internal static class SettingsValidator
                 ? providers[0]
                 : providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName));
             if (connection?.Model?.Trim() is { Length: > 0 }) continue;
+            if (string.IsNullOrWhiteSpace(providerName) && connection is not null && SecretGuard.IsLocalEndpoint(connection.BaseUrl)) continue;
             return new(Loc.T("Validation_TierMissingModel", slot), tabIndex);
         }
 

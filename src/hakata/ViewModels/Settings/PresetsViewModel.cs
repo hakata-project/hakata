@@ -124,6 +124,7 @@ public sealed partial class PresetsViewModel : Observable
         ClearContextCommand.NotifyCanExecuteChanged();
         ClearPresetCommand.NotifyCanExecuteChanged();
         RestorePresetCommand.NotifyCanExecuteChanged();
+        UpdatePresetCommand.NotifyCanExecuteChanged();
         DeletePresetCommand.NotifyCanExecuteChanged();
         RenamePresetCommand.NotifyCanExecuteChanged();
         NotifyMoveCommands();
@@ -186,13 +187,19 @@ public sealed partial class PresetsViewModel : Observable
         OnPropertyChanged(nameof(ContextLabel));
         OnPropertyChanged(nameof(IsModified));
         ClearContextCommand.NotifyCanExecuteChanged();
+        UpdatePresetCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The chrome edited an option by hand - the marker is computed, so just republish it.</summary>
-    public void NoteOptionsEdited() => OnPropertyChanged(nameof(IsModified));
+    public void NoteOptionsEdited()
+    {
+        OnPropertyChanged(nameof(IsModified));
+        UpdatePresetCommand.NotifyCanExecuteChanged();
+    }
 
     bool CanAddPreset => !string.IsNullOrWhiteSpace(NewPresetName);
     bool CanRenamePreset => SelectedPreset is not null && !string.IsNullOrWhiteSpace(NewPresetName);
+    bool CanUpdatePreset => !manageOnly && IsModified;
 
     /// <summary>Stores the live context and tone options under a new unique name. The live options go in,
     /// not the preset defaults: selecting the new row applies its bundle, so defaults here would wipe
@@ -223,6 +230,25 @@ public sealed partial class PresetsViewModel : Observable
         DeleteArmed = false;
         SelectedPreset = preset;
         TrySave();
+        PresetCommitted?.Invoke();
+    }
+
+    /// <summary>Saves the live tone options back into the selected preset in place, preserving its id and name.</summary>
+    [RelayCommand(CanExecute = nameof(CanUpdatePreset))]
+    void UpdatePreset()
+    {
+        if (SelectedPreset is not { } preset || !IsModified) return;
+        var o = settings.Options;
+        preset.Formality = o.Formality;
+        preset.Complexity = o.Complexity;
+        preset.Style = o.Style;
+        preset.SpeakerGender = o.SpeakerGender;
+        preset.AddresseeGender = o.AddresseeGender;
+        DeleteArmed = false;
+        OnPropertyChanged(nameof(IsModified));
+        UpdatePresetCommand.NotifyCanExecuteChanged();
+        TrySave();
+        report?.Invoke(Loc.T("VM_Preset_Updated", preset.Name));
         PresetCommitted?.Invoke();
     }
 
@@ -280,6 +306,7 @@ public sealed partial class PresetsViewModel : Observable
         if (SelectedPreset is not { } preset) return;
         ApplyPreset(preset);
         OnPropertyChanged(nameof(IsModified));
+        UpdatePresetCommand.NotifyCanExecuteChanged();
     }
 
     bool CanMoveUp => CollectionSync.CanMove(Items, SelectedPreset, -1);

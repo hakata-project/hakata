@@ -239,11 +239,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         selectedPreset = AddedProviders.Count > 0 ? PickNextUnusedPreset() : Presets[0];
         ApplyPreset(selectedPreset, markDirty: false);
         AddedProviders.CollectionChanged += (_, _) =>
-            Notify(nameof(HasAddedProviders), nameof(CanSkipStep), nameof(HasConfiguredProvider), nameof(ReadySummaryText));
+            Notify(nameof(HasAddedProviders), nameof(CanSkipStep), nameof(HasConfiguredProvider), nameof(ReadySummaryText), nameof(CanDiscardDraft));
         ExtraModels.CollectionChanged += (_, _) =>
         {
             if (!applyingPreset) draftDirty = true;
-            OnPropertyChanged(nameof(ExtraModelsHeader));
+            Notify(nameof(ExtraModelsHeader), nameof(CanDiscardDraft));
         };
 
         TargetLangChoices = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
@@ -382,7 +382,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             draftSkipped = false;
         }
         ValidationError = "";
-        OnPropertyChanged(nameof(ReadySummaryText));
+        Notify(nameof(ReadySummaryText), nameof(CanDiscardDraft));
     }
 
     partial void OnApiKeyChanged(string value)
@@ -701,6 +701,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     {
         if (!applyingPreset) draftDirty = true;
         ValidationError = "";
+        OnPropertyChanged(nameof(CanDiscardDraft));
     }
 
     [RelayCommand]

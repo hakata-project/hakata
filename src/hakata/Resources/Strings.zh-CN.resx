@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>重新应用所选预设的语气选项</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>更新预设选项</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>将当前语气选项保存到所选预设</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>已更新预设：{0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>存为预设</value>
   </data>

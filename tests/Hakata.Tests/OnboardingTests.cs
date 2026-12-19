@@ -429,4 +429,42 @@ public sealed class OnboardingTests : SelfTestBase
         Assert.Equal("Ollama", settings.Providers[1].Name);
         Assert.Equal("gemma4:12b", settings.Providers[1].Model);
     }
+
+    [Fact]
+    public void OnboardingCanDiscardDraftNotifiesAcrossAllDraftMutations()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "sk-1", Model = "gpt-5-mini" }],
+        };
+        using var http = new HttpClient();
+        using var vm = new OnboardingViewModel(new SettingsService(settings), http);
+        vm.Step = 1;
+
+        var notifications = 0;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OnboardingViewModel.CanDiscardDraft))
+                notifications++;
+        };
+
+        Assert.False(vm.CanDiscardDraft);
+        vm.ProviderName = "Custom Name";
+        Assert.True(vm.CanDiscardDraft);
+        Assert.True(notifications > 0);
+
+        notifications = 0;
+        vm.AddExtraModelCommand.Execute(null);
+        Assert.True(notifications > 0);
+
+        notifications = 0;
+        vm.OnExtraModelEdited();
+        Assert.True(notifications > 0);
+
+        notifications = 0;
+        vm.AddedProviders.RemoveAt(0);
+        Assert.False(vm.CanDiscardDraft);
+        Assert.True(notifications > 0);
+    }
 }

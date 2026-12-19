@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>Réappliquer les options de ton du préréglage sélectionné</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>Mettre à jour les options du préréglage</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>Enregistrer les options de ton actuelles dans le préréglage sélectionné</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>Préréglage mis à jour : {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Enregistrer en préréglage</value>
   </data>

@@ -34,6 +34,7 @@ internal sealed class ModelCatalogCache
     readonly string cachePath;
     readonly Func<bool> isPersistenceDisabled;
     readonly Func<byte[]?>? getProfileDek;
+    readonly bool ownsDek;
     readonly Lock cacheLock = new();
     readonly Lock diskWriteLock = new();
     readonly Dictionary<(string Url, string KeyHash), CachedCatalogs> catalogCache = new();
@@ -59,11 +60,12 @@ internal sealed class ModelCatalogCache
     }
 
     /// <summary>Creates a catalog cache backed by <c>models-cache.json</c> inside <paramref name="dir"/>.</summary>
-    internal ModelCatalogCache(string dir, Func<bool> isPersistenceDisabled, Func<byte[]?>? getProfileDek = null)
+    internal ModelCatalogCache(string dir, Func<bool> isPersistenceDisabled, Func<byte[]?>? getProfileDek = null, bool ownsDek = false)
     {
         this.dir = dir;
         this.isPersistenceDisabled = isPersistenceDisabled;
         this.getProfileDek = getProfileDek;
+        this.ownsDek = ownsDek;
         cachePath = Path.Combine(dir, "models-cache.json");
     }
 
@@ -126,9 +128,15 @@ internal sealed class ModelCatalogCache
             lock (cacheLock)
             {
                 var migrated = catalogKey is not null && MigrateKeylessEntriesLocked(catalogKey);
-                var exists = File.Exists(cachePath);
-                var needsEncryption = exists && catalogKey is not null && !HistoryCrypto.IsEncryptedAt(cachePath);
-                shouldSave = catalogCache.Count > 0 && (!exists || migrated || needsEncryption);
+                var hasEntries = catalogCache.Count > 0;
+                var exists = hasEntries && File.Exists(cachePath);
+                var needsEncryption = false;
+                if (exists && catalogKey is not null)
+                {
+                    try { needsEncryption = !HistoryCrypto.IsEncryptedAt(cachePath); }
+                    catch (Exception) { needsEncryption = false; }
+                }
+                shouldSave = hasEntries && (!exists || migrated || needsEncryption);
             }
             if (shouldSave) SaveDiskCache(catalogKey);
         }
@@ -160,7 +168,16 @@ internal sealed class ModelCatalogCache
         isLockedPassword = false;
         var dek = getProfileDek?.Invoke();
         if (dek is not null)
-            return HKDF.DeriveKey(HashAlgorithmName.SHA256, dek, 32, info: HistoryCrypto.CatalogAad.ToArray());
+        {
+            try
+            {
+                return HKDF.DeriveKey(HashAlgorithmName.SHA256, dek, 32, info: HistoryCrypto.CatalogAad.ToArray());
+            }
+            finally
+            {
+                if (ownsDek) CryptographicOperations.ZeroMemory(dek);
+            }
+        }
         var keyRead = HistoryCrypto.ReadKey(dir);
         if (keyRead.Kind == HistoryCrypto.KeyKind.Password)
         {

@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>Volver a aplicar las opciones de tono del preajuste seleccionado</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>Actualizar opciones del preajuste</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>Guardar las opciones de tono actuales en el preajuste seleccionado</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>Preajuste actualizado: {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Guardar como preajuste</value>
   </data>

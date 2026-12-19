@@ -854,4 +854,93 @@ public partial class SelfTest
             return chosenVariant;
         }
     }
+
+    sealed class ScriptedQuickProvider(Func<int, IAsyncEnumerable<string>> onTranslate) : StubTranslationProvider
+    {
+        int calls;
+        public override IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+            onTranslate(++calls);
+    }
+
+    [Fact]
+    public async Task QuickTranslateClearsOutputOnSameLanguageAndApplyFallbackAvoidsRetranslate()
+    {
+        static async IAsyncEnumerable<string> YieldOnce(string text)
+        {
+            await Task.Yield();
+            yield return text;
+        }
+        static async IAsyncEnumerable<string> ThrowFailure(Exception ex)
+        {
+            await Task.Yield();
+            throw ex;
+#pragma warning disable CS0162
+            yield break;
+#pragma warning restore CS0162
+        }
+
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            SourceLang = "en",
+            TargetLang = "ja",
+            Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+        };
+        var service = new SettingsService(settings);
+        var provider = new ScriptedQuickProvider(call => call switch
+        {
+            1 => YieldOnce("こんにちは"),
+            2 => ThrowFailure(new HttpRequestException("provider error")),
+            3 => YieldOnce("Hallo"),
+            _ => ThrowFailure(new SameLanguageException("de")),
+        });
+        using var coordinator = new TranslationCoordinator(provider, settings, new History());
+        using var vm = new QuickTranslateViewModel(service, coordinator) { AutoRetranslateDelayMs = 20 };
+
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "ja");
+        vm.SourceText = "Hello";
+        await vm.TranslateCommand.ExecuteAsync(null);
+        Assert.Equal("こんにちは", vm.OutputText);
+
+        // Switching target language triggers a re-translate on call #2 (provider error) which must clear
+        // prior Japanese output so stale wrong-language output cannot remain active with IsOutputStale == false.
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+        for (var i = 0; i < 50 && (vm.IsBusy || !vm.IsError); i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        await coordinator.UntilIdleAsync();
+        Assert.True(vm.IsError);
+        Assert.Equal("", vm.OutputText);
+        Assert.False(vm.HasOutput);
+        Assert.False(vm.IsOutputStale);
+
+        // Succeed into German (call #3), then hit SameLanguageException (call #4) -> prior output must also be cleared.
+        await vm.TranslateCommand.ExecuteAsync(null);
+        Assert.Equal("Hallo", vm.OutputText);
+        await vm.TranslateCommand.ExecuteAsync(null);
+        Assert.Equal("", vm.OutputText);
+        Assert.False(vm.HasOutput);
+        Assert.False(vm.IsOutputStale);
+
+        // ApplyFallbackFrom must copy error details and suppress auto-retranslate even on a different source.
+        using var fallbackSource = new QuickTranslateViewModel(service, coordinator) { AutoRetranslateDelayMs = 0 };
+        fallbackSource.SourceText = "New text";
+        fallbackSource.OutputText = "Neuer Text";
+        fallbackSource.Status = "Paste failed";
+        fallbackSource.StatusDetail = "Raw error detail";
+        fallbackSource.StatusSettingsTab = ProviderErrors.ProvidersTab;
+        fallbackSource.IsError = true;
+
+        vm.ApplyFallbackFrom(fallbackSource, new IntPtr(0x1234));
+        Assert.Equal("New text", vm.SourceText);
+        Assert.Equal("Neuer Text", vm.OutputText);
+        Assert.Equal("Raw error detail", vm.StatusDetail);
+        Assert.Equal(ProviderErrors.ProvidersTab, vm.StatusSettingsTab);
+        Assert.False(vm.IsOutputStale);
+        await Task.Delay(80, TestContext.Current.CancellationToken);
+        Assert.False(vm.IsBusy);
+        Assert.Equal("Paste failed", vm.Status);
+    }
 }

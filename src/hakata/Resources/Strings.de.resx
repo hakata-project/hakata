@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>Ton-Optionen der ausgewählten Vorlage erneut anwenden</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>Vorlagenoptionen aktualisieren</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>Aktuelle Ton-Optionen in der ausgewählten Vorlage speichern</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>Vorlage aktualisiert: {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Als Vorlage speichern</value>
   </data>

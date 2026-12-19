@@ -216,6 +216,7 @@ internal sealed class SettingsSearchController : IDisposable
 
     static bool IsInteractiveFocusTarget(Control c) =>
         c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.Focusable &&
+        c is not HelpDot &&
         c is TextBox or ToggleSwitch or SearchablePicker or ComboBox or NumericUpDown or Button;
 
     static Control ResolveVisibleHighlightTarget(Control target)

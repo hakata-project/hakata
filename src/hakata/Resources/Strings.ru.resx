@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>Повторно применить параметры тона выбранного пресета</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>Обновить параметры пресета</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>Сохранить текущие параметры тона в выбранный пресет</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>Пресет обновлён: {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>Сохранить как пресет</value>
   </data>

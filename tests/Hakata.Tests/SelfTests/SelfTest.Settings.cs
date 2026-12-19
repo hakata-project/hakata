@@ -1607,4 +1607,84 @@ public partial class SelfTest
         Assert.Equal(20, settings.SoundCacheEntries);
         Assert.Equal(3, settings.Options.AlternativesCount);
     }
+
+    [Fact]
+    public void SettingsLocalEndpointDefaultModelRefreshCleanBaselineAndDisabledDuplicateRules()
+    {
+        // Local endpoint (e.g. LM Studio) with blank default model must still allow saving Settings.
+        var localErr = SettingsValidator.ValidateDetailed(
+            [new ProviderConfig { Name = "LM Studio", BaseUrl = "http://localhost:1234/v1", Model = "" }],
+            [("Basic", null, null, ProviderErrors.ModelsTab)],
+            null, null, null, []);
+        Assert.Null(localErr);
+
+        // OnCatalogsLoaded(preserveCleanBaseline: true) must reset IsDirty back to false after rebasing baseline.
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "" }],
+        };
+        using var client = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), client);
+        Assert.False(vm.IsDirty);
+        vm.Providers.Rows[0].Model = "auto-picked";
+        Assert.True(vm.IsDirty);
+        vm.OnCatalogsLoaded(preserveCleanBaseline: true);
+        Assert.False(vm.IsDirty);
+
+        // Disabled duplicate LanguageRouteRule must not block Save when only one rule for that source is enabled.
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        vm.LanguageRouteRules[1].Source = vm.LanguageRouteRules[0].Source;
+        vm.LanguageRouteRules[1].Enabled = false;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("", vm.Error);
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public void PresetsUpdateSavesModifiedToneOptionsInPlacePreservingId()
+    {
+        var preset = new TranslationPreset
+        {
+            Id = "preset-keep-id",
+            Name = "Work",
+            Context = "emails",
+            Formality = Formality.Formal,
+            Complexity = Complexity.Standard,
+            Style = Style.Natural,
+        };
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Options = new TranslationOptions
+            {
+                Presets = [preset],
+            },
+        };
+        var reported = "";
+        var committed = 0;
+        var vm = new PresetsViewModel(new SettingsService(settings), report: m => reported = m);
+        vm.PresetCommitted += () => committed++;
+        vm.SelectedPreset = preset;
+        Assert.False(vm.IsModified);
+        Assert.False(vm.UpdatePresetCommand.CanExecute(null));
+
+        settings.Options.Formality = Formality.Informal;
+        settings.Options.Style = Style.Literal;
+        vm.NoteOptionsEdited();
+        Assert.True(vm.IsModified);
+        Assert.True(vm.UpdatePresetCommand.CanExecute(null));
+
+        vm.UpdatePresetCommand.Execute(null);
+        Assert.False(vm.IsModified);
+        Assert.False(vm.UpdatePresetCommand.CanExecute(null));
+        Assert.Single(vm.Items);
+        Assert.Equal("preset-keep-id", preset.Id);
+        Assert.Equal(Formality.Informal, preset.Formality);
+        Assert.Equal(Style.Literal, preset.Style);
+        Assert.Equal("emails", preset.Context);
+        Assert.Equal(1, committed);
+        Assert.Contains("Work", reported);
+    }
 }

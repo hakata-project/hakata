@@ -1222,4 +1222,24 @@ public partial class SelfTest
         Assert.True(gotError);
         Assert.Equal(ProviderErrors.SpeechTab, gotTab);
     }
+
+    [Fact]
+    public void WavSecondsRejectsStreamingSentinelAndClampsTruncatedData()
+    {
+        byte[] BuildWav(uint declaredDataSize, int actualDataBytes)
+        {
+            using var ms = new MemoryStream();
+            using var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true);
+            w.Write("RIFF"u8); w.Write(36u + (uint)actualDataBytes); w.Write("WAVE"u8);
+            w.Write("fmt "u8); w.Write(16u);
+            w.Write((ushort)1); w.Write((ushort)1); w.Write(16000u); w.Write(32000u); w.Write((ushort)2); w.Write((ushort)16);
+            w.Write("data"u8); w.Write(declaredDataSize); w.Write(new byte[actualDataBytes]);
+            return ms.ToArray();
+        }
+
+        // 0xFFFFFFFF streaming sentinel must report 0 instead of ~37 hours.
+        Assert.Equal(0.0, Wav.Seconds(BuildWav(uint.MaxValue, 3200)), 5);
+        // Truncated file declaring 320,000 bytes (10s) with only 16,000 bytes (0.5s) clamps to actual bytes.
+        Assert.Equal(0.5, Wav.Seconds(BuildWav(320_000u, 16_000)), 3);
+    }
 }

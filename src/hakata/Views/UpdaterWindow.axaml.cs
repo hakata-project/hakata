@@ -27,7 +27,12 @@ public partial class UpdaterWindow : Window
         Closed += (_, _) =>
         {
             if (attachedVm is not null)
+            {
                 attachedVm.PropertyChanged -= OnViewModelPropertyChanged;
+                attachedVm.CloseRequested -= Close;
+                attachedVm.ExitRequested -= ExitForUpdate;
+                attachedVm.ConfirmBeforeRestart = null;
+            }
             (DataContext as UpdateViewModel)?.Cancel();
         };
     }
@@ -46,7 +51,12 @@ public partial class UpdaterWindow : Window
     void Attach()
     {
         if (attachedVm is not null)
+        {
             attachedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            attachedVm.CloseRequested -= Close;
+            attachedVm.ExitRequested -= ExitForUpdate;
+            attachedVm.ConfirmBeforeRestart = null;
+        }
         if (DataContext is not UpdateViewModel vm)
         {
             attachedVm = null;
@@ -55,23 +65,28 @@ public partial class UpdaterWindow : Window
         attachedVm = vm;
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CloseRequested += Close;
+        vm.ConfirmBeforeRestart = ConfirmDiscardBeforeRestartAsync;
         // Update.exe is armed and waits for this process: leave the app so it can apply the package
-        vm.ExitRequested += () => _ = SafeUi.Guard(ConfirmExitForUpdateAsync);
+        vm.ExitRequested += ExitForUpdate;
         UpdateStateStyle(vm);
         DrawNotes(vm);
     }
 
-    async System.Threading.Tasks.Task ConfirmExitForUpdateAsync()
+    async System.Threading.Tasks.Task<bool> ConfirmDiscardBeforeRestartAsync()
     {
         if (Owner is SettingsWindow { HasUnsavedChanges: true })
         {
-            var discard = await ConfirmWindow.AskAsync(this,
+            return await ConfirmWindow.AskAsync(this,
                 Loc.T("Settings_Discard_Title"),
                 Loc.T("Settings_Discard_Message"),
                 Loc.T("Updater_RestartNow"),
                 isDanger: true);
-            if (!discard) return;
         }
+        return true;
+    }
+
+    void ExitForUpdate()
+    {
         if (Application.Current is App app) app.IsUpdating = true;
         Close();
         (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)

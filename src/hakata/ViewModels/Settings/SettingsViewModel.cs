@@ -83,6 +83,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// so those writes never mark the dialog dirty.</summary>
     bool loading;
     bool themePreviewed;
+    bool hotkeySuspendedByDialog;
     string? lastSoundModel;
     string? lastSoundProvider;
     ProviderRow? lastSoundRow;
@@ -460,8 +461,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     partial void OnGlobalHotkeyEnabledChanged(bool value) => OnPropertyChanged(nameof(CanEditGlobalHotkey));
 
-    internal void SuspendGlobalHotkey() => hotkeyService?.SuspendHotkey();
-    internal void ResumeGlobalHotkey() => hotkeyService?.ResumeHotkey();
+    internal void SuspendGlobalHotkey()
+    {
+        if (hotkeyService is null) return;
+        hotkeySuspendedByDialog = true;
+        hotkeyService.SuspendHotkey();
+    }
+
+    internal void ResumeGlobalHotkey()
+    {
+        if (!hotkeySuspendedByDialog) return;
+        hotkeySuspendedByDialog = false;
+        hotkeyService?.ResumeHotkey();
+    }
 
     void OnHotkeyRegistrationStatusChanged(string? _)
     {
@@ -711,7 +723,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RefreshSoundVoices();
         }
         finally { loading = false; }
-        if (!wasDirty || preserveCleanBaseline) baseline = CaptureSnapshot();
+        if (!wasDirty || preserveCleanBaseline)
+        {
+            baseline = CaptureSnapshot();
+            if (preserveCleanBaseline) RefreshDirty();
+        }
         if (!IsError) Say("");
     }
 
@@ -805,6 +821,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public void Dispose()
     {
+        if (hotkeySuspendedByDialog)
+            ResumeGlobalHotkey();
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (hotkeyService is not null && hotkeyStatusHandler is not null)
             hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;

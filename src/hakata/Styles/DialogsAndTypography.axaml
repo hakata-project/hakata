@@ -76,7 +76,7 @@
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
-    <Style Selector="TextBlock.hint">
+    <Style Selector=":is(TextBlock).hint">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -87,14 +87,14 @@
         <Setter Property="FontSize" Value="11"/>
     </Style>
     <!-- muted stays declared before .error: a bound error class must win over it -->
-    <Style Selector="TextBlock.muted">
+    <Style Selector=":is(TextBlock).muted">
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
     <!-- a failed result card explains itself in red, like the status line -->
-    <Style Selector="TextBlock.error">
+    <Style Selector=":is(TextBlock).error">
         <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
     </Style>
-    <Style Selector="TextBlock.warn">
+    <Style Selector=":is(TextBlock).warn">
         <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
     </Style>
     <!-- the faint footer action that opens a price flyout: still a button, so it must read as one -->
@@ -131,7 +131,7 @@
     <Style Selector="TextBox.body">
         <Setter Property="FontSize" Value="14"/>
     </Style>
-    <Style Selector="TextBlock.small">
+    <Style Selector=":is(TextBlock).small">
         <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="TextBox.small">

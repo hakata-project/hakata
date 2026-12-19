@@ -37,8 +37,8 @@ public partial class App : Application, IProfileSwitcher
 
     public bool IsExiting => exiting;
 
-    /// <summary>True while switching profiles, applying an update, or shutting down.</summary>
-    public bool IsTransitioning => profileSession.IsSwitching || updating || exiting;
+    /// <summary>True while committing a profile switch, applying an update, or shutting down.</summary>
+    public bool IsTransitioning => profileSession.IsCommittingSwitch || updating || exiting;
 
     public override void Initialize()
     {

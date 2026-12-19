@@ -47,6 +47,13 @@ public partial class ProfilesPage : UserControl
         owner = ownerWindow;
     }
 
+    internal void Clear()
+    {
+        history = null;
+        settingsService = null;
+        owner = null;
+    }
+
     static void OnEnterKey(TextBox box, Action action) =>
         box.KeyDown += (_, e) =>
         {

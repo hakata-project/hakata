@@ -777,6 +777,18 @@
   <data name="Options_RestorePresetTip" xml:space="preserve">
     <value>選択中のプリセットのトーン設定を再適用します</value>
   </data>
+  <data name="Options_UpdatePreset" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Options_UpdatePresetName" xml:space="preserve">
+    <value>プリセット設定を更新</value>
+  </data>
+  <data name="Options_UpdatePresetTip" xml:space="preserve">
+    <value>現在のトーン設定を選択中のプリセットに保存します</value>
+  </data>
+  <data name="VM_Preset_Updated" xml:space="preserve">
+    <value>プリセットを更新しました: {0}</value>
+  </data>
   <data name="Options_SaveAsPreset" xml:space="preserve">
     <value>プリセットとして保存</value>
   </data>

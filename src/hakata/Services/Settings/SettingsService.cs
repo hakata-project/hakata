@@ -31,7 +31,13 @@ public sealed class SettingsService : IDisposable
     {
         Settings = settings;
         this.dek = dek is null ? null : (byte[])dek.Clone();
-        catalogCache = new ModelCatalogCache(dir, () => Settings.PersistenceDisabled, () => this.dek);
+        catalogCache = new ModelCatalogCache(dir, () => Settings.PersistenceDisabled, CloneDek, ownsDek: true);
+    }
+
+    byte[]? CloneDek()
+    {
+        lock (dekGate)
+            return disposed || dek is null ? null : (byte[])dek.Clone();
     }
 
     internal CachedCatalogs? GetCachedCatalogs(string url, string apiKey) =>

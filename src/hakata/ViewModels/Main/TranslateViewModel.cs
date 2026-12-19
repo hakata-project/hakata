@@ -708,7 +708,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(NotBusy));
         OnPropertyChanged(nameof(IsStreamingToShown));
-        OnPropertyChanged(nameof(CanApplyAlternative));
         TranslateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));

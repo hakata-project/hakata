@@ -304,15 +304,10 @@ public class PickerList : UserControl
 
     void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
-            return;
-        }
-        if (e.Key == Key.Tab)
-        {
-            CancelRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
         if (e.Key == Key.Down)
@@ -350,14 +345,10 @@ public class PickerList : UserControl
 
     void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key is Key.Escape or Key.Tab)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
-        }
-        else if (e.Key == Key.Tab)
-        {
-            CancelRequested?.Invoke(this, EventArgs.Empty);
         }
         else if (e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
         {

@@ -48,6 +48,9 @@ internal sealed partial class UpdateViewModel : Observable
     /// <summary>Raised after Update.exe is armed: the app must exit so the package can be applied.</summary>
     internal event Action? ExitRequested;
 
+    /// <summary>Optional confirmation gate run before arming Update.exe (e.g. unsaved Settings discard).</summary>
+    internal Func<Task<bool>>? ConfirmBeforeRestart { get; set; }
+
     internal UpdateViewModel(UpdateResponse resp, AppMetadata metadata, IUpdateInstaller? installer = null,
         Action<string>? ignore = null, AppSettings? settings = null)
     {
@@ -163,8 +166,10 @@ internal sealed partial class UpdateViewModel : Observable
     }
 
     [RelayCommand]
-    void Restart()
+    async Task RestartAsync()
     {
+        if (ConfirmBeforeRestart is not null && !await ConfirmBeforeRestart())
+            return;
         // Update.exe waits for this process to exit, then applies the staged package and relaunches
         if (!installer.WaitExitThenApply())
         {

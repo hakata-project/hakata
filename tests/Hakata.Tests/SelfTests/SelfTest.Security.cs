@@ -1695,4 +1695,71 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public async Task ProviderProbeMergesFreshChatWithCachedAudioOnTransientAudioError()
+    {
+        var url = "https://merge.example.com/v1";
+        var key = "sk-merge-test";
+        var settings = new AppSettings { PersistenceDisabled = true };
+        using var service = new SettingsService(settings);
+        var existingSpeech = new[] { new ModelListing("whisper-1", null, null) };
+        var existingSound = new[] { new ModelListing("tts-1", null, null) };
+        service.SetCachedCatalogs(url, key, new CachedCatalogs(
+            [new ModelListing("old-chat", null, null)],
+            existingSpeech,
+            existingSound,
+            DateTimeOffset.UtcNow));
+
+        using var http = new HttpClient(new FuncHttpHandler((req, _) =>
+        {
+            if (req.RequestUri!.AbsolutePath.Contains("/audio/", StringComparison.OrdinalIgnoreCase))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"fresh-chat\"}]}", Encoding.UTF8, "application/json"),
+            });
+        }));
+
+        var result = await ProviderProbeService.ProbeAsync(
+            http, service, url, key, includeAudio: true, ct: TestContext.Current.CancellationToken);
+        Assert.True(result.Succeeded);
+        var cached = service.GetCachedCatalogs(url, key);
+        Assert.NotNull(cached);
+        Assert.Equal("fresh-chat", Assert.Single(cached!.Chat).Id);
+        Assert.Equal("whisper-1", Assert.Single(cached.Speech).Id);
+        Assert.Equal("tts-1", Assert.Single(cached.Sound).Id);
+    }
+
+    [Fact]
+    public void ModelCatalogCacheSaveIfMissingToleratesLockedFileAndSettingsDisposeDoesNotCorruptClonedDek()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-cache-lock-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var dek = HistoryCrypto.LoadOrCreateKey(dir);
+            Assert.NotNull(dek);
+            var cache = new ModelCatalogCache(dir, () => false, () => (byte[])dek!.Clone(), ownsDek: true);
+            cache.Set("https://api.example.com/v1", "k",
+                new CachedCatalogs([new ModelListing("m1", null, null)], [], [], DateTimeOffset.UtcNow));
+
+            // Holding an exclusive handle on models-cache.json must not throw out of SaveIfMissing().
+            var cachePath = Path.Combine(dir, "models-cache.json");
+            using (new FileStream(cachePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                cache.SaveIfMissing();
+            }
+
+            // SettingsService.Dispose() must not fail subsequent catalog lookup (returns null/fallback safely).
+            var settings = new AppSettings { PersistenceDisabled = true };
+            var service = new SettingsService(settings, dek);
+            service.Dispose();
+            Assert.Null(service.GetCachedCatalogs("https://api.example.com/v1", "k"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

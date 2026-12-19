@@ -13,7 +13,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Material.Icons;
@@ -87,6 +86,7 @@ public class SearchablePicker : UserControl, IDropDownControl
     INotifyCollectionChanged? watchedItemsSource;
     bool syncingOpenState;
     bool syncingSelection;
+    bool restoreTriggerFocusOnClose;
 
     public event EventHandler<PickerRow>? RowCommitted;
     public event EventHandler? DropDownClosed;
@@ -381,8 +381,7 @@ public class SearchablePicker : UserControl, IDropDownControl
         else if (change.Property == IsDropDownOpenProperty && !syncingOpenState)
         {
             var open = change.GetNewValue<bool>();
-            var canOpenEmpty = !string.IsNullOrEmpty(EmptyText);
-            if (open && (HasItems() || canOpenEmpty))
+            if (open && HasItems())
             {
                 if (ItemsSource is not null) RebuildRowsFromItemsSource();
                 SyncPopupWidth();
@@ -539,6 +538,11 @@ public class SearchablePicker : UserControl, IDropDownControl
     void OnPopupClosed(object? sender, EventArgs e)
     {
         SetOpenState(false);
+        if (restoreTriggerFocusOnClose)
+        {
+            restoreTriggerFocusOnClose = false;
+            triggerButton.Focus();
+        }
         DropDownClosed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -553,7 +557,12 @@ public class SearchablePicker : UserControl, IDropDownControl
 
     void CloseAndFocusTrigger()
     {
+        restoreTriggerFocusOnClose = true;
         IsDropDownOpen = false;
-        Dispatcher.UIThread.Post(() => triggerButton.Focus(), DispatcherPriority.Input);
+        if (restoreTriggerFocusOnClose)
+        {
+            restoreTriggerFocusOnClose = false;
+            triggerButton.Focus();
+        }
     }
 }
