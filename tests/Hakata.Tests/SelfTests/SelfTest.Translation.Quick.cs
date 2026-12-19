@@ -1012,4 +1012,310 @@ public partial class SelfTest
         Assert.True(vm.HasSecretWarning);
         Assert.True(vm.IsSecretBlocked);
     }
+
+    sealed class RoutingDetectStub(
+        Func<string, bool, string> onDetect,
+        Func<string, bool, (string, string)>? onTranslit = null) : ITranslationProvider
+    {
+        public List<string> DetectUrls { get; } = [];
+        public List<string> TranslitUrls { get; } = [];
+
+        public async IAsyncEnumerable<string> TranslateAsync(
+            string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            await Task.Yield();
+            yield return $"ok:{from}->{to}";
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            DetectUrls.Add("basic");
+            return Task.FromResult(onDetect("basic", false));
+        }
+
+        public Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            DetectUrls.Add(routeOverride.BaseUrl);
+            return Task.FromResult(onDetect(routeOverride.BaseUrl, true));
+        }
+
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
+            string source, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", new List<Alternative>()));
+
+        public Task<List<WordInsight>> InsightsAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(new List<WordInsight>());
+
+        public Task<string> ApplyInsightAsync(
+            string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(existing);
+
+        public Task<string> BackTranslateAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(source);
+
+        public Task<(string Source, string Translation)> TransliterationAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            TranslitUrls.Add("basic");
+            return Task.FromResult(onTranslit?.Invoke("basic", false) ?? ("", ""));
+        }
+
+        public Task<(string Source, string Translation)> TransliterationWithRouteAsync(
+            string source, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            TranslitUrls.Add(routeOverride.BaseUrl);
+            return Task.FromResult(onTranslit?.Invoke(routeOverride.BaseUrl, true) ?? ("", ""));
+        }
+    }
+
+    sealed class TimeoutMessageHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task DetectUsesRouteOverrideFallsBackFromUnreachableBasicAndReportsActualFailingHost()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "Local", BaseUrl = "http://127.0.0.1:11434/v1", Model = "translategemma:4b" },
+                new ProviderConfig { Name = "Opper", BaseUrl = "https://api.opper.ai/v1", ApiKey = "op-key", Model = "melious/glm-5.3-flash" },
+            ],
+            BasicProvider = "Local",
+            StandardProvider = "Opper",
+        };
+        var stub = new RoutingDetectStub(
+            onDetect: (url, isOverride) =>
+            {
+                if (!isOverride)
+                    throw new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
+                return "en";
+            },
+            onTranslit: (url, isOverride) =>
+            {
+                if (!isOverride)
+                    throw new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
+                return ("privet", "hello");
+            });
+        using var coordinator = new TranslationCoordinator(stub, settings, new History());
+
+        // 1. Explicit Quick Translate override detects directly on the override route without hitting Basic.
+        var overrideRoute = settings.RouteFor("Opper", "melious/glm-5.3-flash");
+        var overridden = await coordinator.TranslateAsync(
+            "ambiguous", "auto", "ru", QualityTier.Basic, _ => { }, saveToHistory: false,
+            routeOverride: overrideRoute, detectOnRouteOverride: true);
+        Assert.Equal(["https://api.opper.ai/v1"], stub.DetectUrls);
+        Assert.Equal("en", overridden.Entry.From);
+
+        // 2. Main Window route snapshot (detectOnRouteOverride: false) tries Basic first and falls back to mainRoute.
+        stub.DetectUrls.Clear();
+        var fallback = await coordinator.TranslateAsync(
+            "ambiguous", "auto", "ru", QualityTier.Standard, _ => { }, saveToHistory: false,
+            routeOverride: overrideRoute, detectOnRouteOverride: false);
+        Assert.Equal(["basic", "https://api.opper.ai/v1"], stub.DetectUrls);
+        Assert.Equal("en", fallback.Entry.From);
+
+        // 3. Transliteration honors useRouteOverride directly and falls back from unreachable Basic otherwise.
+        ProviderRoute? usedDirect = null;
+        var directTranslit = await coordinator.TransliterationAsync(
+            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: true, onRouteUsed: r => usedDirect = r);
+        Assert.Equal(["https://api.opper.ai/v1"], stub.TranslitUrls);
+        Assert.Equal(("privet", "hello"), directTranslit);
+        Assert.Equal("https://api.opper.ai/v1", usedDirect?.BaseUrl);
+
+        stub.TranslitUrls.Clear();
+        ProviderRoute? usedFallback = null;
+        var fallbackTranslit = await coordinator.TransliterationAsync(
+            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: false, onRouteUsed: r => usedFallback = r);
+        Assert.Equal(["basic", "https://api.opper.ai/v1"], stub.TranslitUrls);
+        Assert.Equal(("privet", "hello"), fallbackTranslit);
+        Assert.Equal("https://api.opper.ai/v1", usedFallback?.BaseUrl);
+
+        // 4. ProviderErrors.StatusMessage prefers the actual failed request URL attached to the exception over a caller fallback URL.
+        var failed = new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
+        failed.Data[ProviderErrors.RequestUrlDataKey] = "http://127.0.0.1:11434/v1/chat/completions";
+        var msg = ProviderErrors.StatusMessage(failed, "Translation failed", "https://api.opper.ai/v1");
+        Assert.Contains("127.0.0.1", msg);
+        Assert.DoesNotContain("api.opper.ai", msg);
+
+        // 5. HttpClient.Timeout converts to HttpRequestException with the failing request URL attached (never caller-cancelled).
+        using var timeoutClient = new HttpClient(new TimeoutMessageHandler()) { Timeout = TimeSpan.FromMilliseconds(40) };
+        using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:11434/v1/models");
+        var timeoutEx = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            ProviderHttp.SendAsync(timeoutClient, req, TestContext.Current.CancellationToken));
+        Assert.Equal("http://127.0.0.1:11434/v1/models", timeoutEx.Data[ProviderErrors.RequestUrlDataKey]);
+        Assert.Contains("127.0.0.1", ProviderErrors.StatusMessage(timeoutEx, "Translation failed", "https://api.opper.ai/v1"));
+    }
+
+    [Fact]
+    public async Task QuickTranslatePickModelAndQuickRouteDoNotLeakReasoningEffort()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "Reasoning", BaseUrl = "https://reasoning.example.com/v1", ApiKey = "k1", Model = "o3" },
+                new ProviderConfig { Name = "Opper", BaseUrl = "https://api.opper.ai/v1", ApiKey = "k2", Model = "glm-5.3-flash" },
+            ],
+            BestProvider = "Reasoning",
+            BestModel = "o3",
+            BestEffort = "high",
+            TargetLang = "ru",
+            QuickTranslateTier = QualityTier.Best,
+            QuickTranslateProvider = "Opper",
+            QuickTranslateModel = "glm-5.3-flash",
+            QuickTranslateEffort = "",
+        };
+
+        // Dedicated QuickTranslateRoute on another provider/model must not inherit BestEffort="high".
+        var qtRoute = settings.QuickTranslateRoute(QualityTier.Best);
+        Assert.Equal("Opper", qtRoute.Provider);
+        Assert.Equal("glm-5.3-flash", qtRoute.Model);
+        Assert.Equal("", qtRoute.Effort);
+
+        // PickModel from Best (effort="high") to Opper must not leak "high" onto Opper.
+        var history = new History();
+        var captured = new List<ProviderRoute>();
+        var stub = new RouteCapturingStub(r => captured.Add(r));
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history)
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+        vm.SelectBestTierCommand.Execute(null);
+        vm.PickModel(new QuickModelChoice("Opper", "glm-5.3-flash", "Opper · glm-5.3-flash", false));
+        vm.SourceText = "hello";
+        await vm.TranslateCommand.ExecuteAsync(null);
+        Assert.NotEmpty(captured);
+        Assert.Equal("", captured[^1].Effort);
+
+        // ApplyFallbackFrom with a different Tier on a secret-blocked source must not fire an unsolicited translation of old text.
+        var countBefore = captured.Count;
+        using var headless = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+        headless.LoadTrigger("Use token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 now", IntPtr.Zero);
+        Assert.True(headless.IsSecretBlocked);
+        vm.ApplyFallbackFrom(headless, IntPtr.Zero);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(countBefore, captured.Count);
+        Assert.True(vm.IsSecretBlocked);
+    }
+
+    sealed class RouteCapturingStub(Action<ProviderRoute> onRoute) : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(
+            string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            await Task.Yield();
+            yield return "ok";
+        }
+
+        public async IAsyncEnumerable<string> TranslateWithRouteAsync(
+            string text, string from, string to, TranslationOptions options, QualityTier tier, ProviderRoute routeOverride,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            onRoute(routeOverride);
+            await Task.Yield();
+            yield return "ok";
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("en");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string source, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+        public Task<(string Source, string Translation)> TransliterationAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", ""));
+    }
+
+    [Fact]
+    public void IsoFamilyNormalizationRouteRulesAndScriptDetectionMatchConsistently()
+    {
+        // Legacy & ISO-639-3 aliases normalize to known catalog codes.
+        Assert.Equal("he", OpenAiCompatibleProvider.NormalizeDetectedIso("iw"));
+        Assert.Equal("id", OpenAiCompatibleProvider.NormalizeDetectedIso("in"));
+        Assert.Equal("yi", OpenAiCompatibleProvider.NormalizeDetectedIso("ji"));
+        Assert.Equal("zh", OpenAiCompatibleProvider.NormalizeDetectedIso("cmn"));
+
+        // Generic <-> regional match as one family, while variant <-> variant remains distinct.
+        Assert.True(Languages.SameLanguageFamily("zh", "zh_cn"));
+        Assert.True(Languages.SameLanguageFamily("en", "en_us"));
+        Assert.True(Languages.SameLanguageFamily("no", "nb"));
+        Assert.False(Languages.SameLanguageFamily("zh_cn", "zh_tw"));
+        Assert.False(Languages.SameLanguageFamily("en_us", "en_gb"));
+
+        // Route rules match zh <-> zh_cn and skip same-family wildcard targets like * -> en_us for "en".
+        var settings = new AppSettings
+        {
+            LanguageRouteRules =
+            [
+                new LanguageRouteRule { SourceIso = "zh", TargetIso = "en", Enabled = true },
+                new LanguageRouteRule { SourceIso = "*", TargetIso = "en_us", Enabled = true },
+            ],
+        };
+        Assert.Equal("en", settings.ResolveLanguageRouteRule("zh_cn", isQuickTranslate: true));
+        Assert.Null(settings.ResolveLanguageRouteRule("en", isQuickTranslate: true));
+        Assert.Equal("en_us", settings.ResolveLanguageRouteRule("fr", isQuickTranslate: true));
+
+        // Regional target en_us triggers smart fallback when local detector detects "en".
+        var smart = LocalLanguageDetector.ResolveSmartTarget("en", "en_us", new AppSettings { SourceLang = "ru" }, null);
+        Assert.Equal("ru", smart);
+
+        // Malay (Jawi) ms_arab expects Arabic script, not Latin mismatch.
+        Assert.False(LocalLanguageDetector.CheckScriptAndDetect("سلامت داتڠ ك همڤيرن", "ms_arab", out _));
+    }
+
+    [Fact]
+    public async Task QuickTranslateRuleTargetDoesNotStickAcrossSourceEditsAndClearResetsManualTarget()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "P", BaseUrl = "https://p.example.com/v1", ApiKey = "k", Model = "m" }],
+            TargetLang = "ru",
+            QuickTranslateTargetLang = "ru",
+            LanguageRulesInQuickTranslate = true,
+            LanguageRouteRules =
+            [
+                new LanguageRouteRule { SourceIso = "ru", TargetIso = "en", Enabled = true },
+            ],
+        };
+        var stub = new RoutingDetectStub((_, _) => "de");
+        using var coordinator = new TranslationCoordinator(stub, settings, new History());
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, new History())
+        {
+            AutoRetranslateDelayMs = 0,
+        };
+
+        // 1. Russian input triggers rule ru -> en.
+        vm.LoadTrigger("Привет, как дела сегодня в городе и на работе", IntPtr.Zero);
+        Assert.True(await vm.TranslateAsync());
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+
+        // 2. Editing SourceText to German in the same popup restores pinned base target "ru" instead of sticking to "en".
+        vm.SourceText = "Guten Tag, wie geht es Ihnen heute in der Stadt und bei der Arbeit";
+        Assert.True(await vm.TranslateAsync());
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+
+        // 3. Manual target pick suppresses rules, and ClearSource resets manual override so rules apply again.
+        vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "fr");
+        vm.ClearSourceCommand.Execute(null);
+        vm.SourceText = "Привет, как дела сегодня в городе и на работе";
+        Assert.True(await vm.TranslateAsync());
+        Assert.Equal("en", vm.TargetSelected?.Iso);
+    }
 }

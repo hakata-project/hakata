@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -25,6 +26,7 @@ internal sealed class QuickTranslateCoordinator
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
     QuickTranslateViewModel? activeHeadlessVm;
+    readonly List<Task> closingIdleTasks = [];
     int quickTriggerGen;
     uint quickTargetPid;
 
@@ -69,12 +71,27 @@ internal sealed class QuickTranslateCoordinator
     internal void CloseAll()
     {
         quickTriggerGen++;
-        activeHeadlessVm?.CancelCommand.Execute(null);
+        if (activeHeadlessVm is { } headless)
+        {
+            headless.CancelCommand.Execute(null);
+            closingIdleTasks.Add(headless.WhenIdleAsync());
+        }
         activeHeadlessVm = null;
+        if (quickPopup is { DataContext: QuickTranslateViewModel popupVm })
+            closingIdleTasks.Add(popupVm.WhenIdleAsync());
         quickPopup?.Close();
         quickPopup = null;
         quickToast?.Close();
         quickToast = null;
+    }
+
+    internal async Task WhenIdleAsync()
+    {
+        var tasks = new List<Task>(closingIdleTasks);
+        closingIdleTasks.Clear();
+        if (activeHeadlessVm is { } headless) tasks.Add(headless.WhenIdleAsync());
+        if (quickPopup is { DataContext: QuickTranslateViewModel popupVm }) tasks.Add(popupVm.WhenIdleAsync());
+        if (tasks.Count > 0) await Task.WhenAll(tasks);
     }
 
     bool TryGetPinnedPopup(out QuickTranslateWindow popup, out QuickTranslateViewModel vm)

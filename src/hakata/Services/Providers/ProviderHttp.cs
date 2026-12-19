@@ -95,8 +95,31 @@ internal static class ProviderHttp
         new(JsonSerializer.Serialize(payload, JsonOpts), Encoding.UTF8, "application/json");
 
     /// <summary>Sends a request and returns once the headers are in; the body is read by the caller.</summary>
-    internal static Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage req, CancellationToken ct) =>
-        http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage req, CancellationToken ct)
+    {
+        try
+        {
+            return await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            AttachRequestUrl(ex, req.RequestUri);
+            throw;
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            // HttpClient.Timeout elapsed rather than caller cancellation: surface as a transport error with the failing host.
+            var wrapped = new HttpRequestException(ex.Message, ex.InnerException ?? new TimeoutException(ex.Message, ex));
+            AttachRequestUrl(wrapped, req.RequestUri);
+            throw wrapped;
+        }
+    }
+
+    internal static void AttachRequestUrl(HttpRequestException ex, Uri? uri)
+    {
+        if (uri is not null && !ex.Data.Contains(ProviderErrors.RequestUrlDataKey))
+            ex.Data[ProviderErrors.RequestUrlDataKey] = ProviderUrls.SanitizeForDisplay(uri);
+    }
 
     /// <summary>A POST with a body and the bearer key: the one send every provider route uses.</summary>
     internal static async Task<HttpResponseMessage> PostAsync(HttpClient http, string url, HttpContent content, string? apiKey, CancellationToken ct,
@@ -134,15 +157,33 @@ internal static class ProviderHttp
         WithHeaders(req, headers);
         using var res = await SendAsync(http, req, ct);
         await EnsureOk(res, ct);
-        return await ReadTextCappedAsync(res.Content, MaxBody, ct);
+        try
+        {
+            return await ReadTextCappedAsync(res.Content, MaxBody, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            AttachRequestUrl(ex, res.RequestMessage?.RequestUri);
+            throw;
+        }
     }
 
     internal static async Task EnsureOk(HttpResponseMessage res, CancellationToken ct)
     {
         if (res.IsSuccessStatusCode) return;
-        var body = await ReadTextCappedAsync(res.Content, 64_000, ct);
+        var body = "";
+        try
+        {
+            body = await ReadTextCappedAsync(res.Content, 64_000, ct);
+        }
+        catch (Exception readEx) when (readEx is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // Keep the HTTP status code even when reading the error body stalls or drops mid-transfer.
+        }
         // the status rides on the exception, so the UI can map it to a remediation hint without parsing the message text
-        throw new HttpRequestException($"{(int)res.StatusCode} {res.ReasonPhrase}: {Describe(body)}", null, res.StatusCode);
+        var ex = new HttpRequestException($"{(int)res.StatusCode} {res.ReasonPhrase}: {Describe(body)}", null, res.StatusCode);
+        AttachRequestUrl(ex, res.RequestMessage?.RequestUri);
+        throw ex;
     }
 
     /// <summary>A body read up to <paramref name="cap"/> bytes; the rest of the stream is dropped.</summary>

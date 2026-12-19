@@ -149,13 +149,24 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         catch (OperationCanceledException)
         {
             if (!disposed && !silentCancel)
-                status.Info(ct.IsCancellationRequested ? Loc.T("VM_Dictation_Cancelled") : Loc.T("VM_Dictation_TimedOut"));
+            {
+                if (ct.IsCancellationRequested)
+                    status.Info(Loc.T("VM_Dictation_Cancelled"));
+                else
+                    status.Error(Loc.T("VM_Dictation_TimedOut"));
+            }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             if (disposed || ct.IsCancellationRequested) return;
             // the provider answered: it just has no transcription route there, so name it and point at the fix
-            status.Error(Loc.T("VM_Dictation_NoEndpoint", RequestUrl()),
+            var effectiveUrl = ex.Data[ProviderErrors.RequestUrlDataKey] as string is { Length: > 0 } actualUrl
+                ? actualUrl
+                : RequestUrl();
+            status.Error(
+                effectiveUrl is { Length: > 0 }
+                    ? Loc.T("VM_Dictation_NoEndpoint", effectiveUrl)
+                    : Loc.T("Errors_ProviderNotFound"),
                 ex.Message, ProviderErrors.SpeechTab);
         }
         catch (Exception ex)

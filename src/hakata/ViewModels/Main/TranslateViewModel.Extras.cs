@@ -64,9 +64,10 @@ public partial class TranslateViewModel
         Alternatives = [];
         AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
         var effectiveFrom = EffectiveFrom(from);
+        var liveRoute = settings.Route(settings.Tier);
         await RunExtraAsync(entry, b => alternativesBusy = b, () => myGen == alternativesGen, async () =>
         {
-            var (description, items) = await BilledAsync(entry, source, output, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
+            var (description, items) = await BilledAsync(entry, source, output, liveRoute, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
             if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == alternativesGen))
@@ -88,7 +89,7 @@ public partial class TranslateViewModel
         ex =>
         {
             AlternativesFailed = true;
-            AlternativesDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatAlternativesCap"), ex);
+            AlternativesDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatAlternativesCap"), ex, liveRoute);
             ReportProviderError(Loc.T("VM_Translate_AlternativesFailed"), ex);
         });
     }
@@ -117,9 +118,10 @@ public partial class TranslateViewModel
         InsightsDescription = Loc.T("VM_Translate_AskingInsights");
         Status = Loc.T("VM_Translate_ReadingNuance");
         var effectiveFrom = EffectiveFrom(from);
+        var liveRoute = settings.Route(settings.Tier);
         await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
         {
-            var insights = await BilledAsync(entry, source, output, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
+            var insights = await BilledAsync(entry, source, output, liveRoute, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
             if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
@@ -141,7 +143,7 @@ public partial class TranslateViewModel
         ex =>
         {
             InsightsFailed = true;
-            InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex);
+            InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, liveRoute);
             ReportProviderError(Loc.T("VM_Translate_InsightsFailed"), ex);
         });
     }
@@ -159,9 +161,10 @@ public partial class TranslateViewModel
         BackTranslationText = "";
         BackTranslationDescription = Loc.T("VM_Translate_BackTranslating");
         Status = Loc.T("VM_Translate_BackTranslating");
+        var liveRoute = settings.Route(settings.Tier);
         await RunExtraAsync(entry, b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
         {
-            var result = await BilledAsync(entry, source, output,
+            var result = await BilledAsync(entry, source, output, liveRoute,
                 u => coordinator.BackTranslateAsync(source, output, effectiveFrom, to, u));
             if (disposed || myGen != backTranslationGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
@@ -182,7 +185,7 @@ public partial class TranslateViewModel
         ex =>
         {
             BackTranslationFailed = true;
-            BackTranslationDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatBackTranslateCap"), ex);
+            BackTranslationDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatBackTranslateCap"), ex, liveRoute);
             ReportProviderError(Loc.T("VM_Translate_BackTranslationFailed"), ex);
         });
     }
@@ -195,11 +198,11 @@ public partial class TranslateViewModel
 
     /// <summary>Runs one extras request and bills it: the provider charges even when zero items come
     /// back, so a run that reports no usage is charged the estimate.</summary>
-    async Task<T> BilledAsync<T>(HistoryEntry? entry, string source, string output, Func<Action<TokenUsage>, Task<T>> call)
+    async Task<T> BilledAsync<T>(HistoryEntry? entry, string source, string output, ProviderRoute liveRoute, Func<Action<TokenUsage>, Task<T>> call)
     {
         TokenUsage? usage = null;
         var result = await call(u => usage = u);
-        if (!disposed) AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output));
+        if (!disposed) AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), liveRoute);
         return result;
     }
 
@@ -251,10 +254,11 @@ public partial class TranslateViewModel
         var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
+        var liveRoute = settings.Route(settings.Tier);
         Status = Loc.T("VM_Translate_ApplyingVariant");
         await RunExtraAsync(entry, b => applyInsightBusy = b, () => myGen == applyInsightGen, async () =>
         {
-            var updated = await BilledAsync(entry, source, existing,
+            var updated = await BilledAsync(entry, source, existing, liveRoute,
                 u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u));
             if (disposed || myGen != applyInsightGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
@@ -269,7 +273,7 @@ public partial class TranslateViewModel
             applied = true;
         },
         () => Status = Loc.T("VM_Translate_VariantApplyCancelled"),
-        ex => ReportProviderError(ProviderErrorMessage(whatApplyVariant, ex), ex));
+        ex => ReportProviderError(ProviderErrorMessage(whatApplyVariant, ex, liveRoute), ex));
         return applied;
     }
 

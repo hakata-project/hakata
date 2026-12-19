@@ -91,11 +91,22 @@ public sealed partial class ModelMenuViewModel : Observable
         {
             settingsService.Mutate(s =>
             {
+                var beforeModel = s.Route(currentTier).Model;
                 switch (currentTier)
                 {
                     case QualityTier.Basic: s.BasicModel = picked; break;
                     case QualityTier.Best: s.BestModel = picked; break;
                     default: s.StandardModel = picked; break;
+                }
+                var afterModel = s.Route(currentTier).Model;
+                if (!string.Equals(beforeModel, afterModel, StringComparison.OrdinalIgnoreCase))
+                {
+                    switch (currentTier)
+                    {
+                        case QualityTier.Basic: s.BasicEffort = ""; break;
+                        case QualityTier.Best: s.BestEffort = ""; break;
+                        default: s.StandardEffort = ""; break;
+                    }
                 }
             });
         }

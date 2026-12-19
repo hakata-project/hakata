@@ -170,9 +170,11 @@ public sealed partial class SlotViewModel : Observable
         if (ProviderConfig.SameName(Provider, from)) Provider = to;
     }
 
-    internal void ClearIfProvider(string removedName)
+    internal void ClearIfProvider(string removedName, bool clearImplicitDefault = false)
     {
-        if (!ProviderConfig.SameName(Provider, removedName)) return;
+        var matchesExplicit = removedName.Length > 0 && ProviderConfig.SameName(Provider, removedName);
+        var matchesImplicit = clearImplicitDefault && string.IsNullOrWhiteSpace(Provider);
+        if (!matchesExplicit && !matchesImplicit) return;
         Provider = "";
         Model = "";
         if (IsChat) Effort = "";

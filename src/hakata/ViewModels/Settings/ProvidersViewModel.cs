@@ -235,15 +235,19 @@ public sealed partial class ProvidersViewModel : Observable
 
     internal void RemoveProvider(ProviderRow row)
     {
+        var wasPrimary = Rows.Count > 0 && ReferenceEquals(Rows[0], row);
         var removedName = row.Label;
         CancelRowTest(row);
         Rows.Remove(row);
         RefreshPrimaryBadges();
         NotifyCatalogState();
-        owner.OnProviderRemoved(removedName);
+        owner.OnProviderRemoved(removedName, wasPrimary);
         owner.OnProvidersChanged();
         QueueModelsReload();
     }
+
+    internal bool HasOtherRowWithName(ProviderRow row, string name) =>
+        name.Length > 0 && Rows.Any(r => !ReferenceEquals(r, row) && ProviderConfig.SameName(r.Name, name));
 
     internal void RenameProvider(ProviderRow row, string? oldName, string? newName)
     {
@@ -436,8 +440,8 @@ public sealed partial class ProvidersViewModel : Observable
 
             if (result.TimedOut)
                 failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label));
-            else if (!result.Succeeded && result.ErrorDetail is { } detail)
-                failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, detail));
+            else if (!result.Succeeded && (result.ErrorStatus ?? result.ErrorDetail) is { } reason)
+                failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, reason));
 
             string? pickedDefault = null;
             // a pasted link is enough: pick the preset's suggested model if present, else the first listed

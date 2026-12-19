@@ -29,6 +29,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     readonly GlobalHotkeyService? hotkeyService;
     readonly QuickTranslateCoordinator quickTranslate;
     internal QuickTranslateWindow? QuickPopup => quickTranslate.QuickPopup;
+    internal Task WhenQuickTranslateIdleAsync() => quickTranslate.WhenIdleAsync();
     string? activeHotkeyError;
     internal string? ActiveHotkeyError => activeHotkeyError;
     bool wasMaximizedBeforeTray;

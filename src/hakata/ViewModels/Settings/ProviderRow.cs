@@ -276,12 +276,20 @@ public sealed partial class ProviderRow : Observable
     partial void OnNameChanged(string? oldValue, string? newValue)
     {
         var trimmedNew = newValue?.Trim() ?? "";
-        // Remember the last non-empty name across select-all + Backspace -> retype so slots bound to
-        // this provider follow the rename cleanly without collapsing into "" or hijacking default slots.
-        var from = !string.IsNullOrWhiteSpace(oldValue) ? oldValue.Trim() : lastNonEmptyName;
-        if (trimmedNew.Length > 0)
+        // Remember the last non-empty unique name across edits so select-all + Backspace or
+        // transiently passing through another provider's name never hijacks its slots.
+        var from = !string.IsNullOrWhiteSpace(lastNonEmptyName)
+            ? lastNonEmptyName
+            : (oldValue?.Trim() ?? "");
+        if (trimmedNew.Length > 0 && !owner.HasOtherRowWithName(this, trimmedNew))
+        {
             lastNonEmptyName = trimmedNew;
-        owner.RenameProvider(this, from, trimmedNew);
+            owner.RenameProvider(this, from, trimmedNew);
+        }
+        else
+        {
+            owner.RenameProvider(this, from, "");
+        }
         Notify(nameof(Label), nameof(ProviderIcon), nameof(PriceHint), nameof(HasPriceHint), nameof(PricingUrl), nameof(HasPricingUrl));
     }
 

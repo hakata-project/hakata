@@ -413,4 +413,29 @@ public static class Languages
         var trimmed = iso.Trim();
         return ByIso.GetValueOrDefault(trimmed, trimmed);
     }
+
+    /// <summary>Base language code for matching generic vs regional ISO codes (e.g. zh_cn -> zh, nb -> no).</summary>
+    public static string BaseIso(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso)) return "";
+        var normalized = iso.Trim().ToLowerInvariant().Replace('-', '_');
+        if (normalized is "nb" or "nn") return "no";
+        var sep = normalized.IndexOf('_');
+        return sep > 0 ? normalized[..sep] : normalized;
+    }
+
+    /// <summary>True when two codes refer to the same language, or when one is a generic base code and the other is a
+    /// regional/script variant of it (e.g. zh vs zh_cn, en vs en_us, no vs nb), while still allowing explicit
+    /// variant-to-variant pairs such as zh_cn -> zh_tw or en_us -> en_gb.</summary>
+    public static bool SameLanguageFamily(string? a, string? b)
+    {
+        var na = a?.Trim().ToLowerInvariant().Replace('-', '_') ?? "";
+        var nb = b?.Trim().ToLowerInvariant().Replace('-', '_') ?? "";
+        if (na.Length == 0 || nb.Length == 0) return false;
+        if (string.Equals(na, nb, StringComparison.Ordinal)) return true;
+        var aIsBase = na.IndexOf('_') < 0 && na is not ("nb" or "nn");
+        var bIsBase = nb.IndexOf('_') < 0 && nb is not ("nb" or "nn");
+        if (!aIsBase && !bIsBase) return false;
+        return string.Equals(BaseIso(na), BaseIso(nb), StringComparison.Ordinal);
+    }
 }

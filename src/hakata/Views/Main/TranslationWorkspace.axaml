@@ -97,6 +97,7 @@
                        AutomationProperties.Name="{loc:Tr Workspace_InputBoxName}"/>
               <TextBlock x:Name="InputHint" IsVisible="{Binding InputHintVisible}" IsHitTestVisible="False"
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
+                         TextWrapping="Wrap"
                          Text="{loc:Tr Workspace_InputHint}"/>
             </Grid>
             <SelectableTextBlock x:Name="InputTranslit" Grid.Row="1" Classes="hint" FontStyle="Italic" Margin="0,6,0,0"
@@ -162,8 +163,9 @@
         <Border x:Name="StaleBanner" Grid.Row="1" IsVisible="{Binding ShowStaleBanner}"
                 Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
                 BorderThickness="0,0,0,1" Padding="14,6">
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="field" Text="{loc:Tr Workspace_StaleText}" VerticalAlignment="Center"
+                       TextWrapping="Wrap"
                        Foreground="{DynamicResource Warn}"/>
             <Button Grid.Column="1" Content="{loc:Tr Workspace_StaleUpdate}" Command="{Binding TranslateCommand}"
                     IsEnabled="{Binding HasProvider}" Padding="8,2" FontSize="11" MinHeight="0"
@@ -182,6 +184,7 @@
                        AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}"/>
               <TextBlock x:Name="OutputHint" IsVisible="{Binding OutputHintVisible}" IsHitTestVisible="False"
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
+                         TextWrapping="Wrap"
                          Text="{loc:Tr Workspace_OutputHint}"/>
             </Grid>
 

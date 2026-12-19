@@ -34,12 +34,16 @@ public interface ITranslationProvider
         TranslateChunkAsync(text, from, to, options, tier, context, ct, onUsage, onCut);
 
     Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        DetectAsync(text, ct, onUsage);
     Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
 
     /// <summary>Latin-letter spellings of both sides; empty side means it needs none.</summary>
     Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<(string Source, string Translation)> TransliterationWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        TransliterationAsync(text, translation, from, to, ct, onUsage);
 
     /// <summary>Translates an existing translation back into the source language to verify meaning.</summary>
     Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -158,10 +162,15 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             Prompts.FencedUserText(userText, fence), temperature, ct, onUsage);
     }
 
-    /// <summary>Detection is a one-line job ahead of the run: it stays on the cheap Basic route.</summary>
-    public async Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    /// <summary>Detection is a one-line job ahead of the run: it stays on the cheap Basic route unless overridden.</summary>
+    public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        DetectWithRouteAsync(text, settings.Route(QualityTier.Basic), ct, onUsage);
+
+    public async Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedAsync(QualityTier.Basic, Prompts.DetectSystem, Prompts.UserText(text), 0, ct, onUsage);
+        var fence = NewFence();
+        var raw = await CompleteAsync(routeOverride, Prompts.DetectSystem(fence),
+            Prompts.FencedUserText(Prompts.UserText(text), fence), 0, ct, onUsage);
         if (Jsons.TryGet(raw, "iso") is { Length: > 0 } iso) return NormalizeDetectedIso(iso);
         return "auto";
     }
@@ -171,6 +180,10 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var code = rawIso.Trim().ToLowerInvariant().Replace('-', '_');
         if (code is "" or "auto" or "unknown" or "und" or "none" or "n/a")
             return "auto";
+        if (code is "iw") return "he";
+        if (code is "in") return "id";
+        if (code is "ji") return "yi";
+        if (code is "cmn") return "zh";
         if (code is "zh_hans" or "zh_chs") return "zh_cn";
         if (code is "zh_hant" or "zh_cht") return "zh_tw";
         if (Languages.NameOf(code) != code) return code;
@@ -230,14 +243,18 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         return Jsons.TryGet(raw, "translation") ?? "";
     }
 
-    public async Task<(string Source, string Translation)> TransliterationAsync(
-        string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<(string Source, string Translation)> TransliterationAsync(
+        string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        TransliterationWithRouteAsync(text, translation, from, to, settings.Route(QualityTier.Basic), ct, onUsage);
+
+    public async Task<(string Source, string Translation)> TransliterationWithRouteAsync(
+        string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
         // Latin text has nothing to romanise: skip the round trip entirely
         if (!TextRules.NeedsRomanisation(text) && !TextRules.NeedsRomanisation(translation)) return ("", "");
-        var raw = await CompleteFencedAsync(QualityTier.Basic,
-            fence => Prompts.TransliterationSystem(from, to, fence),
-            Prompts.UserText(text, translation), 0, ct, onUsage);
+        var fence = NewFence();
+        var raw = await CompleteAsync(routeOverride, Prompts.TransliterationSystem(from, to, fence),
+            Prompts.FencedUserText(Prompts.UserText(text, translation), fence), 0, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root) return ("", "");
         return (Jsons.Str(root, "source"), Jsons.Str(root, "translation"));
     }
@@ -266,8 +283,25 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var finish = "";
         var done = false;
         TokenUsage? lastUsage = null;
-        await using var stream = await res.Content.ReadAsStreamAsync(deadline.Token);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var requestUri = res.RequestMessage?.RequestUri;
+        Stream stream;
+        try
+        {
+            stream = await res.Content.ReadAsStreamAsync(deadline.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            var timeoutEx = new HttpRequestException(Loc.T("Errors_ProviderStreamDeadline", StreamDeadline.TotalSeconds));
+            ProviderHttp.AttachRequestUrl(timeoutEx, requestUri);
+            throw timeoutEx;
+        }
+        catch (HttpRequestException ex)
+        {
+            ProviderHttp.AttachRequestUrl(ex, requestUri);
+            throw;
+        }
+        await using var ownedStream = stream;
+        using var reader = new StreamReader(ownedStream, Encoding.UTF8);
         var lines = ProviderHttp.ReadLines(reader, ProviderHttp.MaxSseLine, deadline.Token, StreamIdleTimeout).GetAsyncEnumerator(deadline.Token);
         try
         {
@@ -277,7 +311,14 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 try { hasNext = await lines.MoveNextAsync(); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    throw new HttpRequestException(Loc.T("Errors_ProviderStreamDeadline", StreamDeadline.TotalSeconds));
+                    var timeoutEx = new HttpRequestException(Loc.T("Errors_ProviderStreamDeadline", StreamDeadline.TotalSeconds));
+                    ProviderHttp.AttachRequestUrl(timeoutEx, requestUri);
+                    throw timeoutEx;
+                }
+                catch (HttpRequestException ex)
+                {
+                    ProviderHttp.AttachRequestUrl(ex, requestUri);
+                    throw;
                 }
                 if (!hasNext) break;
                 var maybe = lines.Current;
@@ -287,15 +328,24 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 // providers like Gemini emit cumulative usage on every chunk, so keep only the latest snapshot per stream
                 var parsed = SseParser.ParseLine(line);
                 if (parsed.Usage is { } usage) lastUsage = usage;
-                if (parsed.Error is { Length: > 0 } err) throw new HttpRequestException(err);
+                if (parsed.Error is { Length: > 0 } err)
+                {
+                    var errEx = new HttpRequestException(err);
+                    ProviderHttp.AttachRequestUrl(errEx, requestUri);
+                    throw errEx;
+                }
                 if (parsed.IsDone) { done = true; break; } // [DONE] is terminal: what follows is not part of the answer
                 if (parsed.Delta is { Length: > 0 } delta) yield return delta;
                 if (parsed.FinishReason is { Length: > 0 } reason)
                 {
                     finish = reason;
                     if (string.Equals(reason, "error", StringComparison.OrdinalIgnoreCase))
-                        throw new HttpRequestException(ProviderHttp.Describe(
+                    {
+                        var reasonEx = new HttpRequestException(ProviderHttp.Describe(
                             line.StartsWith("data:", StringComparison.Ordinal) ? line[5..].Trim() : line));
+                        ProviderHttp.AttachRequestUrl(reasonEx, requestUri);
+                        throw reasonEx;
+                    }
                 }
             }
         }
@@ -311,13 +361,25 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
         using var res = await SendPayloadAsync(route, system, user, temperature, stream: false, ct);
-        var body = await ProviderHttp.ReadTextCappedAsync(res.Content, ProviderHttp.MaxBody, ct);
+        var requestUri = res.RequestMessage?.RequestUri;
+        string body;
+        try
+        {
+            body = await ProviderHttp.ReadTextCappedAsync(res.Content, ProviderHttp.MaxBody, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            ProviderHttp.AttachRequestUrl(ex, requestUri);
+            throw;
+        }
         JsonDocument doc;
         try { doc = JsonDocument.Parse(body); }
         catch (JsonException)
         {
             // a body that is no JSON at all is an error, not the translation text
-            throw new HttpRequestException(ProviderHttp.Describe(body));
+            var parseEx = new HttpRequestException(ProviderHttp.Describe(body));
+            ProviderHttp.AttachRequestUrl(parseEx, requestUri);
+            throw parseEx;
         }
         using (doc)
         {
@@ -328,7 +390,11 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 choices.GetArrayLength() == 0 ||
                 !Jsons.TryProp(choices[0], "message", out var message) ||
                 !Jsons.TryProp(message, "content", out var raw) || raw.ValueKind != JsonValueKind.String)
-                throw new HttpRequestException(ProviderHttp.Describe(body));
+            {
+                var shapeEx = new HttpRequestException(ProviderHttp.Describe(body));
+                ProviderHttp.AttachRequestUrl(shapeEx, requestUri);
+                throw shapeEx;
+            }
             var content = TextRules.StripHidden(raw.GetString() ?? "");
             // the billing counters ride along when the provider sends them; otherwise estimate, like a stream
             if (onUsage is not null &&

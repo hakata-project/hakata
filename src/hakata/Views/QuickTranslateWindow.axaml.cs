@@ -34,6 +34,8 @@ public partial class QuickTranslateWindow : Window
         if (viewModel is null) return;
 
         DataContext = viewModel;
+        ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
+        ApplyErrorStatusLayout(viewModel.IsError);
 
         void OnCloseRequested(object? sender, EventArgs e) => Close();
         void OnActivateRequested(object? sender, EventArgs e)
@@ -47,6 +49,7 @@ public partial class QuickTranslateWindow : Window
             userInteractedWithSource = false;
             outputScrollPin.Reset();
             ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
+            ApplyErrorStatusLayout(viewModel.IsError);
             ScheduleInitialFocus();
         }
         void OnSourceFocusRequested(object? sender, EventArgs e)
@@ -61,6 +64,10 @@ public partial class QuickTranslateWindow : Window
             if (e.PropertyName == nameof(QuickTranslateViewModel.IsSourceCollapsed))
             {
                 ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
+            }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.IsError))
+            {
+                ApplyErrorStatusLayout(viewModel.IsError);
             }
             else if (e.PropertyName == nameof(QuickTranslateViewModel.IsBusy) && viewModel.IsBusy)
             {
@@ -178,8 +185,34 @@ public partial class QuickTranslateWindow : Window
         vm?.OpenQuickTranslateSettingsCommand.Execute(null);
     }
 
-    void ApplySourceCollapsedHeight(bool collapsed) =>
-        SourceBox.MaxHeight = collapsed ? 44 : 130;
+    void ApplySourceCollapsedHeight(bool collapsed)
+    {
+        SourceBox.MaxHeight = collapsed ? 36 : 126;
+        ScrollViewer.SetVerticalScrollBarVisibility(SourceBox,
+            collapsed ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
+    }
+
+    void ApplyErrorStatusLayout(bool isError)
+    {
+        if (isError)
+        {
+            Grid.SetRow(StatusArea, 0);
+            Grid.SetColumn(StatusArea, 0);
+            Grid.SetColumnSpan(StatusArea, 2);
+            StatusArea.Margin = new Thickness(0, 0, 0, 6);
+            StatusText.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            StatusText.TextTrimming = Avalonia.Media.TextTrimming.None;
+        }
+        else
+        {
+            Grid.SetRow(StatusArea, 1);
+            Grid.SetColumn(StatusArea, 0);
+            Grid.SetColumnSpan(StatusArea, 1);
+            StatusArea.Margin = new Thickness(0, 0, 8, 0);
+            StatusText.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+            StatusText.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        }
+    }
 
     void OnStatusSettingsClick(object? sender, RoutedEventArgs e)
     {

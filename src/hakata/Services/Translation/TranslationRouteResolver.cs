@@ -169,20 +169,21 @@ internal static class TranslationRouteResolver
             return true;
         }
 
-        if (!string.Equals(detectedIso, currentTargetIso, StringComparison.OrdinalIgnoreCase))
+        if (!Languages.SameLanguageFamily(detectedIso, currentTargetIso))
         {
             resolved = new TargetResolution(currentTargetIso, ChosenByRule: false, RouteTargetChangeKind.None);
             return true;
         }
 
-        if (mismatchedFrom is not null && !string.Equals(mismatchedFrom, detectedIso, StringComparison.OrdinalIgnoreCase))
+        if (mismatchedFrom is not null && !Languages.SameLanguageFamily(mismatchedFrom, detectedIso))
         {
             resolved = new TargetResolution(mismatchedFrom, ChosenByRule: false, RouteTargetChangeKind.FlippedToMismatch);
             return true;
         }
 
         if (resolveFallbackTarget?.Invoke(detectedIso, currentTargetIso) is { } fallback &&
-            !string.Equals(fallback, detectedIso, StringComparison.OrdinalIgnoreCase))
+            !Languages.SameLanguageFamily(fallback, detectedIso) &&
+            (canSelectTarget is null || canSelectTarget(fallback)))
         {
             resolved = new TargetResolution(fallback, ChosenByRule: false, RouteTargetChangeKind.FallbackSmartTarget);
             return true;

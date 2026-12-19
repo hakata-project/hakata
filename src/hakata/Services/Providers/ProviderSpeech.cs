@@ -26,24 +26,35 @@ public sealed partial class OpenAiCompatibleProvider
     /// <summary>One rendered clip past this is refused: a file link is not a place to stream bytes into memory.</summary>
     internal const int MaxSpeechBytes = 32_000_000;
 
+    /// <summary>True when two absolute URLs share scheme, host, and port so credentials and custom headers stay on the same origin.</summary>
+    static bool SameOrigin(string urlA, string urlB) =>
+        Uri.TryCreate(urlA, UriKind.Absolute, out var a) &&
+        Uri.TryCreate(urlB, UriKind.Absolute, out var b) &&
+        string.Equals(a.Scheme, b.Scheme, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase) &&
+        a.Port == b.Port;
+
     /// <summary>Uploads one WAV recording and returns the transcript text.</summary>
     public async Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null)
     {
         var route = settings.SpeechRoute;
         // a chat-only surface has no transcription route at all, so the user can name the endpoint instead
         var url = ProviderUrls.OrOverride(settings.SpeechUrl, () => ProviderUrls.AudioUrl(route.BaseUrl));
+        var sameOrigin = string.IsNullOrWhiteSpace(settings.SpeechUrl) || SameOrigin(url, route.BaseUrl);
+        var apiKey = sameOrigin ? route.ApiKey : "";
+        var headers = sameOrigin ? settings.CustomHeaders : null;
         var model = settings.EffectiveSpeechModel;
 
         double? reported;
         string text;
-        using (var upload = await ProviderHttp.PostAsync(http, url, WavForm(wav, model), route.ApiKey, ct, settings.CustomHeaders))
+        using (var upload = await ProviderHttp.PostAsync(http, url, WavForm(wav, model), apiKey, ct, headers))
         {
             // 400/404/415: the route is there but wants base64 audio in a JSON body instead of a file part
             // (some surfaces take {audio: data-uri, model}, OpenRouter {input_audio}); OpenAI, Groq and local
             // servers take the multipart form and answer 200 straight away
             if (upload.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnsupportedMediaType)
             {
-                using var json = await ProviderHttp.PostAsync(http, url, WavJson(wav, model), route.ApiKey, ct, settings.CustomHeaders);
+                using var json = await ProviderHttp.PostAsync(http, url, WavJson(wav, model), apiKey, ct, headers);
                 (text, reported) = await TranscriptAsync(json, ct);
             }
             else
@@ -54,7 +65,7 @@ public sealed partial class OpenAiCompatibleProvider
 
         // the provider's own number wins; then its published per-minute rate; then the manual price
         // the user typed for providers that publish nothing
-        var perMinute = (await ListingAsync(route, model, tts: false, ct))?.PricePerMinute
+        var perMinute = (sameOrigin ? (await ListingAsync(route, model, tts: false, ct))?.PricePerMinute : null)
                         ?? (settings.SpeechPricePerMinute > 0 ? settings.SpeechPricePerMinute : null);
         onCost?.Invoke(reported ?? Pricing.PerMinutes(Wav.Seconds(wav), perMinute) ?? 0);
         return text;
@@ -83,7 +94,16 @@ public sealed partial class OpenAiCompatibleProvider
     static async Task<(string Text, double? ReportedCost)> TranscriptAsync(HttpResponseMessage res, CancellationToken ct)
     {
         await ProviderHttp.EnsureOk(res, ct);
-        var body = await ProviderHttp.ReadTextCappedAsync(res.Content, ProviderHttp.MaxBody, ct);
+        string body;
+        try
+        {
+            body = await ProviderHttp.ReadTextCappedAsync(res.Content, ProviderHttp.MaxBody, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            ProviderHttp.AttachRequestUrl(ex, res.RequestMessage?.RequestUri);
+            throw;
+        }
         var root = Jsons.TryParse(body);
         // an OpenAI-compatible endpoint answers {"text": "…"}; a raw body is the transcript itself
         var transcript = root is { } parsed && Jsons.TryProp(parsed, "text", out var field) && field.ValueKind == JsonValueKind.String
@@ -137,6 +157,9 @@ public sealed partial class OpenAiCompatibleProvider
         var route = settings.SoundRoute;
         // a chat-only surface has no speech route at all, so the user can name the endpoint instead
         var url = ProviderUrls.OrOverride(settings.SoundUrl, () => ProviderUrls.SpeakUrl(route.BaseUrl));
+        var sameOrigin = string.IsNullOrWhiteSpace(settings.SoundUrl) || SameOrigin(url, route.BaseUrl);
+        var apiKey = sameOrigin ? route.ApiKey : "";
+        var headers = sameOrigin ? settings.CustomHeaders : null;
         // no response_format on purpose: the provider then answers in a format its model supports, and the
         // response says which one (a wav-only model asked for mp3 just fails); an empty voice omits the field
         // so the provider uses its own default
@@ -148,28 +171,37 @@ public sealed partial class OpenAiCompatibleProvider
             input = text,
             voice = voice.Length > 0 ? voice : null,
         };
-        using var res = await ProviderHttp.PostJsonOkAsync(http, url, payload, route.ApiKey, ct, settings.CustomHeaders);
+        using var res = await ProviderHttp.PostJsonOkAsync(http, url, payload, apiKey, ct, headers);
         var mime = res.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
-        var body = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxSpeechBytes, ct);
+        byte[] body;
+        try
+        {
+            body = await ProviderHttp.ReadBytesCappedAsync(res.Content, MaxSpeechBytes, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            ProviderHttp.AttachRequestUrl(ex, res.RequestMessage?.RequestUri);
+            throw;
+        }
         if (!string.Equals(mime, "application/json", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(mime, "text/plain", StringComparison.OrdinalIgnoreCase))
         {
             if (body.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
-            return (body, mime, await SynthesisCostAsync(route, text, reported: null, ct));
+            return (body, mime, await SynthesisCostAsync(route, text, reported: null, sameOrigin, ct));
         }
 
         var json = Encoding.UTF8.GetString(body);
         var envelope = await EnvelopeAsync(json, ct) ?? throw new HttpRequestException(ProviderHttp.Describe(json));
         if (envelope.Audio.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
-        return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, ct));
+        return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, sameOrigin, ct));
     }
 
     /// <summary>The provider's own price for the render, else its published per-character rate,
     /// else the manual price from settings.</summary>
-    async Task<double> SynthesisCostAsync(ProviderRoute route, string text, double? reported, CancellationToken ct)
+    async Task<double> SynthesisCostAsync(ProviderRoute route, string text, double? reported, bool lookupCatalog, CancellationToken ct)
     {
         if (reported is { } amount) return amount;
-        var perMChars = (await ListingAsync(route, settings.EffectiveSoundModel, tts: true, ct))?.PricePerMChars
+        var perMChars = (lookupCatalog ? (await ListingAsync(route, settings.EffectiveSoundModel, tts: true, ct))?.PricePerMChars : null)
                         ?? (settings.SoundPricePerMChars > 0 ? settings.SoundPricePerMChars : null);
         return Pricing.PerChars(text.Length, perMChars) ?? 0;
     }
@@ -198,11 +230,20 @@ public sealed partial class OpenAiCompatibleProvider
         // address it validated, so a rebinding DNS answer cannot turn this into an internal probe.
         if (Jsons.Str(audio, "url") is { Length: > 0 } link && LinkGuard.IsFetchableLink(link, out var uri, requireHttps: true))
         {
-            using var fetched = await LinkGuard.LinkHttp.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var req = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var fetched = await ProviderHttp.SendAsync(LinkGuard.LinkHttp, req, ct);
             await ProviderHttp.EnsureOk(fetched, ct);
             if (mime.Length == 0)
                 mime = fetched.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
-            return (await ProviderHttp.ReadBytesCappedAsync(fetched.Content, MaxSpeechBytes, ct), mime, cost);
+            try
+            {
+                return (await ProviderHttp.ReadBytesCappedAsync(fetched.Content, MaxSpeechBytes, ct), mime, cost);
+            }
+            catch (HttpRequestException ex)
+            {
+                ProviderHttp.AttachRequestUrl(ex, uri);
+                throw;
+            }
         }
         return null;
     }

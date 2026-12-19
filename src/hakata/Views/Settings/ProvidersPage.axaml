@@ -114,6 +114,8 @@
                      Background="Transparent" Foreground="{DynamicResource AccentForeground}"/>
         <TextBlock Classes="hint" Classes.error="{Binding Providers.ModelStatusIsError}"
                    Text="{Binding Providers.ModelStatus}"
+                   ToolTip.Tip="{Binding Providers.ModelStatus}"
+                   TextWrapping="Wrap"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
         <!-- Provider cards -->
@@ -136,8 +138,9 @@
                     </Border>
 
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                         <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
                         <Border Classes="primaryBadge" IsVisible="{Binding IsPrimary}">
                           <TextBlock Text="{loc:Tr Settings_Providers_PrimaryBadge}" FontSize="10.5" FontWeight="SemiBold"
@@ -151,7 +154,7 @@
                           <TextBlock Text="{Binding ModelCountBadge}" FontSize="10.5"
                                      Foreground="{DynamicResource TextMuted}"/>
                         </Border>
-                      </StackPanel>
+                      </WrapPanel>
                       <TextBlock Text="{Binding HostSummary}" FontSize="11.5"
                                  Foreground="{DynamicResource TextMuted}"
                                  TextTrimming="CharacterEllipsis"/>

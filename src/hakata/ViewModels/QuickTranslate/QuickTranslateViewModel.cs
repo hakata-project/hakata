@@ -32,6 +32,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     bool suppressAutoRetranslate;
     bool skipMismatchOnce;
     bool userPickedTargetManually;
+    string? ruleBaseTargetIso;
     string detectedIso = "";
     string lastSourceIso = "auto";
     string lastTargetIso = "en";
@@ -95,7 +96,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public bool CanSpeak => Speak is not null && (Speak.IsSpeaking || (HasOutput && !IsBusy && settings.HasProvider));
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
     public bool CanInsert => HasOutput && TargetWindow != IntPtr.Zero;
-    public string StatusTip => StatusDetail ?? Status;
+    public string StatusTip =>
+        !string.IsNullOrEmpty(StatusDetail) && !string.Equals(StatusDetail, Status, StringComparison.Ordinal)
+            ? (string.IsNullOrEmpty(Status) ? StatusDetail : $"{Status}\n{StatusDetail}")
+            : Status;
     public bool HasStatusSettingsTab => IsError && StatusSettingsTab is not null;
     public MaterialIconKind PinWindowIcon => IsPinned ? MaterialIconKind.Pin : MaterialIconKind.PinOutline;
     public string CopyTip => IsPinned
@@ -365,10 +369,11 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var trimmed = source.Trim();
         var routeUrl = ActiveRoute.BaseUrl;
         var sourceIso = SourceSelected?.Iso ?? "auto";
-        var mayUseBasic = (sessionModelOverride is not null || IsQuickModelTier || Tier != QualityTier.Basic) &&
+        var usesDedicatedOverride = sessionModelOverride is not null || IsQuickModelTier;
+        var mayUseBasic = !usesDedicatedOverride && Tier != QualityTier.Basic &&
             (sourceIso == "auto" ||
              (!skipMismatchOnce && LocalLanguageDetector.CheckScriptAndDetect(trimmed, sourceIso, out _)) ||
-             settings.Transliteration);
+             (!SkipTransliteration && settings.Transliteration));
         secretGuard.RefreshSecretDetection(
             source,
             isQuickTranslate: true,
@@ -490,6 +495,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (!suppressAutoRetranslate)
         {
             userPickedTargetManually = true;
+            ruleBaseTargetIso = null;
             RuleBadgeText = "";
         }
         OnPropertyChanged(nameof(LanguageSummary));
@@ -550,6 +556,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             sessionModelOverride = null;
             userPickedTargetManually = false;
         }
+        ruleBaseTargetIso = null;
         secretGuard.ClearCurrent();
         suppressAutoRetranslate = true;
         try
@@ -737,7 +744,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public void PickModel(QuickModelChoice? choice)
     {
         if (disposed || choice is null) return;
-        sessionModelOverride = settings.RouteFor(choice.Provider, choice.Model, ActiveRoute.Effort);
+        var sameModel = ProviderConfig.SameName(choice.Provider, ActiveRoute.Provider) &&
+            string.Equals(choice.Model, ActiveRoute.Model, StringComparison.OrdinalIgnoreCase);
+        sessionModelOverride = settings.RouteFor(choice.Provider, choice.Model, sameModel ? ActiveRoute.Effort : null);
         lastEntry = null;
         NotifyTierProperties();
         LoadModelMenu();
@@ -827,10 +836,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             finally { suppressAutoRetranslate = false; }
         }
         RefreshPresetChoices();
-        RefreshSecretDetection();
+        RefreshSecretDetection(resetAllowed: true);
         NotifyTierProperties();
+        Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip));
         OnPropertyChanged(nameof(CanSpeak));
     }
+
+    internal Task WhenIdleAsync() => coordinator.UntilIdleAsync();
 
     void OnFavoriteLanguagesChanged()
     {
@@ -966,15 +978,23 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         SetDetectedIso("");
         OnPropertyChanged(nameof(IsOutputStale));
 
+        var startedRoute = ActiveRoute;
+        var hasExplicitOverride = sessionModelOverride is not null || IsQuickModelTier;
         try
         {
+            if (!userPickedTargetManually && ruleBaseTargetIso is { } restoredTargetIso)
+            {
+                ruleBaseTargetIso = null;
+                SetTargetSelection(restoredTargetIso);
+            }
+            var initialTargetIso = TargetSelected?.Iso ?? "en";
             var skipMismatch = skipMismatchOnce;
             skipMismatchOnce = false;
             var preflight = TranslationRouteResolver.ResolvePreflight(
                 settings,
                 detectionText,
                 SourceSelected?.Iso ?? "auto",
-                TargetSelected?.Iso ?? "en",
+                initialTargetIso,
                 isQuickTranslate: true,
                 allowRouteRule: !userPickedTargetManually,
                 skipMismatch: skipMismatch,
@@ -1018,6 +1038,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             var to = preflight.To;
             if (preflight.TargetChanged)
             {
+                if (!userPickedTargetManually && ruleBaseTargetIso is null)
+                    ruleBaseTargetIso = initialTargetIso;
                 if (preflight.ChangeKind == RouteTargetChangeKind.Ruled)
                     RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to));
                 else if (preflight.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
@@ -1027,7 +1049,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 SetTargetSelection(to);
             }
 
-            var routeOverride = sessionModelOverride ?? (IsQuickModelTier ? ActiveRoute : null);
+            var routeOverride = hasExplicitOverride ? startedRoute : null;
             var outcome = await coordinator.TranslateAsync(
                 textToSend,
                 from,
@@ -1059,6 +1081,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                             QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.Entries));
                     if (resolved.TargetChanged)
                     {
+                        if (!userPickedTargetManually && ruleBaseTargetIso is null)
+                            ruleBaseTargetIso = initialTargetIso;
                         if (resolved.ChangeKind == RouteTargetChangeKind.Ruled)
                             RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(resolved.Target));
                         else if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
@@ -1072,7 +1096,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 },
                 optionsOverride: SelectedPreset?.Options ?? PresetChoices[0].Options,
                 saveToHistory: saveToHistory,
-                routeOverride: routeOverride);
+                routeOverride: routeOverride,
+                detectOnRouteOverride: hasExplicitOverride);
 
             if (myRun != run || disposed) return false;
             lastEntry = saveToHistory ? outcome.Entry : null;
@@ -1085,7 +1110,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 (settings.TransliterationMaxChars <= 0 || OutputText.Length <= settings.TransliterationMaxChars))
             {
                 var effectiveFrom = from == "auto" && detectedIso.Length > 0 ? detectedIso : from;
-                _ = LoadTransliterationAsync(myRun, textToSend, OutputText, effectiveFrom, to, lastEntry);
+                _ = LoadTransliterationAsync(myRun, textToSend, OutputText, effectiveFrom, to, lastEntry, startedRoute, hasExplicitOverride);
             }
             return !string.IsNullOrWhiteSpace(OutputText);
         }
@@ -1114,7 +1139,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             if (myRun == run && !disposed)
             {
                 Status = ProviderErrors.StatusMessage(ex, Loc.T("VM_Quick_TranslationFailed"),
-                    ProviderErrors.SafeUrl(() => ActiveRoute.BaseUrl));
+                    ProviderErrors.SafeUrl(() => startedRoute.BaseUrl));
                 StatusDetail = ex.Message;
                 StatusSettingsTab = ProviderErrors.SettingsTabFor(ex);
                 IsError = true;
@@ -1131,19 +1156,22 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
-    async Task LoadTransliterationAsync(int myRun, string source, string output, string fromIso, string toIso, HistoryEntry? entry)
+    async Task LoadTransliterationAsync(int myRun, string source, string output, string fromIso, string toIso, HistoryEntry? entry,
+        ProviderRoute startedRoute, bool useRouteOverride)
     {
         try
         {
-            var basicRoute = settings.Route(QualityTier.Basic);
+            var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
             TokenUsage? reported = null;
-            var (_, translit) = await coordinator.TransliterationAsync(source, output, fromIso, toIso, u => reported = u);
+            var (_, translit) = await coordinator.TransliterationAsync(
+                source, output, fromIso, toIso, u => reported = u,
+                routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
             if (reported is not null || !string.IsNullOrWhiteSpace(translit))
             {
                 var usage = reported ?? TokenUsage.EstimatedFor(source + output, translit);
-                var cost = Pricing.Cost(usage, basicRoute) ?? 0;
+                var cost = Pricing.Cost(usage, usedRoute) ?? 0;
                 if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
-                    coordinator.AddPendingUsage(usage, basicRoute);
+                    coordinator.AddPendingUsage(usage, usedRoute);
             }
             if (myRun != run || disposed) return;
             if (!string.IsNullOrWhiteSpace(translit))
@@ -1199,6 +1227,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             suppressAutoRetranslate = false;
         }
+        RefreshSecretDetection();
         Status = Loc.T("VM_Translate_SourceSetTo", src.DisplayName);
     }
 
@@ -1232,6 +1261,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             lastSourceIso = newSource.Iso;
             lastTargetIso = newTarget.Iso;
             userPickedTargetManually = true;
+            ruleBaseTargetIso = null;
             RuleBadgeText = "";
         }
         finally
@@ -1239,6 +1269,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             suppressAutoRetranslate = false;
         }
 
+        RefreshSecretDetection();
         if (!string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
         {
             skipMismatchOnce = true;
@@ -1260,18 +1291,17 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
 
         secretGuard.ClearCurrent();
-        if (source.IsSecretBlocked)
-        {
-            // Preserve the route context under which the headless run blocked on a secret so the
-            // pinned popup displays the matching secret warning banner instead of clearing it.
-            sessionModelOverride = null;
-            Tier = source.Tier;
-            UseQuickModelOverride = source.UseQuickModelOverride;
-        }
-
         suppressAutoRetranslate = true;
         try
         {
+            if (source.IsSecretBlocked)
+            {
+                // Preserve the route context under which the headless run blocked on a secret so the
+                // pinned popup displays the matching secret warning banner instead of clearing it.
+                sessionModelOverride = null;
+                Tier = source.Tier;
+                UseQuickModelOverride = source.UseQuickModelOverride;
+            }
             if (source.SourceSelected?.Iso is { } srcIso && FindByIso(SourceLanguages, srcIso) is { } srcItem)
                 SourceSelected = srcItem;
             if (source.TargetSelected?.Iso is { } tgtIso && FindByIso(TargetLanguages, tgtIso) is { } tgtItem)
@@ -1323,6 +1353,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
         secretGuard.ClearCurrent();
         lastTranslatedSource = null;
+        userPickedTargetManually = false;
+        if (ruleBaseTargetIso is { } restoredOnClear)
+        {
+            ruleBaseTargetIso = null;
+            SetTargetSelection(restoredOnClear);
+        }
         SourceText = "";
         OutputText = "";
         TranslitTarget = "";

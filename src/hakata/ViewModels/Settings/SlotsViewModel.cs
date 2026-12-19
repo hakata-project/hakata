@@ -198,13 +198,13 @@ public sealed partial class SlotsViewModel : Observable
         RaiseSlotTexts();
     }
 
-    /// <summary>A row was deleted: reset slots explicitly bound to it so stale models don't leak to another provider or deadlock Save.</summary>
-    internal void OnProviderRemoved(string? removedName)
+    /// <summary>A row was deleted: reset slots explicitly bound to it (and implicit default slots when primary is removed) so stale models don't leak to another provider.</summary>
+    internal void OnProviderRemoved(string? removedName, bool wasPrimary = false)
     {
         var removed = removedName?.Trim() ?? "";
-        if (removed.Length == 0) return;
+        if (removed.Length == 0 && !wasPrimary) return;
         foreach (var slot in allSlots)
-            slot.ClearIfProvider(removed);
+            slot.ClearIfProvider(removed, clearImplicitDefault: wasPrimary);
     }
 
     /// <summary>A row's default model changed: the efforts and prices read the model a slot sends to.</summary>

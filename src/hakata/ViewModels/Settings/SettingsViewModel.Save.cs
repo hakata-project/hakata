@@ -65,21 +65,28 @@ public sealed partial class SettingsViewModel
         // validation passed, so every empty-base-url row is an untouched row: drop it like Save did
         var providers = Providers.Rows.Select(r => r.ToConfig()).Where(p => p.BaseUrl.Length > 0).ToList();
 
+        var (basicProvider, basicDropped) = ResolveSavedProvider(Slots.BasicProvider, providers);
+        var (standardProvider, standardDropped) = ResolveSavedProvider(Slots.StandardProvider, providers);
+        var (bestProvider, bestDropped) = ResolveSavedProvider(Slots.BestProvider, providers);
+        var (quickProvider, quickDropped) = ResolveSavedProvider(Slots.QuickTranslateProvider, providers);
+        var (speechProvider, speechDropped) = ResolveSavedProvider(Slots.SpeechProvider, providers);
+        var (soundProvider, soundDropped) = ResolveSavedProvider(Slots.SoundProvider, providers);
+
         var settings = settingsService.Settings;
         settings.Providers = providers;
-        settings.BasicModel = Slots.BasicModel?.Trim() ?? "";
-        settings.StandardModel = Slots.StandardModel?.Trim() ?? "";
-        settings.BestModel = Slots.BestModel?.Trim() ?? "";
-        settings.QuickTranslateModel = Slots.QuickTranslateModel?.Trim() ?? "";
-        settings.BasicProvider = Known(Slots.BasicProvider, providers);
-        settings.StandardProvider = Known(Slots.StandardProvider, providers);
-        settings.BestProvider = Known(Slots.BestProvider, providers);
-        settings.QuickTranslateProvider = Known(Slots.QuickTranslateProvider, providers);
-        settings.SpeechProvider = Known(Slots.SpeechProvider, providers);
-        settings.SoundProvider = Known(Slots.SoundProvider, providers);
-        settings.SpeechModel = Slots.SpeechModel?.Trim() ?? "";
+        settings.BasicModel = basicDropped ? "" : Slots.BasicModel?.Trim() ?? "";
+        settings.StandardModel = standardDropped ? "" : Slots.StandardModel?.Trim() ?? "";
+        settings.BestModel = bestDropped ? "" : Slots.BestModel?.Trim() ?? "";
+        settings.QuickTranslateModel = quickDropped ? "" : Slots.QuickTranslateModel?.Trim() ?? "";
+        settings.BasicProvider = basicProvider;
+        settings.StandardProvider = standardProvider;
+        settings.BestProvider = bestProvider;
+        settings.QuickTranslateProvider = quickProvider;
+        settings.SpeechProvider = speechProvider;
+        settings.SoundProvider = soundProvider;
+        settings.SpeechModel = speechDropped ? "" : Slots.SpeechModel?.Trim() ?? "";
         settings.SpeechUrl = SpeechUrl?.Trim() ?? "";
-        settings.SoundModel = Slots.SoundModel?.Trim() ?? "";
+        settings.SoundModel = soundDropped ? "" : Slots.SoundModel?.Trim() ?? "";
         settings.SoundVoice = SoundVoice?.Trim() ?? "";
         settings.SoundUrl = SoundUrl?.Trim() ?? "";
         settings.SpeechPricePerMinute = (double)(SpeechPricePerMinute ?? 0m);
@@ -87,10 +94,10 @@ public sealed partial class SettingsViewModel
         settings.CacheSound = CacheSound;
         settings.SoundCacheEntries = (int)(SoundCacheEntries ?? 20m);
         settings.ReasoningEffort = Slots.ReasoningEffort?.Trim() ?? "";
-        settings.BasicEffort = Slots.BasicEffort?.Trim() ?? "";
-        settings.StandardEffort = Slots.StandardEffort?.Trim() ?? "";
-        settings.BestEffort = Slots.BestEffort?.Trim() ?? "";
-        settings.QuickTranslateEffort = Slots.QuickTranslateEffort?.Trim() ?? "";
+        settings.BasicEffort = basicDropped ? "" : Slots.BasicEffort?.Trim() ?? "";
+        settings.StandardEffort = standardDropped ? "" : Slots.StandardEffort?.Trim() ?? "";
+        settings.BestEffort = bestDropped ? "" : Slots.BestEffort?.Trim() ?? "";
+        settings.QuickTranslateEffort = quickDropped ? "" : Slots.QuickTranslateEffort?.Trim() ?? "";
         settings.Transliteration = Transliteration;
         settings.TransliterationMaxChars = (int)(TransliterationMaxChars ?? 400m);
         settings.TransliterationOnSource = TransliterationOnSource;
@@ -154,12 +161,14 @@ public sealed partial class SettingsViewModel
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>A slot naming a provider that is no longer on the list falls back to the first one.</summary>
-    static string Known(string? name, List<ProviderConfig> providers)
+    /// <summary>A slot naming a provider that is no longer on the list falls back to the first one,
+    /// signalling <c>Dropped</c> so stale model/effort overrides from the removed provider are cleared.</summary>
+    static (string Name, bool Dropped) ResolveSavedProvider(string? name, List<ProviderConfig> providers)
     {
         var wanted = name?.Trim() ?? "";
-        if (wanted.Length == 0) return "";
-        return providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, wanted))?.Name ?? "";
+        if (wanted.Length == 0) return ("", false);
+        var match = providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, wanted));
+        return match is not null ? (match.Name, false) : ("", true);
     }
 
     [RelayCommand]

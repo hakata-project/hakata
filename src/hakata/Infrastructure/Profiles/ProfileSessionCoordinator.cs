@@ -287,6 +287,7 @@ internal sealed class ProfileSessionCoordinator
                         // disposing the graph cannot fault a running request into crash.log
                         oldMain.ViewModel.Cancel();
                         await oldMain.ViewModel.WhenIdleAsync();
+                        await oldMain.WhenQuickTranslateIdleAsync();
                     }
                 }
                 catch (Exception) { /* the swap is committed: a stuck old graph cannot undo it */ }

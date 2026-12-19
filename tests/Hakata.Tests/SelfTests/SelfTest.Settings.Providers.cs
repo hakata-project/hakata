@@ -1000,4 +1000,161 @@ public partial class SelfTest
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             respond(request);
     }
+
+    [Fact]
+    public async Task CrossOriginSpeechAndSoundOverridesDoNotSendProviderCredentialsOrCustomHeaders()
+    {
+        string? seenSpeechAuth = null;
+        bool seenSpeechCustom = false;
+        string? seenSoundAuth = null;
+        bool seenSoundCustom = false;
+
+        using var http = new HttpClient(new CaptureHandler(req =>
+        {
+            if (req.RequestUri?.AbsolutePath.Contains("transcriptions", StringComparison.Ordinal) == true)
+            {
+                seenSpeechAuth = req.Headers.Authorization?.ToString();
+                seenSpeechCustom = req.Headers.Contains("X-Custom");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"text\":\"hello\"}", Encoding.UTF8, "application/json"),
+                });
+            }
+            seenSoundAuth = req.Headers.Authorization?.ToString();
+            seenSoundCustom = req.Headers.Contains("X-Custom");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/mpeg") } },
+            });
+        }));
+
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "sk-secret", Model = "gpt-4o" }],
+            CustomHeaders = [new CustomHeader { Name = "X-Custom", Value = "v1" }],
+            SpeechUrl = "http://localhost:8000/v1/audio/transcriptions",
+            SoundUrl = "https://other-tts.example.com/v1/audio/speech",
+        };
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        var transcript = await provider.TranscribeAsync([0, 1, 2], TestContext.Current.CancellationToken);
+        var (audio, _, _) = await provider.SpeakAsync("hello", TestContext.Current.CancellationToken);
+
+        Assert.Equal("hello", transcript);
+        Assert.Equal(3, audio.Length);
+        Assert.Null(seenSpeechAuth);
+        Assert.False(seenSpeechCustom);
+        Assert.Null(seenSoundAuth);
+        Assert.False(seenSoundCustom);
+
+        // Same-origin override still sends credentials and custom headers.
+        settings.SoundUrl = "https://api.openai.com/v1/audio/speech";
+        _ = await provider.SpeakAsync("hello", TestContext.Current.CancellationToken);
+        Assert.Equal("Bearer sk-secret", seenSoundAuth);
+        Assert.True(seenSoundCustom);
+    }
+
+    [Fact]
+    public void ConfiguredProxyBypassesLoopbackHostsOnly()
+    {
+        var proxy = new ConfiguredProxy(new AppSettings { ProxyUrl = "http://proxy.example.com:8080" });
+        Assert.True(proxy.IsBypassed(new Uri("http://localhost:11434/v1/chat/completions")));
+        Assert.True(proxy.IsBypassed(new Uri("http://sub.localhost:11434/v1")));
+        Assert.True(proxy.IsBypassed(new Uri("http://127.0.0.1:1234/v1")));
+        Assert.True(proxy.IsBypassed(new Uri("http://[::1]:11434/v1")));
+        Assert.False(proxy.IsBypassed(new Uri("https://api.opper.ai/v1/chat/completions")));
+    }
+
+    [AvaloniaFact]
+    public void PrimaryDeleteCollisionRenameAndOnboardingReconcileProviderSlots()
+    {
+        using var http = new HttpClient();
+
+        // 1. Removing Providers[0] clears implicit-default slot models/efforts so they do not leak onto the next provider.
+        var s1 = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k1", Model = "gpt-4o" },
+                new ProviderConfig { Name = "Ollama", BaseUrl = "http://localhost:11434/v1", Model = "llama3.2" },
+            ],
+            BestProvider = "",
+            BestModel = "o3",
+            BestEffort = "high",
+            SpeechProvider = "",
+            SpeechModel = "whisper-1",
+            StandardProvider = "Ollama",
+            StandardModel = "llama3.2",
+        };
+        var vm1 = new SettingsViewModel(new SettingsService(s1), http);
+        vm1.Providers.RemoveProvider(vm1.Providers.Rows[0]);
+        Assert.Equal("", vm1.Slots.BestModel);
+        Assert.Equal("", vm1.Slots.BestEffort);
+        Assert.Equal("", vm1.Slots.SpeechModel);
+        Assert.Equal("Ollama", vm1.Slots.StandardProvider);
+        Assert.Equal("llama3.2", vm1.Slots.StandardModel);
+
+        // 2. Renaming a provider transiently through another provider's name must not hijack the other provider's slots.
+        var s2 = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI US", BaseUrl = "https://us.example.com/v1", ApiKey = "k1", Model = "m1" },
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://eu.example.com/v1", ApiKey = "k2", Model = "m2" },
+            ],
+            StandardProvider = "OpenAI US",
+            BestProvider = "OpenAI",
+        };
+        var vm2 = new SettingsViewModel(new SettingsService(s2), http);
+        vm2.Providers.Rows[0].Name = "OpenAI"; // transient collision
+        vm2.Providers.Rows[0].Name = "OpenAI UK";
+        Assert.Equal("OpenAI UK", vm2.Slots.StandardProvider);
+        Assert.Equal("OpenAI", vm2.Slots.BestProvider);
+
+        // 3. Re-running Onboarding reconciles renamed and deleted providers across slots.
+        var s3 = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k1", Model = "gpt-4o" },
+                new ProviderConfig { Name = "DeepSeek", BaseUrl = "https://api.deepseek.com/v1", ApiKey = "k2", Model = "deepseek-reasoner" },
+                new ProviderConfig { Name = "Temp", BaseUrl = "https://temp.example.com/v1", ApiKey = "k3", Model = "temp-m" },
+            ],
+            BestProvider = "DeepSeek",
+            BestModel = "deepseek-reasoner",
+            BestEffort = "high",
+            StandardProvider = "Temp",
+            StandardModel = "temp-m",
+            StandardEffort = "medium",
+        };
+        using var ob = new OnboardingViewModel(new SettingsService(s3), http);
+        ob.EditAddedProviderCommand.Execute(ob.AddedProviders[1]);
+        ob.ProviderName = "DeepSeek Prod";
+        ob.AddAnotherProviderCommand.Execute(null);
+        ob.RemoveAddedProviderCommand.Execute(ob.AddedProviders[2]);
+        ob.Step = 3;
+        ob.NextCommand.Execute(null);
+        Assert.Equal("DeepSeek Prod", s3.BestProvider);
+        Assert.Equal("deepseek-reasoner", s3.BestModel);
+        Assert.Equal("", s3.StandardProvider);
+        Assert.Equal("", s3.StandardModel);
+        Assert.Equal("", s3.StandardEffort);
+
+        // 4. Main Window ModelMenuViewModel.PickModel clears the tier's ReasoningEffort when switching to a different model.
+        var s4 = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k1", Model = "o3", ExtraModels = ["gpt-4o"] }],
+            BestModel = "o3",
+            BestEffort = "high",
+        };
+        var menu = new ModelMenuViewModel(new SettingsService(s4), () => QualityTier.Best, _ => { }, () => { });
+        menu.PickModel("gpt-4o");
+        Assert.Equal("gpt-4o", s4.BestModel);
+        Assert.Equal("", s4.BestEffort);
+    }
 }

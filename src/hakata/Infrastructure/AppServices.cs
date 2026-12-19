@@ -263,7 +263,16 @@ internal sealed class ConfiguredProxy(AppSettings settings) : IWebProxy
         ProviderHttp.TryParseProxyUri(settings.ProxyUrl, out var uri) ? uri : destination;
 
     public bool IsBypassed(Uri host) =>
-        !ProviderHttp.TryParseProxyUri(settings.ProxyUrl, out _);
+        !ProviderHttp.TryParseProxyUri(settings.ProxyUrl, out _) || IsLoopbackHost(host);
+
+    static bool IsLoopbackHost(Uri? host)
+    {
+        if (host is null) return false;
+        if (host.IsLoopback) return true;
+        var name = host.Host.TrimEnd('.');
+        return string.Equals(name, "localhost", StringComparison.OrdinalIgnoreCase) ||
+               name.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 sealed class NullProfileSwitcher : IProfileSwitcher

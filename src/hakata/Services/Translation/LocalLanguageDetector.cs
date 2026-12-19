@@ -666,7 +666,17 @@ public static partial class LocalLanguageDetector
     static ExpectedScripts? ExpectedScriptFor(ReadOnlySpan<char> iso)
     {
         var sep = iso.IndexOf('_');
-        if (sep >= 0) iso = iso[..sep];
+        if (sep >= 0)
+        {
+            var suffix = iso[(sep + 1)..];
+            if (suffix.Equals("arab", StringComparison.OrdinalIgnoreCase))
+                return new ExpectedScripts(ScriptFamily.Arabic);
+            if (suffix.Equals("cyrl", StringComparison.OrdinalIgnoreCase))
+                return new ExpectedScripts(ScriptFamily.Cyrillic);
+            if (suffix.Equals("latn", StringComparison.OrdinalIgnoreCase))
+                return new ExpectedScripts(ScriptFamily.Latin);
+            iso = iso[..sep];
+        }
         return IsoToScriptLookup.TryGetValue(iso, out var script) ? script : null;
     }
 
@@ -681,26 +691,23 @@ public static partial class LocalLanguageDetector
         AppSettings settings,
         IReadOnlyList<HistoryEntry>? history)
     {
-        if (!string.Equals(detectedIso, currentTargetIso, StringComparison.OrdinalIgnoreCase))
+        if (!Languages.SameLanguageFamily(detectedIso, currentTargetIso))
             return currentTargetIso;
 
-        if (!string.IsNullOrWhiteSpace(settings.SourceLang) &&
-            !string.Equals(settings.SourceLang, "auto", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(settings.SourceLang, detectedIso, StringComparison.OrdinalIgnoreCase))
-            return settings.SourceLang;
+        if (Languages.CanonicalIso(settings.SourceLang) is { } srcCanonical &&
+            !Languages.SameLanguageFamily(srcCanonical, detectedIso))
+            return srcCanonical;
 
         if (history is not null)
         {
             foreach (var entry in history)
             {
-                if (!string.IsNullOrWhiteSpace(entry.To) &&
-                    !string.Equals(entry.To, "auto", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(entry.To, detectedIso, StringComparison.OrdinalIgnoreCase))
-                    return entry.To;
-                if (!string.IsNullOrWhiteSpace(entry.From) &&
-                    !string.Equals(entry.From, "auto", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(entry.From, detectedIso, StringComparison.OrdinalIgnoreCase))
-                    return entry.From;
+                if (Languages.CanonicalIso(entry.To) is { } toCanonical &&
+                    !Languages.SameLanguageFamily(toCanonical, detectedIso))
+                    return toCanonical;
+                if (Languages.CanonicalIso(entry.From) is { } fromCanonical &&
+                    !Languages.SameLanguageFamily(fromCanonical, detectedIso))
+                    return fromCanonical;
             }
         }
 
@@ -709,12 +716,12 @@ public static partial class LocalLanguageDetector
             foreach (var fav in favorites)
             {
                 if (Languages.CanonicalIso(fav) is { } canonical &&
-                    !string.Equals(canonical, detectedIso, StringComparison.OrdinalIgnoreCase))
+                    !Languages.SameLanguageFamily(canonical, detectedIso))
                     return canonical;
             }
         }
 
-        return string.Equals(detectedIso, "en", StringComparison.OrdinalIgnoreCase) ? null : "en";
+        return Languages.SameLanguageFamily(detectedIso, "en") ? null : "en";
     }
 
     static bool TryUniqueScript(ReadOnlySpan<int> counts, int total, out string iso, out double confidence)

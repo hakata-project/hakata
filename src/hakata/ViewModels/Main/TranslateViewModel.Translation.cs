@@ -53,8 +53,8 @@ public sealed partial class TranslateViewModel
     void ReportProviderError(string status, Exception ex) =>
         statusSink.ReportProviderError(status, ex);
 
-    string ProviderErrorMessage(string what, Exception ex) =>
-        ProviderErrors.StatusMessage(ex, what, settings.Route(Chrome.Tier).BaseUrl);
+    string ProviderErrorMessage(string what, Exception ex, ProviderRoute? route = null) =>
+        ProviderErrors.StatusMessage(ex, what, ProviderErrors.SafeUrl(() => (route ?? settings.Route(Chrome.Tier)).BaseUrl));
 
     // ---- history ---------------------------------------------------------
 
@@ -127,6 +127,7 @@ public sealed partial class TranslateViewModel
         OnPropertyChanged(nameof(IsStreamingToShown));
         History.Current = null;
         History.ClearSelectionCommand.Execute(null);
+        secretGuard.ClearCurrent();
         shownSource = source.Trim();
         shownOptions = CurrentOptionsSnapshot();
         SetOutputSystem(outputOverride ?? "");
@@ -325,6 +326,7 @@ public sealed partial class TranslateViewModel
         shownOptions = CurrentOptionsSnapshot();
         shownLanguages = CurrentLanguageSnapshot();
         activeRunSavesToHistory = false;
+        var startedRoute = settings.Route(Chrome.Tier);
 
         try
         {
@@ -359,7 +361,8 @@ public sealed partial class TranslateViewModel
                     }
                     return resolved.Target;
                 },
-                saveToHistory: false);
+                saveToHistory: false,
+                routeOverride: startedRoute);
             if (disposed || myRun != run || myRun != shown) return;
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
@@ -381,13 +384,13 @@ public sealed partial class TranslateViewModel
         catch (ChunkTranslationException chunkEx)
         {
             if (!disposed && myRun == run && myRun == shown)
-                ReportChunkTranslationFailure(chunkEx);
+                ReportChunkTranslationFailure(chunkEx, startedRoute);
         }
         catch (Exception ex)
         {
             if (!disposed && myRun == run && myRun == shown)
             {
-                ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex), ex);
+                ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex, startedRoute), ex);
                 isTranslationError = true;
                 OnPropertyChanged(nameof(CanRetry));
             }
@@ -555,7 +558,7 @@ public sealed partial class TranslateViewModel
             Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated)); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
-                _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun);
+                _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute);
         }
         catch (SameLanguageException ex)
         {
@@ -590,14 +593,14 @@ public sealed partial class TranslateViewModel
         catch (ChunkTranslationException chunkEx)
         {
             if (disposed || myRun != run || myRun != shown) return;
-            ReportChunkTranslationFailure(chunkEx);
+            ReportChunkTranslationFailure(chunkEx, startedRoute);
         }
         catch (Exception ex)
         {
             if (disposed || myRun != run) return; // a superseded run's failure belongs to nobody
             if (myRun != shown) return; // the panes show another entry; its failure is not theirs to show
             // a status line that names the fix; the raw provider detail stays on the tooltip
-            ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex), ex);
+            ReportProviderError(ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), ex, startedRoute), ex);
             isTranslationError = true;
             OnPropertyChanged(nameof(CanRetry));
         }
@@ -607,10 +610,10 @@ public sealed partial class TranslateViewModel
         }
     }
 
-    void ReportChunkTranslationFailure(ChunkTranslationException chunkEx)
+    void ReportChunkTranslationFailure(ChunkTranslationException chunkEx, ProviderRoute? route = null)
     {
         var inner = chunkEx.InnerException ?? chunkEx;
-        var reason = ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), inner);
+        var reason = ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), inner, route);
         ReportProviderError(Loc.T("VM_Translate_ChunkFailedIncomplete", chunkEx.FailedChunk, chunkEx.TotalChunks, reason), inner);
         if (chunkEx.BilledUsage is { } billed)
             Usage.SetUsage(billed);
@@ -634,18 +637,20 @@ public sealed partial class TranslateViewModel
 
     /// <summary>Romanises both sides of a finished translation and stores them on its entry; a failure
     /// leaves the panes as they are.</summary>
-    async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun)
+    async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun, ProviderRoute startedRoute)
     {
         if (!settings.WantsTransliteration(source)) return;
         try
         {
             TokenUsage? usage = null;
             var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
-            var basicRoute = settings.Route(QualityTier.Basic);
-            var (translitSource, translitTarget) = await coordinator.TransliterationAsync(source, output, effectiveFrom, to, u => usage = u);
+            var usedRoute = settings.Route(QualityTier.Basic);
+            var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
+                source, output, effectiveFrom, to, u => usage = u,
+                routeOverride: startedRoute, useRouteOverride: false, onRouteUsed: r => usedRoute = r);
             if (disposed) return;
             // the request was paid even when a newer run has superseded this one
-            AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), basicRoute);
+            AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), usedRoute);
             if (myRun != shown) return; // the panes show another entry; its transliteration is not theirs to show
             var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
             TranslitSource = romanisedSource;

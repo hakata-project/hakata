@@ -1461,17 +1461,21 @@ public partial class SelfTest
         Assert.Contains(fakeKey, vm.OutputText, StringComparison.Ordinal);
         Assert.Equal(0, stub.TransliterationCalls);
 
-        // Part 2: Local sessionModelOverride while Tier == Basic still checks cloud Basic when Source == auto.
+        // Part 2: Local sessionModelOverride keeps detect, translation, and transliteration on the local override,
+        // so cloud Basic is never touched and the local override stays unblocked.
         stub.ResetGate();
         stub.ReleaseStream.TrySetResult();
         vm.LoadTrigger($"Translate {fakeKey} now", IntPtr.Zero);
         vm.SelectBasicTierCommand.Execute(null);
         vm.PickModel(new QuickModelChoice("local", "m-local", "local · m-local", false));
-        Assert.True(vm.IsSecretBlocked);
+        Assert.False(vm.IsSecretBlocked);
 
-        // Part 3: Local active route with explicit source still checks cloud Basic when Transliteration is enabled.
+        // Part 3: Local Standard tier (without dedicated override) still checks cloud Basic when Transliteration is enabled.
+        settings.StandardProvider = "local";
         vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+        vm.SelectStandardTierCommand.Execute(null);
         Assert.True(vm.IsSecretBlocked);
+        settings.StandardProvider = "cloud-a";
 
         // Part 4: One-time AllowOnce on Cloud A must NOT leak when switching tier or picking Cloud B.
         settings.Transliteration = false;

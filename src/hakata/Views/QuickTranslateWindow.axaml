@@ -139,18 +139,19 @@
                   Click="OnModelButtonClick"
                   ToolTip.Tip="{loc:Tr Quick_ModelButtonTip}"
                   AutomationProperties.Name="{loc:Tr Quick_ModelButtonName}">
-            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2" VerticalAlignment="Center">
               <TextBlock x:Name="ModelLabelText"
+                         Grid.Column="0"
                          Text="{Binding ModelLabel}"
                          FontSize="11"
                          Foreground="{DynamicResource TextMuted}"
                          TextTrimming="CharacterEllipsis"
                          MaxWidth="150"
                          VerticalAlignment="Center"/>
-              <mi:MaterialIcon Kind="ChevronDown" IconSize="12"
+              <mi:MaterialIcon Grid.Column="1" Kind="ChevronDown" IconSize="12"
                                Foreground="{DynamicResource TextFaint}"
                                VerticalAlignment="Center"/>
-            </StackPanel>
+            </Grid>
             <Button.Flyout>
               <Flyout Placement="Bottom" VerticalOffset="4">
                 <Flyout.FlyoutPresenterClasses>
@@ -226,8 +227,8 @@
                      Text="{Binding SourceText, Mode=TwoWay}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
-                     MinHeight="40" MaxHeight="130"
-                     FontSize="13"
+                     MinHeight="36" MaxHeight="126"
+                     FontSize="13" LineHeight="18"
                      PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
                      AutomationProperties.Name="{loc:Tr Quick_SourceName}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="6,0,0,0">
@@ -251,8 +252,8 @@
                             AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
             </StackPanel>
           </Grid>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0"
-                      IsVisible="{Binding HasDetectedOrRuleBadge}">
+          <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,4,0,0"
+                     IsVisible="{Binding HasDetectedOrRuleBadge}">
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
                     IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     ToolTip.Tip="{loc:Tr Common_LockDetectedTip}"
@@ -264,7 +265,7 @@
                          Text="{Binding RuleBadgeText}"
                          IsVisible="{Binding HasRuleBadge}"
                          Foreground="{DynamicResource AccentForeground}"/>
-          </StackPanel>
+          </WrapPanel>
         </Grid>
       </Border>
 
@@ -286,7 +287,7 @@
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"/>
           </Grid>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+          <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" HorizontalAlignment="Right">
             <Button x:Name="ClearSecretButton"
                     Content="{loc:Tr Common_Clear}"
                     Command="{Binding ClearSourceCommand}"
@@ -315,13 +316,13 @@
                     Padding="8,2" FontSize="11" MinHeight="0"
                     ToolTip.Tip="{loc:Tr Common_TranslateSafelyTip}"
                     AutomationProperties.Name="{loc:Tr Common_TranslateSafelyName}"/>
-          </StackPanel>
+          </WrapPanel>
         </Grid>
       </Border>
 
       <!-- Translation output (editable when idle, auto-scrolls while streaming) -->
       <Grid Grid.Row="4">
-        <ScrollViewer x:Name="OutputScroll" MaxHeight="320" Padding="12,10,36,10">
+        <ScrollViewer x:Name="OutputScroll" MaxHeight="320" Padding="12,10,46,10">
           <StackPanel Classes.stale="{Binding IsOutputStale}" Spacing="6">
             <TextBox x:Name="OutputBox"
                      Classes="bare"
@@ -376,8 +377,8 @@
                          Foreground="{DynamicResource AccentForeground}"
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <Grid Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,8,0" VerticalAlignment="Center">
+          <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+            <Grid x:Name="StatusArea" Grid.Row="1" Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,8,0" VerticalAlignment="Center">
               <SelectableTextBlock x:Name="StatusText"
                                    Grid.Column="0"
                                    Classes="muted"
@@ -399,7 +400,7 @@
               </Button>
             </Grid>
 
-            <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
+            <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
               <Button Content="{loc:Tr Common_Translate}"
                       Command="{Binding TranslateCommand}"
                       IsVisible="{Binding !IsBusy}"

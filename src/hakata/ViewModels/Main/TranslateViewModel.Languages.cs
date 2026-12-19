@@ -60,6 +60,8 @@ public sealed partial class TranslateViewModel
         var to = ResolveTarget(settings.TargetLang);
         if (from == "auto" || !TargetLanguages.Any(l => l.Iso == from)) return;
         SetDetectedLang("");
+        var trimmedInput = (InputText ?? "").Trim();
+        manualTargetForText = trimmedInput.Length > 0 ? trimmedInput : null;
         SetLanguages(to, from, markStale: true);
     }
 
@@ -120,7 +122,14 @@ public sealed partial class TranslateViewModel
 
     partial void OnTargetTextChanged(string? value)
     {
-        if (!syncingLanguages) OnLanguageInputChanged();
+        if (syncingLanguages) return;
+        if (ConcreteTargetIso() is { } typedIso &&
+            !string.Equals(typedIso, lastTargetIso, StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmedInput = (InputText ?? "").Trim();
+            manualTargetForText = trimmedInput.Length > 0 ? trimmedInput : null;
+        }
+        OnLanguageInputChanged();
     }
 
     partial void OnSourceSelectedChanged(LangItem? value)

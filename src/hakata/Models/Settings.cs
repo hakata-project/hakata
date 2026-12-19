@@ -304,6 +304,7 @@ public sealed class AppSettings
             return null;
         if (LanguageRouteRules is not { Count: > 0 })
             return null;
+        string? familyTarget = null;
         string? wildcardTarget = null;
         foreach (var rule in LanguageRouteRules)
         {
@@ -311,13 +312,15 @@ public sealed class AppSettings
             var ruleSrc = rule.SourceIso?.Trim() ?? "";
             var ruleTgt = rule.TargetIso?.Trim() ?? "";
             if (ruleSrc.Length == 0 || ruleTgt.Length == 0) continue;
-            if (string.Equals(ruleTgt, src, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Languages.SameLanguageFamily(ruleTgt, src)) continue;
             if (string.Equals(ruleSrc, src, StringComparison.OrdinalIgnoreCase))
                 return ruleTgt;
+            if (familyTarget is null && Languages.SameLanguageFamily(ruleSrc, src))
+                familyTarget = ruleTgt;
             if (wildcardTarget is null && string.Equals(ruleSrc, AnyOtherLanguageIso, StringComparison.Ordinal))
                 wildcardTarget = ruleTgt;
         }
-        return wildcardTarget;
+        return familyTarget ?? wildcardTarget;
     }
 
     /// <summary>True when Quick Translate has a dedicated provider, model, or reasoning-effort override.</summary>
@@ -403,9 +406,12 @@ public sealed class AppSettings
         if (!HasQuickTranslateModelOverride)
             return fallback;
         var hasProvider = !string.IsNullOrWhiteSpace(QuickTranslateProvider);
+        var hasModel = !string.IsNullOrWhiteSpace(QuickTranslateModel);
         var connection = hasProvider ? Connection(QuickTranslateProvider) : Connection(fallback.Provider);
         var model = FirstNonEmpty(QuickTranslateModel, hasProvider ? connection.Model : fallback.Model).Trim();
-        var effort = FirstNonEmpty(QuickTranslateEffort, fallback.Effort).Trim();
+        // Do not leak a tier's reasoning effort (e.g. BestEffort="high") onto a different Quick Translate provider/model.
+        var effortFallback = (hasProvider || hasModel) ? ReasoningEffort : fallback.Effort;
+        var effort = FirstNonEmpty(QuickTranslateEffort, effortFallback).Trim();
         return MakeRoute(connection, model, effort);
     }
 

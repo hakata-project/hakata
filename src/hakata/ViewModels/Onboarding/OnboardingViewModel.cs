@@ -45,6 +45,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     bool providersEdited;
     int? editingIndex;
     ProviderConfig? editingOriginal;
+    string? editingOriginalName;
     Dictionary<string, ModelPrice>? draftModelPrices;
     bool localScanStarted;
     bool syncingTargetLang;
@@ -53,9 +54,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     /// <summary>A provider already queued on Step 2 when the user adds more than one.</summary>
     public sealed class AddedProviderItem
     {
-        internal AddedProviderItem(ProviderConfig config) => Config = config;
+        internal AddedProviderItem(ProviderConfig config, string? originalName = null)
+        {
+            Config = config;
+            OriginalName = originalName;
+        }
 
         public ProviderConfig Config { get; }
+        internal string? OriginalName { get; }
 
         public string DisplayLabel =>
             Config.Name.Trim().Length > 0
@@ -243,7 +249,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         foreach (var existing in settings.Providers)
         {
             if (!string.IsNullOrWhiteSpace(existing.BaseUrl))
-                AddedProviders.Add(new AddedProviderItem(CloneProvider(existing)));
+                AddedProviders.Add(new AddedProviderItem(CloneProvider(existing), existing.Name?.Trim()));
         }
         isRerun = settings.OnboardingCompleted || AddedProviders.Count > 0;
         if (isRerun)
@@ -634,10 +640,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         var insertAt = editingIndex is { } idx
             ? Math.Clamp(idx, 0, AddedProviders.Count)
             : AddedProviders.Count;
-        AddedProviders.Insert(insertAt, new AddedProviderItem(BuildDraftConfig()));
+        AddedProviders.Insert(insertAt, new AddedProviderItem(BuildDraftConfig(), editingOriginalName));
         providersEdited = true;
         editingIndex = null;
         editingOriginal = null;
+        editingOriginalName = null;
 
         // Pick the next preset not yet in AddedProviders so adding a second provider feels effortless
         var nextPreset = PickNextUnusedPreset();
@@ -678,6 +685,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         // Preserve the current draft before loading the clicked chip into the form.
         // If an edited draft fails validation, refuse to switch chips instead of silently dropping it.
         ProviderConfig? stashed = null;
+        string? stashedOriginalName = null;
         int? stashIndex = null;
         if (draftDirty)
         {
@@ -685,11 +693,13 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             if (err is null)
             {
                 stashed = BuildDraftConfig();
+                stashedOriginalName = editingOriginalName;
                 stashIndex = editingIndex;
             }
             else if (editingOriginal is not null && DraftMatchesConfig(editingOriginal))
             {
                 stashed = editingOriginal;
+                stashedOriginalName = editingOriginalName;
                 stashIndex = editingIndex;
             }
             else
@@ -703,13 +713,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         if (stashed is not null)
         {
             var insertAt = stashIndex is { } si ? Math.Clamp(si, 0, AddedProviders.Count) : AddedProviders.Count;
-            AddedProviders.Insert(insertAt, new AddedProviderItem(stashed));
+            AddedProviders.Insert(insertAt, new AddedProviderItem(stashed, stashedOriginalName));
             if (insertAt <= index)
                 index++;
         }
 
         editingIndex = index;
         editingOriginal = CloneProvider(item.Config);
+        editingOriginalName = item.OriginalName;
 
         var match = Presets.FirstOrDefault(p =>
                 p.BaseUrl.Length > 0 &&
@@ -805,7 +816,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             ConnectionStatus = Loc.T("Onboarding_Provider_Testing");
 
             var result = await ProviderProbeService.ProbeAsync(
-                http, settingsService, url, ApiKey, includeAudio: false, ct: cts.Token);
+                http, settingsService, url, ApiKey, settingsService.Settings.CustomHeaders, includeAudio: false, ct: cts.Token);
             if (disposed || cts.IsCancellationRequested) return;
 
             if (!result.Succeeded)
@@ -886,8 +897,9 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         if (editingOriginal is not null)
         {
             var insertAt = editingIndex is { } idx ? Math.Clamp(idx, 0, AddedProviders.Count) : AddedProviders.Count;
-            AddedProviders.Insert(insertAt, new AddedProviderItem(editingOriginal));
+            AddedProviders.Insert(insertAt, new AddedProviderItem(editingOriginal, editingOriginalName));
             editingOriginal = null;
+            editingOriginalName = null;
             editingIndex = null;
         }
         draftDirty = false;
@@ -1015,16 +1027,53 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         string.Equals(ApiKey.Trim(), (cfg.ApiKey ?? "").Trim(), StringComparison.Ordinal) &&
         string.Equals(Model.Trim(), (cfg.Model ?? "").Trim(), StringComparison.Ordinal);
 
-    List<ProviderConfig> CollectConfiguredProviders()
+    List<AddedProviderItem> CollectConfiguredProviderItems()
     {
-        var list = AddedProviders.Select(p => p.Config).ToList();
+        var list = AddedProviders.ToList();
         var includeDraft = !draftSkipped && (list.Count == 0 || draftDirty) && ValidateProviderStep() is null;
         if (includeDraft)
         {
             var insertAt = editingIndex is { } idx ? Math.Clamp(idx, 0, list.Count) : list.Count;
-            list.Insert(insertAt, BuildDraftConfig());
+            list.Insert(insertAt, new AddedProviderItem(BuildDraftConfig(), editingOriginalName));
         }
         return list;
+    }
+
+    List<ProviderConfig> CollectConfiguredProviders() =>
+        CollectConfiguredProviderItems().Select(p => p.Config).ToList();
+
+    static void ReconcileSlot(
+        ref string provider,
+        ref string model,
+        ref string? effort,
+        IReadOnlyDictionary<string, string> renamed,
+        IReadOnlyList<ProviderConfig> configured,
+        bool primaryChanged)
+    {
+        var trimmed = provider?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            if (primaryChanged)
+            {
+                model = "";
+                if (effort is not null) effort = "";
+            }
+            return;
+        }
+        if (renamed.TryGetValue(trimmed, out var nextName))
+        {
+            provider = nextName;
+            return;
+        }
+        var existing = configured.FirstOrDefault(p => ProviderConfig.SameName(p.Name, trimmed));
+        if (existing is not null)
+        {
+            provider = existing.Name;
+            return;
+        }
+        provider = "";
+        model = "";
+        if (effort is not null) effort = "";
     }
 
     void Finish()
@@ -1033,11 +1082,51 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         var settings = settingsService.Settings;
         ApplyAppearanceTo(settings);
 
-        var configured = CollectConfiguredProviders();
-        if (configured.Count > 0)
+        var configuredItems = CollectConfiguredProviderItems();
+        if (configuredItems.Count > 0)
         {
+            var oldPrimaryName = settings.Providers.FirstOrDefault()?.Name?.Trim() ?? "";
+            var configured = configuredItems.Select(i => i.Config).ToList();
+            var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in configuredItems)
+            {
+                var orig = item.OriginalName?.Trim() ?? "";
+                var current = item.Config.Name?.Trim() ?? "";
+                if (orig.Length > 0 && current.Length > 0 && !renamed.ContainsKey(orig))
+                    renamed[orig] = current;
+            }
+            var newPrimaryOrig = configuredItems[0].OriginalName?.Trim() ?? "";
+            var newPrimaryName = configured[0].Name?.Trim() ?? "";
+            var primaryChanged = oldPrimaryName.Length > 0 &&
+                !ProviderConfig.SameName(oldPrimaryName, newPrimaryOrig) &&
+                !ProviderConfig.SameName(oldPrimaryName, newPrimaryName);
+
             settings.Providers.Clear();
             settings.Providers.AddRange(configured);
+
+            var bp = settings.BasicProvider; var bm = settings.BasicModel; string? be = settings.BasicEffort;
+            ReconcileSlot(ref bp, ref bm, ref be, renamed, configured, primaryChanged);
+            settings.BasicProvider = bp; settings.BasicModel = bm; settings.BasicEffort = be!;
+
+            var sp = settings.StandardProvider; var sm = settings.StandardModel; string? se = settings.StandardEffort;
+            ReconcileSlot(ref sp, ref sm, ref se, renamed, configured, primaryChanged);
+            settings.StandardProvider = sp; settings.StandardModel = sm; settings.StandardEffort = se!;
+
+            var xp = settings.BestProvider; var xm = settings.BestModel; string? xe = settings.BestEffort;
+            ReconcileSlot(ref xp, ref xm, ref xe, renamed, configured, primaryChanged);
+            settings.BestProvider = xp; settings.BestModel = xm; settings.BestEffort = xe!;
+
+            var qp = settings.QuickTranslateProvider; var qm = settings.QuickTranslateModel; string? qe = settings.QuickTranslateEffort;
+            ReconcileSlot(ref qp, ref qm, ref qe, renamed, configured, primaryChanged);
+            settings.QuickTranslateProvider = qp; settings.QuickTranslateModel = qm; settings.QuickTranslateEffort = qe!;
+
+            var sttP = settings.SpeechProvider; var sttM = settings.SpeechModel; string? noEffort = null;
+            ReconcileSlot(ref sttP, ref sttM, ref noEffort, renamed, configured, primaryChanged);
+            settings.SpeechProvider = sttP; settings.SpeechModel = sttM;
+
+            var ttsP = settings.SoundProvider; var ttsM = settings.SoundModel;
+            ReconcileSlot(ref ttsP, ref ttsM, ref noEffort, renamed, configured, primaryChanged);
+            settings.SoundProvider = ttsP; settings.SoundModel = ttsM;
         }
 
         if (SelectedTargetLang is { Iso.Length: > 0 } target)

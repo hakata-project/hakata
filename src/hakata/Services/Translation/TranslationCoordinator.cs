@@ -111,13 +111,19 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null,
         Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null,
-        bool saveToHistory = true, ProviderRoute? routeOverride = null) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride));
+        bool saveToHistory = true, ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride));
+
+    static bool RoutesDiffer(ProviderRoute a, ProviderRoute b) =>
+        !string.Equals(a.BaseUrl, b.BaseUrl, StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(a.Model, b.Model, StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(a.ApiKey, b.ApiKey, StringComparison.Ordinal) ||
+        !string.Equals(a.Effort, b.Effort, StringComparison.OrdinalIgnoreCase);
 
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress,
         Func<string, string>? resolveTarget, TranslationOptions? optionsOverride, bool saveToHistory,
-        ProviderRoute? routeOverride)
+        ProviderRoute? routeOverride, bool detectOnRouteOverride)
     {
         using var runCts = Begin();
         try
@@ -130,8 +136,27 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             {
                 TokenUsage? detected = null;
                 var detectSample = TextRules.SafePrefix(text, 4000);
-                var detectRoute = settings.Route(QualityTier.Basic);
-                var iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
+                var useOverrideForDetect = detectOnRouteOverride && routeOverride is not null;
+                var detectRoute = useOverrideForDetect ? routeOverride! : settings.Route(QualityTier.Basic);
+                string iso;
+                if (useOverrideForDetect)
+                {
+                    iso = await provider.DetectWithRouteAsync(detectSample, detectRoute, ct, u => detected = u);
+                }
+                else
+                {
+                    try
+                    {
+                        iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
+                    }
+                    catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
+                        RoutesDiffer(mainRoute, detectRoute))
+                    {
+                        // Basic tier (e.g. a stopped local server or bad key) failed: fall back to the active route.
+                        detectRoute = mainRoute;
+                        iso = await provider.DetectWithRouteAsync(detectSample, mainRoute, ct, u => detected = u);
+                    }
+                }
                 // the detect request is paid even when it answers nothing: it rides the run's entry
                 AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""), detectRoute);
                 ct.ThrowIfCancellationRequested();
@@ -283,8 +308,29 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     /// a translation the user started meanwhile.
     /// </summary>
     public Task<(string Source, string Translation)> TransliterationAsync(
-        string source, string output, string from, string to, Action<TokenUsage>? onUsage = null) =>
-        RunExtraAsync(auxSlot, ct => provider.TransliterationAsync(source, output, from, to, ct, onUsage));
+        string source, string output, string from, string to, Action<TokenUsage>? onUsage = null,
+        ProviderRoute? routeOverride = null, bool useRouteOverride = false, Action<ProviderRoute>? onRouteUsed = null) =>
+        RunExtraAsync(auxSlot, async ct =>
+        {
+            if (useRouteOverride && routeOverride is not null)
+            {
+                onRouteUsed?.Invoke(routeOverride);
+                return await provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage);
+            }
+
+            var basicRoute = settings.Route(QualityTier.Basic);
+            try
+            {
+                onRouteUsed?.Invoke(basicRoute);
+                return await provider.TransliterationAsync(source, output, from, to, ct, onUsage);
+            }
+            catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
+                routeOverride is not null && RoutesDiffer(routeOverride, basicRoute))
+            {
+                onRouteUsed?.Invoke(routeOverride);
+                return await provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage);
+            }
+        });
 
     /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.</summary>
     public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true, ProviderRoute? route = null)
