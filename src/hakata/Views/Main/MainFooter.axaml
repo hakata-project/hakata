@@ -10,8 +10,8 @@
           BorderThickness="0,1,0,0" Padding="14,0">
     <Grid RowDefinitions="Auto,Auto,Auto">
       <Grid Grid.Row="0" Height="6">
-        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,3" VerticalAlignment="Top"
-                     IsVisible="{Binding ShowProgress}" Background="Transparent"
+        <ProgressBar IsIndeterminate="{Binding ShowFooterProgress}" Height="3" Margin="0,0,0,3" VerticalAlignment="Top"
+                     IsVisible="{Binding ShowFooterProgress}" Background="Transparent"
                      Foreground="{DynamicResource AccentForeground}" AutomationProperties.Name="{loc:Tr Footer_ProgressName}"/>
       </Grid>
 

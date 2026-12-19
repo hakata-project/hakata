@@ -128,14 +128,20 @@ public sealed class GlossaryEntry : INotifyPropertyChanged
     {
         if (!enabled || string.IsNullOrWhiteSpace(source)) return false;
         if (kind == GlossaryRuleKind.TranslateAs && string.IsNullOrWhiteSpace(target)) return false;
-        var ruleFrom = from.Trim();
-        var ruleTo = to.Trim();
+        var ruleFrom = NormalizeScope(from);
+        var ruleTo = NormalizeScope(to);
         if (ruleTo.Length > 0 && !string.Equals(ruleTo, targetLang, StringComparison.OrdinalIgnoreCase))
             return false;
         if (ruleFrom.Length > 0 && !string.Equals(sourceLang, "auto", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(ruleFrom, sourceLang, StringComparison.OrdinalIgnoreCase))
             return false;
         return true;
+    }
+
+    static string NormalizeScope(string? iso)
+    {
+        var t = iso?.Trim() ?? "";
+        return t.Length == 0 || t == "*" || string.Equals(t, "auto", StringComparison.OrdinalIgnoreCase) ? "" : t;
     }
 
     bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>

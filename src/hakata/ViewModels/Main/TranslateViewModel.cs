@@ -96,6 +96,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool alternativesFailed;
     [ObservableProperty] private bool insightsVisible;
     [ObservableProperty] private bool insightsFailed;
+    [ObservableProperty] private WordInsight? popoverInsight;
+    [ObservableProperty] private bool popoverBusy;
+    [ObservableProperty] private string popoverStatus = "";
+    [ObservableProperty] private bool popoverFailed;
     [ObservableProperty] private string backTranslationText = "";
     [ObservableProperty] private string backTranslationDescription = "";
     [ObservableProperty] private bool backTranslationVisible;
@@ -108,8 +112,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool isExtraBusy;
     bool alternativesBusy;
     bool insightsBusy;
+    bool autoInsightsBusy;
     bool backTranslationBusy;
     bool applyInsightBusy;
+    bool hasFullInsightsScan;
+    Alternative? activeApplyingAlt;
     int alternativesGen;
     int insightsGen;
     int backTranslationGen;
@@ -168,6 +175,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true, settings.FavoriteLanguages);
         TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
+        settingsService.Saved += OnSettingsSaved;
         History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
         History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
@@ -214,6 +222,28 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         shownLanguages = CurrentLanguageSnapshot();
     }
 
+    void OnSettingsSaved()
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (disposed) return;
+            OnPropertyChanged(nameof(UseSmartInsightApply));
+            OnPropertyChanged(nameof(InsightApplyModeLabel));
+            OnPropertyChanged(nameof(InsightApplyModeTip));
+            SyncInsightsGlossaryState();
+        });
+    }
+
+    void ClearActiveApplyingAlt()
+    {
+        if (activeApplyingAlt is { } alt)
+        {
+            alt.IsApplying = false;
+            activeApplyingAlt = null;
+        }
+    }
+
     void OnLanguageChanged()
     {
         if (disposed) return;
@@ -230,7 +260,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Notify(nameof(ModelName), nameof(ModelMenuTitle), nameof(ModelMenuStatus),
             nameof(OptionsSummaryTip), nameof(StatusDisplay), nameof(StatusTip),
             nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip),
-            nameof(AlternativesTip));
+            nameof(AlternativesTip), nameof(InsightsTip), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip),
+            nameof(InsightsOverviewHeader), nameof(AllInsightsLinkLabel));
     }
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
@@ -299,7 +330,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     void OnDictationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DictationViewModel.IsTranscribing))
+        {
             OnPropertyChanged(nameof(ShowProgress));
+            OnPropertyChanged(nameof(ShowFooterProgress));
+        }
     }
 
     void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -307,10 +341,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
             OnPropertyChanged(nameof(CanSpeak));
         else if (e.PropertyName == nameof(SpeakViewModel.IsFetching))
+        {
             OnPropertyChanged(nameof(ShowProgress));
+            OnPropertyChanged(nameof(ShowFooterProgress));
+        }
         else if (e.PropertyName == nameof(SpeakViewModel.IsExporting))
         {
             OnPropertyChanged(nameof(ShowProgress));
+            OnPropertyChanged(nameof(ShowFooterProgress));
             OnPropertyChanged(nameof(CanExportSound));
         }
     }
@@ -325,6 +363,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(CanRunSecretAction));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(AlternativesTip));
+        OnPropertyChanged(nameof(InsightsTip));
+        OnPropertyChanged(nameof(UseSmartInsightApply));
+        OnPropertyChanged(nameof(InsightApplyModeLabel));
+        OnPropertyChanged(nameof(InsightApplyModeTip));
+        SyncInsightsGlossaryState();
         NotifySecretCommandsCanExecuteChanged();
         Usage?.RefreshForRoute();
     }
@@ -467,6 +510,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool NotBusy => !IsBusy;
     public bool IsStreamingToShown => IsBusy && shown == run;
     public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting || Speak.IsFetching || Dictation.IsTranscribing;
+    /// <summary>Hides the main footer progress bar while the anchored nuance popover displays its own.</summary>
+    public bool ShowFooterProgress => ShowProgress && !PopoverBusy;
     public bool ShowStaleBanner => IsStale && NotBusy;
     public bool ShowStaleStatus => IsStale && !IsBusy && !IsError && showingStaleStatus;
     public bool CanRunSecretAction => HasProvider && NotBusy;
@@ -567,9 +612,157 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public string AlternativesTip => Loc.T("Workspace_AlternativesTip", settings.Options.AlternativesCount);
 
+    public string InsightsTip
+    {
+        get
+        {
+            if (!InsightsVisible && !IsStale && Insights.Count > 0)
+            {
+                var edited = AppliedInsightsCount;
+                return edited > 0
+                    ? Loc.T("Workspace_InsightsTipReadyEdited", Insights.Count, edited)
+                    : Loc.T("Workspace_InsightsTipReady", Insights.Count);
+            }
+            return Loc.T("Workspace_InsightsTipShortcut");
+        }
+    }
+
+    /// <summary>True when clicking a word-insight variant uses AI grammar adaptation; false for instant local replace.</summary>
+    public bool UseSmartInsightApply
+    {
+        get => settings.InsightsApplyMode == InsightApplyMode.SmartAi;
+        set
+        {
+            var next = value ? InsightApplyMode.SmartAi : InsightApplyMode.InstantLocal;
+            if (settings.InsightsApplyMode == next) return;
+            settingsService.TryMutate(s => s.InsightsApplyMode = next, Loc.T("VM_Translate_SettingsSaveFailed"), m => Status = m);
+            OnPropertyChanged(nameof(UseSmartInsightApply));
+            OnPropertyChanged(nameof(InsightApplyModeLabel));
+            OnPropertyChanged(nameof(InsightApplyModeTip));
+        }
+    }
+
+    public string InsightApplyModeLabel => UseSmartInsightApply
+        ? Loc.T("Workspace_InsightApplyMode_Smart")
+        : Loc.T("Workspace_InsightApplyMode_Local");
+
+    public string InsightApplyModeTip => UseSmartInsightApply
+        ? Loc.T("Workspace_InsightApplyMode_SmartTip")
+        : Loc.T("Workspace_InsightApplyMode_LocalTip");
+
+    public string InsightsOverviewHeader
+    {
+        get
+        {
+            if (Insights.Count == 0) return Loc.T("Workspace_InsightsOverviewTitle");
+            var edited = AppliedInsightsCount;
+            return edited > 0
+                ? Loc.T("Workspace_InsightsOverviewTitleEdited", Insights.Count, edited)
+                : Loc.T("Workspace_InsightsOverviewTitleCount", Insights.Count);
+        }
+    }
+
+    public int AppliedInsightsCount
+    {
+        get
+        {
+            if (IsStale || Insights.Count == 0) return 0;
+            var count = 0;
+            foreach (var item in Insights)
+                if (item is { CanRevertWord: true }) count++;
+            return count;
+        }
+    }
+    public bool HasAppliedInsightEdits => AppliedInsightsCount > 0;
+    public bool HasCachedInsightsIndicator => !InsightsVisible && !IsStale && Insights.Count > 0;
+    public bool HasMultipleInsights => Insights.Count > 1;
+    public string AllInsightsLinkLabel => Loc.T("Workspace_AllNuancesCount", Insights.Count);
+
+    public int PopoverInsightIndex
+    {
+        get
+        {
+            if (PopoverInsight is null || Insights.Count == 0) return 0;
+            for (var i = 0; i < Insights.Count; i++)
+                if (ReferenceEquals(Insights[i], PopoverInsight))
+                    return i + 1;
+            return 0;
+        }
+    }
+
+    public bool CanStepPopoverInsights => Insights.Count > 1 && PopoverInsightIndex > 0;
+    public bool CanStepPopoverNow => CanStepPopoverInsights && !PopoverBusy && !IsExtraBusy;
+    public string PopoverStepLabel => CanStepPopoverInsights ? $"{PopoverInsightIndex} / {Insights.Count}" : "";
+
+    /// <summary>Steps to the previous or next loaded insight inside the anchored popover.</summary>
+    public WordInsight? StepPopoverInsight(int delta)
+    {
+        if (PopoverBusy || IsExtraBusy || Insights.Count <= 1 || PopoverInsight is null) return null;
+        var idx = PopoverInsightIndex - 1;
+        if (idx < 0) return null;
+        var nextIdx = ((idx + delta) % Insights.Count + Insights.Count) % Insights.Count;
+        var next = Insights[nextIdx];
+        if (next is null) return null;
+        next.SyncActiveState();
+        next.SyncGlossaryState(settings.Options.Glossary, EffectiveFrom(ResolveSource("auto")), ResolveTarget(settings.TargetLang));
+        PopoverInsight = next;
+        PopoverFailed = false;
+        PopoverStatus = "";
+        return next;
+    }
+
+    public void NotifyInsightIndicatorsChanged()
+    {
+        OnPropertyChanged(nameof(AppliedInsightsCount));
+        OnPropertyChanged(nameof(HasAppliedInsightEdits));
+        OnPropertyChanged(nameof(HasCachedInsightsIndicator));
+        OnPropertyChanged(nameof(InsightsTip));
+        OnPropertyChanged(nameof(InsightsOverviewHeader));
+        OnPropertyChanged(nameof(HasMultipleInsights));
+        OnPropertyChanged(nameof(AllInsightsLinkLabel));
+        OnPropertyChanged(nameof(PopoverInsightIndex));
+        OnPropertyChanged(nameof(CanStepPopoverInsights));
+        OnPropertyChanged(nameof(CanStepPopoverNow));
+        OnPropertyChanged(nameof(PopoverStepLabel));
+    }
+
+    partial void OnInsightsChanged(List<WordInsight> value) => NotifyInsightIndicatorsChanged();
+
+    partial void OnInsightsVisibleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasCachedInsightsIndicator));
+        OnPropertyChanged(nameof(InsightsTip));
+    }
+
+    public bool HasPopoverInsight => PopoverInsight is not null;
+    public bool HasPopoverStatus => !string.IsNullOrEmpty(PopoverStatus);
+    public bool HasPopoverInsightAndStatus => HasPopoverInsight && HasPopoverStatus;
+    internal bool IsPopoverOpen { get; set; }
+
+    partial void OnPopoverInsightChanged(WordInsight? value)
+    {
+        OnPropertyChanged(nameof(HasPopoverInsight));
+        OnPropertyChanged(nameof(HasPopoverInsightAndStatus));
+        OnPropertyChanged(nameof(PopoverInsightIndex));
+        OnPropertyChanged(nameof(CanStepPopoverInsights));
+        OnPropertyChanged(nameof(CanStepPopoverNow));
+        OnPropertyChanged(nameof(PopoverStepLabel));
+    }
+
+    partial void OnPopoverStatusChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPopoverStatus));
+        OnPropertyChanged(nameof(HasPopoverInsightAndStatus));
+    }
+    partial void OnPopoverBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowFooterProgress));
+        OnPropertyChanged(nameof(CanStepPopoverNow));
+    }
+
     public bool CanApplyAlternative => !IsStale && !IsStreamingToShown;
 
-    public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure;
+    public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
@@ -603,6 +796,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(CanApplyInsight));
         OnPropertyChanged(nameof(CanApplyAlternative));
         OnPropertyChanged(nameof(CanSpeak));
+        NotifyInsightIndicatorsChanged();
         NotifyStatusPresentation();
         NotifyExtrasCanExecuteChanged();
         NotifyRevertState(includeOriginal: false);
@@ -629,7 +823,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(HasOutput));
         }
         if (string.IsNullOrWhiteSpace(oldValue) != string.IsNullOrWhiteSpace(newValue))
+        {
             OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(CanApplyInsight));
+        }
         if (!IsBusy && !IsStale)
         {
             OnPropertyChanged(nameof(ExtrasEnabled));
@@ -638,7 +835,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         }
         if (!suppressOutputEdit && !IsStreamingToShown)
         {
+            CancelQuietAutoInsights();
             ClearBackTranslationState();
+            SyncInsightsWithManualOutputEdit(newValue);
             if (string.IsNullOrEmpty(newValue))
                 IsStale = false;
             if (isPartialFailure)
@@ -673,7 +872,69 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     void RevertOutput()
     {
         if (IsStreamingToShown || History.Current is not { OriginalOutput.Length: > 0 } current) return;
+        var wasInsights = insightsBusy || autoInsightsBusy;
+        var wasApplying = applyInsightBusy;
+        if (wasInsights && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
+        activeInsightsDismiss = null;
+        insightsGen++;
+        applyInsightGen++;
+        if (wasInsights) coordinator.CancelInsights();
+        if (wasApplying) coordinator.CancelApplyInsight();
+        insightsBusy = false;
+        autoInsightsBusy = false;
+        applyInsightBusy = false;
+        ClearActiveApplyingAlt();
+        PopoverBusy = false;
+        PopoverStatus = "";
+        PopoverFailed = false;
+        if (wasInsights)
+        {
+            InsightsDescription = "";
+            InsightsFailed = false;
+            if (Insights.Count == 0) InsightsVisible = false;
+        }
+        UpdateExtraBusy();
+
         ApplyOutputChange(current, current.OriginalOutput);
+        var insightsToReset = Insights.Count > 0 ? Insights : current.Insights;
+        var originalText = current.OriginalOutput;
+        var anyMatchesOriginal = insightsToReset.Count > 0 && insightsToReset.Exists(i =>
+            i is not null &&
+            ((!string.IsNullOrWhiteSpace(i.Original) && InsightMatcher.TryFindBounded(originalText, i.Original.Trim(), StringComparison.OrdinalIgnoreCase, out _)) ||
+             (!string.IsNullOrWhiteSpace(i.Current) && InsightMatcher.TryFindBounded(originalText, i.Current.Trim(), StringComparison.OrdinalIgnoreCase, out _))));
+
+        if (insightsToReset.Count > 0 && !anyMatchesOriginal)
+        {
+            hasFullInsightsScan = false;
+            Insights = [];
+            InsightsVisible = false;
+            InsightsFailed = false;
+            InsightsDescription = "";
+            PopoverInsight = null;
+            if (settings.SaveExtras || current.InsightsJson.Length > 0)
+                History.SaveInsights(current, []);
+        }
+        else
+        {
+            foreach (var insight in insightsToReset)
+            {
+                if (insight is null) continue;
+                if (!string.IsNullOrWhiteSpace(insight.Original))
+                    insight.Current = insight.Original;
+                insight.ActiveVariant = "";
+                insight.SyncActiveState();
+            }
+            if (PopoverInsight is { } pop && !insightsToReset.Contains(pop))
+            {
+                if (!string.IsNullOrWhiteSpace(pop.Original))
+                    pop.Current = pop.Original;
+                pop.ActiveVariant = "";
+                pop.SyncActiveState();
+            }
+            if ((settings.SaveExtras || current.InsightsJson.Length > 0) && insightsToReset.Count > 0)
+                History.SaveInsights(current, insightsToReset);
+        }
+        NotifyInsightIndicatorsChanged();
         ShowVersionDiff = false;
         Status = Loc.T("VM_Translate_Reverted");
         NotifyRevertState();
@@ -716,7 +977,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         if (!outputDirty) return;
         outputDirty = false;
         if (History.Current is { } current)
+        {
             History.SaveOutput(current, OutputText);
+            if (settings.SaveExtras && Insights.Count > 0)
+                History.SaveInsights(current, Insights);
+        }
     }
 
     public bool HasTranslitSource => TranslitSource.Length > 0;
@@ -739,6 +1004,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(IsStreamingToShown));
         TranslateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ShowFooterProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
@@ -756,9 +1022,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnIsExtraBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ShowFooterProgress));
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
+        OnPropertyChanged(nameof(CanStepPopoverNow));
         NotifyExtrasCanExecuteChanged();
     }
 
@@ -766,6 +1034,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         AlternativesCommand.NotifyCanExecuteChanged();
         InsightsCommand.NotifyCanExecuteChanged();
+        RefreshInsightsCommand.NotifyCanExecuteChanged();
         BackTranslateCommand.NotifyCanExecuteChanged();
     }
 
@@ -785,6 +1054,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         disposed = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
+        settingsService.Saved -= OnSettingsSaved;
         History.PropertyChanged -= OnHistoryPropertyChanged;
         Presets.PropertyChanged -= OnPresetsPropertyChanged;
         Chrome.OptionsEdited -= OnChromeOptionsEdited;

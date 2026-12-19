@@ -37,6 +37,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
     Task TranslateViewModel.IKeyboardHost.OpenSettingsAsync() => OpenSettingsAsync();
+    Task<bool> TranslateViewModel.IKeyboardHost.TriggerInsightsShortcutAsync() => WorkspaceView.TriggerInsightsShortcutAsync();
     async Task<string?> TranslateViewModel.IKeyboardHost.GetClipboardTextAsync() =>
         Clipboard is { } cb ? await cb.TryGetTextAsync() : null;
     async Task<bool> TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text)
@@ -103,10 +104,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             createQuickTranslateWindow,
             () => Clipboard,
             () => closed,
-            (src, from, to, entry, outputOverride) =>
+            (src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan) =>
             {
                 if (closed) return;
-                ViewModel.LoadFromQuickTranslate(src, from, to, entry, outputOverride);
+                ViewModel.LoadFromQuickTranslate(src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan);
                 ShowFromTray();
             },
             tab =>
@@ -138,6 +139,13 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         SidebarSplitter.DragCompleted += (_, _) =>
             ViewModel.Chrome.SidebarWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
         SizeChanged += (_, _) => ApplySidebarColumn();
+        PositionChanged += (_, _) => WorkspaceView.HandleHostWindowPositionChanged();
+        Deactivated += (_, _) => WorkspaceView.HandleHostWindowDeactivated();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty && WindowState == WindowState.Minimized)
+                WorkspaceView.TryCloseWordInsightPopover();
+        };
         ApplySidebarColumn();
 
         HeaderView.SettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync());
@@ -296,6 +304,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             if (alt || meta) return;
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (shortcut == ShortcutKey.Escape && !ctrl && !shift && WorkspaceView.TryCloseWordInsightPopover())
+            {
+                e.Handled = true;
+                return;
+            }
             var allowPasteShortcut = !IsInOtherTextBox(e.Source);
             var allowWorkspaceShortcuts = !IsInAuxiliaryInput(e.Source);
             var allowEscapeCancel = shortcut != ShortcutKey.Escape || ShouldAllowEscapeCancel(e.Source);
@@ -380,6 +393,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         Key.C => ShortcutKey.C,
         Key.S => ShortcutKey.S,
         Key.B => ShortcutKey.B,
+        Key.I => ShortcutKey.I,
         Key.OemComma => ShortcutKey.Comma,
         Key.P => ShortcutKey.P,
         Key.Escape => ShortcutKey.Escape,
@@ -393,6 +407,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     async Task OpenOnboardingAsync()
     {
         if (closed || settingsOpen || createOnboardingWindow is null) return;
+        WorkspaceView.TryCloseWordInsightPopover();
         settingsOpen = true;
         try
         {
@@ -411,6 +426,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     async Task OpenSettingsAsync(int? tab = null)
     {
         if (closed || settingsOpen) return;
+        WorkspaceView.TryCloseWordInsightPopover();
         settingsOpen = true;
         var launchOnboarding = false;
         try
@@ -546,6 +562,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     internal void HideToTray()
     {
         if (closed || settingsOpen) return;
+        WorkspaceView.TryCloseWordInsightPopover();
         ViewModel.CommitOutputEdit();
         wasMaximizedBeforeTray = WindowState == WindowState.Maximized;
         if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);

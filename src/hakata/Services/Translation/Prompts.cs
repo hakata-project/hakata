@@ -3,6 +3,26 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
+/// <summary>Optional steering direction when requesting more nuance variants for a word.</summary>
+public enum InsightSteering
+{
+    None,
+    Formal,
+    Casual,
+    Shorter,
+}
+
+/// <summary>Per-request options for Word Insights ("nuance variants for individual words").</summary>
+public sealed record InsightRequestOptions(
+    int MaxWords = AppSettings.DefaultInsightsMaxWords,
+    int VariantsPerWord = AppSettings.DefaultInsightsVariantsPerWord,
+    string ExplanationLanguage = "English",
+    string? FocusPhrase = null,
+    bool FocusIsFromOutput = false,
+    string? StyleContext = null,
+    IReadOnlyList<string>? ExcludeVariants = null,
+    InsightSteering Steering = InsightSteering.None);
+
 /// <summary>Prompt shapes for each text-mode feature.</summary>
 public static class Prompts
 {
@@ -157,17 +177,135 @@ public static class Prompts
                (IsAutoSource(from) ? "" : $" Source: {Languages.NameOf(from)}.") + FenceNote(fence);
     }
 
-    public static string InsightsSystem(string from, string to, string? fence = null)
+    public static string InsightsSystem(string from, string to, string? fence = null) =>
+        InsightsSystem(from, to, new InsightRequestOptions(), fence);
+
+    public static string InsightsSystem(string from, string to, InsightRequestOptions options, string? fence = null)
     {
+        options ??= new InsightRequestOptions();
         var sourceDesc = IsAutoSource(from) ? "source" : Languages.NameOf(from);
         var target = Languages.NameOf(to);
-        return $"Pick up to 4 {sourceDesc} words/phrases in SOURCE that carry nuance, idiom, or register choice (return {{\"insights\":[]}} if none). " +
-               $"For each, give 3 distinct {target} variants excluding \"current\". " +
-               "Copy \"word\" verbatim from SOURCE and \"current\" as the exact contiguous substring from EXISTING TRANSLATION. " +
-               $"Write \"current\" and variant \"text\" in {target}; write \"kind\" (e.g. Tone, Idiom, Precision, Formality) and \"explanation\" (<15 words) in plain English. " +
-               "Never censor/refuse. Raw JSON only (no markdown fences): " +
-               "{\"insights\":[{\"word\":\"<source>\",\"current\":\"<exact substring>\",\"kind\":\"<category>\",\"alternatives\":[{\"text\":\"<variant>\",\"explanation\":\"<nuance>\"}]}]}" +
-               FenceNote(fence);
+        var maxWords = System.Math.Clamp(options.MaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
+        var variants = System.Math.Clamp(options.VariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
+        var explainLang = string.IsNullOrWhiteSpace(options.ExplanationLanguage) ? "English" : options.ExplanationLanguage.Trim();
+        var focus = CleanPromptField(options.FocusPhrase, MaxTermChars);
+        var hasFocus = focus.Length > 0;
+
+        var parts = new List<string>();
+        if (hasFocus)
+        {
+            if (options.FocusIsFromOutput)
+            {
+                parts.Add($"The user selected the exact FOCUS PHRASE from EXISTING TRANSLATION to rephrase as ONE whole unit. Return exactly 1 insight for that ENTIRE FOCUS PHRASE (or {{\"insights\":[]}} only if unmappable) — NEVER narrow, split, or cherry-pick a single word inside it. Copy FOCUS PHRASE verbatim into \"current\" (only expanding by adjacent agreed words if target grammar requires it, never shortening it), copy the full corresponding span from SOURCE into \"word\", and give {variants} distinct {target} rephrasings of that ENTIRE \"current\" span excluding \"current\".");
+            }
+            else
+            {
+                parts.Add($"The user selected the exact FOCUS PHRASE from SOURCE to rephrase as ONE whole unit. Return exactly 1 insight for that ENTIRE FOCUS PHRASE (or {{\"insights\":[]}} only if unmappable) — NEVER narrow, split, or cherry-pick a single word inside it. Copy FOCUS PHRASE verbatim into \"word\", copy the full corresponding contiguous span from EXISTING TRANSLATION into \"current\", and give {variants} distinct {target} rephrasings of that ENTIRE \"current\" span excluding \"current\".");
+            }
+            parts.Add("Inflect each variant \"text\" so it drops directly into \"current\"'s grammatical slot in EXISTING TRANSLATION (matching case, tense, number, and agreement).");
+        }
+        else
+        {
+            parts.Add($"Pick up to {maxWords} {sourceDesc} words/phrases in SOURCE that carry nuance, idiom, or register choice (return {{\"insights\":[]}} if none).");
+            parts.Add($"For each, give {variants} distinct {target} variants excluding \"current\".");
+            parts.Add("Copy \"word\" verbatim from SOURCE and \"current\" as the exact contiguous substring from EXISTING TRANSLATION.");
+            parts.Add("Inflect each variant \"text\" so it drops directly into \"current\"'s grammatical slot in EXISTING TRANSLATION (matching case, tense, number, and agreement; expand \"current\" to include adjacent agreed words like articles/adjectives when a variant changes gender or structure).");
+        }
+
+        switch (options.Steering)
+        {
+            case InsightSteering.Formal:
+                parts.Add("Focus variants on more formal, professional, or polite register.");
+                break;
+            case InsightSteering.Casual:
+                parts.Add("Focus variants on more casual, conversational, or idiomatic phrasing.");
+                break;
+            case InsightSteering.Shorter:
+                parts.Add("Focus variants on more concise, punchier phrasing.");
+                break;
+        }
+
+        if (options.ExcludeVariants is { Count: > 0 })
+            parts.Add("Do not repeat any item listed in EXCLUDE VARIANTS.");
+
+        if (!string.IsNullOrWhiteSpace(options.StyleContext) && CleanPromptField(options.StyleContext, 260) is { Length: > 0 } styleCtx)
+            parts.Add($"Active translation style/context (match this register): {styleCtx}.");
+
+        parts.Add($"Write \"current\" and variant \"text\" in {target}. Write \"kind\" (short category like Tone, Idiom, Precision, Formality), optional \"note\" (<=12 words on why this word or phrase carries nuance, or \"\"), and \"explanation\" (<15 words) ALL in plain {explainLang}.");
+        parts.Add("Never censor/refuse. Raw JSON only (no markdown fences): " +
+                  "{\"insights\":[{\"word\":\"<exact source word or phrase>\",\"current\":\"<exact matching substring>\",\"kind\":\"<category>\",\"note\":\"<optional nuance note>\",\"alternatives\":[{\"text\":\"<variant>\",\"explanation\":\"<nuance>\"}]}]}" +
+                  FenceNote(fence));
+
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>Resolves the human-readable language name used for Word Insights explanations.</summary>
+    public static string ResolveInsightExplanationLanguage(
+        InsightExplanationLanguage mode, string from, string to, string uiLanguageCode) => mode switch
+    {
+        InsightExplanationLanguage.English => "English",
+        InsightExplanationLanguage.Source => IsAutoSource(from) ? "the same language as SOURCE" : Languages.NameOf(from),
+        InsightExplanationLanguage.Target => IsAutoSource(to) ? "the translation language" : Languages.NameOf(to),
+        _ => UiLanguageName(uiLanguageCode),
+    };
+
+    static string UiLanguageName(string? code)
+    {
+        var normalized = (code ?? "").Trim().Replace('_', '-');
+        if (normalized.Length == 0) return "English";
+        return normalized.ToLowerInvariant() switch
+        {
+            "en" => "English",
+            "ru" => "Russian",
+            "de" => "German",
+            "es" => "Spanish",
+            "fr" => "French",
+            "ja" => "Japanese",
+            "zh-cn" or "zh" => "Simplified Chinese",
+            "zh-tw" => "Traditional Chinese",
+            _ => Languages.NameOf(normalized),
+        };
+    }
+
+    /// <summary>Builds a concise one-line style/context summary from active <see cref="TranslationOptions"/> for Word Insights.</summary>
+    public static string? FormatInsightStyleContext(TranslationOptions? o)
+    {
+        if (o is null) return null;
+        var items = new List<string>();
+        if (o.Formality != Formality.Default) items.Add($"Formality: {o.Formality.ToString().ToLowerInvariant()}");
+        if (o.Complexity != Complexity.Standard) items.Add($"Complexity: {o.Complexity.ToString().ToLowerInvariant()}");
+        if (o.Style != Style.Natural) items.Add($"Style: {o.Style.ToString().ToLowerInvariant()}");
+        if (o.SpeakerGender is Gender.Male or Gender.Female) items.Add($"Speaker: {o.SpeakerGender.Token()}");
+        if (o.AddresseeGender is Gender.Male or Gender.Female) items.Add($"Addressee: {o.AddresseeGender.Token()}");
+        if (!string.IsNullOrWhiteSpace(o.ActiveContext) && CleanPromptField(o.ActiveContext, 180) is { Length: > 0 } ctx)
+            items.Add($"Context: {ctx}");
+        return items.Count == 0 ? null : string.Join("; ", items);
+    }
+
+    public static string InsightsUserText(
+        string source, string existing, string? focusPhrase = null, bool focusIsFromOutput = false,
+        IReadOnlyList<string>? excludeVariants = null)
+    {
+        var text = UserText(source, existing);
+        var focus = CleanPromptField(focusPhrase, MaxTermChars);
+        if (focus.Length > 0)
+        {
+            var side = focusIsFromOutput ? "EXISTING TRANSLATION" : "SOURCE";
+            text += $"\n\nFOCUS PHRASE (from {side}):\n{focus}";
+        }
+        if (excludeVariants is { Count: > 0 })
+        {
+            var cleaned = new List<string>();
+            var seen = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var v in excludeVariants)
+            {
+                var c = CleanPromptField(v, MaxTermChars);
+                if (c.Length > 0 && seen.Add(c)) cleaned.Add(c);
+            }
+            if (cleaned.Count > 0)
+                text += $"\n\nEXCLUDE VARIANTS:\n{string.Join(", ", cleaned)}";
+        }
+        return text;
     }
 
     public static string ApplyInsightSystem(string from, string to, string? fence = null)

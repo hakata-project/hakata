@@ -124,6 +124,29 @@ public enum QuickTranslateAction
     PasteResult,
 }
 
+/// <summary>Language used for Word Insights categories, contextual notes, and nuance explanations.</summary>
+public enum InsightExplanationLanguage
+{
+    Ui,
+    Source,
+    Target,
+    English,
+}
+
+/// <summary>How clicking a Word Insights variant applies it to the current translation.</summary>
+public enum InsightApplyMode
+{
+    SmartAi,
+    InstantLocal,
+}
+
+/// <summary>Which model tier quiet background Auto-load Word Insights uses.</summary>
+public enum AutoInsightsModelMode
+{
+    ActiveTier,
+    BasicFast,
+}
+
 /// <summary>Auto-detect language routing rule: when detected source language matches <see cref="SourceIso"/>,
 /// automatically route translation to <see cref="TargetIso"/>.</summary>
 public sealed class LanguageRouteRule
@@ -238,6 +261,27 @@ public sealed class AppSettings
     // alternatives and word insights ride the history entry, so a restore shows them without a new
     // request; false keeps them on screen only and never writes them to the history
     public bool SaveExtras { get; set; } = true;
+
+    // word insights ("nuance variants for individual words") configuration
+    public const int DefaultAutoInsightsMaxChars = 400;
+    public const int DefaultInsightsMaxWords = 4;
+    public const int MinInsightsMaxWords = 1;
+    public const int MaxInsightsMaxWords = 6;
+    public const int DefaultInsightsVariantsPerWord = 3;
+    public const int MinInsightsVariantsPerWord = 2;
+    public const int MaxInsightsVariantsPerWord = 5;
+
+    public bool AutoInsights { get; set; }
+    public int AutoInsightsMaxChars { get; set; } = DefaultAutoInsightsMaxChars;
+    public AutoInsightsModelMode AutoInsightsModel { get; set; } = AutoInsightsModelMode.ActiveTier;
+    public int InsightsMaxWords { get; set; } = DefaultInsightsMaxWords;
+    public int InsightsVariantsPerWord { get; set; } = DefaultInsightsVariantsPerWord;
+    public InsightExplanationLanguage InsightsExplanationLanguage { get; set; } = InsightExplanationLanguage.Ui;
+    public InsightApplyMode InsightsApplyMode { get; set; } = InsightApplyMode.SmartAi;
+
+    /// <summary>Whether this source text automatically requests word insights after translation.</summary>
+    public bool WantsAutoInsights(string source) =>
+        AutoInsights && AutoInsightsMaxChars > 0 && source.Length <= AutoInsightsMaxChars;
 
     // read the release feed quietly at launch; only a newer release shows itself (header button)
     public bool CheckUpdatesOnLaunch { get; set; } = true;

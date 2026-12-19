@@ -387,14 +387,15 @@ public partial class SelfTest
             vm.History.SelectedEntry = persisted; // restore fires on selection change
             Assert.True(vm.AlternativesVisible && vm.Alternatives.Count == 1 && vm.AlternativesDescription == "plain",
                 $"extras: a restore shows the stored alternatives ('{vm.AlternativesDescription}')");
-            Assert.True(vm.InsightsVisible && vm.Insights.Count == 1 && vm.Insights[0].Alternatives[0].Text == "hi",
-                "extras: a restore shows the stored insights");
+            Assert.True(!vm.InsightsVisible && vm.HasCachedInsightsIndicator && vm.Insights.Count == 1 && vm.Insights[0].Alternatives[0].Text == "hi",
+                "extras: a restore quietly loads stored insights for inline underlines without auto-opening the card");
 
             // closing a panel hides it locally while keeping paid extras stored on the entry and in SQLite
             vm.History.Current = entry; // reference-compared: the reloaded copy must not swallow the switch
             vm.CloseAlternativesCommand.Execute(null);
             Assert.True(!vm.AlternativesVisible && entry is { Alternatives.Count: 1, AlternativesDescription: "plain" },
                 "extras: closing the alternatives panel hides it without erasing saved alternatives");
+            vm.InsightsVisible = true;
             vm.CloseInsightsCommand.Execute(null);
             Assert.True(!vm.InsightsVisible && entry is { Insights.Count: 1 },
                 "extras: closing the insights panel hides it without erasing saved insights");

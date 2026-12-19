@@ -20,7 +20,7 @@ internal sealed class QuickTranslateCoordinator
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     readonly Func<IClipboard?> getClipboard;
     readonly Func<bool> isClosed;
-    readonly Action<string, string, string, HistoryEntry?, string?> openInMain;
+    readonly Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool> openInMain;
     readonly Action<int?> openSettings;
 
     QuickTranslateWindow? quickPopup;
@@ -36,7 +36,7 @@ internal sealed class QuickTranslateCoordinator
         Func<QuickTranslateWindow>? createQuickTranslateWindow,
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
-        Action<string, string, string, HistoryEntry?, string?> openInMain,
+        Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool> openInMain,
         Action<int?> openSettings)
     {
         this.settingsService = settingsService;
@@ -54,10 +54,23 @@ internal sealed class QuickTranslateCoordinator
         Func<QuickTranslateWindow>? createQuickTranslateWindow,
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
+        Action<string, string, string, HistoryEntry?, string?> openInMain,
+        Action<int?> openSettings)
+        : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
+            (src, from, to, entry, outputOverride, _, _) => openInMain(src, from, to, entry, outputOverride), openSettings)
+    {
+    }
+
+    public QuickTranslateCoordinator(
+        SettingsService settingsService,
+        GlobalHotkeyService? hotkeyService,
+        Func<QuickTranslateWindow>? createQuickTranslateWindow,
+        Func<IClipboard?> getClipboard,
+        Func<bool> isClosed,
         Action<string, string, string, HistoryEntry?> openInMain,
         Action<int?> openSettings)
         : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
-            (src, from, to, entry, _) => openInMain(src, from, to, entry), openSettings)
+            (src, from, to, entry, _, _, _) => openInMain(src, from, to, entry), openSettings)
     {
     }
 
@@ -334,7 +347,11 @@ internal sealed class QuickTranslateCoordinator
                 expectedPid: quickTargetPid, sensitive: sensitive);
         };
         vm.OpenInMainRequested += (src, from, to, entry) =>
-            openInMain(src, from, to, entry, entry is null ? vm.OutputText : null);
+        {
+            var carryInsights = vm.HasOutput && !vm.IsOutputStale;
+            openInMain(src, from, to, entry, entry is null ? vm.OutputText : null,
+                carryInsights ? vm.Insights : null, carryInsights && vm.HasFullInsightsScan);
+        };
         vm.OpenSettingsRequested += tab => openSettings(tab);
         popup.Closed += (_, _) =>
         {

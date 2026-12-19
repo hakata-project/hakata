@@ -295,10 +295,13 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
             ? provider.AlternativesWithRouteAsync(source, existing, from, to, routeOverride, ct, onUsage)
             : provider.AlternativesAsync(source, existing, from, to, ct, onUsage));
 
-    public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
-        RunExtraAsync(insightsSlot, ct => routeOverride is not null
-            ? provider.InsightsWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage)
-            : provider.InsightsAsync(source, output, from, to, ct, onUsage));
+    public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to,
+        Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, InsightRequestOptions? insightOptions = null) =>
+        RunExtraAsync(insightsSlot, ct => insightOptions is not null
+            ? provider.InsightsWithOptionsAsync(source, output, from, to, insightOptions, routeOverride, ct, onUsage)
+            : routeOverride is not null
+                ? provider.InsightsWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage)
+                : provider.InsightsAsync(source, output, from, to, ct, onUsage));
 
     public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
         string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>

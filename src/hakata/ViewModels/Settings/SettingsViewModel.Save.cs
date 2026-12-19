@@ -103,6 +103,13 @@ public sealed partial class SettingsViewModel
         settings.TransliterationOnSource = TransliterationOnSource;
         settings.SaveExtras = SaveExtras;
         settings.Options.AlternativesCount = (int)(AlternativesCount ?? 3m);
+        settings.AutoInsights = AutoInsights;
+        settings.AutoInsightsMaxChars = Math.Max(0, (int)(AutoInsightsMaxChars ?? AppSettings.DefaultAutoInsightsMaxChars));
+        settings.AutoInsightsModel = AutoInsightsModel;
+        settings.InsightsMaxWords = Math.Clamp((int)(InsightsMaxWords ?? AppSettings.DefaultInsightsMaxWords), AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
+        settings.InsightsVariantsPerWord = Math.Clamp((int)(InsightsVariantsPerWord ?? AppSettings.DefaultInsightsVariantsPerWord), AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
+        settings.InsightsExplanationLanguage = SelectedInsightExplanationLanguage?.Value ?? InsightExplanationLanguage.Ui;
+        settings.InsightsApplyMode = InsightsApplyMode;
         settings.Temperature = Math.Clamp((double)(Temperature ?? 0.2m), 0.0, 2.0);
         settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)(MaxTokens ?? 4096m)) : 0;
         settings.ChunkThreshold = ChunkLongInput ? Math.Clamp((int)(ChunkThreshold ?? TextChunker.LongInputThreshold), 500, 1_000_000) : 0;

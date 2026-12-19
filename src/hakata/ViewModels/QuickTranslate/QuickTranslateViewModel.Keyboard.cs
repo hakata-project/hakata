@@ -10,7 +10,7 @@ public sealed partial class QuickTranslateViewModel
     {
         if (key == ShortcutKey.Escape) return true;
         if (alt || meta) return false;
-        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.O
+        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.O or ShortcutKey.I
             or ShortcutKey.Digit0 or ShortcutKey.Digit1 or ShortcutKey.Digit2 or ShortcutKey.Digit3)
             return true;
         if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S)
@@ -52,6 +52,12 @@ public sealed partial class QuickTranslateViewModel
         if (ctrl && !shift && key == ShortcutKey.O)
         {
             if (CanOpenInMain) OpenInMainCommand.Execute(null);
+            return true;
+        }
+
+        if (ctrl && !shift && key == ShortcutKey.I)
+        {
+            if (CanOpenOrToggleInsights) await InsightsAsync();
             return true;
         }
 

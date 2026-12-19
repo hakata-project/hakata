@@ -42,6 +42,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private bool transliterationOnSource;
     [ObservableProperty] private bool saveExtras;
     [ObservableProperty] private decimal? alternativesCount;
+    [ObservableProperty] private bool autoInsights;
+    [ObservableProperty] private decimal? autoInsightsMaxChars;
+    [ObservableProperty] private AutoInsightsModelMode autoInsightsModel;
+    [ObservableProperty] private decimal? insightsMaxWords;
+    [ObservableProperty] private decimal? insightsVariantsPerWord;
+    [ObservableProperty] private InsightExplanationLanguageChoice selectedInsightExplanationLanguage;
+    [ObservableProperty] private InsightApplyMode insightsApplyMode;
     [ObservableProperty] private decimal? temperature;
     [ObservableProperty] private bool limitMaxTokens;
     [ObservableProperty] private decimal? maxTokens;
@@ -139,6 +146,53 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         new(QualityTier.Best, "Tier_Best"),
     ];
 
+    public sealed class InsightExplanationLanguageChoice(InsightExplanationLanguage value, string labelKey)
+        : LocChoice<InsightExplanationLanguage>(value, labelKey);
+
+    public static IReadOnlyList<InsightExplanationLanguageChoice> InsightExplanationLanguageChoices { get; } =
+    [
+        new(InsightExplanationLanguage.Ui, "Settings_Translation_Insights_LangUi"),
+        new(InsightExplanationLanguage.Source, "Settings_Translation_Insights_LangSource"),
+        new(InsightExplanationLanguage.Target, "Settings_Translation_Insights_LangTarget"),
+        new(InsightExplanationLanguage.English, "Settings_Translation_Insights_LangEnglish"),
+    ];
+
+    public bool IsSmartAiInsightApply => InsightsApplyMode == InsightApplyMode.SmartAi;
+    public bool IsInstantLocalInsightApply => InsightsApplyMode == InsightApplyMode.InstantLocal;
+    public bool IsAutoInsightsActiveTier => AutoInsightsModel == AutoInsightsModelMode.ActiveTier;
+    public bool IsAutoInsightsBasicFast => AutoInsightsModel == AutoInsightsModelMode.BasicFast;
+
+    partial void OnInsightsApplyModeChanged(InsightApplyMode value)
+    {
+        OnPropertyChanged(nameof(IsSmartAiInsightApply));
+        OnPropertyChanged(nameof(IsInstantLocalInsightApply));
+    }
+
+    partial void OnAutoInsightsModelChanged(AutoInsightsModelMode value)
+    {
+        OnPropertyChanged(nameof(IsAutoInsightsActiveTier));
+        OnPropertyChanged(nameof(IsAutoInsightsBasicFast));
+    }
+
+    [RelayCommand] void SelectSmartAiInsightApply() => SelectInsightApplyMode(InsightApplyMode.SmartAi);
+    [RelayCommand] void SelectInstantLocalInsightApply() => SelectInsightApplyMode(InsightApplyMode.InstantLocal);
+    [RelayCommand] void SelectAutoInsightsActiveTier() => SelectAutoInsightsModel(AutoInsightsModelMode.ActiveTier);
+    [RelayCommand] void SelectAutoInsightsBasicFast() => SelectAutoInsightsModel(AutoInsightsModelMode.BasicFast);
+
+    void SelectInsightApplyMode(InsightApplyMode mode)
+    {
+        InsightsApplyMode = mode;
+        OnPropertyChanged(nameof(IsSmartAiInsightApply));
+        OnPropertyChanged(nameof(IsInstantLocalInsightApply));
+    }
+
+    void SelectAutoInsightsModel(AutoInsightsModelMode mode)
+    {
+        AutoInsightsModel = mode;
+        OnPropertyChanged(nameof(IsAutoInsightsActiveTier));
+        OnPropertyChanged(nameof(IsAutoInsightsBasicFast));
+    }
+
     public IReadOnlyList<LangItem> QuickTargetLangChoices { get; }
     public IReadOnlyList<LangItem> QuickFallbackLangChoices { get; }
     public ObservableCollection<QuickPresetChoice> QuickPresetChoices { get; }
@@ -218,7 +272,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SpeechUrl), nameof(SoundVoice), nameof(SoundUrl), nameof(SpeechPricePerMinute),
         nameof(SoundPricePerMChars), nameof(CacheSound), nameof(SoundCacheEntries), nameof(Transliteration),
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(SelectedUiLanguage), nameof(TransliterationOnSource),
-        nameof(SaveExtras), nameof(AlternativesCount), nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
+        nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars), nameof(AutoInsightsModel),
+        nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage), nameof(InsightsApplyMode),
+        nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
         nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
@@ -539,6 +595,14 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         transliterationOnSource = settings.TransliterationOnSource;
         saveExtras = settings.SaveExtras;
         alternativesCount = settings.Options.AlternativesCount;
+        autoInsights = settings.AutoInsights;
+        autoInsightsMaxChars = settings.AutoInsightsMaxChars;
+        autoInsightsModel = Enum.IsDefined(settings.AutoInsightsModel) ? settings.AutoInsightsModel : AutoInsightsModelMode.ActiveTier;
+        insightsMaxWords = Math.Clamp(settings.InsightsMaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
+        insightsVariantsPerWord = Math.Clamp(settings.InsightsVariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
+        selectedInsightExplanationLanguage = InsightExplanationLanguageChoices.FirstOrDefault(c => c.Value == settings.InsightsExplanationLanguage)
+            ?? InsightExplanationLanguageChoices[0];
+        insightsApplyMode = Enum.IsDefined(settings.InsightsApplyMode) ? settings.InsightsApplyMode : InsightApplyMode.SmartAi;
         temperature = Math.Round((decimal)Math.Clamp(settings.Temperature, 0.0, 2.0), 2);
         limitMaxTokens = settings.MaxTokens > 0;
         maxTokens = Math.Max(0, settings.MaxTokens);

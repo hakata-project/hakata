@@ -4814,4 +4814,310 @@
   <data name="VM_Preset_Activated" xml:space="preserve">
     <value>预设：{0}</value>
   </data>
+  <data name="Settings_Translation_Insights_ApplyLocal" xml:space="preserve">
+    <value>直接替换（本地）</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalAutoName" xml:space="preserve">
+    <value>本地直接替换</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalTip" xml:space="preserve">
+    <value>零 Token 消耗的即时本地替换（使用已按语境变形的变体）</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Desc" xml:space="preserve">
+    <value>选择通过 AI 调整周边语法，还是零 Token 消耗直接本地替换</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Title" xml:space="preserve">
+    <value>变体应用方式</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyShiftHint" xml:space="preserve">
+    <value>提示：点击变体时按住 Shift 可临时切换另一种模式。</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmart" xml:space="preserve">
+    <value>自然适配（AI）</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartAutoName" xml:space="preserve">
+    <value>使用 AI 自然适配</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartTip" xml:space="preserve">
+    <value>通过模型调整所选变体前后的语法、词形和语序</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_AutoName" xml:space="preserve">
+    <value>自动加载词语细微差别</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Desc" xml:space="preserve">
+    <value>在主窗口的短译文中静默标出关键细微差别。悬停或 Ctrl+点击任意短语，或打开“关键细微差别”查看。</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Title" xml:space="preserve">
+    <value>自动加载词语细微差别</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_AutoName" xml:space="preserve">
+    <value>自动加载词语细微差别的最大原文长度</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Desc" xml:space="preserve">
+    <value>当原文超过此字符数时跳过自动加载（0 表示禁用）</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Title" xml:space="preserve">
+    <value>自动加载的最大原文长度</value>
+  </data>
+  <data name="Settings_Translation_Insights_Desc" xml:space="preserve">
+    <value>单个词语和短语的细微差别变体、解释与快速替换。</value>
+  </data>
+  <data name="Settings_Translation_Insights_Header" xml:space="preserve">
+    <value>词语细微差别</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_AutoName" xml:space="preserve">
+    <value>词语细微差别解释语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
+    <value>用于细微差别分类、语境说明和变体解释的语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
+    <value>解释语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangEnglish" xml:space="preserve">
+    <value>英语</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangSource" xml:space="preserve">
+    <value>源语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangTarget" xml:space="preserve">
+    <value>目标语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangUi" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_AutoName" xml:space="preserve">
+    <value>最多分析词数</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Desc" xml:space="preserve">
+    <value>每次请求分析多少个带有细微差别的词语或短语（1–6）</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Title" xml:space="preserve">
+    <value>最多分析词数</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_AutoName" xml:space="preserve">
+    <value>每个词的变体数</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Desc" xml:space="preserve">
+    <value>为每个词语提供的细微差别变体数量（2–5）</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Title" xml:space="preserve">
+    <value>每个词的变体数</value>
+  </data>
+  <data name="VM_Translate_AddedMoreVariants" xml:space="preserve">
+    <value>已为「{1}」新增 {0} 个变体</value>
+  </data>
+  <data name="VM_Translate_AskingInsightsForPhrase" xml:space="preserve">
+    <value>正在查找「{0}」的细微差别…</value>
+  </data>
+  <data name="VM_Translate_AskingMoreVariants" xml:space="preserve">
+    <value>正在查找「{0}」的更多变体…</value>
+  </data>
+  <data name="VM_Translate_GlossarySaveFailed" xml:space="preserve">
+    <value>无法保存术语表规则</value>
+  </data>
+  <data name="VM_Translate_InsightsPhraseReady" xml:space="preserve">
+    <value>「{0}」共有 {1} 个变体</value>
+  </data>
+  <data name="VM_Translate_NoInsightsForPhrase" xml:space="preserve">
+    <value>未找到「{0}」的细微差别变体</value>
+  </data>
+  <data name="VM_Translate_NoMoreVariants" xml:space="preserve">
+    <value>未找到「{0}」的更多变体</value>
+  </data>
+  <data name="VM_Translate_RevertedWord" xml:space="preserve">
+    <value>已将「{0}」恢复为原始措辞</value>
+  </data>
+  <data name="VM_Translate_SavedDoNotTranslate" xml:space="preserve">
+    <value>已在术语表中将「{0}」标记为不翻译</value>
+  </data>
+  <data name="VM_Translate_SavedToGlossary" xml:space="preserve">
+    <value>已将「{0} → {1}」保存到术语表</value>
+  </data>
+  <data name="VM_Translate_SelectionTooLongForInsights" xml:space="preserve">
+    <value>请选择更短的词语或短语（最多 {0} 个字符）</value>
+  </data>
+  <data name="VM_Translate_SettingsSaveFailed" xml:space="preserve">
+    <value>无法保存设置</value>
+  </data>
+  <data name="Workspace_ContextCopy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Workspace_ContextCut" xml:space="preserve">
+    <value>剪切</value>
+  </data>
+  <data name="Workspace_ContextNuancesForSelection" xml:space="preserve">
+    <value>短语替换</value>
+  </data>
+  <data name="Workspace_ContextPaste" xml:space="preserve">
+    <value>粘贴</value>
+  </data>
+  <data name="Workspace_ContextSelectAll" xml:space="preserve">
+    <value>全选</value>
+  </data>
+  <data name="Workspace_InGlossaryName" xml:space="preserve">
+    <value>已保存到术语表</value>
+  </data>
+  <data name="Workspace_InGlossaryTip" xml:space="preserve">
+    <value>已保存到术语表（点击移除）</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Local" xml:space="preserve">
+    <value>即时</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_LocalTip" xml:space="preserve">
+    <value>不调用 API 直接本地替换（0 Token）。按住 Shift+点击可改用 AI 语法适配。</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Smart" xml:space="preserve">
+    <value>AI 适配</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_SmartTip" xml:space="preserve">
+    <value>由 AI 调整周边语法自然融入译文。按住 Shift+点击可即时本地替换（0 Token）。</value>
+  </data>
+  <data name="Workspace_InsightApplyModeName" xml:space="preserve">
+    <value>切换 AI 适配或本地即时替换</value>
+  </data>
+  <data name="Workspace_InsightInGlossaryBadge" xml:space="preserve">
+    <value>术语表</value>
+  </data>
+  <data name="Workspace_InsightsTipShortcut" xml:space="preserve">
+    <value>整段译文的关键细微差别 (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedName" xml:space="preserve">
+    <value>保持该词不翻译</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedTip" xml:space="preserve">
+    <value>为该词添加「不翻译」术语表规则</value>
+  </data>
+  <data name="Workspace_LocateOutputTip" xml:space="preserve">
+    <value>点击在译文中高亮此短语</value>
+  </data>
+  <data name="Workspace_LocateSourceTip" xml:space="preserve">
+    <value>点击在原文中高亮此词语</value>
+  </data>
+  <data name="Workspace_MoreVariantsName" xml:space="preserve">
+    <value>请求更多变体</value>
+  </data>
+  <data name="Workspace_MoreVariantsTip" xml:space="preserve">
+    <value>请求更多变体（常规、正式、随和或更简短）</value>
+  </data>
+  <data name="Workspace_RefreshInsightsName" xml:space="preserve">
+    <value>刷新词语细微差别</value>
+  </data>
+  <data name="Workspace_RefreshInsightsTip" xml:space="preserve">
+    <value>扫描整段译文以查找关键细微差别</value>
+  </data>
+  <data name="Workspace_RevertWordName" xml:space="preserve">
+    <value>将该词恢复原样</value>
+  </data>
+  <data name="Workspace_RevertWordTip" xml:space="preserve">
+    <value>恢复该词的原始译法（Backspace）</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryName" xml:space="preserve">
+    <value>保存到术语表</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryTip" xml:space="preserve">
+    <value>将「词语 → 变体」保存到术语表以用于后续翻译</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillName" xml:space="preserve">
+    <value>所选文本的细微差别变体</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillText" xml:space="preserve">
+    <value>替换词</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillTip" xml:space="preserve">
+    <value>查看所选词语或短语的细微差别变体（Ctrl+I）</value>
+  </data>
+  <data name="Workspace_ShowInCard" xml:space="preserve">
+    <value>在卡片中显示</value>
+  </data>
+  <data name="Workspace_SteeringCasual" xml:space="preserve">
+    <value>更随和</value>
+  </data>
+  <data name="Workspace_SteeringFormal" xml:space="preserve">
+    <value>更正式</value>
+  </data>
+  <data name="Workspace_SteeringMore" xml:space="preserve">
+    <value>+ 更多</value>
+  </data>
+  <data name="Workspace_SteeringShorter" xml:space="preserve">
+    <value>更简短</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitle" xml:space="preserve">
+    <value>关键细微差别</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
+    <value>关键细微差别 · {0}</value>
+  </data>
+  <data name="Workspace_AllNuancesCount" xml:space="preserve">
+    <value>全部细微差别 ({0})</value>
+  </data>
+  <data name="Workspace_InspectInsightTip" xml:space="preserve">
+    <value>在浮窗中查看详情、解释和更多候选</value>
+  </data>
+  <data name="Workspace_InspectInsightName" xml:space="preserve">
+    <value>查看细微差别详情</value>
+  </data>
+  <data name="Workspace_UnderlineAppliedTip" xml:space="preserve">
+    <value>已应用替换词（原为「{0}」）· Ctrl+点击查看详情或恢复</value>
+  </data>
+  <data name="Workspace_UnderlineAvailableTip" xml:space="preserve">
+    <value>「{0}」的细微差别候选 · Ctrl+点击查看详情</value>
+  </data>
+  <data name="Workspace_UnderlineAvailablePreviewTip" xml:space="preserve">
+    <value>“{0}”— {1} · Ctrl+点击查看</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillCachedText" xml:space="preserve">
+    <value>候选 ({0})</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleEdited" xml:space="preserve">
+    <value>关键细微差别 · {0} · 已改 {1}</value>
+  </data>
+  <data name="Workspace_PopoverPrevTip" xml:space="preserve">
+    <value>上一个细微差别 (←)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedActiveTip" xml:space="preserve">
+    <value>已在术语表中锁定为不翻译（点击解除）</value>
+  </data>
+  <data name="Workspace_PopoverNextTip" xml:space="preserve">
+    <value>下一个细微差别 (→)</value>
+  </data>
+  <data name="Workspace_PopoverDragTip" xml:space="preserve">
+    <value>拖动以移动 · 双击恢复原位</value>
+  </data>
+  <data name="Workspace_InsightsTipReadyEdited" xml:space="preserve">
+    <value>关键细微差别 · {0} 项 · 已改 {1} (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_InsightsTipReady" xml:space="preserve">
+    <value>关键细微差别 · {0} 项就绪 (Ctrl+I)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Active" xml:space="preserve">
+    <value>当前档位</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveAutoName" xml:space="preserve">
+    <value>自动加载细微差别使用当前档位</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveTip" xml:space="preserve">
+    <value>使用与本次翻译相同的服务商和质量档位</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Basic" xml:space="preserve">
+    <value>基础（快速）</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicAutoName" xml:space="preserve">
+    <value>自动加载细微差别使用基础档位</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicTip" xml:space="preserve">
+    <value>使用基础档位以更快、更省成本地生成后台下划线提示</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Desc" xml:space="preserve">
+    <value>选择后台自动加载细微差别时使用当前质量档位，还是更快的基础档位</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Title" xml:space="preserve">
+    <value>自动加载模型</value>
+  </data>
+  <data name="VM_Translate_PhraseNotFoundInText" xml:space="preserve">
+    <value>当前文本中未找到“{0}”</value>
+  </data>
+  <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
+    <value>已从术语表移除“{0}”</value>
+  </data>
 </root>

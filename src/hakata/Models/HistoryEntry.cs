@@ -83,7 +83,15 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     static List<T> ReadList<T>(string json)
     {
         if (json.Length == 0) return [];
-        try { return JsonSerializer.Deserialize<List<T>>(json) ?? []; }
+        try
+        {
+            var raw = JsonSerializer.Deserialize<List<T?>>(json);
+            if (raw is null || raw.Count == 0) return [];
+            var clean = new List<T>(raw.Count);
+            foreach (var item in raw)
+                if (item is not null) clean.Add(item);
+            return clean;
+        }
         catch (JsonException) { return []; }
     }
 
@@ -122,6 +130,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
             {
                 foreach (var alt in ReadList<Alternative>(altsJson))
                 {
+                    if (alt is null) continue;
                     AppendSearchPart(sb, alt.Text);
                     AppendSearchPart(sb, alt.Explanation);
                 }
@@ -130,10 +139,15 @@ public sealed record HistoryEntry : INotifyPropertyChanged
             {
                 foreach (var ins in ReadList<WordInsight>(insJson))
                 {
+                    if (ins is null) continue;
                     AppendSearchPart(sb, ins.Word);
+                    AppendSearchPart(sb, ins.Current);
                     AppendSearchPart(sb, ins.Kind);
+                    AppendSearchPart(sb, ins.Note);
+                    if (ins.Alternatives is null) continue;
                     foreach (var alt in ins.Alternatives)
                     {
+                        if (alt is null) continue;
                         AppendSearchPart(sb, alt.Text);
                         AppendSearchPart(sb, alt.Explanation);
                     }

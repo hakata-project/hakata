@@ -113,6 +113,7 @@ public sealed partial class TranslateViewModel
         OnPropertyChanged(nameof(ActiveGlossaryCount));
         OnPropertyChanged(nameof(HasActiveGlossary));
         OnPropertyChanged(nameof(ActiveGlossaryLabel));
+        SyncInsightsGlossaryState();
     }
 
     partial void OnSourceTextChanged(string? value)

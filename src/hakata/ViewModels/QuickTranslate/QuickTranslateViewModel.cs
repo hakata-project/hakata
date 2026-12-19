@@ -229,7 +229,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             RefreshSecretDetection();
         Notify(nameof(DetectedBadgeText), nameof(PasteTip), nameof(LanguageSummary),
             nameof(PinTargetTip), nameof(PinWindowTip), nameof(CopyTip), nameof(CollapseSourceTip),
-            nameof(TargetFavoriteTip), nameof(ModelLabel));
+            nameof(TargetFavoriteTip), nameof(ModelLabel),
+            nameof(QuickInsightsTip), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
     }
 
     void RefreshPresetChoices()
@@ -264,18 +265,31 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnIsPinnedChanged(bool value) => Notify(nameof(PinWindowIcon), nameof(PinWindowTip), nameof(CopyTip));
     partial void OnIsSourceCollapsedChanged(bool value) => Notify(nameof(CollapseSourceIcon), nameof(CollapseSourceTip));
     partial void OnTranslitTargetChanged(string value) => OnPropertyChanged(nameof(HasTranslitTarget));
-    partial void OnIsBusyChanged(bool value) => Notify(nameof(IsOutputStale), nameof(CanSpeak));
+    partial void OnIsBusyChanged(bool value)
+    {
+        Notify(nameof(IsOutputStale), nameof(CanSpeak));
+        NotifyQuickInsightsCanExecute();
+    }
 
     static LangItem? FindByIso(List<LangItem> items, string iso) =>
         items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
 
     partial void OnOutputTextChanged(string value)
     {
+        if (!IsBusy && !suppressQuickOutputEdit)
+        {
+            if (InsightsBusy)
+                CancelInsightsInFlight();
+            if (string.IsNullOrWhiteSpace(value) && InsightsVisible)
+                InsightsVisible = false;
+            SyncQuickInsightsWithManualOutputEdit(value ?? "");
+        }
         OnPropertyChanged(nameof(HasOutput));
         OnPropertyChanged(nameof(CanOpenInMain));
         OnPropertyChanged(nameof(CanInsert));
         OnPropertyChanged(nameof(IsOutputStale));
         OnPropertyChanged(nameof(CanSpeak));
+        NotifyQuickInsightsCanExecute();
     }
 
     partial void OnTargetWindowChanged(IntPtr value)
@@ -288,6 +302,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnSourceTextChanged(string value)
     {
         lastEntry = null;
+        ClearInsights();
         SetDetectedIso("");
         Notify(nameof(HasSource), nameof(CanOpenInMain), nameof(IsOutputStale), nameof(CanCollapseSource));
         if (!CanCollapseSource && IsSourceCollapsed)
@@ -385,11 +400,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     void HandleRouteChanged()
     {
+        lastEntry = null;
         var wasBlocked = IsSecretBlocked;
         RefreshSecretDetection(resetAllowed: true);
         if (IsSecretBlocked)
         {
             CancelDebounce();
+            ClearInsights();
             if (IsBusy)
             {
                 run++;
@@ -433,7 +450,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     partial void OnSourceSelectedChanged(LangItem? value)
     {
-        lastEntry = null;
+        if (!suppressAutoRetranslate) lastEntry = null;
         if (!suppressAutoRetranslate && value is { Iso: not "auto" } &&
             TargetSelected is { } tgt &&
             string.Equals(value.Iso, tgt.Iso, StringComparison.OrdinalIgnoreCase) &&
@@ -455,6 +472,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             RefreshSecretDetection();
             if (IsSecretBlocked)
             {
+                ClearInsights();
                 Status = SecretPausedStatus;
                 IsError = false;
                 return;
@@ -471,7 +489,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     partial void OnTargetSelectedChanged(LangItem? value)
     {
-        lastEntry = null;
+        if (!suppressAutoRetranslate) lastEntry = null;
         if (!suppressAutoRetranslate && value is not null &&
             SourceSelected is { Iso: not "auto" } src &&
             string.Equals(value.Iso, src.Iso, StringComparison.OrdinalIgnoreCase) &&
@@ -509,14 +527,14 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     partial void OnSelectedPresetChanged(QuickPresetChoice value)
     {
-        lastEntry = null;
+        if (!suppressAutoRetranslate) lastEntry = null;
         if (!suppressAutoRetranslate && !disposed && !string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
             RunTranslate();
     }
 
     partial void OnTierChanged(QualityTier value)
     {
-        lastEntry = null;
+        if (!suppressAutoRetranslate) lastEntry = null;
         NotifyTierProperties();
         if (!suppressAutoRetranslate)
             HandleRouteChanged();
@@ -524,7 +542,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     partial void OnUseQuickModelOverrideChanged(bool value)
     {
-        lastEntry = null;
+        if (!suppressAutoRetranslate) lastEntry = null;
         NotifyTierProperties();
         if (!suppressAutoRetranslate)
             HandleRouteChanged();
@@ -596,6 +614,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         NotifyTargetFavoriteState();
         OutputText = "";
         TranslitTarget = "";
+        ClearInsights();
         RuleBadgeText = "";
         SetDetectedIso("");
         Status = "";
@@ -820,6 +839,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         });
     }
 
+    string? lastSecretConfigKey;
+
+    string ComputeSecretConfigKey()
+    {
+        var opts = settings.BuildSecretGuardOptions();
+        var allow = opts.Allowlist is { Count: > 0 } a ? string.Join(",", a) : "";
+        var custom = opts.CustomPatterns is { Count: > 0 } c ? string.Join(",", c) : "";
+        return $"{ActiveRoute.BaseUrl}|{settings.QuickTranslateProtectSecrets}|{opts.Level}|{settings.SkipSecretCheckForLocalProviders}|{allow}|{custom}";
+    }
+
     void ApplySettingsChanged()
     {
         if (sessionModelOverride is { } currentOverride)
@@ -836,10 +865,17 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             finally { suppressAutoRetranslate = false; }
         }
         RefreshPresetChoices();
-        RefreshSecretDetection(resetAllowed: true);
+        var nextSecretKey = ComputeSecretConfigKey();
+        var secretConfigChanged = lastSecretConfigKey is not null &&
+                                  !string.Equals(lastSecretConfigKey, nextSecretKey, StringComparison.Ordinal);
+        lastSecretConfigKey = nextSecretKey;
+        RefreshSecretDetection(resetAllowed: secretConfigChanged);
         NotifyTierProperties();
-        Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip));
+        Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip),
+            nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
         OnPropertyChanged(nameof(CanSpeak));
+        SyncQuickInsightsGlossaryState();
+        NotifyQuickInsightsCanExecute();
     }
 
     internal Task WhenIdleAsync() => coordinator.UntilIdleAsync();
@@ -910,8 +946,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             return await MaskAndRestoreTranslateAsync();
 
         RefreshSecretDetection();
+        lastSecretConfigKey = ComputeSecretConfigKey();
         if (IsSecretBlocked)
         {
+            ClearInsights();
             if (IsBusy)
             {
                 run++;
@@ -974,6 +1012,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Status = runningStatus;
         OutputText = "";
         TranslitTarget = "";
+        ClearInsights();
         RuleBadgeText = "";
         SetDetectedIso("");
         OnPropertyChanged(nameof(IsOutputStale));
@@ -1252,6 +1291,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var newSource = FindByIso(SourceLanguages, TargetSelected.Iso);
         if (newSource is null || newTarget is null) return;
 
+        lastEntry = null;
         SetDetectedIso("");
         suppressAutoRetranslate = true;
         try
@@ -1269,12 +1309,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             suppressAutoRetranslate = false;
         }
 
+        skipMismatchOnce = true;
         RefreshSecretDetection();
-        if (!string.IsNullOrWhiteSpace(SourceText) && !IsSecretBlocked)
+        if (IsSecretBlocked)
         {
-            skipMismatchOnce = true;
-            RunTranslate();
+            CancelDebounce();
+            ClearInsights();
+            if (IsBusy)
+            {
+                run++;
+                coordinator.Cancel();
+                IsBusy = false;
+            }
+            Status = SecretPausedStatus;
+            IsError = false;
+            return;
         }
+        if (!string.IsNullOrWhiteSpace(SourceText))
+            RunTranslate();
     }
 
     /// <summary>Copies the result of a headless PasteResult run that fell back to an already-pinned popup
@@ -1311,6 +1363,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             IsSourceCollapsed = CanCollapseSource;
             OutputText = source.OutputText;
             TranslitTarget = source.TranslitTarget;
+            ClearInsights();
             RuleBadgeText = source.RuleBadgeText;
             SetDetectedIso(source.detectedIso);
             TargetWindow = targetWindow;
@@ -1362,6 +1415,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         SourceText = "";
         OutputText = "";
         TranslitTarget = "";
+        ClearInsights();
         RuleBadgeText = "";
         IsSourceCollapsed = false;
         SetDetectedIso("");
@@ -1444,7 +1498,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         var stopped = false;
         if (IsBusy) { coordinator.Cancel(); stopped = true; }
+        if (InsightsBusy || ApplyInsightBusy) { CancelInsightsInFlight(); stopped = true; }
         if (Speak?.IsSpeaking == true) { Speak.Cancel(); stopped = true; }
+        if (!stopped && InsightsVisible) { CloseInsights(); stopped = true; }
         if (!stopped) CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1545,7 +1601,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;
-        if (IsBusy) coordinator.Cancel();
+        if (IsBusy || InsightsBusy || ApplyInsightBusy) coordinator.Cancel();
         if (ownsCoordinator) coordinator.Dispose();
     }
 }

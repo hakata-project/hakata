@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Hakata.Infrastructure;
@@ -87,8 +89,12 @@ public sealed partial class TranslateViewModel
         AlternativesDescription = entry.AlternativesDescription;
         Alternatives = entry.Alternatives;
         AlternativesVisible = Alternatives.Count > 0;
-        Insights = entry.Insights;
-        InsightsVisible = Insights.Count > 0;
+        var restoredInsights = entry.Insights;
+        EnsureOriginalPopulated(restoredInsights);
+        hasFullInsightsScan = restoredInsights.Exists(i => i is { FromFullScan: true });
+        Insights = restoredInsights;
+        SyncInsightsGlossaryState();
+        InsightsVisible = false;
         Usage.SetUsage(entry); // the footer re-renders the entry's own frozen usage, not the live prices
         // the romanisation was paid for once: restoring the entry brings it back with the text
         TranslitSource = entry.TranslitSource;
@@ -106,11 +112,21 @@ public sealed partial class TranslateViewModel
                 : Loc.T("VM_Translate_RestoredFromHistory");
     }
 
-    internal void LoadFromQuickTranslate(string source, string fromIso, string toIso, HistoryEntry? entry, string? outputOverride = null)
+    internal void LoadFromQuickTranslate(
+        string source, string fromIso, string toIso, HistoryEntry? entry,
+        string? outputOverride = null, IReadOnlyList<WordInsight>? insightsOverride = null, bool insightsFromFullScan = false)
     {
         if (entry is not null)
         {
             Restore(entry);
+            if (Insights.Count == 0 && insightsOverride is { Count: > 0 })
+            {
+                var carried = insightsOverride.Where(i => i is not null).Select(i => i.Clone()).ToList();
+                EnsureOriginalPopulated(carried);
+                hasFullInsightsScan = insightsFromFullScan || carried.Exists(i => i is { FromFullScan: true });
+                Insights = carried;
+                SyncInsightsGlossaryState();
+            }
             return;
         }
 
@@ -136,6 +152,14 @@ public sealed partial class TranslateViewModel
         shownLanguages = CurrentLanguageSnapshot();
         InputText = source;
         ResetResult();
+        if (insightsOverride is { Count: > 0 })
+        {
+            var carried = insightsOverride.Where(i => i is not null).Select(i => i.Clone()).ToList();
+            EnsureOriginalPopulated(carried);
+            hasFullInsightsScan = insightsFromFullScan || carried.Exists(i => i is { FromFullScan: true });
+            Insights = carried;
+            SyncInsightsGlossaryState();
+        }
         Usage.Reset();
         IsStale = false;
         Status = wasRecording
@@ -148,14 +172,19 @@ public sealed partial class TranslateViewModel
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>
     void ResetResult()
     {
+        var wasApplying = applyInsightBusy;
         alternativesGen++;
         insightsGen++;
         backTranslationGen++;
         applyInsightGen++;
+        if (wasApplying) coordinator.CancelApplyInsight();
         alternativesBusy = false;
         insightsBusy = false;
+        autoInsightsBusy = false;
         backTranslationBusy = false;
         applyInsightBusy = false;
+        ClearActiveApplyingAlt();
+        hasFullInsightsScan = false;
         UpdateExtraBusy();
         Alternatives = [];
         AlternativesVisible = false;
@@ -165,6 +194,10 @@ public sealed partial class TranslateViewModel
         InsightsVisible = false;
         InsightsFailed = false;
         InsightsDescription = "";
+        PopoverInsight = null;
+        PopoverBusy = false;
+        PopoverFailed = false;
+        PopoverStatus = "";
         ClearBackTranslationState();
         ShowVersionDiff = false;
         SetDetectedLang("");
@@ -562,7 +595,10 @@ public sealed partial class TranslateViewModel
             Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated)); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
+            {
                 _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute, hasSessionOverride);
+                _ = LoadAutoInsightsAsync(outcome.Entry, text, streamed, resolvedFrom, to, myRun, startedRoute, hasSessionOverride);
+            }
         }
         catch (SameLanguageException ex)
         {
@@ -689,20 +725,123 @@ public sealed partial class TranslateViewModel
         if (wasBusy) Status = Loc.T("VM_Translate_AlternativesCancelled");
     }
 
+    /// <summary>Quietly loads Word Insights beside a finished translation when AutoInsights is enabled
+    /// and the source fits within <see cref="AppSettings.AutoInsightsMaxChars"/>. Never blocks toolbar
+    /// actions or spins the footer progress bar unless the user explicitly opens Key nuances while it runs.</summary>
+    async Task LoadAutoInsightsAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun,
+        ProviderRoute startedRoute, bool useRouteOverride)
+    {
+        if (!settings.WantsAutoInsights(source) || !settings.HasProvider) return;
+        if (string.IsNullOrWhiteSpace(output)) return;
+        var autoRoute = !useRouteOverride && settings.AutoInsightsModel == AutoInsightsModelMode.BasicFast
+            ? settings.Route(QualityTier.Basic)
+            : startedRoute;
+        if (IsQuietAutoInsightsSecretBlocked(source, output, autoRoute)) return;
+        var myGen = ++insightsGen;
+        var dismiss = new ExtraDismissFlag();
+        activeInsightsDismiss = dismiss;
+        var effectiveFrom = EffectiveFrom(from);
+        var options = BuildInsightOptions(effectiveFrom, to);
+        try
+        {
+            autoInsightsBusy = true;
+            var fetched = await BilledAsync(entry, source, output, autoRoute,
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, autoRoute, options));
+            if (disposed) return;
+            EnsureOriginalPopulated(fetched);
+            foreach (var item in fetched)
+                if (item is not null) item.FromFullScan = true;
+            var sameEntry = ReferenceEquals(entry, History.Current);
+            var currentEntryOutput = sameEntry ? OutputText : entry.Output;
+            var sameOutput = string.Equals((currentEntryOutput ?? "").Trim(), output.Trim(), StringComparison.Ordinal);
+            if (settings.SaveExtras && !dismiss.Dismissed && sameOutput && (!sameEntry || myGen == insightsGen))
+                History.SaveInsights(entry, fetched);
+            if (!sameEntry || !sameOutput || myRun != shown || myGen != insightsGen || IsStale)
+            {
+                if (sameEntry && myGen == insightsGen && insightsBusy)
+                {
+                    InsightsDescription = "";
+                    if (Insights.Count == 0) InsightsVisible = false;
+                    if (string.Equals(Status, Loc.T("VM_Translate_ReadingNuance"), StringComparison.Ordinal))
+                        Status = "";
+                }
+                return;
+            }
+            hasFullInsightsScan = true;
+            InsightsDescription = "";
+            InsightsFailed = false;
+            Insights = fetched;
+            SyncInsightsGlossaryState();
+            if (insightsBusy)
+            {
+                InsightsVisible = fetched.Count > 0;
+                Status = fetched.Count == 0
+                    ? Loc.T("VM_Translate_NoInsights")
+                    : Loc.T("VM_Translate_InsightsCount", fetched.Count);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!disposed && myGen == insightsGen && insightsBusy)
+            {
+                InsightsDescription = "";
+                if (Insights.Count == 0) InsightsVisible = false;
+                Status = Loc.T("VM_Translate_InsightsCancelled");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed && myGen == insightsGen && insightsBusy)
+            {
+                InsightsFailed = true;
+                InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, autoRoute);
+                ReportProviderError(Loc.T("VM_Translate_InsightsFailed"), ex);
+            }
+        }
+        finally
+        {
+            if (myGen == insightsGen)
+            {
+                autoInsightsBusy = false;
+                if (insightsBusy)
+                {
+                    insightsBusy = false;
+                    UpdateExtraBusy();
+                }
+            }
+        }
+    }
+
+    bool IsQuietAutoInsightsSecretBlocked(string source, string output, ProviderRoute route)
+    {
+        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, route.BaseUrl))
+            return false;
+        if (IsSecretBlocked) return true;
+        if (secretGuard.IsAllowed(source)) return false;
+        var opts = settings.BuildSecretGuardOptions();
+        return SecretGuard.Detect(source, opts) is not null || SecretGuard.Detect(output, opts) is not null;
+    }
+
     /// <summary>Hides the word-insights card locally while keeping saved results in History; cancels in-flight insights or rewrite.</summary>
     [RelayCommand]
     void CloseInsights()
     {
         var wasBusy = insightsBusy;
+        var wasAuto = autoInsightsBusy;
         var wasApplying = applyInsightBusy;
-        if (wasBusy && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
+        if ((wasBusy || wasAuto) && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
         activeInsightsDismiss = null;
         insightsGen++;
         applyInsightGen++;
-        if (wasBusy) coordinator.CancelInsights();
+        if (wasBusy || wasAuto) coordinator.CancelInsights();
         if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
+        autoInsightsBusy = false;
         applyInsightBusy = false;
+        ClearActiveApplyingAlt();
+        PopoverBusy = false;
+        PopoverStatus = "";
+        PopoverFailed = false;
         UpdateExtraBusy();
         InsightsVisible = false;
         InsightsFailed = false;

@@ -3073,7 +3073,7 @@
     <value>{0} profils sélectionnés</value>
   </data>
   <data name="Settings_Profiles_Bulk_Hint" xml:space="preserve">
-    <value>Cliquez sur un seul profil pour le modifier. Les profils intégrés, en cours d&apos;exécution et par défaut au démarrage sont ignorés lors de la suppression.</value>
+    <value>Cliquez sur un seul profil pour le modifier. Les profils intégrés, en cours d'exécution et par défaut au démarrage sont ignorés lors de la suppression.</value>
   </data>
   <data name="SettingsVM_Profiles_BulkDelete" xml:space="preserve">
     <value>Supprimer la sélection ({0})</value>
@@ -4707,7 +4707,7 @@
     <value>Afficher ou masquer le mot de passe</value>
   </data>
   <data name="Dialog_UnlockForgotHint" xml:space="preserve">
-    <value>Les mots de passe ne peuvent pas être récupérés. En cas d&apos;oubli, changez de profil ou réinitialisez celui-ci.</value>
+    <value>Les mots de passe ne peuvent pas être récupérés. En cas d'oubli, changez de profil ou réinitialisez celui-ci.</value>
   </data>
   <data name="Dialog_WrongPasswordRemaining" xml:space="preserve">
     <value>Mot de passe incorrect ({0} essais restants).</value>
@@ -4725,7 +4725,7 @@
     <value>Le raccourci global doit inclure au moins un modificateur (Ctrl, Alt, Shift ou Win).</value>
   </data>
   <data name="Hotkey_Error_MultipleKeys" xml:space="preserve">
-    <value>Le raccourci global « {0} » ne peut inclure qu&apos;une seule touche principale.</value>
+    <value>Le raccourci global « {0} » ne peut inclure qu'une seule touche principale.</value>
   </data>
   <data name="Hotkey_Error_UnknownKey" xml:space="preserve">
     <value>Touche inconnue « {0} » dans le raccourci global.</value>
@@ -4761,7 +4761,7 @@
     <value>Arrêté au bloc {0}/{1} (incomplet) : {2}</value>
   </data>
   <data name="VM_Translate_RestoredRunningInBackground" xml:space="preserve">
-    <value>Restauré depuis l&apos;historique (traduction en cours en arrière-plan)</value>
+    <value>Restauré depuis l'historique (traduction en cours en arrière-plan)</value>
   </data>
   <data name="VM_Update_StateDownloadingPercent" xml:space="preserve">
     <value>Téléchargement de la mise à jour… {0} %</value>
@@ -4813,5 +4813,311 @@
   </data>
   <data name="VM_Preset_Activated" xml:space="preserve">
     <value>Préréglage : {0}</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocal" xml:space="preserve">
+    <value>Remplacer directement (local)</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalAutoName" xml:space="preserve">
+    <value>Remplacer directement en local</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalTip" xml:space="preserve">
+    <value>Remplacement local instantané sans jetons avec des variantes déjà accordées</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Desc" xml:space="preserve">
+    <value>Choisissez d'adapter la grammaire par IA ou de remplacer directement en local sans consommer de jetons</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Title" xml:space="preserve">
+    <value>Mode d'application</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyShiftHint" xml:space="preserve">
+    <value>Astuce : maintenez Maj en cliquant sur une variante pour utiliser temporairement l'autre mode.</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmart" xml:space="preserve">
+    <value>Adapter (IA)</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartAutoName" xml:space="preserve">
+    <value>Adapter naturellement avec l'IA</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartTip" xml:space="preserve">
+    <value>Utilise le fournisseur pour ajuster les accords, le genre et l'ordre des mots</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_AutoName" xml:space="preserve">
+    <value>Charger les nuances automatiquement</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Desc" xml:space="preserve">
+    <value>Souligner discrètement les nuances clés dans les traductions courtes de la fenêtre principale. Survolez ou faites Ctrl+clic sur une expression, ou ouvrez « Nuances clés ».</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Title" xml:space="preserve">
+    <value>Charger les nuances automatiquement</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_AutoName" xml:space="preserve">
+    <value>Longueur maximale de la source pour les nuances automatiques</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Desc" xml:space="preserve">
+    <value>Ignorer le chargement automatique si le texte source dépasse ce nombre de caractères (0 désactive)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Title" xml:space="preserve">
+    <value>Longueur maximale de la source pour le chargement auto</value>
+  </data>
+  <data name="Settings_Translation_Insights_Desc" xml:space="preserve">
+    <value>Variantes de nuance, explications et remplacements rapides pour des mots ou expressions.</value>
+  </data>
+  <data name="Settings_Translation_Insights_Header" xml:space="preserve">
+    <value>Nuances des mots</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_AutoName" xml:space="preserve">
+    <value>Langue d'explication des nuances</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
+    <value>Langue utilisée pour les catégories, notes de contexte et explications des variantes</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
+    <value>Langue des explications</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangEnglish" xml:space="preserve">
+    <value>Anglais</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangSource" xml:space="preserve">
+    <value>Langue source</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangTarget" xml:space="preserve">
+    <value>Langue cible</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangUi" xml:space="preserve">
+    <value>Langue de l'interface</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_AutoName" xml:space="preserve">
+    <value>Nombre maximal de mots analysés</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Desc" xml:space="preserve">
+    <value>Nombre de mots ou d'expressions nuancés à proposer par requête (1–6)</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Title" xml:space="preserve">
+    <value>Nombre maximal de mots analysés</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_AutoName" xml:space="preserve">
+    <value>Variantes par mot</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Desc" xml:space="preserve">
+    <value>Nombre de variantes de nuance proposées pour chaque mot (2–5)</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Title" xml:space="preserve">
+    <value>Variantes par mot</value>
+  </data>
+  <data name="VM_Translate_AddedMoreVariants" xml:space="preserve">
+    <value>{0} variantes ajoutées pour « {1} »</value>
+  </data>
+  <data name="VM_Translate_AskingInsightsForPhrase" xml:space="preserve">
+    <value>Recherche de nuances pour « {0} »…</value>
+  </data>
+  <data name="VM_Translate_AskingMoreVariants" xml:space="preserve">
+    <value>Recherche d'autres variantes pour « {0} »…</value>
+  </data>
+  <data name="VM_Translate_GlossarySaveFailed" xml:space="preserve">
+    <value>Impossible d'enregistrer la règle du glossaire</value>
+  </data>
+  <data name="VM_Translate_InsightsPhraseReady" xml:space="preserve">
+    <value>{1} variantes pour « {0} »</value>
+  </data>
+  <data name="VM_Translate_NoInsightsForPhrase" xml:space="preserve">
+    <value>Aucune variante de nuance trouvée pour « {0} »</value>
+  </data>
+  <data name="VM_Translate_NoMoreVariants" xml:space="preserve">
+    <value>Aucune autre variante trouvée pour « {0} »</value>
+  </data>
+  <data name="VM_Translate_RevertedWord" xml:space="preserve">
+    <value>« {0} » rétabli à sa formulation d'origine</value>
+  </data>
+  <data name="VM_Translate_SavedDoNotTranslate" xml:space="preserve">
+    <value>« {0} » marqué « ne pas traduire » dans le glossaire</value>
+  </data>
+  <data name="VM_Translate_SavedToGlossary" xml:space="preserve">
+    <value>« {0} → {1} » enregistré dans le glossaire</value>
+  </data>
+  <data name="VM_Translate_SelectionTooLongForInsights" xml:space="preserve">
+    <value>Sélectionnez un mot ou une expression plus courte (jusqu'à {0} caractères)</value>
+  </data>
+  <data name="VM_Translate_SettingsSaveFailed" xml:space="preserve">
+    <value>Impossible d'enregistrer les paramètres</value>
+  </data>
+  <data name="Workspace_ContextCopy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="Workspace_ContextCut" xml:space="preserve">
+    <value>Couper</value>
+  </data>
+  <data name="Workspace_ContextNuancesForSelection" xml:space="preserve">
+    <value>Variantes de l'expression</value>
+  </data>
+  <data name="Workspace_ContextPaste" xml:space="preserve">
+    <value>Coller</value>
+  </data>
+  <data name="Workspace_ContextSelectAll" xml:space="preserve">
+    <value>Tout sélectionner</value>
+  </data>
+  <data name="Workspace_InGlossaryName" xml:space="preserve">
+    <value>Enregistré dans le glossaire</value>
+  </data>
+  <data name="Workspace_InGlossaryTip" xml:space="preserve">
+    <value>Enregistré dans le glossaire (cliquer pour retirer)</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Local" xml:space="preserve">
+    <value>Instant</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_LocalTip" xml:space="preserve">
+    <value>Remplacement local sans appel API (0 jeton). Maj+clic pour adapter la grammaire avec l'IA.</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Smart" xml:space="preserve">
+    <value>Adapt. IA</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_SmartTip" xml:space="preserve">
+    <value>Intégrer la variante avec adaptation grammaticale IA. Maj+clic pour un remplacement local instantané (0 jeton).</value>
+  </data>
+  <data name="Workspace_InsightApplyModeName" xml:space="preserve">
+    <value>Basculer entre adaptation IA et remplacement local</value>
+  </data>
+  <data name="Workspace_InsightInGlossaryBadge" xml:space="preserve">
+    <value>Glossaire</value>
+  </data>
+  <data name="Workspace_InsightsTipShortcut" xml:space="preserve">
+    <value>Nuances clés dans toute la traduction (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedName" xml:space="preserve">
+    <value>Ne pas traduire ce mot</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedTip" xml:space="preserve">
+    <value>Ajouter une règle « Ne pas traduire » au glossaire pour ce mot</value>
+  </data>
+  <data name="Workspace_LocateOutputTip" xml:space="preserve">
+    <value>Cliquer pour mettre cette expression en évidence dans la traduction</value>
+  </data>
+  <data name="Workspace_LocateSourceTip" xml:space="preserve">
+    <value>Cliquer pour mettre ce mot en évidence dans le texte source</value>
+  </data>
+  <data name="Workspace_MoreVariantsName" xml:space="preserve">
+    <value>Demander plus de variantes</value>
+  </data>
+  <data name="Workspace_MoreVariantsTip" xml:space="preserve">
+    <value>Demander plus de variantes (général, formel, familier ou plus court)</value>
+  </data>
+  <data name="Workspace_RefreshInsightsName" xml:space="preserve">
+    <value>Actualiser les nuances</value>
+  </data>
+  <data name="Workspace_RefreshInsightsTip" xml:space="preserve">
+    <value>Analyser toute la traduction pour les nuances clés</value>
+  </data>
+  <data name="Workspace_RevertWordName" xml:space="preserve">
+    <value>Rétablir le mot d'origine</value>
+  </data>
+  <data name="Workspace_RevertWordTip" xml:space="preserve">
+    <value>Rétablir la formulation traduite d’origine (Retour arrière)</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryName" xml:space="preserve">
+    <value>Enregistrer dans le glossaire</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryTip" xml:space="preserve">
+    <value>Mémoriser « mot → variante » dans le glossaire pour les prochaines traductions</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillName" xml:space="preserve">
+    <value>Variantes de nuance pour le texte sélectionné</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillText" xml:space="preserve">
+    <value>Variantes</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillTip" xml:space="preserve">
+    <value>Voir les nuances pour le mot ou l'expression sélectionné (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_ShowInCard" xml:space="preserve">
+    <value>Voir dans la carte</value>
+  </data>
+  <data name="Workspace_SteeringCasual" xml:space="preserve">
+    <value>Familier</value>
+  </data>
+  <data name="Workspace_SteeringFormal" xml:space="preserve">
+    <value>Formel</value>
+  </data>
+  <data name="Workspace_SteeringMore" xml:space="preserve">
+    <value>+ Plus</value>
+  </data>
+  <data name="Workspace_SteeringShorter" xml:space="preserve">
+    <value>Plus court</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitle" xml:space="preserve">
+    <value>Nuances clés</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
+    <value>Nuances clés · {0}</value>
+  </data>
+  <data name="Workspace_AllNuancesCount" xml:space="preserve">
+    <value>Toutes les nuances ({0})</value>
+  </data>
+  <data name="Workspace_InspectInsightTip" xml:space="preserve">
+    <value>Ouvrir les détails, explications et plus de variantes dans la fenêtre</value>
+  </data>
+  <data name="Workspace_InspectInsightName" xml:space="preserve">
+    <value>Inspecter les détails de la nuance</value>
+  </data>
+  <data name="Workspace_UnderlineAppliedTip" xml:space="preserve">
+    <value>Variante appliquée (avant «{0}») · Ctrl+clic pour voir ou annuler</value>
+  </data>
+  <data name="Workspace_UnderlineAvailableTip" xml:space="preserve">
+    <value>Variantes de nuance pour «{0}» · Ctrl+clic pour ouvrir</value>
+  </data>
+  <data name="Workspace_UnderlineAvailablePreviewTip" xml:space="preserve">
+    <value>« {0} » — {1} · Ctrl+clic pour ouvrir</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillCachedText" xml:space="preserve">
+    <value>Variantes ({0})</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleEdited" xml:space="preserve">
+    <value>Nuances clés · {0} · {1} modif.</value>
+  </data>
+  <data name="Workspace_PopoverPrevTip" xml:space="preserve">
+    <value>Nuance précédente (←)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedActiveTip" xml:space="preserve">
+    <value>Verrouillé dans le glossaire : ne pas traduire (cliquer pour retirer)</value>
+  </data>
+  <data name="Workspace_PopoverNextTip" xml:space="preserve">
+    <value>Nuance suivante (→)</value>
+  </data>
+  <data name="Workspace_PopoverDragTip" xml:space="preserve">
+    <value>Glisser pour déplacer · Double-clic pour réinitialiser</value>
+  </data>
+  <data name="Workspace_InsightsTipReadyEdited" xml:space="preserve">
+    <value>Nuances clés · {0} prêts · {1} modif. (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_InsightsTipReady" xml:space="preserve">
+    <value>Nuances clés · {0} prêts (Ctrl+I)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Active" xml:space="preserve">
+    <value>Niveau actuel</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveAutoName" xml:space="preserve">
+    <value>Utiliser le niveau actuel pour les nuances automatiques</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveTip" xml:space="preserve">
+    <value>Utiliser le même fournisseur et le même niveau de qualité que pour la traduction</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Basic" xml:space="preserve">
+    <value>Basique (rapide)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicAutoName" xml:space="preserve">
+    <value>Utiliser le niveau Basique pour les nuances automatiques</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicTip" xml:space="preserve">
+    <value>Utiliser le niveau Basique pour des soulignements en arrière-plan plus rapides et économiques</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Desc" xml:space="preserve">
+    <value>Choisir si le chargement automatique en arrière-plan utilise le niveau de qualité actif ou le niveau Basique plus rapide</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Title" xml:space="preserve">
+    <value>Modèle de chargement auto</value>
+  </data>
+  <data name="VM_Translate_PhraseNotFoundInText" xml:space="preserve">
+    <value>« {0} » est introuvable dans le texte actuel</value>
+  </data>
+  <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
+    <value>Supprimé du glossaire : « {0} »</value>
   </data>
 </root>

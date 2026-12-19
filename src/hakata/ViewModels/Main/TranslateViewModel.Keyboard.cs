@@ -17,6 +17,7 @@ public enum ShortcutKey
     C,
     S,
     B,
+    I,
     O,
     Comma,
     P,
@@ -47,6 +48,7 @@ public partial class TranslateViewModel
         Task OpenSettingsAsync();
         Task<string?> GetClipboardTextAsync();
         Task<bool> SetClipboardTextAsync(string text);
+        Task<bool> TriggerInsightsShortcutAsync() => Task.FromResult(false);
     }
 
     internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
@@ -54,7 +56,7 @@ public partial class TranslateViewModel
         bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true)
     {
         if (alt || meta) return false;
-        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.N)
+        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.N or ShortcutKey.I)
             return allowWorkspaceShortcuts;
         if (ctrl && !shift && key is ShortcutKey.K or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
             return true;
@@ -96,6 +98,16 @@ public partial class TranslateViewModel
             if (!allowWorkspaceShortcuts) return false;
             ClearAllCommand.Execute(null);
             KeyboardHost?.FocusInput();
+            return true;
+        }
+
+        if (ctrl && !shift && key == ShortcutKey.I)
+        {
+            if (!allowWorkspaceShortcuts) return false;
+            if (KeyboardHost is { } host && await host.TriggerInsightsShortcutAsync())
+                return true;
+            if (InsightsCommand.CanExecute(null))
+                await InsightsCommand.ExecuteAsync(null);
             return true;
         }
 

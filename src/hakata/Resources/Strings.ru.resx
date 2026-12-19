@@ -4814,4 +4814,310 @@
   <data name="VM_Preset_Activated" xml:space="preserve">
     <value>Пресет: {0}</value>
   </data>
+  <data name="Settings_Translation_Insights_ApplyLocal" xml:space="preserve">
+    <value>Заменить сразу (локально)</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalAutoName" xml:space="preserve">
+    <value>Заменить фразу локально</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyLocalTip" xml:space="preserve">
+    <value>Мгновенная локальная замена без траты токенов (варианты уже согласованы под контекст)</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Desc" xml:space="preserve">
+    <value>Адаптировать грамматику вокруг слова через ИИ или мгновенно заменить фразу локально без траты токенов</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyMode_Title" xml:space="preserve">
+    <value>Режим подстановки варианта</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplyShiftHint" xml:space="preserve">
+    <value>Подсказка: удерживайте Shift при клике по варианту, чтобы разово переключить режим.</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmart" xml:space="preserve">
+    <value>Адаптировать (ИИ)</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartAutoName" xml:space="preserve">
+    <value>Адаптировать грамматику через ИИ</value>
+  </data>
+  <data name="Settings_Translation_Insights_ApplySmartTip" xml:space="preserve">
+    <value>Провайдер подстраивает падежи, род, согласование и порядок слов вокруг выбранного варианта</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_AutoName" xml:space="preserve">
+    <value>Загружать нюансы автоматически</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Desc" xml:space="preserve">
+    <value>Тихо подчёркивать ключевые нюансы в коротких переводах в основном окне. Наведите курсор или нажмите Ctrl+клик на фразу, либо откройте «Ключевые нюансы».</value>
+  </data>
+  <data name="Settings_Translation_Insights_Auto_Title" xml:space="preserve">
+    <value>Загружать нюансы автоматически</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_AutoName" xml:space="preserve">
+    <value>Максимальная длина текста для автозагрузки нюансов</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Desc" xml:space="preserve">
+    <value>Не запускать автозагрузку нюансов, если исходный текст длиннее указанного числа символов (0 — выкл.)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoLimit_Title" xml:space="preserve">
+    <value>Макс. длина текста для автозагрузки</value>
+  </data>
+  <data name="Settings_Translation_Insights_Desc" xml:space="preserve">
+    <value>Варианты нюансов, пояснения и быстрая подстановка для отдельных слов и фраз.</value>
+  </data>
+  <data name="Settings_Translation_Insights_Header" xml:space="preserve">
+    <value>Нюансы слов</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_AutoName" xml:space="preserve">
+    <value>Язык пояснений нюансов слов</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
+    <value>Язык категорий, заметок и пояснений к вариантам слов</value>
+  </data>
+  <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
+    <value>Язык пояснений</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangEnglish" xml:space="preserve">
+    <value>Английский</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangSource" xml:space="preserve">
+    <value>Исходный язык</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangTarget" xml:space="preserve">
+    <value>Язык перевода</value>
+  </data>
+  <data name="Settings_Translation_Insights_LangUi" xml:space="preserve">
+    <value>Язык интерфейса</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_AutoName" xml:space="preserve">
+    <value>Максимум слов для анализа</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Desc" xml:space="preserve">
+    <value>Сколько слов или выражений с нюансами выделять за один запрос (1–6)</value>
+  </data>
+  <data name="Settings_Translation_Insights_MaxWords_Title" xml:space="preserve">
+    <value>Максимум слов за запрос</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_AutoName" xml:space="preserve">
+    <value>Вариантов на слово</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Desc" xml:space="preserve">
+    <value>Сколько вариантов перевода предлагать для каждого слова (2–5)</value>
+  </data>
+  <data name="Settings_Translation_Insights_Variants_Title" xml:space="preserve">
+    <value>Вариантов на слово</value>
+  </data>
+  <data name="VM_Translate_AddedMoreVariants" xml:space="preserve">
+    <value>Добавлено вариантов ({0}) для «{1}»</value>
+  </data>
+  <data name="VM_Translate_AskingInsightsForPhrase" xml:space="preserve">
+    <value>Ищу нюансы для «{0}»…</value>
+  </data>
+  <data name="VM_Translate_AskingMoreVariants" xml:space="preserve">
+    <value>Ищу ещё варианты для «{0}»…</value>
+  </data>
+  <data name="VM_Translate_GlossarySaveFailed" xml:space="preserve">
+    <value>Не удалось сохранить правило глоссария</value>
+  </data>
+  <data name="VM_Translate_InsightsPhraseReady" xml:space="preserve">
+    <value>Найдено вариантов ({1}) для «{0}»</value>
+  </data>
+  <data name="VM_Translate_NoInsightsForPhrase" xml:space="preserve">
+    <value>Для «{0}» не нашлось вариантов нюансов</value>
+  </data>
+  <data name="VM_Translate_NoMoreVariants" xml:space="preserve">
+    <value>Новых вариантов для «{0}» не нашлось</value>
+  </data>
+  <data name="VM_Translate_RevertedWord" xml:space="preserve">
+    <value>Возвращён исходный вариант для «{0}»</value>
+  </data>
+  <data name="VM_Translate_SavedDoNotTranslate" xml:space="preserve">
+    <value>«{0}» добавлено в глоссарий как «не переводить»</value>
+  </data>
+  <data name="VM_Translate_SavedToGlossary" xml:space="preserve">
+    <value>Сохранено в глоссарий: «{0} → {1}»</value>
+  </data>
+  <data name="VM_Translate_SelectionTooLongForInsights" xml:space="preserve">
+    <value>Выделите более короткое слово или фразу (до {0} символов)</value>
+  </data>
+  <data name="VM_Translate_SettingsSaveFailed" xml:space="preserve">
+    <value>Не удалось сохранить настройки</value>
+  </data>
+  <data name="Workspace_ContextCopy" xml:space="preserve">
+    <value>Копировать</value>
+  </data>
+  <data name="Workspace_ContextCut" xml:space="preserve">
+    <value>Вырезать</value>
+  </data>
+  <data name="Workspace_ContextNuancesForSelection" xml:space="preserve">
+    <value>Варианты фразы</value>
+  </data>
+  <data name="Workspace_ContextPaste" xml:space="preserve">
+    <value>Вставить</value>
+  </data>
+  <data name="Workspace_ContextSelectAll" xml:space="preserve">
+    <value>Выделить всё</value>
+  </data>
+  <data name="Workspace_InGlossaryName" xml:space="preserve">
+    <value>Сохранено в глоссарии</value>
+  </data>
+  <data name="Workspace_InGlossaryTip" xml:space="preserve">
+    <value>Сохранено в глоссарии (нажмите, чтобы удалить)</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Local" xml:space="preserve">
+    <value>Локально</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_LocalTip" xml:space="preserve">
+    <value>Мгновенная локальная замена без запроса к API (0 токенов). Shift+клик — адаптация через ИИ.</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_Smart" xml:space="preserve">
+    <value>ИИ-адаптация</value>
+  </data>
+  <data name="Workspace_InsightApplyMode_SmartTip" xml:space="preserve">
+    <value>Естественно встроить вариант с подстройкой грамматики через ИИ. Shift+клик — мгновенная локальная замена (0 токенов).</value>
+  </data>
+  <data name="Workspace_InsightApplyModeName" xml:space="preserve">
+    <value>Переключить режим подстановки: ИИ-адаптация или локально</value>
+  </data>
+  <data name="Workspace_InsightInGlossaryBadge" xml:space="preserve">
+    <value>Глоссарий</value>
+  </data>
+  <data name="Workspace_InsightsTipShortcut" xml:space="preserve">
+    <value>Ключевые нюансы всего перевода (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedName" xml:space="preserve">
+    <value>Не переводить это слово</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedTip" xml:space="preserve">
+    <value>Добавить правило «Не переводить» в глоссарий</value>
+  </data>
+  <data name="Workspace_LocateOutputTip" xml:space="preserve">
+    <value>Нажмите, чтобы подсветить эту фразу в переводе</value>
+  </data>
+  <data name="Workspace_LocateSourceTip" xml:space="preserve">
+    <value>Нажмите, чтобы подсветить это слово в исходном тексте</value>
+  </data>
+  <data name="Workspace_MoreVariantsName" xml:space="preserve">
+    <value>Запросить ещё варианты</value>
+  </data>
+  <data name="Workspace_MoreVariantsTip" xml:space="preserve">
+    <value>Запросить ещё варианты (обычные, официальнее, свободнее или короче)</value>
+  </data>
+  <data name="Workspace_RefreshInsightsName" xml:space="preserve">
+    <value>Обновить нюансы слов</value>
+  </data>
+  <data name="Workspace_RefreshInsightsTip" xml:space="preserve">
+    <value>Просканировать весь перевод на ключевые нюансы</value>
+  </data>
+  <data name="Workspace_RevertWordName" xml:space="preserve">
+    <value>Вернуть исходный вариант слова</value>
+  </data>
+  <data name="Workspace_RevertWordTip" xml:space="preserve">
+    <value>Вернуть исходную формулировку перевода (Backspace)</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryName" xml:space="preserve">
+    <value>Сохранить в глоссарий</value>
+  </data>
+  <data name="Workspace_SaveToGlossaryTip" xml:space="preserve">
+    <value>Запомнить связку «слово → вариант» в глоссарии для будущих переводов</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillName" xml:space="preserve">
+    <value>Варианты нюансов для выделенного текста</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillText" xml:space="preserve">
+    <value>Варианты</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillTip" xml:space="preserve">
+    <value>Показать варианты нюансов для выделенного слова или фразы (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_ShowInCard" xml:space="preserve">
+    <value>Открыть в карточке</value>
+  </data>
+  <data name="Workspace_SteeringCasual" xml:space="preserve">
+    <value>Свободнее</value>
+  </data>
+  <data name="Workspace_SteeringFormal" xml:space="preserve">
+    <value>Официальнее</value>
+  </data>
+  <data name="Workspace_SteeringMore" xml:space="preserve">
+    <value>+ Ещё</value>
+  </data>
+  <data name="Workspace_SteeringShorter" xml:space="preserve">
+    <value>Короче</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitle" xml:space="preserve">
+    <value>Ключевые нюансы</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
+    <value>Ключевые нюансы · {0}</value>
+  </data>
+  <data name="Workspace_AllNuancesCount" xml:space="preserve">
+    <value>Все нюансы ({0})</value>
+  </data>
+  <data name="Workspace_InspectInsightTip" xml:space="preserve">
+    <value>Открыть подробности, объяснения и больше вариантов в поповере</value>
+  </data>
+  <data name="Workspace_InspectInsightName" xml:space="preserve">
+    <value>Открыть подробности нюанса</value>
+  </data>
+  <data name="Workspace_UnderlineAppliedTip" xml:space="preserve">
+    <value>Применён вариант (было «{0}») · Ctrl+клик — подробнее или вернуть</value>
+  </data>
+  <data name="Workspace_UnderlineAvailableTip" xml:space="preserve">
+    <value>Варианты для «{0}» · Ctrl+клик — подробнее</value>
+  </data>
+  <data name="Workspace_UnderlineAvailablePreviewTip" xml:space="preserve">
+    <value>«{0}» — {1} · Ctrl+клик — варианты</value>
+  </data>
+  <data name="Workspace_SelectionNuancePillCachedText" xml:space="preserve">
+    <value>Варианты ({0})</value>
+  </data>
+  <data name="Workspace_InsightsOverviewTitleEdited" xml:space="preserve">
+    <value>Ключевые нюансы · {0} · {1} изм.</value>
+  </data>
+  <data name="Workspace_PopoverPrevTip" xml:space="preserve">
+    <value>Предыдущий нюанс (←)</value>
+  </data>
+  <data name="Workspace_KeepUntranslatedActiveTip" xml:space="preserve">
+    <value>Закреплено в глоссарии: не переводить (нажмите, чтобы удалить)</value>
+  </data>
+  <data name="Workspace_PopoverNextTip" xml:space="preserve">
+    <value>Следующий нюанс (→)</value>
+  </data>
+  <data name="Workspace_PopoverDragTip" xml:space="preserve">
+    <value>Перетащите, чтобы сдвинуть · Двойной клик — вернуть к слову</value>
+  </data>
+  <data name="Workspace_InsightsTipReadyEdited" xml:space="preserve">
+    <value>Ключевые нюансы · {0} готово · {1} изм. (Ctrl+I)</value>
+  </data>
+  <data name="Workspace_InsightsTipReady" xml:space="preserve">
+    <value>Ключевые нюансы · {0} готово (Ctrl+I)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Active" xml:space="preserve">
+    <value>Текущий уровень</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveAutoName" xml:space="preserve">
+    <value>Текущий уровень для автозагрузки нюансов</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_ActiveTip" xml:space="preserve">
+    <value>Использовать того же провайдера и уровень качества, которыми выполнен перевод</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Basic" xml:space="preserve">
+    <value>Базовый (быстрый)</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicAutoName" xml:space="preserve">
+    <value>Базовый уровень для автозагрузки нюансов</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_BasicTip" xml:space="preserve">
+    <value>Использовать базовый уровень для более быстрой и дешёвой фоновой подсветки нюансов</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Desc" xml:space="preserve">
+    <value>Выберите, использует ли фоновая автозагрузка нюансов текущий уровень качества или более быстрый базовый</value>
+  </data>
+  <data name="Settings_Translation_Insights_AutoModel_Title" xml:space="preserve">
+    <value>Модель автозагрузки</value>
+  </data>
+  <data name="VM_Translate_PhraseNotFoundInText" xml:space="preserve">
+    <value>Фрагмент «{0}» не найден в текущем тексте</value>
+  </data>
+  <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
+    <value>Удалено из глоссария: «{0}»</value>
+  </data>
 </root>

@@ -101,6 +101,12 @@ internal static class SettingsNormalizer
         settings.SoundPricePerMChars = SanitizePrice(settings.SoundPricePerMChars);
         settings.SoundCacheEntries = Math.Max(0, settings.SoundCacheEntries);
         settings.TransliterationMaxChars = Math.Max(0, settings.TransliterationMaxChars);
+        settings.AutoInsightsMaxChars = Math.Max(0, settings.AutoInsightsMaxChars);
+        if (!Enum.IsDefined(settings.AutoInsightsModel)) settings.AutoInsightsModel = AutoInsightsModelMode.ActiveTier;
+        settings.InsightsMaxWords = Math.Clamp(settings.InsightsMaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
+        settings.InsightsVariantsPerWord = Math.Clamp(settings.InsightsVariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
+        if (!Enum.IsDefined(settings.InsightsExplanationLanguage)) settings.InsightsExplanationLanguage = InsightExplanationLanguage.Ui;
+        if (!Enum.IsDefined(settings.InsightsApplyMode)) settings.InsightsApplyMode = InsightApplyMode.SmartAi;
         settings.Temperature = AppSettings.ClampTemperature(settings.Temperature);
         settings.MaxTokens = Math.Max(0, settings.MaxTokens);
         settings.ChunkThreshold = settings.ChunkThreshold <= 0 ? 0 : Math.Clamp(settings.ChunkThreshold, 500, 1_000_000);

@@ -73,6 +73,23 @@
         <Setter Property="Padding" Value="6,3"/>
         <Setter Property="Margin" Value="2,0"/>
     </Style>
+    <!-- active toggle state for pane/quick toolbar buttons (e.g. Key nuances panel open) -->
+    <Style Selector="c|IconButton.paneAction.active, c|IconButton.quiet.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="c|IconButton.paneAction.active /template/ ContentPresenter#PART_ContentPresenter,
+                     c|IconButton.paneAction.active:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     c|IconButton.paneAction.active:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     c|IconButton.quiet.active /template/ ContentPresenter#PART_ContentPresenter,
+                     c|IconButton.quiet.active:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     c|IconButton.quiet.active:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
     <!-- footer action buttons beside the primary Translate button -->
     <Style Selector="c|IconButton.footerAction">
         <Setter Property="Padding" Value="8,3"/>
@@ -106,5 +123,276 @@
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Increment" Value="0.01"/>
         <Setter Property="FormatString" Value="0.####"/>
+    </Style>
+    <!-- compact 2-line overview rows inside the bottom Key nuances card -->
+    <Style Selector="Border.insightOverviewRow">
+        <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="Margin" Value="0,2"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Border.insightOverviewRow:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <!-- subtle status dot on Key nuances toolbar icon when cached insights or applied edits exist -->
+    <Style Selector="Ellipse.insightDot">
+        <Setter Property="Fill" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Ellipse.insightDot.applied">
+        <Setter Property="Fill" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <!-- current-word chip inside popover & overview: turns green when an alternative is applied -->
+    <Style Selector="Border.insightCurrentChip">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="6,1"/>
+    </Style>
+    <Style Selector="Border.insightCurrentChip TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+    </Style>
+    <Style Selector="Border.insightCurrentChip.applied">
+        <Setter Property="Background" Value="{DynamicResource DiffAddedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <Style Selector="Border.insightCurrentChip.applied TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <!-- muted strikethrough original pill showing replaced wording before the single Restore button -->
+    <Style Selector="Border.originalStrikeChip">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="5,1"/>
+    </Style>
+    <Style Selector="Border.originalStrikeChip TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+    </Style>
+    <!-- word insight variant rows: subtle accent border/fill when applied, keyboard-selected, or applying -->
+    <Style Selector="Border.insightVariant">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="2,1,1,1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="6,5"/>
+        <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="Border.insightVariant.kbSelected">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.insightVariant.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.insightVariant.applying">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <!-- calm secondary actions on variant rows: dimmed at rest, full contrast on row hover -->
+    <Style Selector="Border.insightVariant c|IconButton.rowSubAction">
+        <Setter Property="Opacity" Value="0.42"/>
+    </Style>
+    <Style Selector="Border.insightVariant:pointerover c|IconButton.rowSubAction,
+                     Border.insightVariant.kbSelected c|IconButton.rowSubAction,
+                     Border.insightVariant c|IconButton.rowSubAction:focus-within">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="c|IconButton.insightSaved">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <!-- compact 1..5 shortcut keycap on variant rows -->
+    <Style Selector="Border.insightKeycap">
+        <Setter Property="Width" Value="17"/>
+        <Setter Property="Height" Value="17"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Margin" Value="0,1,4,0"/>
+    </Style>
+    <Style Selector="Border.insightKeycap TextBlock">
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.insightVariant.kbSelected Border.insightKeycap,
+                     Border.insightVariant.active Border.insightKeycap">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.insightVariant.kbSelected Border.insightKeycap TextBlock,
+                     Border.insightVariant.active Border.insightKeycap TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <!-- clickable variant body inside both card and inline popover (DeepL/Kagi/Wordtune style) -->
+    <Style Selector="Button.insightVariantApply">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="4,2"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.insightVariantApply /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.insightVariantApply:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+    </Style>
+    <Style Selector="Button.insightVariantApply:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+    </Style>
+    <Style Selector="Border.insightVariant.active Button.insightVariantApply">
+        <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.insightVariantApply:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+    </Style>
+    <Style Selector="Border.insightVariant.applying Button.insightVariantApply:disabled">
+        <Setter Property="Opacity" Value="0.95"/>
+    </Style>
+    <Style Selector="Button.insightVariantApply:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <!-- contextual floating pill directly under the selected word/phrase -->
+    <Style Selector="Button.selectionNuancePill">
+        <Setter Property="Background" Value="{DynamicResource PanelBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="9,3"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.selectionNuancePill /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BoxShadow" Value="0 3 12 0 #38000000"/>
+    </Style>
+    <Style Selector="Button.selectionNuancePill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.selectionNuancePill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.selectionNuancePill:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <!-- compact Wordtune-style steering chips inside word popover -->
+    <Style Selector="Button.steeringChip">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="MinHeight" Value="22"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.steeringChip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.steeringChip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.steeringChip:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Button.steeringChip:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <!-- compact variant pills inside Quick Translate popup -->
+    <Style Selector="Button.quickVariantChip">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="Padding" Value="8,3"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.active">
+        <Setter Property="Background" Value="{DynamicResource DiffAddedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.active /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DiffAddedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.applying">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.applying /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.active:disabled">
+        <Setter Property="Opacity" Value="0.6"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.active:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DiffAddedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DiffAddedFg}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource DiffAddedFg}"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.applying:disabled">
+        <Setter Property="Opacity" Value="0.95"/>
+    </Style>
+    <Style Selector="Button.quickVariantChip.applying:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentForeground}"/>
     </Style>
 </Styles>

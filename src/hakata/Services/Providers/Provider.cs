@@ -42,6 +42,10 @@ public interface ITranslationProvider
     Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         InsightsAsync(text, translation, from, to, ct, onUsage);
+    Task<List<WordInsight>> InsightsWithOptionsAsync(string text, string translation, string from, string to, InsightRequestOptions options, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        routeOverride is not null
+            ? InsightsWithRouteAsync(text, translation, from, to, routeOverride, ct, onUsage)
+            : InsightsAsync(text, translation, from, to, ct, onUsage);
     Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<string> ApplyInsightWithRouteAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage);
@@ -232,24 +236,95 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
 
     /// <summary>Insights read the translation on screen, on the same route that wrote it.</summary>
     public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-        InsightsWithRouteAsync(text, translation, from, to, settings.Route(settings.Tier), ct, onUsage);
+        InsightsWithOptionsAsync(text, translation, from, to, BuildDefaultInsightOptions(from, to), routeOverride: null, ct, onUsage);
 
-    public async Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        InsightsWithOptionsAsync(text, translation, from, to, BuildDefaultInsightOptions(from, to), routeOverride, ct, onUsage);
+
+    public async Task<List<WordInsight>> InsightsWithOptionsAsync(
+        string text, string translation, string from, string to,
+        InsightRequestOptions options, ProviderRoute? routeOverride,
+        CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedWithRouteAsync(routeOverride,
-            fence => Prompts.InsightsSystem(from, to, fence),
-            Prompts.UserText(text, translation), 0.35, ct, onUsage);
+        var route = routeOverride ?? settings.Route(settings.Tier);
+        var opts = options ?? BuildDefaultInsightOptions(from, to);
+        var raw = await CompleteFencedWithRouteAsync(route,
+            fence => Prompts.InsightsSystem(from, to, opts, fence),
+            Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants),
+            0.35, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root) return [];
+        HashSet<string>? excluded = null;
+        if (opts.ExcludeVariants is { Count: > 0 })
+        {
+            excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var v in opts.ExcludeVariants)
+                if (!string.IsNullOrWhiteSpace(v)) excluded.Add(v.Trim());
+        }
         var list = new List<WordInsight>();
         foreach (var el in Jsons.Elements(root, "insights"))
         {
-            var insight = new WordInsight { Word = Jsons.Str(el, "word"), Current = Jsons.Str(el, "current"), Kind = Jsons.Str(el, "kind") };
+            var word = Jsons.Str(el, "word").Trim();
+            var current = Jsons.Str(el, "current").Trim();
+            var insight = new WordInsight
+            {
+                Word = word,
+                Current = current,
+                Original = current,
+                Kind = Jsons.Str(el, "kind").Trim(),
+                Note = Jsons.Str(el, "note").Trim(),
+            };
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (current.Length > 0) seen.Add(current);
             foreach (var a in Jsons.Elements(el, "alternatives"))
-                insight.Alternatives.Add(new Alternative { Text = Jsons.Str(a, "text"), Explanation = Jsons.Str(a, "explanation") });
+            {
+                var altText = Jsons.Str(a, "text").Trim();
+                if (altText.Length == 0) continue;
+                if (!seen.Add(altText)) continue;
+                if (excluded is not null && excluded.Contains(altText)) continue;
+                insight.Alternatives.Add(new Alternative { Text = altText, Explanation = Jsons.Str(a, "explanation").Trim() });
+            }
             if (insight.Word.Length > 0 && insight.Alternatives.Count > 0) list.Add(insight);
         }
+        if (!string.IsNullOrWhiteSpace(opts.FocusPhrase) && list.Count > 1)
+            return [SelectBestFocusedInsight(list, opts.FocusPhrase.Trim(), opts.FocusIsFromOutput)];
         return list;
     }
+
+    static WordInsight SelectBestFocusedInsight(List<WordInsight> candidates, string focus, bool fromOutput)
+    {
+        WordInsight best = candidates[0];
+        var bestScore = int.MinValue;
+        foreach (var item in candidates)
+        {
+            var primary = (fromOutput ? item.Current : item.Word).Trim();
+            var secondary = (fromOutput ? item.Word : item.Current).Trim();
+            var score = ScoreFocusMatch(primary, focus) * 10 + ScoreFocusMatch(secondary, focus);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = item;
+            }
+        }
+        return best;
+    }
+
+    static int ScoreFocusMatch(string candidate, string focus)
+    {
+        if (candidate.Length == 0 || focus.Length == 0) return 0;
+        if (string.Equals(candidate, focus, StringComparison.OrdinalIgnoreCase))
+            return 10_000 + candidate.Length;
+        if (candidate.Contains(focus, StringComparison.OrdinalIgnoreCase))
+            return 5_000 - Math.Abs(candidate.Length - focus.Length);
+        if (focus.Contains(candidate, StringComparison.OrdinalIgnoreCase))
+            return 1_000 + candidate.Length;
+        return 0;
+    }
+
+    InsightRequestOptions BuildDefaultInsightOptions(string from, string to) => new(
+        MaxWords: settings.InsightsMaxWords,
+        VariantsPerWord: settings.InsightsVariantsPerWord,
+        ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(settings.InsightsExplanationLanguage, from, to, Loc.Instance.CurrentCode),
+        StyleContext: Prompts.FormatInsightStyleContext(settings.Options));
 
     public Task<string> ApplyInsightAsync(
         string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,

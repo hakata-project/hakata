@@ -5,6 +5,7 @@
         xmlns:c="using:Hakata.Controls"
         xmlns:models="using:Hakata.Models"
         xmlns:vm="using:Hakata.ViewModels"
+        x:Name="QuickRoot"
         x:Class="Hakata.Views.QuickTranslateWindow"
         x:DataType="vm:QuickTranslateViewModel"
         Title="{loc:Tr Quick_Title}"
@@ -230,7 +231,23 @@
                      MinHeight="36" MaxHeight="126"
                      FontSize="13" LineHeight="18"
                      PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
-                     AutomationProperties.Name="{loc:Tr Quick_SourceName}"/>
+                     AutomationProperties.Name="{loc:Tr Quick_SourceName}">
+              <TextBox.ContextFlyout>
+                <MenuFlyout Opening="OnSourceContextFlyoutOpening">
+                  <MenuItem x:Name="QuickSourceCutItem" Header="{loc:Tr Workspace_ContextCut}" Click="OnQuickSourceCut"/>
+                  <MenuItem x:Name="QuickSourceCopyItem" Header="{loc:Tr Workspace_ContextCopy}" Click="OnQuickSourceCopy"/>
+                  <MenuItem x:Name="QuickSourcePasteItem" Header="{loc:Tr Workspace_ContextPaste}" Click="OnQuickSourcePaste"/>
+                  <MenuItem x:Name="QuickSourceSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnQuickSourceSelectAll"/>
+                  <Separator/>
+                  <MenuItem x:Name="QuickSourceNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
+                            InputGesture="Ctrl+I" Click="OnQuickSourceNuances">
+                    <MenuItem.Icon>
+                      <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                </MenuFlyout>
+              </TextBox.ContextFlyout>
+            </TextBox>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="6,0,0,0">
               <c:IconButton x:Name="CollapseSourceButton"
                             Icon="{Binding CollapseSourceIcon}"
@@ -321,19 +338,39 @@
       </Border>
 
       <!-- Translation output (editable when idle, auto-scrolls while streaming) -->
-      <Grid Grid.Row="4">
-        <ScrollViewer x:Name="OutputScroll" MaxHeight="320" Padding="12,10,46,10">
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+        <ScrollViewer x:Name="OutputScroll" Grid.Column="0" MaxHeight="360" Padding="12,10,8,10" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes.stale="{Binding IsOutputStale}" Spacing="6">
-            <TextBox x:Name="OutputBox"
-                     Classes="bare"
-                     Text="{Binding OutputText, Mode=TwoWay}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     IsReadOnly="{Binding IsBusy}"
-                     FontSize="14"
-                     Foreground="{DynamicResource TextMain}"
-                     MinHeight="44"
-                     AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}"/>
+            <Grid>
+              <c:InsightUnderlineLayer x:Name="QuickOutputUnderlines"/>
+              <TextBox x:Name="OutputBox"
+                       Classes="bare"
+                       Text="{Binding OutputText, Mode=TwoWay}"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       IsReadOnly="{Binding ShowBusyProgress}"
+                       ToolTip.ServiceEnabled="False"
+                       FontSize="14"
+                       Foreground="{DynamicResource TextMain}"
+                       MinHeight="44"
+                       AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}">
+                <TextBox.ContextFlyout>
+                  <MenuFlyout Opening="OnOutputContextFlyoutOpening">
+                    <MenuItem x:Name="QuickOutputCutItem" Header="{loc:Tr Workspace_ContextCut}" Click="OnQuickOutputCut"/>
+                    <MenuItem x:Name="QuickOutputCopyItem" Header="{loc:Tr Workspace_ContextCopy}" Click="OnQuickOutputCopy"/>
+                    <MenuItem x:Name="QuickOutputPasteItem" Header="{loc:Tr Workspace_ContextPaste}" Click="OnQuickOutputPaste"/>
+                    <MenuItem x:Name="QuickOutputSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnQuickOutputSelectAll"/>
+                    <Separator/>
+                    <MenuItem x:Name="QuickOutputNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
+                              InputGesture="Ctrl+I" Click="OnQuickOutputNuances">
+                      <MenuItem.Icon>
+                        <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                  </MenuFlyout>
+                </TextBox.ContextFlyout>
+              </TextBox>
+            </Grid>
             <SelectableTextBlock x:Name="OutputTranslit"
                                  Classes="hint"
                                  FontStyle="Italic"
@@ -342,22 +379,139 @@
                                  IsVisible="{Binding HasTranslitTarget}"
                                  ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
                                  AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
+
+            <!-- Compact on-demand Word Insights strip -->
+            <Border x:Name="QuickInsightsStrip"
+                    IsVisible="{Binding InsightsVisible}"
+                    BorderBrush="{DynamicResource LineSoft}"
+                    BorderThickness="0,1,0,0"
+                    Padding="0,8,0,2"
+                    Margin="0,4,0,0">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
+                  <mi:MaterialIcon Grid.Column="0" Kind="LightbulbOutline" IconSize="13"
+                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Workspace_InsightsOverviewTitle}"
+                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Classes="hint"
+                             Text="{Binding InsightsStatus}" IsVisible="{Binding HasInsightsStatusNonError}"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding InsightsStatus}" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <ToggleButton x:Name="QuickInsightApplyModeToggle"
+                                  Content="{Binding InsightApplyModeLabel}"
+                                  Classes="cardToggle"
+                                  IsChecked="{Binding UseSmartInsightApply, Mode=TwoWay}"
+                                  ToolTip.Tip="{Binding InsightApplyModeTip}"
+                                  AutomationProperties.Name="{loc:Tr Workspace_InsightApplyModeName}"/>
+                    <c:IconButton x:Name="QuickRefreshInsightsButton" Icon="Refresh" IconSize="13" Classes="quiet"
+                                  Padding="3,1" MinHeight="0"
+                                  Command="{Binding RefreshInsightsCommand}"
+                                  IsEnabled="{Binding CanAskInsights}"
+                                  ToolTip.Tip="{loc:Tr Workspace_RefreshInsightsTip}"
+                                  AutomationProperties.Name="{loc:Tr Workspace_RefreshInsightsName}"/>
+                    <c:IconButton Icon="Close" IconSize="13" Classes="quiet" Padding="3,1" MinHeight="0"
+                                  Command="{Binding CloseInsightsCommand}"
+                                  ToolTip.Tip="{loc:Tr Workspace_CloseInsightsName}"
+                                  AutomationProperties.Name="{loc:Tr Workspace_CloseInsightsName}"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Classes="hint error" Text="{Binding InsightsStatus}" TextWrapping="Wrap"
+                           IsVisible="{Binding HasInsightsError}"/>
+                <c:IndeterminateBar x:Name="QuickInsightsBusyBar"
+                                    IsRunning="{Binding InsightsBusy}"
+                                    IsVisible="{Binding InsightsBusy}"
+                                    Height="2"
+                                    Foreground="{DynamicResource AccentForeground}"/>
+                <ItemsControl x:Name="QuickInsightsList" ItemsSource="{Binding Insights}" IsVisible="{Binding HasInsightsItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:WordInsight">
+                      <StackPanel Spacing="4" Margin="0,2">
+                        <WrapPanel ItemSpacing="4" LineSpacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Word}" Classes="small" FontWeight="SemiBold" TextWrapping="Wrap"
+                                     Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                          <mi:MaterialIcon Kind="ArrowRight" IconSize="12" Foreground="{DynamicResource TextFaint}"
+                                           VerticalAlignment="Center" IsVisible="{Binding HasCurrent}"/>
+                          <Border Classes="originalStrikeChip" IsVisible="{Binding CanRevertWord}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Original}" TextDecorations="Strikethrough" TextWrapping="Wrap"/>
+                          </Border>
+                          <mi:MaterialIcon Kind="ArrowRight" IconSize="11" Foreground="{DynamicResource TextFaint}"
+                                           VerticalAlignment="Center" IsVisible="{Binding CanRevertWord}"/>
+                          <Border Classes="insightCurrentChip" Classes.applied="{Binding CanRevertWord}"
+                                  IsVisible="{Binding HasCurrent}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Current}" TextWrapping="Wrap"/>
+                          </Border>
+                          <TextBlock Text="{Binding Kind}" Classes="hint" VerticalAlignment="Center"
+                                     IsVisible="{Binding HasKind}"/>
+                          <c:IconButton Icon="Restore" IconSize="13" Classes="quiet" Padding="3,1" MinHeight="0"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding CanRevertWord}"
+                                        IsEnabled="{Binding #QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight}"
+                                        Click="OnQuickRevertInsightWord"
+                                        ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
+                                        AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}"/>
+                        </WrapPanel>
+                        <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
+                                   IsVisible="{Binding HasNote}"/>
+                        <ItemsControl ItemsSource="{Binding Alternatives}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel ItemSpacing="5" LineSpacing="4"/>
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Alternative">
+                              <Button Classes="quickVariantChip"
+                                      Classes.active="{Binding IsActive}"
+                                      Classes.applying="{Binding IsApplying}"
+                                      IsEnabled="{Binding #QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight}"
+                                      Click="OnQuickInsightVariantClick"
+                                      ToolTip.Tip="{Binding ExplanationTip}">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
 
-        <c:IconButton x:Name="SpeakButton"
-                      Icon="{Binding Speak.SoundIcon}"
-                      IconSize="16"
-                      Classes="quiet"
-                      HorizontalAlignment="Right"
-                      VerticalAlignment="Top"
-                      Margin="0,8,16,0"
-                      MinWidth="24" MinHeight="26" Padding="5,3"
-                      IsVisible="{Binding HasSpeak}"
-                      IsEnabled="{Binding CanSpeak}"
-                      Command="{Binding Speak.ToggleCommand}"
-                      ToolTip.Tip="{Binding Speak.SoundTip}"
-                      AutomationProperties.Name="{loc:Tr Workspace_SpeakName}"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0">
+          <Grid IsVisible="{Binding HasOutput}">
+            <c:IconButton x:Name="InsightsButton"
+                          Icon="LightbulbOutline"
+                          IconSize="16"
+                          Classes="quiet"
+                          Classes.active="{Binding InsightsVisible}"
+                          Focusable="False"
+                          MinWidth="24" MinHeight="26" Padding="5,3"
+                          IsEnabled="{Binding CanOpenOrToggleInsights}"
+                          Click="OnQuickInsightsButtonClick"
+                          ToolTip.Tip="{Binding QuickInsightsTip}"
+                          AutomationProperties.Name="{loc:Tr Workspace_InsightsOverviewTitle}"/>
+            <Ellipse x:Name="QuickInsightsStatusDot" Width="6" Height="6" IsHitTestVisible="False"
+                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                     Classes="insightDot"
+                     Classes.applied="{Binding HasAppliedQuickInsightEdits}"
+                     IsVisible="{Binding HasCachedQuickInsightsIndicator}"/>
+          </Grid>
+          <c:IconButton x:Name="SpeakButton"
+                        Icon="{Binding Speak.SoundIcon}"
+                        IconSize="16"
+                        Classes="quiet"
+                        MinWidth="24" MinHeight="26" Padding="5,3"
+                        IsVisible="{Binding HasSpeak}"
+                        IsEnabled="{Binding CanSpeak}"
+                        Command="{Binding Speak.ToggleCommand}"
+                        ToolTip.Tip="{Binding Speak.SoundTip}"
+                        AutomationProperties.Name="{loc:Tr Workspace_SpeakName}"/>
+        </StackPanel>
       </Grid>
 
       <!-- Footer -->
@@ -372,7 +526,7 @@
                          Height="2"
                          Margin="0,0,0,4"
                          VerticalAlignment="Top"
-                         IsVisible="{Binding IsBusy}"
+                         IsVisible="{Binding ShowBusyProgress}"
                          Background="Transparent"
                          Foreground="{DynamicResource AccentForeground}"
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
@@ -403,12 +557,12 @@
             <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
               <Button Content="{loc:Tr Common_Translate}"
                       Command="{Binding TranslateCommand}"
-                      IsVisible="{Binding !IsBusy}"
+                      IsVisible="{Binding !ShowBusyProgress}"
                       Padding="9,4" FontSize="12"
                       ToolTip.Tip="{loc:Tr Quick_RetranslateTip}"/>
               <Button Content="{loc:Tr Common_Stop}"
                       Command="{Binding CancelCommand}"
-                      IsVisible="{Binding IsBusy}"
+                      IsVisible="{Binding ShowBusyProgress}"
                       Padding="9,4" FontSize="12"/>
               <Button Content="{loc:Tr Quick_Copy}"
                       Command="{Binding CopyCommand}"

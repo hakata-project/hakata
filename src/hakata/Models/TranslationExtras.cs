@@ -1,20 +1,268 @@
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 
 namespace Hakata.Models;
 
 /// <summary>One alternative translation with its streamed rationale.</summary>
-public sealed class Alternative
+public sealed class Alternative : INotifyPropertyChanged
 {
-    public string Text { get; set; } = "";
-    public string Explanation { get; set; } = "";
-    public bool HasExplanation => Explanation.Length > 0;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    string text = "";
+    string explanation = "";
+    bool isActive;
+    bool isInGlossary;
+    string shortcutLabel = "";
+    bool isKeyboardSelected;
+    bool isApplying;
+
+    public string Text { get => text; set => Set(ref text, value ?? ""); }
+
+    public string Explanation
+    {
+        get => explanation;
+        set
+        {
+            if (Set(ref explanation, value ?? ""))
+                ModelNotify.Notify(this, PropertyChanged, nameof(HasExplanation), nameof(ExplanationTip));
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasExplanation => explanation.Length > 0;
+
+    /// <summary>Returns <see cref="Explanation"/> when non-empty, or <c>null</c> so Avalonia suppresses blank tooltips.</summary>
+    [JsonIgnore]
+    public string? ExplanationTip => HasExplanation ? explanation : null;
+
+    /// <summary>True when this variant matches the insight's currently applied wording.</summary>
+    [JsonIgnore]
+    public bool IsActive { get => isActive; set => Set(ref isActive, value); }
+
+    /// <summary>True when this word → variant pair is already saved in the active Glossary.</summary>
+    [JsonIgnore]
+    public bool IsInGlossary { get => isInGlossary; set => Set(ref isInGlossary, value); }
+
+    /// <summary>1-based keyboard shortcut label ("1".."5") displayed inside the inline popover.</summary>
+    [JsonIgnore]
+    public string ShortcutLabel
+    {
+        get => shortcutLabel;
+        set
+        {
+            if (Set(ref shortcutLabel, value ?? ""))
+                ModelNotify.Notify(this, PropertyChanged, nameof(HasShortcutLabel));
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasShortcutLabel => shortcutLabel.Length > 0;
+
+    /// <summary>True when highlighted by ↑/↓ keyboard navigation inside the inline popover.</summary>
+    [JsonIgnore]
+    public bool IsKeyboardSelected { get => isKeyboardSelected; set => Set(ref isKeyboardSelected, value); }
+
+    /// <summary>True while Smart AI is actively applying this specific variant.</summary>
+    [JsonIgnore]
+    public bool IsApplying { get => isApplying; set => Set(ref isApplying, value); }
+
+    bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>
+        ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
 }
 
 /// <summary>Word-level insight: a word worth offering variants for.</summary>
-public sealed class WordInsight
+public sealed class WordInsight : INotifyPropertyChanged
 {
-    public string Word { get; set; } = "";
-    public string Current { get; set; } = "";
-    public string Kind { get; set; } = "";
-    public List<Alternative> Alternatives { get; set; } = [];
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    string word = "";
+    string current = "";
+    string original = "";
+    string activeVariant = "";
+    string kind = "";
+    string note = "";
+    List<Alternative> alternatives = [];
+    bool fromFullScan;
+    bool isInGlossary;
+    bool isDoNotTranslate;
+
+    public string Word { get => word; set => Set(ref word, value ?? ""); }
+
+    public string Current
+    {
+        get => current;
+        set
+        {
+            if (Set(ref current, value ?? ""))
+            {
+                activeVariant = "";
+                ModelNotify.Notify(this, PropertyChanged, nameof(HasCurrent), nameof(CanRevertWord));
+            }
+        }
+    }
+
+    /// <summary>Initial rendered phrase before any variant substitution, enabling single-word revert.</summary>
+    public string Original
+    {
+        get => original;
+        set
+        {
+            if (Set(ref original, value ?? ""))
+                ModelNotify.Notify(this, PropertyChanged, nameof(CanRevertWord));
+        }
+    }
+
+    /// <summary>The exact variant text most recently applied to this word (preserved even when Smart AI inflects <see cref="Current"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string ActiveVariant { get => activeVariant; set => Set(ref activeVariant, value ?? ""); }
+
+    /// <summary>True when this insight originated from (or was merged into) a full-translation scan.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FromFullScan { get => fromFullScan; set => Set(ref fromFullScan, value); }
+
+    public string Kind
+    {
+        get => kind;
+        set
+        {
+            if (Set(ref kind, value ?? ""))
+                ModelNotify.Notify(this, PropertyChanged, nameof(HasKind));
+        }
+    }
+
+    /// <summary>Optional brief contextual note explaining why this word carries nuance.</summary>
+    public string Note
+    {
+        get => note;
+        set
+        {
+            if (Set(ref note, value ?? ""))
+                ModelNotify.Notify(this, PropertyChanged, nameof(HasNote), nameof(NoteTip));
+        }
+    }
+
+    public List<Alternative> Alternatives
+    {
+        get => alternatives;
+        set => Set(ref alternatives, value ?? []);
+    }
+
+    [JsonIgnore]
+    public bool HasCurrent => !string.IsNullOrWhiteSpace(current);
+
+    [JsonIgnore]
+    public bool HasKind => !string.IsNullOrWhiteSpace(kind);
+
+    [JsonIgnore]
+    public bool HasNote => !string.IsNullOrWhiteSpace(note);
+
+    /// <summary>Returns <see cref="Note"/> when non-empty, or <c>null</c> so Avalonia suppresses blank tooltips.</summary>
+    [JsonIgnore]
+    public string? NoteTip => HasNote ? note : null;
+
+    [JsonIgnore]
+    public bool CanRevertWord =>
+        !string.IsNullOrWhiteSpace(original) &&
+        !string.Equals(original.Trim(), current.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when an enabled Glossary rule currently governs <see cref="Word"/> for this language pair.</summary>
+    [JsonIgnore]
+    public bool IsInGlossary { get => isInGlossary; set => Set(ref isInGlossary, value); }
+
+    /// <summary>True when <see cref="Word"/> is matched by a Do-Not-Translate Glossary rule.</summary>
+    [JsonIgnore]
+    public bool IsDoNotTranslate { get => isDoNotTranslate; set => Set(ref isDoNotTranslate, value); }
+
+    /// <summary>Marks whichever variant matches <see cref="Current"/> (or <see cref="ActiveVariant"/>) as active and refreshes 1..5 shortcut labels.</summary>
+    public void SyncActiveState()
+    {
+        var cur = current.Trim();
+        var activeVar = activeVariant.Trim();
+        for (var i = 0; i < alternatives.Count; i++)
+        {
+            var alt = alternatives[i];
+            if (alt is null) continue;
+            var altText = alt.Text.Trim();
+            alt.IsActive = altText.Length > 0 &&
+                ((cur.Length > 0 && string.Equals(altText, cur, StringComparison.OrdinalIgnoreCase)) ||
+                 (activeVar.Length > 0 && string.Equals(altText, activeVar, StringComparison.OrdinalIgnoreCase)));
+            alt.ShortcutLabel = i < 5 ? (i + 1).ToString() : "";
+        }
+        ModelNotify.Notify(this, PropertyChanged, nameof(HasCurrent), nameof(CanRevertWord));
+    }
+
+    /// <summary>Syncs glossary hit badges for this word and its variants against active rules for (<paramref name="from"/>, <paramref name="to"/>),
+    /// preferring more specific language-pair rules over wildcard rules.</summary>
+    public void SyncGlossaryState(IReadOnlyList<GlossaryEntry>? glossary, string from, string to)
+    {
+        var src = word.Trim();
+        if (src.Length == 0 || glossary is null || glossary.Count == 0)
+        {
+            IsInGlossary = false;
+            IsDoNotTranslate = false;
+            foreach (var alt in alternatives)
+                if (alt is not null) alt.IsInGlossary = false;
+            return;
+        }
+
+        GlossaryEntry? matched = null;
+        var bestSpecificity = -1;
+        foreach (var entry in glossary)
+        {
+            if (entry is null || !entry.Matches(from, to)) continue;
+            var cmp = entry.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            if (!string.Equals(entry.Source.Trim(), src, cmp)) continue;
+            var specificity = (IsWildcardScope(entry.From) ? 0 : 1) + (IsWildcardScope(entry.To) ? 0 : 1);
+            if (specificity >= bestSpecificity)
+            {
+                bestSpecificity = specificity;
+                matched = entry;
+            }
+        }
+
+        IsInGlossary = matched is not null;
+        IsDoNotTranslate = matched is { Kind: GlossaryRuleKind.DoNotTranslate };
+
+        foreach (var alt in alternatives)
+        {
+            if (alt is null) continue;
+            alt.IsInGlossary = matched is { Kind: GlossaryRuleKind.TranslateAs } &&
+                string.Equals(matched.Target.Trim(), alt.Text.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    static bool IsWildcardScope(string? iso)
+    {
+        var t = iso?.Trim() ?? "";
+        return t.Length == 0 || t == "*" || string.Equals(t, "auto", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Creates an independent deep copy (resetting transient UI flags like <see cref="Alternative.IsApplying"/>
+    /// and <see cref="Alternative.IsKeyboardSelected"/>) for cross-window handoff.</summary>
+    internal WordInsight Clone()
+    {
+        var copy = new WordInsight
+        {
+            Word = word,
+            Current = current,
+            Original = original,
+            ActiveVariant = activeVariant,
+            Kind = kind,
+            Note = note,
+            FromFullScan = fromFullScan,
+            Alternatives = alternatives
+                .Where(a => a is not null)
+                .Select(a => new Alternative { Text = a.Text, Explanation = a.Explanation })
+                .ToList(),
+        };
+        copy.SyncActiveState();
+        return copy;
+    }
+
+    bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>
+        ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
 }
