@@ -1563,4 +1563,137 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    sealed class RecordingTranslateProvider(string applyInsightAnswer = "") : ITranslationProvider
+    {
+        public string? LastFrom { get; private set; }
+        public string? LastTo { get; private set; }
+        public int DetectCalls { get; private set; }
+
+        public async IAsyncEnumerable<string> TranslateAsync(
+            string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            LastFrom = from;
+            LastTo = to;
+            await Task.Yield();
+            yield return $"{from}->{to}:{text}";
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            DetectCalls++;
+            return Task.FromResult("fr");
+        }
+
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
+            string source, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", new List<Alternative>()));
+
+        public Task<List<WordInsight>> InsightsAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(new List<WordInsight>());
+
+        public Task<string> ApplyInsightAsync(
+            string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(applyInsightAnswer);
+
+        public Task<string> BackTranslateAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(source);
+
+        public Task<(string Source, string Translation)> TransliterationAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", ""));
+    }
+
+    [Fact]
+    public async Task ExplicitSourceLanguageIsNotHijackedByAutoDetectRouteRules()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "fr",
+                TargetLang = "de",
+                LanguageRulesInMainWindow = true,
+                LanguageRouteRules = [new LanguageRouteRule { SourceIso = "*", TargetIso = "ja", Enabled = true }],
+                Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+            };
+            var history = new History(dir);
+            var stub = new RecordingTranslateProvider();
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+
+            // Direct coordinator check: explicit source language must not invoke resolveTarget.
+            var resolveTargetCalled = false;
+            var direct = await coordinator.TranslateAsync(
+                "Bonjour le monde", "fr", "de", QualityTier.Standard,
+                _ => { },
+                resolveTarget: _ => { resolveTargetCalled = true; return "ja"; },
+                saveToHistory: false);
+            Assert.False(resolveTargetCalled);
+            Assert.Equal("fr", direct.Entry.From);
+            Assert.Equal("de", direct.Entry.To);
+
+            // Main ViewModel check: explicit French -> German must stay French -> German despite wildcard * -> ja rule.
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.InputText = "Bonjour le monde";
+            await vm.TranslateCommand.ExecuteAsync(null);
+
+            Assert.Equal("fr", stub.LastFrom);
+            Assert.Equal("de", stub.LastTo);
+            Assert.Equal("fr", vm.SourceSelected?.Iso);
+            Assert.Equal("de", vm.TargetSelected?.Iso);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task ApplyInsightVariantAsyncFallsBackLocallyWhenProviderReturnsEmpty()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+            };
+            var history = new History(dir);
+            var stub = new RecordingTranslateProvider(applyInsightAnswer: "   ");
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "Hello world";
+            vm.OutputText = "Hallo Welt";
+            var insight = new WordInsight
+            {
+                Word = "Hello",
+                Current = "Hallo",
+                Alternatives = [new Alternative { Text = "Servus", Explanation = "colloquial" }],
+            };
+
+            var applied = await vm.ApplyInsightVariantAsync(insight, "Servus");
+
+            Assert.True(applied);
+            Assert.Equal("Servus Welt", vm.OutputText);
+            Assert.NotEqual(Loc.T("VM_Translate_ApplyingVariant"), vm.Status);
+            Assert.False(vm.IsExtraBusy);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

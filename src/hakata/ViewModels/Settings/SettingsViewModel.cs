@@ -460,6 +460,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public bool HasHotkeyRegistrationError => !string.IsNullOrEmpty(HotkeyRegistrationError);
 
     partial void OnGlobalHotkeyEnabledChanged(bool value) => OnPropertyChanged(nameof(CanEditGlobalHotkey));
+    partial void OnSelectedQuickTierChanged(QualityTierChoice value) => Slots?.OnQuickTranslateFallbackChanged();
 
     internal void SuspendGlobalHotkey()
     {

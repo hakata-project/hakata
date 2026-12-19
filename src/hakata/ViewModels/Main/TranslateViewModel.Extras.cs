@@ -217,6 +217,11 @@ public partial class TranslateViewModel
     public int ApplyInsightVariant(WordInsight? insight, string text, int selectionStart, int selectionEnd)
     {
         if (!CanApplyInsight || string.IsNullOrEmpty(text)) return -1;
+        return ApplyInsightVariantCore(insight, text, selectionStart, selectionEnd);
+    }
+
+    int ApplyInsightVariantCore(WordInsight? insight, string text, int selectionStart, int selectionEnd)
+    {
         if (!InsightMatcher.TryApplyVariant(OutputText ?? "", insight, text, selectionStart, selectionEnd, out var result))
         {
             Status = Loc.T("VM_Translate_SelectPhraseToReplace");
@@ -255,7 +260,7 @@ public partial class TranslateViewModel
             if (!ReferenceEquals(entry, History.Current)) return;
             if (string.IsNullOrWhiteSpace(updated))
             {
-                applied = ApplyInsightVariant(insight, text, 0, 0) >= 0;
+                applied = ApplyInsightVariantCore(insight, text, 0, 0) >= 0;
                 return;
             }
 

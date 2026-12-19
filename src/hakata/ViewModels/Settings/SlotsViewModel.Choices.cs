@@ -36,8 +36,24 @@ public sealed partial class SlotsViewModel
         foreach (var row in owner.Providers.Rows)
             baseChoices.Add(new ProviderChoice(row.Label, row.Label));
 
+        var qtRow = owner.Providers.Row(QuickTranslateFallbackSlot.Provider);
+        var qtDefaultLabel = qtRow is null
+            ? Loc.T("SettingsVM_Slots_DefaultProvider")
+            : Loc.T("SettingsVM_Slots_DefaultProviderNamed", qtRow.Label);
+        List<ProviderChoice> qtChoices;
+        if (string.Equals(qtDefaultLabel, defaultLabel, StringComparison.Ordinal))
+        {
+            qtChoices = baseChoices;
+        }
+        else
+        {
+            qtChoices = new List<ProviderChoice>(owner.Providers.Rows.Count + 1) { new("", qtDefaultLabel) };
+            foreach (var row in owner.Providers.Rows)
+                qtChoices.Add(new ProviderChoice(row.Label, row.Label));
+        }
+
         foreach (var slot in allSlots)
-            slot.RefreshProviders(baseChoices);
+            slot.RefreshProviders(ReferenceEquals(slot, QuickTranslate) ? qtChoices : baseChoices);
     }
 
     public ProviderChoice BasicProviderChoice { get => Basic.ProviderChoice; set => Basic.ProviderChoice = value; }

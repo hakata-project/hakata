@@ -138,12 +138,12 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
                 {
                     resolvedFrom = iso;
                     onDetected?.Invoke(iso);
+                    if (resolveTarget is not null)
+                        to = resolveTarget(resolvedFrom);
                 }
             }
 
             ct.ThrowIfCancellationRequested();
-            if (resolveTarget is not null && resolvedFrom != "auto")
-                to = resolveTarget(resolvedFrom);
 
             var effectiveOptions = optionsOverride ?? settings.Options;
             var threshold = ChunkThreshold ?? settings.ChunkThreshold;

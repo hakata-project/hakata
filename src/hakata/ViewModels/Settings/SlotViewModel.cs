@@ -54,6 +54,12 @@ public sealed partial class SlotViewModel : Observable
 
     bool IsChat => kind is Kind.ChatTier or Kind.QuickTranslate;
 
+    /// <summary>Effective provider name: Quick Translate inherits its fallback tier's provider when unset.</summary>
+    internal string? EffectiveProviderName =>
+        kind == Kind.QuickTranslate && string.IsNullOrWhiteSpace(Provider)
+            ? slots.QuickTranslateFallbackSlot.Provider
+            : Provider;
+
     Func<ProviderRow, IReadOnlyList<string>> ModelIdSelector => kind switch
     {
         Kind.Speech => settings.Providers.SpeechIds,
@@ -134,7 +140,7 @@ public sealed partial class SlotViewModel : Observable
                 string.IsNullOrWhiteSpace(Provider) &&
                 string.IsNullOrWhiteSpace(Model))
                 return Loc.T("SettingsVM_Slots_QuickFallbackTip");
-            return TierRouteTip(Provider, Model);
+            return TierRouteTip(EffectiveProviderName, Model);
         }
     }
 
@@ -195,7 +201,7 @@ public sealed partial class SlotViewModel : Observable
 
     internal void RefreshProviderModels()
     {
-        var row = settings.Providers.Row(Provider);
+        var row = settings.Providers.Row(EffectiveProviderName);
         IEnumerable<string> wanted = row is null
             ? Array.Empty<string>()
             : kind switch
@@ -247,6 +253,7 @@ public sealed partial class SlotViewModel : Observable
                 slots.ApplyPublishedPrices(reportStatus: false);
                 slots.RefreshEfforts();
                 Notify(nameof(FallbackHint), nameof(RouteTip));
+                slots.OnChatTierChanged(this, isModel);
                 break;
             case Kind.QuickTranslate:
                 slots.RefreshEfforts();

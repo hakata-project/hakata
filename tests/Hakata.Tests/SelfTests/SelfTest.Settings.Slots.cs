@@ -1487,4 +1487,54 @@ public partial class SelfTest
         Assert.Contains("GhostProvider", danglingVm.Slots.BestFallbackHint);
         Assert.DoesNotContain("gpt-5-mini", danglingVm.Slots.BestFallbackHint);
     }
+
+    [AvaloniaFact]
+    public void QuickTranslateSlotFollowsFallbackTierProviderWhenUnset()
+    {
+        using var http = new HttpClient();
+        var svc = new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-5-mini" },
+                new ProviderConfig { Name = "Anthropic", BaseUrl = "https://api.anthropic.com/v1", Model = "claude-sonnet" },
+            ],
+            BasicProvider = "OpenAI",
+            StandardProvider = "Anthropic",
+            QuickTranslateTier = QualityTier.Standard,
+            QuickTranslateProvider = "",
+            QuickTranslateModel = "",
+        });
+        using var vm = new SettingsViewModel(svc, http);
+        vm.Providers.Row("OpenAI")!.Models.ReplaceAll(["gpt-5-mini"]);
+        vm.Providers.Row("OpenAI")!.ChatCatalog = [new ModelListing("gpt-5-mini", null, null, ["low"])];
+        vm.Providers.Row("Anthropic")!.Models.ReplaceAll(["claude-sonnet", "claude-haiku"]);
+        vm.Providers.Row("Anthropic")!.ChatCatalog = [new ModelListing("claude-sonnet", null, null, ["minimal", "high"]), new ModelListing("claude-haiku", null, null, ["low"])];
+        vm.Slots.OnCatalogsLoaded(reportStatus: false);
+
+        // QuickTranslateProvider == "" inherits Standard tier's provider (Anthropic), not Providers[0] (OpenAI).
+        Assert.Contains("Anthropic", vm.Slots.QuickTranslateProviders[0].Label);
+        Assert.Contains("claude-haiku", vm.Slots.QuickTranslateProviderModels);
+        Assert.DoesNotContain("gpt-5-mini", vm.Slots.QuickTranslateProviderModels);
+        Assert.Equal(["", "minimal", "high"], vm.Slots.QuickTranslateEfforts.Select(e => e.Value).ToList());
+
+        // Picking a model without an explicit provider routes tooltip to Anthropic (matching QuickTranslateRoute).
+        vm.Slots.QuickTranslateModel = "claude-haiku";
+        Assert.Contains("Anthropic", vm.Slots.QuickTranslateRouteTip);
+        Assert.Contains("claude-haiku", vm.Slots.QuickTranslateRouteTip);
+
+        // Switching QuickTranslateTier to Basic (OpenAI) refreshes provider label, models, tooltip, and efforts.
+        vm.Slots.QuickTranslateModel = "";
+        vm.SelectedQuickTier = SettingsViewModel.QuickTierChoices.First(t => t.Value == QualityTier.Basic);
+        Assert.Contains("OpenAI", vm.Slots.QuickTranslateProviders[0].Label);
+        Assert.Contains("gpt-5-mini", vm.Slots.QuickTranslateProviderModels);
+        Assert.DoesNotContain("claude-haiku", vm.Slots.QuickTranslateProviderModels);
+        Assert.Equal(["", "low"], vm.Slots.QuickTranslateEfforts.Select(e => e.Value).ToList());
+
+        // Changing Basic's provider directly also updates QuickTranslate while it follows Basic.
+        vm.Slots.BasicProvider = "Anthropic";
+        Assert.Contains("Anthropic", vm.Slots.QuickTranslateProviders[0].Label);
+        Assert.Contains("claude-haiku", vm.Slots.QuickTranslateProviderModels);
+    }
 }

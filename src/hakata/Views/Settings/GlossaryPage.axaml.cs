@@ -56,41 +56,44 @@ public partial class GlossaryPage : UserControl
     async void OnGlossaryExport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
+        var storage = owner.StorageProvider;
         try
         {
-            var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = Loc.T("Settings_Glossary_Export_DialogTitle"),
                 SuggestedFileName = "hakata-glossary.json",
                 DefaultExtension = "json",
                 FileTypeChoices = [new FilePickerFileType(Loc.T("Settings_Glossary_FileType")) { Patterns = ["*.json"] }]
             });
-            if (file is null) return;
+            if (file is null || rootVm is not { } vm) return;
+            var json = vm.Glossary.ToJson();
             await using var stream = await file.OpenWriteAsync();
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-            await writer.WriteAsync(rootVm.Glossary.ToJson());
-            rootVm.Say(Loc.T("Settings_Glossary_Export_Saved", file.Name), error: false);
+            await writer.WriteAsync(json);
+            rootVm?.Say(Loc.T("Settings_Glossary_Export_Saved", file.Name), error: false);
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say(Loc.T("Settings_Glossary_Export_Error", ex.Message));
+            rootVm?.Say(Loc.T("Settings_Glossary_Export_Error", ex.Message));
         }
     }
 
     async void OnGlossaryImport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
+        var storage = owner.StorageProvider;
         try
         {
-            var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = Loc.T("Settings_Glossary_Import_DialogTitle"),
                 AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType(Loc.T("Settings_Glossary_FileType")) { Patterns = ["*.json"] }]
             });
             var file = files.FirstOrDefault();
-            if (file is null) return;
+            if (file is null || rootVm is null) return;
             var localPath = file.TryGetLocalPath();
             string text;
             if (localPath is not null)
@@ -102,21 +105,22 @@ public partial class GlossaryPage : UserControl
                 await using var stream = await file.OpenReadAsync();
                 text = await StoreFile.ReadAllTextCappedAsync(stream, GlossaryTransfer.MaxImportBytes);
             }
+            if (rootVm is not { } vm) return;
             if (string.IsNullOrWhiteSpace(text))
             {
-                rootVm.Say(Loc.T("Settings_Glossary_Import_Empty"));
+                vm.Say(Loc.T("Settings_Glossary_Import_Empty"));
                 return;
             }
             using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
             {
                 if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    rootVm.Say(Loc.T("Settings_Glossary_Import_ExpectedArray"));
+                    vm.Say(Loc.T("Settings_Glossary_Import_ExpectedArray"));
                     return;
                 }
             }
-            var added = rootVm.Glossary.MergeJson(text);
-            rootVm.Say(
+            var added = vm.Glossary.MergeJson(text);
+            vm.Say(
                 added > 0
                     ? Loc.T(added == 1 ? "Settings_Glossary_Import_AddedOne" : "Settings_Glossary_Import_AddedMany", added)
                     : Loc.T("Settings_Glossary_Import_NoNew"),
@@ -124,12 +128,12 @@ public partial class GlossaryPage : UserControl
         }
         catch (JsonException)
         {
-            rootVm.Say(Loc.T("Settings_Glossary_Import_InvalidJson"));
+            rootVm?.Say(Loc.T("Settings_Glossary_Import_InvalidJson"));
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say(Loc.T("Settings_Glossary_Import_Error", ex.Message));
+            rootVm?.Say(Loc.T("Settings_Glossary_Import_Error", ex.Message));
         }
     }
 }

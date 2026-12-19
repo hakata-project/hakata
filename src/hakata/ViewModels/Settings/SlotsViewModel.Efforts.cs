@@ -79,7 +79,10 @@ public sealed partial class SlotsViewModel
         var basic = EffortsFor(Basic.Provider, Basic.Model);
         var standard = EffortsFor(Standard.Provider, Standard.Model);
         var best = EffortsFor(Best.Provider, Best.Model);
-        var quick = EffortsFor(QuickTranslate.Provider, QuickTranslate.Model);
+        var quickModel = string.IsNullOrWhiteSpace(QuickTranslate.Provider) && string.IsNullOrWhiteSpace(QuickTranslate.Model)
+            ? QuickTranslateFallbackSlot.Model
+            : QuickTranslate.Model;
+        var quick = EffortsFor(QuickTranslate.EffectiveProviderName, quickModel);
         var shared = new EffortSupport(
             basic.Declared.Concat(standard.Declared).Concat(best.Declared).Concat(quick.Declared)
                 .Concat(owner.Providers.Rows.SelectMany(r => EffortsFor(r.Name, r.Model).Declared))

@@ -1687,4 +1687,35 @@ public partial class SelfTest
         Assert.Equal(1, committed);
         Assert.Contains("Work", reported);
     }
+
+    [Fact]
+    public void SpeechVoiceResolverPreservesCustomVoiceWhenCatalogHasNoVoicesForModel()
+    {
+        var catalog = new[]
+        {
+            new ModelListing("tts-listed", null, null, null, null, ["alloy", "nova"], "alloy"),
+            new ModelListing("tts-no-voices", null, null),
+        };
+        var fallback = new[] { "alloy", "nova" };
+
+        // Custom model not present in a non-empty TTS catalog: saved custom voice must NOT be wiped on load.
+        var customModel = SpeechVoiceResolver.Resolve(
+            catalog, "custom-tts-v2", "marin", modelChanged: false, loading: true, fallback, providerChanged: false);
+        Assert.Null(customModel.NextVoice);
+
+        // Listed model without declared voices/default: saved custom voice must NOT be wiped on load.
+        var voicelessModel = SpeechVoiceResolver.Resolve(
+            catalog, "tts-no-voices", "marin", modelChanged: false, loading: true, fallback, providerChanged: false);
+        Assert.Null(voicelessModel.NextVoice);
+
+        // Switching to a different sound provider still clears an incompatible voice.
+        var switchedProvider = SpeechVoiceResolver.Resolve(
+            catalog, "tts-no-voices", "marin", modelChanged: false, loading: false, fallback, providerChanged: true);
+        Assert.Equal("", switchedProvider.NextVoice);
+
+        // Listed model WITH declared voices still replaces an invalid saved voice with its default.
+        var invalidForListed = SpeechVoiceResolver.Resolve(
+            catalog, "tts-listed", "marin", modelChanged: false, loading: true, fallback, providerChanged: false);
+        Assert.Equal("alloy", invalidForListed.NextVoice);
+    }
 }

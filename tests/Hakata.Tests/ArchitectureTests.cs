@@ -674,12 +674,12 @@ public sealed class ArchitectureTests : SelfTestBase
         Assert.Equal("sage", defaultOnly.NextVoice);
         Assert.True(defaultOnly.IsAuto);
 
-        // Non-empty catalog without voices for the selected model yields empty voices instead of OpenAI fallback.
+        // Non-empty catalog without voices for the selected model yields empty voices (free text) and preserves saved voice on load.
         var bareInCatalog = SpeechVoiceResolver.Resolve(
             catalog, "tts-bare", currentVoice: "alloy", modelChanged: false, loading: false, fallbackVoices);
         Assert.Empty(bareInCatalog.Voices);
-        Assert.Equal("", bareInCatalog.NextVoice);
-        Assert.True(bareInCatalog.IsAuto);
+        Assert.Null(bareInCatalog.NextVoice);
+        Assert.False(bareInCatalog.IsAuto);
 
         // Empty catalog falls back to OpenAI voices.
         var emptyCatalog = SpeechVoiceResolver.Resolve(

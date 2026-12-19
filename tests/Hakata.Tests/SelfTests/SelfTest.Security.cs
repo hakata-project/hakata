@@ -1762,4 +1762,22 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void SecretGuardContextualEntropyDoesNotTruncateLongSecretsAtWindowBoundary()
+    {
+        var secret = "aB3$kL9mN2pQ7rS5tU8vW1xY4zA6cE0gH9jK2mP5qR8sT1uV4wX7yZ0bD3fG6";
+        var text = $"The API key for staging environment is {secret} please keep safe";
+        var opts = new SecretGuardOptions(SecretProtectionLevel.Standard, []);
+
+        var det = SecretGuard.Detect(text, opts);
+        Assert.NotNull(det);
+        Assert.False(det!.IsIncomplete);
+
+        var masked = SecretGuard.Mask(text, det);
+        Assert.DoesNotContain(secret, masked, StringComparison.Ordinal);
+        Assert.DoesNotContain("T1uV4wX7", masked, StringComparison.Ordinal);
+        Assert.DoesNotContain("yZ0bD3fG6", masked, StringComparison.Ordinal);
+        Assert.Contains("please keep safe", masked, StringComparison.Ordinal);
+    }
 }

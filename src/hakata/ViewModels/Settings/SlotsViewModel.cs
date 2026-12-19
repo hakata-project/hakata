@@ -56,6 +56,32 @@ public sealed partial class SlotsViewModel : Observable
     public SlotViewModel Speech { get; }
     public SlotViewModel Sound { get; }
 
+    /// <summary>Chat tier slot that Quick Translate inherits when its dedicated provider/model is unset.</summary>
+    internal SlotViewModel QuickTranslateFallbackSlot => owner.SelectedQuickTier.Value switch
+    {
+        QualityTier.Basic => Basic,
+        QualityTier.Best => Best,
+        _ => Standard,
+    };
+
+    internal void OnChatTierChanged(SlotViewModel tierSlot, bool isModel)
+    {
+        if (!isModel && ReferenceEquals(tierSlot, QuickTranslateFallbackSlot))
+        {
+            RefreshSlotProviders();
+            QuickTranslate.RefreshProviderModels();
+            QuickTranslate.RaiseTexts();
+        }
+    }
+
+    internal void OnQuickTranslateFallbackChanged()
+    {
+        RefreshSlotProviders();
+        QuickTranslate.RefreshProviderModels();
+        RefreshEfforts();
+        QuickTranslate.RaiseTexts();
+    }
+
     void WireSlot(SlotViewModel slot, string prefix, bool includeEffort)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal)

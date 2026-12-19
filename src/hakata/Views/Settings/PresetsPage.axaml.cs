@@ -45,41 +45,44 @@ public partial class PresetsPage : UserControl
     async void OnPresetsExport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
+        var storage = owner.StorageProvider;
         try
         {
-            var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = Loc.T("Settings_Presets_Export_DialogTitle"),
                 SuggestedFileName = "hakata-presets.json",
                 DefaultExtension = "json",
                 FileTypeChoices = [new FilePickerFileType(Loc.T("Settings_Presets_FileType")) { Patterns = ["*.json"] }]
             });
-            if (file is null) return;
+            if (file is null || rootVm is not { } vm) return;
+            var json = vm.Presets.ToJson();
             await using var stream = await file.OpenWriteAsync();
             using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-            await writer.WriteAsync(rootVm.Presets.ToJson());
-            rootVm.Say(Loc.T("Settings_Presets_Export_Saved", file.Name), error: false);
+            await writer.WriteAsync(json);
+            rootVm?.Say(Loc.T("Settings_Presets_Export_Saved", file.Name), error: false);
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say(Loc.T("Settings_Presets_Export_Error", ex.Message));
+            rootVm?.Say(Loc.T("Settings_Presets_Export_Error", ex.Message));
         }
     }
 
     async void OnPresetsImport(object? sender, RoutedEventArgs e)
     {
         if (rootVm is null || owner is null) return;
+        var storage = owner.StorageProvider;
         try
         {
-            var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = Loc.T("Settings_Presets_Import_DialogTitle"),
                 AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType(Loc.T("Settings_Presets_FileType")) { Patterns = ["*.json"] }]
             });
             var file = files.FirstOrDefault();
-            if (file is null) return;
+            if (file is null || rootVm is null) return;
             var localPath = file.TryGetLocalPath();
             string text;
             if (localPath is not null)
@@ -91,21 +94,22 @@ public partial class PresetsPage : UserControl
                 await using var stream = await file.OpenReadAsync();
                 text = await StoreFile.ReadAllTextCappedAsync(stream, PresetTransfer.MaxImportBytes);
             }
+            if (rootVm is not { } vm) return;
             if (string.IsNullOrWhiteSpace(text))
             {
-                rootVm.Say(Loc.T("Settings_Presets_Import_Empty"));
+                vm.Say(Loc.T("Settings_Presets_Import_Empty"));
                 return;
             }
             using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
             {
                 if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    rootVm.Say(Loc.T("Settings_Presets_Import_ExpectedArray"));
+                    vm.Say(Loc.T("Settings_Presets_Import_ExpectedArray"));
                     return;
                 }
             }
-            var added = rootVm.Presets.MergeJson(text);
-            rootVm.Say(
+            var added = vm.Presets.MergeJson(text);
+            vm.Say(
                 added > 0
                     ? Loc.T(added == 1 ? "Settings_Presets_Import_AddedOne" : "Settings_Presets_Import_AddedMany", added)
                     : Loc.T("Settings_Presets_Import_NoNew"),
@@ -113,12 +117,12 @@ public partial class PresetsPage : UserControl
         }
         catch (JsonException)
         {
-            rootVm.Say(Loc.T("Settings_Presets_Import_InvalidJson"));
+            rootVm?.Say(Loc.T("Settings_Presets_Import_InvalidJson"));
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
-            rootVm.Say(Loc.T("Settings_Presets_Import_Error", ex.Message));
+            rootVm?.Say(Loc.T("Settings_Presets_Import_Error", ex.Message));
         }
     }
 }

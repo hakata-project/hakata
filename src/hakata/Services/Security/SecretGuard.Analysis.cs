@@ -322,6 +322,8 @@ public static partial class SecretGuard
         if (!scanSpan.ContainsAny(ContextKeywordTriggerValues))
             return true;
 
+        const int contextProximityChars = 72;
+        const int maxContextTokenLen = 1024;
         var minEntropy = state.Options.Level == SecretProtectionLevel.Strict ? 3.2 : 3.45;
         var minLen = state.Options.Level == SecretProtectionLevel.Strict ? 12 : 16;
 
@@ -330,10 +332,12 @@ public static partial class SecretGuard
             foreach (var kw in ContextKeywordRegex().EnumerateMatches(scanSpan))
             {
                 var windowStart = kw.Index + kw.Length;
-                var windowLen = Math.Min(72, scanSpan.Length - windowStart);
-                if (windowLen < minLen)
+                if (scanSpan.Length - windowStart < minLen)
                     continue;
 
+                // Tokens must start within 72 chars of the keyword (and before any blank line),
+                // but the slice extends far enough to avoid truncating long secrets at offset 72.
+                var windowLen = Math.Min(contextProximityChars + maxContextTokenLen + 1, scanSpan.Length - windowStart);
                 var window = scanSpan.Slice(windowStart, windowLen);
                 var blankIdx = window.IndexOf("\n\n".AsSpan(), StringComparison.Ordinal);
                 if (blankIdx >= 0) window = window[..blankIdx];
@@ -342,6 +346,7 @@ public static partial class SecretGuard
 
                 foreach (var tok in ContextTokenCandidateRegex().EnumerateMatches(window))
                 {
+                    if (tok.Index >= contextProximityChars) break;
                     if (tok.Length < minLen) continue;
                     var absStart = windowStart + tok.Index;
                     var absEnd = absStart + tok.Length;
@@ -883,6 +888,6 @@ public static partial class SecretGuard
     [GeneratedRegex(@"(?:\b(?:password|passwd|secret|token|api[_ -]?key|auth(?:_?key)?|credential|bearer)\b|(?:парол[ьяюем]?|токен[ауео]?|ключ[ауео]?|секрет[ауео]?|доступ[ауео]?))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 50)]
     private static partial Regex ContextKeywordRegex();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9._~+/=-])[A-Za-z0-9][A-Za-z0-9._~+/=!@#$%^&*-]{11,127}(?![A-Za-z0-9._~+/=-])", RegexOptions.CultureInvariant, 50)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9._~+/=-])[A-Za-z0-9][A-Za-z0-9._~+/=!@#$%^&*-]{11,1023}(?![A-Za-z0-9._~+/=-])", RegexOptions.CultureInvariant, 50)]
     private static partial Regex ContextTokenCandidateRegex();
 }
