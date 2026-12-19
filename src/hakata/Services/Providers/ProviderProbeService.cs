@@ -69,8 +69,8 @@ internal static class ProviderProbeService
         timeoutCts.CancelAfter(RequestTimeout);
 
         IReadOnlyList<ModelListing>? chat = null;
-        IReadOnlyList<ModelListing>? speech = includeAudio ? null : Array.Empty<ModelListing>();
-        IReadOnlyList<ModelListing>? sound = includeAudio ? null : Array.Empty<ModelListing>();
+        IReadOnlyList<ModelListing>? speech = null;
+        IReadOnlyList<ModelListing>? sound = null;
         var timedOut = false;
         Exception? failure = null;
 
@@ -111,15 +111,20 @@ internal static class ProviderProbeService
 
         if (chat is not null)
         {
-            if (speech is not null && sound is not null)
+            if (includeAudio && speech is not null && sound is not null)
             {
                 settingsService.SetCachedCatalogs(url, key,
-                    new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow));
+                    new CachedCatalogs(chat, speech, sound, DateTimeOffset.UtcNow, HasAudio: true));
             }
             else if (settingsService.GetCachedCatalogs(url, key) is { } existing)
             {
                 settingsService.SetCachedCatalogs(url, key,
-                    new CachedCatalogs(chat, speech ?? existing.Speech, sound ?? existing.Sound, DateTimeOffset.UtcNow));
+                    new CachedCatalogs(chat, speech ?? existing.Speech, sound ?? existing.Sound, DateTimeOffset.UtcNow, HasAudio: existing.HasAudio));
+            }
+            else if (!includeAudio)
+            {
+                settingsService.SetCachedCatalogs(url, key,
+                    new CachedCatalogs(chat, Array.Empty<ModelListing>(), Array.Empty<ModelListing>(), DateTimeOffset.UtcNow, HasAudio: false));
             }
         }
 

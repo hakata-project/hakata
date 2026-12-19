@@ -93,6 +93,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     public void CancelAlternatives() => CancelSlot(altSlot);
     public void CancelInsights() => CancelSlot(insightsSlot);
     public void CancelApplyInsight() => CancelSlot(applyInsightSlot);
+    public void CancelBackTranslation() => CancelSlot(backTranslateSlot);
 
     void CancelSlot(CtsSlot slot)
     {

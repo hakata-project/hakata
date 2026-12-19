@@ -118,6 +118,11 @@ public sealed partial class TranslateViewModel
         var wasRecording = Dictation.IsRecording;
         if (wasRecording) Dictation.DiscardRecording();
         Dictation.Cancel(silent: true);
+        if (IsBusy && !activeRunSavesToHistory)
+        {
+            coordinator.Cancel();
+            IsBusy = false;
+        }
         shown++;
         OnPropertyChanged(nameof(IsStreamingToShown));
         History.Current = null;
@@ -130,8 +135,13 @@ public sealed partial class TranslateViewModel
         shownLanguages = CurrentLanguageSnapshot();
         InputText = source;
         ResetResult();
+        Usage.Reset();
         IsStale = false;
-        Status = wasRecording ? Loc.T("VM_Dictation_RecordingDiscarded") : "";
+        Status = wasRecording
+            ? Loc.T("VM_Dictation_RecordingDiscarded")
+            : IsBusy
+                ? Loc.T("VM_Translate_RestoredRunningInBackground")
+                : "";
     }
 
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>
@@ -165,7 +175,9 @@ public sealed partial class TranslateViewModel
 
     void ClearBackTranslationState()
     {
+        var wasBusy = backTranslationBusy;
         backTranslationGen++;
+        if (wasBusy) coordinator.CancelBackTranslation();
         backTranslationBusy = false;
         UpdateExtraBusy();
         BackTranslationVisible = false;
@@ -351,7 +363,8 @@ public sealed partial class TranslateViewModel
             if (disposed || myRun != run || myRun != shown) return;
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
-            secretGuard.MarkSafeMasked(source);
+            if (string.Equals((InputText ?? "").Trim(), source.Trim(), StringComparison.Ordinal))
+                secretGuard.MarkSafeMasked(source);
             Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated));
             Status = Loc.T("VM_Translate_DoneSafely", outcome.Elapsed.TotalSeconds);
         }

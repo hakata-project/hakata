@@ -424,9 +424,13 @@ public partial class UiTests
                 Pump(8);
                 var qtPage = window.FindControl<Views.Settings.QuickTranslatePage>("QuickTranslatePageView")!;
                 var recordBtn = qtPage.FindControl<IconButton>("RecordHotkeyButton")!;
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                Assert.False(vm.IsDirty);
                 recordBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(4);
                 Assert.True(qtPage.IsRecordingHotkey);
+                // Entering hotkey recording must not dirty SettingsViewModel or trigger a Discard prompt on Close.
+                Assert.False(vm.IsDirty);
 
                 window.Close();
                 Pump(8);

@@ -1321,7 +1321,7 @@ public partial class SelfTest
             includeAuto: false);
         Assert.Equal("fr", catalogList[0].Iso);
 
-        // 4. SettingsViewModel: BuildLanguageRouteRules prefers enabled duplicate over disabled; OnProvidersChanged notifies hints
+        // 4. SettingsViewModel: BuildLanguageRouteRules preserves disabled rules alongside enabled ones; OnProvidersChanged notifies hints
         var svm = new SettingsViewModel(new SettingsService(new AppSettings
         {
             PersistenceDisabled = true,
@@ -1333,9 +1333,9 @@ public partial class SelfTest
         svm.LanguageRouteRules.Add(new SettingsViewModel.LanguageRouteRuleRow(svm, langJa, langEn, enabled: false));
         svm.LanguageRouteRules.Add(new SettingsViewModel.LanguageRouteRuleRow(svm, langJa, langDe, enabled: true));
         var builtRules = svm.BuildLanguageRouteRules();
-        Assert.Single(builtRules);
-        Assert.True(builtRules[0].Enabled);
-        Assert.Equal("de", builtRules[0].TargetIso);
+        Assert.Equal(2, builtRules.Count);
+        Assert.Contains(builtRules, r => !r.Enabled && r.TargetIso == "en");
+        Assert.Contains(builtRules, r => r.Enabled && r.TargetIso == "de");
 
         var changedProps = new List<string>();
         svm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) changedProps.Add(e.PropertyName); };
@@ -1717,5 +1717,37 @@ public partial class SelfTest
         var invalidForListed = SpeechVoiceResolver.Resolve(
             catalog, "tts-listed", "marin", modelChanged: false, loading: true, fallback, providerChanged: false);
         Assert.Equal("alloy", invalidForListed.NextVoice);
+    }
+
+    [Fact]
+    public void BuildLanguageRouteRulesPreservesDisabledDuplicateAlongsideEnabledRule()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+        };
+        using var client = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), client);
+
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        var ja = vm.RouteRuleSourceLanguages.First(l => l.Iso == "ja");
+        var en = vm.RouteRuleLanguages.First(l => l.Iso == "en");
+        var de = vm.RouteRuleLanguages.First(l => l.Iso == "de");
+
+        vm.LanguageRouteRules[0].Source = ja;
+        vm.LanguageRouteRules[0].Target = en;
+        vm.LanguageRouteRules[0].Enabled = false;
+        vm.LanguageRouteRules[1].Source = ja;
+        vm.LanguageRouteRules[1].Target = de;
+        vm.LanguageRouteRules[1].Enabled = true;
+
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("", vm.Error);
+        Assert.Equal(2, settings.LanguageRouteRules.Count);
+        Assert.Contains(settings.LanguageRouteRules, r => r.SourceIso == "ja" && r.TargetIso == "en" && !r.Enabled);
+        Assert.Contains(settings.LanguageRouteRules, r => r.SourceIso == "ja" && r.TargetIso == "de" && r.Enabled);
+        Assert.Equal("de", settings.ResolveLanguageRouteRule("ja", isQuickTranslate: false));
     }
 }

@@ -361,8 +361,8 @@ public sealed class GlobalHotkeyService : IDisposable
             () => disposed || hotkeyCaptureGen != gen || hostWindow is null);
         if (!changed)
         {
-            // Even if wait timed out or was superseded, restore prior clipboard if the copy actually landed late.
-            if (!disposed && hostWindow is not null && Win32Input.GetClipboardSequenceNumber() != seqBefore)
+            // Only restore if this capture timed out (not superseded by a newer hotkey press) and the copy landed late.
+            if (!disposed && hotkeyCaptureGen == gen && hostWindow is not null && Win32Input.GetClipboardSequenceNumber() != seqBefore)
                 await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied: "", Win32Input.GetClipboardSequenceNumber());
             return "";
         }
@@ -389,6 +389,9 @@ public sealed class GlobalHotkeyService : IDisposable
     {
         if (!string.IsNullOrEmpty(previousText))
         {
+            // Only restore if nothing else wrote to the clipboard since our capture.
+            if (Win32Input.GetClipboardSequenceNumber() != seqAfterCopy)
+                return;
             // Restoring prior clipboard text is a synthetic write; keep it out of clipboard history/cloud sync.
             await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, hostHandle);
         }

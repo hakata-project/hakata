@@ -1242,4 +1242,44 @@ public partial class SelfTest
         // Truncated file declaring 320,000 bytes (10s) with only 16,000 bytes (0.5s) clamps to actual bytes.
         Assert.Equal(0.5, Wav.Seconds(BuildWav(320_000u, 16_000)), 3);
     }
+
+    sealed class TrackingSpeechPlayer : ISpeechPlayer
+    {
+        public bool IsPlaying { get; private set; }
+        public int StopCalls { get; private set; }
+        public int PlayCalls { get; private set; }
+        public void Play(byte[] audio, string mimeType) { PlayCalls++; IsPlaying = true; }
+        public void Stop() { StopCalls++; IsPlaying = false; }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void SpeechPlayerPlayCancellableWithCancelledTokenDoesNotStopActivePlayback()
+    {
+        // Default interface implementation must not invoke Stop() on an already-cancelled token.
+        ISpeechPlayer tracking = new TrackingSpeechPlayer();
+        tracking.Play([1, 2, 3], "audio/wav");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        tracking.PlayCancellable([4, 5, 6], "audio/wav", cancelled.Token);
+        Assert.True(tracking.IsPlaying);
+        Assert.Equal(0, ((TrackingSpeechPlayer)tracking).StopCalls);
+
+        // Concrete SpeechPlayer must not bump generation on an already-cancelled token.
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-player-gen-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var player = new SpeechPlayer(new AppSettings());
+            var genField = typeof(SpeechPlayer).GetField("generation",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var genBefore = (long)genField.GetValue(player)!;
+            player.PlayCancellable([1, 2, 3], "audio/wav", cancelled.Token);
+            Assert.Equal(genBefore, (long)genField.GetValue(player)!);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

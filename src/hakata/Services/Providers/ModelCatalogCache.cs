@@ -16,7 +16,8 @@ internal sealed record CachedCatalogs(
     IReadOnlyList<ModelListing> Chat,
     IReadOnlyList<ModelListing> Speech,
     IReadOnlyList<ModelListing> Sound,
-    DateTimeOffset FetchedAtUtc)
+    DateTimeOffset FetchedAtUtc,
+    bool HasAudio = true)
 {
     internal bool IsFresh(DateTimeOffset now) => now - FetchedAtUtc < ModelCatalogCache.CatalogCacheTtl;
 }
@@ -57,6 +58,7 @@ internal sealed class ModelCatalogCache
         public List<ModelListing> Chat { get; set; } = [];
         public List<ModelListing> Speech { get; set; } = [];
         public List<ModelListing> Sound { get; set; } = [];
+        public bool HasAudio { get; set; } = true;
     }
 
     /// <summary>Creates a catalog cache backed by <c>models-cache.json</c> inside <paramref name="dir"/>.</summary>
@@ -231,7 +233,8 @@ internal sealed class ModelCatalogCache
                     entry.Chat ?? [],
                     entry.Speech ?? [],
                     entry.Sound ?? [],
-                    entry.FetchedAtUtc);
+                    entry.FetchedAtUtc,
+                    entry.HasAudio);
             }
         }
         catch (Exception)
@@ -262,6 +265,7 @@ internal sealed class ModelCatalogCache
                             Chat = kv.Value.Chat.ToList(),
                             Speech = kv.Value.Speech.ToList(),
                             Sound = kv.Value.Sound.ToList(),
+                            HasAudio = kv.Value.HasAudio,
                         })
                         .ToList();
                 }

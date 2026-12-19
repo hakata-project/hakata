@@ -162,7 +162,7 @@ public sealed partial class SettingsViewModel
         EffectiveChunkThreshold: ChunkLongInput ? (ChunkThreshold ?? TextChunker.LongInputThreshold) : 0m,
         ProxyUrl: ProxyUrl ?? "",
         GlobalHotkeyEnabled: GlobalHotkeyEnabled,
-        GlobalHotkey: GlobalHotkey ?? "",
+        GlobalHotkey: (hotkeySuspendedByDialog ? suspendedGlobalHotkey : GlobalHotkey) ?? "",
         DoubleCopyEnabled: DoubleCopyEnabled,
         QuickTranslateProtectSecrets: QuickTranslateProtectSecrets,
         ProtectSecretsInMainWindow: ProtectSecretsInMainWindow,

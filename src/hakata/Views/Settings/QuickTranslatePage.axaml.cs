@@ -25,10 +25,33 @@ public partial class QuickTranslatePage : UserControl
         RecordHotkeyButton.AddHandler(PointerCaptureLostEvent, (_, _) =>
         {
             recordButtonPressed = false;
-            if (isRecordingHotkey && !GlobalHotkeyBox.IsFocused && !GlobalHotkeyBox.IsKeyboardFocusWithin &&
-                !RecordHotkeyButton.IsFocused && !RecordHotkeyButton.IsKeyboardFocusWithin)
+            if (!isRecordingHotkey) return;
+            if (GlobalHotkeyBox.IsFocused || GlobalHotkeyBox.IsKeyboardFocusWithin) return;
+            // Dragging off the Cancel button releases pointer capture while keeping focus on the button;
+            // restore focus to GlobalHotkeyBox so recording stays responsive to chords and Escape.
+            if (RecordHotkeyButton.IsFocused || RecordHotkeyButton.IsKeyboardFocusWithin)
+            {
+                if (!RecordHotkeyButton.IsPointerOver)
+                    GlobalHotkeyBox.Focus();
+            }
+            else
+            {
                 StopRecording(restorePrevious: true);
+            }
         }, RoutingStrategies.Tunnel);
+        RecordHotkeyButton.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (isRecordingHotkey && e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                StopRecording(restorePrevious: true);
+            }
+        }, RoutingStrategies.Tunnel);
+        RecordHotkeyButton.LostFocus += (_, _) =>
+        {
+            if (isRecordingHotkey && !GlobalHotkeyBox.IsFocused && !GlobalHotkeyBox.IsKeyboardFocusWithin)
+                StopRecording(restorePrevious: true);
+        };
         GlobalHotkeyBox.LostFocus += (_, _) =>
         {
             if (isRecordingHotkey && !recordButtonPressed &&

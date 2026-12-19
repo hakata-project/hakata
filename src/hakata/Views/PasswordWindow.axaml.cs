@@ -75,6 +75,11 @@ public partial class PasswordWindow : Window
             if (PasswordBox.IsEnabled) PasswordBox.Focus();
             else CancelButton.Focus();
         };
+        Closing += (_, e) =>
+        {
+            if (isChecking && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+                e.Cancel = true;
+        };
         Validate();
     }
 
@@ -257,15 +262,43 @@ public partial class PasswordWindow : Window
     public static async Task<ProfileUnlockResult> PromptProfileUnlockAsync(
         Window? owner, string profileDir, string profileName, bool allowSwitchProfile, bool allowResetProfile = false)
     {
+        var dekGate = new System.Threading.Lock();
         byte[]? dek = null;
+        var cancelled = false;
         var window = new PasswordWindow(setMode: false, pw =>
         {
-            dek = HistoryCrypto.TryUnwrapPasswordFile(profileDir, pw);
-            return dek is not null;
+            var unwrapped = HistoryCrypto.TryUnwrapPasswordFile(profileDir, pw);
+            lock (dekGate)
+            {
+                if (cancelled)
+                {
+                    if (unwrapped is not null)
+                        System.Security.Cryptography.CryptographicOperations.ZeroMemory(unwrapped);
+                    return false;
+                }
+                if (dek is not null)
+                    System.Security.Cryptography.CryptographicOperations.ZeroMemory(dek);
+                dek = unwrapped;
+                return dek is not null;
+            }
         }, profileName, allowSwitchProfile, allowResetProfile, lockoutScope: profileDir);
         window.PrepareStartupLocation(owner);
-        await ModalUi.ShowModal(window, window.completion, owner);
-        return new ProfileUnlockResult(dek, window.switchRequested, window.resetRequested);
+        var password = await ModalUi.ShowModal(window, window.completion, owner);
+        byte[]? resultDek;
+        lock (dekGate)
+        {
+            if (password is null)
+            {
+                cancelled = true;
+                if (dek is not null)
+                {
+                    System.Security.Cryptography.CryptographicOperations.ZeroMemory(dek);
+                    dek = null;
+                }
+            }
+            resultDek = dek;
+        }
+        return new ProfileUnlockResult(resultDek, window.switchRequested, window.resetRequested);
     }
 
     /// <summary>Set mode: returns the new password, or null when cancelled.</summary>

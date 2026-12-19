@@ -332,14 +332,26 @@ public partial class ProfilesPage : UserControl
     {
         if (owner is null) return null;
         var keyPath = HistoryCrypto.KeyPath(row.Dir);
+        var dekGate = new System.Threading.Lock();
         byte[]? dek = null;
+        var cancelled = false;
         var current = await PasswordWindow.PromptUnlockAsync(owner, pw =>
         {
             try
             {
                 var header = StoreFile.ReadAllTextCapped(keyPath, StoreFile.MaxStoreBytes);
-                dek = HistoryCrypto.UnwrapPassword(header, pw, scope: row.Dir);
-                return dek is not null;
+                var unwrapped = HistoryCrypto.UnwrapPassword(header, pw, scope: row.Dir);
+                lock (dekGate)
+                {
+                    if (cancelled)
+                    {
+                        if (unwrapped is not null) CryptographicOperations.ZeroMemory(unwrapped);
+                        return false;
+                    }
+                    if (dek is not null) CryptographicOperations.ZeroMemory(dek);
+                    dek = unwrapped;
+                    return dek is not null;
+                }
             }
             catch (System.Exception)
             {
@@ -351,12 +363,20 @@ public partial class ProfilesPage : UserControl
         titleOverride: titleOverride,
         hintOverride: hintOverride,
         okLabelOverride: okLabelOverride);
-        if (current is null && dek is not null)
+        lock (dekGate)
         {
-            CryptographicOperations.ZeroMemory(dek);
-            return null;
+            if (current is null)
+            {
+                cancelled = true;
+                if (dek is not null)
+                {
+                    CryptographicOperations.ZeroMemory(dek);
+                    dek = null;
+                }
+                return null;
+            }
+            return dek;
         }
-        return current is null ? null : dek;
     }
 
     static InstanceGuard? TryAcquireNonRunningGuard(ProfilesViewModel profiles, string dir)

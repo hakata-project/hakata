@@ -1696,4 +1696,93 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    sealed class CancellableBackTranslateProvider(TaskCompletionSource started, Action<CancellationToken> onToken) : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(
+            string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onTruncated = null)
+        {
+            await Task.Yield();
+            yield return text;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
+            string source, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", new List<Alternative>()));
+
+        public Task<List<WordInsight>> InsightsAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(new List<WordInsight>());
+
+        public Task<string> ApplyInsightAsync(
+            string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(existing);
+
+        public async Task<string> BackTranslateAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            onToken(ct);
+            started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return "";
+        }
+
+        public Task<(string Source, string Translation)> TransliterationAsync(
+            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", ""));
+    }
+
+    [Fact]
+    public async Task CloseBackTranslationCancelsInFlightRequestAndLoadFromQuickTranslateResetsUsage()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+            };
+            var history = new History(dir);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken btCt = default;
+            var stub = new CancellableBackTranslateProvider(started, ct => btCt = ct);
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "Hello";
+            vm.OutputText = "Hallo";
+            var btTask = vm.BackTranslateCommand.ExecuteAsync(null);
+            await started.Task;
+
+            vm.CloseBackTranslationCommand.Execute(null);
+            Assert.True(btCt.IsCancellationRequested);
+            await btTask;
+            await coordinator.UntilIdleAsync();
+            Assert.False(vm.IsExtraBusy);
+
+            // LoadFromQuickTranslate (unsaved path) must reset stale Usage from a prior entry.
+            var prior = new HistoryEntry { Source = "Old", Output = "Alt", From = "en", To = "de", PromptTokens = 100, CompletionTokens = 50 };
+            vm.Usage.SetUsage(prior);
+            Assert.True(vm.Usage.HasUsage);
+
+            vm.LoadFromQuickTranslate("Quick source", "en", "de", entry: null, outputOverride: "Schnelle Quelle");
+            Assert.False(vm.Usage.HasUsage);
+            Assert.Equal("Quick source", vm.InputText);
+            Assert.Equal("Schnelle Quelle", vm.OutputText);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

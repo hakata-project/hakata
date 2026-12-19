@@ -69,6 +69,7 @@ public sealed partial class ProvidersViewModel : Observable
         var url = Url(row);
         if (url.Length == 0) return false;
         return owner.Service.GetCachedCatalogs(url, row.ApiKey ?? "") is not { } cached ||
+               !cached.HasAudio ||
                !cached.IsFresh(DateTimeOffset.UtcNow);
     }
 

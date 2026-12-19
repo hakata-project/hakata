@@ -467,4 +467,69 @@ public sealed class OnboardingTests : SelfTestBase
         Assert.False(vm.CanDiscardDraft);
         Assert.True(notifications > 0);
     }
+
+    sealed class RecordingLangApplier : Hakata.Infrastructure.ILanguageApplier
+    {
+        public string LastApplied { get; private set; } = "";
+        public void Apply(string? code) => LastApplied = code ?? "";
+    }
+
+    [Fact]
+    public void Wizard_RerunPreservesOrderTargetLangProgressAndRevertsLanguageOnCancel()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            UiLanguage = "ru",
+            TargetLang = "en",
+            Providers =
+            [
+                new ProviderConfig { Name = "Primary", BaseUrl = "https://primary.example/v1", ApiKey = "sk-1", Model = "m1" },
+                new ProviderConfig { Name = "Secondary", BaseUrl = "https://secondary.example/v1", ApiKey = "sk-2", Model = "m2" },
+            ],
+        };
+        var service = new SettingsService(settings);
+        var langApplier = new RecordingLangApplier();
+
+        // 1. Re-run with zero edits must not trigger HasUnsavedProgress, must keep TargetLang == "en",
+        //    and dismissing after previewing a different UI language must revert it.
+        using (var vm = new OnboardingViewModel(service, languageApplier: langApplier))
+        {
+            Assert.False(vm.HasUnsavedProgress);
+            Assert.Equal("en", vm.SelectedTargetLang.Iso);
+
+            vm.SelectedUiLanguage = Assert.Single(SettingsViewModel.UiLanguageChoices, c => c.Code == "ja");
+            Assert.Equal("ja", langApplier.LastApplied);
+            Assert.Equal("en", vm.SelectedTargetLang.Iso);
+
+            vm.MarkDismissed();
+            Assert.Equal("ru", langApplier.LastApplied);
+        }
+
+        // 2. Editing chip 0 (Primary) and finishing must keep Primary at index 0, and switching chips
+        //    with an invalid draft must refuse instead of silently losing the provider.
+        using (var vm = new OnboardingViewModel(service))
+        {
+            vm.NextCommand.Execute(null); // Step 0 -> 1
+            vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+            Assert.Equal("Primary", vm.ProviderName);
+
+            // Break validation and click Secondary chip -> must stay on Primary with validation error, not drop Primary.
+            vm.BaseUrl = "not-a-url";
+            vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+            Assert.True(vm.HasValidationError);
+            Assert.Equal("Primary", vm.ProviderName);
+            Assert.Single(vm.AddedProviders);
+
+            // Restore valid URL and finish -> Primary stays index 0, Secondary stays index 1.
+            vm.BaseUrl = "https://primary.example/v1";
+            vm.NextCommand.Execute(null); // Step 1 -> 2
+            vm.NextCommand.Execute(null); // Finish
+            Assert.Equal(2, settings.Providers.Count);
+            Assert.Equal("Primary", settings.Providers[0].Name);
+            Assert.Equal("Secondary", settings.Providers[1].Name);
+            Assert.Equal("en", settings.TargetLang);
+        }
+    }
 }

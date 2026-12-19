@@ -188,22 +188,15 @@ public sealed partial class SettingsViewModel
     internal List<LanguageRouteRule> BuildLanguageRouteRules()
     {
         var list = new List<LanguageRouteRule>();
-        var indexBySource = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var enabledSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in LanguageRouteRules)
         {
             var src = row.Source?.Iso?.Trim() ?? "";
             var tgt = row.Target?.Iso?.Trim() ?? "";
             if (src.Length == 0 || tgt.Length == 0) continue;
             if (string.Equals(src, tgt, StringComparison.OrdinalIgnoreCase)) continue;
-            var rule = new LanguageRouteRule { Enabled = row.Enabled, SourceIso = src, TargetIso = tgt };
-            if (indexBySource.TryGetValue(src, out var existingIndex))
-            {
-                if (!list[existingIndex].Enabled && rule.Enabled)
-                    list[existingIndex] = rule;
-                continue;
-            }
-            indexBySource[src] = list.Count;
-            list.Add(rule);
+            if (row.Enabled && !enabledSources.Add(src)) continue;
+            list.Add(new LanguageRouteRule { Enabled = row.Enabled, SourceIso = src, TargetIso = tgt });
         }
         return list;
     }

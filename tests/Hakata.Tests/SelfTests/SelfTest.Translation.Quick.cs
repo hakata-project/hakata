@@ -943,4 +943,73 @@ public partial class SelfTest
         Assert.False(vm.IsBusy);
         Assert.Equal("Paste failed", vm.Status);
     }
+
+    [Fact]
+    public async Task QuickTranslateDebouncesEditsWhileBusyAndApplyFallbackRefreshesSecretBanner()
+    {
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var seenSources = new List<string>();
+
+        async IAsyncEnumerable<string> FirstStream(string text, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            seenSources.Add(text);
+            firstStarted.TrySetResult();
+            await releaseFirst.Task.WaitAsync(ct);
+            yield return "first:" + text;
+        }
+
+        async IAsyncEnumerable<string> FastStream(string text)
+        {
+            seenSources.Add(text);
+            await Task.Yield();
+            yield return "fast:" + text;
+        }
+
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            SourceLang = "en",
+            TargetLang = "de",
+            QuickTranslateProtectSecrets = true,
+            SkipSecretCheckForLocalProviders = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m-cloud" },
+                new ProviderConfig { Name = "Local", BaseUrl = "http://localhost:11434/v1", Model = "m-local" },
+            ],
+        };
+        var service = new SettingsService(settings);
+        var provider = new ScriptedQuickProvider(call => call == 1
+            ? FirstStream("hello w", CancellationToken.None)
+            : FastStream("hello world"));
+        using var coordinator = new TranslationCoordinator(provider, settings, new History());
+        using var vm = new QuickTranslateViewModel(service, coordinator) { AutoRetranslateDelayMs = 30 };
+
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+        vm.SourceText = "hello w";
+        var firstRun = vm.TranslateCommand.ExecuteAsync(null);
+        await firstStarted.Task;
+
+        // Edit SourceText while the first translation is still in flight -> debounce must schedule and run for "hello world".
+        vm.SourceText = "hello world";
+        releaseFirst.TrySetResult();
+        await firstRun;
+
+        for (var i = 0; i < 60 && vm.OutputText != "fast:hello world"; i++)
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        Assert.Equal("fast:hello world", vm.OutputText);
+
+        // ApplyFallbackFrom into a pinned popup that had a local model override must restore the secret warning banner.
+        var secretText = "Use token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 now";
+        vm.PickModel(new QuickModelChoice("Local", "m-local", "Local · m-local", false));
+        using var headless = new QuickTranslateViewModel(service, coordinator) { AutoRetranslateDelayMs = 0 };
+        headless.LoadTrigger(secretText, IntPtr.Zero);
+        Assert.True(headless.IsSecretBlocked);
+
+        vm.ApplyFallbackFrom(headless, IntPtr.Zero);
+        Assert.True(vm.HasSecretWarning);
+        Assert.True(vm.IsSecretBlocked);
+    }
 }

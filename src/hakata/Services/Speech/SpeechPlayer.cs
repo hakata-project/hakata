@@ -23,6 +23,7 @@ public interface ISpeechPlayer : IDisposable
     /// racing against <see cref="Play(byte[], string)"/> entry cannot miss stopping playback.</summary>
     void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested) return;
         using var reg = cancellationToken.Register(Stop);
         if (!cancellationToken.IsCancellationRequested)
             Play(audio, mimeType);
@@ -58,13 +59,19 @@ public sealed class SpeechPlayer : ISpeechPlayer
 
     public void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested) return;
         long myGen;
-        using var cancelReg = cancellationToken.Register(Stop);
         lock (gate)
         {
             if (disposed || cancellationToken.IsCancellationRequested) return;
             myGen = ++generation;
             StopLocked();
+        }
+        using var cancelReg = cancellationToken.Register(() => StopGeneration(myGen));
+        if (cancellationToken.IsCancellationRequested)
+        {
+            StopGeneration(myGen);
+            return;
         }
         playLock.Wait();
         var path = Path.Combine(dir, $"hakata-speech-{Guid.NewGuid():n}{Extension(mimeType)}");
@@ -135,6 +142,16 @@ public sealed class SpeechPlayer : ISpeechPlayer
     {
         lock (gate)
         {
+            generation++;
+            StopLocked();
+        }
+    }
+
+    void StopGeneration(long targetGen)
+    {
+        lock (gate)
+        {
+            if (generation != targetGen) return;
             generation++;
             StopLocked();
         }

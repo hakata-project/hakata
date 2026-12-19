@@ -88,9 +88,11 @@ public partial class QuickTranslateWindow : Window
         TrackFlyout(ModelButton.Flyout);
         TrackFlyout(SourceBox.ContextFlyout);
         TrackFlyout(OutputBox.ContextFlyout);
+        TrackFlyout(OutputTranslit.ContextFlyout);
         TrackFlyout(StatusText.ContextFlyout);
         SourceBox.PropertyChanged += OnControlFlyoutChanged;
         OutputBox.PropertyChanged += OnControlFlyoutChanged;
+        OutputTranslit.PropertyChanged += OnControlFlyoutChanged;
         StatusText.PropertyChanged += OnControlFlyoutChanged;
 
         viewModel.CloseRequested += OnCloseRequested;
@@ -107,6 +109,7 @@ public partial class QuickTranslateWindow : Window
             PresetCombo.DropDownClosed -= OnComboDropDownClosed;
             SourceBox.PropertyChanged -= OnControlFlyoutChanged;
             OutputBox.PropertyChanged -= OnControlFlyoutChanged;
+            OutputTranslit.PropertyChanged -= OnControlFlyoutChanged;
             StatusText.PropertyChanged -= OnControlFlyoutChanged;
             foreach (var flyout in trackedFlyouts)
                 flyout.Closed -= OnFlyoutClosed;
@@ -149,7 +152,7 @@ public partial class QuickTranslateWindow : Window
         SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen ||
         PresetCombo.IsDropDownOpen || ModelButton.Flyout?.IsOpen == true ||
         SourceBox.ContextFlyout?.IsOpen == true || OutputBox.ContextFlyout?.IsOpen == true ||
-        StatusText.ContextFlyout?.IsOpen == true;
+        OutputTranslit.ContextFlyout?.IsOpen == true || StatusText.ContextFlyout?.IsOpen == true;
 
     void OnModelButtonClick(object? sender, RoutedEventArgs e)
     {

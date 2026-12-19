@@ -36,6 +36,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     string lastSourceIso = "auto";
     string lastTargetIso = "en";
     string? lastTranslatedSource;
+    string? activeTranslateSource;
     ProviderRoute? sessionModelOverride;
     CancellationTokenSource? debounceCts;
     HistoryEntry? lastEntry;
@@ -322,7 +323,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         {
             if (trimmed.Length == 0)
                 CancelDebounce();
-            else if (lastTranslatedSource is not null && !string.Equals(trimmed, lastTranslatedSource, StringComparison.Ordinal))
+            else if ((lastTranslatedSource is not null && !string.Equals(trimmed, lastTranslatedSource, StringComparison.Ordinal)) ||
+                     (IsBusy && !string.Equals(trimmed, activeTranslateSource, StringComparison.Ordinal)))
                 ScheduleDebouncedRetranslate();
         }
     }
@@ -953,6 +955,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         var sourceSnapshot = (SourceText ?? "").Trim();
         lastEntry = null;
         lastTranslatedSource = null;
+        activeTranslateSource = sourceSnapshot;
         HasExplicitSkipStatus = false;
         IsBusy = true;
         IsError = false;
@@ -1121,7 +1124,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         finally
         {
             if (myRun == run && !disposed)
+            {
+                activeTranslateSource = null;
                 IsBusy = false;
+            }
         }
     }
 
@@ -1253,6 +1259,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             IsBusy = false;
         }
 
+        secretGuard.ClearCurrent();
+        if (source.IsSecretBlocked)
+        {
+            // Preserve the route context under which the headless run blocked on a secret so the
+            // pinned popup displays the matching secret warning banner instead of clearing it.
+            sessionModelOverride = null;
+            Tier = source.Tier;
+            UseQuickModelOverride = source.UseQuickModelOverride;
+        }
+
         suppressAutoRetranslate = true;
         try
         {
@@ -1262,6 +1278,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 TargetSelected = tgtItem;
 
             SourceText = source.SourceText;
+            IsSourceCollapsed = CanCollapseSource;
             OutputText = source.OutputText;
             TranslitTarget = source.TranslitTarget;
             RuleBadgeText = source.RuleBadgeText;
@@ -1282,6 +1299,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             suppressAutoRetranslate = false;
         }
 
+        RefreshSecretDetection();
+        if (IsSecretBlocked)
+        {
+            Status = SecretPausedStatus;
+            IsError = false;
+        }
+        OnPropertyChanged(nameof(ModelLabel));
         OnPropertyChanged(nameof(IsOutputStale));
         TriggerLoaded?.Invoke(this, EventArgs.Empty);
     }

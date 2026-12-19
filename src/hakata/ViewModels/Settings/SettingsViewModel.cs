@@ -84,6 +84,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     bool loading;
     bool themePreviewed;
     bool hotkeySuspendedByDialog;
+    string? suspendedGlobalHotkey;
     string? lastSoundModel;
     string? lastSoundProvider;
     ProviderRow? lastSoundRow;
@@ -245,7 +246,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         base.OnPropertyChanged(e);
         if (!loading && e.PropertyName is { } name && EditableProperties.Contains(name))
+        {
+            if (hotkeySuspendedByDialog && name == nameof(GlobalHotkey))
+                return;
             RefreshDirty();
+        }
     }
 
     /// <summary>Provider-row edits arrive through these callbacks; catalog answers do not.</summary>
@@ -464,16 +469,21 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     internal void SuspendGlobalHotkey()
     {
-        if (hotkeyService is null) return;
-        hotkeySuspendedByDialog = true;
-        hotkeyService.SuspendHotkey();
+        if (!hotkeySuspendedByDialog)
+        {
+            suspendedGlobalHotkey = GlobalHotkey;
+            hotkeySuspendedByDialog = true;
+        }
+        hotkeyService?.SuspendHotkey();
     }
 
     internal void ResumeGlobalHotkey()
     {
         if (!hotkeySuspendedByDialog) return;
         hotkeySuspendedByDialog = false;
+        suspendedGlobalHotkey = null;
         hotkeyService?.ResumeHotkey();
+        RefreshDirty();
     }
 
     void OnHotkeyRegistrationStatusChanged(string? _)

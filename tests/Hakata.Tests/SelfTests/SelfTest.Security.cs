@@ -1780,4 +1780,47 @@ public partial class SelfTest
         Assert.DoesNotContain("yZ0bD3fG6", masked, StringComparison.Ordinal);
         Assert.Contains("please keep safe", masked, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task ProviderProbeWithoutAudioMarksAudioMissingAndPreservesExistingAudio()
+    {
+        var url = "https://probe-audio.example.com/v1";
+        var key = "sk-probe-audio";
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "P", BaseUrl = url, ApiKey = key, Model = "chat-1" }],
+        };
+        using var service = new SettingsService(settings);
+        using var http = new HttpClient(new FuncHttpHandler((req, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"data\":[{\"id\":\"chat-1\"}]}", Encoding.UTF8, "application/json"),
+        })));
+
+        // 1. First-run probe without audio caches chat with HasAudio == false so Settings still auto-loads audio catalogs.
+        var fresh = await ProviderProbeService.ProbeAsync(http, service, url, key, includeAudio: false, ct: TestContext.Current.CancellationToken);
+        Assert.True(fresh.Succeeded);
+        var cachedFresh = service.GetCachedCatalogs(url, key);
+        Assert.NotNull(cachedFresh);
+        Assert.False(cachedFresh!.HasAudio);
+        using (var vm = new SettingsViewModel(service, http))
+            Assert.True(vm.Providers.NeedsCatalogLoad);
+
+        // 2. Re-probing without audio preserves existing cached Speech/Sound catalogs and HasAudio == true.
+        service.SetCachedCatalogs(url, key, new CachedCatalogs(
+            [new ModelListing("old-chat", null, null)],
+            [new ModelListing("whisper-1", null, null)],
+            [new ModelListing("tts-1", null, null)],
+            DateTimeOffset.UtcNow,
+            HasAudio: true));
+
+        var rerun = await ProviderProbeService.ProbeAsync(http, service, url, key, includeAudio: false, ct: TestContext.Current.CancellationToken);
+        Assert.True(rerun.Succeeded);
+        var cachedRerun = service.GetCachedCatalogs(url, key);
+        Assert.NotNull(cachedRerun);
+        Assert.True(cachedRerun!.HasAudio);
+        Assert.Equal("chat-1", Assert.Single(cachedRerun.Chat).Id);
+        Assert.Equal("whisper-1", Assert.Single(cachedRerun.Speech).Id);
+        Assert.Equal("tts-1", Assert.Single(cachedRerun.Sound).Id);
+    }
 }
