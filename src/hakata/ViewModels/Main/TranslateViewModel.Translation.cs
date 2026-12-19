@@ -54,7 +54,7 @@ public sealed partial class TranslateViewModel
         statusSink.ReportProviderError(status, ex);
 
     string ProviderErrorMessage(string what, Exception ex, ProviderRoute? route = null) =>
-        ProviderErrors.StatusMessage(ex, what, ProviderErrors.SafeUrl(() => (route ?? settings.Route(Chrome.Tier)).BaseUrl));
+        ProviderErrors.StatusMessage(ex, what, ProviderErrors.SafeUrl(() => (route ?? ActiveRoute).BaseUrl));
 
     // ---- history ---------------------------------------------------------
 
@@ -195,9 +195,9 @@ public sealed partial class TranslateViewModel
     {
         var source = InputText ?? "";
         var trimmed = source.Trim();
-        var routeUrl = settings.Route(Chrome.Tier).BaseUrl;
+        var routeUrl = ActiveRoute.BaseUrl;
         var resolvedFrom = ResolveSource("auto");
-        var mayUseBasic = Chrome.Tier != QualityTier.Basic &&
+        var mayUseBasic = !HasSessionModelOverride && Chrome.Tier != QualityTier.Basic &&
             (resolvedFrom == "auto" ||
              LocalLanguageDetector.CheckScriptAndDetect(trimmed, resolvedFrom, out _) ||
              settings.WantsTransliteration(source));
@@ -326,7 +326,8 @@ public sealed partial class TranslateViewModel
         shownOptions = CurrentOptionsSnapshot();
         shownLanguages = CurrentLanguageSnapshot();
         activeRunSavesToHistory = false;
-        var startedRoute = settings.Route(Chrome.Tier);
+        var startedRoute = ActiveRoute;
+        var hasSessionOverride = HasSessionModelOverride;
 
         try
         {
@@ -362,7 +363,8 @@ public sealed partial class TranslateViewModel
                     return resolved.Target;
                 },
                 saveToHistory: false,
-                routeOverride: startedRoute);
+                routeOverride: startedRoute,
+                detectOnRouteOverride: hasSessionOverride);
             if (disposed || myRun != run || myRun != shown) return;
             SetOutputSystem(session.Restore(outcome.Entry.Output));
             History.Current = null;
@@ -509,7 +511,8 @@ public sealed partial class TranslateViewModel
         var streamed = "";
         var saveToHistory = !HasSecretWarning;
         activeRunSavesToHistory = saveToHistory;
-        var startedRoute = settings.Route(Chrome.Tier);
+        var startedRoute = ActiveRoute;
+        var hasSessionOverride = HasSessionModelOverride;
         var resolvedFrom = from;
         try
         {
@@ -544,7 +547,8 @@ public sealed partial class TranslateViewModel
                     return resolved.Target;
                 },
                 saveToHistory: saveToHistory,
-                routeOverride: startedRoute);
+                routeOverride: startedRoute,
+                detectOnRouteOverride: hasSessionOverride);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown) return; // the panes show another entry now - leave them alone
@@ -558,7 +562,7 @@ public sealed partial class TranslateViewModel
             Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated)); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
-                _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute);
+                _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute, hasSessionOverride);
         }
         catch (SameLanguageException ex)
         {
@@ -637,17 +641,18 @@ public sealed partial class TranslateViewModel
 
     /// <summary>Romanises both sides of a finished translation and stores them on its entry; a failure
     /// leaves the panes as they are.</summary>
-    async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun, ProviderRoute startedRoute)
+    async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun,
+        ProviderRoute startedRoute, bool useRouteOverride)
     {
         if (!settings.WantsTransliteration(source)) return;
         try
         {
             TokenUsage? usage = null;
             var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
-            var usedRoute = settings.Route(QualityTier.Basic);
+            var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
             var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
                 source, output, effectiveFrom, to, u => usage = u,
-                routeOverride: startedRoute, useRouteOverride: false, onRouteUsed: r => usedRoute = r);
+                routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
             if (disposed) return;
             // the request was paid even when a newer run has superseded this one
             AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), usedRoute);

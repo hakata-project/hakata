@@ -936,6 +936,12 @@ public partial class UiTests : SelfTestBase
                     Model = "model-a",
                     ExtraModels = ["model-b", "model-c"],
                 });
+                s.Providers.Add(new ProviderConfig
+                {
+                    Name = "p2",
+                    BaseUrl = "https://other.invalid/v1",
+                    Model = "other-model",
+                });
                 s.Tier = QualityTier.Best;
             });
 
@@ -953,54 +959,52 @@ public partial class UiTests : SelfTestBase
                 static List<Button> ModelRows(Control content) =>
                     VisualExtensions.GetVisualDescendants(content)
                         .OfType<Button>()
-                        .Where(b => b.Classes.Contains("menuRow") && b.CommandParameter is string)
+                        .Where(b => b.Classes.Contains("menuRow") && b.CommandParameter is ModelChoice)
                         .ToList();
 
-                // Open Best tier model menu and pick model-b.
+                // Open model menu: lists models from all configured providers.
                 modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 flyout.ShowAt(modelButton);
                 Pump(8);
 
-                Assert.Equal("Model - Best tier", main.ViewModel.ModelMenu.ModelMenuTitle);
+                Assert.Equal("Model for this translation", main.ViewModel.ModelMenu.ModelMenuTitle);
                 var rows = ModelRows(flyoutContent);
-                Assert.Equal(3, rows.Count);
+                Assert.Equal(4, rows.Count);
                 Assert.True(main.ViewModel.ModelMenu.ModelChoices[0].IsCurrent);
 
-                rows[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                // Pick a model from another provider as a session override without mutating Settings.
+                rows[3].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(8);
 
                 Assert.False(flyout.IsOpen);
-                Assert.Equal("model-b", settingsService.Settings.BestModel);
-                Assert.Equal("model-b", main.ViewModel.ModelName);
-                Assert.Equal("model-b", SettingsService.Load().BestModel);
+                Assert.True(main.ViewModel.ModelMenu.HasOverride);
+                Assert.Equal("other-model", main.ViewModel.ModelName);
+                Assert.Equal("p2", main.ViewModel.ModelMenu.ActiveRoute.Provider);
+                Assert.False(main.ViewModel.Chrome.IsBestTier);
+                Assert.Equal("", settingsService.Settings.BestModel);
+                Assert.Equal("", SettingsService.Load().BestModel);
 
-                // Re-open and reset back to provider default.
+                // Re-open: picked cross-provider model is marked current.
                 modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 flyout.ShowAt(modelButton);
                 Pump(8);
-                Assert.Equal("model-b", main.ViewModel.ModelMenu.ModelChoices.Single(c => c.IsCurrent).Id);
+                Assert.Equal("other-model", main.ViewModel.ModelMenu.ModelChoices.Single(c => c.IsCurrent).Id);
 
+                // Pick model-b on provider p.
                 rows = ModelRows(flyoutContent);
-                rows[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                rows[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(8);
+                Assert.Equal("model-b", main.ViewModel.ModelName);
                 Assert.Equal("", settingsService.Settings.BestModel);
-                Assert.Equal("model-a", main.ViewModel.ModelName);
 
-                // Switch to Basic tier and pick model-c independently.
+                // Clicking any tier pill clears the session override and restores the tier's configured model.
                 var basicTier = bar.FindControl<ToggleButton>("BasicTier")!;
                 basicTier.Command!.Execute(basicTier.CommandParameter);
                 Pump(6);
-                modelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                flyout.ShowAt(modelButton);
-                Pump(8);
-                Assert.Equal("Model - Basic tier", main.ViewModel.ModelMenu.ModelMenuTitle);
-
-                rows = ModelRows(flyoutContent);
-                rows[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(8);
-                Assert.Equal("model-c", settingsService.Settings.BasicModel);
-                Assert.Equal("", settingsService.Settings.BestModel);
-                Assert.Equal("model-c", main.ViewModel.ModelName);
+                Assert.False(main.ViewModel.ModelMenu.HasOverride);
+                Assert.True(main.ViewModel.Chrome.IsBasicTier);
+                Assert.Equal("model-a", main.ViewModel.ModelName);
+                Assert.Equal("", settingsService.Settings.BasicModel);
             }
             finally
             {

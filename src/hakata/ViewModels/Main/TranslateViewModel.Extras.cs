@@ -64,10 +64,11 @@ public partial class TranslateViewModel
         Alternatives = [];
         AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
         var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = settings.Route(settings.Tier);
+        var liveRoute = ActiveRoute;
+        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         await RunExtraAsync(entry, b => alternativesBusy = b, () => myGen == alternativesGen, async () =>
         {
-            var (description, items) = await BilledAsync(entry, source, output, liveRoute, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u));
+            var (description, items) = await BilledAsync(entry, source, output, liveRoute, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u, routeOverride));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
             if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == alternativesGen))
@@ -118,10 +119,11 @@ public partial class TranslateViewModel
         InsightsDescription = Loc.T("VM_Translate_AskingInsights");
         Status = Loc.T("VM_Translate_ReadingNuance");
         var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = settings.Route(settings.Tier);
+        var liveRoute = ActiveRoute;
+        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
         {
-            var insights = await BilledAsync(entry, source, output, liveRoute, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u));
+            var insights = await BilledAsync(entry, source, output, liveRoute, u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, routeOverride));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
             if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
@@ -161,11 +163,12 @@ public partial class TranslateViewModel
         BackTranslationText = "";
         BackTranslationDescription = Loc.T("VM_Translate_BackTranslating");
         Status = Loc.T("VM_Translate_BackTranslating");
-        var liveRoute = settings.Route(settings.Tier);
+        var liveRoute = ActiveRoute;
+        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         await RunExtraAsync(entry, b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
         {
             var result = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.BackTranslateAsync(source, output, effectiveFrom, to, u));
+                u => coordinator.BackTranslateAsync(source, output, effectiveFrom, to, u, routeOverride));
             if (disposed || myGen != backTranslationGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
             var trimmed = result.Trim();
@@ -254,12 +257,13 @@ public partial class TranslateViewModel
         var from = EffectiveFrom(ResolveSource("auto"));
         var to = ResolveTarget(settings.TargetLang);
         var applied = false;
-        var liveRoute = settings.Route(settings.Tier);
+        var liveRoute = ActiveRoute;
+        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         Status = Loc.T("VM_Translate_ApplyingVariant");
         await RunExtraAsync(entry, b => applyInsightBusy = b, () => myGen == applyInsightGen, async () =>
         {
             var updated = await BilledAsync(entry, source, existing, liveRoute,
-                u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u));
+                u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride));
             if (disposed || myGen != applyInsightGen) return;
             if (!ReferenceEquals(entry, History.Current)) return;
             if (string.IsNullOrWhiteSpace(updated))
@@ -282,7 +286,7 @@ public partial class TranslateViewModel
 
     bool CheckExtrasSecretBlocked(string what, string source, string output)
     {
-        var routeUrl = settings.Route(settings.Tier).BaseUrl;
+        var routeUrl = ActiveRoute.BaseUrl;
         if (!settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl))
             return false;
 

@@ -43,10 +43,10 @@ public partial class MainHeader : UserControl
     {
         // Read the bound parameter before Hide() closes the flyout and detaches its DataContext.
         var vm = DataContext as TranslateViewModel;
-        var id = (sender as Button)?.CommandParameter as string;
+        var choice = (sender as Button)?.CommandParameter as ModelChoice;
         ModelButton.Flyout?.Hide();
-        if (vm is not null && id is not null)
-            vm.PickModel(id);
+        if (vm is not null && choice is not null)
+            vm.PickModel(choice);
     }
 
     void OnProfileButtonClick(object? sender, RoutedEventArgs e)

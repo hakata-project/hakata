@@ -1466,25 +1466,37 @@ public partial class SelfTest
         Assert.Single(row.SoundCatalog);
         Assert.Equal("existing-tts", row.SoundCatalog[0].Id);
 
-        // 3. ModelMenuViewModel.PickModel refreshes ModelChoices even when persisting settings throws.
-        await WithTempHomeAsync(async dir =>
+        // 3. ModelMenuViewModel lists models across all providers and switches via session override without mutating saved tier settings.
+        var multiSettings = new AppSettings
         {
-            var blocker = Path.Combine(dir, "settings.json");
-            Directory.CreateDirectory(blocker); // forces SettingsService.Save to fail
-            var failSettings = new AppSettings
-            {
-                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m1", ExtraModels = ["m2"] }],
-            };
-            var failSvc = new SettingsService(failSettings);
-            var status = "";
-            var menu = new ModelMenuViewModel(failSvc, () => QualityTier.Standard, s => status = s, () => { });
-            await menu.LoadModelMenuAsync();
-            menu.PickModel("m2");
-            Assert.Contains("m2", failSettings.StandardModel);
-            Assert.True(menu.ModelChoices.Single(c => c.Id == "m2").IsCurrent);
-            Assert.False(menu.ModelChoices.Single(c => c.Id == "").IsCurrent);
-            Assert.False(string.IsNullOrEmpty(status));
-        });
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "p1", BaseUrl = "https://p1.example.com/v1", Model = "m1", ExtraModels = ["m2"] },
+                new ProviderConfig { Name = "p2", BaseUrl = "https://p2.example.com/v1", Model = "m3" },
+            ],
+            StandardProvider = "p1",
+            StandardModel = "m1",
+        };
+        var multiSvc = new SettingsService(multiSettings);
+        var menuStatus = "";
+        var menu = new ModelMenuViewModel(multiSvc, () => QualityTier.Standard, s => menuStatus = s, () => { });
+        await menu.LoadModelMenuAsync();
+        Assert.Equal(3, menu.ModelChoices.Count);
+        Assert.Contains(menu.ModelChoices, c => c.Provider == "p2" && c.Id == "m3");
+        menu.PickModel(menu.ModelChoices.Single(c => c.Provider == "p2" && c.Id == "m3"));
+        Assert.True(menu.HasOverride);
+        Assert.Equal("p2", menu.ActiveRoute.Provider);
+        Assert.Equal("m3", menu.ActiveRoute.Model);
+        Assert.Equal("p1", multiSettings.StandardProvider);
+        Assert.Equal("m1", multiSettings.StandardModel);
+        Assert.True(menu.ModelChoices.Single(c => c.Provider == "p2" && c.Id == "m3").IsCurrent);
+        Assert.False(menu.ModelChoices.Single(c => c.Provider == "p1" && c.Id == "m1").IsCurrent);
+        Assert.False(string.IsNullOrEmpty(menuStatus));
+        Assert.True(menu.ClearOverride());
+        Assert.False(menu.HasOverride);
+        Assert.Equal("p1", menu.ActiveRoute.Provider);
+        Assert.Equal("m1", menu.ActiveRoute.Model);
 
         // 4. SettingsViewModel.Cancel defers language revert when CloseRequested has a host subscriber,
         //    and reverts immediately when unhosted.

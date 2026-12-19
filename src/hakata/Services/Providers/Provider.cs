@@ -37,8 +37,14 @@ public interface ITranslationProvider
     Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         DetectAsync(text, ct, onUsage);
     Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<(string Description, List<Alternative> Items)> AlternativesWithRouteAsync(string text, string existing, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        AlternativesAsync(text, existing, from, to, ct, onUsage);
     Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        InsightsAsync(text, translation, from, to, ct, onUsage);
     Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<string> ApplyInsightWithRouteAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage);
 
     /// <summary>Latin-letter spellings of both sides; empty side means it needs none.</summary>
     Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -47,6 +53,8 @@ public interface ITranslationProvider
 
     /// <summary>Translates an existing translation back into the source language to verify meaning.</summary>
     Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<string> BackTranslateWithRouteAsync(string source, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        BackTranslateAsync(source, translation, from, to, ct, onUsage);
 }
 
 public interface ISpeechProvider
@@ -155,10 +163,14 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     }
 
     Task<string> CompleteFencedAsync(QualityTier tier, Func<string, string> systemForFence, string userText,
+        double temperature, CancellationToken ct, Action<TokenUsage>? onUsage) =>
+        CompleteFencedWithRouteAsync(settings.Route(tier), systemForFence, userText, temperature, ct, onUsage);
+
+    Task<string> CompleteFencedWithRouteAsync(ProviderRoute route, Func<string, string> systemForFence, string userText,
         double temperature, CancellationToken ct, Action<TokenUsage>? onUsage)
     {
         var fence = NewFence();
-        return CompleteAsync(settings.Route(tier), systemForFence(fence),
+        return CompleteAsync(route, systemForFence(fence),
             Prompts.FencedUserText(userText, fence), temperature, ct, onUsage);
     }
 
@@ -194,10 +206,14 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     }
 
     /// <summary>Alternatives for the translation on screen, so they come from the tier that produced it.</summary>
-    public async Task<(string Description, List<Alternative> Items)> AlternativesAsync(
-        string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
+        string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        AlternativesWithRouteAsync(text, existing, from, to, settings.Route(settings.Tier), ct, onUsage);
+
+    public async Task<(string Description, List<Alternative> Items)> AlternativesWithRouteAsync(
+        string text, string existing, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedAsync(settings.Tier,
+        var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.AlternativesSystem(from, to, settings.Options.AlternativesCount, fence),
             Prompts.UserText(text, existing), 0.7, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root) return ("", []);
@@ -215,9 +231,12 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     }
 
     /// <summary>Insights read the translation on screen, on the same route that wrote it.</summary>
-    public async Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        InsightsWithRouteAsync(text, translation, from, to, settings.Route(settings.Tier), ct, onUsage);
+
+    public async Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedAsync(settings.Tier,
+        var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.InsightsSystem(from, to, fence),
             Prompts.UserText(text, translation), 0.35, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root) return [];
@@ -232,11 +251,16 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         return list;
     }
 
-    public async Task<string> ApplyInsightAsync(
+    public Task<string> ApplyInsightAsync(
         string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
-        string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, settings.Route(settings.Tier), ct, onUsage);
+
+    public async Task<string> ApplyInsightWithRouteAsync(
+        string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+        string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedAsync(settings.Tier,
+        var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.ApplyInsightSystem(from, to, fence),
             Prompts.ApplyInsightUserText(source, existing, sourceWord, currentPhrase, chosenVariant),
             ConfiguredTemperature, ct, onUsage);
@@ -260,10 +284,14 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     }
 
     /// <summary>Back-translates the current translation into the source language on the active tier.</summary>
-    public async Task<string> BackTranslateAsync(
-        string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<string> BackTranslateAsync(
+        string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        BackTranslateWithRouteAsync(source, translation, from, to, settings.Route(settings.Tier), ct, onUsage);
+
+    public async Task<string> BackTranslateWithRouteAsync(
+        string source, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedAsync(settings.Tier,
+        var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.BackTranslateSystem(from, to, fence),
             Prompts.UserText(source, translation),
             Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);

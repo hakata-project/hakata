@@ -290,18 +290,26 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
         });
 
     public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
-        string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null) =>
-        RunExtraAsync(altSlot, ct => provider.AlternativesAsync(source, existing, from, to, ct, onUsage));
+        string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
+        RunExtraAsync(altSlot, ct => routeOverride is not null
+            ? provider.AlternativesWithRouteAsync(source, existing, from, to, routeOverride, ct, onUsage)
+            : provider.AlternativesAsync(source, existing, from, to, ct, onUsage));
 
-    public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to, Action<TokenUsage>? onUsage = null) =>
-        RunExtraAsync(insightsSlot, ct => provider.InsightsAsync(source, output, from, to, ct, onUsage));
+    public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
+        RunExtraAsync(insightsSlot, ct => routeOverride is not null
+            ? provider.InsightsWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage)
+            : provider.InsightsAsync(source, output, from, to, ct, onUsage));
 
     public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
-        string from, string to, Action<TokenUsage>? onUsage = null) =>
-        RunExtraAsync(applyInsightSlot, ct => provider.ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage));
+        string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
+        RunExtraAsync(applyInsightSlot, ct => routeOverride is not null
+            ? provider.ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
+            : provider.ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage));
 
-    public Task<string> BackTranslateAsync(string source, string translation, string from, string to, Action<TokenUsage>? onUsage = null) =>
-        RunExtraAsync(backTranslateSlot, ct => provider.BackTranslateAsync(source, translation, from, to, ct, onUsage));
+    public Task<string> BackTranslateAsync(string source, string translation, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
+        RunExtraAsync(backTranslateSlot, ct => routeOverride is not null
+            ? provider.BackTranslateWithRouteAsync(source, translation, from, to, routeOverride, ct, onUsage)
+            : provider.BackTranslateAsync(source, translation, from, to, ct, onUsage));
 
     /// <summary>
     /// Runs beside a finished translation, so it gets its own token: a new run would cancel

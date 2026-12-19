@@ -61,7 +61,7 @@ public class PropertyTests
             var row = new ProviderRow(NewProvidersOwner(), new ProviderConfig { Name = "propertytest" });
             return new ExtraModelRow("extra-model", row.Models, row.RemoveExtraModel, row.OnExtraModelEdited);
         },
-        [typeof(ModelChoice)] = () => new ModelChoice("model-id", "model label", false),
+        [typeof(ModelChoice)] = () => new ModelChoice("provider", "model-id", "model label", false),
         [typeof(ProfileMenuChoice)] = () => new ProfileMenuChoice("default", "dir", true, false, true),
         [typeof(ProfilesViewModel.ProfileRow)] = () => new ProfilesViewModel.ProfileRow("name", "dir", false, false, false, false),
         [typeof(SlotsViewModel.EffortChoice)] = () => new SlotsViewModel.EffortChoice("default"),

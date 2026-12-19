@@ -63,14 +63,17 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public string ModelMenuTitle => ModelMenu.ModelMenuTitle;
     public string ModelMenuStatus => ModelMenu.ModelMenuStatus;
 
-    /// <summary>The model the current quality tier sends; the header button shows it and opens the switcher.
-    /// Without a provider it carries the first-run call to action instead.</summary>
+    ProviderRoute ActiveRoute => ModelMenu.ActiveRoute;
+    bool HasSessionModelOverride => ModelMenu.HasOverride;
+
+    /// <summary>The model the main window will send (session override or active quality tier);
+    /// without a provider it carries the first-run call to action instead.</summary>
     public string ModelName
     {
         get
         {
             if (!settings.HasProvider) return Loc.T("VM_Translate_NoProvider");
-            return settings.EffectiveModel is { Length: > 0 } model ? model : Loc.T("VM_Translate_NoModel");
+            return ActiveRoute.Model is { Length: > 0 } model ? model : Loc.T("VM_Translate_NoModel");
         }
     }
 
@@ -177,7 +180,20 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         targetSelected = TargetLanguages.Find(l => string.Equals(l.Iso, settings.TargetLang, StringComparison.OrdinalIgnoreCase));
         lastSourceIso = settings.SourceLang;
         lastTargetIso = settings.TargetLang;
-        Chrome = new ChromeViewModel(settingsService, m => Status = m, RefreshProviderLabel, themeApplier);
+        Chrome = new ChromeViewModel(
+            settingsService,
+            m => Status = m,
+            RefreshProviderLabel,
+            themeApplier,
+            isOverridden: () => ModelMenu?.HasOverride == true,
+            onTierSelected: () =>
+            {
+                if (ModelMenu?.ClearOverride() == true)
+                {
+                    MarkOptionsChanged();
+                    RefreshSecretDetection(resetAllowed: true);
+                }
+            });
         charCount = CountLabel(0);
         Presets = new(settingsService,
             () => { Chrome.RefreshOptions(); MarkOptionsChanged(); NotifyOptionsStateChanged(); },
@@ -187,7 +203,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Chrome.OptionsEdited += OnChromeOptionsEdited;
         Chrome.PropertyChanged += OnChromePropertyChanged;
         ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, RefreshProviderLabel);
-        Usage = new(settingsService, modelCatalog);
+        Usage = new(settingsService, modelCatalog, () => ActiveRoute);
         Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
         Dictation.PropertyChanged += OnDictationPropertyChanged;
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
@@ -301,6 +317,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public void RefreshProviderLabel()
     {
+        ModelMenu?.ReconcileAfterSettingsSaved();
+        Chrome?.NotifyTierSelection();
         OnPropertyChanged(nameof(HasProvider)); // a provider added in Settings unblocks the run button
         OnPropertyChanged(nameof(ModelName));
         OnPropertyChanged(nameof(IsLongInput));
@@ -311,10 +329,18 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Usage?.RefreshForRoute();
     }
 
-    /// <summary>Rebuilds the model menu for the current tier (see <see cref="ModelMenu"/>).</summary>
+    /// <summary>Rebuilds the model menu across all configured providers (see <see cref="ModelMenu"/>).</summary>
     public Task LoadModelMenuAsync() => ModelMenu.LoadModelMenuAsync();
 
-    /// <summary>Sets the current tier's model override (see <see cref="ModelMenu"/>).</summary>
+    /// <summary>Temporarily overrides the provider and model for the current session (see <see cref="ModelMenu"/>).</summary>
+    public void PickModel(ModelChoice? choice)
+    {
+        ModelMenu.PickModel(choice);
+        MarkOptionsChanged(showStatus: false);
+        RefreshSecretDetection(resetAllowed: true);
+    }
+
+    /// <summary>Temporarily overrides the model on the active provider for the current session (see <see cref="ModelMenu"/>).</summary>
     public void PickModel(string? id)
     {
         ModelMenu.PickModel(id);
@@ -462,6 +488,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     readonly record struct OptionsSnapshot(
         QualityTier Tier,
+        string Provider,
         string Model,
         Formality Formality,
         Complexity Complexity,
@@ -475,9 +502,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     OptionsSnapshot CurrentOptionsSnapshot()
     {
         var o = settings.Options;
+        var route = ActiveRoute;
         return new(
             Chrome.Tier,
-            settings.Route(Chrome.Tier).Model,
+            route.Provider,
+            route.Model,
             o.Formality,
             o.Complexity,
             o.Style,

@@ -18,14 +18,18 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     readonly SettingsService settingsService;
     readonly IModelCatalog provider;
     readonly AppSettings settings;
+    readonly Func<ProviderRoute>? activeRoute;
     TokenUsage? lastUsage;
     CancellationTokenSource? autoPriceCts;
     bool disposed;
 
-    public UsageViewModel(SettingsService settingsService, IModelCatalog provider)
+    ProviderRoute CurrentRoute => activeRoute?.Invoke() ?? settings.Route(settings.Tier);
+
+    public UsageViewModel(SettingsService settingsService, IModelCatalog provider, Func<ProviderRoute>? activeRoute = null)
     {
         this.settingsService = settingsService;
         this.provider = provider;
+        this.activeRoute = activeRoute;
         settings = settingsService.Settings;
         // the three price writers can no longer each forget to notify
         settingsService.PricesChanged += OnPricesChanged;
@@ -60,10 +64,10 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     public decimal? InputPrice
     {
-        get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Input;
+        get => (decimal)settings.PricesFor(CurrentRoute).Input;
         set
         {
-            var route = settings.Route(settings.Tier);
+            var route = CurrentRoute;
             var (_, output) = settings.PricesFor(route);
             settingsService.TrySetPrices(route, (double)(value ?? 0m), output);
         }
@@ -71,10 +75,10 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     public decimal? OutputPrice
     {
-        get => (decimal)settings.PricesFor(settings.Route(settings.Tier)).Output;
+        get => (decimal)settings.PricesFor(CurrentRoute).Output;
         set
         {
-            var route = settings.Route(settings.Tier);
+            var route = CurrentRoute;
             var (input, _) = settings.PricesFor(route);
             settingsService.TrySetPrices(route, input, (double)(value ?? 0m));
         }
@@ -83,7 +87,7 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     public void SetUsage(TokenUsage usage)
     {
         lastUsage = usage;
-        UsageLabel = usage.Label(settings.Route(settings.Tier));
+        UsageLabel = usage.Label(CurrentRoute);
     }
 
     /// <summary>A live translation completion: keeps the token usage so editing prices in the flyout reprices it immediately.</summary>
@@ -105,7 +109,7 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         get
         {
             if (!settings.HasProvider) return "";
-            var route = settings.Route(settings.Tier);
+            var route = CurrentRoute;
             if (string.IsNullOrWhiteSpace(route.Model)) return route.Provider ?? "";
             return string.IsNullOrWhiteSpace(route.Provider)
                 ? route.Model
@@ -119,7 +123,7 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     {
         get
         {
-            var route = settings.Route(settings.Tier);
+            var route = CurrentRoute;
             if (SecretGuard.IsLocalEndpoint(route.BaseUrl)) return null;
             return ProviderPresetCatalog.FindByBaseUrl(route.BaseUrl)?.PricingUrl;
         }
@@ -162,13 +166,13 @@ public sealed partial class UsageViewModel : Observable, IDisposable
 
     void RepriceLastRun()
     {
-        if (lastUsage is { } usage) UsageLabel = usage.Label(settings.Route(settings.Tier));
+        if (lastUsage is { } usage) UsageLabel = usage.Label(CurrentRoute);
     }
 
     void TryAutoPriceCurrentRoute()
     {
         if (disposed || !settings.HasProvider) return;
-        var route = settings.Route(settings.Tier);
+        var route = CurrentRoute;
         if (SecretGuard.IsLocalEndpoint(route.BaseUrl)) return;
         var (input, output) = settings.PricesFor(route);
         if (settings.HasExplicitPrice(route) || input > 0 || output > 0) return;

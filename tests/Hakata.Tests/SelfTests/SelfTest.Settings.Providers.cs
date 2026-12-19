@@ -714,7 +714,7 @@ public partial class SelfTest
             // (d) the header switcher lists only the user-added models: default + extras, not the listing
             var tvm = NewTranslateVm(settingsService.Settings, dir, http);
             await tvm.LoadModelMenuAsync();
-            Assert.True(tvm.ModelChoices.Select(c => c.Id).SequenceEqual(["", "model-x", "model-y"])
+            Assert.True(tvm.ModelChoices.Select(c => c.Id).SequenceEqual(["model-a", "model-x", "model-y"])
                 && tvm.ModelChoices[0].IsCurrent && !tvm.ModelChoices.Any(c => c.Id == "model-b"),
                 $"extra models: the switcher lists default + extras only, no /models listing ({string.Join(",", tvm.ModelChoices.Select(c => c.Id))})");
 
@@ -733,7 +733,7 @@ public partial class SelfTest
             };
             var tvm2 = NewTranslateVm(settings2, dir, http);
             await tvm2.LoadModelMenuAsync();
-            Assert.True(tvm2.ModelChoices.Select(c => c.Id).SequenceEqual(["", "model-x", "model-y"])
+            Assert.True(tvm2.ModelChoices.Select(c => c.Id).SequenceEqual(["model-a", "model-x", "model-y"])
                   && tvm2.ModelChoices[0].IsCurrent && tvm2.ModelMenuStatus == "",
                 "extra models: the switcher lists default + extras without a /models answer");
         });
@@ -1144,17 +1144,28 @@ public partial class SelfTest
         Assert.Equal("", s3.StandardModel);
         Assert.Equal("", s3.StandardEffort);
 
-        // 4. Main Window ModelMenuViewModel.PickModel clears the tier's ReasoningEffort when switching to a different model.
+        // 4. Main Window ModelMenuViewModel.PickModel switches via session override across providers without leaking BestEffort or mutating Settings.
         var s4 = new AppSettings
         {
             PersistenceDisabled = true,
-            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k1", Model = "o3", ExtraModels = ["gpt-4o"] }],
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k1", Model = "o3", ExtraModels = ["gpt-4o"] },
+                new ProviderConfig { Name = "Opper", BaseUrl = "https://api.opper.ai/v1", ApiKey = "k2", Model = "glm-5.3-flash" },
+            ],
+            BestProvider = "OpenAI",
             BestModel = "o3",
             BestEffort = "high",
         };
         var menu = new ModelMenuViewModel(new SettingsService(s4), () => QualityTier.Best, _ => { }, () => { });
-        menu.PickModel("gpt-4o");
-        Assert.Equal("gpt-4o", s4.BestModel);
-        Assert.Equal("", s4.BestEffort);
+        menu.LoadModelMenuAsync().GetAwaiter().GetResult();
+        var opperChoice = Assert.Single(menu.ModelChoices, c => c.Provider == "Opper" && c.Id == "glm-5.3-flash");
+        menu.PickModel(opperChoice);
+        Assert.Equal("Opper", menu.ActiveRoute.Provider);
+        Assert.Equal("glm-5.3-flash", menu.ActiveRoute.Model);
+        Assert.Equal("", menu.ActiveRoute.Effort);
+        Assert.Equal("OpenAI", s4.BestProvider);
+        Assert.Equal("o3", s4.BestModel);
+        Assert.Equal("high", s4.BestEffort);
     }
 }

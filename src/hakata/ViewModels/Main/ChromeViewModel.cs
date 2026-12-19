@@ -17,6 +17,8 @@ public sealed partial class ChromeViewModel : Observable
     readonly Action<string> setStatus;
     readonly Action refreshProvider;
     readonly IThemeApplier? themeApplier;
+    readonly Func<bool>? isOverridden;
+    readonly Action? onTierSelected;
 
     AppSettings settings => settingsService.Settings;
 
@@ -27,12 +29,14 @@ public sealed partial class ChromeViewModel : Observable
     QualityTier tier;
 
     public ChromeViewModel(SettingsService settingsService, Action<string> setStatus, Action refreshProviderLabel,
-        IThemeApplier? themeApplier = null)
+        IThemeApplier? themeApplier = null, Func<bool>? isOverridden = null, Action? onTierSelected = null)
     {
         this.settingsService = settingsService;
         this.setStatus = setStatus;
         this.refreshProvider = refreshProviderLabel;
         this.themeApplier = themeApplier;
+        this.isOverridden = isOverridden;
+        this.onTierSelected = onTierSelected;
         tier = settings.Tier;
         optionsVisible = settings.OptionsVisible;
         sidebarVisible = settings.SidebarVisible;
@@ -53,21 +57,29 @@ public sealed partial class ChromeViewModel : Observable
         }
     }
 
-    public bool IsBasicTier => tier == QualityTier.Basic;
-    public bool IsStandardTier => tier == QualityTier.Standard;
-    public bool IsBestTier => tier == QualityTier.Best;
+    bool HasOverride => isOverridden?.Invoke() == true;
+
+    public bool IsBasicTier => !HasOverride && tier == QualityTier.Basic;
+    public bool IsStandardTier => !HasOverride && tier == QualityTier.Standard;
+    public bool IsBestTier => !HasOverride && tier == QualityTier.Best;
 
     [RelayCommand] void SelectBasicTier() => SelectTier(QualityTier.Basic);
     [RelayCommand] void SelectStandardTier() => SelectTier(QualityTier.Standard);
     [RelayCommand] void SelectBestTier() => SelectTier(QualityTier.Best);
 
-    void SelectTier(QualityTier value)
+    internal void NotifyTierSelection()
     {
-        Tier = value;
-        // A toggle button writes IsChecked locally when clicked, so republish even if the tier did not change.
         OnPropertyChanged(nameof(IsBasicTier));
         OnPropertyChanged(nameof(IsStandardTier));
         OnPropertyChanged(nameof(IsBestTier));
+    }
+
+    void SelectTier(QualityTier value)
+    {
+        onTierSelected?.Invoke();
+        Tier = value;
+        // A toggle button writes IsChecked locally when clicked, so republish even if the tier did not change.
+        NotifyTierSelection();
         refreshProvider(); // the label names the model the tier will actually send
     }
 

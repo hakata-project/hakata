@@ -46,7 +46,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ModelChoice">
                         <Button Classes="menuRow" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                Click="OnModelPicked" CommandParameter="{Binding Id}">
+                                Click="OnModelPicked" CommandParameter="{Binding}">
                           <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
                             <mi:MaterialIcon Grid.Column="0" Kind="Check" IconSize="13" IsVisible="{Binding IsCurrent}"
                                              VerticalAlignment="Center" Foreground="{DynamicResource AccentForeground}"/>

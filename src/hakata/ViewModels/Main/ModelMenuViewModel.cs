@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -9,15 +10,15 @@ using Hakata.Services;
 
 namespace Hakata.ViewModels;
 
-/// <summary>The header model switcher: swap the model the current tier sends without opening Settings
-/// (a provider may refuse a text with one model and accept it with another). The menu lists only
-/// the user-added models - the provider's default and its optional extras - not the /models listing.</summary>
+/// <summary>The header model switcher: temporarily override the provider and model for the current Main Window
+/// session without mutating tier settings in Settings. Clicking any quality tier clears the override.</summary>
 public sealed partial class ModelMenuViewModel : Observable
 {
     readonly SettingsService settingsService;
     readonly Func<QualityTier> tier;
     readonly Action<string> setStatus;
     readonly Action refreshHeaderLabel;
+    ProviderRoute? sessionOverride;
 
     public ModelMenuViewModel(SettingsService settingsService, Func<QualityTier> tier,
         Action<string> setStatus, Action refreshHeaderLabel)
@@ -34,7 +35,12 @@ public sealed partial class ModelMenuViewModel : Observable
         });
     }
 
-    /// <summary>One row of the header model menu; an empty <see cref="ModelChoice.Id"/> means the provider's default.</summary>
+    public bool HasOverride => sessionOverride is not null;
+
+    /// <summary>The active translation route for the main window: the session override if picked, else the active tier route.</summary>
+    public ProviderRoute ActiveRoute => sessionOverride ?? settingsService.Settings.Route(tier());
+
+    /// <summary>One row of the header model menu across all configured providers.</summary>
     public ObservableCollection<ModelChoice> ModelChoices { get; } = [];
 
     [ObservableProperty] private string modelMenuTitle = "";
@@ -42,8 +48,7 @@ public sealed partial class ModelMenuViewModel : Observable
     public bool HasModelMenuStatus => ModelMenuStatus.Length > 0;
     partial void OnModelMenuStatusChanged(string value) => OnPropertyChanged(nameof(HasModelMenuStatus));
 
-    /// <summary>Rebuilds the model menu for the current tier. No network: it lists only what the user
-    /// added - the provider's default model and its optional extras, plus a tier override already set.</summary>
+    /// <summary>Rebuilds the model menu from all configured providers and their models without network calls.</summary>
     public Task LoadModelMenuAsync()
     {
         if (!settingsService.Settings.HasProvider)
@@ -54,7 +59,7 @@ public sealed partial class ModelMenuViewModel : Observable
             ModelChoices.Clear();
             return Task.CompletedTask;
         }
-        ModelMenuTitle = Loc.T("VM_ModelMenu_TitleTier", TierName(tier()));
+        ModelMenuTitle = Loc.T("Quick_ModelMenuTitle");
         ModelMenuStatus = "";
         FillModelChoices();
         return Task.CompletedTask;
@@ -63,73 +68,90 @@ public sealed partial class ModelMenuViewModel : Observable
     void FillModelChoices()
     {
         var settings = settingsService.Settings;
-        var route = settings.Route(tier());
-        var current = route.Model;
-        var connection = settings.Connection(route.Provider);
-        var fallback = connection.Model?.Trim() ?? "";
-        // only the user-added models, read fresh so a Settings edit shows up on the next open
-        var offered = ProviderRow.ParseIds(connection.ExtraModels);
+        var active = ActiveRoute;
+        var multipleProviders = settings.Providers.Count > 1;
+        var seen = new HashSet<(string Provider, string Model)>(
+            EqualityComparer<(string, string)>.Create(
+                (a, b) => ProviderConfig.SameName(a.Item1, b.Item1) && ProviderConfig.SameName(a.Item2, b.Item2),
+                x => HashCode.Combine(
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(x.Item1 ?? ""),
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(x.Item2 ?? ""))));
+
         ModelChoices.Clear();
-        // the provider's own default gets its own row (empty id = send the default)
-        if (fallback.Length > 0)
-            ModelChoices.Add(new ModelChoice("", Loc.T("VM_ModelMenu_ProviderDefault", fallback), ProviderConfig.SameName(fallback, current)));
-        foreach (var id in offered)
-            if (!ProviderConfig.SameName(id, fallback))
-                ModelChoices.Add(new ModelChoice(id, id, ProviderConfig.SameName(id, current)));
-        // a tier override set earlier still shows as the active row
-        if (current.Length > 0 && !ProviderConfig.SameName(current, fallback) &&
-            !offered.Any(id => ProviderConfig.SameName(id, current)))
-            ModelChoices.Add(new ModelChoice(current, current, true));
+
+        void AddIfValid(string? providerName, string? modelId)
+        {
+            var provider = providerName?.Trim() ?? "";
+            var model = modelId?.Trim() ?? "";
+            if (model.Length == 0) return;
+            if (!seen.Add((provider, model))) return;
+            var label = multipleProviders && provider.Length > 0 ? $"{provider} · {model}" : model;
+            var isCurrent = ProviderConfig.SameName(provider, active.Provider) &&
+                            ProviderConfig.SameName(model, active.Model);
+            ModelChoices.Add(new ModelChoice(provider, model, label, isCurrent));
+        }
+
+        foreach (var p in settings.Providers)
+        {
+            var name = p.Name?.Trim() ?? "";
+            AddIfValid(name, p.Model);
+            foreach (var extra in ProviderRow.ParseIds(p.ExtraModels))
+                AddIfValid(name, extra);
+        }
+
+        // Also include any configured tier or active models not listed in ExtraModels.
+        AddIfValid(settings.Route(QualityTier.Basic).Provider, settings.Route(QualityTier.Basic).Model);
+        AddIfValid(settings.Route(QualityTier.Standard).Provider, settings.Route(QualityTier.Standard).Model);
+        AddIfValid(settings.Route(QualityTier.Best).Provider, settings.Route(QualityTier.Best).Model);
+        AddIfValid(active.Provider, active.Model);
     }
 
-    /// <summary>Sets the current tier's model override (empty = the provider's default) through the one save path.</summary>
-    public void PickModel(string? id)
+    /// <summary>Temporarily overrides the provider and model for the current session without modifying saved tier settings.</summary>
+    public void PickModel(ModelChoice? choice)
     {
-        var picked = id?.Trim() ?? "";
-        var currentTier = tier();
-        try
-        {
-            settingsService.Mutate(s =>
-            {
-                var beforeModel = s.Route(currentTier).Model;
-                switch (currentTier)
-                {
-                    case QualityTier.Basic: s.BasicModel = picked; break;
-                    case QualityTier.Best: s.BestModel = picked; break;
-                    default: s.StandardModel = picked; break;
-                }
-                var afterModel = s.Route(currentTier).Model;
-                if (!string.Equals(beforeModel, afterModel, StringComparison.OrdinalIgnoreCase))
-                {
-                    switch (currentTier)
-                    {
-                        case QualityTier.Basic: s.BasicEffort = ""; break;
-                        case QualityTier.Best: s.BestEffort = ""; break;
-                        default: s.StandardEffort = ""; break;
-                    }
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            // Mutate applies before it saves, so the pick is already live - only the persist
-            // failed; say so and still republish the header label and menu selection
-            refreshHeaderLabel();
-            FillModelChoices();
-            setStatus(Loc.T("VM_ModelMenu_PickSaveFailed", ex.Message));
-            return;
-        }
-        setStatus(picked.Length > 0
-            ? Loc.T("VM_ModelMenu_TierSendsModel", TierName(currentTier), picked)
-            : Loc.T("VM_ModelMenu_TierBackToDefault", TierName(currentTier)));
-        refreshHeaderLabel(); // republishes the header label
+        if (choice is null) return;
+        var active = ActiveRoute;
+        var sameModel = ProviderConfig.SameName(choice.Provider, active.Provider) &&
+            string.Equals(choice.Id, active.Model, StringComparison.OrdinalIgnoreCase);
+        sessionOverride = settingsService.Settings.RouteFor(choice.Provider, choice.Id, sameModel ? active.Effort : null);
+        setStatus(choice.Label);
+        refreshHeaderLabel();
         FillModelChoices();
     }
 
-    static string TierName(QualityTier value) => value switch
+    /// <summary>Convenience overload picking a model id on the active route's provider (empty = provider default).</summary>
+    public void PickModel(string? id)
     {
-        QualityTier.Basic => Loc.T("VM_Tier_Basic"),
-        QualityTier.Best => Loc.T("VM_Tier_Best"),
-        _ => Loc.T("VM_Tier_Standard"),
-    };
+        var active = ActiveRoute;
+        var provider = active.Provider;
+        var picked = id?.Trim() ?? "";
+        var resolvedModel = picked.Length > 0 ? picked : (settingsService.Settings.Connection(provider).Model?.Trim() ?? "");
+        if (resolvedModel.Length == 0) return;
+        var label = settingsService.Settings.Providers.Count > 1 && provider.Length > 0
+            ? $"{provider} · {resolvedModel}"
+            : resolvedModel;
+        PickModel(new ModelChoice(provider, resolvedModel, label, false));
+    }
+
+    /// <summary>Clears any active session model override (e.g. when the user clicks a quality tier pill).</summary>
+    public bool ClearOverride()
+    {
+        if (sessionOverride is null) return false;
+        sessionOverride = null;
+        FillModelChoices();
+        return true;
+    }
+
+    /// <summary>Refreshes a session override after Settings are saved, dropping it if its provider was removed.</summary>
+    public void ReconcileAfterSettingsSaved()
+    {
+        if (sessionOverride is not { } current) return;
+        var settings = settingsService.Settings;
+        var stillExists = settings.Providers.Any(p => ProviderConfig.SameName(p.Name, current.Provider));
+        sessionOverride = stillExists
+            ? settings.RouteFor(current.Provider, current.Model, current.Effort)
+            : null;
+        if (ModelMenuTitle.Length > 0)
+            FillModelChoices();
+    }
 }

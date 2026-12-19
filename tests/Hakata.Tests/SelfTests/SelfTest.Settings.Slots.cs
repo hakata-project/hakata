@@ -377,30 +377,28 @@ public partial class SelfTest
             vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
 
             await vm.LoadModelMenuAsync();
-            Assert.True(vm.ModelChoices.Count == 1 && vm.ModelChoices[0].Id == "" && vm.ModelChoices[0].IsCurrent,
+            Assert.True(vm.ModelChoices.Count == 1 && vm.ModelChoices[0].Id == "model-a" && vm.ModelChoices[0].IsCurrent,
                 "model menu: only user-added models are offered - here just the provider default, marked (no /models listing)");
 
             vm.PickModel("model-b");
-            Assert.True(settings.StandardModel == "model-b" && settings.Route(QualityTier.Standard).Model == "model-b"
-                && vm.ModelName == "model-b",
-                "model menu: picking a model sets the current tier's override and republishes the header label");
+            Assert.True(vm.ModelMenu.HasOverride && vm.ModelMenu.ActiveRoute.Model == "model-b" && vm.ModelName == "model-b",
+                "model menu: picking a model sets a session override and republishes the header label");
+            Assert.True(settings.StandardModel == "",
+                "model menu: session override does not mutate saved tier settings");
             Assert.True(raised.Contains(nameof(TranslateViewModel.ModelName)),
                 "model menu: picking raises PropertyChanged(ModelName), so the header button repaints (#0074)");
             Assert.True(vm.ModelChoices.Single(c => c.IsCurrent).Id == "model-b",
                 "model menu: the picked row is the marked one");
-            Assert.True(SettingsService.Load().StandardModel == "model-b",
-                "model menu: the pick goes through Mutate, so it lands in settings.json");
+            Assert.False(vm.Chrome.IsStandardTier,
+                "model menu: tier pills uncheck while a session model override is active");
 
             vm.Chrome.SelectBestTierCommand.Execute(null);
             Assert.True(raised.Contains(nameof(TranslateViewModel.ModelName)),
                 "model menu: a tier switch raises PropertyChanged(ModelName) (#0074)");
-            vm.PickModel("model-a");
-            Assert.True(settings.BestModel == "model-a" && settings.StandardModel == "model-b",
-                "model menu: another tier gets its own override, the first tier keeps its pick");
-
-            vm.PickModel("");
-            Assert.True(settings.BestModel == "" && settings.Route(QualityTier.Best).Model == "model-a" && vm.ModelName == "model-a",
-                "model menu: an empty pick clears the override and the provider default is sent again");
+            Assert.False(vm.ModelMenu.HasOverride,
+                "model menu: clicking a tier clears the session override and restores the tier route");
+            Assert.True(vm.ModelName == "model-a" && vm.Chrome.IsBestTier,
+                "model menu: tier switch restores the tier's configured model");
         });
     }
 
