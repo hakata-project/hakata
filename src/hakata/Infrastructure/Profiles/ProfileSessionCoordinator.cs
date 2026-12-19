@@ -125,7 +125,16 @@ internal sealed class ProfileSessionCoordinator
             }
         }
 
-        var sp = await CreateServicesAndUnlockAsync(null, profileDek);
+        ServiceProvider? sp;
+        try
+        {
+            sp = await CreateServicesAndUnlockAsync(null, profileDek);
+        }
+        finally
+        {
+            if (profileDek is not null)
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(profileDek);
+        }
         if (sp is not null && pendingActiveProfile is not null)
             await SetActivePointerAsync(Profiles.BaseDir, pendingActiveProfile);
         return sp;
@@ -210,15 +219,23 @@ internal sealed class ProfileSessionCoordinator
                 if (dialogOwner is not null && !ReferenceEquals(dialogOwner, oldWindow))
                     dialogOwner.IsEnabled = false;
                 byte[]? targetDek = null;
-                if (HistoryCrypto.ReadKey(newDir).Kind == HistoryCrypto.KeyKind.Password)
+                try
                 {
-                    var unlock = await PasswordWindow.PromptProfileUnlockAsync(dialogOwner, newDir, name, allowSwitchProfile: false);
-                    if (unlock.Dek is null)
-                        throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
-                    targetDek = unlock.Dek;
+                    if (HistoryCrypto.ReadKey(newDir).Kind == HistoryCrypto.KeyKind.Password)
+                    {
+                        var unlock = await PasswordWindow.PromptProfileUnlockAsync(dialogOwner, newDir, name, allowSwitchProfile: false);
+                        if (unlock.Dek is null)
+                            throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
+                        targetDek = unlock.Dek;
+                    }
+                    newServices = await CreateServicesAndUnlockAsync(dialogOwner, targetDek)
+                        ?? throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                 }
-                newServices = await CreateServicesAndUnlockAsync(dialogOwner, targetDek)
-                    ?? throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
+                finally
+                {
+                    if (targetDek is not null)
+                        System.Security.Cryptography.CryptographicOperations.ZeroMemory(targetDek);
+                }
                 // build and show the new window before committing: everything up to here is still reversible
                 newWindow = newServices.GetRequiredService<MainWindow>();
                 // release global hotkeys from the old window before showing the new one so OS registration
@@ -298,7 +315,7 @@ internal sealed class ProfileSessionCoordinator
     {
         var sp = AppServices.Create(dek);
         var history = sp.GetRequiredService<History>();
-        if (history.NeedsPassword && await PasswordWindow.PromptUnlockAsync(owner, history.LoadWithPassword) is null)
+        if (history.NeedsPassword && await PasswordWindow.PromptUnlockAsync(owner, history.LoadWithPassword, lockoutScope: AppSettings.Dir) is null)
         {
             sp.Dispose();
             return null;

@@ -138,6 +138,7 @@ public sealed class History : IDisposable
             }
             // a missing or un-unwrappable key means the snapshot is intact but unreadable:
             // never overwrite it with a fresh empty store
+            var ownsKey = dataKey is null;
             if (ResolveKey() is not { } key)
             {
                 UnreadableNoWrite("history.db is encrypted but history.key could not be read (another user or machine); history is not saved this run");
@@ -150,6 +151,10 @@ public sealed class History : IDisposable
             {
                 UnreadableNoWrite("history.db does not match history.key (replaced key file or moved store); history is not saved this run");
                 return;
+            }
+            finally
+            {
+                if (ownsKey) CryptographicOperations.ZeroMemory(key);
             }
             LoadSnapshot(bytes);
         }
@@ -443,6 +448,7 @@ public sealed class History : IDisposable
         var tmpDir = Path.Combine(dir, ".tmp");
         var tmpPlain = Path.Combine(tmpDir, "history.db.tmp-" + Guid.NewGuid().ToString("n"));
         var tmpEnc = tmpPlain + ".enc";
+        byte[]? tempKey = null;
         try
         {
             Directory.CreateDirectory(dir);
@@ -454,7 +460,16 @@ public sealed class History : IDisposable
             EnsureTempDir();
             // an unlocked password key wins; a locked (password-wrapped, no password) file yields null
             // and the save reports failure instead of clobbering the key file
-            var key = dataKey ?? HistoryCrypto.LoadOrCreateKey(dir);
+            byte[]? key;
+            if (dataKey is not null)
+            {
+                key = dataKey;
+            }
+            else
+            {
+                tempKey = HistoryCrypto.LoadOrCreateKey(dir);
+                key = tempKey;
+            }
             if (key is null) throw new InvalidDataException("the history key is locked");
             using (var db = Open())
             {
@@ -515,6 +530,7 @@ public sealed class History : IDisposable
         }
         finally
         {
+            if (tempKey is not null) CryptographicOperations.ZeroMemory(tempKey);
             StoreFile.DeleteQuietly(tmpPlain, tmpEnc);
         }
         return true;

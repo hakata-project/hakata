@@ -1779,6 +1779,14 @@ public partial class SelfTest
             Assert.False(vm.Usage.HasUsage);
             Assert.Equal("Quick source", vm.InputText);
             Assert.Equal("Schnelle Quelle", vm.OutputText);
+
+            // Manually switching Source away from Auto-detect clears the stale Detected badge.
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "auto");
+            vm.InputText = "こんにちは世界";
+            await vm.TranslateCommand.ExecuteAsync(null);
+            Assert.NotEmpty(vm.Detected);
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "fr");
+            Assert.Equal("", vm.Detected);
         }
         finally
         {

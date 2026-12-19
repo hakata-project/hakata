@@ -1750,4 +1750,21 @@ public partial class SelfTest
         Assert.Contains(settings.LanguageRouteRules, r => r.SourceIso == "ja" && r.TargetIso == "de" && r.Enabled);
         Assert.Equal("de", settings.ResolveLanguageRouteRule("ja", isQuickTranslate: false));
     }
+
+    [Fact]
+    public void UpdatePresetPreservesSaveErrorWhenDiskWriteFails() => WithTempHome(dir =>
+    {
+        Directory.CreateDirectory(Path.Combine(dir, "settings.json"));
+        var preset = new TranslationPreset { Id = "p1", Name = "Work", Formality = Formality.Formal };
+        var settings = new AppSettings { Options = new TranslationOptions { Presets = [preset] } };
+        var reported = "";
+        var vm = new PresetsViewModel(new SettingsService(settings), report: m => reported = m);
+        vm.SelectedPreset = preset;
+        settings.Options.Formality = Formality.Informal;
+        vm.NoteOptionsEdited();
+
+        vm.UpdatePresetCommand.Execute(null);
+        Assert.Contains(Loc.T("SettingsVM_Presets_SaveFailedPrefix"), reported);
+        Assert.DoesNotContain(Loc.T("VM_Preset_Updated", "Work"), reported);
+    });
 }

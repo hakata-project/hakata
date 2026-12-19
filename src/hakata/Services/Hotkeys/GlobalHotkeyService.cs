@@ -41,6 +41,7 @@ public sealed class GlobalHotkeyService : IDisposable
     bool hookAttached;
     bool cKeyDown;
     long cKeyDownAt;
+    IntPtr cKeyDownForeground;
     uint lastObservedClipboardSeq;
     bool hasObservedClipboardSeq;
     int hotkeyCaptureGen;
@@ -219,40 +220,47 @@ public sealed class GlobalHotkeyService : IDisposable
         if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow))
             return true;
 
-        if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-            return false;
-
-        if (requireForeground)
+        var sent = false;
+        try
         {
-            if (!Win32Input.IsTargetForeground(targetWindow))
-                return false;
-        }
-        else
-        {
-            await Task.Delay(40);
-            if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+            if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                 return false;
 
-            _ = Win32Input.SetForegroundWindow(targetWindow);
-            for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
+            if (requireForeground)
             {
-                await Task.Delay(30);
+                if (!Win32Input.IsTargetForeground(targetWindow))
+                    return false;
+            }
+            else
+            {
+                await Task.Delay(40);
                 if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                     return false;
-                if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
+
+                _ = Win32Input.SetForegroundWindow(targetWindow);
+                for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
+                {
+                    await Task.Delay(30);
+                    if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                        return false;
+                    if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
+                }
+
+                if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                    return false;
             }
 
-            if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-                return false;
+            sent = Win32Input.SendPasteShortcut();
+            return sent;
         }
-
-        var sent = Win32Input.SendPasteShortcut();
-        if (sent && isSensitive)
+        finally
         {
-            await Task.Delay(150);
-            Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+            if (isSensitive)
+            {
+                if (sent) await Task.Delay(150);
+                Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+            }
         }
-        return sent;
     }
 
     bool ContainsDetectedSecret(string text)
@@ -435,20 +443,27 @@ public sealed class GlobalHotkeyService : IDisposable
 
         if (device == IntPtr.Zero) return;
 
-        // Recover if a prior key-up was missed across UAC, lock screen, or an elevated window.
-        if (cKeyDown && !Win32Input.IsKeyCurrentlyDown(Win32Input.VK_C) &&
-            Environment.TickCount64 - cKeyDownAt > 500)
+        var foreground = Win32Input.GetForegroundWindow();
+        var nowTick = Environment.TickCount64;
+
+        // Recover if a prior key-up was missed across UAC, lock screen, or an elevated window:
+        // OS keyboard auto-repeat stays in the same foreground window and fires within ~1000ms.
+        if (cKeyDown && (foreground != cKeyDownForeground || nowTick - cKeyDownAt > 1200))
         {
             cKeyDown = false;
         }
 
-        if (cKeyDown) return; // ignore key auto-repeat while holding Ctrl+C
+        if (cKeyDown)
+        {
+            cKeyDownAt = nowTick; // refresh on key auto-repeat while physically holding Ctrl+C
+            return;
+        }
 
-        var foreground = Win32Input.GetForegroundWindow();
         if (IsOwnProcessWindow(foreground) || !Win32Input.IsCleanCtrlDown()) return;
 
         cKeyDown = true;
-        cKeyDownAt = Environment.TickCount64;
+        cKeyDownAt = nowTick;
+        cKeyDownForeground = foreground;
 
         var seq = Win32Input.GetClipboardSequenceNumber();
         var now = DateTimeOffset.UtcNow;

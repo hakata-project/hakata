@@ -220,15 +220,24 @@ internal static class ProviderHttp
         var buffer = ArrayPool<char>.Shared.Rent(8192);
         var pending = new StringBuilder();
         var dropped = false; // the line being collected went past the cap and is thrown away
-        using var idleCts = idleTimeout is not null ? new CancellationTokenSource() : null;
-        using var ctReg = idleCts is not null
+        CancellationTokenSource? idleCts = idleTimeout is not null ? new CancellationTokenSource() : null;
+        CancellationTokenRegistration ctReg = idleCts is not null
             ? ct.Register(static s => ((CancellationTokenSource)s!).Cancel(), idleCts)
             : default;
         try
         {
-            int read;
-            while ((read = await ReadChunk(reader, buffer, idleCts, idleTimeout, ct)) > 0)
+            while (true)
             {
+                if (idleCts is not null && !idleCts.TryReset())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    ctReg.Dispose();
+                    idleCts.Dispose();
+                    idleCts = new CancellationTokenSource();
+                    ctReg = ct.Register(static s => ((CancellationTokenSource)s!).Cancel(), idleCts);
+                }
+                var read = await ReadChunk(reader, buffer, idleCts, idleTimeout, ct);
+                if (read <= 0) break;
                 var start = 0;
                 for (var i = 0; i < read; i++)
                 {
@@ -292,6 +301,8 @@ internal static class ProviderHttp
         }
         finally
         {
+            ctReg.Dispose();
+            idleCts?.Dispose();
             ArrayPool<char>.Shared.Return(buffer);
         }
     }

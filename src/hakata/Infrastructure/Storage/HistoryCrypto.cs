@@ -71,6 +71,8 @@ internal static class HistoryCrypto
         var headerLen = MagicV2.Length + NonceSize + TagSize;
         if (file.Length < headerLen)
             throw new CryptographicException("not an encrypted history");
+        if (file.Length > StoreFile.MaxStoreBytes)
+            throw new CryptographicException("encrypted store is over the size cap");
         var plain = new byte[file.Length - headerLen];
         Decrypt(key, file, plain, aad);
         return plain;

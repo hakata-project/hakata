@@ -1304,5 +1304,13 @@ public partial class SelfTest
         Assert.False(vm.ShowDeleteInFooter);
     }
 
+    [Fact]
+    public void HistoryCryptoDecryptRejectsOversizedPayloadBeforeAllocating()
+    {
+        var key = new byte[32];
+        var oversized = new byte[StoreFile.MaxStoreBytes + 1];
+        Assert.Throws<CryptographicException>(() => HistoryCrypto.Decrypt(key, oversized));
+    }
+
     // ---- end to end against a local mock endpoint ------------------------
 }

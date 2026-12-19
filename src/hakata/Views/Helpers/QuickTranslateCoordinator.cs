@@ -68,6 +68,9 @@ internal sealed class QuickTranslateCoordinator
 
     internal void CloseAll()
     {
+        quickTriggerGen++;
+        activeHeadlessVm?.CancelCommand.Execute(null);
+        activeHeadlessVm = null;
         quickPopup?.Close();
         quickPopup = null;
         quickToast?.Close();

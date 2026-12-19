@@ -247,8 +247,8 @@ public sealed partial class PresetsViewModel : Observable
         DeleteArmed = false;
         OnPropertyChanged(nameof(IsModified));
         UpdatePresetCommand.NotifyCanExecuteChanged();
-        TrySave();
-        report?.Invoke(Loc.T("VM_Preset_Updated", preset.Name));
+        if (TrySave())
+            report?.Invoke(Loc.T("VM_Preset_Updated", preset.Name));
         PresetCommitted?.Invoke();
     }
 
@@ -360,10 +360,11 @@ public sealed partial class PresetsViewModel : Observable
     }
 
     /// <summary>A save that fails (locked file, full disk) is reported, never thrown out of a command.</summary>
-    void TrySave()
+    bool TrySave()
     {
         var failed = false;
         settingsService.TrySave(Loc.T("SettingsVM_Presets_SaveFailedPrefix"), msg => { failed = true; report?.Invoke(msg); });
         if (!failed) onSaved?.Invoke();
+        return !failed;
     }
 }

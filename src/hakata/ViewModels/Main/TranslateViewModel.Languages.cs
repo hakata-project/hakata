@@ -134,6 +134,7 @@ public sealed partial class TranslateViewModel
         }
         if (value is { Iso: not "auto" })
         {
+            SetDetectedLang("");
             var currentTarget = ResolveTarget(settings.TargetLang);
             if (string.Equals(value.Iso, currentTarget, StringComparison.OrdinalIgnoreCase) &&
                 lastSourceIso != "auto" &&
