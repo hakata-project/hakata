@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,7 +10,7 @@
     <Product>Hakata</Product>
     <AssemblyName>hakata</AssemblyName>
     <!-- the About page and the update check read this number, so a release bumps one value -->
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
 	  
     <ApplicationManifest>app.manifest</ApplicationManifest>
