@@ -65,6 +65,10 @@
     <Style Selector="RadioButton.pill:pointerover /template/ Border#Pill">
         <Setter Property="BorderBrush" Value="{DynamicResource TextFaint}"/>
     </Style>
+    <Style Selector="RadioButton.pill:focus-visible /template/ Border#Pill">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
     <Style Selector="RadioButton.pill:checked">
         <Setter Property="Background" Value="{DynamicResource Accent}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -99,6 +103,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Name="Seg" Background="Transparent"
+                        BorderThickness="1" BorderBrush="Transparent"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}">
                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
@@ -118,6 +123,9 @@
     </Style>
     <Style Selector=":is(ToggleButton).seg:pointerover /template/ Border#Seg">
         <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector=":is(ToggleButton).seg:focus-visible /template/ Border#Seg">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
     </Style>
     <Style Selector=":is(ToggleButton).seg:pressed /template/ Border#Seg">
         <Setter Property="Background" Value="{DynamicResource Line}"/>
@@ -200,8 +208,8 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         <Setter Property="Padding" Value="3,2"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="MinWidth" Value="24"/>
         <Setter Property="Opacity" Value="0.7"/>
     </Style>
     <Style Selector="c|IconButton.pickerAction:pointerover">
@@ -241,7 +249,7 @@
          selection or keyboard focus. Opacity 0 left an invisible but clickable and focusable
          button in every row. -->
     <Style Selector="c|IconButton.rowAction">
-        <Setter Property="Opacity" Value="0.35"/>
+        <Setter Property="Opacity" Value="0.55"/>
     </Style>
     <Style Selector="ListBoxItem:pointerover c|IconButton.rowAction">
         <Setter Property="Opacity" Value="1"/>

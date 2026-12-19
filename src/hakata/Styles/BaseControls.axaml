@@ -115,6 +115,11 @@
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Background" Value="Transparent"/>
     </Style>
+    <Style Selector="TextBox.bare:focus-visible /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
     <Style Selector="NumericUpDown">
         <Setter Property="Background" Value="{DynamicResource PageBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -195,7 +200,7 @@
     </Style>
     <!-- one step stronger than the settings rail: a highlighted row here is a list selection, not a section -->
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Line}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
     </Style>
     <!-- shared accent-striped list item template & states (historyList, accentList) -->
     <Style Selector="ListBox.historyList ListBoxItem, ListBox.accentList ListBoxItem">

@@ -1222,4 +1222,20 @@ public partial class UiTests : SelfTestBase
             win.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void PickerWidthMeasurerGivesCjkGreaterWidthThanAscii()
+    {
+        var typeface = new Typeface("Segoe UI");
+        var asciiWidth = PickerWidthMeasurer.MeasureLongestWidth(new[] { "aaaa", "bbbb" }, typeface, Brushes.Black);
+        var cjkWidth = PickerWidthMeasurer.MeasureLongestWidth(new[] { "日本語表示" }, typeface, Brushes.Black);
+        Assert.True(cjkWidth >= asciiWidth);
+
+        var method = typeof(PickerWidthMeasurer).GetMethod("EstimateWidthScore",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        var asciiScore = (double)method!.Invoke(null, ["abcd"])!;
+        var cjkScore = (double)method.Invoke(null, ["日本語訳"])!;
+        Assert.True(cjkScore > asciiScore);
+    }
 }

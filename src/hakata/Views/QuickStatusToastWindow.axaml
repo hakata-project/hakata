@@ -17,16 +17,19 @@
           BorderThickness="1"
           CornerRadius="16"
           Padding="12,6"
+          MaxWidth="320"
           IsHitTestVisible="False">
     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
       <mi:MaterialIcon x:Name="StatusIcon"
                        Kind="Translate"
                        IconSize="15"
-                       Foreground="{DynamicResource Accent}"
+                       Foreground="{DynamicResource AccentForeground}"
                        VerticalAlignment="Center"/>
       <TextBlock x:Name="StatusLabel"
                  FontSize="12"
                  FontWeight="Medium"
+                 MaxWidth="230"
+                 TextTrimming="CharacterEllipsis"
                  Foreground="{DynamicResource TextMain}"
                  VerticalAlignment="Center"/>
       <ProgressBar x:Name="BusyBar"
@@ -34,7 +37,7 @@
                    Width="36" Height="3"
                    VerticalAlignment="Center"
                    Background="{DynamicResource LineSoft}"
-                   Foreground="{DynamicResource Accent}"/>
+                   Foreground="{DynamicResource AccentForeground}"/>
     </StackPanel>
   </Border>
 </Window>

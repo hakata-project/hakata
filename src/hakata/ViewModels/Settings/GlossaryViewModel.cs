@@ -45,8 +45,12 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
 
-    void OnLanguageChanged() =>
+    void OnLanguageChanged()
+    {
         Notify(nameof(DeleteText), nameof(DeleteTip), nameof(DeleteAutomationName));
+        foreach (var item in Items)
+            item.RefreshLocalizedLabels();
+    }
 
     public ObservableCollection<GlossaryEntry> Items { get; }
 

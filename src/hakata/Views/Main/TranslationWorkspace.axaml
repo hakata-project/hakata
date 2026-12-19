@@ -24,7 +24,7 @@
                     AutomationProperties.Name="{loc:Tr Common_LockDetectedName}">
               <c:ChipBadge x:Name="DetectedChip" Text="{Binding Detected}" Foreground="{DynamicResource TextMuted}"/>
             </Button>
-            <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" LineSpacing="4">
               <c:IconButton x:Name="PasteButton" Icon="ContentPaste" Classes="paneAction"
                             Click="OnPaste" ToolTip.Tip="{loc:Tr Workspace_PasteTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_PasteName}"/>
@@ -52,7 +52,7 @@
                        Foreground="{DynamicResource Warn}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"/>
-            <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal">
+            <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal" LineSpacing="4">
               <Button x:Name="ClearSecretButton"
                       Content="{loc:Tr Common_Clear}"
                       Command="{Binding ClearInputCommand}"
@@ -99,10 +99,10 @@
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
                          Text="{loc:Tr Workspace_InputHint}"/>
             </Grid>
-            <TextBlock x:Name="InputTranslit" Grid.Row="1" Classes="hint" FontStyle="Italic" Margin="0,6,0,0"
-                       Text="{Binding TranslitSource}" IsVisible="{Binding HasTranslitSource}"
-                       ToolTip.Tip="{loc:Tr Workspace_InputTranslitTip}"
-                       AutomationProperties.Name="{loc:Tr Workspace_InputTranslitName}"/>
+            <SelectableTextBlock x:Name="InputTranslit" Grid.Row="1" Classes="hint" FontStyle="Italic" Margin="0,6,0,0"
+                                 Text="{Binding TranslitSource}" IsVisible="{Binding HasTranslitSource}"
+                                 ToolTip.Tip="{loc:Tr Workspace_InputTranslitTip}"
+                                 AutomationProperties.Name="{loc:Tr Workspace_InputTranslitName}"/>
           </Grid>
         </ScrollViewer>
       </Grid>
@@ -118,7 +118,7 @@
           <Grid ColumnDefinitions="Auto,*">
             <TextBlock Classes="paneTitle" Text="{loc:Tr Workspace_TranslationTitle}" VerticalAlignment="Center"
                        ToolTip.Tip="{loc:Tr Workspace_TranslationTitleTip}"/>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" LineSpacing="4">
               <c:IconButton x:Name="RevertOutputButton" Icon="Restore" Classes="paneAction"
                             Command="{Binding RevertOutputCommand}" IsVisible="{Binding CanRevertOutput}"
                             ToolTip.Tip="{loc:Tr Workspace_RevertOutputTip}"
@@ -146,7 +146,7 @@
                             AutomationProperties.Name="{loc:Tr Workspace_ExportSoundName}"/>
               <c:IconButton x:Name="AlternativesButton" Icon="CompareHorizontal" Classes="paneAction"
                             Command="{Binding AlternativesCommand}" IsEnabled="{Binding ExtrasEnabled}"
-                            ToolTip.Tip="{loc:Tr Workspace_AlternativesTip}"
+                            ToolTip.Tip="{Binding AlternativesTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_AlternativesTitle}"/>
               <c:IconButton x:Name="InsightsButton" Icon="Spellcheck" Classes="paneAction"
                             Command="{Binding InsightsCommand}" IsEnabled="{Binding ExtrasEnabled}"
@@ -185,10 +185,10 @@
                          Text="{loc:Tr Workspace_OutputHint}"/>
             </Grid>
 
-            <TextBlock x:Name="OutputTranslit" Classes="hint" FontStyle="Italic"
-                       Text="{Binding TranslitTarget}" IsVisible="{Binding HasTranslitTarget}"
-                       ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
-                       AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
+            <SelectableTextBlock x:Name="OutputTranslit" Classes="hint" FontStyle="Italic"
+                                 Text="{Binding TranslitTarget}" IsVisible="{Binding HasTranslitTarget}"
+                                 ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
+                                 AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
 
             <c:ResultCard x:Name="VersionDiffPanel" Header="{loc:Tr Workspace_VersionDiffHeader}"
                           IsVisible="{Binding VersionDiffVisible}"
@@ -267,6 +267,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Top">
                           <c:IconButton Icon="Check"
                                         Click="OnApplyAlternative"
+                                        IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyAlternative}"
                                         ToolTip.Tip="{loc:Tr Workspace_UseAlternativeTip}"
                                         AutomationProperties.Name="{loc:Tr Workspace_UseAlternativeName}"/>
                           <c:IconButton Icon="ContentCopy"

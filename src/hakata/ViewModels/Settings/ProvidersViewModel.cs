@@ -52,16 +52,12 @@ public sealed partial class ProvidersViewModel : Observable
         ProviderPresetCatalog.All.Select(p => new QuickPreset(p)).ToList();
 
     [ObservableProperty] private string modelStatus = "";
+    [ObservableProperty] private bool modelStatusIsError;
     [ObservableProperty] private bool modelsLoading;
-    [ObservableProperty] private bool showKey;
 
     /// <summary>Every provider; the list is the only place one lives, and a slot that names none uses the first.</summary>
     public ObservableCollection<ProviderRow> Rows { get; } = [];
 
-    public bool KeyRevealed => ShowKey;
-    public string KeyToggleText => ShowKey ? Loc.T("SettingsVM_Providers_Hide") : Loc.T("SettingsVM_Providers_Show");
-    public string KeyToggleAutomationName => ShowKey ? Loc.T("SettingsVM_Providers_HideKeys") : Loc.T("SettingsVM_Providers_ShowKeys");
-    public MaterialIconKind KeyIcon => ShowKey ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
     public bool HasMultipleProviders => Rows.Count > 1;
     public bool HasLoadedAnyCatalog => Rows.Any(r => r.Models.Count > 0 || r.SpeechCatalog.Count > 0 || r.SoundCatalog.Count > 0);
     public bool HasConfiguredUrl => Rows.Any(r => Url(r).Length > 0);
@@ -106,7 +102,6 @@ public sealed partial class ProvidersViewModel : Observable
 
     void RefreshLocalized()
     {
-        Notify(nameof(KeyToggleText), nameof(KeyToggleAutomationName));
         foreach (var preset in QuickPresets) preset.RefreshLocalized();
         foreach (var row in Rows) row.RefreshLocalized();
     }
@@ -268,15 +263,6 @@ public sealed partial class ProvidersViewModel : Observable
     /// <summary>A row's extra-models line changed: the pickers widen, the slot labels follow.</summary>
     internal void OnExtraModelsChanged() => owner.OnExtraModelsChanged();
 
-    [RelayCommand]
-    void ToggleKey() => ShowKey = !ShowKey;
-
-    partial void OnShowKeyChanged(bool value)
-    {
-        Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyToggleAutomationName), nameof(KeyIcon));
-        foreach (var row in Rows) row.RaiseKeyVisibility();
-    }
-
     // ---- the model lists -------------------------------------------------
 
     /// <summary>Fires a models reload on its own cancellation chain, so a newer request cancels the older.</summary>
@@ -340,6 +326,8 @@ public sealed partial class ProvidersViewModel : Observable
         row.RowStatusOk = false;
         row.RowStatusDetail = "";
         row.RowStatus = Loc.T("SettingsVM_Providers_Connecting");
+        ModelStatus = "";
+        ModelStatusIsError = false;
 
         var apiKey = row.ApiKey?.Trim() ?? "";
         using var proxyHttp = owner.CreateProxyOverrideHttpClient(out var proxyError);
@@ -493,18 +481,27 @@ public sealed partial class ProvidersViewModel : Observable
             if (configured.Count == 0)
             {
                 // first run: an empty field is not a failed connection
+                ModelStatusIsError = probe;
                 ModelStatus = probe ? Loc.T("SettingsVM_Providers_EnterApiLinkFirst") : "";
                 return;
             }
             ModelsLoading = true;
+            ModelStatusIsError = false;
             ModelStatus = probe ? Loc.T("SettingsVM_Providers_Connecting") : Loc.T("SettingsVM_Providers_LoadingModels");
+            foreach (var r in Rows)
+            {
+                r.RowStatus = "";
+                r.RowStatusDetail = "";
+            }
 
             var (failures, fetched) = await FetchCatalogsAsync(ct);
+            var wasDirtyBeforeApply = owner.IsDirty;
             var picked = ApplyCatalogs(fetched);
 
             var first = configured[0];
             if (failures.Count == 0)
             {
+                ModelStatusIsError = false;
                 if (Rows.Count == 1)
                 {
                     ModelStatus = first.Models.Count == 0
@@ -519,6 +516,7 @@ public sealed partial class ProvidersViewModel : Observable
             }
             else
             {
+                ModelStatusIsError = true;
                 ModelStatus = probe
                     ? Loc.T("SettingsVM_Providers_ConnectionFailed", string.Join(" ", failures))
                     : Loc.T("SettingsVM_Providers_ModelListUnavailable");
@@ -526,11 +524,12 @@ public sealed partial class ProvidersViewModel : Observable
             if (picked.Count > 0) ModelStatus += " " + Loc.T("SettingsVM_Providers_UsingPicked", string.Join(", ", picked));
 
             NotifyCatalogState();
-            owner.OnCatalogsLoaded(); // rebuilds the slot pickers, prices and efforts from the fresh listings
+            owner.OnCatalogsLoaded(preserveCleanBaseline: !probe && !wasDirtyBeforeApply); // rebuilds the slot pickers, prices and efforts from the fresh listings
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (OperationCanceledException)
         {
+            ModelStatusIsError = true;
             ModelStatus = probe
                 ? Loc.T("SettingsVM_Providers_ConnectionFailedTimedOut")
                 : Loc.T("SettingsVM_Providers_ModelListUnavailable");
@@ -538,6 +537,7 @@ public sealed partial class ProvidersViewModel : Observable
         catch (Exception ex)
         {
             // the silent auto-load must not shout a raw provider error at a first-run user
+            ModelStatusIsError = true;
             ModelStatus = probe
                 ? Loc.T("SettingsVM_Providers_ConnectionFailed", ex.Message)
                 : Loc.T("SettingsVM_Providers_ModelListUnavailable");

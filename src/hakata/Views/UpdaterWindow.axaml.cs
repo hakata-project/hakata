@@ -23,12 +23,19 @@ public partial class UpdaterWindow : Window
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach();
+        Loc.SubscribeWeak(this, static w => w.OnLanguageChanged());
         Closed += (_, _) =>
         {
             if (attachedVm is not null)
                 attachedVm.PropertyChanged -= OnViewModelPropertyChanged;
             (DataContext as UpdateViewModel)?.Cancel();
         };
+    }
+
+    void OnLanguageChanged()
+    {
+        if (attachedVm is not null)
+            DrawNotes(attachedVm);
     }
 
     internal UpdaterWindow(UpdateViewModel viewModel) : this()

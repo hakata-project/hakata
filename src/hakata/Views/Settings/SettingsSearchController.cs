@@ -193,8 +193,30 @@ internal sealed class SettingsSearchController : IDisposable
             var target = ResolveVisibleHighlightTarget(entry.Target);
             target.BringIntoView();
             ApplyHighlight(target);
+            FocusFirstControl(target);
         }, DispatcherPriority.Loaded);
     }
+
+    static void FocusFirstControl(Control target)
+    {
+        if (IsInteractiveFocusTarget(target))
+        {
+            target.Focus();
+            return;
+        }
+        foreach (var child in target.GetVisualDescendants().OfType<Control>())
+        {
+            if (IsInteractiveFocusTarget(child))
+            {
+                child.Focus();
+                return;
+            }
+        }
+    }
+
+    static bool IsInteractiveFocusTarget(Control c) =>
+        c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.Focusable &&
+        c is TextBox or ToggleSwitch or SearchablePicker or ComboBox or NumericUpDown or Button;
 
     static Control ResolveVisibleHighlightTarget(Control target)
     {

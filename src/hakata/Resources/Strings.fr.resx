@@ -457,7 +457,7 @@
     <value>{0} est un lien symbolique et ne sera pas ouvert</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} est trop volumineux pour être chargé</value>
+    <value>{0} est trop volumineux pour être chargé (max. 1 Mo)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>Traduire</value>
@@ -1480,7 +1480,7 @@
     <value>Langue</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>Réduire dans la zone de notification à la fermeture</value>
+    <value>Fermer dans la zone de notification</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>Fermer la fenêtre principale la masque dans la zone de notification au lieu de quitter</value>
@@ -1489,7 +1489,7 @@
     <value>Masque la fenêtre principale dans la zone de notification lors de la fermeture ; utilisez Quitter dans le menu de l'icône pour fermer l'application</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>Réduire dans la zone de notification</value>
+    <value>Fermer dans la zone de notification</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>Action au déclenchement de la traduction rapide</value>
@@ -3447,7 +3447,7 @@
     <value>Effacer</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>Cliquez à nouveau sur Effacer pour supprimer tout l'historique</value>
+    <value>Cliquez sur Confirmer pour supprimer tout l'historique</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>Historique effacé</value>
@@ -4065,7 +4065,7 @@
     <value>Surligner les différences par rapport à la traduction actuelle</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>Demander 3 formulations alternatives</value>
+    <value>Demander {0} formulations alternatives</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>Traductions alternatives</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>Effort de raisonnement facultatif pour la traduction rapide</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>Règle de détection automatique en double pour {0}.</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>Les dossiers ne peuvent pas être déposés ici : {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>Les fichiers binaires ne peuvent pas être chargés : {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>Tout effacer ({0}) ?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>Copier la traduction dans le presse-papiers</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>Le presse-papiers ne contient aucun texte</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>Cible passée en {0} pour éviter la langue source</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>Langue cible de secours utilisée : {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Aucun modèle chargé — cliquez sur Tester et charger les modèles ci-dessous ou saisissez un ID de modèle.</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>Supprimer l'entrée d'historique sélectionnée</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>Régénérer l'audio (ignorer le cache)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>Favoriser la ligne / Effacer la recherche dans les listes</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>Préréglage : {0}</value>
   </data>
 </root>

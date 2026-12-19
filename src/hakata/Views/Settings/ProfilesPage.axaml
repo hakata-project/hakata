@@ -60,7 +60,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
                           Title="{loc:Tr Settings_Profiles_Title}"
                           Subtitle="{loc:Tr Settings_Profiles_Subtitle}"
@@ -69,7 +69,19 @@
                    Text="{Binding ProfileCountText}" Padding="10,4"/>
     </c:SettingsPageHeader>
 
-    <ScrollViewer Grid.Row="1" Classes="page">
+    <!-- Inline status feedback banner (pinned above scroll area) -->
+    <Border Grid.Row="1" Classes="statusBanner" Classes.error="{Binding StatusIsError}"
+            IsVisible="{Binding HasStatus}" Margin="20,10,20,0">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <mi:MaterialIcon Kind="{Binding StatusIcon}" IconSize="15"
+                         Classes="statusBannerIcon" Classes.error="{Binding StatusIsError}"/>
+        <TextBlock Grid.Column="1" Classes="hint" Classes.error="{Binding StatusIsError}"
+                   Text="{Binding Status}" VerticalAlignment="Center"
+                   AutomationProperties.Name="{loc:Tr Settings_Profiles_Status_AutoName}"/>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="2" Classes="page">
       <StackPanel Spacing="12">
         <!-- Card 1: Quick-create bar + Workspaces list -->
         <Border Classes="card page" Padding="14,12">
@@ -164,18 +176,6 @@
               </ListBox.ItemTemplate>
             </ListBox>
           </StackPanel>
-        </Border>
-
-        <!-- Inline status feedback banner -->
-        <Border Classes="statusBanner" Classes.error="{Binding StatusIsError}"
-                IsVisible="{Binding HasStatus}">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <mi:MaterialIcon Kind="{Binding StatusIcon}" IconSize="15"
-                             Classes="statusBannerIcon" Classes.error="{Binding StatusIsError}"/>
-            <TextBlock Grid.Column="1" Classes="hint" Classes.error="{Binding StatusIsError}"
-                       Text="{Binding Status}" VerticalAlignment="Center"
-                       AutomationProperties.Name="{loc:Tr Settings_Profiles_Status_AutoName}"/>
-          </Grid>
         </Border>
 
         <!-- Bulk actions: several profiles selected -->

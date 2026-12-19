@@ -73,6 +73,7 @@ internal static class PickerWidthMeasurer
                 'i' or 'l' or 'I' or '1' or '|' or '.' or ',' or ':' or ';' or '\'' or '-' or '/' => 0.55,
                 'w' or 'm' or 'W' or 'M' or '@' or '%' or '#' => 1.45,
                 >= 'A' and <= 'Z' => 1.2,
+                >= '\u1100' => 1.8,
                 _ => 1.0,
             };
         }

@@ -17,6 +17,8 @@ internal static class DropFileLoader
 
     public static async Task<DropFileResult?> LoadDroppedFileAsync(IStorageItem item)
     {
+        if (item is IStorageFolder folder)
+            return new DropFileResult(null, Loc.T("Main_DropFolderError", folder.Name), IsError: true);
         if (item is not IStorageFile file) return null;
         try
         {
@@ -36,6 +38,9 @@ internal static class DropFileLoader
 
             if (text.Length == 0)
                 return new DropFileResult(null, Loc.T("Main_DropEmptyError", file.Name), IsError: false);
+
+            if (text.IndexOf('\0') >= 0)
+                return new DropFileResult(null, Loc.T("Main_DropBinaryError", file.Name), IsError: true);
 
             return new DropFileResult(text, null, IsError: false);
         }

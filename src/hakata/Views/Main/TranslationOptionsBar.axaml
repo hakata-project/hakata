@@ -12,7 +12,7 @@
   <StackPanel Spacing="0">
     <StackPanel Spacing="8" Margin="0,10,0,8">
       <!-- language bar -->
-      <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" Margin="14,0">
         <c:LanguagePicker x:Name="SourceBox" HorizontalAlignment="Stretch"
                           MinWidth="140" PlaceholderText="{loc:Tr Options_DetectLanguage}"
                           ItemsSource="{Binding SourceLanguages}"
@@ -32,11 +32,11 @@
                           ToggleFavoriteCommand="{Binding ToggleFavoriteIsoCommand}"
                           AutomationProperties.Name="{loc:Tr Common_TargetLanguage}"/>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding LanguageHint}" IsVisible="{Binding HasLanguageHint}"
-                   Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="14,4,14,0"/>
+                   Classes="hint" Classes.warn="{Binding LanguageHintIsWarn}" Margin="0,4,0,0"/>
       </Grid>
 
       <!-- quality tiers + options disclosure -->
-      <WrapPanel ItemSpacing="8" Margin="14,0">
+      <WrapPanel ItemSpacing="8" LineSpacing="4" Margin="14,0">
         <TextBlock Classes="field" Text="{loc:Tr Options_Quality}" VerticalAlignment="Center"/>
         <Border Classes="segTrack">
           <StackPanel Orientation="Horizontal" Spacing="2">
@@ -93,7 +93,7 @@
     <!-- collapsible translation options deck -->
     <Border x:Name="OptionsPanel" IsVisible="{Binding Chrome.OptionsVisible}" Background="{DynamicResource PanelBg}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="12,6">
-      <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <ScrollViewer MaxHeight="130" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="5">
           <!-- Row 1: Tone segmented controls + Reset -->
           <Grid ColumnSpacing="8" MinHeight="28">
@@ -193,7 +193,7 @@
                                   SelectedIndex="{Binding Chrome.AddresseeIndex, Mode=TwoWay}"/>
             </StackPanel>
 
-            <StackPanel Classes="optGroup">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" VerticalAlignment="Center">
               <TextBlock Classes="field" Text="{loc:Tr Common_Preset}" VerticalAlignment="Center"
                          ToolTip.Tip="{loc:Tr Options_PresetLabelTip}"/>
               <c:SearchablePicker x:Name="PresetBox" MinWidth="172" ShowSearch="False" PlaceholderText="{loc:Tr Options_NoPreset}"
@@ -246,7 +246,7 @@
                             VerticalAlignment="Center"
                             ToolTip.Tip="{loc:Tr Options_RestorePresetTip}"
                             AutomationProperties.Name="{loc:Tr Options_RestorePresetName}"/>
-            </StackPanel>
+            </WrapPanel>
           </WrapPanel>
 
           <!-- Row 3: Context (inline label + full-width input) -->

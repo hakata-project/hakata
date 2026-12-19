@@ -333,14 +333,14 @@
                      Foreground="{DynamicResource TextMain}"
                      MinHeight="44"
                      AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}"/>
-            <TextBlock x:Name="OutputTranslit"
-                       Classes="hint"
-                       FontStyle="Italic"
-                       TextWrapping="Wrap"
-                       Text="{Binding TranslitTarget}"
-                       IsVisible="{Binding HasTranslitTarget}"
-                       ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
-                       AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
+            <SelectableTextBlock x:Name="OutputTranslit"
+                                 Classes="hint"
+                                 FontStyle="Italic"
+                                 TextWrapping="Wrap"
+                                 Text="{Binding TranslitTarget}"
+                                 IsVisible="{Binding HasTranslitTarget}"
+                                 ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
+                                 AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
           </StackPanel>
         </ScrollViewer>
 
@@ -350,8 +350,8 @@
                       Classes="quiet"
                       HorizontalAlignment="Right"
                       VerticalAlignment="Top"
-                      Margin="0,8,8,0"
-                      MinHeight="26" Padding="5,3"
+                      Margin="0,8,16,0"
+                      MinWidth="24" MinHeight="26" Padding="5,3"
                       IsVisible="{Binding HasSpeak}"
                       IsEnabled="{Binding CanSpeak}"
                       Command="{Binding Speak.ToggleCommand}"
@@ -364,7 +364,7 @@
               Background="{DynamicResource PanelBg}"
               BorderBrush="{DynamicResource Line}"
               BorderThickness="0,1,0,0"
-              Padding="12,0,12,8">
+              Padding="12,0,18,8">
         <Grid RowDefinitions="Auto,Auto">
           <Grid Grid.Row="0" Height="6">
             <ProgressBar IsIndeterminate="True"
@@ -373,7 +373,7 @@
                          VerticalAlignment="Top"
                          IsVisible="{Binding IsBusy}"
                          Background="Transparent"
-                         Foreground="{DynamicResource Accent}"
+                         Foreground="{DynamicResource AccentForeground}"
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
@@ -413,7 +413,7 @@
                       Command="{Binding CopyCommand}"
                       IsEnabled="{Binding HasOutput}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="{loc:Tr Quick_CopyTip}"/>
+                      ToolTip.Tip="{Binding CopyTip}"/>
               <Button x:Name="PasteInHakataButton"
                       Content="{loc:Tr Quick_OpenInMain}"
                       Command="{Binding OpenInMainCommand}"

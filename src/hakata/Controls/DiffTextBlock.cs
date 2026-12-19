@@ -20,7 +20,7 @@ public sealed class DiffTextBlock : SelectableTextBlock
         AvaloniaProperty.Register<DiffTextBlock, bool>(nameof(ShowDiff), true);
 
     static readonly IBrush FallbackAddedBg = new SolidColorBrush(Color.FromArgb(0x28, 0x16, 0xA3, 0x4A));
-    static readonly IBrush FallbackAddedFg = new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D));
+    static readonly IBrush FallbackAddedFg = new SolidColorBrush(Color.FromRgb(0x16, 0x65, 0x34));
     static readonly IBrush FallbackRemovedBg = new SolidColorBrush(Color.FromArgb(0x24, 0xDC, 0x26, 0x26));
     static readonly IBrush FallbackRemovedFg = new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C));
 
@@ -100,7 +100,8 @@ public sealed class DiffTextBlock : SelectableTextBlock
                     {
                         Background = addedBg,
                         Foreground = addedFg,
-                        FontWeight = FontWeight.Medium,
+                        FontWeight = FontWeight.Bold,
+                        TextDecorations = Avalonia.Media.TextDecorations.Underline,
                     });
                     break;
                 case DiffKind.Removed:

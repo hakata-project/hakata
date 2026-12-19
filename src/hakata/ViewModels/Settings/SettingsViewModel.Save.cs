@@ -26,6 +26,15 @@ public sealed partial class SettingsViewModel
         if (!string.IsNullOrWhiteSpace(Slots.QuickTranslateProvider))
             tierSlots.Add((Loc.T("Settings_Models_Quick_Title"), Slots.QuickTranslateProvider, Slots.QuickTranslateModel, SettingsValidator.QuickTranslateTab));
 
+        var seenSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in LanguageRouteRules)
+        {
+            var src = rule.Source?.Iso?.Trim() ?? "";
+            if (src.Length == 0) continue;
+            if (!seenSources.Add(src))
+                return new SettingsValidationError(Loc.T("Validation_DuplicateLanguageRule", rule.Source!.DisplayName), 3);
+        }
+
         return SettingsValidator.ValidateDetailed(
             rows.Select(r => r.ToConfig()).ToList(),
             tierSlots,
@@ -72,31 +81,32 @@ public sealed partial class SettingsViewModel
         settings.SoundModel = Slots.SoundModel?.Trim() ?? "";
         settings.SoundVoice = SoundVoice?.Trim() ?? "";
         settings.SoundUrl = SoundUrl?.Trim() ?? "";
-        settings.SpeechPricePerMinute = (double)SpeechPricePerMinute;
-        settings.SoundPricePerMChars = (double)SoundPricePerMChars;
+        settings.SpeechPricePerMinute = (double)(SpeechPricePerMinute ?? 0m);
+        settings.SoundPricePerMChars = (double)(SoundPricePerMChars ?? 0m);
         settings.CacheSound = CacheSound;
-        settings.SoundCacheEntries = (int)SoundCacheEntries;
+        settings.SoundCacheEntries = (int)(SoundCacheEntries ?? 20m);
         settings.ReasoningEffort = Slots.ReasoningEffort?.Trim() ?? "";
         settings.BasicEffort = Slots.BasicEffort?.Trim() ?? "";
         settings.StandardEffort = Slots.StandardEffort?.Trim() ?? "";
         settings.BestEffort = Slots.BestEffort?.Trim() ?? "";
         settings.QuickTranslateEffort = Slots.QuickTranslateEffort?.Trim() ?? "";
         settings.Transliteration = Transliteration;
-        settings.TransliterationMaxChars = (int)TransliterationMaxChars;
+        settings.TransliterationMaxChars = (int)(TransliterationMaxChars ?? 400m);
         settings.TransliterationOnSource = TransliterationOnSource;
         settings.SaveExtras = SaveExtras;
-        settings.Options.AlternativesCount = (int)AlternativesCount;
-        settings.Temperature = Math.Clamp((double)Temperature, 0.0, 2.0);
-        settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)MaxTokens) : 0;
-        settings.ChunkThreshold = ChunkLongInput ? Math.Clamp((int)ChunkThreshold, 500, 1_000_000) : 0;
+        settings.Options.AlternativesCount = (int)(AlternativesCount ?? 3m);
+        settings.Temperature = Math.Clamp((double)(Temperature ?? 0.2m), 0.0, 2.0);
+        settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)(MaxTokens ?? 4096m)) : 0;
+        settings.ChunkThreshold = ChunkLongInput ? Math.Clamp((int)(ChunkThreshold ?? TextChunker.LongInputThreshold), 500, 1_000_000) : 0;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
         settings.Theme = SelectedTheme.Value;
+        themePreviewed = false;
         themeApplier?.Apply(settings.Theme);
         settings.UiLanguage = SelectedUiLanguage.Code;
         languageApplier?.Apply(settings.UiLanguage);
-        settings.SidebarWidth = Math.Clamp((double)SidebarWidth, AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
+        settings.SidebarWidth = Math.Clamp((double)(SidebarWidth ?? (decimal)AppSettings.DefaultSidebarWidth), AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
         settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
         settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
         settings.GlobalHotkey = GlobalHotkeyParser.TryParse(GlobalHotkey, out var parsedHotkey, out _)
@@ -157,7 +167,14 @@ public sealed partial class SettingsViewModel
         // When hosted in SettingsWindow, defer language revert until the window actually closes
         // (Dispose) so declining the "Discard unsaved changes?" prompt keeps the live UI consistent.
         if (CloseRequested is null)
+        {
+            if (themePreviewed)
+            {
+                themePreviewed = false;
+                themeApplier?.Apply(settingsService.Settings.Theme);
+            }
             languageApplier?.Apply(settingsService.Settings.UiLanguage);
+        }
         else
             CloseRequested.Invoke(this, EventArgs.Empty);
     }

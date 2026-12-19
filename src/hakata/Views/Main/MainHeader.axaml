@@ -29,7 +29,7 @@
                 ToolTip.Tip="{loc:Tr Main_ModelButtonTip}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="CreationOutline" IconSize="13" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" MaxWidth="180" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" MaxWidth="130" VerticalAlignment="Center"/>
             <mi:MaterialIcon Kind="ChevronDown" IconSize="13" VerticalAlignment="Center"/>
           </StackPanel>
           <Button.Flyout>
@@ -73,7 +73,7 @@
                 ToolTip.Tip="{loc:Tr Main_ProfileButtonTip}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="AccountOutline" IconSize="13" VerticalAlignment="Center"/>
-            <TextBlock x:Name="ProfileLabel" Text="default" TextTrimming="CharacterEllipsis" MaxWidth="110" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ProfileLabel" Text="default" TextTrimming="CharacterEllipsis" MaxWidth="84" VerticalAlignment="Center"/>
             <mi:MaterialIcon Kind="ChevronDown" IconSize="13" VerticalAlignment="Center"/>
           </StackPanel>
           <Button.Flyout>
@@ -116,7 +116,7 @@
             <Flyout Placement="Bottom" VerticalOffset="5">
               <StackPanel Width="360" Spacing="6">
                 <TextBlock Classes="title" Text="{loc:Tr Main_ShortcutsTitle}"/>
-                <Grid ColumnDefinitions="115,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                   <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Enter"/>
                   <TextBlock Grid.Row="0" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutTranslate}"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+K"/>
@@ -137,8 +137,14 @@
                   <TextBlock Grid.Row="8" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutNextPreset}"/>
                   <TextBlock Grid.Row="9" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+,"/>
                   <TextBlock Grid.Row="9" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSettings}"/>
-                  <TextBlock Grid.Row="10" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
-                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCancel}"/>
+                  <TextBlock Grid.Row="10" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Delete"/>
+                  <TextBlock Grid.Row="10" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutDeleteHistory}"/>
+                  <TextBlock Grid.Row="11" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Click"/>
+                  <TextBlock Grid.Row="11" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSpeakForce}"/>
+                  <TextBlock Grid.Row="12" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Alt+S / Ctrl+L"/>
+                  <TextBlock Grid.Row="12" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutPickerActions}"/>
+                  <TextBlock Grid.Row="13" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
+                  <TextBlock Grid.Row="13" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCancel}"/>
                 </Grid>
               </StackPanel>
             </Flyout>

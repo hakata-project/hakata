@@ -1,3 +1,5 @@
+using System;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -11,17 +13,41 @@ namespace Hakata.Views;
 /// </summary>
 public partial class QuickStatusToastWindow : Window
 {
+    const int GwlExStyle = -20;
+    const nint WsExTransparent = 0x00000020;
+    const nint WsExNoActivate = 0x08000000;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    static extern nint GetWindowLongPtr64(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    static extern nint SetWindowLongPtr64(nint hWnd, int nIndex, nint dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    static extern int GetWindowLong32(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    static extern int SetWindowLong32(nint hWnd, int nIndex, int dwNewLong);
+
     bool isClosed;
+    PixelPoint? lastCursor;
 
     public QuickStatusToastWindow()
     {
         InitializeComponent();
+        Opened += (_, _) => ApplyClickThroughStyle();
+        SizeChanged += (_, _) =>
+        {
+            if (!isClosed && IsVisible && lastCursor is { } c)
+                PositionNearCursor(c);
+        };
         Closed += (_, _) => isClosed = true;
     }
 
     public void ShowBusy(string text, PixelPoint cursor)
     {
         if (isClosed) return;
+        lastCursor = cursor;
         StatusIcon.Kind = MaterialIconKind.Translate;
         StatusLabel.Text = text;
         BusyBar.IsVisible = true;
@@ -36,11 +62,34 @@ public partial class QuickStatusToastWindow : Window
         StatusIcon.Kind = MaterialIconKind.Check;
         StatusLabel.Text = text;
         BusyBar.IsVisible = false;
+        if (lastCursor is { } c)
+            PositionNearCursor(c);
         await Task.Delay(delayMs);
         if (!isClosed)
             Close();
     }
 
-    void PositionNearCursor(PixelPoint cursor) =>
-        CursorPopupPositioner.PositionNearCursor(this, cursor, 180, 34);
+    void PositionNearCursor(PixelPoint cursor)
+    {
+        var w = Bounds.Width > 0 ? Math.Min(320, Bounds.Width) : 180;
+        var h = Bounds.Height > 0 ? Bounds.Height : 34;
+        CursorPopupPositioner.PositionNearCursor(this, cursor, w, h);
+    }
+
+    void ApplyClickThroughStyle()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        if (hwnd == IntPtr.Zero) return;
+        if (IntPtr.Size == 8)
+        {
+            var exStyle = GetWindowLongPtr64(hwnd, GwlExStyle);
+            SetWindowLongPtr64(hwnd, GwlExStyle, exStyle | WsExTransparent | WsExNoActivate);
+        }
+        else
+        {
+            var exStyle = GetWindowLong32(hwnd, GwlExStyle);
+            SetWindowLong32(hwnd, GwlExStyle, exStyle | (int)(WsExTransparent | WsExNoActivate));
+        }
+    }
 }

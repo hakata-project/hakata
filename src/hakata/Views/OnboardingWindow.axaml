@@ -304,13 +304,14 @@
                 <c:ModelPicker Grid.Row="1" Grid.Column="2"
                                Text="{Binding Model, Mode=TwoWay}"
                                ItemsSource="{Binding Models}"
+                               EmptyHint="{loc:Tr Onboarding_ModelPicker_EmptyHint}"
                                PlaceholderText="{loc:Tr Settings_Providers_DefaultModel_Placeholder}"
                                AutomationProperties.Name="{loc:Tr Settings_Providers_DefaultModel_AutoName}"/>
               </Grid>
 
               <ProgressBar IsIndeterminate="True" Height="3"
                            IsVisible="{Binding TestingConnection}"
-                           Background="Transparent" Foreground="{DynamicResource Accent}"/>
+                           Background="Transparent" Foreground="{DynamicResource AccentForeground}"/>
 
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <c:IconButton Grid.Column="0" Classes="settings" Icon="TestTube"
@@ -469,7 +470,7 @@
                          Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
               <ProgressBar IsIndeterminate="True" Height="2"
                            IsVisible="{Binding SampleRunning}"
-                           Background="Transparent" Foreground="{DynamicResource Accent}"/>
+                           Background="Transparent" Foreground="{DynamicResource AccentForeground}"/>
               <Border Background="{DynamicResource PageBg}" BorderBrush="{DynamicResource LineSoft}"
                       BorderThickness="1" CornerRadius="6" Padding="10,8">
                 <Panel>
@@ -543,7 +544,7 @@
             <Button Content="{loc:Tr Onboarding_Action_Back}" Command="{Binding BackCommand}"
                     IsVisible="{Binding CanGoBack}" Classes="dialogAction"/>
             <Button Content="{Binding PrimaryButtonText}" Command="{Binding NextCommand}"
-                    Classes="dialogPrimary"/>
+                    Classes="dialogPrimary" IsDefault="True"/>
           </StackPanel>
         </Grid>
       </StackPanel>

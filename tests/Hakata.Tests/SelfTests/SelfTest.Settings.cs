@@ -1552,4 +1552,59 @@ public partial class SelfTest
         Assert.NotNull(badHotkey);
         Assert.Equal(SettingsValidator.QuickTranslateTab, badHotkey.TabIndex);
     }
+
+    sealed class RecordingThemeApplier : IThemeApplier
+    {
+        public List<ThemeMode> Applied { get; } = [];
+        public void Apply(ThemeMode mode) => Applied.Add(mode);
+    }
+
+    [Fact]
+    public void SettingsPerRowKeyRevealLiveThemePreviewAndNullNumeric()
+    {
+        var settings = new AppSettings
+        {
+            Theme = ThemeMode.Light,
+            Providers =
+            [
+                new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", ApiKey = "k1", Model = "m1" },
+                new ProviderConfig { Name = "B", BaseUrl = "https://b.example/v1", ApiKey = "k2", Model = "m2" },
+            ],
+        };
+        var theme = new RecordingThemeApplier();
+        using var client = new HttpClient();
+        var vm = new SettingsViewModel(new SettingsService(settings), client, themeApplier: theme);
+
+        // Per-row key reveal is independent.
+        vm.Providers.Rows[0].ToggleKeyCommand.Execute(null);
+        Assert.True(vm.Providers.Rows[0].KeyRevealed);
+        Assert.False(vm.Providers.Rows[1].KeyRevealed);
+
+        // Live theme preview applies immediately and reverts on Dispose before Save.
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        Assert.Contains(ThemeMode.Dark, theme.Applied);
+        vm.Dispose();
+        Assert.Equal(ThemeMode.Light, theme.Applied[^1]);
+
+        // Re-create for catalog error preservation and nullable NumericUpDown save checks.
+        using var vm2 = new SettingsViewModel(new SettingsService(settings), client, themeApplier: theme);
+        vm2.Say("Validation failed", error: true);
+        vm2.OnCatalogsLoaded();
+        Assert.True(vm2.IsError);
+        Assert.Equal("Validation failed", vm2.Error);
+
+        vm2.SpeechPricePerMinute = null;
+        vm2.SoundPricePerMChars = null;
+        vm2.SoundCacheEntries = null;
+        vm2.TransliterationMaxChars = null;
+        vm2.SidebarWidth = null;
+        vm2.AlternativesCount = null;
+        vm2.Temperature = null;
+        vm2.MaxTokens = null;
+        vm2.ChunkThreshold = null;
+        vm2.SaveCommand.Execute(null);
+        Assert.Equal(0, settings.SpeechPricePerMinute);
+        Assert.Equal(20, settings.SoundCacheEntries);
+        Assert.Equal(3, settings.Options.AlternativesCount);
+    }
 }

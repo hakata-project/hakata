@@ -9,8 +9,11 @@ public sealed class StatusSink(
     Action<string> setStatus,
     Action<bool> setError,
     Action<string?>? setDetail = null,
-    Action<int?>? setSettingsTab = null)
+    Action<int?>? setSettingsTab = null,
+    Func<bool>? isError = null)
 {
+    public bool HasError => isError?.Invoke() == true;
+
     public void Info(string message) => setStatus(message);
 
     public void ClearError() => setError(false);

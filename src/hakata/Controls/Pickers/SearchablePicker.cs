@@ -13,6 +13,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Material.Icons;
@@ -380,7 +381,8 @@ public class SearchablePicker : UserControl, IDropDownControl
         else if (change.Property == IsDropDownOpenProperty && !syncingOpenState)
         {
             var open = change.GetNewValue<bool>();
-            if (open && HasItems())
+            var canOpenEmpty = !string.IsNullOrEmpty(EmptyText);
+            if (open && (HasItems() || canOpenEmpty))
             {
                 if (ItemsSource is not null) RebuildRowsFromItemsSource();
                 SyncPopupWidth();
@@ -551,7 +553,7 @@ public class SearchablePicker : UserControl, IDropDownControl
 
     void CloseAndFocusTrigger()
     {
-        triggerButton.Focus();
         IsDropDownOpen = false;
+        Dispatcher.UIThread.Post(() => triggerButton.Focus(), DispatcherPriority.Input);
     }
 }

@@ -21,6 +21,7 @@ public partial class PasswordWindow : Window
     bool switchRequested;
     bool resetRequested;
     bool isChecking;
+    bool confirmBlurred;
 
     public PasswordWindow() : this(setMode: false, tryUnlock: null) { }
 
@@ -58,7 +59,17 @@ public partial class PasswordWindow : Window
                 : Loc.T("Dialog_UnlockPasswordHint"));
         OkButton.Content = okLabelOverride ?? (setMode ? Loc.T("Dialog_SetPasswordButton") : Loc.T("Dialog_Unlock"));
         PasswordBox.TextChanged += (_, _) => Validate();
-        ConfirmBox.TextChanged += (_, _) => Validate();
+        ConfirmBox.TextChanged += (_, _) =>
+        {
+            if (string.IsNullOrEmpty(ConfirmBox.Text))
+                confirmBlurred = false;
+            Validate();
+        };
+        ConfirmBox.LostFocus += (_, _) =>
+        {
+            confirmBlurred = true;
+            Validate();
+        };
         Opened += (_, _) =>
         {
             if (PasswordBox.IsEnabled) PasswordBox.Focus();
@@ -116,11 +127,13 @@ public partial class PasswordWindow : Window
         }
         var password = PasswordBox.Text;
         var confirm = ConfirmBox.Text;
-        OkButton.IsEnabled = password is { Length: > 0 }
+        var hasValidPassword = setMode ? !string.IsNullOrWhiteSpace(password) : password is { Length: > 0 };
+        OkButton.IsEnabled = hasValidPassword
             && (!setMode || confirm == password);
-        // set mode: say why OK is off instead of silently greying it out (unlock mode shows
-        // "Wrong password" from OnOk; any keystroke clears the message again here)
-        if (setMode && password is { Length: > 0 } && confirm is { Length: > 0 } && confirm != password)
+        // set mode: say why OK is off instead of silently greying it out, deferring mismatch until
+        // length matches or the user leaves ConfirmBox so the first keystroke doesn't flash red
+        if (setMode && hasValidPassword && confirm is { Length: > 0 } && confirm != password &&
+            (confirmBlurred || confirm.Length >= password!.Length))
         {
             ErrorText.Text = Loc.T("Dialog_PasswordsDoNotMatch");
             ErrorText.IsVisible = true;

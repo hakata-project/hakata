@@ -5,16 +5,19 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
+using Hakata.Views;
 using Xunit;
 
 namespace Hakata;
@@ -1468,6 +1471,92 @@ public partial class SelfTest
             vm.InputText = "hello changed";
             Assert.True(vm.IsStale);
             Assert.False(vm.CanApplyInsight);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    class StorageProxy : DispatchProxy
+    {
+        public string ItemName { get; set; } = "";
+        public byte[] Bytes { get; set; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "get_Name" => ItemName,
+            "get_Path" => new Uri($"file:///tmp/{ItemName}"),
+            "TryGetLocalPath" => null,
+            "OpenReadAsync" => Task.FromResult<Stream>(new MemoryStream(Bytes, writable: false)),
+            "Dispose" => null,
+            _ => null,
+        };
+    }
+
+    static IStorageFolder CreateFakeFolder(string name)
+    {
+        var proxy = DispatchProxy.Create<IStorageFolder, StorageProxy>();
+        ((StorageProxy)(object)proxy).ItemName = name;
+        return proxy;
+    }
+
+    static IStorageFile CreateFakeFile(string name, byte[] bytes)
+    {
+        var proxy = DispatchProxy.Create<IStorageFile, StorageProxy>();
+        var handler = (StorageProxy)(object)proxy;
+        handler.ItemName = name;
+        handler.Bytes = bytes;
+        return proxy;
+    }
+
+    [Fact]
+    public async Task DropFileLoaderRejectsFolderAndBinary()
+    {
+        var folderResult = await DropFileLoader.LoadDroppedFileAsync(CreateFakeFolder("docs"));
+        Assert.NotNull(folderResult);
+        Assert.True(folderResult!.Value.IsError);
+        Assert.Null(folderResult.Value.Text);
+
+        var binaryResult = await DropFileLoader.LoadDroppedFileAsync(CreateFakeFile("data.bin", [0x50, 0x00, 0x41]));
+        Assert.NotNull(binaryResult);
+        Assert.True(binaryResult!.Value.IsError);
+        Assert.Null(binaryResult.Value.Text);
+    }
+
+    [Fact]
+    public void DirectOutputEditClearsStaleAndUpdatesCanSpeakOnWhitespace()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+            };
+            var history = new History(dir);
+            using var client = new HttpClient();
+            using var coordinator = new TranslationCoordinator(new OpenAiCompatibleProvider(client, settings), settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new StubSpeech(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.OutputText = "Hallo";
+            Assert.True(vm.CanSpeak);
+
+            var canSpeakChanged = 0;
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TranslateViewModel.CanSpeak))
+                    canSpeakChanged++;
+            };
+
+            vm.OutputText = "   ";
+            Assert.False(vm.CanSpeak);
+            Assert.True(canSpeakChanged > 0);
+
+            vm.IsStale = true;
+            vm.OutputText = "";
+            Assert.False(vm.IsStale);
         }
         finally
         {

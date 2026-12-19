@@ -457,7 +457,7 @@
     <value>{0} is a symbolic link and will not be opened</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} is too large to load</value>
+    <value>{0} is too large to load (max 1 MB)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>Translate</value>
@@ -1480,7 +1480,7 @@
     <value>Language</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>Minimize to tray on close</value>
+    <value>Close to tray</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>Closing the main window hides it to the tray instead of exiting</value>
@@ -1489,7 +1489,7 @@
     <value>Hide the main window to the system tray when closed; use Exit in the tray menu to quit</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>Minimize to tray on close</value>
+    <value>Close to tray</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>Quick translate trigger action</value>
@@ -3447,7 +3447,7 @@
     <value>Clear</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>Click Clear again to delete all history</value>
+    <value>Click Confirm to delete all history</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>History cleared</value>
@@ -4065,7 +4065,7 @@
     <value>Highlight differences against the current translation</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>Ask for 3 alternative renderings</value>
+    <value>Ask for {0} alternative renderings</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>Alternative translations</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>Optional reasoning effort for Quick Translate</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>Duplicate auto-detect rule for {0}.</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>Folders cannot be dropped here: {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>Binary files cannot be loaded: {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>Clear all ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>Copy translation to clipboard</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>Clipboard has no text</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>Target switched to {0} to avoid matching source language</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>Using fallback target language: {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>No models loaded yet — click Test &amp; load models below or type a model ID.</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>Delete selected history entry</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>Re-render audio (bypass cache)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>Star row / Clear search in pickers</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>Preset: {0}</value>
   </data>
 </root>

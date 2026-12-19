@@ -21,7 +21,7 @@ public sealed class TrayController : IDisposable
 
     readonly Application app;
     readonly Action onExitRequested;
-    readonly bool forceShowForSession;
+    bool forceShowForSession;
     readonly NativeMenu menu;
     readonly NativeMenuItem toggleWindowItem;
     readonly NativeMenuItem quickTranslateItem;
@@ -160,6 +160,8 @@ public sealed class TrayController : IDisposable
         Dispatcher.UIThread.Post(() =>
         {
             if (disposed) return;
+            if (currentSettings is not null && !currentSettings.Settings.ShowTrayIcon)
+                forceShowForSession = false;
             SyncIcon();
             RefreshMenuState();
         });

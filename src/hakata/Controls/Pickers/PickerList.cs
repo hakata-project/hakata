@@ -49,6 +49,7 @@ public class PickerList : UserControl
     INotifyCollectionChanged? watchedItems;
     string lastQuery = "";
     bool preserveScrollOnNextRefresh;
+    bool selectionMovedByUser;
     Vector? savedScrollOffset;
 
     public event EventHandler<PickerRow>? RowCommitted;
@@ -169,6 +170,7 @@ public class PickerList : UserControl
     /// <summary>Clears the query and rebuilds the rows without touching the caller's selection.</summary>
     public void ResetSearch()
     {
+        selectionMovedByUser = false;
         var hadText = !string.IsNullOrEmpty(searchBox.Text);
         searchBox.Text = "";
         clearSearchButton.IsVisible = false;
@@ -177,6 +179,7 @@ public class PickerList : UserControl
 
     public void FocusSearch()
     {
+        selectionMovedByUser = false;
         if (!ShowSearch)
         {
             FocusList();
@@ -187,7 +190,7 @@ public class PickerList : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             if (!searchBox.IsEffectivelyVisible) return;
-            if (string.IsNullOrEmpty(searchBox.Text))
+            if (!selectionMovedByUser && string.IsNullOrEmpty(searchBox.Text))
                 SelectAndScrollSelectedRow();
             searchBox.Focus();
         }, DispatcherPriority.Loaded);
@@ -195,12 +198,14 @@ public class PickerList : UserControl
 
     void FocusList()
     {
+        selectionMovedByUser = false;
         SelectAndScrollSelectedRow(fallbackFirst: true);
         listBox.Focus();
         Dispatcher.UIThread.Post(() =>
         {
             if (!listBox.IsEffectivelyVisible) return;
-            SelectAndScrollSelectedRow(fallbackFirst: true);
+            if (!selectionMovedByUser)
+                SelectAndScrollSelectedRow(fallbackFirst: true);
             listBox.Focus();
         }, DispatcherPriority.Loaded);
     }
@@ -299,20 +304,27 @@ public class PickerList : UserControl
 
     void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Escape or Key.Tab)
+        if (e.Key == Key.Escape)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Tab)
+        {
+            CancelRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         if (e.Key == Key.Down)
         {
+            selectionMovedByUser = true;
             MoveHighlight(+1);
             e.Handled = true;
             return;
         }
         if (e.Key == Key.Up)
         {
+            selectionMovedByUser = true;
             MoveHighlight(-1);
             e.Handled = true;
             return;
@@ -338,10 +350,18 @@ public class PickerList : UserControl
 
     void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Escape or Key.Tab)
+        if (e.Key == Key.Escape)
         {
             CancelRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
+        }
+        else if (e.Key == Key.Tab)
+        {
+            CancelRequested?.Invoke(this, EventArgs.Empty);
+        }
+        else if (e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
+        {
+            selectionMovedByUser = true;
         }
         else if (e.Key == Key.Enter)
         {
@@ -468,7 +488,7 @@ public class PickerList : UserControl
         }
 
         listBox.ItemsSource = rows;
-        listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 10, 0);
+        listBox.Padding = rows.Count <= 8 ? new Thickness(0) : new Thickness(0, 0, 14, 0);
         emptyLabel.IsVisible = rows.Count == 0;
 
         if (prevId is not null)
@@ -548,6 +568,8 @@ public class PickerList : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 12,
         };
+        if (row is not null && !string.IsNullOrEmpty(row.Label))
+            ToolTip.SetTip(nameBlock, row.Label);
 
         var checkIcon = new MaterialIcon
         {
@@ -564,7 +586,8 @@ public class PickerList : UserControl
             Icon = row?.RowActionIcon ?? MaterialIconKind.StarOutline,
             IconSize = 14,
             Padding = new Thickness(4, 0),
-            MinHeight = 0,
+            MinWidth = 24,
+            MinHeight = 24,
             VerticalAlignment = VerticalAlignment.Center,
             Focusable = false,
             IsVisible = row?.HasRowAction == true,

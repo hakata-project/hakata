@@ -117,7 +117,7 @@ public static class ModalUi
     public static Task<T?> ShowModal<T>(Window window, TaskCompletionSource<T?> completion, Window? owner)
     {
         window.Closed += (_, _) => completion.TrySetResult(default);
-        if (owner is null) window.Show(); else window.ShowDialog(owner);
+        if (owner is { IsVisible: true }) window.ShowDialog(owner); else window.Show();
         return completion.Task;
     }
 

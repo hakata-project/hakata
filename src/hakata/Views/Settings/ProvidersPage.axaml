@@ -111,8 +111,9 @@
 
         <!-- Global reload/test progress & status -->
         <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Providers.ModelsLoading}"
-                     Background="Transparent" Foreground="{DynamicResource Accent}"/>
-        <TextBlock Classes="hint" Text="{Binding Providers.ModelStatus}"
+                     Background="Transparent" Foreground="{DynamicResource AccentForeground}"/>
+        <TextBlock Classes="hint" Classes.error="{Binding Providers.ModelStatusIsError}"
+                   Text="{Binding Providers.ModelStatus}"
                    IsVisible="{Binding Providers.ModelStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
         <!-- Provider cards -->
@@ -175,7 +176,7 @@
 
                   <ProgressBar IsIndeterminate="True" Height="2"
                                IsVisible="{Binding IsTesting}"
-                               Background="Transparent" Foreground="{DynamicResource Accent}"/>
+                               Background="Transparent" Foreground="{DynamicResource AccentForeground}"/>
 
                   <!-- Per-row connection test result -->
                   <TextBlock Classes="rowConnStatus"
@@ -289,6 +290,8 @@
                               <Grid ColumnDefinitions="*,Auto">
                                 <c:ModelPicker Text="{Binding Id, Mode=TwoWay}"
                                                ItemsSource="{Binding Models}"
+                                               FavoriteModels="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).FavoriteModels}"
+                                               ToggleFavoriteCommand="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).ToggleFavoriteModelCommand}"
                                                ShowClearButton="False"
                                                PlaceholderText="{loc:Tr Settings_Providers_ExtraModel_Placeholder}"
                                                ToolTip.Tip="{loc:Tr Settings_Providers_ExtraModel_Tip}"

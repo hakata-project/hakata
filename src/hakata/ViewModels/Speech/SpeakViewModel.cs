@@ -100,6 +100,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     }
 
     [ObservableProperty] private bool isSpeaking;
+    [ObservableProperty] private bool isFetching;
     [ObservableProperty] private bool isExporting;
     CancellationTokenSource? cts;
     CancellationTokenSource? exportCts;
@@ -168,12 +169,20 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     {
         var model = settings.EffectiveSoundModel;
         status.Info(model.Length > 0 ? Loc.T("VM_Speak_RenderingWithModel", model) : Loc.T("VM_Speak_Rendering"));
-        var (audio, mimeType, cost) = await coordinator.TrackAsync(() => provider.SpeakAsync(text, ct));
-        addCost(entry, cost); // billed to the entry that was current when the render started
-        // no entry means nothing owns this clip, so it is played and not stored
-        if (entry is not null && settings.CacheSound)
-            await coordinator.TrackAsync(() => Task.Run(() => cache.Put(entry.Id, key, audio, mimeType)));
-        return (audio, mimeType);
+        IsFetching = true;
+        try
+        {
+            var (audio, mimeType, cost) = await coordinator.TrackAsync(() => provider.SpeakAsync(text, ct));
+            addCost(entry, cost); // billed to the entry that was current when the render started
+            // no entry means nothing owns this clip, so it is played and not stored
+            if (entry is not null && settings.CacheSound)
+                await coordinator.TrackAsync(() => Task.Run(() => cache.Put(entry.Id, key, audio, mimeType)));
+            return (audio, mimeType);
+        }
+        finally
+        {
+            if (!disposed) IsFetching = false;
+        }
     }
 
     /// <summary>The entry that would own a fresh render of <paramref name="text"/>, plus its sound-cache
@@ -248,7 +257,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                 status.Info(Loc.T("VM_Speak_Speaking"));
                 await coordinator.TrackAsync(() => Task.Run(() => player.PlayCancellable(audio, mimeType, ct)));
             }
-            if (!disposed)
+            if (!disposed && !status.HasError)
             {
                 status.Info(ct.IsCancellationRequested
                     ? Loc.T("VM_Speak_PlaybackStopped")

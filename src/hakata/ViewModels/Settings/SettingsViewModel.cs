@@ -30,23 +30,23 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private string? speechUrl;
     [ObservableProperty] private string? soundVoice;
     [ObservableProperty] private string? soundUrl;
-    [ObservableProperty] private decimal speechPricePerMinute;
-    [ObservableProperty] private decimal soundPricePerMChars;
+    [ObservableProperty] private decimal? speechPricePerMinute;
+    [ObservableProperty] private decimal? soundPricePerMChars;
     [ObservableProperty] private bool cacheSound;
-    [ObservableProperty] private decimal soundCacheEntries;
+    [ObservableProperty] private decimal? soundCacheEntries;
     [ObservableProperty] private bool transliteration;
-    [ObservableProperty] private decimal transliterationMaxChars;
-    [ObservableProperty] private decimal sidebarWidth;
+    [ObservableProperty] private decimal? transliterationMaxChars;
+    [ObservableProperty] private decimal? sidebarWidth;
     [ObservableProperty] private ThemeChoice selectedTheme;
     [ObservableProperty] private UiLanguageChoice selectedUiLanguage;
     [ObservableProperty] private bool transliterationOnSource;
     [ObservableProperty] private bool saveExtras;
-    [ObservableProperty] private decimal alternativesCount;
-    [ObservableProperty] private decimal temperature;
+    [ObservableProperty] private decimal? alternativesCount;
+    [ObservableProperty] private decimal? temperature;
     [ObservableProperty] private bool limitMaxTokens;
-    [ObservableProperty] private decimal maxTokens;
+    [ObservableProperty] private decimal? maxTokens;
     [ObservableProperty] private bool chunkLongInput;
-    [ObservableProperty] private decimal chunkThreshold;
+    [ObservableProperty] private decimal? chunkThreshold;
     [ObservableProperty] private string? proxyUrl;
     [ObservableProperty] private bool globalHotkeyEnabled;
     [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
@@ -82,6 +82,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>True while the dialog's fields are being loaded or rebuilt from a catalog answer,
     /// so those writes never mark the dialog dirty.</summary>
     bool loading;
+    bool themePreviewed;
     string? lastSoundModel;
     string? lastSoundProvider;
     ProviderRow? lastSoundRow;
@@ -145,7 +146,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public bool IsNaturalFidelity => Temperature == 0.6m;
     public bool IsCreativeFidelity => Temperature == 1.0m;
 
-    public bool ShowHighCreativityWarning => Temperature > 1.0m;
+    public bool ShowHighCreativityWarning => (Temperature ?? 0.2m) > 1.0m;
 
     public bool ShowEffortOverridesFidelity =>
         !string.IsNullOrWhiteSpace(Slots.ReasoningEffort) ||
@@ -153,7 +154,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         !string.IsNullOrWhiteSpace(Slots.StandardEffort) ||
         !string.IsNullOrWhiteSpace(Slots.BestEffort);
 
-    partial void OnTemperatureChanged(decimal value)
+    partial void OnTemperatureChanged(decimal? value)
     {
         OnPropertyChanged(nameof(IsExactFidelity));
         OnPropertyChanged(nameof(IsBalancedFidelity));
@@ -199,13 +200,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     partial void OnLimitMaxTokensChanged(bool value)
     {
-        if (!loading && value && MaxTokens <= 0)
+        if (!loading && value && (MaxTokens ?? 0m) <= 0m)
             MaxTokens = 4096;
     }
 
     partial void OnChunkLongInputChanged(bool value)
     {
-        if (!loading && value && ChunkThreshold < 500)
+        if (!loading && value && (ChunkThreshold ?? 0m) < 500m)
             ChunkThreshold = TextChunker.LongInputThreshold;
     }
 
@@ -355,30 +356,39 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
         partial void OnEnabledChanged(bool value) => owner.MarkDirty();
 
-        partial void OnSourceChanged(LangItem? value)
+        partial void OnSourceChanged(LangItem? oldValue, LangItem? newValue)
         {
-            if (!adjusting && value is not null && Target is not null &&
-                string.Equals(value.Iso, Target.Iso, StringComparison.OrdinalIgnoreCase))
+            if (!adjusting && newValue is not null && Target is not null &&
+                string.Equals(newValue.Iso, Target.Iso, StringComparison.OrdinalIgnoreCase))
             {
                 adjusting = true;
                 try
                 {
-                    Target = TargetLanguages.FirstOrDefault(l => !string.Equals(l.Iso, value.Iso, StringComparison.OrdinalIgnoreCase));
+                    var swap = oldValue is not null &&
+                               !string.Equals(oldValue.Iso, newValue.Iso, StringComparison.OrdinalIgnoreCase) &&
+                               !string.Equals(oldValue.Iso, AppSettings.AnyOtherLanguageIso, StringComparison.OrdinalIgnoreCase)
+                        ? TargetLanguages.FirstOrDefault(l => string.Equals(l.Iso, oldValue.Iso, StringComparison.OrdinalIgnoreCase))
+                        : null;
+                    Target = swap ?? PickPreferredLanguage(TargetLanguages, excludeIso: newValue.Iso, owner.settingsService.Settings.FavoriteLanguages);
                 }
                 finally { adjusting = false; }
             }
             owner.MarkDirty();
         }
 
-        partial void OnTargetChanged(LangItem? value)
+        partial void OnTargetChanged(LangItem? oldValue, LangItem? newValue)
         {
-            if (!adjusting && value is not null && Source is not null &&
-                string.Equals(value.Iso, Source.Iso, StringComparison.OrdinalIgnoreCase))
+            if (!adjusting && newValue is not null && Source is not null &&
+                string.Equals(newValue.Iso, Source.Iso, StringComparison.OrdinalIgnoreCase))
             {
                 adjusting = true;
                 try
                 {
-                    Source = SourceLanguages.FirstOrDefault(l => !string.Equals(l.Iso, value.Iso, StringComparison.OrdinalIgnoreCase));
+                    var swap = oldValue is not null &&
+                               !string.Equals(oldValue.Iso, newValue.Iso, StringComparison.OrdinalIgnoreCase)
+                        ? SourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, oldValue.Iso, StringComparison.OrdinalIgnoreCase))
+                        : null;
+                    Source = swap ?? PickPreferredLanguage(SourceLanguages, excludeIso: newValue.Iso, owner.settingsService.Settings.FavoriteLanguages);
                 }
                 finally { adjusting = false; }
             }
@@ -528,7 +538,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 LanguageRouteRules.Add(new LanguageRouteRuleRow(this, src, tgt, rule.Enabled));
         }
         LanguageRouteRules.CollectionChanged += (_, _) => MarkDirty();
-        modelsAdvancedExpanded = limitMaxTokens || settings.ChunkThreshold != TextChunker.LongInputThreshold || (temperature is not (0.0m or 0.2m or 0.6m or 1.0m));
+        modelsAdvancedExpanded = limitMaxTokens || (temperature is not (0.0m or 0.2m or 0.6m or 1.0m));
         networkAdvancedExpanded = !string.IsNullOrWhiteSpace(proxyUrl) || CustomHeaders.Count > 0;
         sidebarWidth = (decimal)settings.SidebarWidth;
         selectedTheme = ThemeChoices.FirstOrDefault(t => t.Value == settings.Theme) ?? ThemeChoices[0];
@@ -602,6 +612,15 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             ?? UiLanguageChoices[0];
     }
 
+    partial void OnSelectedThemeChanged(ThemeChoice value)
+    {
+        if (!loading && value is not null)
+        {
+            themePreviewed = true;
+            themeApplier?.Apply(value.Value);
+        }
+    }
+
     partial void OnSelectedUiLanguageChanged(UiLanguageChoice value)
     {
         if (!loading && value is not null)
@@ -612,6 +631,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         Notify(nameof(WindowTitle), nameof(CancelText), nameof(SaveText),
             nameof(SpeechUrlHint), nameof(SoundUrlHint));
+        RefreshQuickPresetChoices();
+        foreach (var row in LanguageRouteRules)
+            row.RefreshLanguages();
     }
 
     void RefreshQuickPresetChoices()
@@ -678,8 +700,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     internal void OnDefaultModelChanged() { MarkDirty(); Slots.OnDefaultModelChanged(); }
     internal void OnPriceChanged() => MarkDirty();
 
-    /// <summary>The listings answered: rebuild the slots, then the voice picker, and clear the error.</summary>
-    internal void OnCatalogsLoaded()
+    /// <summary>The listings answered: rebuild the slots, then the voice picker, and preserve any active footer error.</summary>
+    internal void OnCatalogsLoaded(bool preserveCleanBaseline = false)
     {
         var wasDirty = IsDirty;
         loading = true; // a catalog answer rebuilds pickers, it is not a user edit
@@ -689,8 +711,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RefreshSoundVoices();
         }
         finally { loading = false; }
-        if (!wasDirty) baseline = CaptureSnapshot();
-        Say("");
+        if (!wasDirty || preserveCleanBaseline) baseline = CaptureSnapshot();
+        if (!IsError) Say("");
     }
 
     // bounds for the sidebar width input; the main window's splitter clamps to the same consts
@@ -720,6 +742,36 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         return list;
     }
 
+    static readonly string[] CommonRuleLanguages = ["en", "ja", "de", "fr", "es", "zh", "ru"];
+
+    static LangItem? PickPreferredLanguage(
+        IReadOnlyList<LangItem> languages,
+        string? excludeIso = null,
+        IReadOnlyCollection<string>? favorites = null,
+        HashSet<string>? usedSources = null)
+    {
+        bool Eligible(LangItem l) =>
+            !string.Equals(l.Iso, AppSettings.AnyOtherLanguageIso, StringComparison.OrdinalIgnoreCase) &&
+            (excludeIso is null || !string.Equals(l.Iso, excludeIso, StringComparison.OrdinalIgnoreCase)) &&
+            (usedSources is null || !usedSources.Contains(l.Iso));
+
+        if (favorites is { Count: > 0 })
+        {
+            foreach (var fav in favorites)
+            {
+                var match = languages.FirstOrDefault(l => string.Equals(l.Iso, fav, StringComparison.OrdinalIgnoreCase) && Eligible(l));
+                if (match is not null) return match;
+            }
+        }
+        foreach (var iso in CommonRuleLanguages)
+        {
+            var match = languages.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase) && Eligible(l));
+            if (match is not null) return match;
+        }
+        return languages.FirstOrDefault(Eligible) ?? languages.FirstOrDefault(l =>
+            excludeIso is null || !string.Equals(l.Iso, excludeIso, StringComparison.OrdinalIgnoreCase));
+    }
+
     [RelayCommand]
     void AddLanguageRouteRule()
     {
@@ -727,13 +779,23 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         var usedSources = new HashSet<string>(
             LanguageRouteRules.Where(r => r.Source is not null).Select(r => r.Source!.Iso),
             StringComparer.OrdinalIgnoreCase);
+        var defaultSourceIso = settingsService.Settings.SourceLang;
         var defaultTargetIso = string.IsNullOrWhiteSpace(settingsService.Settings.TargetLang) ? "en" : settingsService.Settings.TargetLang;
-        var src = RouteRuleLanguages.FirstOrDefault(l => !usedSources.Contains(l.Iso))
-                  ?? RouteRuleSourceLanguages.FirstOrDefault(l => !usedSources.Contains(l.Iso))
-                  ?? RouteRuleLanguages[0];
+        LangItem? src = null;
+        if (!string.IsNullOrWhiteSpace(defaultSourceIso) &&
+            !string.Equals(defaultSourceIso, "auto", StringComparison.OrdinalIgnoreCase) &&
+            !usedSources.Contains(defaultSourceIso))
+        {
+            src = RouteRuleLanguages.FirstOrDefault(l => string.Equals(l.Iso, defaultSourceIso, StringComparison.OrdinalIgnoreCase));
+        }
+        src ??= PickPreferredLanguage(RouteRuleLanguages, excludeIso: null, settingsService.Settings.FavoriteLanguages, usedSources)
+                ?? RouteRuleSourceLanguages.FirstOrDefault(l => !usedSources.Contains(l.Iso))
+                ?? PickPreferredLanguage(RouteRuleLanguages, excludeIso: null, settingsService.Settings.FavoriteLanguages)
+                ?? RouteRuleLanguages[0];
         var tgt = RouteRuleLanguages.FirstOrDefault(l =>
                       string.Equals(l.Iso, defaultTargetIso, StringComparison.OrdinalIgnoreCase) &&
                       !string.Equals(l.Iso, src.Iso, StringComparison.OrdinalIgnoreCase))
+                  ?? PickPreferredLanguage(RouteRuleLanguages, excludeIso: src.Iso, settingsService.Settings.FavoriteLanguages)
                   ?? RouteRuleLanguages.FirstOrDefault(l => !string.Equals(l.Iso, src.Iso, StringComparison.OrdinalIgnoreCase))
                   ?? RouteRuleLanguages[1];
         LanguageRouteRules.Add(new LanguageRouteRuleRow(this, src, tgt));
@@ -746,6 +808,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (hotkeyService is not null && hotkeyStatusHandler is not null)
             hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;
+        if (themePreviewed)
+        {
+            themePreviewed = false;
+            themeApplier?.Apply(settingsService.Settings.Theme);
+        }
         languageApplier?.Apply(settingsService.Settings.UiLanguage);
         settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();

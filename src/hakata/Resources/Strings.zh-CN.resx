@@ -457,7 +457,7 @@
     <value>{0} 是符号链接，无法打开</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} 过大，无法加载</value>
+    <value>{0} 过大，无法加载（最大 1 MB）</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>翻译</value>
@@ -580,10 +580,10 @@
     <value>现在</value>
   </data>
   <data name="Models_Pricing_Tokens" xml:space="preserve">
-    <value>↑{0} ↓{1} tokens</value>
+    <value>↑{0} ↓{1} 词元</value>
   </data>
   <data name="Models_Pricing_TokensApprox" xml:space="preserve">
-    <value>↑{0} ↓{1} tokens（约）</value>
+    <value>↑{0} ↓{1} 词元（约）</value>
   </data>
   <data name="Options_ActiveGlossaryTip" xml:space="preserve">
     <value>当前语言对生效的术语规则（可在 设置 → 术语表 中管理）</value>
@@ -982,7 +982,7 @@
     <value>Discord 令牌</value>
   </data>
   <data name="Services_Secret_DiscordWebhook" xml:space="preserve">
-    <value>Discord webhook URL</value>
+    <value>Discord Webhook 地址</value>
   </data>
   <data name="Services_Secret_DockerCredentials" xml:space="preserve">
     <value>Docker 仓库凭据</value>
@@ -1129,7 +1129,7 @@
     <value>Slack 令牌</value>
   </data>
   <data name="Services_Secret_SlackWebhook" xml:space="preserve">
-    <value>Slack webhook URL</value>
+    <value>Slack Webhook 地址</value>
   </data>
   <data name="Services_Secret_StripeKey" xml:space="preserve">
     <value>Stripe API 密钥</value>
@@ -3447,7 +3447,7 @@
     <value>清空</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>再次点击“清空”以删除全部历史记录</value>
+    <value>点击“确认”以删除全部历史记录</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>历史记录已清空</value>
@@ -4065,7 +4065,7 @@
     <value>高亮显示与当前译文的差异</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>请求 3 个备选译文</value>
+    <value>请求 {0} 个备选译文</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>备选译文</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>快速翻译的推理强度（可选）</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>{0} 的自动检测规则重复。</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>无法在此处拖放文件夹：{0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>无法加载二进制文件：{0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>全部清空 ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>将译文复制到剪贴板</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>剪贴板中没有文本</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>已将目标语言切换为 {0}，以避免与源语言相同</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>正在使用备选目标语言：{0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>尚未加载模型 — 请点击下方的“测试并加载模型”或手动输入模型 ID。</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>删除选中的历史记录</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>重新生成语音（跳过缓存）</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>在选择器中收藏 / 清空搜索</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>预设：{0}</value>
   </data>
 </root>

@@ -629,4 +629,20 @@ public sealed class LocalizationTests : SelfTestBase
             Loc.Instance.Apply("en");
         }
     }
+
+    [AvaloniaFact]
+    public void FrenchZeroCountTwoKeyPluralUsesSingular()
+    {
+        var prev = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("fr");
+            var result = Loc.Plural("VM_Translate_CharCountSingular", "VM_Translate_CharCountPlural", 0);
+            Assert.Equal(Loc.Instance.Format("VM_Translate_CharCountSingular", 0), result);
+        }
+        finally
+        {
+            Loc.Instance.Apply(prev);
+        }
+    }
 }

@@ -221,6 +221,11 @@ public partial class TranslationWorkspace : UserControl
             await stream.WriteAsync(audio);
             vm.Status = Loc.T("Workspace_AudioSaved", file.Name);
         }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            vm.Status = ex.Message;
+            vm.IsError = true;
+        }
         finally
         {
             isExportingSound = false;

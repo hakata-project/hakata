@@ -107,7 +107,7 @@ public sealed partial class Loc
         var state = Volatile.Read(ref inst.activeState);
         if (state.Strings.TryGetValue(pluralKey, out var forms) && forms.Contains('|'))
             return inst.PluralCore(pluralKey, count);
-        return inst.Format(count == 1 ? singularKey : pluralKey, count);
+        return inst.Format(state.PluralRule(count, 2) == 0 ? singularKey : pluralKey, count);
     }
 
     static PluralForms GetOrAddPluralForms(LocaleState state, string key, string raw) =>

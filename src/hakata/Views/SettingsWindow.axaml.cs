@@ -68,10 +68,18 @@ public partial class SettingsWindow : Window
             viewModel.About.UpdateFound -= OnUpdateFound;
             search.Dispose();
             DataContext = null;
+            ProvidersPageView.DataContext = null;
+            ModelsPageView.DataContext = null;
+            SpeechPageView.DataContext = null;
+            TranslationPageView.DataContext = null;
+            QuickTranslatePageView.DataContext = null;
+            DisplayPageView.DataContext = null;
+            SecurityPageView.DataContext = null;
             ProfilesPageView.DataContext = null;
             PresetsPageView.DataContext = null;
             GlossaryPageView.DataContext = null;
             AboutPageView.DataContext = null;
+            Content = null;
             viewModel.Dispose();
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -174,6 +182,19 @@ public partial class SettingsWindow : Window
                 return;
             if (search.ClearIfActive())
                 return;
+            if (viewModel.Glossary.DeleteArmed ||
+                viewModel.Presets.DeleteArmed ||
+                viewModel.Profiles.DeleteArmed ||
+                viewModel.Profiles.PasswordArmed ||
+                viewModel.Profiles.BulkDeleteArmed)
+            {
+                viewModel.Glossary.DeleteArmed = false;
+                viewModel.Presets.DeleteArmed = false;
+                viewModel.Profiles.DeleteArmed = false;
+                viewModel.Profiles.PasswordArmed = false;
+                viewModel.Profiles.BulkDeleteArmed = false;
+                return;
+            }
             if (ReferenceEquals(Tabs.SelectedItem, ProfilesTab) && viewModel.Profiles.IsCloning)
             {
                 viewModel.Profiles.CancelCloneCommand.Execute(null);

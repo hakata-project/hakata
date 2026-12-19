@@ -924,4 +924,27 @@ public partial class SelfTest
         Assert.NotNull(seenUsage);
         Assert.True(seenUsage!.Estimated);
     }
+
+    [Fact]
+    public void LanguageRouteRuleDefaultsAvoidAbkhazianAndRejectDuplicates()
+    {
+        var settings = new AppSettings
+        {
+            SourceLang = "auto",
+            TargetLang = "en",
+            Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+        };
+        using var client = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), client);
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        Assert.Single(vm.LanguageRouteRules);
+        Assert.NotEqual("ab", vm.LanguageRouteRules[0].Source?.Iso);
+        Assert.NotEqual("ab", vm.LanguageRouteRules[0].Target?.Iso);
+
+        vm.AddLanguageRouteRuleCommand.Execute(null);
+        vm.LanguageRouteRules[1].Source = vm.LanguageRouteRules[0].Source;
+        vm.SaveCommand.Execute(null);
+        Assert.True(vm.IsError);
+        Assert.Equal(3, vm.SettingsTab);
+    }
 }

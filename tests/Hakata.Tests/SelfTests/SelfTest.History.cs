@@ -132,7 +132,7 @@ public partial class SelfTest
         Assert.True(ReferenceEquals(vm.SelectedEntry, picked), "sidebar: the picked entry survives a refresh that adds rows");
 
         vm.ClearCommand.Execute(null);
-        Assert.True(history.Entries.Count == 2 && vm.ClearButtonText == "Confirm?", "sidebar: clear asks before deleting");
+        Assert.True(history.Entries.Count == 2 && vm.ClearButtonText == "Clear all (2)?", "sidebar: clear asks before deleting");
         vm.ClearCommand.Execute(null);
         Assert.True(history.Entries.Count == 0 && vm.IsEmpty, "sidebar: the second clear wipes the history");
         Assert.True(vm.FavoriteText.Contains("Favorite"), "sidebar: the star button still labels itself");

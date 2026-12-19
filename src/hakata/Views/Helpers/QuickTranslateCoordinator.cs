@@ -92,6 +92,8 @@ internal sealed class QuickTranslateCoordinator
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
+        quickToast?.Close();
+        quickToast = null;
         var text = "";
         var clipboardRead = false;
         if (TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
@@ -109,6 +111,8 @@ internal sealed class QuickTranslateCoordinator
                 var pinnedTrigger = new QuickTranslateTrigger(text, IntPtr.Zero, pinnedCursor, FromDoubleCopy: false);
                 var hasText = !string.IsNullOrWhiteSpace(text);
                 ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, preserveExisting: fromClipboard && !hasText);
+                if (fromClipboard && !hasText)
+                    pinnedVm.Status = Loc.T("Quick_ClipboardEmpty");
                 return;
             }
         }
@@ -133,6 +137,8 @@ internal sealed class QuickTranslateCoordinator
             var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
             var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
             ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
+            if (fromClipboard && string.IsNullOrWhiteSpace(text))
+                vm.Status = Loc.T("Quick_ClipboardEmpty");
             showed = true;
         }
         finally
@@ -241,6 +247,19 @@ internal sealed class QuickTranslateCoordinator
                 // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
                 toast.Close();
                 toast = null;
+                if (TryGetPinnedPopup(out var pinnedFallback, out var pinnedFallbackVm))
+                {
+                    quickTargetPid = trigger.TargetPid;
+                    pinnedFallbackVm.SourceText = vm.SourceText;
+                    pinnedFallbackVm.OutputText = vm.OutputText;
+                    pinnedFallbackVm.TargetWindow = trigger.TargetWindow;
+                    pinnedFallbackVm.Status = vm.Status;
+                    pinnedFallbackVm.IsError = vm.IsError;
+                    if (!pinnedFallback.IsVisible)
+                        pinnedFallback.Show();
+                    pinnedFallback.Activate();
+                    return;
+                }
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);
                 showed = true;
                 return;

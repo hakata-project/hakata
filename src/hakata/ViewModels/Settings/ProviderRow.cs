@@ -60,7 +60,7 @@ public sealed partial class ProviderRow : Observable
     [ObservableProperty] private bool isTesting;
     [ObservableProperty] private string rowStatus = "";
     [ObservableProperty] private string rowStatusDetail = "";
-    [ObservableProperty] private bool rowStatusOk;
+    [ObservableProperty] private bool keyRevealed;
 
     public MaterialIconKind ExpandIcon => IsExpanded ? MaterialIconKind.ChevronUp : MaterialIconKind.ChevronDown;
     public bool IsPrimary => owner.Rows.Count > 0 && ReferenceEquals(owner.Rows[0], this);
@@ -136,15 +136,15 @@ public sealed partial class ProviderRow : Observable
     /// <summary>The name as the dialog and the stored slots spell it.</summary>
     public string Label => (Name?.Trim() ?? "") is { Length: > 0 } name ? name : Loc.T("SettingsVM_ProviderRow_UnnamedProvider");
 
-    // the mask is one switch for the whole list, but a row can only see its own data context
-    public bool KeyRevealed => owner.KeyRevealed;
-    public string KeyToggleText => owner.KeyToggleText;
-    public MaterialIconKind KeyIcon => owner.KeyIcon;
-    public IRelayCommand ToggleKeyCommand => owner.ToggleKeyCommand;
+    [ObservableProperty] private bool rowStatusOk;
+    public string KeyToggleText => KeyRevealed ? Loc.T("SettingsVM_Providers_Hide") : Loc.T("SettingsVM_Providers_Show");
+    public MaterialIconKind KeyIcon => KeyRevealed ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
 
-    /// <summary>Called by the list when the reveal switch flips, so every row's mask follows it.</summary>
-    internal void RaiseKeyVisibility() =>
-        Notify(nameof(KeyRevealed), nameof(KeyToggleText), nameof(KeyIcon));
+    [RelayCommand]
+    void ToggleKey() => KeyRevealed = !KeyRevealed;
+
+    partial void OnKeyRevealedChanged(bool value) =>
+        Notify(nameof(KeyToggleText), nameof(KeyIcon));
 
     string ModelKey => Model?.Trim() ?? "";
 

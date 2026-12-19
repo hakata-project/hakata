@@ -457,7 +457,7 @@
     <value>{0} はシンボリックリンクのため開けません</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} は大きすぎて読み込めません</value>
+    <value>{0} は大きすぎて読み込めません (最大 1 MB)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>翻訳</value>
@@ -1480,7 +1480,7 @@
     <value>言語</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>閉じる時にトレイへ最小化</value>
+    <value>閉じる時にトレイへ格納</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>メインウィンドウを閉じても終了せずシステムトレイに隠します</value>
@@ -1489,7 +1489,7 @@
     <value>閉じた時にメインウィンドウをシステムトレイへ格納します。終了するにはトレイメニューの「終了」を使用してください</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>閉じる時にトレイへ最小化</value>
+    <value>閉じる時にトレイへ格納</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>クイック翻訳起動時の動作</value>
@@ -3447,7 +3447,7 @@
     <value>クリア</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>すべての履歴を削除するには、もう一度「クリア」をクリックしてください</value>
+    <value>すべての履歴を削除するには「確認」をクリックしてください</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>履歴をクリアしました</value>
@@ -4065,7 +4065,7 @@
     <value>現在の訳文との違いを強調表示します</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>3つの別の翻訳案をリクエスト</value>
+    <value>{0}つの別の翻訳案をリクエスト</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>別の翻訳案</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>クイック翻訳の推論レベル（任意）</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>{0} の自動検出ルールが重複しています。</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>フォルダーはここにはドロップできません: {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>バイナリファイルは読み込めません: {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>すべて削除 ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>翻訳をクリップボードにコピー</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>クリップボードにテキストがありません</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>ソース言語と重ならないよう翻訳先を {0} に変更しました</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>代替の翻訳先言語を使用: {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>モデルがまだ読み込まれていません — 下の「テストしてモデルを読み込む」をクリックするか、モデル ID を入力してください。</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>選択した履歴項目を削除</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>音声を再生成 (キャッシュをスキップ)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>ピッカーでお気に入り / 検索クリア</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>プリセット: {0}</value>
   </data>
 </root>

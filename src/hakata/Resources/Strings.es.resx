@@ -457,7 +457,7 @@
     <value>{0} es un enlace simbólico y no se abrirá</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} es demasiado grande para cargarlo</value>
+    <value>{0} es demasiado grande para cargarlo (máx. 1 MB)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>Traducir</value>
@@ -1480,7 +1480,7 @@
     <value>Idioma</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>Minimizar a la bandeja al cerrar</value>
+    <value>Cerrar en la bandeja</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>Cerrar la ventana principal la oculta en la bandeja en lugar de salir</value>
@@ -1489,7 +1489,7 @@
     <value>Oculta la ventana principal en la bandeja del sistema al cerrarla; usa Salir en el menú de la bandeja para cerrar la app</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>Minimizar a la bandeja al cerrar</value>
+    <value>Cerrar en la bandeja</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>Acción al activar traducción rápida</value>
@@ -3447,7 +3447,7 @@
     <value>Limpiar</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>Haz clic en Limpiar de nuevo para borrar todo el historial</value>
+    <value>Haz clic en Confirmar para borrar todo el historial</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>Historial limpiado</value>
@@ -4065,7 +4065,7 @@
     <value>Resaltar las diferencias respecto a la traducción actual</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>Solicitar 3 versiones alternativas</value>
+    <value>Solicitar {0} versiones alternativas</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>Traducciones alternativas</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>Esfuerzo de razonamiento opcional para traducción rápida</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>Regla de detección automática duplicada para {0}.</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>No se pueden soltar carpetas aquí: {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>No se pueden cargar archivos binarios: {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>¿Borrar todo ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>Copiar traducción al portapapeles</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>El portapapeles no contiene texto</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>Destino cambiado a {0} para evitar coincidir con el origen</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>Usando idioma de destino alternativo: {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Aún no hay modelos cargados: haz clic en Probar y cargar modelos abajo o escribe un ID de modelo.</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>Eliminar entrada de historial seleccionada</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>Regenerar audio (omitir caché)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>Destacar fila / Limpiar búsqueda en selectores</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>Preajuste: {0}</value>
   </data>
 </root>

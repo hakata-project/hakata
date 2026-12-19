@@ -75,6 +75,20 @@ public class IconButton : Button
         set => SetValue(IconSizeProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Label is { Length: > 0 } && fontSizeSubscription is null)
+            Rebuild();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        fontSizeSubscription?.Dispose();
+        fontSizeSubscription = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     void Rebuild()
     {
         fontSizeSubscription?.Dispose();

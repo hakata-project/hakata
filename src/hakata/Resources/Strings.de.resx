@@ -457,7 +457,7 @@
     <value>{0} ist ein symbolischer Link und wird nicht geöffnet</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>{0} ist zum Laden zu groß</value>
+    <value>{0} ist zum Laden zu groß (max. 1 MB)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>Übersetzen</value>
@@ -1480,7 +1480,7 @@
     <value>Sprache</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>Beim Schließen in Infobereich minimieren</value>
+    <value>In den Infobereich schließen</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>Schließen des Hauptfensters blendet es in den Infobereich aus, statt die App zu beenden</value>
@@ -1489,7 +1489,7 @@
     <value>Hauptfenster beim Schließen in den Infobereich ausblenden; zum Beenden „Beenden“ im Infobereichsmenü wählen</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>In Infobereich minimieren</value>
+    <value>In den Infobereich schließen</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>Aktion beim Auslösen der Schnellübersetzung</value>
@@ -3447,7 +3447,7 @@
     <value>Leeren</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>Erneut auf „Leeren“ klicken, um den gesamten Verlauf zu löschen</value>
+    <value>Auf „Bestätigen“ klicken, um den gesamten Verlauf zu löschen</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>Verlauf geleert</value>
@@ -4065,7 +4065,7 @@
     <value>Unterschiede zur aktuellen Übersetzung hervorheben</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>3 alternative Formulierungen anfordern</value>
+    <value>{0} alternative Formulierungen anfordern</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>Alternative Übersetzungen</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>Optionaler Reasoning-Aufwand für Schnellübersetzung</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>Doppelte Auto-Erkennungsregel für {0}.</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>Ordner können hier nicht abgelegt werden: {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>Binärdateien können nicht geladen werden: {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>Alle löschen ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>Übersetzung in die Zwischenablage kopieren</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>Zwischenablage enthält keinen Text</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>Ziel auf {0} geändert, um die Quellsprache zu vermeiden</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>Ersatz-Zielsprache wird verwendet: {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Noch keine Modelle geladen — klicken Sie unten auf „Testen &amp; Modelle laden“ oder geben Sie eine Modell-ID ein.</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>Ausgewählten Verlaufseintrag löschen</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>Audio neu erstellen (Cache umgehen)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>Eintrag favorisieren / Suche in Listen leeren</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>Vorlage: {0}</value>
   </data>
 </root>

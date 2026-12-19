@@ -31,6 +31,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     internal QuickTranslateWindow? QuickPopup => quickTranslate.QuickPopup;
     string? activeHotkeyError;
     internal string? ActiveHotkeyError => activeHotkeyError;
+    bool wasMaximizedBeforeTray;
 
     /// <summary>The keyboard shortcuts' window-side capabilities (see TranslateViewModel.Keyboard.cs).</summary>
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
@@ -128,6 +129,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             if (e.PropertyName == nameof(ChromeViewModel.SidebarVisible) ||
                 e.PropertyName == nameof(ChromeViewModel.SidebarWidth))
                 ApplySidebarColumn();
+            if (e.PropertyName == nameof(ChromeViewModel.SidebarVisible) &&
+                !ViewModel.Chrome.SidebarVisible &&
+                SidebarView.IsKeyboardFocusWithin)
+                WorkspaceView.FocusInput();
         };
         SidebarSplitter.DragCompleted += (_, _) =>
             ViewModel.Chrome.SidebarWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
@@ -206,9 +211,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         disarmTimer.Tick += (_, _) =>
         {
             disarmTimer.Stop();
+            var wasClearArmed = ViewModel.History.ClearArmed;
             ViewModel.History.ClearArmed = false;
             ViewModel.History.DeleteArmed = false;
             ViewModel.Presets.DeleteArmed = false;
+            if (wasClearArmed && string.Equals(ViewModel.Status, Loc.T("VM_History_ClearConfirmStatus"), StringComparison.Ordinal))
+                ViewModel.Status = "";
         };
         ViewModel.History.PropertyChanged += (_, e) =>
         {
@@ -538,6 +546,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         if (closed || settingsOpen) return;
         ViewModel.CommitOutputEdit();
+        wasMaximizedBeforeTray = WindowState == WindowState.Maximized;
         if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
         try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
         agoTimer.Stop();
@@ -552,7 +561,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ViewModel.History.RefreshAgo();
         if (!agoTimer.IsEnabled) agoTimer.Start();
         if (WindowState == WindowState.Minimized)
-            WindowState = settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
+            WindowState = wasMaximizedBeforeTray || settingsService.Settings.WindowMaximized ? WindowState.Maximized : WindowState.Normal;
+        else if (wasMaximizedBeforeTray && WindowState == WindowState.Normal)
+            WindowState = WindowState.Maximized;
         Activate();
         var topDialog = OwnedWindows.LastOrDefault(w => w.IsVisible);
         if (topDialog is not null)

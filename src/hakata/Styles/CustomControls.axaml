@@ -95,7 +95,8 @@
         <Setter Property="AutomationProperties.Name" Value="{Binding Label, RelativeSource={RelativeSource Self}}"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                <Border Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                        CornerRadius="4" Padding="{TemplateBinding Padding}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <mi:MaterialIcon x:Name="PART_CollapsedIcon" Kind="ChevronRight" IconSize="15"
                                          Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
@@ -110,6 +111,9 @@
     </Style>
     <Style Selector="c|DisclosureToggle:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="c|DisclosureToggle:focus-visible /template/ Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
     </Style>
     <Style Selector="c|DisclosureToggle:disabled">
         <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
@@ -171,7 +175,7 @@
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                             <TextBlock Text="{TemplateBinding Header}" Classes="title" VerticalAlignment="Center"/>
                             <ContentPresenter Grid.Column="1" Content="{TemplateBinding HeaderActions}" VerticalAlignment="Center"/>
-                            <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" VerticalAlignment="Center"
+                            <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" MinWidth="24" MinHeight="24" VerticalAlignment="Center"
                                           Command="{TemplateBinding CloseCommand}"
                                           ToolTip.Tip="{TemplateBinding CloseTip}"
                                           AutomationProperties.Name="{TemplateBinding CloseAutomationName}"/>
@@ -207,6 +211,10 @@
     <Style Selector="c|HelpDot:pointerover,
                      c|HelpDot:focus">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="c|HelpDot:focus-visible">
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
     </Style>
     <Style Selector="c|HelpDot:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                      c|HelpDot:focus /template/ ContentPresenter#PART_ContentPresenter">

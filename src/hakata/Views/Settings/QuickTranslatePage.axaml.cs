@@ -32,6 +32,17 @@ public partial class QuickTranslatePage : UserControl
             if (isRecordingHotkey)
                 StopRecording(restorePrevious: true);
         };
+        Loc.SubscribeWeak(this, static p => p.RefreshHotkeyLabels());
+    }
+
+    void RefreshHotkeyLabels()
+    {
+        GlobalHotkeyBox.PlaceholderText = isRecordingHotkey
+            ? Loc.T("Settings_Display_Shortcut_Recording")
+            : Loc.T("Settings_Display_Shortcut_Placeholder");
+        RecordHotkeyButton.Label = isRecordingHotkey
+            ? Loc.T("Common_Cancel")
+            : Loc.T("Settings_Display_Shortcut_Record");
     }
 
     void OnRecordHotkeyClick(object? sender, RoutedEventArgs e)

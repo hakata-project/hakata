@@ -94,18 +94,18 @@
                     <TextBlock Classes="field" Text="{Binding CostShort}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <c:IconButton Icon="ContentCopy" IconSize="13" Padding="4,0" MinHeight="0"
+                    <c:IconButton Icon="ContentCopy" IconSize="13" Padding="4,0" MinWidth="24" MinHeight="24"
                                   VerticalAlignment="Center" Classes="rowAction quiet"
                                   IsVisible="{Binding HasOutputPreview}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.CopyOutputForCommand}"
                                   CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_CopyTranslation}"
                                   AutomationProperties.Name="{loc:Tr History_CopyEntryTranslationName}"/>
-                    <c:IconButton Icon="StarOutline" Padding="4,0" MinHeight="0"
+                    <c:IconButton Icon="StarOutline" Padding="4,0" MinWidth="24" MinHeight="24"
                                   VerticalAlignment="Center" Classes="rowAction quiet" IsVisible="{Binding !Favorite}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
                                   CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_AddToFavorites}"
                                   AutomationProperties.Name="{loc:Tr History_AddEntryToFavoritesName}"/>
-                    <c:IconButton Icon="Star" Padding="4,0" MinHeight="0"
+                    <c:IconButton Icon="Star" Padding="4,0" MinWidth="24" MinHeight="24"
                                   VerticalAlignment="Center" Classes="quiet starred" IsVisible="{Binding Favorite}"
                                   Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
                                   CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_RemoveFromFavorites}"

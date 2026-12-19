@@ -142,6 +142,8 @@ public sealed class GlossaryEntry : INotifyPropertyChanged
         ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
 
     void Notify(params string[] names) => ModelNotify.Notify(this, PropertyChanged, names);
+
+    public void RefreshLocalizedLabels() => Notify(nameof(RuleSummary), nameof(PairLabel));
 }
 
 /// <summary>Per-request translation options.</summary>

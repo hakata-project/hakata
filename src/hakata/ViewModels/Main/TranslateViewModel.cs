@@ -159,7 +159,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         secretGuard = new SecretGuardViewModel(settings);
         secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
         statusSink = new(message => Status = message, error => IsError = error,
-            detail => StatusDetail = detail, tab => StatusSettingsTab = tab);
+            detail => StatusDetail = detail, tab => StatusSettingsTab = tab,
+            isError: () => IsError);
 
         SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true, settings.FavoriteLanguages);
         TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
@@ -212,7 +213,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             RefreshSecretDetection();
         Notify(nameof(ModelName), nameof(ModelMenuTitle), nameof(ModelMenuStatus),
             nameof(OptionsSummaryTip), nameof(StatusDisplay), nameof(StatusTip),
-            nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip));
+            nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip),
+            nameof(AlternativesTip));
     }
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
@@ -288,6 +290,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
             OnPropertyChanged(nameof(CanSpeak));
+        else if (e.PropertyName == nameof(SpeakViewModel.IsFetching))
+            OnPropertyChanged(nameof(ShowProgress));
         else if (e.PropertyName == nameof(SpeakViewModel.IsExporting))
         {
             OnPropertyChanged(nameof(ShowProgress));
@@ -302,6 +306,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(IsLongInput));
         OnPropertyChanged(nameof(CanRunSecretAction));
         OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(AlternativesTip));
         NotifySecretCommandsCanExecuteChanged();
         Usage?.RefreshForRoute();
     }
@@ -435,7 +440,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool HasLanguageHint => LanguageHint.Length > 0;
     public bool NotBusy => !IsBusy;
     public bool IsStreamingToShown => IsBusy && shown == run;
-    public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting || Dictation.IsTranscribing;
+    public bool ShowProgress => IsBusy || IsExtraBusy || Speak.IsExporting || Speak.IsFetching || Dictation.IsTranscribing;
     public bool ShowStaleBanner => IsStale && NotBusy;
     public bool ShowStaleStatus => IsStale && !IsBusy && !IsError && showingStaleStatus;
     public bool CanRunSecretAction => HasProvider && NotBusy;
@@ -531,6 +536,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public bool CanExportSound => ExtrasEnabled && !Speak.IsExporting;
 
+    public string AlternativesTip => Loc.T("Workspace_AlternativesTip", settings.Options.AlternativesCount);
+
+    public bool CanApplyAlternative => !IsStale && !IsStreamingToShown;
+
     public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
@@ -563,6 +572,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
+        OnPropertyChanged(nameof(CanApplyAlternative));
         OnPropertyChanged(nameof(CanSpeak));
         NotifyStatusPresentation();
         NotifyExtrasCanExecuteChanged();
@@ -588,8 +598,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         {
             OnPropertyChanged(nameof(OutputHintVisible));
             OnPropertyChanged(nameof(HasOutput));
-            OnPropertyChanged(nameof(CanSpeak));
         }
+        if (string.IsNullOrWhiteSpace(oldValue) != string.IsNullOrWhiteSpace(newValue))
+            OnPropertyChanged(nameof(CanSpeak));
         if (!IsBusy && !IsStale)
         {
             OnPropertyChanged(nameof(ExtrasEnabled));
@@ -598,6 +609,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         }
         if (!suppressOutputEdit && !IsStreamingToShown)
         {
+            ClearBackTranslationState();
+            if (string.IsNullOrEmpty(newValue))
+                IsStale = false;
             if (isPartialFailure)
             {
                 isPartialFailure = false;
@@ -648,6 +662,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         outputDirty = false;
         ClearBackTranslationState();
         History.SaveOutput(entry, text);
+        NotifyRevertState();
     }
 
     void NotifyRevertState(bool includeOriginal = true)
@@ -693,12 +708,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(NotBusy));
         OnPropertyChanged(nameof(IsStreamingToShown));
+        OnPropertyChanged(nameof(CanApplyAlternative));
         TranslateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
+        OnPropertyChanged(nameof(CanApplyAlternative));
         OnPropertyChanged(nameof(CanSpeak));
         OnPropertyChanged(nameof(CanRunSecretAction));
         OnPropertyChanged(nameof(CanRetry));

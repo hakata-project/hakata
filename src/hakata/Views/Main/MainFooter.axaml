@@ -12,7 +12,7 @@
       <Grid Grid.Row="0" Height="6">
         <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,3" VerticalAlignment="Top"
                      IsVisible="{Binding ShowProgress}" Background="Transparent"
-                     Foreground="{DynamicResource Accent}" AutomationProperties.Name="{loc:Tr Footer_ProgressName}"/>
+                     Foreground="{DynamicResource AccentForeground}" AutomationProperties.Name="{loc:Tr Footer_ProgressName}"/>
       </Grid>
 
       <!-- Dedicated full-width status bar when an error is shown or footer is narrow -->
@@ -23,7 +23,7 @@
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
             <TextBlock Classes="field" x:Name="CharCount" Text="{Binding CharCount}"
                        VerticalAlignment="Center"/>
-            <Button x:Name="UsageChip" Classes="linkButton"
+            <Button x:Name="UsageChip" Classes="linkButton" IsEnabled="{Binding HasProvider}"
                     VerticalAlignment="Center" AutomationProperties.Name="{loc:Tr Footer_UsageChipName}"
                     ToolTip.Tip="{loc:Tr Footer_UsageChipTip}">
               <StackPanel Orientation="Horizontal" Spacing="4">

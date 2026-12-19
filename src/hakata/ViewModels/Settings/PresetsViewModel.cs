@@ -159,7 +159,11 @@ public sealed partial class PresetsViewModel : Observable
     // hotkeys (Ctrl+1..9, Ctrl+P) reach the picker even when the options panel is hidden
     public void SelectIndex(int index)
     {
-        if (index >= 0 && index < Items.Count) SelectedPreset = Items[index];
+        if (index >= 0 && index < Items.Count)
+        {
+            SelectedPreset = Items[index];
+            report?.Invoke(Loc.T("VM_Preset_Activated", SelectedPreset.Name));
+        }
     }
 
     public void CycleNext()
@@ -167,6 +171,7 @@ public sealed partial class PresetsViewModel : Observable
         if (Items.Count == 0) return;
         var i = SelectedPreset is { } selected ? Items.IndexOf(selected) : -1;
         SelectedPreset = Items[(i + 1) % Items.Count]; // IndexOf -1 (nothing selected) wraps to the first
+        report?.Invoke(Loc.T("VM_Preset_Activated", SelectedPreset.Name));
     }
 
     /// <summary>Re-reads the settings list (another window may have edited it) and re-resolves the selection.

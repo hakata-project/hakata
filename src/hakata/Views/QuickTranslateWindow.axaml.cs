@@ -19,7 +19,6 @@ public partial class QuickTranslateWindow : Window
     bool hasBeenActivated;
     bool isClosed;
     bool userInteractedWithSource;
-    bool hasStartedStreaming;
     bool userResized;
     PixelPoint? anchorCursor;
     bool placedAboveCursor;
@@ -45,7 +44,6 @@ public partial class QuickTranslateWindow : Window
         void OnTriggerLoaded(object? sender, EventArgs e)
         {
             userInteractedWithSource = false;
-            hasStartedStreaming = false;
             outputScrollPin.Reset();
             ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
             ScheduleInitialFocus();
@@ -65,8 +63,6 @@ public partial class QuickTranslateWindow : Window
             }
             else if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && viewModel.IsBusy)
             {
-                if (!string.IsNullOrEmpty(viewModel.OutputText))
-                    hasStartedStreaming = true;
                 outputScrollPin.ScrollToEndIfPinned();
             }
         }
@@ -239,7 +235,8 @@ public partial class QuickTranslateWindow : Window
 
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (!IsVisible || userResized || !e.HeightChanged || e.NewSize.Height <= e.PreviousSize.Height) return;
+        if (!IsVisible || userResized || !e.HeightChanged) return;
+        if (!placedAboveCursor && e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
 
@@ -257,7 +254,7 @@ public partial class QuickTranslateWindow : Window
             {
                 y = cursor.Y - popupHeight - pad;
             }
-            else if (!hasStartedStreaming && Position.Y + popupHeight > area.Bottom && cursor.Y - popupHeight - pad >= area.Y)
+            else if (Position.Y + popupHeight > area.Bottom && cursor.Y - popupHeight - pad >= area.Y)
             {
                 placedAboveCursor = true;
                 y = cursor.Y - popupHeight - pad;

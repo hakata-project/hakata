@@ -186,7 +186,9 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         _ => Loc.T("VM_History_CurrentFavoriteTipEmpty"),
     };
     // short label: the rail is 210px and "Clear history" beside "Unfavorite" overflows the row
-    public string ClearButtonText => ClearArmed ? Loc.T("VM_History_Confirm") : Loc.T("VM_History_Clear");
+    public string ClearButtonText => ClearArmed
+        ? Loc.T("VM_History_ClearConfirmCount", history.Entries.Count)
+        : Loc.T("VM_History_Clear");
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string ClearTip => ClearArmed

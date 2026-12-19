@@ -457,7 +457,7 @@
     <value>{0} является символьной ссылкой и не будет открыт</value>
   </data>
   <data name="Main_DropTooLargeError" xml:space="preserve">
-    <value>Файл {0} слишком велик для загрузки</value>
+    <value>{0} слишком велик для загрузки (макс. 1 МБ)</value>
   </data>
   <data name="Main_HeaderTitle" xml:space="preserve">
     <value>Перевод</value>
@@ -1480,7 +1480,7 @@
     <value>Язык</value>
   </data>
   <data name="Settings_Display_MinToTray_AutoName" xml:space="preserve">
-    <value>Сворачивать в трей при закрытии</value>
+    <value>Закрывать в трей</value>
   </data>
   <data name="Settings_Display_MinToTray_Desc" xml:space="preserve">
     <value>Закрытие главного окна скрывает его в трей вместо выхода</value>
@@ -1489,7 +1489,7 @@
     <value>Скрывать главное окно в системный трей при закрытии; для выхода выберите «Выход» в меню трея</value>
   </data>
   <data name="Settings_Display_MinToTray_Title" xml:space="preserve">
-    <value>Сворачивать в трей при закрытии</value>
+    <value>Закрывать в трей</value>
   </data>
   <data name="Settings_Display_OnTrigger_AutoName" xml:space="preserve">
     <value>Действие при вызове быстрого перевода</value>
@@ -3447,7 +3447,7 @@
     <value>Очистить</value>
   </data>
   <data name="VM_History_ClearConfirmStatus" xml:space="preserve">
-    <value>Нажмите «Очистить» ещё раз, чтобы удалить всю историю</value>
+    <value>Нажмите «Подтвердить», чтобы удалить всю историю</value>
   </data>
   <data name="VM_History_ClearedStatus" xml:space="preserve">
     <value>История очищена</value>
@@ -4065,7 +4065,7 @@
     <value>Подсветить отличия относительно текущего перевода</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
-    <value>Запросить 3 альтернативных варианта перевода</value>
+    <value>Запросить {0} альтернативных варианта перевода</value>
   </data>
   <data name="Workspace_AlternativesTitle" xml:space="preserve">
     <value>Альтернативные переводы</value>
@@ -4539,10 +4539,10 @@
     <value>Выделенная модель Quick Translate</value>
   </data>
   <data name="Settings_Tab_QuickTranslate" xml:space="preserve">
-    <value>Quick Translate</value>
+    <value>Быстрый перевод</value>
   </data>
   <data name="Settings_Quick_Title" xml:space="preserve">
-    <value>Quick Translate</value>
+    <value>Быстрый перевод</value>
   </data>
   <data name="Settings_Quick_Subtitle" xml:space="preserve">
     <value>Глобальный запуск, языки, заготовка и выделенная модель для быстрого перевода.</value>
@@ -4762,5 +4762,44 @@
   </data>
   <data name="Settings_Quick_Effort_Desc" xml:space="preserve">
     <value>Уровень рассуждения для Quick Translate (опционально)</value>
+  </data>
+  <data name="Validation_DuplicateLanguageRule" xml:space="preserve">
+    <value>Дублирующееся правило автоопределения для {0}.</value>
+  </data>
+  <data name="Main_DropFolderError" xml:space="preserve">
+    <value>Папки нельзя перетащить сюда: {0}</value>
+  </data>
+  <data name="Main_DropBinaryError" xml:space="preserve">
+    <value>Двоичные файлы нельзя загрузить: {0}</value>
+  </data>
+  <data name="VM_History_ClearConfirmCount" xml:space="preserve">
+    <value>Удалить всё ({0})?</value>
+  </data>
+  <data name="Quick_CopyTipPinned" xml:space="preserve">
+    <value>Скопировать перевод в буфер обмена</value>
+  </data>
+  <data name="Quick_ClipboardEmpty" xml:space="preserve">
+    <value>В буфере обмена нет текста</value>
+  </data>
+  <data name="Quick_TargetFlippedHint" xml:space="preserve">
+    <value>Язык перевода изменён на {0}, чтобы не совпадал с исходным</value>
+  </data>
+  <data name="Quick_TargetFallbackHint" xml:space="preserve">
+    <value>Используется резервный язык перевода: {0}</value>
+  </data>
+  <data name="Onboarding_ModelPicker_EmptyHint" xml:space="preserve">
+    <value>Модели ещё не загружены — нажмите «Проверить и загрузить модели» ниже или введите ID модели.</value>
+  </data>
+  <data name="Main_ShortcutDeleteHistory" xml:space="preserve">
+    <value>Удалить выбранную запись истории</value>
+  </data>
+  <data name="Main_ShortcutSpeakForce" xml:space="preserve">
+    <value>Пересоздать аудио (в обход кэша)</value>
+  </data>
+  <data name="Main_ShortcutPickerActions" xml:space="preserve">
+    <value>Избранное / Очистить поиск в списках</value>
+  </data>
+  <data name="VM_Preset_Activated" xml:space="preserve">
+    <value>Пресет: {0}</value>
   </data>
 </root>

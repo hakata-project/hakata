@@ -8,8 +8,10 @@
     <Border Grid.Row="0" Classes="dialog">
       <StackPanel Spacing="6">
         <TextBlock x:Name="TitleText" Classes="dialogTitle" TextWrapping="Wrap"/>
-        <TextBlock x:Name="MessageText" Classes="small" Foreground="{DynamicResource TextMuted}"
-                   TextWrapping="Wrap" LineHeight="18"/>
+        <ScrollViewer MaxHeight="340" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <SelectableTextBlock x:Name="MessageText" Classes="small" Foreground="{DynamicResource TextMuted}"
+                               TextWrapping="Wrap" LineHeight="18"/>
+        </ScrollViewer>
       </StackPanel>
     </Border>
     <Border Grid.Row="1" Classes="dialogFooter">

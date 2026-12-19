@@ -97,6 +97,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string StatusTip => StatusDetail ?? Status;
     public bool HasStatusSettingsTab => IsError && StatusSettingsTab is not null;
     public MaterialIconKind PinWindowIcon => IsPinned ? MaterialIconKind.Pin : MaterialIconKind.PinOutline;
+    public string CopyTip => IsPinned
+        ? Loc.T("Quick_CopyTipPinned")
+        : Loc.T("Quick_CopyTip");
     public string PinWindowTip => IsPinned
         ? Loc.T("VM_Quick_UnpinWindowTip")
         : Loc.T("VM_Quick_PinWindowTip");
@@ -220,7 +223,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         if (HasSecretWarning)
             RefreshSecretDetection();
         Notify(nameof(DetectedBadgeText), nameof(PasteTip), nameof(LanguageSummary),
-            nameof(PinTargetTip), nameof(PinWindowTip), nameof(CollapseSourceTip),
+            nameof(PinTargetTip), nameof(PinWindowTip), nameof(CopyTip), nameof(CollapseSourceTip),
             nameof(TargetFavoriteTip), nameof(ModelLabel));
     }
 
@@ -253,7 +256,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnStatusDetailChanged(string? value) => OnPropertyChanged(nameof(StatusTip));
     partial void OnStatusSettingsTabChanged(int? value) => OnPropertyChanged(nameof(HasStatusSettingsTab));
     partial void OnIsErrorChanged(bool value) => OnPropertyChanged(nameof(HasStatusSettingsTab));
-    partial void OnIsPinnedChanged(bool value) => Notify(nameof(PinWindowIcon), nameof(PinWindowTip));
+    partial void OnIsPinnedChanged(bool value) => Notify(nameof(PinWindowIcon), nameof(PinWindowTip), nameof(CopyTip));
     partial void OnIsSourceCollapsedChanged(bool value) => Notify(nameof(CollapseSourceIcon), nameof(CollapseSourceTip));
     partial void OnTranslitTargetChanged(string value) => OnPropertyChanged(nameof(HasTranslitTarget));
     partial void OnIsBusyChanged(bool value) => Notify(nameof(IsOutputStale), nameof(CanSpeak));
@@ -953,7 +956,6 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         IsBusy = true;
         IsError = false;
         Status = runningStatus;
-        OutputText = "";
         TranslitTarget = "";
         RuleBadgeText = "";
         SetDetectedIso("");
@@ -1012,6 +1014,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             {
                 if (preflight.ChangeKind == RouteTargetChangeKind.Ruled)
                     RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(preflight.LocalDetectedIso!), LanguageNames.Label(to));
+                else if (preflight.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
+                    RuleBadgeText = Loc.T("Quick_TargetFlippedHint", LanguageNames.Label(to));
+                else if (preflight.ChangeKind == RouteTargetChangeKind.FallbackSmartTarget)
+                    RuleBadgeText = Loc.T("Quick_TargetFallbackHint", LanguageNames.Label(to));
                 SetTargetSelection(to);
             }
 
@@ -1049,6 +1055,10 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     {
                         if (resolved.ChangeKind == RouteTargetChangeKind.Ruled)
                             RuleBadgeText = Loc.T("VM_Translate_RuleRouted", LanguageNames.Label(detectedIso), LanguageNames.Label(resolved.Target));
+                        else if (resolved.ChangeKind == RouteTargetChangeKind.FlippedToMismatch)
+                            RuleBadgeText = Loc.T("Quick_TargetFlippedHint", LanguageNames.Label(resolved.Target));
+                        else if (resolved.ChangeKind == RouteTargetChangeKind.FallbackSmartTarget)
+                            RuleBadgeText = Loc.T("Quick_TargetFallbackHint", LanguageNames.Label(resolved.Target));
                         to = resolved.Target;
                         SetTargetSelection(to);
                     }

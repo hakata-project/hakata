@@ -33,6 +33,10 @@
     <Style Selector=":is(TabItem).nav:pointerover /template/ Border#Rail">
         <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
     </Style>
+    <Style Selector=":is(TabItem).nav:focus-visible /template/ Border#Rail">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+    </Style>
     <Style Selector=":is(TabItem).nav:selected">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
