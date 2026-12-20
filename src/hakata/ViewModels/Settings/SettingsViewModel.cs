@@ -516,6 +516,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>The dialog owns no window reference: it asks whoever wired it up to close.</summary>
     public event EventHandler? CloseRequested;
 
+    /// <summary>Raised when the About tab discovers, clears, or ignores an available update.</summary>
+    internal event Action<UpdateResponse?>? DiscoveredUpdateChanged;
+
     /// <summary>Raised when a save applied the new settings live but could not persist them: the header
     /// model label is stale until republished the way RefreshProviderLabel does after a successful write.</summary>
     public event Action? LabelRefreshRequested;
@@ -669,7 +672,17 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Presets.PresetCommitted += RefreshQuickPresetChoices;
         Glossary = new GlossaryViewModel(settingsService, m => Say(m), onSaved: ClearFooterError);
         var metadata = new AppMetadata();
-        About = new AboutViewModel(metadata, new UpdateService(metadata, http, settings: settings), settings);
+        var initialUpdate = metadata.APILink.Length > 0 &&
+                            settingsService.DiscoveredUpdate is { } discovered &&
+                            !AboutViewModel.IsSameTag(discovered.Tag, settings.IgnoredUpdateTag)
+            ? discovered
+            : null;
+        About = new AboutViewModel(
+            metadata,
+            new UpdateService(metadata, http, settings: settings),
+            settings,
+            initialUpdate,
+            SyncDiscoveredUpdate);
         IsFirstRun = !settings.HasProvider;
         // first run is provider setup and the About tab is hidden then, so it always opens on Providers
         settingsTab = IsFirstRun ? 0 : Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
@@ -699,6 +712,12 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         // connection-field edit loads the pickers on demand
         loading = false;
         baseline = CaptureSnapshot();
+    }
+
+    void SyncDiscoveredUpdate(UpdateResponse? found)
+    {
+        settingsService.DiscoveredUpdate = found;
+        DiscoveredUpdateChanged?.Invoke(found);
     }
 
     internal static UiLanguageChoice ResolveUiLanguageChoice(string? code)
@@ -989,6 +1008,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RevertPreviewedAppearance();
         settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();
+        About.Dispose();
         Glossary.Dispose();
         if (ownsHttp) http.Dispose();
     }

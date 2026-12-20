@@ -64,6 +64,7 @@ public partial class SettingsWindow : Window
 
         // a release found on the About page opens the update window, owned by this dialog
         viewModel.About.UpdateFound += OnUpdateFound;
+        viewModel.DiscoveredUpdateChanged += OnDiscoveredUpdateChanged;
         // first run is "Set up your provider": what the build is can wait until a provider is on file
         AboutTab.IsVisible = !viewModel.IsFirstRun;
         // profiles can change while the dialog is closed (another instance, the picker): reload on
@@ -115,6 +116,7 @@ public partial class SettingsWindow : Window
         {
             vm.CloseRequested -= OnCloseRequested;
             vm.About.UpdateFound -= OnUpdateFound;
+            vm.DiscoveredUpdateChanged -= OnDiscoveredUpdateChanged;
         }
         ProvidersPageView.SetupWizardRequested -= OnSetupWizardRequested;
         PresetsPageView.Clear();
@@ -137,6 +139,12 @@ public partial class SettingsWindow : Window
         if (Application.Current is App { IsTransitioning: true })
             vm?.SuppressRollbackOnDispose();
         vm?.Dispose();
+    }
+
+    void OnDiscoveredUpdateChanged(UpdateResponse? u)
+    {
+        if (Owner is MainWindow main)
+            main.ViewModel.Chrome.ShowUpdate(u?.Tag ?? "");
     }
 
     void OnUpdateFound(UpdateResponse u)

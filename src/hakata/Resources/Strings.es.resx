@@ -3318,6 +3318,9 @@
   <data name="Updater_DownloadUpdate" xml:space="preserve">
     <value>Descargar actualización</value>
   </data>
+  <data name="Updater_RetryDownload" xml:space="preserve">
+    <value>Reintentar descarga</value>
+  </data>
   <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
     <value>Ignorar esta versión o descartar la descarga</value>
   </data>
@@ -4459,6 +4462,9 @@
   </data>
   <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
     <value>Pulsa «Traducir ejemplo» para verificar tu proveedor.</value>
+  </data>
+  <data name="Onboarding_Sample_EmptyResponse" xml:space="preserve">
+    <value>El proveedor devolvió una respuesta vacía.</value>
   </data>
   <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
     <value>Asistente</value>

@@ -34,6 +34,7 @@ internal static partial class ReleaseNotesFormatter
 
         // a comment spans lines, so it goes before the body is split into them
         text = HtmlComment().Replace(text, string.Empty);
+        text = UnclosedHtmlComment().Replace(text, string.Empty);
 
         var lines = new List<NoteLine>();
         // starts at 1 so the first blank line cannot open the box with a gap
@@ -121,14 +122,15 @@ internal static partial class ReleaseNotesFormatter
             }
             else if (match.Groups["label"].Success)
             {
-                runs.Add(new NoteRun(WebUtility.HtmlDecode(match.Groups["label"].Value), Url: match.Groups["url"].Value));
+                var candidateUrl = WebUtility.HtmlDecode(match.Groups["url"].Value);
+                var safeUrl = LinkGuard.IsFetchableLink(candidateUrl, out _) ? candidateUrl : null;
+                runs.Add(new NoteRun(WebUtility.HtmlDecode(match.Groups["label"].Value), Url: safeUrl));
             }
             else if (match.Groups["auto"].Success)
             {
-                var autoUrl = match.Groups["auto"].Value;
-                var isHttp = autoUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                    || autoUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-                runs.Add(new NoteRun(autoUrl, Url: isHttp ? autoUrl : null));
+                var candidateAuto = WebUtility.HtmlDecode(match.Groups["auto"].Value);
+                var safeUrl = LinkGuard.IsFetchableLink(candidateAuto, out _) ? candidateAuto : null;
+                runs.Add(new NoteRun(candidateAuto, Url: safeUrl));
             }
             else if (match.Groups["br"].Success)
             {
@@ -157,6 +159,9 @@ internal static partial class ReleaseNotesFormatter
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex HtmlComment();
+
+    [GeneratedRegex(@"<!--.*$", RegexOptions.Singleline)]
+    private static partial Regex UnclosedHtmlComment();
 
     [GeneratedRegex(
         @"!\[(?<alt>[^\]]*)\]\([^)]*\)"

@@ -52,36 +52,79 @@ internal interface IUpdateInstaller
     UpdateOutcome DiscardPending();
 }
 
+internal sealed record VelopackRelease(string Version, object Payload);
+
+internal interface IVelopackManager
+{
+    bool IsInstalled { get; }
+    bool HasPendingUpdate { get; }
+    string? PendingVersion { get; }
+    string? PendingFileName { get; }
+    string? PackagesDir { get; }
+    Task<VelopackRelease?> CheckForUpdatesAsync();
+    Task DownloadUpdatesAsync(VelopackRelease release, Action<int> progress, CancellationToken cancellationToken);
+    void WaitExitThenApplyPending(bool silent, bool restart);
+}
+
 internal sealed class VelopackInstaller : IUpdateInstaller
 {
     const int MaxDiscardWalk = 8;
 
-    readonly AppMetadata metadata;
-    // shared by every instance, so the window downloads exactly what the check announced;
-    // guarded by gate because startup check and UI actions run on different threads
-    static readonly object gate = new();
-    static readonly SemaphoreSlim downloadGate = new(1, 1);
-    static UpdateManager? manager;
-    static UpdateInfo? lastInfo;
+    internal sealed class InstallerState
+    {
+        public readonly object Sync = new();
+        public readonly SemaphoreSlim DownloadSemaphore = new(1, 1);
+        public IVelopackManager? Manager;
+        public VelopackRelease? LastInfo;
+    }
+
+    // shared by production instances, so the window downloads what the check announced;
+    // synchronized because startup check and UI actions run on different threads
+    static readonly InstallerState ProductionState = new();
     static volatile AppSettings? configuredSettings;
+
+    readonly AppMetadata metadata;
+    readonly InstallerState state;
+    readonly Func<IVelopackManager> managerFactory;
+    readonly Func<bool> isElevated;
+    readonly string? packagesDirOverride;
 
     public VelopackInstaller(AppMetadata metadata, AppSettings? settings = null)
     {
         this.metadata = metadata;
+        state = ProductionState;
+        managerFactory = () => new RealVelopackManager(
+            new UpdateManager(new GithubSource(metadata.RepoUrl, null, false, new GuardedFileDownloader(metadata.Title))));
+        isElevated = IsProcessElevated;
+        packagesDirOverride = null;
         if (settings is not null) configuredSettings = settings;
     }
 
-    UpdateManager? Manager
+    internal VelopackInstaller(
+        AppMetadata metadata,
+        Func<IVelopackManager> managerFactory,
+        Func<bool>? isElevated = null,
+        string? packagesDirOverride = null,
+        AppSettings? settings = null)
+    {
+        this.metadata = metadata;
+        state = new InstallerState();
+        this.managerFactory = managerFactory;
+        this.isElevated = isElevated ?? IsProcessElevated;
+        this.packagesDirOverride = packagesDirOverride;
+        if (settings is not null) configuredSettings = settings;
+    }
+
+    IVelopackManager? Manager
     {
         get
         {
             try
             {
-                UpdateManager m;
-                lock (gate)
+                IVelopackManager m;
+                lock (state.Sync)
                 {
-                    m = manager ??= new UpdateManager(
-                        new GithubSource(metadata.RepoUrl, null, false, new GuardedFileDownloader(metadata.Title)));
+                    m = state.Manager ??= managerFactory();
                 }
                 return m.IsInstalled ? m : null;
             }
@@ -91,65 +134,73 @@ internal sealed class VelopackInstaller : IUpdateInstaller
 
     public bool IsAvailable => Manager is not null;
 
-    public bool CanStage => IsAvailable && !IsElevated();
+    public bool CanStage => IsAvailable && !isElevated();
 
-    public bool HasPendingUpdate => Manager?.UpdatePendingRestart is not null;
+    public bool HasPendingUpdate => Manager?.HasPendingUpdate == true;
 
-    public string? PendingVersion => Manager?.UpdatePendingRestart?.Version.ToString();
+    public string? PendingVersion => Manager?.PendingVersion;
 
     public async Task<string?> CheckAsync(CancellationToken cancellationToken = default)
     {
         if (Manager is not { } m) return null;
-        // Velopack's check has no cancellation of its own; the token only shortens the wait
-        var info = await WaitWithFaultObservation(m.CheckForUpdatesAsync(), cancellationToken).ConfigureAwait(false);
-        lock (gate) lastInfo = info;
-        return info?.TargetFullRelease.Version.ToString();
+        try
+        {
+            // Velopack's check has no cancellation of its own; the token only shortens the wait
+            var info = await WaitWithFaultObservation(m.CheckForUpdatesAsync(), cancellationToken).ConfigureAwait(false);
+            lock (state.Sync) state.LastInfo = info;
+            return info?.Version;
+        }
+        catch (Exception)
+        {
+            lock (state.Sync) state.LastInfo = null;
+            throw;
+        }
     }
 
     public async Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default)
     {
         // an elevated process never stages: the update applies on the next normal launch
-        if (Manager is not { } m || IsElevated()) return null;
-        await downloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (Manager is not { } m || isElevated()) return null;
+        await state.DownloadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            UpdateInfo? info;
-            lock (gate) info = lastInfo;
+            VelopackRelease? info;
+            lock (state.Sync) info = state.LastInfo;
             if (info is null)
             {
                 info = await WaitWithFaultObservation(m.CheckForUpdatesAsync(), cancellationToken).ConfigureAwait(false);
                 if (info is null) return null;
-                lock (gate) lastInfo = info;
+                lock (state.Sync) state.LastInfo = info;
             }
             try
             {
                 // Velopack verifies each package against the SHA-256 in RELEASES over HTTPS here;
                 // it reports 0-100, the window works in 0-1
                 await m.DownloadUpdatesAsync(info, p => progress.Report(p / 100.0), cancellationToken).ConfigureAwait(false);
-                return info.TargetFullRelease.Version.ToString();
+                return info.Version;
             }
             catch (Exception)
             {
-                // clear a potentially stale UpdateInfo so a retry queries fresh release metadata
-                lock (gate)
+                // clear a potentially stale Release so a retry queries fresh release metadata
+                lock (state.Sync)
                 {
-                    if (ReferenceEquals(lastInfo, info)) lastInfo = null;
+                    if (ReferenceEquals(state.LastInfo, info)) state.LastInfo = null;
                 }
                 throw;
             }
         }
         finally
         {
-            downloadGate.Release();
+            state.DownloadSemaphore.Release();
         }
     }
 
     public bool WaitExitThenApply()
     {
-        if (Manager is not { UpdatePendingRestart: { } pending } m || IsElevated()) return false;
+        if (Manager is not { HasPendingUpdate: true } m || isElevated()) return false;
         try
         {
-            m.WaitExitThenApplyUpdates(pending, silent: true, restart: true);
+            m.WaitExitThenApplyPending(silent: true, restart: true);
             return true;
         }
         catch (Exception)
@@ -164,20 +215,21 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         if (Manager is not { } m) return UpdateOutcome.NothingToDo;
         try
         {
-            if (VelopackLocator.Current.PackagesDir is not { Length: > 0 } packagesDir) return UpdateOutcome.Failed;
+            var packagesDir = packagesDirOverride ?? m.PackagesDir;
+            if (packagesDir is not { Length: > 0 }) return UpdateOutcome.Failed;
             var removed = false;
             // the pending package is the newest on disk, so deleting it can expose an older one;
             // the walk is bounded because a file that cannot be deleted must not turn this into a loop
-            for (var walk = 0; walk < MaxDiscardWalk && m.UpdatePendingRestart is { } pending; walk++)
+            for (var walk = 0; walk < MaxDiscardWalk && m.PendingFileName is { Length: > 0 } fileName; walk++)
             {
-                var path = Path.Combine(packagesDir, pending.FileName);
+                var path = Path.Combine(packagesDir, fileName);
                 if (!File.Exists(path)) break;
                 File.Delete(path);
                 removed = true;
             }
             if (!removed) return UpdateOutcome.NothingToDo;
-            lock (gate) lastInfo = null;
-            return m.UpdatePendingRestart is null ? UpdateOutcome.Succeeded : UpdateOutcome.Failed;
+            lock (state.Sync) state.LastInfo = null;
+            return !m.HasPendingUpdate ? UpdateOutcome.Succeeded : UpdateOutcome.Failed;
         }
         catch (Exception)
         {
@@ -192,10 +244,39 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         return task.WaitAsync(ct);
     }
 
-    static bool IsElevated() =>
+    static bool IsProcessElevated() =>
         OperatingSystem.IsWindows()
         && new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
             .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+
+    sealed class RealVelopackManager(UpdateManager manager) : IVelopackManager
+    {
+        public bool IsInstalled => manager.IsInstalled;
+        public bool HasPendingUpdate => manager.UpdatePendingRestart is not null;
+        public string? PendingVersion => manager.UpdatePendingRestart?.Version.ToString();
+        public string? PendingFileName => manager.UpdatePendingRestart?.FileName;
+        public string? PackagesDir => VelopackLocator.Current.PackagesDir;
+
+        public async Task<VelopackRelease?> CheckForUpdatesAsync()
+        {
+            var info = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
+            return info is null ? null : new VelopackRelease(info.TargetFullRelease.Version.ToString(), info);
+        }
+
+        public Task DownloadUpdatesAsync(VelopackRelease release, Action<int> progress, CancellationToken cancellationToken)
+        {
+            if (release.Payload is not UpdateInfo info)
+                throw new InvalidOperationException("Invalid Velopack release handle.");
+            return manager.DownloadUpdatesAsync(info, progress, cancellationToken);
+        }
+
+        public void WaitExitThenApplyPending(bool silent, bool restart)
+        {
+            if (manager.UpdatePendingRestart is not { } pending)
+                throw new InvalidOperationException("No pending update to apply.");
+            manager.WaitExitThenApplyUpdates(pending, silent: silent, restart: restart);
+        }
+    }
 
     sealed class DynamicConfiguredProxy : IWebProxy
     {
@@ -333,8 +414,11 @@ internal sealed class VelopackInstaller : IUpdateInstaller
                 {
                     foreach (var kv in headers)
                     {
-                        if (string.Equals(kv.Key, "User-Agent", StringComparison.OrdinalIgnoreCase)) hasUa = true;
-                        req.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
+                        var name = kv.Key?.Trim() ?? "";
+                        var value = kv.Value ?? "";
+                        if (!ProviderHttp.IsValidCustomHeader(name, value)) continue;
+                        if (string.Equals(name, "User-Agent", StringComparison.OrdinalIgnoreCase)) hasUa = true;
+                        req.Headers.TryAddWithoutValidation(name, value);
                     }
                 }
                 if (!hasUa) req.Headers.UserAgent.ParseAdd(userAgent);

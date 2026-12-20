@@ -472,6 +472,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     async Task OpenOnboardingAsync()
     {
         if (closed || settingsOpen || createOnboardingWindow is null) return;
+        if (OwnedWindows.Any(w => w.IsVisible)) return;
         CloseTransientPopups();
         settingsOpen = true;
         try
@@ -503,6 +504,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             {
                 OwnedWindows.LastOrDefault(w => w.IsVisible)?.Activate();
             }
+            return;
+        }
+        if (OwnedWindows.LastOrDefault(w => w.IsVisible) is { } existingOwned)
+        {
+            existingOwned.Activate();
             return;
         }
         CloseTransientPopups();

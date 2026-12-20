@@ -3318,6 +3318,9 @@
   <data name="Updater_DownloadUpdate" xml:space="preserve">
     <value>Download update</value>
   </data>
+  <data name="Updater_RetryDownload" xml:space="preserve">
+    <value>Retry download</value>
+  </data>
   <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
     <value>Ignore this version or discard the download</value>
   </data>
@@ -4459,6 +4462,9 @@
   </data>
   <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
     <value>Click "Translate sample" to verify your provider end-to-end.</value>
+  </data>
+  <data name="Onboarding_Sample_EmptyResponse" xml:space="preserve">
+    <value>The provider returned an empty response.</value>
   </data>
   <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
     <value>Setup wizard</value>

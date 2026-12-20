@@ -1306,4 +1306,198 @@ public partial class UiTests : SelfTestBase
             win.Close();
         }
     }
+
+    sealed class UiFlowUpdateInstaller : IUpdateInstaller
+    {
+        public bool IsAvailable { get; set; } = true;
+        public bool CanStage { get; set; } = true;
+        public bool HasPendingUpdate { get; set; }
+        public string? PendingVersion { get; set; }
+        public Func<IProgress<double>, System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>>? OnDownloadAsync { get; set; }
+        public Func<bool> OnWaitExit { get; set; } = () => true;
+        public Func<UpdateOutcome> OnDiscard { get; set; } = () => UpdateOutcome.Succeeded;
+        public int DownloadCalls { get; private set; }
+
+        public System.Threading.Tasks.Task<string?> CheckAsync(System.Threading.CancellationToken cancellationToken = default) =>
+            System.Threading.Tasks.Task.FromResult<string?>("9.9.9");
+
+        public System.Threading.Tasks.Task<string?> DownloadAsync(IProgress<double> progress, System.Threading.CancellationToken cancellationToken = default)
+        {
+            DownloadCalls++;
+            if (OnDownloadAsync is not null) return OnDownloadAsync(progress, cancellationToken);
+            progress.Report(1.0);
+            HasPendingUpdate = true;
+            PendingVersion = "9.9.9";
+            return System.Threading.Tasks.Task.FromResult<string?>("9.9.9");
+        }
+
+        public bool WaitExitThenApply() => OnWaitExit();
+        public UpdateOutcome DiscardPending() => OnDiscard();
+    }
+
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task UpdaterWindowFlowNotesSanitizationOpenLinkDeduplicationAndDispose()
+    {
+        var meta = new AppMetadata();
+        const string markdownNotes =
+            "[Safe Docs](https://example.com/docs) "
+            + "[Bad JS](javascript:alert(1)) "
+            + "[Local](http://127.0.0.1/x) "
+            + "[UserInfo](https://user@example.com/x) "
+            + "<https://127.0.0.1/y> "
+            + "<https://example.com/auto>";
+        var release = new UpdateResponse("v9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", markdownNotes);
+
+        var installer = new UiFlowUpdateInstaller
+        {
+            OnDownloadAsync = (_, _) => System.Threading.Tasks.Task.FromResult<string?>(null),
+        };
+        var vm = new UpdateViewModel(release, meta, installer);
+        var window = new UpdaterWindow(vm);
+        window.Show();
+        Pump(12);
+        try
+        {
+            var downloadBtn = VisualExtensions.GetVisualDescendants(window)
+                .OfType<IconButton>()
+                .First(b => b.Command == vm.DownloadCommand);
+            var restartBtn = VisualExtensions.GetVisualDescendants(window)
+                .OfType<IconButton>()
+                .First(b => b.Command == vm.RestartCommand);
+            var ignoreBtn = VisualExtensions.GetVisualDescendants(window)
+                .OfType<Button>()
+                .First(b => b.Command == vm.IgnoreOrDiscardCommand);
+            var progressBar = VisualExtensions.GetVisualDescendants(window)
+                .OfType<ProgressBar>()
+                .First();
+            var stateBlock = window.FindControl<TextBlock>("StateTextBlock")!;
+            var notesBlock = window.FindControl<SelectableTextBlock>("Notes")!;
+
+            // 1. Initial Ready state.
+            Assert.Equal(UpdateViewState.Ready, vm.State);
+            Assert.True(downloadBtn.IsVisible);
+            Assert.True(downloadBtn.IsEnabled);
+            Assert.Equal(Loc.T("Updater_DownloadUpdate"), downloadBtn.Label);
+            Assert.Equal(Loc.T("VM_Update_Ignore"), ignoreBtn.Content);
+
+            // 2. DrawNotes renders HyperlinkButton only for safe fetchable links with matching FontSize and ToolTip.
+            Assert.NotNull(notesBlock.Inlines);
+            var links = notesBlock.Inlines!
+                .OfType<Avalonia.Controls.Documents.InlineUIContainer>()
+                .Select(c => c.Child)
+                .OfType<HyperlinkButton>()
+                .ToList();
+            Assert.Equal(2, links.Count);
+            Assert.All(links, l => Assert.Equal(notesBlock.FontSize, l.FontSize));
+            Assert.Contains(links, l => Equals(l.Content, "Safe Docs") && Equals(ToolTip.GetTip(l), "https://example.com/docs"));
+            Assert.Contains(links, l => Equals(l.Content, "https://example.com/auto") && Equals(ToolTip.GetTip(l), "https://example.com/auto"));
+
+            var plainRunsText = string.Concat(notesBlock.Inlines.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text));
+            Assert.Contains("Bad JS", plainRunsText);
+            Assert.Contains("Local", plainRunsText);
+            Assert.Contains("UserInfo", plainRunsText);
+            Assert.Contains("https://127.0.0.1/y", plainRunsText);
+
+            // 3. OpenLinkAsync surfaces VM_Update_OpenLinkFailed on rejected links without throwing or opening ConfirmWindow.
+            var openLinkAsync = typeof(UpdaterWindow).GetMethod("OpenLinkAsync",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(openLinkAsync);
+            foreach (var badLink in new[] { "http://127.0.0.1/evil", "javascript:alert(1)", "https://user@example.com/x" })
+            {
+                vm.Status = "";
+                await (System.Threading.Tasks.Task)openLinkAsync!.Invoke(window, [badLink])!;
+                Pump(4);
+                Assert.True(vm.HasStatus);
+                Assert.Equal(Loc.T("VM_Update_OpenLinkFailed"), vm.Status);
+            }
+
+            // 4. DownloadFailed shows retry label + error state style, then retry transitions to Staged.
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Pump(6);
+            Assert.Equal(UpdateViewState.DownloadFailed, vm.State);
+            Assert.Equal(Loc.T("Updater_RetryDownload"), downloadBtn.Label);
+            Assert.Equal(Loc.T("Updater_RetryDownload"), Avalonia.Automation.AutomationProperties.GetName(downloadBtn));
+            Assert.Contains("error", stateBlock.Classes);
+
+            installer.OnDownloadAsync = null;
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Pump(6);
+            Assert.Equal(UpdateViewState.Staged, vm.State);
+            Assert.Equal(100, progressBar.Value);
+            Assert.True(restartBtn.IsVisible);
+            Assert.Equal(Loc.T("VM_Update_DiscardDownload"), ignoreBtn.Content);
+
+            // 5. RestartFailed clears stale Status and marks StateTextBlock as error.
+            installer.OnWaitExit = () => false;
+            await vm.RestartCommand.ExecuteAsync(null);
+            Pump(6);
+            Assert.False(vm.HasStatus);
+            Assert.Equal(UpdateViewState.RestartFailed, vm.State);
+            Assert.Contains("error", stateBlock.Classes);
+
+            // 6. DiscardFailed keeps window open, then Discard Succeeded closes window.
+            installer.OnDiscard = () => UpdateOutcome.Failed;
+            vm.IgnoreOrDiscardCommand.Execute(null);
+            Pump(6);
+            Assert.Equal(UpdateViewState.DiscardFailed, vm.State);
+            Assert.True(window.IsVisible);
+
+            installer.OnDiscard = () => UpdateOutcome.Succeeded;
+            vm.IgnoreOrDiscardCommand.Execute(null);
+            Pump(6);
+            Assert.False(window.IsVisible);
+        }
+        finally
+        {
+            if (window.IsVisible) window.Close();
+        }
+
+        // 7. UpdaterWindow.ShowFor activates existing visible UpdaterWindow instead of stacking duplicates.
+        var owner = new Window { Width = 400, Height = 300 };
+        owner.Show();
+        Pump(6);
+        try
+        {
+            UpdaterWindow.ShowFor(owner, release, meta);
+            Pump(8);
+            Assert.Single(owner.OwnedWindows.OfType<UpdaterWindow>());
+
+            UpdaterWindow.ShowFor(owner, new UpdateResponse("v9.9.10", release.Url, "more"), meta);
+            Pump(8);
+            Assert.Single(owner.OwnedWindows.OfType<UpdaterWindow>());
+        }
+        finally
+        {
+            foreach (var owned in owner.OwnedWindows.ToList())
+                owned.Close();
+            owner.Close();
+        }
+
+        // 8. Closing UpdaterWindow cancels and disposes UpdateViewModel.
+        var dlStarted = new System.Threading.Tasks.TaskCompletionSource(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        System.Threading.CancellationToken capturedCt = default;
+        var closeInstaller = new UiFlowUpdateInstaller
+        {
+            OnDownloadAsync = async (_, ct) =>
+            {
+                capturedCt = ct;
+                dlStarted.TrySetResult();
+                await System.Threading.Tasks.Task.Delay(System.Threading.Timeout.Infinite, ct);
+                return "9.9.9";
+            },
+        };
+        var closeVm = new UpdateViewModel(release, meta, closeInstaller);
+        var closeWin = new UpdaterWindow(closeVm);
+        closeWin.Show();
+        Pump(6);
+        var dlTask = closeVm.DownloadCommand.ExecuteAsync(null);
+        await WithTimeout(dlStarted.Task, "updater window download started");
+        closeWin.Close();
+        Pump(6);
+        Assert.True(capturedCt.IsCancellationRequested);
+        await WithTimeout(dlTask, "updater window closed stopped download");
+        var callsAfterClose = closeInstaller.DownloadCalls;
+        await closeVm.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(callsAfterClose, closeInstaller.DownloadCalls);
+    }
 }

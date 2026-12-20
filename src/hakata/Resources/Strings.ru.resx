@@ -3318,6 +3318,9 @@
   <data name="Updater_DownloadUpdate" xml:space="preserve">
     <value>Скачать обновление</value>
   </data>
+  <data name="Updater_RetryDownload" xml:space="preserve">
+    <value>Повторить загрузку</value>
+  </data>
   <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
     <value>Пропустить эту версию или удалить загрузку</value>
   </data>
@@ -4459,6 +4462,9 @@
   </data>
   <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
     <value>Нажмите «Перевести пример», чтобы проверить работу провайдера.</value>
+  </data>
+  <data name="Onboarding_Sample_EmptyResponse" xml:space="preserve">
+    <value>Провайдер вернул пустой ответ.</value>
   </data>
   <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
     <value>Мастер настройки</value>

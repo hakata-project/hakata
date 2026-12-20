@@ -1827,4 +1827,191 @@ public partial class SelfTest
         Assert.Equal("whisper-1", Assert.Single(cachedRerun.Speech).Id);
         Assert.Equal("tts-1", Assert.Single(cachedRerun.Sound).Id);
     }
+
+    [Fact]
+    public void SecurityLinkGuardAndReleaseNotesSanitization()
+    {
+        // 1. LinkGuard.IsFetchableLink rejects UserInfo regardless of requireHttps.
+        string[] userInfoUrls =
+        [
+            "https://user@github.com/regularentropy/hakata",
+            "https://user:pass@github.com/regularentropy/hakata",
+            "http://u@93.184.216.34/x.png",
+            "https://evil.com@github.com/releases",
+        ];
+        foreach (var bad in userInfoUrls)
+        {
+            Assert.False(LinkGuard.IsFetchableLink(bad, out _), $"Expected UserInfo rejection for [{bad}]");
+            Assert.False(LinkGuard.IsFetchableLink(bad, out _, requireHttps: true), $"Expected HTTPS UserInfo rejection for [{bad}]");
+        }
+        Assert.True(LinkGuard.IsFetchableLink("https://github.com/regularentropy/hakata", out _, requireHttps: true));
+
+        // 2. ReleaseNotesFormatter strips unclosed <!-- comments.
+        Assert.Equal("Visible line", ReleaseNotesFormatter.ToPlainText("Visible line\n<!-- unclosed comment\nhidden tail"));
+        Assert.Equal(ReleaseNotesFormatter.NoNotes, ReleaseNotesFormatter.ToPlainText("<!-- unclosed only"));
+
+        // 3. ReleaseNotesFormatter strips unsafe markdown links and unsafe autolinks while keeping labels/text and valid https links.
+        const string markdown =
+            "[js](javascript:alert(1)) "
+            + "[jsent](javascript&#58;alert(1)) "
+            + "[file](file:///etc/passwd) "
+            + "[loop](http://127.0.0.1/x) "
+            + "[uinfo](https://user@github.com/x) "
+            + "<https://127.0.0.1/y> "
+            + "<https://user@github.com/y> "
+            + "<http://localhost:8080/z> "
+            + "[safe](https://example.test/docs) "
+            + "<https://example.test/auto>";
+
+        var runs = ReleaseNotesFormatter.Parse(markdown).SelectMany(l => l.Runs).ToList();
+
+        Assert.Contains(runs, r => r.Text == "js" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "jsent" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "file" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "loop" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "uinfo" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "https://127.0.0.1/y" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "https://user@github.com/y" && r.Url is null);
+        Assert.Contains(runs, r => r.Text == "http://localhost:8080/z" && r.Url is null);
+
+        Assert.Contains(runs, r => r.Text == "safe" && r.Url == "https://example.test/docs");
+        Assert.Contains(runs, r => r.Text == "https://example.test/auto" && r.Url == "https://example.test/auto");
+    }
+
+    [Fact]
+    public async Task GuardedFileDownloaderHeaderValidationRedirectsAndLimits()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-dl-sec-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. Rejects CR/LF in header names or values; forwards safe header on hop 0 and drops it on redirect hop 1.
+            var seenRequests = new List<(Uri Uri, bool HasSafeHeader, bool HasEvilHeader)>();
+            var redirectCount = 0;
+            using (var http = new HttpClient(new FuncHttpHandler((req, _) =>
+            {
+                seenRequests.Add((
+                    req.RequestUri!,
+                    req.Headers.Contains("X-Safe"),
+                    req.Headers.Contains("X-Evil") || req.Headers.Contains("X-Bad")));
+                if (Interlocked.Increment(ref redirectCount) == 1)
+                {
+                    var res = new HttpResponseMessage(HttpStatusCode.Redirect);
+                    res.Headers.Location = new Uri("https://cdn.example.com/final.txt");
+                    return Task.FromResult(res);
+                }
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("ok-body", Encoding.UTF8, "text/plain"),
+                });
+            })))
+            {
+                var downloader = new VelopackInstaller.GuardedFileDownloader("Hakata", http);
+                var headers = new Dictionary<string, string>
+                {
+                    ["X-Safe"] = "valid-value",
+                    ["X-Bad\r\nInjected"] = "1",
+                    ["X-Evil"] = "bad\r\nInjected: yes",
+                    ["Authorization"] = "Bearer should-be-blocked",
+                };
+                var text = await downloader.DownloadString("https://updates.example.com/start", headers);
+                Assert.Equal("ok-body", text);
+                Assert.Equal(2, seenRequests.Count);
+                Assert.True(seenRequests[0].HasSafeHeader);
+                Assert.False(seenRequests[0].HasEvilHeader);
+                Assert.False(seenRequests[1].HasSafeHeader);
+            }
+
+            // 2. Blocks redirects to http://, loopback, and UserInfo URLs, and enforces MaxRedirects.
+            foreach (var badTarget in new[]
+            {
+                "http://updates.example.com/downgrade",
+                "https://127.0.0.1/ssrf",
+                "https://user@updates.example.com/phish",
+            })
+            {
+                using var redirHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+                {
+                    var res = new HttpResponseMessage(HttpStatusCode.Found);
+                    res.Headers.Location = new Uri(badTarget);
+                    return Task.FromResult(res);
+                }));
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", redirHttp);
+                await Assert.ThrowsAsync<HttpRequestException>(() => dl.DownloadString("https://updates.example.com/init"));
+            }
+
+            var hops = 0;
+            using (var loopHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+            {
+                var n = Interlocked.Increment(ref hops);
+                var res = new HttpResponseMessage(HttpStatusCode.Found);
+                res.Headers.Location = new Uri($"https://updates.example.com/hop/{n}");
+                return Task.FromResult(res);
+            })))
+            {
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", loopHttp);
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(() => dl.DownloadString("https://updates.example.com/hop/0"));
+                Assert.Contains("redirects", ex.Message, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // 3. Rejects declared Content-Length > 512 MB without creating a file.
+            var oversizePath = Path.Combine(dir, "oversize.nupkg");
+            using (var oversizeHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new PartialDownloadContent([], declaredLength: 513L * 1024 * 1024),
+                }))))
+            {
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", oversizeHttp);
+                await Assert.ThrowsAsync<HttpRequestException>(() =>
+                    dl.DownloadFile("https://updates.example.com/huge.nupkg", oversizePath, _ => { },
+                        cancelToken: TestContext.Current.CancellationToken));
+                Assert.False(File.Exists(oversizePath));
+            }
+
+            // 4. Truncated stream deletes partial file; mid-stream cancellation deletes partial file; 404 propagates StatusCode.
+            var truncPath = Path.Combine(dir, "trunc2.nupkg");
+            using (var truncHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new PartialDownloadContent(new byte[8], declaredLength: 64),
+                }))))
+            {
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", truncHttp);
+                await Assert.ThrowsAsync<HttpRequestException>(() =>
+                    dl.DownloadFile("https://updates.example.com/trunc.nupkg", truncPath, _ => { },
+                        cancelToken: TestContext.Current.CancellationToken));
+                Assert.False(File.Exists(truncPath));
+            }
+
+            var cancelPath = Path.Combine(dir, "cancel2.nupkg");
+            var firstChunk = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (var cancelHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new PartialDownloadContent(new byte[8], declaredLength: 64, firstChunk),
+                }))))
+            {
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", cancelHttp);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+                var task = dl.DownloadFile("https://updates.example.com/cancel.nupkg", cancelPath, _ => { }, cancelToken: cts.Token);
+                await firstChunk.Task;
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+                Assert.False(File.Exists(cancelPath));
+            }
+
+            using (var notFoundHttp = new HttpClient(new FuncHttpHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)))))
+            {
+                var dl = new VelopackInstaller.GuardedFileDownloader("Hakata", notFoundHttp);
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(() => dl.DownloadBytes("https://updates.example.com/missing"));
+                Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

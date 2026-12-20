@@ -16,6 +16,9 @@ public sealed class SettingsService : IDisposable
 {
     public AppSettings Settings { get; }
 
+    /// <summary>Runtime-only cache of the latest release found during this session; never persisted.</summary>
+    internal UpdateResponse? DiscoveredUpdate { get; set; }
+
     // captured at construction: a hot profile swap re-points AppSettings.Dir, but this instance
     // must keep writing the profile's settings.json it was built for, never the new profile's
     readonly string dir = AppSettings.Dir;

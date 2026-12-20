@@ -3318,6 +3318,9 @@
   <data name="Updater_DownloadUpdate" xml:space="preserve">
     <value>アップデートをダウンロード</value>
   </data>
+  <data name="Updater_RetryDownload" xml:space="preserve">
+    <value>ダウンロードを再試行</value>
+  </data>
   <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
     <value>このバージョンを無視するかダウンロードを破棄</value>
   </data>
@@ -4459,6 +4462,9 @@
   </data>
   <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
     <value>「サンプルを翻訳」を押してプロバイダーの動作を確認できます。</value>
+  </data>
+  <data name="Onboarding_Sample_EmptyResponse" xml:space="preserve">
+    <value>プロバイダーから空の応答が返されました。</value>
   </data>
   <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
     <value>セットアップウィザード</value>

@@ -65,6 +65,7 @@ internal static class LinkGuard
             ? !string.Equals(parsed.Scheme, "https", StringComparison.OrdinalIgnoreCase)
             : parsed.Scheme is not ("http" or "https"))
             return false;
+        if (!string.IsNullOrEmpty(parsed.UserInfo)) return false;
         if (IsLocalTarget(parsed)) return false;
         uri = parsed;
         return true;

@@ -51,7 +51,12 @@ public sealed partial class SettingsViewModel
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
     internal void IgnoreUpdate(string tag) =>
-        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, Loc.T("Settings_IgnoreUpdateFailed"), null);
+        settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, Loc.T("Settings_IgnoreUpdateFailed"), msg =>
+        {
+            About.StatusIsError = true;
+            About.Status = msg;
+            Say(msg);
+        });
 
     [RelayCommand]
     void Save()

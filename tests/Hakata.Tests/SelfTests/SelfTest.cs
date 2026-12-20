@@ -9,6 +9,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using Microsoft.Extensions.DependencyInjection;
 using Hakata.Controls;
 using Hakata.Infrastructure;
@@ -59,17 +60,17 @@ public partial class SelfTest : SelfTestBase
         var service = new UpdateService(metadata, http);
         try
         {
-            var newer = await service.CheckForUpdates();
+            var newer = await service.CheckForUpdates(TestContext.Current.CancellationToken);
             Assert.True(newer is { Tag: "1.4.0", Url: "https://github.com/hakata-project/hakata/releases/tag/v1.4.0", ReleaseNotes: "Notes for 1.4.0" },
                 "updates: a newer tag is reported with its sanitized link and notes");
-            Assert.True(await service.CheckForUpdates() is null, "updates: the running version is not an update");
-            Assert.True(await service.CheckForUpdates() is null, "updates: an older tag is not an update");
-            Assert.True(await service.CheckForUpdates() is null, "updates: an unreadable tag claims no update");
-            var preRelease = await service.CheckForUpdates();
+            Assert.True(await service.CheckForUpdates(TestContext.Current.CancellationToken) is null, "updates: the running version is not an update");
+            Assert.True(await service.CheckForUpdates(TestContext.Current.CancellationToken) is null, "updates: an older tag is not an update");
+            Assert.True(await service.CheckForUpdates(TestContext.Current.CancellationToken) is null, "updates: an unreadable tag claims no update");
+            var preRelease = await service.CheckForUpdates(TestContext.Current.CancellationToken);
             Assert.True(preRelease?.Tag == "1.2.0-rc1", "updates: a pre-release suffix compares by its numbers");
-            await Assert.ThrowsAsync<HttpRequestException>(async () => await service.CheckForUpdates());
+            await Assert.ThrowsAsync<HttpRequestException>(async () => await service.CheckForUpdates(TestContext.Current.CancellationToken));
             var noFeed = new UpdateService(new AppMetadata { APILink = "", Version = new Version(1, 0, 0) }, http);
-            Assert.True(await noFeed.CheckForUpdates() is null, "updates: a build without a feed never calls out");
+            Assert.True(await noFeed.CheckForUpdates(TestContext.Current.CancellationToken) is null, "updates: a build without a feed never calls out");
         }
         finally
         {
@@ -92,13 +93,13 @@ public partial class SelfTest : SelfTestBase
         }));
         var service = new UpdateService(metadata, http);
 
-        var first = await service.CheckForUpdates();
+        var first = await service.CheckForUpdates(TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         Assert.Equal("2.0.0", first.Tag);
         Assert.Equal("", first.Url);
         Assert.Equal("", first.ReleaseNotes);
 
-        var second = await service.CheckForUpdates();
+        var second = await service.CheckForUpdates(TestContext.Current.CancellationToken);
         Assert.NotNull(second);
         Assert.Equal("2.1.0", second.Tag);
         Assert.Equal("", second.Url);
@@ -135,18 +136,18 @@ public partial class SelfTest : SelfTestBase
         }));
 
         var current = new UpdateService(metadata, http, new StubVelopackInstaller(null));
-        Assert.Null(await current.CheckForUpdates());
+        Assert.Null(await current.CheckForUpdates(TestContext.Current.CancellationToken));
         Assert.Equal(0, requests);
 
         // 2. Installed & update found: fetches release notes for the Velopack-announced version
-        var found = await new UpdateService(metadata, http, new StubVelopackInstaller("1.5.0")).CheckForUpdates();
+        var found = await new UpdateService(metadata, http, new StubVelopackInstaller("1.5.0")).CheckForUpdates(TestContext.Current.CancellationToken);
         Assert.NotNull(found);
         Assert.Equal("1.5.0", found.Tag);
         Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.5.0", found.Url);
         Assert.Equal("## Notes", found.ReleaseNotes);
 
         // 3. Installed & tag metadata fails: still returns the Velopack update with fallback URL
-        var fallback = await new UpdateService(metadata, http, new StubVelopackInstaller("1.6.0")).CheckForUpdates();
+        var fallback = await new UpdateService(metadata, http, new StubVelopackInstaller("1.6.0")).CheckForUpdates(TestContext.Current.CancellationToken);
         Assert.NotNull(fallback);
         Assert.Equal("1.6.0", fallback.Tag);
         Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.6.0", fallback.Url);
@@ -599,5 +600,448 @@ public partial class SelfTest : SelfTestBase
         Assert.Equal(mountExe, Relaunch.ResolveExecutablePath(mountExe, "", isLinux: true, _ => true, appDirEnv: mountDir));
         Assert.Equal("C:\\Program Files\\Hakata\\hakata.exe",
             Relaunch.ResolveExecutablePath("C:\\Program Files\\Hakata\\hakata.exe", appImage, isLinux: false, _ => true, appDirEnv: mountDir));
+    }
+
+    [Fact]
+    public void AppMetadataRepositoryLinkAndOverrides()
+    {
+        var defaults = new AppMetadata();
+        Assert.Equal("https://github.com/regularentropy/hakata", defaults.RepositoryLink);
+        Assert.Equal("https://github.com/regularentropy/hakata", defaults.RepoUrl);
+        Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.4.2", defaults.ReleaseByTagLink("v1.4.2"));
+        Assert.True(UpdateService.IsTrustedReleaseUrl("https://github.com/regularentropy/hakata/releases/tag/v1.4.2", defaults));
+
+        var custom = new AppMetadata
+        {
+            Author = "custom-org",
+            RepositoryName = "custom-repo",
+            APILink = "https://api.example.invalid/repos/custom-org/custom-repo/releases/latest",
+        };
+        Assert.Equal("https://github.com/custom-org/custom-repo", custom.RepoUrl);
+        Assert.Equal("https://github.com/custom-org/custom-repo/releases/tag/v2.0.0", custom.ReleaseByTagLink("v2.0.0"));
+        Assert.Equal("https://api.example.invalid/repos/custom-org/custom-repo/releases/tags/v2.0.0", custom.ReleaseApiLink("v2.0.0"));
+        Assert.True(UpdateService.IsTrustedReleaseUrl("https://github.com/custom-org/custom-repo/releases/tag/v2.0.0", custom));
+        Assert.False(UpdateService.IsTrustedReleaseUrl("https://github.com/regularentropy/hakata/releases/tag/v2.0.0", custom));
+    }
+
+    sealed class AsyncStubMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request, cancellationToken);
+    }
+
+    sealed class ParameterlessOnlyUpdateService(UpdateResponse? result) : IUpdateService
+    {
+        public Task<UpdateResponse?> CheckForUpdates() => Task.FromResult(result);
+    }
+
+    [Fact]
+    public async Task UpdateServiceVersionNormalizationCancellationAndParameterlessOverload()
+    {
+        var tags = new Queue<string>(["v1.4.2.0", "v1.4.2.1", "v1.4.0.0", "v1.4.0.1", "v1.4.2.5"]);
+        using var http = new HttpClient(new StubMessageHandler(_ =>
+        {
+            var tag = tags.Dequeue();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"{{\"tag_name\":\"{tag}\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/{tag}\",\"body\":\"notes\"}}",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+        }));
+
+        var threePart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 4, 2) };
+        var svcThree = new UpdateService(threePart, http);
+        Assert.Null(await svcThree.CheckForUpdates(TestContext.Current.CancellationToken));
+        var patchUpdate = await svcThree.CheckForUpdates(TestContext.Current.CancellationToken);
+        Assert.NotNull(patchUpdate);
+        Assert.Equal("1.4.2.1", patchUpdate!.Tag);
+
+        var twoPart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 4) };
+        var svcTwo = new UpdateService(twoPart, http);
+        Assert.Null(await svcTwo.CheckForUpdates(TestContext.Current.CancellationToken));
+        var twoPartUpdate = await svcTwo.CheckForUpdates(TestContext.Current.CancellationToken);
+        Assert.NotNull(twoPartUpdate);
+        Assert.Equal("1.4.0.1", twoPartUpdate!.Tag);
+
+        // Parameterless overload on UpdateService and default interface implementation on IUpdateService.
+        Func<Task<UpdateResponse?>> parameterlessCall = svcThree.CheckForUpdates;
+        var direct = await parameterlessCall();
+        Assert.NotNull(direct);
+        Assert.Equal("1.4.2.5", direct!.Tag);
+
+        var expectedStub = new UpdateResponse("3.0.0", "https://github.com/regularentropy/hakata/releases/tag/v3.0.0", "stub");
+        IUpdateService ifaceStub = new ParameterlessOnlyUpdateService(expectedStub);
+        Assert.Same(expectedStub, await ifaceStub.CheckForUpdates(TestContext.Current.CancellationToken));
+
+        // Caller cancellation propagates promptly rather than waiting for the 15s internal timeout.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var slowHttp = new HttpClient(new AsyncStubMessageHandler(async (_, ct) =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }));
+        var slowSvc = new UpdateService(threePart, slowHttp);
+        using var callerCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var checkTask = slowSvc.CheckForUpdates(callerCts.Token);
+        await WithTimeout(started.Task, "update service request started");
+        callerCts.Cancel();
+        await WithTimeout(
+            Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await checkTask),
+            "update service cancellation propagation");
+    }
+
+    sealed class RecordingProgress : IProgress<double>
+    {
+        public List<double> Values { get; } = [];
+        public void Report(double value)
+        {
+            lock (Values) Values.Add(value);
+        }
+    }
+
+    sealed class DiskVelopackManager(string packagesDir) : IVelopackManager
+    {
+        public int CheckCalls { get; private set; }
+        public int DownloadCalls { get; private set; }
+        public int WaitExitCalls { get; private set; }
+        public (bool Silent, bool Restart)? LastWaitExitArgs { get; private set; }
+        public Func<Task<VelopackRelease?>>? OnCheckAsync { get; set; }
+        public Func<VelopackRelease, Action<int>, CancellationToken, Task>? OnDownloadAsync { get; set; }
+        public Action<bool, bool>? OnWaitExit { get; set; }
+        public bool IsInstalled { get; set; } = true;
+        public string? PackagesDir => packagesDir;
+
+        string[] PendingPackagePaths() => Directory.Exists(packagesDir)
+            ? Directory.GetFiles(packagesDir, "*.nupkg").OrderByDescending(Path.GetFileName, StringComparer.Ordinal).ToArray()
+            : [];
+
+        public bool HasPendingUpdate => PendingPackagePaths().Length > 0;
+        public string? PendingFileName => PendingPackagePaths().FirstOrDefault() is { } path ? Path.GetFileName(path) : null;
+        public string? PendingVersion => PendingFileName is { } name
+            ? name.Replace("hakata-", "", StringComparison.Ordinal).Replace("-full.nupkg", "", StringComparison.Ordinal)
+            : null;
+
+        public Task<VelopackRelease?> CheckForUpdatesAsync()
+        {
+            CheckCalls++;
+            return OnCheckAsync is not null
+                ? OnCheckAsync()
+                : Task.FromResult<VelopackRelease?>(new VelopackRelease("2.0.0", "payload-2.0.0"));
+        }
+
+        public async Task DownloadUpdatesAsync(VelopackRelease release, Action<int> progress, CancellationToken cancellationToken)
+        {
+            DownloadCalls++;
+            if (OnDownloadAsync is not null)
+            {
+                await OnDownloadAsync(release, progress, cancellationToken);
+                return;
+            }
+            progress(10);
+            progress(55);
+            progress(100);
+            var pkgPath = Path.Combine(packagesDir, $"hakata-{release.Version}-full.nupkg");
+            File.WriteAllBytes(pkgPath, Encoding.UTF8.GetBytes("nupkg:" + release.Version));
+        }
+
+        public void WaitExitThenApplyPending(bool silent, bool restart)
+        {
+            WaitExitCalls++;
+            LastWaitExitArgs = (silent, restart);
+            OnWaitExit?.Invoke(silent, restart);
+        }
+    }
+
+    [Fact]
+    public async Task VelopackInstallerLifecycleWithDiskPackagesDir()
+    {
+        var dirA = Path.Combine(Path.GetTempPath(), "hakata-velo-a-" + Guid.NewGuid().ToString("n"));
+        var dirB = Path.Combine(Path.GetTempPath(), "hakata-velo-b-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dirA);
+        Directory.CreateDirectory(dirB);
+        try
+        {
+            var meta = new AppMetadata();
+            var mgrA = new DiskVelopackManager(dirA);
+            var mgrB = new DiskVelopackManager(dirB);
+            var elevated = false;
+            var instA = new VelopackInstaller(meta, () => mgrA, isElevated: () => elevated, packagesDirOverride: dirA);
+            var instB = new VelopackInstaller(meta, () => mgrB, isElevated: () => false, packagesDirOverride: dirB);
+
+            // 1. CheckAsync populates lastInfo on instA only; instB stays isolated.
+            Assert.Equal("2.0.0", await instA.CheckAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(1, mgrA.CheckCalls);
+            Assert.Equal(0, mgrB.CheckCalls);
+
+            // CheckAsync failure rethrows and clears cached lastInfo on instA.
+            mgrA.OnCheckAsync = () => Task.FromException<VelopackRelease?>(new HttpRequestException("feed error"));
+            await Assert.ThrowsAsync<HttpRequestException>(() => instA.CheckAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(2, mgrA.CheckCalls);
+
+            // Because CheckAsync failure cleared lastInfo, DownloadAsync re-checks fresh metadata instead of reusing stale info.
+            mgrA.OnCheckAsync = () => Task.FromResult<VelopackRelease?>(new VelopackRelease("2.1.0", "payload-2.1.0"));
+            var progress = new RecordingProgress();
+            var downloaded = await instA.DownloadAsync(progress, TestContext.Current.CancellationToken);
+            Assert.Equal("2.1.0", downloaded);
+            Assert.Equal(3, mgrA.CheckCalls);
+            Assert.Equal([0.1, 0.55, 1.0], progress.Values);
+            Assert.True(File.Exists(Path.Combine(dirA, "hakata-2.1.0-full.nupkg")));
+            Assert.True(instA.HasPendingUpdate);
+            Assert.Equal("2.1.0", instA.PendingVersion);
+            Assert.False(instB.HasPendingUpdate);
+
+            // 2. Concurrent DownloadAsync calls on the same instance serialize; another instance runs independently.
+            var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var activeDownloads = 0;
+            var maxConcurrent = 0;
+            mgrA.OnCheckAsync = () => Task.FromResult<VelopackRelease?>(new VelopackRelease("2.2.0", "payload-2.2.0"));
+            Assert.Equal("2.2.0", await instA.CheckAsync(TestContext.Current.CancellationToken));
+            mgrA.OnDownloadAsync = async (rel, prog, ct) =>
+            {
+                var current = Interlocked.Increment(ref activeDownloads);
+                maxConcurrent = Math.Max(maxConcurrent, current);
+                try
+                {
+                    if (firstStarted.TrySetResult())
+                        await releaseFirst.Task.WaitAsync(ct);
+                    prog(100);
+                    File.WriteAllBytes(Path.Combine(dirA, $"hakata-{rel.Version}-full.nupkg"), Encoding.UTF8.GetBytes("pkg"));
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref activeDownloads);
+                }
+            };
+
+            var dl1 = instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken);
+            await WithTimeout(firstStarted.Task, "first download entered");
+            var dl2 = instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken);
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+            Assert.Equal(2, mgrA.DownloadCalls);
+
+            // Instance B must not be blocked by Instance A's semaphore.
+            var bResult = await instB.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken);
+            Assert.Equal("2.0.0", bResult);
+            Assert.Equal(1, mgrB.CheckCalls);
+            Assert.Equal(1, mgrB.DownloadCalls);
+
+            releaseFirst.SetResult();
+            await WithTimeout(Task.WhenAll(dl1, dl2), "serialized downloads completed");
+            Assert.Equal(1, maxConcurrent);
+            Assert.Equal(3, mgrA.DownloadCalls);
+
+            // 3. DownloadAsync failure clears lastInfo so retry re-checks fresh metadata.
+            mgrA.OnDownloadAsync = (_, _, _) => Task.FromException(new InvalidOperationException("corrupt nupkg"));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken));
+            var checksBeforeRetry = mgrA.CheckCalls;
+            mgrA.OnDownloadAsync = null;
+            mgrA.OnCheckAsync = () => Task.FromResult<VelopackRelease?>(new VelopackRelease("2.3.0", "payload-2.3.0"));
+            Assert.Equal("2.3.0", await instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken));
+            Assert.Equal(checksBeforeRetry + 1, mgrA.CheckCalls);
+
+            // 4. Elevation blocks DownloadAsync and WaitExitThenApply.
+            elevated = true;
+            Assert.Null(await instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken));
+            Assert.False(instA.WaitExitThenApply());
+            Assert.Equal(0, mgrA.WaitExitCalls);
+
+            // Non-elevated WaitExitThenApply invokes WaitExitThenApplyPending(true, true) and handles exceptions.
+            elevated = false;
+            Assert.True(instA.WaitExitThenApply());
+            Assert.Equal(1, mgrA.WaitExitCalls);
+            Assert.Equal((true, true), mgrA.LastWaitExitArgs);
+
+            mgrA.OnWaitExit = (_, _) => throw new InvalidOperationException("Update.exe missing");
+            Assert.False(instA.WaitExitThenApply());
+            mgrA.OnWaitExit = null;
+
+            // 5. DiscardPending walks multi-package directory on disk, clears lastInfo, and handles file locks.
+            Assert.True(Directory.GetFiles(dirA, "*.nupkg").Length >= 2);
+            Assert.Equal(UpdateOutcome.Succeeded, instA.DiscardPending());
+            Assert.Empty(Directory.GetFiles(dirA, "*.nupkg"));
+            Assert.False(instA.HasPendingUpdate);
+
+            // Discarding cleared lastInfo, so next DownloadAsync checks again.
+            var checksAfterDiscard = mgrA.CheckCalls;
+            await instA.DownloadAsync(new RecordingProgress(), TestContext.Current.CancellationToken);
+            Assert.Equal(checksAfterDiscard + 1, mgrA.CheckCalls);
+
+            if (OperatingSystem.IsWindows())
+            {
+                var lockedPkg = Path.Combine(dirA, Assert.Single(Directory.GetFiles(dirA, "*.nupkg")).Split(Path.DirectorySeparatorChar)[^1]);
+                using (new FileStream(lockedPkg, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.Equal(UpdateOutcome.Failed, instA.DiscardPending());
+                }
+                Assert.True(File.Exists(lockedPkg));
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dirA, recursive: true); } catch { }
+            try { Directory.Delete(dirB, recursive: true); } catch { }
+        }
+    }
+
+    sealed class ControllableUpdateInstaller : IUpdateInstaller
+    {
+        public bool IsAvailable { get; set; } = true;
+        public bool CanStage { get; set; } = true;
+        public bool HasPendingUpdate { get; set; }
+        public string? PendingVersion { get; set; }
+        public Func<IProgress<double>, CancellationToken, Task<string?>>? OnDownloadAsync { get; set; }
+        public Func<bool> OnWaitExit { get; set; } = () => true;
+        public Func<UpdateOutcome> OnDiscard { get; set; } = () => UpdateOutcome.Succeeded;
+        public int DownloadCalls { get; private set; }
+
+        public Task<string?> CheckAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>("9.9.9");
+        public Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default)
+        {
+            DownloadCalls++;
+            if (OnDownloadAsync is not null) return OnDownloadAsync(progress, cancellationToken);
+            progress.Report(1.0);
+            HasPendingUpdate = true;
+            PendingVersion = "9.9.9";
+            return Task.FromResult<string?>("9.9.9");
+        }
+        public bool WaitExitThenApply() => OnWaitExit();
+        public UpdateOutcome DiscardPending() => OnDiscard();
+    }
+
+    [AvaloniaFact]
+    public async Task UpdateViewModelStateMachineAndLifecycle()
+    {
+        var meta = new AppMetadata();
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+
+            // 1. NewVersion "v" normalization & IsOpenLinkEnabled aligned with IsTrustedReleaseUrl.
+            var trustedUrl = "https://github.com/regularentropy/hakata/releases/tag/v9.9.9";
+            var untrustedHttps = "https://example.com/releases/tag/v9.9.9";
+            var userInfoUrl = "https://user@github.com/regularentropy/hakata/releases/tag/v9.9.9";
+
+            Assert.Equal("v9.9.9", new UpdateViewModel(new UpdateResponse("v9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).NewVersion);
+            Assert.Equal("v9.9.9", new UpdateViewModel(new UpdateResponse("V9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).NewVersion);
+            Assert.Equal("v9.9.9", new UpdateViewModel(new UpdateResponse("9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).NewVersion);
+
+            Assert.True(new UpdateViewModel(new UpdateResponse("9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).IsOpenLinkEnabled);
+            Assert.False(new UpdateViewModel(new UpdateResponse("9.9.9", untrustedHttps, ""), meta, new ControllableUpdateInstaller()).IsOpenLinkEnabled);
+            Assert.False(new UpdateViewModel(new UpdateResponse("9.9.9", userInfoUrl, ""), meta, new ControllableUpdateInstaller()).IsOpenLinkEnabled);
+
+            // 2. DownloadButtonLabel flips to Updater_RetryDownload in DownloadFailed and refreshes on language switch.
+            var installer = new ControllableUpdateInstaller
+            {
+                OnDownloadAsync = (_, _) => Task.FromResult<string?>(null),
+            };
+            using var vm = new UpdateViewModel(new UpdateResponse("v9.9.9", untrustedHttps, "notes"), meta, installer);
+            var changedProps = new List<string>();
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) changedProps.Add(e.PropertyName); };
+
+            Assert.Equal(UpdateViewState.Ready, vm.State);
+            Assert.Equal(Loc.T("Updater_DownloadUpdate"), vm.DownloadButtonLabel);
+
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Assert.Equal(UpdateViewState.DownloadFailed, vm.State);
+            Assert.Equal(Loc.T("Updater_RetryDownload"), vm.DownloadButtonLabel);
+            Assert.Contains(nameof(UpdateViewModel.DownloadButtonLabel), changedProps);
+
+            changedProps.Clear();
+            Loc.Instance.Apply("de");
+            Assert.Equal(Loc.T("Updater_RetryDownload"), vm.DownloadButtonLabel);
+            Assert.Contains(nameof(UpdateViewModel.DownloadButtonLabel), changedProps);
+            Loc.Instance.Apply("en");
+
+            // 3. Successful retry -> Staged, RestartAsync clears stale Status, handles RestartFailed -> retry -> ExitRequested.
+            installer.OnDownloadAsync = null;
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Assert.Equal(UpdateViewState.Staged, vm.State);
+            Assert.Equal(100, vm.Progress);
+
+            vm.OpenUpdateLinkCommand.Execute(null);
+            Assert.True(vm.HasStatus);
+            Assert.Equal(Loc.T("VM_Update_OpenLinkFailed"), vm.Status);
+
+            var exits = 0;
+            vm.ExitRequested += () => exits++;
+            installer.OnWaitExit = () => false;
+            await vm.RestartCommand.ExecuteAsync(null);
+            Assert.False(vm.HasStatus);
+            Assert.Equal(UpdateViewState.RestartFailed, vm.State);
+            Assert.Equal(0, exits);
+
+            installer.OnWaitExit = () => true;
+            await vm.RestartCommand.ExecuteAsync(null);
+            Assert.Equal(1, exits);
+
+            // 4. DiscardFailed -> retry -> CloseRequested.
+            var closes = 0;
+            vm.CloseRequested += () => closes++;
+            installer.OnDiscard = () => UpdateOutcome.Failed;
+            vm.IgnoreOrDiscardCommand.Execute(null);
+            Assert.Equal(UpdateViewState.DiscardFailed, vm.State);
+            Assert.Equal(0, closes);
+
+            installer.OnDiscard = () => UpdateOutcome.Succeeded;
+            vm.IgnoreOrDiscardCommand.Execute(null);
+            Assert.Equal(1, closes);
+
+            // 5. Dispose cancels in-flight download CTS and ignores subsequent commands/double-dispose cleanly.
+            var dlStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken observedCt = default;
+            var dlInstaller = new ControllableUpdateInstaller
+            {
+                OnDownloadAsync = async (_, ct) =>
+                {
+                    observedCt = ct;
+                    dlStarted.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                    return "9.9.9";
+                },
+            };
+            var disposedVm = new UpdateViewModel(new UpdateResponse("9.9.9", trustedUrl, "notes"), meta, dlInstaller);
+            var inFlight = disposedVm.DownloadCommand.ExecuteAsync(null);
+            await WithTimeout(dlStarted.Task, "download started before dispose");
+            disposedVm.Dispose();
+            disposedVm.Dispose();
+            Assert.True(observedCt.IsCancellationRequested);
+            await WithTimeout(inFlight, "download stopped on dispose");
+            var callsAfterDispose = dlInstaller.DownloadCalls;
+            await disposedVm.DownloadCommand.ExecuteAsync(null);
+            Assert.Equal(callsAfterDispose, dlInstaller.DownloadCalls);
+
+            // 6. Stale Progress<double> updates arriving after State transitions to DownloadFailed are ignored.
+            IProgress<double>? capturedProgress = null;
+            var staleInstaller = new ControllableUpdateInstaller
+            {
+                OnDownloadAsync = (p, _) =>
+                {
+                    capturedProgress = p;
+                    p.Report(0.42);
+                    return Task.FromResult<string?>(null);
+                },
+            };
+            using var staleVm = new UpdateViewModel(new UpdateResponse("9.9.9", trustedUrl, "notes"), meta, staleInstaller);
+            await staleVm.DownloadCommand.ExecuteAsync(null);
+            Pump(4);
+            Assert.Equal(UpdateViewState.DownloadFailed, staleVm.State);
+            Assert.Equal(0, staleVm.Progress);
+
+            Assert.NotNull(capturedProgress);
+            capturedProgress!.Report(0.75);
+            Pump(4);
+            Assert.Equal(UpdateViewState.DownloadFailed, staleVm.State);
+            Assert.Equal(0, staleVm.Progress);
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+        }
     }
 }

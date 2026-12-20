@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -678,6 +682,281 @@ public sealed class LocalizationTests : SelfTestBase
                     Assert.DoesNotContain(fragment, value, StringComparison.OrdinalIgnoreCase);
                 }
             }
+        }
+    }
+
+    static void AssertNoLayoutOverflow(string scope, Control root, Func<TextBlock, bool>? allowCollapsed = null)
+    {
+        var failures = new List<string>();
+        foreach (var tb in VisualExtensions.GetVisualDescendants(root).OfType<TextBlock>())
+        {
+            if (!tb.IsEffectivelyVisible || string.IsNullOrWhiteSpace(tb.Text))
+                continue;
+            if (tb.Bounds.Width <= 1 || tb.Bounds.Height <= 1)
+                continue;
+            if (tb.Name == "PART_Watermark")
+                continue;
+
+            var right = tb.TranslatePoint(new Point(tb.Bounds.Width, 0), root)?.X ?? 0;
+            if (right > root.Bounds.Width + 1.5)
+            {
+                failures.Add($"[{scope}] CLIPPED_RIGHT right={right:0.#} rootW={root.Bounds.Width:0.#} text=\"{tb.Text}\"");
+                continue;
+            }
+
+            if (tb.TextWrapping != TextWrapping.NoWrap && tb.TextTrimming == TextTrimming.None)
+                continue;
+
+            var collapsed = tb.TextLayout.TextLines.Any(l => l.HasCollapsed);
+            if (collapsed && allowCollapsed?.Invoke(tb) == true)
+                continue;
+
+            var desiredTextWidth = tb.DesiredSize.Width - tb.Margin.Left - tb.Margin.Right;
+            var overflowX = tb.TextTrimming == TextTrimming.None && tb.TextWrapping == TextWrapping.NoWrap &&
+                          desiredTextWidth > tb.Bounds.Width + 2.0;
+            if (collapsed || overflowX)
+            {
+                var parentName = (tb.Parent as Control)?.Name ?? tb.Parent?.GetType().Name ?? "";
+                failures.Add($"[{scope}] {(collapsed ? "COLLAPSED" : "OVERFLOW")} w={tb.Bounds.Width:0.#} desired={tb.DesiredSize.Width:0.#} parent={parentName} text=\"{tb.Text}\"");
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [AvaloniaFact]
+    public void OnboardingWindow_AllSevenLocales_LiveSwitchAndLayoutBounds()
+    {
+        var prev = Loc.Instance.CurrentCode;
+        var settings = new AppSettings { PersistenceDisabled = true, UiLanguage = "en" };
+        using var vm = new OnboardingViewModel(new SettingsService(settings), languageApplier: new LocLanguageApplier());
+        vm.ApiKey = "sk-layout-check";
+        vm.Model = "gpt-6.2-sol";
+
+        var win = new OnboardingWindow(vm);
+        win.Show();
+        Pump(8);
+        try
+        {
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+
+                vm.Step = 0;
+                Pump(6);
+                Assert.Equal(Loc.T("Onboarding_Action_GetStarted"), vm.PrimaryButtonText);
+                Assert.Equal(Loc.T("Onboarding_StepIndicator", 1, 3), vm.StepIndicatorText);
+                AssertNoLayoutOverflow($"Onboarding[{lang}:Step0]", win);
+
+                vm.Step = 1;
+                Pump(6);
+                Assert.Equal(Loc.T("Onboarding_Action_Continue"), vm.PrimaryButtonText);
+                Assert.Equal(Loc.T("Onboarding_StepIndicator", 2, 3), vm.StepIndicatorText);
+
+                var getKeyText = VisualExtensions.GetVisualDescendants(win)
+                    .OfType<TextBlock>()
+                    .First(tb => tb.IsEffectivelyVisible && tb.Text == Loc.T("Onboarding_Provider_GetKey"));
+                var getKeyBtn = VisualExtensions.GetVisualAncestors(getKeyText).OfType<Button>().First();
+                var apiKeyGrid = VisualExtensions.GetVisualAncestors(getKeyBtn).OfType<Grid>().First();
+                var apiKeyLabel = apiKeyGrid.Children.OfType<TextBlock>().First();
+
+                var labelRight = apiKeyLabel.TranslatePoint(new Point(apiKeyLabel.Bounds.Width, 0), win)!.Value.X;
+                var getKeyLeft = getKeyBtn.TranslatePoint(new Point(0, 0), win)!.Value.X;
+                var getKeyRight = getKeyBtn.TranslatePoint(new Point(getKeyBtn.Bounds.Width, 0), win)!.Value.X;
+                var gridRight = apiKeyGrid.TranslatePoint(new Point(apiKeyGrid.Bounds.Width, 0), win)!.Value.X;
+
+                Assert.True(apiKeyLabel.Bounds.Width >= 40, $"[{lang}] ApiKeyFieldLabel too narrow: {apiKeyLabel.Bounds.Width:0.#}");
+                Assert.True(getKeyText.Bounds.Width > 0 && getKeyText.Bounds.Height > 0);
+                Assert.False(getKeyText.TextLayout.TextLines.Any(l => l.HasCollapsed), $"[{lang}] GetKey collapsed");
+                Assert.True(labelRight <= getKeyLeft - 7.5, $"[{lang}] ApiKeyFieldLabel ({labelRight:0.#}) overlaps/crowds GetKey ({getKeyLeft:0.#})");
+                Assert.True(getKeyRight <= gridRight + 1.0, $"[{lang}] GetKey ({getKeyRight:0.#}) overflows row grid ({gridRight:0.#})");
+
+                AssertNoLayoutOverflow($"Onboarding[{lang}:Step1]", win, allowCollapsed: tb => ReferenceEquals(tb, apiKeyLabel));
+
+                vm.Step = 2;
+                Pump(6);
+                Assert.Equal(Loc.T("Onboarding_Action_Finish"), vm.PrimaryButtonText);
+                Assert.Equal(Loc.T("Onboarding_StepIndicator", 3, 3), vm.StepIndicatorText);
+                Assert.Equal(Loc.T("Onboarding_Sample_TryButton"), vm.SampleButtonLabel);
+                AssertNoLayoutOverflow($"Onboarding[{lang}:Step2]", win);
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply(prev);
+            win.Close();
+        }
+    }
+
+    sealed class LocStubInstaller : IUpdateInstaller
+    {
+        public bool IsAvailable => true;
+        public bool CanStage => true;
+        public bool HasPendingUpdate { get; set; }
+        public string? PendingVersion { get; set; }
+        public Func<CancellationToken, Task<string?>> DownloadHandler { get; set; } = _ => Task.FromResult<string?>(null);
+
+        public Task<string?> CheckAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>("9.9.9");
+        public Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default) => DownloadHandler(cancellationToken);
+        public bool WaitExitThenApply() => true;
+        public UpdateOutcome DiscardPending() => UpdateOutcome.Succeeded;
+    }
+
+    [AvaloniaFact]
+    public async Task UpdaterWindow_AllSevenLocales_StatesAndLiveSwitchLayout()
+    {
+        var prev = Loc.Instance.CurrentCode;
+        var installer = new LocStubInstaller();
+        var resp = new UpdateResponse("v9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "## Changes\n- Improved localization layout\n- Faster startup");
+        var vm = new UpdateViewModel(resp, new AppMetadata(), installer);
+        var win = new UpdaterWindow(vm);
+        win.Show();
+        Pump(8);
+        try
+        {
+            // Ready state across all 7 locales
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+                Pump(6);
+                Assert.Equal(UpdateViewState.Ready, vm.State);
+                Assert.Equal(Loc.T("VM_Update_Heading"), vm.Heading);
+                Assert.Equal(Loc.T("Updater_DownloadUpdate"), vm.DownloadButtonLabel);
+                Assert.Equal(Loc.T("VM_Update_Ignore"), vm.IgnoreText);
+                Assert.Equal(Loc.T("Common_Close"), vm.CloseButtonText);
+                AssertNoLayoutOverflow($"Updater[{lang}:Ready]", win);
+            }
+
+            // DownloadFailed state across all 7 locales
+            Loc.Instance.Apply("en");
+            installer.DownloadHandler = _ => Task.FromResult<string?>(null);
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Pump(4);
+            Assert.Equal(UpdateViewState.DownloadFailed, vm.State);
+
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+                Pump(6);
+                Assert.Equal(Loc.T("VM_Update_StateDownloadFailed"), vm.StateText);
+                Assert.Equal(Loc.T("Updater_RetryDownload"), vm.DownloadButtonLabel);
+                AssertNoLayoutOverflow($"Updater[{lang}:DownloadFailed]", win);
+            }
+
+            // Staged state across all 7 locales
+            Loc.Instance.Apply("en");
+            installer.DownloadHandler = _ => Task.FromResult<string?>("9.9.9");
+            await vm.DownloadCommand.ExecuteAsync(null);
+            Pump(4);
+            Assert.Equal(UpdateViewState.Staged, vm.State);
+
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+                Pump(6);
+                Assert.Equal(Loc.T("VM_Update_StateStaged", "9.9.9"), vm.StateText);
+                Assert.Equal(Loc.T("VM_Update_DiscardDownload"), vm.IgnoreText);
+                Assert.True(vm.ShowRestart);
+                AssertNoLayoutOverflow($"Updater[{lang}:Staged]", win);
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply(prev);
+            win.Close();
+        }
+    }
+
+    sealed class LocStubUpdateService : IUpdateService
+    {
+        public Func<CancellationToken, Task<UpdateResponse?>> CheckHandler { get; set; } = _ => Task.FromResult<UpdateResponse?>(null);
+        public Task<UpdateResponse?> CheckForUpdates() => CheckHandler(CancellationToken.None);
+        public Task<UpdateResponse?> CheckForUpdates(CancellationToken cancellationToken) => CheckHandler(cancellationToken);
+    }
+
+    [AvaloniaFact]
+    public async Task AboutPage_AllSevenLocales_CheckingRetryAndUpdateLayoutBounds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var prev = Loc.Instance.CurrentCode;
+        var checkStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var checkRelease = new TaskCompletionSource<UpdateResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stubUpdates = new LocStubUpdateService
+        {
+            CheckHandler = async token =>
+            {
+                checkStarted.TrySetResult();
+                await using var reg = token.Register(() => checkRelease.TrySetCanceled(token));
+                return await checkRelease.Task;
+            },
+        };
+
+        using var vm = new AboutViewModel(new AppMetadata(), stubUpdates, new AppSettings { PersistenceDisabled = true });
+        var page = new AboutPage { DataContext = vm };
+        var host = new Window { Width = 684, Height = 560, Content = page };
+        host.Show();
+        Pump(8);
+        try
+        {
+            var checkBtn = VisualExtensions.GetVisualDescendants(page)
+                .OfType<IconButton>()
+                .First(b => b.Command == vm.CheckCommand);
+            var progressBar = VisualExtensions.GetVisualDescendants(page)
+                .OfType<ProgressBar>()
+                .First();
+
+            // 1. IsChecking shows ProgressBar and disables Check button
+            Loc.Instance.Apply("en");
+            var checkingTask = vm.CheckCommand.ExecuteAsync(null);
+            await checkStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Pump(4);
+
+            Assert.True(vm.IsChecking);
+            Assert.True(progressBar.IsVisible);
+            Assert.True(progressBar.Bounds.Height > 0);
+            Assert.False(checkBtn.IsEnabled);
+
+            // 2. Failure switches Check button label & AutomationProperties.Name to Footer_Retry across all 7 locales
+            checkRelease.TrySetException(new HttpRequestException("Not found", null, HttpStatusCode.NotFound));
+            await checkingTask;
+            Pump(4);
+
+            Assert.False(vm.IsChecking);
+            Assert.False(progressBar.IsVisible);
+            Assert.True(vm.StatusIsError);
+
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+                Pump(6);
+                Assert.Equal(Loc.T("Footer_Retry"), checkBtn.Label);
+                Assert.Equal(Loc.T("Footer_Retry"), AutomationProperties.GetName(checkBtn));
+                AssertNoLayoutOverflow($"AboutPage[{lang}:Retry]", host);
+            }
+
+            // 3. Recovery with found update displays UpdateSummary + What's new cleanly across all 7 locales
+            Loc.Instance.Apply("en");
+            stubUpdates.CheckHandler = _ => Task.FromResult<UpdateResponse?>(
+                new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"));
+            await vm.CheckCommand.ExecuteAsync(null);
+            Pump(4);
+
+            Assert.False(vm.StatusIsError);
+            Assert.True(vm.HasUpdate);
+
+            foreach (var lang in AllCodes)
+            {
+                Loc.Instance.Apply(lang);
+                Pump(6);
+                Assert.Equal(Loc.T("Settings_About_CheckUpdates_Label"), checkBtn.Label);
+                Assert.Equal(Loc.T("Settings_About_CheckUpdates_Label"), AutomationProperties.GetName(checkBtn));
+                Assert.Equal(Loc.T("SettingsVM_About_UpdateAvailable", "9.9.9", vm.VersionLabel), vm.UpdateSummary);
+                AssertNoLayoutOverflow($"AboutPage[{lang}:UpdateAvailable]", host);
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply(prev);
+            host.Close();
         }
     }
 }

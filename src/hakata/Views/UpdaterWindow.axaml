@@ -68,10 +68,10 @@
                   AutomationProperties.Name="{loc:Tr Updater_IgnoreOrDiscardName}"/>
           <Button Content="{Binding CloseButtonText}" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
                   AutomationProperties.Name="{loc:Tr Updater_CloseWindowName}"/>
-          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="{loc:Tr Updater_DownloadUpdate}"
+          <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowDownload}" Icon="Download" Label="{Binding DownloadButtonLabel}"
                         Command="{Binding DownloadCommand}"
                         IsVisible="{Binding ShowDownload}" IsEnabled="{Binding CanDownload}"
-                        AutomationProperties.Name="{loc:Tr Updater_DownloadUpdate}"/>
+                        AutomationProperties.Name="{Binding DownloadButtonLabel}"/>
           <c:IconButton Classes="dialogPrimary" IsDefault="{Binding ShowRestart}" Icon="Restart" Label="{loc:Tr Updater_RestartNow}"
                         Command="{Binding RestartCommand}"
                         IsVisible="{Binding ShowRestart}" AutomationProperties.Name="{loc:Tr Updater_RestartNowName}"/>

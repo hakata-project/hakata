@@ -128,7 +128,7 @@
                    RenderOptions.BitmapInterpolationMode="HighQuality"/>
             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
               <TextBlock Text="{loc:Tr Onboarding_Welcome_Title}" FontSize="20" FontWeight="SemiBold"
-                         Foreground="{DynamicResource TextMain}"/>
+                         Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"/>
               <TextBlock Text="{loc:Tr Onboarding_Welcome_Subtitle}" FontSize="13"
                          Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
             </StackPanel>
@@ -196,7 +196,7 @@
         <StackPanel Spacing="14" IsVisible="{Binding IsProviderStep}">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Onboarding_Provider_Title}" FontSize="17" FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextMain}"/>
+                       Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"/>
             <TextBlock Text="{loc:Tr Onboarding_Provider_Subtitle}" FontSize="12.5"
                        Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
           </StackPanel>
@@ -204,7 +204,7 @@
           <!-- Added providers chips (shown only after clicking "+ Add another") -->
           <StackPanel Spacing="6" IsVisible="{Binding HasAddedProviders}">
             <TextBlock Text="{loc:Tr Onboarding_Provider_AddedHeader}" Classes="field"/>
-            <ItemsControl ItemsSource="{Binding AddedProviders}">
+            <ItemsControl ItemsSource="{Binding AddedProviders}" IsEnabled="{Binding CanNavigate}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel Orientation="Horizontal"/>
@@ -234,7 +234,7 @@
           </StackPanel>
 
           <!-- Provider presets -->
-          <ItemsControl ItemsSource="{Binding Presets}">
+          <ItemsControl ItemsSource="{Binding Presets}" IsEnabled="{Binding CanNavigate}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel Orientation="Horizontal"/>
@@ -268,8 +268,9 @@
                            Text="{loc:Tr Settings_Providers_Name_Label}"/>
                 <TextBlock Grid.Row="0" Grid.Column="2" Classes="field"
                            Text="{loc:Tr Settings_Providers_BaseUrl_Label}"/>
-                <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding ProviderName, Mode=TwoWay}"
-                         PlaceholderText="OpenAI"
+                <TextBox x:Name="ProviderNameBox" Grid.Row="1" Grid.Column="0"
+                         Text="{Binding ProviderName, Mode=TwoWay}"
+                         PlaceholderText="{loc:Tr Settings_Providers_Name_AutoName}"
                          AutomationProperties.Name="{loc:Tr Settings_Providers_Name_AutoName}"/>
                 <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BaseUrl, Mode=TwoWay}"
                          PlaceholderText="https://api.openai.com/v1"
@@ -277,8 +278,9 @@
               </Grid>
 
               <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
-                <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="field" Text="{Binding ApiKeyFieldLabel}" VerticalAlignment="Center"/>
+                <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Classes="field" Text="{Binding ApiKeyFieldLabel}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis"/>
                   <Button Grid.Column="1" Classes="linkButton" Command="{Binding OpenApiKeyPageCommand}"
                           IsVisible="{Binding HasApiKeyUrl}" VerticalAlignment="Center">
                     <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Onboarding_Provider_GetKey}"/>
@@ -317,7 +319,7 @@
                 <c:IconButton Grid.Column="0" Classes="settings" Icon="TestTube"
                               Label="{loc:Tr Onboarding_Provider_TestButton}"
                               Command="{Binding TestConnectionCommand}"
-                              IsEnabled="{Binding !TestingConnection}"/>
+                              IsEnabled="{Binding CanTestOrAddProvider}"/>
                 <TextBlock Grid.Column="1" Classes="connStatus"
                            Classes.ok="{Binding ConnectionSucceeded}"
                            Classes.fail="{Binding ConnectionFailed}"
@@ -379,7 +381,7 @@
           <c:IconButton Classes="settings" Icon="PlusThick"
                         Label="{loc:Tr Onboarding_Provider_AddAnother}"
                         Command="{Binding AddAnotherProviderCommand}"
-                        IsEnabled="{Binding !TestingConnection}"
+                        IsEnabled="{Binding CanTestOrAddProvider}"
                         HorizontalAlignment="Left"/>
         </StackPanel>
 
@@ -387,7 +389,7 @@
         <StackPanel Spacing="14" IsVisible="{Binding IsPreferencesStep}">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Onboarding_Prefs_Title}" FontSize="17" FontWeight="SemiBold"
-                       Foreground="{DynamicResource TextMain}"/>
+                       Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"/>
             <TextBlock Text="{loc:Tr Onboarding_Prefs_Subtitle}" FontSize="12.5"
                        Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
           </StackPanel>
@@ -446,7 +448,7 @@
                              Description="{loc:Tr Onboarding_Prefs_ActionDesc}"
                              IsEnabled="{Binding IsGlobalHotkeySupported}"
                              ShowDivider="True">
-                <c:SearchablePicker Width="200" ShowSearch="False"
+                <c:SearchablePicker MinWidth="200" MaxWidth="320" ShowSearch="False"
                                     ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"
                                     SelectedItem="{Binding SelectedQuickTranslateAction, Mode=TwoWay}">
                   <c:SearchablePicker.ItemTemplate>
@@ -463,14 +465,15 @@
           <Border Classes="onboardCard" IsVisible="{Binding HasConfiguredProvider}">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
                   <mi:MaterialIcon Kind="Translate" Width="15" Height="15"
                                    Foreground="{DynamicResource AccentForeground}" VerticalAlignment="Center"/>
-                  <TextBlock Text="{loc:Tr Onboarding_Sample_Title}" FontSize="12.5" FontWeight="SemiBold"
-                             Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
-                </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Sample_Title}" FontSize="12.5" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextMain}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
                 <c:IconButton Grid.Column="1" Classes="settings" Icon="Play"
-                              Label="{loc:Tr Onboarding_Sample_TryButton}"
+                              Label="{Binding SampleButtonLabel}"
+                              AutomationProperties.Name="{Binding SampleButtonLabel}"
                               Command="{Binding RunSampleTranslationCommand}"
                               IsEnabled="{Binding !SampleRunning}"/>
               </Grid>
@@ -535,24 +538,26 @@
       <StackPanel Spacing="8">
         <TextBlock Text="{Binding ValidationError}" Classes="hint error"
                    IsVisible="{Binding HasValidationError}" TextWrapping="Wrap"/>
-        <Grid ColumnDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button Classes="linkButton" Command="{Binding SkipCommand}"
                     IsVisible="{Binding CanSkipStep}"
+                    IsEnabled="{Binding CanNavigate}"
                     VerticalAlignment="Center">
               <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_Skip}"/>
             </Button>
             <Button Classes="linkButton" Command="{Binding DiscardDraftCommand}"
                     IsVisible="{Binding CanDiscardDraft}"
+                    IsEnabled="{Binding CanNavigate}"
                     VerticalAlignment="Center">
               <TextBlock Classes="link" Text="{loc:Tr Onboarding_Action_SkipExtraProvider}"/>
             </Button>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button Content="{loc:Tr Onboarding_Action_Back}" Command="{Binding BackCommand}"
-                    IsVisible="{Binding CanGoBack}" Classes="dialogAction"/>
+                    IsVisible="{Binding CanGoBack}" IsEnabled="{Binding CanNavigate}" Classes="dialogAction"/>
             <Button Content="{Binding PrimaryButtonText}" Command="{Binding NextCommand}"
-                    Classes="dialogPrimary" IsDefault="True"/>
+                    IsEnabled="{Binding CanNavigate}" Classes="dialogPrimary" IsDefault="True"/>
           </StackPanel>
         </Grid>
       </StackPanel>

@@ -7,9 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Controls;
 using Hakata.Infrastructure;
@@ -851,6 +854,187 @@ public partial class UiTests
             finally
             {
                 if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
+    sealed class ControllableSettingsHttpHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handle) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            handle(request, cancellationToken);
+    }
+
+    [AvaloniaFact]
+    public async Task AboutPageProgressRetryUpdaterDedupWizardAndCancelOnClose()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            var blockCheck = false;
+            TaskCompletionSource checkStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<HttpResponseMessage> releaseCheck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken capturedCheckCt = default;
+            var nextResponse = new Func<HttpResponseMessage>(() => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+            var handler = new ControllableSettingsHttpHandler(async (req, ct) =>
+            {
+                if (req.RequestUri?.Host == "api.github.com")
+                {
+                    capturedCheckCt = ct;
+                    if (blockCheck)
+                    {
+                        checkStarted.TrySetResult();
+                        return await releaseCheck.Task.WaitAsync(ct);
+                    }
+                    return nextResponse();
+                }
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            });
+
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton(new HttpClient(handler));
+            using var services = collection.BuildServiceProvider();
+
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.TargetLang = "en";
+                s.Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }];
+            });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                // 1. Open SettingsWindow from MainWindow header button.
+                var headerView = main.FindControl<Hakata.Views.Main.MainHeader>("HeaderView")!;
+                var settingsBtn = VisualExtensions.GetVisualDescendants(headerView)
+                    .OfType<IconButton>()
+                    .First(b => b.Label == Loc.T("Common_Settings"));
+                settingsBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(10);
+
+                var settingsWin = Assert.Single(main.OwnedWindows.OfType<SettingsWindow>());
+                var settingsVm = Assert.IsType<SettingsViewModel>(settingsWin.DataContext);
+                var tabs = settingsWin.FindControl<TabControl>("Tabs")!;
+                var aboutTab = settingsWin.FindControl<Control>("AboutTab")!;
+                Assert.True(aboutTab.IsVisible);
+
+                tabs.SelectedItem = aboutTab;
+                Pump(8);
+
+                var aboutPage = settingsWin.FindControl<AboutPage>("AboutPageView")!;
+                var progressBar = VisualExtensions.GetVisualDescendants(aboutPage).OfType<ProgressBar>().First();
+                var checkBtn = VisualExtensions.GetVisualDescendants(aboutPage)
+                    .OfType<IconButton>()
+                    .First(b => b.Command == settingsVm.About.CheckCommand);
+
+                Assert.False(progressBar.IsVisible);
+                Assert.True(checkBtn.IsEnabled);
+                Assert.Equal(Loc.T("Settings_About_CheckUpdates_Label"), checkBtn.Label);
+
+                // 2. While IsChecking is true, ProgressBar is visible and Check button is disabled; failure flips button to Retry.
+                blockCheck = true;
+                var failedCheckTask = settingsVm.About.CheckCommand.ExecuteAsync(null);
+                await WithTimeout(checkStarted.Task, "about page check started");
+                Pump(4);
+
+                Assert.True(settingsVm.About.IsChecking);
+                Assert.True(progressBar.IsVisible);
+                Assert.False(checkBtn.IsEnabled);
+
+                releaseCheck.SetResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+                await WithTimeout(failedCheckTask, "about page failed check completed");
+                Pump(6);
+
+                Assert.False(settingsVm.About.IsChecking);
+                Assert.False(progressBar.IsVisible);
+                Assert.True(checkBtn.IsEnabled);
+                Assert.True(settingsVm.About.StatusIsError);
+                Assert.Equal(Loc.T("Footer_Retry"), checkBtn.Label);
+                Assert.Equal(Loc.T("Footer_Retry"), Avalonia.Automation.AutomationProperties.GetName(checkBtn));
+
+                // 3. Finding an update opens UpdaterWindow once, syncs Chrome.HasUpdate, and ShowDetails activates instead of stacking.
+                blockCheck = false;
+                nextResponse = () => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v99.0.0\",\"body\":\"Release notes\"}",
+                        Encoding.UTF8,
+                        "application/json"),
+                };
+                await settingsVm.About.CheckCommand.ExecuteAsync(null);
+                Pump(10);
+
+                Assert.Single(settingsWin.OwnedWindows.OfType<UpdaterWindow>());
+                Assert.Equal("99.0.0", settingsSvc.DiscoveredUpdate?.Tag);
+                Assert.True(main.ViewModel.Chrome.HasUpdate);
+
+                settingsVm.About.ShowDetailsCommand.Execute(null);
+                Pump(6);
+                Assert.Single(settingsWin.OwnedWindows.OfType<UpdaterWindow>());
+
+                foreach (var updater in settingsWin.OwnedWindows.OfType<UpdaterWindow>().ToList())
+                    updater.Close();
+                Pump(6);
+
+                // 4. SettingsWindow -> Setup Wizard launches OnboardingWindow and syncs completed state back to MainWindow.
+                tabs.SelectedIndex = 0;
+                Pump(8);
+                var providersPage = settingsWin.FindControl<ProvidersPage>("ProvidersPageView")!;
+                var wizardBtn = VisualExtensions.GetVisualDescendants(providersPage)
+                    .OfType<IconButton>()
+                    .First(b => b.Label == Loc.T("Settings_Providers_Wizard_Label"));
+                wizardBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(12);
+
+                Assert.False(settingsWin.IsVisible);
+                var onboardingWin = Assert.Single(main.OwnedWindows.OfType<OnboardingWindow>());
+                var onboardingVm = Assert.IsType<OnboardingViewModel>(onboardingWin.DataContext);
+                Assert.Single(onboardingVm.AddedProviders);
+
+                // Advance Step 0 -> Step 1 -> Step 2, change target language to "de", and finish.
+                await onboardingVm.NextCommand.ExecuteAsync(null);
+                Pump(4);
+                Assert.Equal(1, onboardingVm.Step);
+                await onboardingVm.NextCommand.ExecuteAsync(null);
+                Pump(4);
+                Assert.Equal(2, onboardingVm.Step);
+                onboardingVm.SelectedTargetLang = onboardingVm.TargetLangChoices.First(l => l.Iso == "de");
+                await onboardingVm.NextCommand.ExecuteAsync(null);
+                Pump(10);
+
+                Assert.False(onboardingWin.IsVisible);
+                Assert.Equal("de", settingsSvc.Settings.TargetLang);
+                Assert.Equal("de", main.ViewModel.TargetSelected?.Iso);
+
+                // 5. Closing SettingsWindow cancels an in-flight About check and disposes AboutViewModel quietly.
+                blockCheck = true;
+                checkStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                releaseCheck = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                capturedCheckCt = default;
+
+                settingsBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(10);
+                var settingsWin2 = Assert.Single(main.OwnedWindows.OfType<SettingsWindow>());
+                var settingsVm2 = Assert.IsType<SettingsViewModel>(settingsWin2.DataContext);
+                var inFlight = settingsVm2.About.CheckCommand.ExecuteAsync(null);
+                await WithTimeout(checkStarted.Task, "second settings check started");
+                settingsWin2.Close();
+                Pump(6);
+
+                Assert.True(capturedCheckCt.IsCancellationRequested);
+                await WithTimeout(inFlight, "second settings check stopped on close");
+                Assert.False(settingsVm2.About.StatusIsError);
+            }
+            finally
+            {
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                main.ForceClose();
             }
         });
     }

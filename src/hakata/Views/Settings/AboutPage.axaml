@@ -64,10 +64,11 @@
                            Header="{loc:Tr Settings_About_Updates_Header}"
                            Spacing="10">
           <c:SettingsSection.HeaderAction>
-            <c:IconButton Classes="settings" Icon="Refresh" Label="{loc:Tr Settings_About_CheckUpdates_Label}"
+            <c:IconButton Classes="settings" Icon="Refresh" Label="{Binding CheckButtonLabel}"
                           Command="{Binding CheckCommand}"
+                          IsEnabled="{Binding CanCheck}"
                           ToolTip.Tip="{loc:Tr Settings_About_CheckUpdates_Tip}"
-                          AutomationProperties.Name="{loc:Tr Settings_About_CheckUpdates_AutoName}"/>
+                          AutomationProperties.Name="{Binding CheckButtonLabel}"/>
           </c:SettingsSection.HeaderAction>
 
           <StackPanel Spacing="10">
@@ -77,6 +78,11 @@
                             AutomationProperties.Name="{loc:Tr Settings_About_AutoCheck_AutoName}"
                             ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
             </c:SettingsRow>
+
+            <ProgressBar IsIndeterminate="True" Height="3"
+                         IsVisible="{Binding IsChecking}"
+                         Background="Transparent"
+                         Foreground="{DynamicResource AccentForeground}"/>
 
             <Border Classes="infoCallout" IsVisible="{Binding NoReleaseFeed}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">

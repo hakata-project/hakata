@@ -2309,4 +2309,234 @@ public partial class SelfTest
         vm.SelectedQuickPreset = vm.QuickPresetChoices.First(c => c.Id == "");
         Assert.False(vm.IsDirty);
     });
+
+    sealed class ControllableUpdateService(Func<CancellationToken, Task<UpdateResponse?>> check) : IUpdateService
+    {
+        public Task<UpdateResponse?> CheckForUpdates() => check(CancellationToken.None);
+        public Task<UpdateResponse?> CheckForUpdates(CancellationToken cancellationToken) => check(cancellationToken);
+    }
+
+    [AvaloniaFact]
+    public async Task AboutViewModelLifecycleRetryDisposeLinksAndDiscoveredUpdateSync()
+    {
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+
+            // 1. IsChecking / CanCheck transitions, real timeout -> SettingsVM_About_TimedOut + Footer_Retry + Loc refresh.
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<UpdateResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var meta = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 0, 0) };
+            using var about = new AboutViewModel(
+                meta,
+                new ControllableUpdateService(async ct =>
+                {
+                    started.TrySetResult();
+                    return await release.Task.WaitAsync(ct);
+                }),
+                new AppSettings());
+
+            Assert.True(about.CanCheck);
+            Assert.False(about.IsChecking);
+            Assert.Equal(Loc.T("Settings_About_CheckUpdates_Label"), about.CheckButtonLabel);
+
+            var checkTask = about.CheckCommand.ExecuteAsync(null);
+            await WithTimeout(started.Task, "about check started");
+            Assert.True(about.IsChecking);
+            Assert.False(about.CanCheck);
+            Assert.False(about.CheckCommand.CanExecute(null));
+            Assert.Equal(Loc.T("SettingsVM_About_Checking"), about.Status);
+
+            // Simulate internal 15s timeout (OperationCanceledException while AboutViewModel's own checkCts was not cancelled).
+            release.SetException(new OperationCanceledException("internal timeout"));
+            await WithTimeout(checkTask, "about check timeout");
+
+            Assert.False(about.IsChecking);
+            Assert.True(about.CanCheck);
+            Assert.True(about.StatusIsError);
+            Assert.Equal(Loc.T("SettingsVM_About_TimedOut"), about.Status);
+            Assert.Equal(Loc.T("Footer_Retry"), about.CheckButtonLabel);
+
+            // Language switch updates CheckButtonLabel (Retry).
+            var changed = new List<string>();
+            about.PropertyChanged += (_, e) => { if (e.PropertyName is not null) changed.Add(e.PropertyName); };
+            Loc.Instance.Apply("de");
+            Assert.Equal(Loc.T("Footer_Retry"), about.CheckButtonLabel);
+            Assert.Contains(nameof(AboutViewModel.CheckButtonLabel), changed);
+            Loc.Instance.Apply("en");
+
+            // 2. UpdateSummary normalizes "v" / "V" tag prefixes without producing "vv".
+            var vPrefixed = new UpdateResponse("V2.5.0", "https://github.com/regularentropy/hakata/releases/tag/v2.5.0", "notes");
+            using var aboutWithUpdate = new AboutViewModel(
+                meta,
+                new ControllableUpdateService(_ => Task.FromResult<UpdateResponse?>(vPrefixed)),
+                new AppSettings(),
+                initialUpdate: vPrefixed);
+            Assert.True(aboutWithUpdate.HasUpdate);
+            Assert.Equal(Loc.T("SettingsVM_About_UpdateAvailable", "2.5.0", aboutWithUpdate.VersionLabel), aboutWithUpdate.UpdateSummary);
+            Assert.DoesNotContain("vv", aboutWithUpdate.UpdateSummary, StringComparison.OrdinalIgnoreCase);
+
+            // 3. Dispose cancels in-flight check quietly without surfacing SettingsVM_About_TimedOut.
+            var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken observedCt = default;
+            var disposableAbout = new AboutViewModel(
+                meta,
+                new ControllableUpdateService(async ct =>
+                {
+                    observedCt = ct;
+                    disposeStarted.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                    return null;
+                }),
+                new AppSettings());
+            var inFlight = disposableAbout.CheckCommand.ExecuteAsync(null);
+            await WithTimeout(disposeStarted.Task, "disposable about check started");
+            disposableAbout.Dispose();
+            Assert.True(observedCt.IsCancellationRequested);
+            await WithTimeout(inFlight, "disposable about check stopped");
+            Assert.False(disposableAbout.StatusIsError);
+            Assert.NotEqual(Loc.T("SettingsVM_About_TimedOut"), disposableAbout.Status);
+
+            // 4. OpenRepository & Open reject non-https / local / UserInfo links with SettingsVM_About_OpenBrowserFailed + StatusIsError = true.
+            foreach (var badRepo in new[]
+            {
+                "http://github.com/regularentropy/hakata",
+                "https://127.0.0.1/regularentropy/hakata",
+                "https://user@github.com/regularentropy/hakata",
+            })
+            {
+                using var linkAbout = new AboutViewModel(
+                    new AppMetadata { RepositoryLink = badRepo, APILink = meta.APILink },
+                    new ControllableUpdateService(_ => Task.FromResult<UpdateResponse?>(null)),
+                    new AppSettings());
+                linkAbout.OpenRepositoryCommand.Execute(null);
+                Assert.True(linkAbout.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_About_OpenBrowserFailed", badRepo), linkAbout.Status);
+            }
+
+            // Exercise the shared Open() helper used by OpenLicenseCommand with untrusted URLs without launching a browser.
+            Assert.True(about.OpenLicenseCommand.CanExecute(null));
+            var openMethod = typeof(AboutViewModel).GetMethod("Open",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(openMethod);
+            openMethod!.Invoke(about, ["http://www.gnu.org/licenses/agpl-3.0.html"]);
+            Assert.True(about.StatusIsError);
+            Assert.Equal(Loc.T("SettingsVM_About_OpenBrowserFailed", "http://www.gnu.org/licenses/agpl-3.0.html"), about.Status);
+
+            // 5. NoReleaseFeed preserves HasUpdate == false even if initialUpdate is passed.
+            using var noFeedAbout = new AboutViewModel(
+                new AppMetadata { APILink = "" },
+                new ControllableUpdateService(_ => Task.FromResult<UpdateResponse?>(vPrefixed)),
+                new AppSettings(),
+                initialUpdate: vPrefixed);
+            Assert.True(noFeedAbout.NoReleaseFeed);
+            Assert.False(noFeedAbout.HasUpdate);
+
+            // 6. SettingsService.DiscoveredUpdate seeds SettingsViewModel.About and syncs updates/clears with Chrome.HasUpdate.
+            var discovered = new UpdateResponse("v9.8.0", "https://github.com/regularentropy/hakata/releases/tag/v9.8.0", "notes");
+            var syncSettings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m" }],
+            };
+            using var syncSvc = new SettingsService(syncSettings) { DiscoveredUpdate = discovered };
+            using var syncHttp = new HttpClient();
+            using (var settingsVm = new SettingsViewModel(syncSvc, syncHttp))
+            {
+                Assert.True(settingsVm.About.HasUpdate);
+                Assert.Contains("9.8.0", settingsVm.About.UpdateSummary);
+
+                UpdateResponse? lastPublished = discovered;
+                settingsVm.DiscoveredUpdateChanged += u => lastPublished = u;
+                settingsVm.About.ClearIgnoredUpdate("9.8.0");
+                Assert.False(settingsVm.About.HasUpdate);
+                Assert.Null(syncSvc.DiscoveredUpdate);
+                Assert.Null(lastPublished);
+            }
+
+            // IgnoredUpdateTag suppresses seeding DiscoveredUpdate (case-insensitive, ignoring "v").
+            syncSvc.DiscoveredUpdate = discovered;
+            syncSettings.IgnoredUpdateTag = "V9.8.0";
+            using (var ignoredVm = new SettingsViewModel(syncSvc, syncHttp))
+            {
+                Assert.False(ignoredVm.About.HasUpdate);
+            }
+
+            var chrome = new ChromeViewModel(syncSvc, _ => { }, () => { });
+            chrome.ShowUpdate("9.8.0");
+            Assert.True(chrome.HasUpdate);
+            chrome.ShowUpdate("");
+            Assert.False(chrome.HasUpdate);
+
+            // 7. TimeoutException maps to SettingsVM_About_TimedOut with StatusIsError = true.
+            using var timeoutExAbout = new AboutViewModel(
+                meta,
+                new ControllableUpdateService(_ => Task.FromException<UpdateResponse?>(new TimeoutException("request timed out"))),
+                new AppSettings());
+            await timeoutExAbout.CheckCommand.ExecuteAsync(null);
+            Assert.True(timeoutExAbout.StatusIsError);
+            Assert.Equal(Loc.T("SettingsVM_About_TimedOut"), timeoutExAbout.Status);
+            Assert.Equal(Loc.T("Footer_Retry"), timeoutExAbout.CheckButtonLabel);
+
+            // 8. Non-cancellation fault after Dispose preserves SettingsService.DiscoveredUpdate and Chrome.HasUpdate.
+            syncSvc.DiscoveredUpdate = discovered;
+            chrome.ShowUpdate(discovered.Tag);
+            var faultStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseFault = new TaskCompletionSource<UpdateResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var faultAfterDisposeAbout = new AboutViewModel(
+                meta,
+                new ControllableUpdateService(async _ =>
+                {
+                    faultStarted.TrySetResult();
+                    return await releaseFault.Task;
+                }),
+                syncSettings,
+                initialUpdate: discovered,
+                onUpdateChanged: u =>
+                {
+                    syncSvc.DiscoveredUpdate = u;
+                    chrome.ShowUpdate(u?.Tag ?? "");
+                });
+            var faultTask = faultAfterDisposeAbout.CheckCommand.ExecuteAsync(null);
+            await WithTimeout(faultStarted.Task, "fault-after-dispose check started");
+            faultAfterDisposeAbout.Dispose();
+            releaseFault.SetException(new HttpRequestException("network error"));
+            await WithTimeout(faultTask, "fault-after-dispose check finished");
+
+            Assert.Same(discovered, syncSvc.DiscoveredUpdate);
+            Assert.True(chrome.HasUpdate);
+            Assert.Equal(discovered.Tag, chrome.AvailableUpdate);
+            Assert.False(faultAfterDisposeAbout.StatusIsError);
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+        }
+    }
+
+    [Fact]
+    public void AppBackgroundUpdateTagComparisonAndNeedsOnboarding()
+    {
+        // Case-insensitive tag comparison with/without "v" prefix.
+        Assert.True(AboutViewModel.IsSameTag("v1.2.3", "1.2.3"));
+        Assert.True(AboutViewModel.IsSameTag("V1.2.3", "v1.2.3"));
+        Assert.True(AboutViewModel.IsSameTag("  v1.2.3  ", "1.2.3"));
+        Assert.False(AboutViewModel.IsSameTag("v1.2.3", "1.2.4"));
+        Assert.False(AboutViewModel.IsSameTag("", "1.2.3"));
+        Assert.False(AboutViewModel.IsSameTag(null, "1.2.3"));
+
+        // NeedsOnboarding is true only when neither OnboardingCompleted nor HasProvider is true.
+        var fresh = new AppSettings();
+        Assert.True(fresh.NeedsOnboarding);
+
+        var completed = new AppSettings { OnboardingCompleted = true };
+        Assert.False(completed.NeedsOnboarding);
+
+        var hasProvider = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", Model = "m" }],
+        };
+        Assert.False(hasProvider.NeedsOnboarding);
+    }
 }

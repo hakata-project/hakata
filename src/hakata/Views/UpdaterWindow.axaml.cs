@@ -33,7 +33,7 @@ public partial class UpdaterWindow : Window
                 attachedVm.ExitRequested -= ExitForUpdate;
                 attachedVm.ConfirmBeforeRestart = null;
             }
-            (DataContext as UpdateViewModel)?.Cancel();
+            (attachedVm ?? DataContext as UpdateViewModel)?.Dispose();
         };
     }
 
@@ -126,11 +126,20 @@ public partial class UpdaterWindow : Window
             var heading = line.Kind == NoteLineKind.Heading;
             foreach (var run in line.Runs)
             {
-                if (run.Url is { } url && !heading)
+                if (run.Url is { } url && !heading && LinkGuard.IsFetchableLink(url, out var parsed))
                 {
-                    var link = new HyperlinkButton { Content = run.Text, Padding = new Thickness(0), Margin = new Thickness(0),
-                        MinHeight = 0, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom };
-                    link.Click += async (_, _) => await SafeUi.Guard(() => OpenLinkAsync(url));
+                    var targetUrl = parsed.AbsoluteUri;
+                    var link = new HyperlinkButton
+                    {
+                        Content = run.Text,
+                        FontSize = size,
+                        Padding = new Thickness(0),
+                        Margin = new Thickness(0),
+                        MinHeight = 0,
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
+                    };
+                    ToolTip.SetTip(link, targetUrl);
+                    link.Click += async (_, _) => await SafeUi.Guard(() => OpenLinkAsync(targetUrl));
                     box.Inlines.Add(new InlineUIContainer(link));
                     continue;
                 }
@@ -144,10 +153,18 @@ public partial class UpdaterWindow : Window
 
     async System.Threading.Tasks.Task OpenLinkAsync(string url)
     {
-        if (!LinkGuard.IsFetchableLink(url, out var parsed)) return;
+        if (!LinkGuard.IsFetchableLink(url, out var parsed))
+        {
+            if (attachedVm is not null)
+                attachedVm.Status = Loc.T("VM_Update_OpenLinkFailed");
+            return;
+        }
         var canonical = parsed.AbsoluteUri;
         if (await ConfirmWindow.AskAsync(this, Loc.T("Updater_OpenLinkTitle"), Loc.T("Updater_OpenLinkMessage", canonical), Loc.T("Common_Open")))
-            _ = LinkGuard.OpenExternal(canonical);
+        {
+            if (!LinkGuard.OpenExternal(canonical) && attachedVm is not null)
+                attachedVm.Status = Loc.T("VM_Update_OpenLinkFailed");
+        }
     }
 
     void CloseButton_OnClick(object? sender, RoutedEventArgs e) => Close();
@@ -157,8 +174,16 @@ public partial class UpdaterWindow : Window
     internal static void ShowFor(Window? owner, UpdateResponse update, AppMetadata metadata, Action<string>? ignore = null,
         AppSettings? settings = null)
     {
-        if (owner is not null && !owner.IsVisible)
-            return;
+        if (owner is not null)
+        {
+            if (!owner.IsVisible)
+                return;
+            if (owner.OwnedWindows.OfType<UpdaterWindow>().FirstOrDefault(w => w.IsVisible) is { } existing)
+            {
+                existing.Activate();
+                return;
+            }
+        }
         var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings));
         if (owner is null)
         {

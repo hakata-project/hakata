@@ -25,7 +25,7 @@ internal enum UpdateViewState
 }
 
 /// <summary>The update window: the found release, and - for an installed build - download, restart and discard.</summary>
-internal sealed partial class UpdateViewModel : Observable
+internal sealed partial class UpdateViewModel : Observable, IDisposable
 {
     readonly UpdateResponse resp;
     readonly AppMetadata metadata;
@@ -33,6 +33,7 @@ internal sealed partial class UpdateViewModel : Observable
     readonly Action<string>? ignore;
     readonly CancellationTokenSource cancellation = new();
     string? stagedVersion;
+    bool disposed;
 
     /// <summary>Why a link did not open; empty until the first failed attempt.</summary>
     [ObservableProperty] private string status = "";
@@ -65,11 +66,12 @@ internal sealed partial class UpdateViewModel : Observable
             : this.installer.IsAvailable ? UpdateViewState.InfoElevated : UpdateViewState.InfoPortable);
 
         Loc.BindProperties(this, nameof(Heading), nameof(VersionSummary), nameof(StateText),
-            nameof(IgnoreText), nameof(CloseButtonText), nameof(ReleaseNotes), nameof(Notes));
+            nameof(IgnoreText), nameof(CloseButtonText), nameof(DownloadButtonLabel),
+            nameof(ReleaseNotes), nameof(Notes));
     }
 
     public string Heading => Loc.T("VM_Update_Heading");
-    public string NewVersion => $"v{resp.Tag}";
+    public string NewVersion => $"v{resp.Tag.TrimStart('v', 'V')}";
     public string CurrentVersion => $"v{metadata.Version}";
     public string VersionSummary => Loc.T("VM_Update_VersionSummary", CurrentVersion);
 
@@ -111,8 +113,11 @@ internal sealed partial class UpdateViewModel : Observable
     public bool CanIgnoreOrDiscard => State != UpdateViewState.Downloading;
     public string CloseButtonText => State == UpdateViewState.Downloading ? Loc.T("Common_Cancel") : Loc.T("Common_Close");
     public string IgnoreText => IsStagedState ? Loc.T("VM_Update_DiscardDownload") : Loc.T("VM_Update_Ignore");
+    public string DownloadButtonLabel => State == UpdateViewState.DownloadFailed
+        ? Loc.T("Updater_RetryDownload")
+        : Loc.T("Updater_DownloadUpdate");
 
-    public bool IsOpenLinkEnabled => LinkGuard.IsFetchableLink(resp.Url, out _);
+    public bool IsOpenLinkEnabled => UpdateService.IsTrustedReleaseUrl(resp.Url, metadata);
 
     void Render(UpdateViewState value)
     {
@@ -126,15 +131,27 @@ internal sealed partial class UpdateViewModel : Observable
     partial void OnStateChanged(UpdateViewState value) =>
         Notify(nameof(StateText), nameof(HasStateText), nameof(ShowDownload), nameof(CanDownload),
             nameof(ShowRestart), nameof(ShowProgress), nameof(IsProgressIndeterminate),
-            nameof(CanIgnoreOrDiscard), nameof(CloseButtonText), nameof(IgnoreText));
+            nameof(CanIgnoreOrDiscard), nameof(CloseButtonText), nameof(IgnoreText),
+            nameof(DownloadButtonLabel));
 
     /// <summary>The window closed: an in-flight download has no UI left to report to.</summary>
-    internal void Cancel() => Cts.SafeCancel(cancellation);
+    internal void Cancel()
+    {
+        if (!disposed) Cts.SafeCancel(cancellation);
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Cts.SafeCancel(cancellation);
+        cancellation.Dispose();
+    }
 
     [RelayCommand]
     async Task Download()
     {
-        if (!CanDownload) return;
+        if (disposed || !CanDownload) return;
         Status = "";
         Render(UpdateViewState.Downloading);
         Progress = 0;
@@ -143,7 +160,8 @@ internal sealed partial class UpdateViewModel : Observable
         {
             var staged = await installer.DownloadAsync(new Progress<double>(f =>
             {
-                if (!token.IsCancellationRequested) Progress = Math.Clamp(f * 100, 0, 100);
+                if (!disposed && !token.IsCancellationRequested && State == UpdateViewState.Downloading)
+                    Progress = Math.Clamp(f * 100, 0, 100);
             }), token);
             if (token.IsCancellationRequested) return;
             if (staged is not null)
@@ -168,6 +186,7 @@ internal sealed partial class UpdateViewModel : Observable
     [RelayCommand]
     async Task RestartAsync()
     {
+        Status = "";
         if (ConfirmBeforeRestart is not null && !await ConfirmBeforeRestart())
             return;
         // Update.exe waits for this process to exit, then applies the staged package and relaunches

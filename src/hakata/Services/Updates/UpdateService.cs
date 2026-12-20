@@ -15,6 +15,9 @@ internal interface IUpdateService
 {
     /// <summary>The newer release, or null when this build is current or no feed is configured.</summary>
     Task<UpdateResponse?> CheckForUpdates();
+
+    /// <summary>The newer release, or null when this build is current or no feed is configured.</summary>
+    Task<UpdateResponse?> CheckForUpdates(CancellationToken cancellationToken) => CheckForUpdates();
 }
 
 /// <summary>
@@ -35,17 +38,20 @@ internal sealed class UpdateService : IUpdateService
         this.installer = installer ?? new VelopackInstaller(metadata, settings);
     }
 
-    public async Task<UpdateResponse?> CheckForUpdates()
+    public Task<UpdateResponse?> CheckForUpdates() => CheckForUpdates(CancellationToken.None);
+
+    public async Task<UpdateResponse?> CheckForUpdates(CancellationToken cancellationToken)
     {
         // the feed is tiny: bound the wait and cap the body, a hung or huge feed must not hang the check
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
         if (installer.IsAvailable)
         {
             var version = await installer.CheckAsync(cts.Token).ConfigureAwait(false);
             if (version is null) return null;
 
-            var (tag, url, notes) = await FetchReleaseMetadataAsync(version, cts.Token).ConfigureAwait(false);
+            var (tag, url, notes) = await FetchReleaseMetadataAsync(version, cts.Token, cancellationToken).ConfigureAwait(false);
             return new UpdateResponse(tag, url, notes);
         }
 
@@ -58,13 +64,13 @@ internal sealed class UpdateService : IUpdateService
             return null;
         var parsedVersion = TagVersion(rawTag);
         // an unreadable tag claims no update instead of failing the whole check
-        if (parsedVersion is null || metadata.Version >= parsedVersion) return null;
+        if (parsedVersion is null || NormalizeVersion(metadata.Version) >= NormalizeVersion(parsedVersion)) return null;
         if (releaseUrl.Length > 0 && !IsTrustedReleaseUrl(releaseUrl, metadata))
             releaseUrl = metadata.ReleaseByTagLink(Uri.EscapeDataString(rawTag));
         return new UpdateResponse(TrimTagPrefix(rawTag), releaseUrl, releaseNotes);
     }
 
-    async Task<(string Tag, string Url, string Notes)> FetchReleaseMetadataAsync(string version, CancellationToken ct)
+    async Task<(string Tag, string Url, string Notes)> FetchReleaseMetadataAsync(string version, CancellationToken ct, CancellationToken callerCt)
     {
         var fallbackTag = TrimTagPrefix(version);
         var fallbackUrl = metadata.ReleaseByTagLink(Uri.EscapeDataString($"v{fallbackTag}"));
@@ -85,6 +91,10 @@ internal sealed class UpdateService : IUpdateService
                     tag.Length > 0 ? tag : fallbackTag,
                     safeUrl,
                     notes);
+            }
+            catch (OperationCanceledException) when (callerCt.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception)
             {
@@ -140,6 +150,9 @@ internal sealed class UpdateService : IUpdateService
     }
 
     static string TrimTagPrefix(string tag) => tag.TrimStart('v', 'V');
+
+    static Version NormalizeVersion(Version v) =>
+        new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 
     /// <summary>"v1.2.3" or "1.2.3-rc1": only the leading numbers compare, a suffix never throws.</summary>
     static Version? TagVersion(string tag)

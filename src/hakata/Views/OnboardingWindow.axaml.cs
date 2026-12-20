@@ -19,6 +19,8 @@ public partial class OnboardingWindow : Window
     readonly OnboardingViewModel viewModel;
     bool closeConfirmed;
     bool confirmingDiscard;
+    bool systemOrTransitionClose;
+    bool transitionClose;
 
     public OnboardingWindow() : this(new OnboardingViewModel(new SettingsService(new AppSettings()))) { }
 
@@ -36,16 +38,30 @@ public partial class OnboardingWindow : Window
         viewModel.CloseRequested += OnCloseRequested;
         Closing += (_, e) =>
         {
+            var isTransition = Avalonia.Application.Current is App { IsTransitioning: true };
+            var isSystem = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+            if (isTransition || isSystem)
+            {
+                systemOrTransitionClose = true;
+                if (isTransition)
+                {
+                    transitionClose = true;
+                    viewModel.SuppressRollbackOnDispose();
+                }
+                return;
+            }
             if (closeConfirmed || !viewModel.HasUnsavedProgress) return;
-            if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
-            if (Avalonia.Application.Current is App { IsTransitioning: true }) return;
             e.Cancel = true;
             _ = SafeUi.Guard(ConfirmDiscardAsync);
         };
         Closed += (_, _) =>
         {
             viewModel.CloseRequested -= OnCloseRequested;
-            viewModel.MarkDismissed();
+            var isTransition = transitionClose || Avalonia.Application.Current is App { IsTransitioning: true };
+            if (isTransition)
+                viewModel.SuppressRollbackOnDispose();
+            var skipPersist = systemOrTransitionClose || isTransition;
+            viewModel.MarkDismissed(persistFirstRun: !skipPersist);
             viewModel.Dispose();
         };
 
@@ -78,22 +94,27 @@ public partial class OnboardingWindow : Window
 
     void OnPresetClick(object? sender, RoutedEventArgs e)
     {
+        if (viewModel.IsAdvancing) return;
         if (sender is Control { DataContext: OnboardingViewModel.ProviderPreset preset })
         {
             viewModel.SelectPresetCommand.Execute(preset);
-            if (!preset.IsLocal)
+            if (string.Equals(preset.Id, "custom", StringComparison.Ordinal))
+                ProviderNameBox.Focus();
+            else if (!preset.IsLocal)
                 ApiKeyBox.Focus();
         }
     }
 
     void OnEditAddedProviderClick(object? sender, RoutedEventArgs e)
     {
+        if (viewModel.IsAdvancing) return;
         if (sender is Control { DataContext: OnboardingViewModel.AddedProviderItem item })
             viewModel.EditAddedProviderCommand.Execute(item);
     }
 
     void OnRemoveAddedProviderClick(object? sender, RoutedEventArgs e)
     {
+        if (viewModel.IsAdvancing) return;
         if (sender is Control { DataContext: OnboardingViewModel.AddedProviderItem item })
             viewModel.RemoveAddedProviderCommand.Execute(item);
     }
@@ -104,6 +125,8 @@ public partial class OnboardingWindow : Window
         {
             e.Handled = true;
             if (CloseOpenPopups())
+                return;
+            if (viewModel.IsAdvancing)
                 return;
             Close();
         }

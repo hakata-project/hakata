@@ -1,8 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,10 +16,14 @@ namespace Hakata.ViewModels;
 /// The About tab: the build, its links and the update check ported from mpvmux. The check is a live
 /// action, not a form field - it runs on click and reports beside the button, not through Save.
 /// </summary>
-public sealed partial class AboutViewModel : Observable
+public sealed partial class AboutViewModel : Observable, IDisposable
 {
     readonly AppMetadata metadata;
     readonly IUpdateService updates;
+    readonly Action<UpdateResponse?>? onUpdateChanged;
+
+    CancellationTokenSource? checkCts;
+    bool disposed;
 
     /// <summary>The release the last check found; null means this build is current.</summary>
     UpdateResponse? update;
@@ -30,16 +34,29 @@ public sealed partial class AboutViewModel : Observable
     /// <summary>Result of the last check, success or failure. Empty before the first one.</summary>
     [ObservableProperty] private string status = "";
     [ObservableProperty] private bool statusIsError;
+    [ObservableProperty] private bool isChecking;
 
     /// <summary>Persisted at Save: quiet check at launch, only a newer release shows itself.</summary>
     [ObservableProperty] private bool autoCheck;
 
-    internal AboutViewModel(AppMetadata metadata, IUpdateService updates, AppSettings settings)
+    internal AboutViewModel(
+        AppMetadata metadata,
+        IUpdateService updates,
+        AppSettings settings,
+        UpdateResponse? initialUpdate = null,
+        Action<UpdateResponse?>? onUpdateChanged = null)
     {
         this.metadata = metadata;
         this.updates = updates;
+        this.onUpdateChanged = onUpdateChanged;
         autoCheck = settings.CheckUpdatesOnLaunch;
-        Loc.BindProperties(this, nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright), nameof(UpdateSummary));
+        if (initialUpdate is not null && metadata.APILink.Length > 0 &&
+            !IsSameTag(initialUpdate.Tag, settings.IgnoredUpdateTag))
+        {
+            update = initialUpdate;
+        }
+        Loc.BindProperties(this, nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright),
+            nameof(UpdateSummary), nameof(CheckButtonLabel));
     }
 
     public string SoftwareName => metadata.Title;
@@ -56,22 +73,45 @@ public sealed partial class AboutViewModel : Observable
     public bool NoReleaseFeed => !HasReleaseFeed;
     public bool HasRepository => metadata.RepositoryLink.Length > 0;
 
+    public bool CanCheck => !IsChecking;
+    public string CheckButtonLabel => StatusIsError
+        ? Loc.T("Footer_Retry")
+        : Loc.T("Settings_About_CheckUpdates_Label");
+
     public bool HasStatus => Status.Length > 0;
     public bool HasUpdate => update is not null;
-    public string UpdateSummary => update is null ? "" : Loc.T("SettingsVM_About_UpdateAvailable", update.Tag, VersionLabel);
+    public string UpdateSummary => update is null
+        ? ""
+        : Loc.T("SettingsVM_About_UpdateAvailable", update.Tag.TrimStart('v', 'V'), VersionLabel);
 
     partial void OnStatusChanged(string value) => Notify(nameof(HasStatus));
+    partial void OnStatusIsErrorChanged(bool value) => Notify(nameof(CheckButtonLabel));
+    partial void OnIsCheckingChanged(bool value)
+    {
+        Notify(nameof(CanCheck));
+        CheckCommand.NotifyCanExecuteChanged();
+    }
+
+    internal static bool IsSameTag(string? left, string? right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right)) return false;
+        return string.Equals(
+            left.Trim().TrimStart('v', 'V'),
+            right.Trim().TrimStart('v', 'V'),
+            StringComparison.OrdinalIgnoreCase);
+    }
 
     void SetUpdate(UpdateResponse? value)
     {
         update = value;
         Notify(nameof(HasUpdate), nameof(UpdateSummary));
         ShowDetailsCommand.NotifyCanExecuteChanged();
+        onUpdateChanged?.Invoke(value);
     }
 
     internal void ClearIgnoredUpdate(string tag)
     {
-        if (update is not null && string.Equals(update.Tag, tag, StringComparison.OrdinalIgnoreCase))
+        if (update is not null && IsSameTag(update.Tag, tag))
             SetUpdate(null);
     }
 
@@ -79,9 +119,11 @@ public sealed partial class AboutViewModel : Observable
     [RelayCommand(CanExecute = nameof(HasUpdate))]
     void ShowDetails() => UpdateFound?.Invoke(update!);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCheck))]
     async Task Check()
     {
+        if (disposed || IsChecking) return;
+
         // no feed: the button still answers, instead of sitting disabled with no explanation
         if (!HasReleaseFeed)
         {
@@ -91,13 +133,17 @@ public sealed partial class AboutViewModel : Observable
             return;
         }
 
+        var cts = Cts.Replace(ref checkCts, cancelPrevious: true);
+        var token = cts.Token;
+        IsChecking = true;
         StatusIsError = false;
         Status = Loc.T("SettingsVM_About_Checking");
         try
         {
-            var found = await updates.CheckForUpdates();
+            var found = await updates.CheckForUpdates(token);
+            if (disposed || token.IsCancellationRequested) return;
             // the same release found again must not stack a second modal window; ShowDetails reopens it on demand
-            var opensWindow = found is not null && (update is null || update.Tag != found.Tag);
+            var opensWindow = found is not null && (update is null || !IsSameTag(update.Tag, found.Tag));
             SetUpdate(found);
             // a found release also opens the update window (wired in SettingsWindow)
             if (opensWindow) UpdateFound?.Invoke(found!);
@@ -105,7 +151,17 @@ public sealed partial class AboutViewModel : Observable
             StatusIsError = false;
             Status = update is null ? Loc.T("SettingsVM_About_LatestVersion") : "";
         }
+        catch (Exception) when (disposed || token.IsCancellationRequested)
+        {
+            // Window closed or check superseded: leave state quiet.
+        }
         catch (OperationCanceledException)
+        {
+            SetUpdate(null);
+            StatusIsError = true;
+            Status = Loc.T("SettingsVM_About_TimedOut");
+        }
+        catch (TimeoutException)
         {
             SetUpdate(null);
             StatusIsError = true;
@@ -129,6 +185,11 @@ public sealed partial class AboutViewModel : Observable
             StatusIsError = true;
             Status = Loc.T("SettingsVM_About_CheckFailed", ex.Message);
         }
+        finally
+        {
+            if (!disposed)
+                IsChecking = false;
+        }
     }
 
     [RelayCommand]
@@ -140,14 +201,18 @@ public sealed partial class AboutViewModel : Observable
     void Open(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch (Exception ex)
+        if (!LinkGuard.IsFetchableLink(url, out var uri, requireHttps: true) ||
+            !LinkGuard.OpenExternal(uri.AbsoluteUri))
         {
             StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_OpenBrowserFailed", ex.Message);
+            Status = Loc.T("SettingsVM_About_OpenBrowserFailed", url);
         }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Cts.CancelAndDispose(ref checkCts);
     }
 }

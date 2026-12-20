@@ -3318,6 +3318,9 @@
   <data name="Updater_DownloadUpdate" xml:space="preserve">
     <value>下载更新</value>
   </data>
+  <data name="Updater_RetryDownload" xml:space="preserve">
+    <value>重试下载</value>
+  </data>
   <data name="Updater_IgnoreOrDiscardName" xml:space="preserve">
     <value>忽略此版本或丢弃下载</value>
   </data>
@@ -4459,6 +4462,9 @@
   </data>
   <data name="Onboarding_Sample_Placeholder" xml:space="preserve">
     <value>点击“翻译示例”以端到端验证您的服务商。</value>
+  </data>
+  <data name="Onboarding_Sample_EmptyResponse" xml:space="preserve">
+    <value>服务商返回了空响应。</value>
   </data>
   <data name="Settings_Providers_Wizard_Label" xml:space="preserve">
     <value>配置向导</value>

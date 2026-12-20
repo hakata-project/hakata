@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
+using Hakata.ViewModels;
 using Hakata.Views;
 
 namespace Hakata;
@@ -130,15 +131,23 @@ public partial class App : Application, IProfileSwitcher
                 .CheckForUpdates();
             if (update is null) return;
             // a release the user chose to ignore stays quiet until a newer one appears
-            if (settingsService.Settings.IgnoredUpdateTag == update.Tag) return;
+            if (AboutViewModel.IsSameTag(settingsService.Settings.IgnoredUpdateTag, update.Tag)) return;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (window.IsClosed || Application.Current is App { IsTransitioning: true }) return;
+                settingsService.DiscoveredUpdate = update;
                 window.ViewModel.Chrome.ShowUpdate(update.Tag);
-                if (!window.IsVisible || window.IsSettingsOpen || window.OwnedWindows.Any(w => w.IsVisible)) return;
+                if (!window.IsVisible || window.IsSettingsOpen || settingsService.Settings.NeedsOnboarding ||
+                    window.OwnedWindows.Any(w => w.IsVisible))
+                    return;
                 UpdaterWindow.ShowFor(window, update, metadata, tag =>
                 {
-                    settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, "Could not save the ignored update: ", null);
+                    settingsService.DiscoveredUpdate = null;
+                    settingsService.TryMutate(s => s.IgnoredUpdateTag = tag, Loc.T("Settings_IgnoreUpdateFailed"), msg =>
+                    {
+                        window.ViewModel.IsError = true;
+                        window.ViewModel.Status = msg;
+                    });
                     window.ViewModel.Chrome.ShowUpdate("");
                 }, settingsService.Settings);
             });

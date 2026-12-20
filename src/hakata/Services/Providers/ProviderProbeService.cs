@@ -53,7 +53,7 @@ internal static class ProviderProbeService
     internal static string FormatFailureStatus(string baseUrl, Exception ex)
     {
         var requestUrl = ProviderErrors.SafeUrl(() => ProviderUrls.ModelsUrl(baseUrl));
-        return ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':'), requestUrl);
+        return ProviderErrors.StatusMessage(ex, Loc.T("Onboarding_Provider_Failed", "").TrimEnd(' ', ':', '\uFF1A'), requestUrl);
     }
 
     internal static async Task<ProviderProbeResult> ProbeAsync(

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -846,5 +849,393 @@ public partial class UiTests
         {
             host.Close();
         }
+    }
+
+    sealed class UiBlockingProbeHandler(string targetUrlPrefix = "https://api.example.com/") : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<HttpResponseMessage> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri?.AbsoluteUri ?? "";
+            if (!url.StartsWith(targetUrlPrefix, StringComparison.OrdinalIgnoreCase))
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            Started.TrySetResult();
+            return await Release.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    sealed class UiStubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
+    }
+
+    [AvaloniaFact]
+    public void OnboardingWindow_PlaceholderAndPresetFocusTargets()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        using var vm = new OnboardingViewModel(new SettingsService(settings));
+        vm.Step = 1;
+        var win = new OnboardingWindow(vm);
+        win.Show();
+        Pump(8);
+        try
+        {
+            var providerNameBox = win.FindControl<TextBox>("ProviderNameBox")!;
+            var apiKeyBox = win.FindControl<TextBox>("ApiKeyBox")!;
+            Assert.Equal(Loc.T("Settings_Providers_Name_AutoName"), providerNameBox.PlaceholderText);
+            Assert.NotEqual("OpenAI", providerNameBox.PlaceholderText);
+
+            var presetButtons = VisualExtensions.GetVisualDescendants(win)
+                .OfType<Button>()
+                .Where(b => b.Classes.Contains("presetChip") && b.DataContext is OnboardingViewModel.ProviderPreset)
+                .ToList();
+
+            var customBtn = presetButtons.First(b => ((OnboardingViewModel.ProviderPreset)b.DataContext!).Id == "custom");
+            customBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(4);
+            Assert.Equal("custom", vm.SelectedPreset.Id);
+            Assert.Equal(Loc.T("Settings_Providers_Name_AutoName"), providerNameBox.PlaceholderText);
+            Assert.True(providerNameBox.IsFocused, "Clicking 'custom' preset must focus ProviderNameBox");
+
+            var openAiBtn = presetButtons.First(b => ((OnboardingViewModel.ProviderPreset)b.DataContext!).Id == "openai");
+            openAiBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(4);
+            Assert.Equal("openai", vm.SelectedPreset.Id);
+            Assert.True(apiKeyBox.IsFocused, "Clicking cloud preset must focus ApiKeyBox");
+        }
+        finally
+        {
+            win.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnboardingWindow_IsAdvancingDisablesNavigationPresetAndChipControlsDuringProbeAwait()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new UiBlockingProbeHandler();
+        using var http = new HttpClient(handler);
+
+        // 1. With an added chip, IsAdvancing disables primary, Back, DiscardDraft, Test, AddAnother, presets, and chips
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Existing", BaseUrl = "https://existing.example/v1", ApiKey = "sk-0", Model = "m0" }],
+        };
+        using var vm = new OnboardingViewModel(new SettingsService(settings), http);
+        vm.Step = 1;
+        var win = new OnboardingWindow(vm);
+        win.Show();
+        Pump(8);
+        try
+        {
+            vm.BaseUrl = "https://api.example.com/v1";
+            vm.ApiKey = "sk-2";
+            vm.Model = "m2";
+            Pump(2);
+
+            var probeTask = vm.TestConnectionCommand.ExecuteAsync(null);
+            await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Pump(2);
+
+            var nextTask = vm.NextCommand.ExecuteAsync(null);
+            Pump(2);
+
+            Assert.True(vm.IsAdvancing);
+            var primaryBtn = VisualExtensions.GetVisualDescendants(win).OfType<Button>().First(b => b.Classes.Contains("dialogPrimary"));
+            var backBtn = VisualExtensions.GetVisualDescendants(win).OfType<Button>().First(b => b.Command == vm.BackCommand);
+            var discardBtn = VisualExtensions.GetVisualDescendants(win).OfType<Button>().First(b => b.Command == vm.DiscardDraftCommand);
+            var testBtn = VisualExtensions.GetVisualDescendants(win).OfType<IconButton>().First(b => b.Command == vm.TestConnectionCommand);
+            var addBtn = VisualExtensions.GetVisualDescendants(win).OfType<IconButton>().First(b => b.Command == vm.AddAnotherProviderCommand);
+            var presetBtns = VisualExtensions.GetVisualDescendants(win)
+                .OfType<Button>()
+                .Where(b => b.Classes.Contains("presetChip"))
+                .ToList();
+            var chipEditBtn = VisualExtensions.GetVisualDescendants(win)
+                .OfType<Border>()
+                .Where(b => b.Classes.Contains("addedChip"))
+                .SelectMany(VisualExtensions.GetVisualDescendants)
+                .OfType<Button>()
+                .First();
+
+            Assert.False(primaryBtn.IsEnabled);
+            Assert.False(backBtn.IsEnabled);
+            Assert.False(discardBtn.IsEnabled);
+            Assert.False(testBtn.IsEnabled);
+            Assert.False(addBtn.IsEnabled);
+            Assert.NotEmpty(presetBtns);
+            Assert.All(presetBtns, b => Assert.False(b.IsEffectivelyEnabled));
+            Assert.False(chipEditBtn.IsEffectivelyEnabled);
+
+            handler.Release.TrySetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":[{"id":"m2"}]}""", Encoding.UTF8, "application/json"),
+            });
+            await WithTimeout(nextTask, "onboarding nextTask");
+            await WithTimeout(probeTask, "onboarding probeTask");
+            Pump(4);
+
+            Assert.False(vm.IsAdvancing);
+            Assert.Equal(2, vm.Step);
+            Assert.True(primaryBtn.IsEnabled);
+        }
+        finally
+        {
+            win.Close();
+        }
+
+        // 2. Without added chips, Skip button is also disabled while IsAdvancing
+        var handler2 = new UiBlockingProbeHandler();
+        using var http2 = new HttpClient(handler2);
+        using var vm2 = new OnboardingViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true }), http2);
+        vm2.Step = 1;
+        var win2 = new OnboardingWindow(vm2);
+        win2.Show();
+        Pump(8);
+        try
+        {
+            vm2.BaseUrl = "https://api.example.com/v1";
+            vm2.ApiKey = "sk-3";
+            vm2.Model = "m3";
+            var probe2 = vm2.TestConnectionCommand.ExecuteAsync(null);
+            await handler2.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            var next2 = vm2.NextCommand.ExecuteAsync(null);
+            Pump(2);
+
+            var skipBtn = VisualExtensions.GetVisualDescendants(win2).OfType<Button>().First(b => b.Command == vm2.SkipCommand);
+            Assert.True(vm2.IsAdvancing);
+            Assert.False(skipBtn.IsEffectivelyEnabled);
+
+            handler2.Release.TrySetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":[{"id":"m3"}]}""", Encoding.UTF8, "application/json"),
+            });
+            await WithTimeout(next2, "onboarding next2");
+            await WithTimeout(probe2, "onboarding probe2");
+        }
+        finally
+        {
+            win2.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnboardingWindow_SampleErrorShowsRetryLabel_AndShutdownClosingPreservesFirstRunState()
+    {
+        // 1. Sample translation error switches the sample IconButton label to Footer_Retry
+        var sampleSettings = new AppSettings { PersistenceDisabled = true };
+        using var http = new HttpClient(new UiStubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        using var sampleVm = new OnboardingViewModel(new SettingsService(sampleSettings), http);
+        sampleVm.NextCommand.Execute(null); // -> Step 1
+        var ollama = Assert.Single(sampleVm.Presets, p => p.Id == "ollama");
+        sampleVm.SelectPresetCommand.Execute(ollama);
+        sampleVm.Model = "gemma4:12b";
+        sampleVm.NextCommand.Execute(null); // -> Step 2
+
+        var sampleWin = new OnboardingWindow(sampleVm);
+        sampleWin.Show();
+        Pump(8);
+        try
+        {
+            var sampleBtn = VisualExtensions.GetVisualDescendants(sampleWin)
+                .OfType<IconButton>()
+                .First(b => b.Command == sampleVm.RunSampleTranslationCommand);
+            Assert.Equal(Loc.T("Onboarding_Sample_TryButton"), sampleBtn.Label);
+
+            await sampleVm.RunSampleTranslationCommand.ExecuteAsync(null);
+            Pump(4);
+
+            Assert.True(sampleVm.HasSampleError);
+            Assert.Equal(Loc.T("Footer_Retry"), sampleBtn.Label);
+        }
+        finally
+        {
+            sampleWin.Close();
+        }
+
+        // 2. OS / ApplicationShutdown / transition close preserves OnboardingCompleted == false on first-run profile
+        var closeCore = typeof(Window).GetMethod("CloseCore", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        foreach (var reason in new[] { WindowCloseReason.ApplicationShutdown, WindowCloseReason.OSShutdown })
+        {
+            var firstRun = new AppSettings { PersistenceDisabled = true, OnboardingCompleted = false };
+            var vmShutdown = new OnboardingViewModel(new SettingsService(firstRun));
+            vmShutdown.Step = 1;
+            vmShutdown.ApiKey = "sk-unsaved"; // HasUnsavedProgress == true; shutdown must not prompt or persist
+            var winShutdown = new OnboardingWindow(vmShutdown);
+            winShutdown.Show();
+            Pump(6);
+
+            closeCore.Invoke(winShutdown, [reason, false, false]);
+            Pump(4);
+            Assert.False(winShutdown.IsVisible);
+            Assert.False(firstRun.OnboardingCompleted);
+        }
+
+        if (Application.Current is App app)
+        {
+            var firstRunTrans = new AppSettings { PersistenceDisabled = true, OnboardingCompleted = false };
+            var vmTrans = new OnboardingViewModel(new SettingsService(firstRunTrans));
+            vmTrans.Step = 1;
+            vmTrans.ApiKey = "sk-unsaved";
+            var winTrans = new OnboardingWindow(vmTrans);
+            winTrans.Show();
+            Pump(6);
+
+            app.IsUpdating = true;
+            try
+            {
+                winTrans.Close();
+                Pump(4);
+            }
+            finally
+            {
+                app.IsUpdating = false;
+            }
+            Assert.False(winTrans.IsVisible);
+            Assert.False(firstRunTrans.OnboardingCompleted);
+        }
+
+        // 3. Explicit user close on fresh profile persists OnboardingCompleted == true
+        var userCloseSettings = new AppSettings { PersistenceDisabled = true, OnboardingCompleted = false };
+        var vmUser = new OnboardingViewModel(new SettingsService(userCloseSettings));
+        var winUser = new OnboardingWindow(vmUser);
+        winUser.Show();
+        Pump(6);
+        winUser.Close();
+        Pump(4);
+        Assert.True(userCloseSettings.OnboardingCompleted);
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_OpenOnboardingAsync_DoesNotStackOverVisibleOwnedWindow()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(8);
+            try
+            {
+                UpdaterWindow.ShowFor(
+                    main,
+                    new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"),
+                    new AppMetadata());
+                Pump(8);
+
+                var ownedUpdater = Assert.Single(main.OwnedWindows.OfType<UpdaterWindow>());
+                Assert.True(ownedUpdater.IsVisible);
+
+                var openOnboarding = typeof(MainWindow).GetMethod("OpenOnboardingAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                await (Task)openOnboarding.Invoke(main, null)!;
+                Pump(6);
+
+                Assert.Empty(main.OwnedWindows.OfType<OnboardingWindow>());
+                Assert.False(main.IsSettingsOpen);
+                Assert.Single(main.OwnedWindows);
+            }
+            finally
+            {
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                main.ForceClose();
+            }
+        });
+    }
+
+    sealed class UiRecordingLangApplier : ILanguageApplier
+    {
+        public string LastApplied { get; private set; } = "";
+        public void Apply(string? code) => LastApplied = code ?? "";
+    }
+
+    sealed class UiRecordingThemeApplier : IThemeApplier
+    {
+        public ThemeMode? LastApplied { get; private set; }
+        public void Apply(ThemeMode theme) => LastApplied = theme;
+    }
+
+    [AvaloniaFact]
+    public void OnboardingWindow_ClosingWhileTransitioning_SuppressesAppearanceRollbackAndDoesNotPersistFirstRun()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = false,
+            UiLanguage = "en",
+            Theme = ThemeMode.Light,
+        };
+        var langApplier = new UiRecordingLangApplier();
+        var themeApplier = new UiRecordingThemeApplier();
+        using var vm = new OnboardingViewModel(new SettingsService(settings), themeApplier: themeApplier, languageApplier: langApplier);
+        var win = new OnboardingWindow(vm);
+        win.Show();
+        Pump(6);
+
+        vm.SelectedUiLanguage = Assert.Single(SettingsViewModel.UiLanguageChoices, c => c.Code == "ja");
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices[2]; // Dark
+        Assert.Equal("ja", langApplier.LastApplied);
+        Assert.Equal(ThemeMode.Dark, themeApplier.LastApplied);
+
+        app.IsUpdating = true;
+        try
+        {
+            win.Close();
+            Pump(4);
+        }
+        finally
+        {
+            app.IsUpdating = false;
+        }
+
+        Assert.False(win.IsVisible);
+        Assert.False(settings.OnboardingCompleted);
+        Assert.Equal("ja", langApplier.LastApplied);
+        Assert.Equal(ThemeMode.Dark, themeApplier.LastApplied);
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_OpenSettingsAsync_ActivatesVisibleUpdaterWindowInsteadOfStacking()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(8);
+            try
+            {
+                UpdaterWindow.ShowFor(
+                    main,
+                    new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"),
+                    new AppMetadata());
+                Pump(8);
+
+                var updater = Assert.Single(main.OwnedWindows.OfType<UpdaterWindow>());
+                Assert.True(updater.IsVisible);
+
+                var openSettings = typeof(MainWindow).GetMethod("OpenSettingsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                await (Task)openSettings.Invoke(main, [null])!;
+                Pump(6);
+
+                Assert.Empty(main.OwnedWindows.OfType<SettingsWindow>());
+                Assert.Single(main.OwnedWindows);
+                Assert.True(updater.IsVisible);
+            }
+            finally
+            {
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                main.ForceClose();
+            }
+        });
     }
 }
