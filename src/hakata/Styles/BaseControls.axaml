@@ -2,8 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mi="using:Material.Icons.Avalonia">
     <!-- Fluent's surfaces are near-white; keep controls legible on our own palette. -->
-    <!-- :is() so subclasses such as IconButton keep the same look as a plain Button -->
-    <Style Selector=":is(Button)">
+    <!-- :is() so subclasses such as IconButton keep the same look as a plain Button;
+         exclude .caption so custom WindowDrawnDecorations caption buttons keep their own ControlTheme. -->
+    <Style Selector=":is(Button):not(.caption)">
         <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>

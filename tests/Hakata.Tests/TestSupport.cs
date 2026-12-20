@@ -33,7 +33,8 @@ namespace Hakata.Tests
     {
         public static AppBuilder BuildAvaloniaApp() =>
             AppBuilder.Configure<Hakata.App>()
-                .UseHeadless(new AvaloniaHeadlessPlatformOptions())
+                .UseSkia()
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                 .WithInterFont();
     }
 

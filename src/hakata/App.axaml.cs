@@ -43,6 +43,7 @@ public partial class App : Application, IProfileSwitcher
 
     public override void Initialize()
     {
+        WindowChromeHelper.Register();
         AvaloniaXamlLoader.Load(this);
     }
 

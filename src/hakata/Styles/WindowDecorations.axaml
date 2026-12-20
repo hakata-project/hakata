@@ -1,0 +1,351 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:chrome="using:Avalonia.Controls.Chrome"
+                    xmlns:views="using:Hakata.Views">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <BoxShadows x:Key="WindowChromeShadow">0 4 16 0 #26000000, 0 1 4 0 #14000000</BoxShadows>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <BoxShadows x:Key="WindowChromeShadow">0 6 20 0 #66000000, 0 1 4 0 #33000000</BoxShadows>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <ControlTheme x:Key="HakataDrawnCaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Root"
+                        Width="24"
+                        Height="24"
+                        CornerRadius="12"
+                        BorderThickness="1"
+                        TextElement.Foreground="{TemplateBinding Foreground}">
+                    <ContentPresenter Name="PART_CaptionContent"
+                                      Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^ /template/ Border#PART_Root">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+        </Style>
+
+        <Style Selector="^:pressed">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource Line}"/>
+        </Style>
+
+        <Style Selector="^:focus-visible /template/ Border#PART_Root">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentForeground}"/>
+        </Style>
+
+        <Style Selector="^.close:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}"/>
+        </Style>
+        <Style Selector="^.close:pointerover /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource Danger}"/>
+        </Style>
+
+        <Style Selector="^.close:pressed">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}"/>
+        </Style>
+        <Style Selector="^.close:pressed /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource DangerPressed}"/>
+        </Style>
+
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.45"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        </Style>
+        <Style Selector="^:disabled /template/ Border#PART_Root">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type chrome:WindowDrawnDecorations}" TargetType="chrome:WindowDrawnDecorations">
+        <Setter Property="DefaultTitleBarHeight" Value="34"/>
+        <Setter Property="DefaultFrameThickness" Value="1"/>
+        <Setter Property="DefaultShadowThickness" Value="8"/>
+        <Setter Property="Template">
+            <WindowDrawnDecorationsTemplate>
+                <chrome:WindowDrawnDecorationsContent>
+                    <chrome:WindowDrawnDecorationsContent.Underlay>
+                        <Panel Name="PART_UnderlayWrapper"
+                               Margin="{TemplateBinding ShadowThickness}">
+                            <Border Name="PART_WindowBorder"
+                                    BorderBrush="{DynamicResource Line}"
+                                    BorderThickness="{TemplateBinding FrameThickness}"
+                                    IsHitTestVisible="False"
+                                    IsVisible="{TemplateBinding HasBorder}"/>
+                            <Border Name="PART_TitleBarFrame"
+                                    VerticalAlignment="Top"
+                                    Height="{TemplateBinding TitleBarHeight}"
+                                    IsVisible="{TemplateBinding HasTitleBar}"
+                                    ClipToBounds="True">
+                                <Panel Name="PART_TitleBar"
+                                       Background="{DynamicResource PanelBg}"
+                                       chrome:WindowDecorationProperties.ElementRole="TitleBar">
+                                    <Border VerticalAlignment="Bottom"
+                                            Height="1"
+                                            Background="{DynamicResource LineSoft}"
+                                            IsHitTestVisible="False"/>
+                                </Panel>
+                            </Border>
+                        </Panel>
+                    </chrome:WindowDrawnDecorationsContent.Underlay>
+
+                    <chrome:WindowDrawnDecorationsContent.Overlay>
+                        <Panel Name="PART_OverlayWrapper"
+                               Margin="{TemplateBinding ShadowThickness}">
+                            <views:ZeroDesiredWidthPanel Name="PART_TitleTextPanel"
+                                                         VerticalAlignment="Top"
+                                                         Height="{TemplateBinding TitleBarHeight}"
+                                                         IsHitTestVisible="False"
+                                                         IsVisible="{TemplateBinding HasTitleBar}"
+                                                         ClipToBounds="True">
+                                <TextBlock Text="{TemplateBinding Title}"
+                                           Foreground="{DynamicResource TextMain}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="14,0,108,0"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </views:ZeroDesiredWidthPanel>
+
+                            <StackPanel Name="PART_OverlayPanel"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Top"
+                                        HorizontalAlignment="Right"
+                                        Height="{TemplateBinding TitleBarHeight}"
+                                        IsVisible="{TemplateBinding HasTitleBar}"
+                                        Spacing="6">
+                                <Button Name="PART_MinimizeButton"
+                                        Theme="{StaticResource HakataDrawnCaptionButton}"
+                                        Classes="caption"
+                                        chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
+                                    <Path Width="10" Height="10"
+                                          Stretch="None"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.3"
+                                          StrokeLineCap="Round"
+                                          Data="M 1,5 L 9,5"/>
+                                </Button>
+
+                                <Button Name="PART_MaximizeButton"
+                                        Theme="{StaticResource HakataDrawnCaptionButton}"
+                                        Classes="caption"
+                                        chrome:WindowDecorationProperties.ElementRole="MaximizeButton">
+                                    <Panel Width="10" Height="10">
+                                        <Path Name="PART_MaximizeGlyph"
+                                              Width="10" Height="10"
+                                              Stretch="None"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.25"
+                                              StrokeLineCap="Round"
+                                              StrokeJoin="Round"
+                                              Data="M 1.5,1.5 L 8.5,1.5 L 8.5,8.5 L 1.5,8.5 Z"/>
+                                        <Path Name="PART_RestoreGlyph"
+                                              Width="10" Height="10"
+                                              Stretch="None"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.2"
+                                              StrokeLineCap="Round"
+                                              StrokeJoin="Round"
+                                              Data="M 1.5,3.5 L 6.5,3.5 L 6.5,8.5 L 1.5,8.5 Z M 3.5,3.5 L 3.5,1.5 L 8.5,1.5 L 8.5,6.5 L 6.5,6.5"/>
+                                    </Panel>
+                                </Button>
+
+                                <Button Name="PART_CloseButton"
+                                        Theme="{StaticResource HakataDrawnCaptionButton}"
+                                        Classes="caption close"
+                                        chrome:WindowDecorationProperties.ElementRole="CloseButton">
+                                    <Path Width="10" Height="10"
+                                          Stretch="None"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.35"
+                                          StrokeLineCap="Round"
+                                          Data="M 1.75,1.75 L 8.25,8.25 M 8.25,1.75 L 1.75,8.25"/>
+                                </Button>
+                            </StackPanel>
+
+                            <Border Name="PART_WindowOverlayBorder"
+                                    Background="{x:Null}"
+                                    BorderBrush="{DynamicResource Line}"
+                                    BorderThickness="{TemplateBinding FrameThickness}"
+                                    IsHitTestVisible="False"
+                                    IsVisible="{TemplateBinding HasBorder}"/>
+                        </Panel>
+                    </chrome:WindowDrawnDecorationsContent.Overlay>
+
+                    <chrome:WindowDrawnDecorationsContent.FullscreenPopover>
+                        <Border Background="{DynamicResource PanelBg}"
+                                BorderBrush="{DynamicResource Line}"
+                                BorderThickness="0,0,0,1"
+                                Height="{TemplateBinding DefaultTitleBarHeight}"
+                                VerticalAlignment="Top">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <views:ZeroDesiredWidthPanel Grid.Column="0"
+                                                             VerticalAlignment="Center"
+                                                             ClipToBounds="True">
+                                    <TextBlock Text="{TemplateBinding Title}"
+                                               Foreground="{DynamicResource TextMain}"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Margin="14,0,12,0"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </views:ZeroDesiredWidthPanel>
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            Spacing="6"
+                                            Margin="0,0,8,0">
+                                    <Button Name="PART_PopoverFullScreenButton"
+                                            Theme="{StaticResource HakataDrawnCaptionButton}"
+                                            Classes="caption">
+                                        <Path Width="10" Height="10"
+                                              Stretch="None"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.2"
+                                              StrokeLineCap="Round"
+                                              StrokeJoin="Round"
+                                              Data="M 1.5,4 L 4,4 L 4,1.5 M 6,1.5 L 6,4 L 8.5,4 M 8.5,6 L 6,6 L 6,8.5 M 4,8.5 L 4,6 L 1.5,6"/>
+                                    </Button>
+                                    <Button Name="PART_PopoverCloseButton"
+                                            Theme="{StaticResource HakataDrawnCaptionButton}"
+                                            Classes="caption close"
+                                            chrome:WindowDecorationProperties.ElementRole="CloseButton">
+                                        <Path Width="10" Height="10"
+                                              Stretch="None"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.35"
+                                              StrokeLineCap="Round"
+                                              Data="M 1.75,1.75 L 8.25,8.25 M 8.25,1.75 L 1.75,8.25"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </chrome:WindowDrawnDecorationsContent.FullscreenPopover>
+                </chrome:WindowDrawnDecorationsContent>
+            </WindowDrawnDecorationsTemplate>
+        </Setter>
+
+        <!-- Base defaults (BindingPriority.Style) so :has-border / :normal / :maximized StyleTriggers always win -->
+        <Style Selector="^ /template/ Border#PART_WindowBorder">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^ /template/ Border#PART_WindowOverlayBorder">
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^ /template/ Border#PART_TitleBarFrame">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^ /template/ views|ZeroDesiredWidthPanel#PART_TitleTextPanel">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="^ /template/ StackPanel#PART_OverlayPanel">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!-- Bordered CSD window defaults -->
+        <Style Selector="^:has-border /template/ Border#PART_WindowBorder">
+            <Setter Property="Background" Value="{DynamicResource PageBg}"/>
+        </Style>
+        <Style Selector="^:has-shadow /template/ Border#PART_WindowBorder">
+            <Setter Property="BoxShadow" Value="{DynamicResource WindowChromeShadow}"/>
+        </Style>
+        <Style Selector="^:has-border /template/ Border#PART_TitleBarFrame">
+            <Setter Property="Margin" Value="1,1,1,0"/>
+        </Style>
+        <Style Selector="^:has-border /template/ views|ZeroDesiredWidthPanel#PART_TitleTextPanel">
+            <Setter Property="Margin" Value="1,1,1,0"/>
+        </Style>
+        <Style Selector="^:has-border /template/ StackPanel#PART_OverlayPanel">
+            <Setter Property="Margin" Value="0,1,9,0"/>
+        </Style>
+
+        <!-- Normal state with border: rounded outer corners -->
+        <Style Selector="^:normal:has-border /template/ Border#PART_WindowBorder">
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+        <Style Selector="^:normal:has-border /template/ Border#PART_WindowOverlayBorder">
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+        <Style Selector="^:normal:has-border /template/ Border#PART_TitleBarFrame">
+            <Setter Property="CornerRadius" Value="9,9,0,0"/>
+        </Style>
+
+        <!-- Maximized or borderless state: square corners and zero frame inset -->
+        <Style Selector="^:maximized /template/ Border#PART_WindowBorder,
+                         ^:not(:has-border) /template/ Border#PART_WindowBorder">
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^:maximized /template/ Border#PART_WindowOverlayBorder,
+                         ^:not(:has-border) /template/ Border#PART_WindowOverlayBorder">
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^:maximized /template/ Border#PART_TitleBarFrame,
+                         ^:not(:has-border) /template/ Border#PART_TitleBarFrame">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="^:maximized /template/ views|ZeroDesiredWidthPanel#PART_TitleTextPanel,
+                         ^:not(:has-border) /template/ views|ZeroDesiredWidthPanel#PART_TitleTextPanel">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="^:maximized /template/ StackPanel#PART_OverlayPanel,
+                         ^:not(:has-border) /template/ StackPanel#PART_OverlayPanel">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!-- Maximize vs Restore glyph switching -->
+        <Style Selector="^ /template/ Path#PART_MaximizeGlyph">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^ /template/ Path#PART_RestoreGlyph">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:maximized /template/ Path#PART_MaximizeGlyph">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:maximized /template/ Path#PART_RestoreGlyph">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+
+        <!-- Hide disallowed or disabled caption buttons cleanly -->
+        <Style Selector="^:not(:has-minimize) /template/ Button#PART_MinimizeButton,
+                         ^ /template/ Button#PART_MinimizeButton:disabled">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:not(:has-maximize) /template/ Button#PART_MaximizeButton,
+                         ^ /template/ Button#PART_MaximizeButton:disabled">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:not(:has-fullscreen) /template/ Button#PART_PopoverFullScreenButton">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>
