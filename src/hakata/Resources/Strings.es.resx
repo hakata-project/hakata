@@ -1342,7 +1342,7 @@
     <value>Comprobar la última versión publicada y compararla con esta compilación</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>La versión es el número con el que se compiló esta aplicación. Buscar actualizaciones comprueba la última versión publicada: las instalaciones de Windows pueden descargar y aplicar actualizaciones directamente; las versiones portables abren la página de la versión.</value>
+    <value>La versión es el número con el que se compiló esta aplicación. Buscar actualizaciones comprueba la última versión publicada: las instalaciones (Windows, macOS y AppImage de Linux con permisos de escritura) pueden descargar y aplicar actualizaciones directamente; las versiones portables o de solo lectura abren la página de la versión.</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Icono de Hakata</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>Portable: verifica el zip con SHA256SUMS.txt en la página de la versión y descomprímelo sobre esta carpeta. Los ajustes se conservan.</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>La ubicación de la aplicación es de solo lectura: descarga la actualización desde la página de la versión (y verifícala con SHA256SUMS.txt) o mueve el AppImage a una carpeta con permisos de escritura.</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>No se pudo iniciar el reinicio.</value>

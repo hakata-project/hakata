@@ -153,23 +153,40 @@ jobs:
         shell: bash
         run: |
           ver="${{ steps.version.outputs.VERSION }}"
-          rm -f ./Releases/*.AppImage
+          if [ -d ./Releases ]; then
+            rm -f ./Releases/*.AppImage ./Releases/RELEASES* ./Releases/releases*.json ./Releases/Hakata-"$ver"-*.nupkg
+          fi
           vpk pack --packId Hakata --packVersion "$ver" --packDir ./publish/linux-x64 --mainExe hakata --icon src/hakata/Assets/app.png
           find ./Releases -maxdepth 1 -type f -name '*.nupkg' ! -name "Hakata-$ver-*.nupkg" -delete
       - name: Stage release files
         shell: bash
         run: |
+          ver="${{ steps.version.outputs.VERSION }}"
           mkdir -p ./release-linux-x64
           shopt -s nullglob
           appimages=(./Releases/*.AppImage)
           nupkgs=(./Releases/*.nupkg)
+          feed="./Releases/releases.linux.json"
           feeds=(./Releases/releases*.json)
           legacy=(./Releases/RELEASES*)
-          if [ ${#appimages[@]} -eq 0 ] || [ ${#nupkgs[@]} -eq 0 ] || [ ${#feeds[@]} -eq 0 ]; then
+          if [ ${#appimages[@]} -eq 0 ] || [ ${#nupkgs[@]} -eq 0 ] || [ ${#feeds[@]} -eq 0 ] || [ ! -f "$feed" ]; then
             echo "vpk pack did not produce expected Linux release files in ./Releases" >&2
             ls -la ./Releases >&2 || true
             exit 1
           fi
+          for f in "${appimages[@]}"; do
+            if [ ! -s "$f" ]; then
+              echo "Empty AppImage produced: $f" >&2
+              exit 1
+            fi
+            chmod +x "$f"
+            if [ ! -x "$f" ]; then
+              echo "AppImage is not executable: $f" >&2
+              exit 1
+            fi
+            python3 -c 'import sys; magic = open(sys.argv[1], "rb").read(4); assert magic == b"\x7fELF", f"Invalid ELF magic in {sys.argv[1]}: {magic!r}"' "$f"
+          done
+          EXPECTED_VER="$ver" python3 -c 'import json, os, re, sys; ver = os.environ["EXPECTED_VER"]; data = json.load(open(sys.argv[1], encoding="utf-8")); assets = data.get("Assets") or []; prefix = f"Hakata-{ver}-"; matching = [a for a in assets if a.get("FileName", "").startswith(prefix) and a.get("FileName", "").endswith(".nupkg") and re.fullmatch(r"[0-9a-fA-F]{64}", a.get("SHA256", ""))]; assert matching, f"Missing valid {prefix}*.nupkg entry in {sys.argv[1]}"' "$feed"
           cp "${appimages[@]}" "${nupkgs[@]}" "${feeds[@]}" "${legacy[@]}" ./release-linux-x64/
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v7

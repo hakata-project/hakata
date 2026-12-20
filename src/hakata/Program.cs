@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Infrastructure;
 using Hakata.Models;
+using Hakata.Services;
 using Velopack;
 
 namespace Hakata;
@@ -26,6 +27,75 @@ class Program
     internal static string MutexNameFor(string dir) => MutexName + Profiles.InstanceSuffix(dir);
 
     internal static string ShowEventNameFor(string dir) => ShowEventName + Profiles.InstanceSuffix(dir);
+
+    internal static bool ShouldAutoApplyPendingUpdate(
+        IReadOnlyList<string> args,
+        string? envHome,
+        string? baseDir = null,
+        Func<string, bool>? isGuardHeld = null,
+        Func<string?, string, string>? resolveActiveDir = null,
+        Func<IReadOnlyList<string>, string?>? parseProfileArg = null,
+        Func<string, string, string?>? profileDirOf = null,
+        Func<string, IReadOnlyList<Profiles.ProfileEntry>>? listProfiles = null,
+        Func<bool>? isLinuxRootOrReadOnlyAppImage = null)
+    {
+        var argList = args ?? Array.Empty<string>();
+        if (argList.Count >= 1 &&
+            (argList[0].StartsWith("--veloapp-", StringComparison.OrdinalIgnoreCase) ||
+             argList[0].StartsWith("--squirrel-", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (HasQuickTranslateArg(argList))
+            return false;
+
+        isGuardHeld ??= InstanceGuard.IsHeld;
+        resolveActiveDir ??= Profiles.ResolveActiveDir;
+        parseProfileArg ??= Profiles.ParseProfileArg;
+        profileDirOf ??= Profiles.DirOf;
+        listProfiles ??= Profiles.List;
+
+        if (!string.IsNullOrEmpty(envHome))
+        {
+            if (isGuardHeld(envHome))
+                return false;
+        }
+        else
+        {
+            var resolvedBaseDir = !string.IsNullOrWhiteSpace(baseDir) ? baseDir : Profiles.BaseDir;
+            var argName = parseProfileArg(argList);
+            var argDir = argName is not null ? profileDirOf(resolvedBaseDir, argName) : null;
+            var targetDir = argDir ?? resolveActiveDir(null, resolvedBaseDir);
+            if (isGuardHeld(targetDir))
+                return false;
+
+            foreach (var entry in listProfiles(resolvedBaseDir))
+            {
+                if (isGuardHeld(entry.Dir))
+                    return false;
+            }
+        }
+
+        isLinuxRootOrReadOnlyAppImage ??= IsLinuxRootOrReadOnlyAppImage;
+        if (isLinuxRootOrReadOnlyAppImage())
+            return false;
+
+        return true;
+    }
+
+    static bool IsLinuxRootOrReadOnlyAppImage()
+    {
+        if (!OperatingSystem.IsLinux())
+            return false;
+
+        if (LinuxAppImageUpdatePolicy.IsRootUser())
+            return true;
+
+        var writeability = LinuxAppImageUpdatePolicy.AssessWriteability(
+            packagesDir: LinuxAppImageUpdatePolicy.ResolveDefaultPackagesDir());
+        return writeability is AppImageWriteability.ReadOnlyTarget or AppImageWriteability.UnwritablePackagesDir;
+    }
 
     internal static bool HasQuickTranslateArg(IReadOnlyList<string>? args)
     {
@@ -89,7 +159,20 @@ class Program
     {
         // Velopack handles its install/uninstall/update hooks here and may exit the process;
         // it must run before anything else touches disk or the single-instance guard.
-        VelopackApp.Build().Run();
+        var isHook = args.Length >= 1 &&
+            (args[0].StartsWith("--veloapp-", StringComparison.OrdinalIgnoreCase) ||
+             args[0].StartsWith("--squirrel-", StringComparison.OrdinalIgnoreCase));
+        var autoApply = ShouldAutoApplyPendingUpdate(args, Environment.GetEnvironmentVariable(AppSettings.HomeEnvVar));
+        try
+        {
+            VelopackApp.Build().SetAutoApplyOnStartup(autoApply).Run();
+        }
+        catch (Exception ex) when (!isHook && ex is UnauthorizedAccessException or IOException)
+        {
+            // VelopackApp.Run() calls LinuxVelopackLocator.PackagesDir (/var/tmp/velopack) even when autoApply is false;
+            // an unwritable /var/tmp/velopack must fall back to InfoReadOnly rather than crashing startup.
+            Console.Error.WriteLine($"Velopack initialization skipped: {ex.Message}");
+        }
 
         // The base dir (HAKATA_HOME when set, else %AppData%/hakata) is the structural
         // root - pointer file plus profiles/ only; every profile, "default" included, lives in

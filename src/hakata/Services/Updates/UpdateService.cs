@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -48,11 +49,21 @@ internal sealed class UpdateService : IUpdateService
 
         if (installer.IsAvailable)
         {
-            var version = await installer.CheckAsync(cts.Token).ConfigureAwait(false);
-            if (version is null) return null;
+            try
+            {
+                var version = await installer.CheckAsync(cts.Token).ConfigureAwait(false);
+                if (version is null) return null;
 
-            var (tag, url, notes) = await FetchReleaseMetadataAsync(version, cts.Token, cancellationToken).ConfigureAwait(false);
-            return new UpdateResponse(tag, url, notes);
+                var (tag, url, notes) = await FetchReleaseMetadataAsync(version, cts.Token, cancellationToken).ConfigureAwait(false);
+                return new UpdateResponse(tag, url, notes);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException
+                && installer.StageBlockReason == UpdateStageBlockReason.ReadOnlyLocation)
+            {
+                // Velopack's UpdateManager.CheckForUpdatesAsync calls GetOrCreateStagedUserId() -> PackagesDir
+                // and throws when /var/tmp/velopack is unwritable; fall through to the GitHub latest-release
+                // endpoint so UpdaterWindow can surface InfoReadOnly with the release link.
+            }
         }
 
         if (metadata.APILink.Length == 0) return null;

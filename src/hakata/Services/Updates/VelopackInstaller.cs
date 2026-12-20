@@ -23,6 +23,14 @@ internal enum UpdateOutcome
     Failed,
 }
 
+internal enum UpdateStageBlockReason
+{
+    None,
+    NotInstalled,
+    Elevated,
+    ReadOnlyLocation,
+}
+
 /// <summary>
 /// Stages, applies and discards a release package. Installed (Velopack layout) and non-elevated
 /// builds can stage; a portable or dev build is link-only, an elevated one applies on a normal launch.
@@ -34,6 +42,11 @@ internal interface IUpdateInstaller
 
     /// <summary>False when elevated: an elevated session never stages or applies updates.</summary>
     bool CanStage { get; }
+
+    UpdateStageBlockReason StageBlockReason =>
+        CanStage ? UpdateStageBlockReason.None
+        : IsAvailable ? UpdateStageBlockReason.Elevated
+        : UpdateStageBlockReason.NotInstalled;
 
     bool HasPendingUpdate { get; }
 
@@ -88,6 +101,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     readonly Func<IVelopackManager> managerFactory;
     readonly Func<bool> isElevated;
     readonly string? packagesDirOverride;
+    readonly Func<string?, UpdateStageBlockReason?> stageBlockProbe;
 
     public VelopackInstaller(AppMetadata metadata, AppSettings? settings = null)
     {
@@ -97,6 +111,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
             new UpdateManager(new GithubSource(metadata.RepoUrl, null, false, new GuardedFileDownloader(metadata.Title))));
         isElevated = IsProcessElevated;
         packagesDirOverride = null;
+        stageBlockProbe = AssessLinuxStageBlock;
         if (settings is not null) configuredSettings = settings;
     }
 
@@ -105,13 +120,15 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         Func<IVelopackManager> managerFactory,
         Func<bool>? isElevated = null,
         string? packagesDirOverride = null,
-        AppSettings? settings = null)
+        AppSettings? settings = null,
+        Func<string?, UpdateStageBlockReason?>? stageBlockOverride = null)
     {
         this.metadata = metadata;
         state = new InstallerState();
         this.managerFactory = managerFactory;
         this.isElevated = isElevated ?? IsProcessElevated;
         this.packagesDirOverride = packagesDirOverride;
+        stageBlockProbe = stageBlockOverride ?? AssessLinuxStageBlock;
         if (settings is not null) configuredSettings = settings;
     }
 
@@ -134,11 +151,39 @@ internal sealed class VelopackInstaller : IUpdateInstaller
 
     public bool IsAvailable => Manager is not null;
 
-    public bool CanStage => IsAvailable && !isElevated();
+    public UpdateStageBlockReason StageBlockReason
+    {
+        get
+        {
+            if (Manager is not { } m)
+                return UpdateStageBlockReason.NotInstalled;
+            if (isElevated())
+                return UpdateStageBlockReason.Elevated;
+            if (stageBlockProbe(ResolvePackagesDir(m)) is { } reason && reason != UpdateStageBlockReason.None)
+                return reason;
+            return UpdateStageBlockReason.None;
+        }
+    }
 
-    public bool HasPendingUpdate => Manager?.HasPendingUpdate == true;
+    public bool CanStage => StageBlockReason == UpdateStageBlockReason.None;
 
-    public string? PendingVersion => Manager?.PendingVersion;
+    public bool HasPendingUpdate
+    {
+        get
+        {
+            try { return Manager?.HasPendingUpdate == true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+        }
+    }
+
+    public string? PendingVersion
+    {
+        get
+        {
+            try { return Manager?.PendingVersion; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+        }
+    }
 
     public async Task<string?> CheckAsync(CancellationToken cancellationToken = default)
     {
@@ -159,11 +204,12 @@ internal sealed class VelopackInstaller : IUpdateInstaller
 
     public async Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default)
     {
-        // an elevated process never stages: the update applies on the next normal launch
-        if (Manager is not { } m || isElevated()) return null;
+        // an elevated process or read-only AppImage location never stages
+        if (Manager is not { } m || StageBlockReason != UpdateStageBlockReason.None) return null;
         await state.DownloadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (StageBlockReason != UpdateStageBlockReason.None) return null;
             VelopackRelease? info;
             lock (state.Sync) info = state.LastInfo;
             if (info is null)
@@ -197,9 +243,10 @@ internal sealed class VelopackInstaller : IUpdateInstaller
 
     public bool WaitExitThenApply()
     {
-        if (Manager is not { HasPendingUpdate: true } m || isElevated()) return false;
+        if (Manager is not { } m || StageBlockReason != UpdateStageBlockReason.None) return false;
         try
         {
+            if (!m.HasPendingUpdate) return false;
             m.WaitExitThenApplyPending(silent: true, restart: true);
             return true;
         }
@@ -244,18 +291,98 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         return task.WaitAsync(ct);
     }
 
+    string? ResolvePackagesDir(IVelopackManager m)
+    {
+        if (packagesDirOverride is not null)
+            return packagesDirOverride;
+        try
+        {
+            return m.PackagesDir;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    static UpdateStageBlockReason? AssessLinuxStageBlock(string? packagesDir)
+    {
+        if (!OperatingSystem.IsLinux())
+            return null;
+
+        return AssessLinuxStageBlock(
+            packagesDir,
+            static dir => LinuxAppImageUpdatePolicy.AssessWriteability(packagesDir: dir),
+            static () => LinuxAppImageUpdatePolicy.HasAppImageLaunchContext());
+    }
+
+    internal static UpdateStageBlockReason? AssessLinuxStageBlock(
+        string? packagesDir,
+        Func<string?, AppImageWriteability> assessWriteability,
+        Func<bool> hasLaunchContext)
+    {
+        return assessWriteability(packagesDir) switch
+        {
+            AppImageWriteability.ReadOnlyTarget or AppImageWriteability.UnwritablePackagesDir =>
+                UpdateStageBlockReason.ReadOnlyLocation,
+            AppImageWriteability.NotAppImage when hasLaunchContext() =>
+                UpdateStageBlockReason.ReadOnlyLocation,
+            _ => null,
+        };
+    }
+
     static bool IsProcessElevated() =>
-        OperatingSystem.IsWindows()
-        && new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
-            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        (OperatingSystem.IsWindows()
+            && new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+                .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+        || LinuxAppImageUpdatePolicy.IsRootUser();
 
     sealed class RealVelopackManager(UpdateManager manager) : IVelopackManager
     {
-        public bool IsInstalled => manager.IsInstalled;
-        public bool HasPendingUpdate => manager.UpdatePendingRestart is not null;
-        public string? PendingVersion => manager.UpdatePendingRestart?.Version.ToString();
-        public string? PendingFileName => manager.UpdatePendingRestart?.FileName;
-        public string? PackagesDir => VelopackLocator.Current.PackagesDir;
+        public bool IsInstalled
+        {
+            get
+            {
+                try { return manager.IsInstalled; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+            }
+        }
+
+        public bool HasPendingUpdate
+        {
+            get
+            {
+                try { return manager.UpdatePendingRestart is not null; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+            }
+        }
+
+        public string? PendingVersion
+        {
+            get
+            {
+                try { return manager.UpdatePendingRestart?.Version.ToString(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+            }
+        }
+
+        public string? PendingFileName
+        {
+            get
+            {
+                try { return manager.UpdatePendingRestart?.FileName; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+            }
+        }
+
+        public string? PackagesDir
+        {
+            get
+            {
+                try { return VelopackLocator.Current.PackagesDir; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+            }
+        }
 
         public async Task<VelopackRelease?> CheckForUpdatesAsync()
         {

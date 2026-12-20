@@ -1342,7 +1342,7 @@
     <value>Read the latest published release and compare it with this build</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>The version is the number this build was compiled with. Check for updates checks the latest published release: installed Windows builds can download and apply updates in place; portable builds open the release page.</value>
+    <value>The version is the number this build was compiled with. Check for updates checks the latest published release: installed builds (Windows, macOS, and writable Linux AppImage) can download and apply updates in place; portable or read-only builds open the release page.</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Hakata icon</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>Portable: verify the zip against SHA256SUMS.txt on the release page, then unpack it over this folder. Settings are kept.</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>App location is read-only - download the update from the release page (and verify against SHA256SUMS.txt), or move the AppImage to a writable folder.</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>The restart could not be started.</value>

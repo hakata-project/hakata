@@ -1342,7 +1342,7 @@
     <value>获取最新发布版本并与当前构建对比</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>版本号为当前构建编译时的版本。点击“检查更新”将查看最新发布版本：Windows 安装版可直接下载并就地更新；便携版将打开版本发布页面。</value>
+    <value>版本号为当前构建编译时的版本。点击“检查更新”将查看最新发布版本：已安装构建（Windows、macOS 及可写的 Linux AppImage）可直接下载并就地更新；便携版或只读构建将打开版本发布页面。</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Hakata 图标</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>便携版：请对照发布页面上的 SHA256SUMS.txt 校验压缩包，然后解压覆盖此文件夹，您的设置将被保留。</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>应用所在位置为只读 — 请从发布页面下载更新（并对照 SHA256SUMS.txt 校验），或将 AppImage 移至可写目录。</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>未能启动重启流程。</value>

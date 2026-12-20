@@ -16,6 +16,8 @@ internal enum UpdateViewState
     InfoPortable,
     /// <summary>Installed but elevated: the update applies on the next launch without admin rights.</summary>
     InfoElevated,
+    /// <summary>Installed in a read-only location: updates cannot be applied in place, use the release page.</summary>
+    InfoReadOnly,
     Ready,
     Downloading,
     DownloadFailed,
@@ -61,9 +63,13 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
         this.ignore = ignore;
         // a package staged before this window opened already names its version (including when elevated)
         if (this.installer.HasPendingUpdate) stagedVersion = this.installer.PendingVersion;
-        Render(this.installer.CanStage
-            ? this.installer.HasPendingUpdate ? UpdateViewState.Staged : UpdateViewState.Ready
-            : this.installer.IsAvailable ? UpdateViewState.InfoElevated : UpdateViewState.InfoPortable);
+        Render(this.installer.StageBlockReason switch
+        {
+            UpdateStageBlockReason.None => this.installer.HasPendingUpdate ? UpdateViewState.Staged : UpdateViewState.Ready,
+            UpdateStageBlockReason.Elevated => UpdateViewState.InfoElevated,
+            UpdateStageBlockReason.ReadOnlyLocation => UpdateViewState.InfoReadOnly,
+            _ => UpdateViewState.InfoPortable,
+        });
 
         Loc.BindProperties(this, nameof(Heading), nameof(VersionSummary), nameof(StateText),
             nameof(IgnoreText), nameof(CloseButtonText), nameof(DownloadButtonLabel),
@@ -91,6 +97,7 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
         UpdateViewState.InfoElevated => stagedVersion is { Length: > 0 }
             ? Loc.T("VM_Update_StateInfoElevatedStaged", stagedVersion)
             : Loc.T("VM_Update_StateInfoElevated"),
+        UpdateViewState.InfoReadOnly => Loc.T("VM_Update_StateInfoReadOnly"),
         UpdateViewState.Downloading => Progress > 0
             ? Loc.T("VM_Update_StateDownloadingPercent", (int)Math.Round(Progress))
             : Loc.T("VM_Update_StateDownloading"),

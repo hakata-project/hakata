@@ -1342,7 +1342,7 @@
     <value>Проверить последний опубликованный выпуск и сравнить с текущей сборкой</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>Версия — номер, с которым собрано приложение. «Проверить обновления» сверяется с последним выпуском: установленные сборки для Windows могут скачать и применить обновление автоматически; портативные сборки открывают страницу выпуска.</value>
+    <value>Версия — номер, с которым собрано приложение. «Проверить обновления» сверяется с последним выпуском: установленные сборки (Windows, macOS и доступный для записи Linux AppImage) могут скачать и применить обновление автоматически; портативные и доступные только для чтения сборки открывают страницу выпуска.</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Значок Hakata</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>Портативная версия: сверьте zip с SHA256SUMS.txt на странице выпуска и распакуйте поверх этой папки. Настройки сохранятся.</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>Расположение приложения доступно только для чтения — скачайте обновление со страницы выпуска (и сверьте с SHA256SUMS.txt) или переместите AppImage в каталог с правом записи.</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>Не удалось выполнить перезапуск.</value>

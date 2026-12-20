@@ -1342,7 +1342,7 @@
     <value>Neueste veröffentlichte Version abrufen und mit diesem Build vergleichen</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>Die Version ist die Nummer, mit der dieser Build kompiliert wurde. „Nach Updates suchen“ prüft die neueste veröffentlichte Version: installierte Windows-Builds können Updates direkt herunterladen und anwenden; portable Builds öffnen die Release-Seite.</value>
+    <value>Die Version ist die Nummer, mit der dieser Build kompiliert wurde. „Nach Updates suchen“ prüft die neueste veröffentlichte Version: installierte Builds (Windows, macOS und beschreibbare Linux-AppImages) können Updates direkt herunterladen und anwenden; portable oder schreibgeschützte Builds öffnen die Release-Seite.</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Hakata-Symbol</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>Portabel: Prüfen Sie das ZIP gegen SHA256SUMS.txt auf der Release-Seite und entpacken Sie es über diesen Ordner. Einstellungen bleiben erhalten.</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>Der Speicherort der App ist schreibgeschützt – laden Sie das Update von der Release-Seite herunter (und prüfen Sie es gegen SHA256SUMS.txt) oder verschieben Sie das AppImage in einen beschreibbaren Ordner.</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>Der Neustart konnte nicht gestartet werden.</value>

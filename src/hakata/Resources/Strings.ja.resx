@@ -1342,7 +1342,7 @@
     <value>公開済みの最新リリースを取得し、現在のビルドと比較します</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
-    <value>バージョンはこのビルドのコンパイル時の番号です。「アップデートを確認」で最新の公開リリースを確認します。インストール版 Windows ビルドではその場でダウンロードと適用が可能で、ポータブル版ではリリースページを開きます。</value>
+    <value>バージョンはこのビルドのコンパイル時の番号です。「アップデートを確認」で最新の公開リリースを確認します。インストール版ビルド（Windows、macOS、書き込み可能な Linux AppImage）ではその場でダウンロードと適用が可能で、ポータブル版や読み取り専用のビルドではリリースページを開きます。</value>
   </data>
   <data name="Settings_About_Icon_AutoName" xml:space="preserve">
     <value>Hakata アイコン</value>
@@ -4075,6 +4075,9 @@
   </data>
   <data name="VM_Update_StateInfoPortable" xml:space="preserve">
     <value>ポータブル版: リリースページの SHA256SUMS.txt で zip を検証し、このフォルダーに上書き展開してください。設定は保持されます。</value>
+  </data>
+  <data name="VM_Update_StateInfoReadOnly" xml:space="preserve">
+    <value>アプリの配置先が読み取り専用です — リリースページからアップデートをダウンロードし（SHA256SUMS.txt で検証してください）、または AppImage を書き込み可能なフォルダーへ移動してください。</value>
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>再起動を開始できませんでした。</value>
