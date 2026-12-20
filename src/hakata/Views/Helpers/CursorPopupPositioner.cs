@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -9,6 +10,61 @@ namespace Hakata.Views;
 /// <summary>Positions a popup window near a screen cursor point while respecting screen working area and DPI scaling.</summary>
 internal static class CursorPopupPositioner
 {
+    internal static PixelPoint ConvertQuartzDipToPixelPoint(
+        IReadOnlyList<Screen>? screens,
+        Screen? primary,
+        double dipX,
+        double dipY)
+    {
+        var logicalPoint = new Point(dipX, dipY);
+        Screen? target = null;
+
+        if (screens is { Count: > 0 })
+        {
+            foreach (var screen in screens)
+            {
+                var scale = screen.Scaling > 0 ? screen.Scaling : 1.0;
+                if (screen.Bounds.ToRect(scale).Contains(logicalPoint))
+                {
+                    target = screen;
+                    break;
+                }
+            }
+
+            if (target is null)
+            {
+                var bestDistSq = double.PositiveInfinity;
+                foreach (var screen in screens)
+                {
+                    var scale = screen.Scaling > 0 ? screen.Scaling : 1.0;
+                    var rect = screen.Bounds.ToRect(scale);
+                    var clampedX = Math.Clamp(dipX, rect.X, rect.Right);
+                    var clampedY = Math.Clamp(dipY, rect.Y, rect.Bottom);
+                    var dx = dipX - clampedX;
+                    var dy = dipY - clampedY;
+                    var distSq = dx * dx + dy * dy;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        target = screen;
+                    }
+                }
+            }
+        }
+
+        target ??= primary;
+        if (target is null)
+            return new PixelPoint((int)Math.Round(dipX), (int)Math.Round(dipY));
+
+        var targetScale = target.Scaling > 0 ? target.Scaling : 1.0;
+        var logicalBounds = target.Bounds.ToRect(targetScale);
+        var relX = dipX - logicalBounds.X;
+        var relY = dipY - logicalBounds.Y;
+        return new PixelPoint(
+            target.Bounds.X + (int)Math.Round(relX * targetScale),
+            target.Bounds.Y + (int)Math.Round(relY * targetScale));
+    }
+
     public static bool PositionNearCursor(
         Window window,
         PixelPoint cursor,

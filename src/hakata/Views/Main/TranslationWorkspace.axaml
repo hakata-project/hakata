@@ -107,7 +107,7 @@
                       <MenuItem x:Name="InputSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnInputSelectAll"/>
                       <Separator/>
                       <MenuItem x:Name="InputNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
-                                InputGesture="Ctrl+I" Click="OnInputNuancesForSelection">
+                                Click="OnInputNuancesForSelection">
                         <MenuItem.Icon>
                           <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
                         </MenuItem.Icon>
@@ -236,7 +236,7 @@
                     <MenuItem x:Name="OutputSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnOutputSelectAll"/>
                     <Separator/>
                     <MenuItem x:Name="OutputNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
-                              InputGesture="Ctrl+I" Click="OnOutputNuancesForSelection">
+                              Click="OnOutputNuancesForSelection">
                       <MenuItem.Icon>
                         <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
                       </MenuItem.Icon>

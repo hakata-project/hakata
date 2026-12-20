@@ -35,7 +35,13 @@ public partial class OnboardingWindow : Window
             closeConfirmed = true;
             Close();
         }
+        void OnWindowActivated(object? sender, EventArgs e)
+        {
+            if (viewModel.IsMacOs)
+                viewModel.RefreshPermissionsCommand.Execute(null);
+        }
         viewModel.CloseRequested += OnCloseRequested;
+        Activated += OnWindowActivated;
         Closing += (_, e) =>
         {
             var isTransition = Avalonia.Application.Current is App { IsTransitioning: true };
@@ -57,6 +63,7 @@ public partial class OnboardingWindow : Window
         Closed += (_, _) =>
         {
             viewModel.CloseRequested -= OnCloseRequested;
+            Activated -= OnWindowActivated;
             var isTransition = transitionClose || Avalonia.Application.Current is App { IsTransitioning: true };
             if (isTransition)
                 viewModel.SuppressRollbackOnDispose();

@@ -5172,7 +5172,7 @@
     <value>Wayland ではウィンドウ間が分離されているため、自動貼り付けアクションは他アプリへ直接入力する代わりに翻訳結果をクリップボードにコピーします。</value>
   </data>
   <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
-    <value>グローバルホットキー、Ctrl+C 2回押し、自動貼り付けトリガーは現在 macOS では利用できません。</value>
+    <value>グローバルホットキーと Cmd+C 2回押しは有効です。他のアプリからの自動選択テキスト取得と自動貼り付けを有効にするには、macOS のシステム設定で「アクセシビリティ」権限を許可してください。</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
     <value>Linux でグローバルホットキーと Ctrl+C 2回押しを使うにはネイティブ Wayland セッションが必要です。代わりにデスクトップショートカットに「hakata --quick-translate」を割り当てられます。</value>
@@ -5194,5 +5194,149 @@
   </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>この Wayland コンポジターでは選択テキストの自動取得が利用できません — 下の欄に貼り付けるか入力してください。</value>
+  </data>
+  <data name="Quick_ToastCopiedMacOsAccessibility" xml:space="preserve">
+    <value>翻訳してコピーしました（自動貼り付けにはアクセシビリティを許可）</value>
+  </data>
+  <data name="VM_Quick_PasteNeedsAccessibility" xml:space="preserve">
+    <value>クリップボードにのみコピーしました — アプリへ貼り付けるにはシステム設定でアクセシビリティ権限を許可してください</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc_MacOs" xml:space="preserve">
+    <value>修飾キー + キーの組み合わせ（例: Cmd+Option+T や Cmd+Shift+Q）</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder_MacOs" xml:space="preserve">
+    <value>Cmd+Option+T</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title_MacOs" xml:space="preserve">
+    <value>Cmd+C 2回押し</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc_MacOs" xml:space="preserve">
+    <value>同じテキストを連続で2回コピーするとクイック翻訳を起動します</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip_MacOs" xml:space="preserve">
+    <value>選択したテキストで Cmd+C を素早く2回押すとクイック翻訳が開きます</value>
+  </data>
+  <data name="Settings_Display_Tray_Header_MacOs" xml:space="preserve">
+    <value>メニューバーと Dock</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title_MacOs" xml:space="preserve">
+    <value>メニューバーアイコンを表示</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc_MacOs" xml:space="preserve">
+    <value>素早くアクセスできるよう Hakata を macOS メニューバーに常駐させます</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip_MacOs" xml:space="preserve">
+    <value>クイック翻訳やウィンドウ表示用のアイコンをメニューバーに表示します</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title_MacOs" xml:space="preserve">
+    <value>メニューバーへ閉じる</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc_MacOs" xml:space="preserve">
+    <value>メインウィンドウを閉じても終了せず非表示にします。終了するには ⌘Q を押すか終了を選択してください</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip_MacOs" xml:space="preserve">
+    <value>⌘W や赤いボタンで閉じたときにメインウィンドウを隠します。終了するには ⌘Q またはメニューの終了を使用してください</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title_MacOs" xml:space="preserve">
+    <value>起動時にメニューバーへ格納</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc_MacOs" xml:space="preserve">
+    <value>メインウィンドウを開かずにバックグラウンドで静かに起動します（--tray 指定でも可）</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip_MacOs" xml:space="preserve">
+    <value>起動時にメインウィンドウを表示せずメニューバーで開始します</value>
+  </data>
+  <data name="MacOs_Perm_State_Granted" xml:space="preserve">
+    <value>許可済み</value>
+  </data>
+  <data name="MacOs_Perm_State_Denied" xml:space="preserve">
+    <value>拒否</value>
+  </data>
+  <data name="MacOs_Perm_State_Restricted" xml:space="preserve">
+    <value>制限中</value>
+  </data>
+  <data name="MacOs_Perm_State_NotDetermined" xml:space="preserve">
+    <value>未確認</value>
+  </data>
+  <data name="MacOs_Perm_State_Unavailable" xml:space="preserve">
+    <value>利用不可</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS の権限</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
+    <value>テキスト取得、自動貼り付け、拡張ショートカット用のシステムプライバシー権限</value>
+  </data>
+  <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Settings_MacOs_RequestAccess" xml:space="preserve">
+    <value>アクセスを要求</value>
+  </data>
+  <data name="Settings_MacOs_OpenSystemSettings" xml:space="preserve">
+    <value>システム設定を開く</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Title" xml:space="preserve">
+    <value>アクセシビリティ</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
+    <value>選択テキストの自動取得と他アプリへの自動貼り付けを有効にします</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
+    <value>入力監視</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
+    <value>修飾キーのみのグローバルショートカット用の任意権限です（標準ショートカットは不要で動作します）</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
+    <value>macOS マイク権限</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Title" xml:space="preserve">
+    <value>マイクアクセス</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Desc" xml:space="preserve">
+    <value>macOS で音声入力の録音を行うために必要です</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Denied" xml:space="preserve">
+    <value>マイクへのアクセスが拒否されています。macOS システム設定の「プライバシーとセキュリティ → マイク」で Hakata を許可してください。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Restricted" xml:space="preserve">
+    <value>システムポリシーまたはペアレンタルコントロールによりマイクアクセスが制限されています。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_MissingUsage" xml:space="preserve">
+    <value>このビルドの Info.plist に NSMicrophoneUsageDescription がありません。パッケージ化された .app バンドルから実行してください。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Unavailable" xml:space="preserve">
+    <value>この環境ではマイク権限の状態を取得できません。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Header" xml:space="preserve">
+    <value>macOS キーチェーン暗号化</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Title" xml:space="preserve">
+    <value>キーチェーン保護</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Desc" xml:space="preserve">
+    <value>API キーとローカル履歴キーの保護に使う macOS キーチェーンの状態</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Granted" xml:space="preserve">
+    <value>macOS キーチェーンはロック解除されており、API キーと履歴暗号化キーを AES-256-GCM で保護しています。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Denied" xml:space="preserve">
+    <value>macOS キーチェーンがロックされているか操作が拒否されました。既存のキーは保持され、新しいキーは所有者のみ読み書き可能 (0600) で保存されます。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Unavailable" xml:space="preserve">
+    <value>このセッションでは macOS キーチェーンを利用できません。キーは所有者のみ読み書き可能 (0600) のファイル権限でローカル保存されます。</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle_MacOs" xml:space="preserve">
+    <value>ダブルコピー（Cmd+C を2回）</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc_MacOs" xml:space="preserve">
+    <value>Cmd+C を素早く2回押して選択テキストを翻訳します。</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS の権限（任意）</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
+    <value>今すぐ許可するか、後から設定で変更できます。権限なしでもクリップボード経由で利用できます。</value>
   </data>
 </root>

@@ -44,6 +44,9 @@ public partial class QuickTranslateWindow : Window
     public QuickTranslateWindow(QuickTranslateViewModel viewModel)
     {
         InitializeComponent();
+        var nuanceGesture = new KeyGesture(Key.I, ShortcutPlatform.PrimaryModifier);
+        QuickSourceNuancesItem.InputGesture = nuanceGesture;
+        QuickOutputNuancesItem.InputGesture = nuanceGesture;
         outputScrollPin = new AutoScrollPin(OutputScroll, threshold: 36, postToBackground: true, canScroll: () => !isClosed);
         quickUnderlineTipTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
         quickUnderlineTipTimer.Tick += (_, _) =>
@@ -208,7 +211,7 @@ public partial class QuickTranslateWindow : Window
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) =>
         {
-            if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+            if (IsPrimaryModifierKey(e.Key))
             {
                 isCtrlPressed = false;
                 UpdateQuickUnderlineCursor();
@@ -245,7 +248,7 @@ public partial class QuickTranslateWindow : Window
         OutputBox.PointerExited += (_, _) => ClearQuickUnderlineHover(resetCtrl: true);
         OutputBox.AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
+            if (ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
                 e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed &&
                 QuickOutputUnderlines.TryHitTest(e.GetPosition(QuickOutputUnderlines), out var hit) &&
                 hit is not null &&
@@ -268,7 +271,12 @@ public partial class QuickTranslateWindow : Window
         SyncQuickInsightItemSubscriptions(viewModel);
         ScheduleQuickUnderlinesRefresh();
 
-        Opened += (_, _) => ScheduleInitialFocus();
+        Opened += (_, _) =>
+        {
+            if (OperatingSystem.IsMacOS())
+                MacOsInput.ConfigureQuickTranslatePopupWindow(this);
+            ScheduleInitialFocus();
+        };
         Activated += (_, _) =>
         {
             hasBeenActivated = true;
@@ -448,7 +456,7 @@ public partial class QuickTranslateWindow : Window
 
     void OnQuickOutputPointerMoved(object? sender, PointerEventArgs e)
     {
-        isCtrlPressed = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        isCtrlPressed = ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers);
         if (e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed || IsAnyDropDownOpen)
         {
             ClearQuickUnderlineHover();
@@ -543,7 +551,7 @@ public partial class QuickTranslateWindow : Window
     void OnSpeakForcePressed(object? sender, PointerPressedEventArgs e)
     {
         if (isClosed || !SpeakButton.IsEnabled || DataContext is not QuickTranslateViewModel { CanSpeak: true } vm) return;
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        if (!ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers)) return;
         if (!e.GetCurrentPoint(SpeakButton).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
         vm.Speak?.ForceToggleCommand.Execute(null);
@@ -806,12 +814,17 @@ public partial class QuickTranslateWindow : Window
          v.FindAncestorOfType<ToggleButton>(includeSelf: true) is null &&
          v.FindAncestorOfType<TextBox>(includeSelf: true) is null);
 
+    static bool IsPrimaryModifierKey(Key key) =>
+        OperatingSystem.IsMacOS()
+            ? key is Key.LWin or Key.RWin
+            : key is Key.LeftCtrl or Key.RightCtrl;
+
     async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         try
         {
             lastPointerShift = false;
-            if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+            if (IsPrimaryModifierKey(e.Key))
             {
                 isCtrlPressed = true;
                 UpdateQuickUnderlineCursor();
@@ -821,16 +834,29 @@ public partial class QuickTranslateWindow : Window
             // Let open dropdowns or flyouts handle Escape / Enter natively.
             if (IsAnyDropDownOpen) return;
 
-            var shortcut = MapShortcutKey(e.Key);
-            if (shortcut == ShortcutKey.None) return;
-
             var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+            if (OperatingSystem.IsMacOS() && e.Key == Key.W &&
+                ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
+                !shift && !ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers))
+            {
+                e.Handled = true;
+                Close();
+                return;
+            }
+
+            var shortcut = MapShortcutKey(e.Key);
+            if (shortcut == ShortcutKey.None) return;
+
             var allowBareEnter = CanBareEnterSubmit(e.Source);
 
-            if (shortcut == ShortcutKey.I && ctrl && !shift && !alt && !meta)
+            if (shortcut == ShortcutKey.I &&
+                ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
+                !shift &&
+                !ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers))
             {
                 e.Handled = true;
                 if (GetFocusedQuickSelection() is { } sel)

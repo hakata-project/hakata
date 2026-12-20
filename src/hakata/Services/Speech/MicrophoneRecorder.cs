@@ -60,15 +60,15 @@ public sealed class MicrophoneRecorder : IAudioRecorder
 
     public bool IsRecording { get { lock (stateLock) return active is { Ended: false }; } }
 
-    /// <summary>The capture backend is per-OS - WinMM WaveInEvent on Windows, ALSA on Linux - so nothing above this
-    /// point knows which one it got. shortcut: no macOS backend (NAudio.MacOS is not referenced), the
-    /// mic reports itself unavailable there.</summary>
+    /// <summary>The capture backend is per-OS - WinMM WaveInEvent on Windows, ALSA on Linux, and
+    /// AudioQueue on macOS - so nothing above this point knows which one it got.</summary>
     static IWaveIn NewMic(WaveFormat format)
     {
 #pragma warning disable CS0618 // NAudio 3.x marks WaveInEvent obsolete as an alias of event-based WaveIn
         if (OperatingSystem.IsWindows()) return new WaveInEvent { WaveFormat = format };
 #pragma warning restore CS0618
         if (OperatingSystem.IsLinux()) return new AlsaIn { WaveFormat = format };
+        if (OperatingSystem.IsMacOS()) return new MacOsAudioQueueWaveIn { WaveFormat = format };
         throw new PlatformNotSupportedException(Loc.T("Services_Speech_MicUnsupportedPlatform"));
     }
 

@@ -199,3 +199,48 @@ public sealed class DoubleCtrlCTracker
         }
     }
 }
+
+/// <summary>
+/// Tracks observed <c>NSPasteboard.changeCount</c> values across UI-thread polling ticks
+/// so Hakata's own clipboard writes and unchanged snapshots never re-trigger double-copy.
+/// </summary>
+public sealed class PasteboardPollTracker
+{
+    readonly Lock sync = new();
+    long lastObservedChangeCount;
+    bool hasObservedChangeCount;
+
+    public bool HasObservedChangeCount
+    {
+        get { lock (sync) return hasObservedChangeCount; }
+    }
+
+    public long LastObservedChangeCount
+    {
+        get { lock (sync) return lastObservedChangeCount; }
+    }
+
+    public bool ShouldProcessChange(long currentChangeCount)
+    {
+        lock (sync)
+            return !hasObservedChangeCount || currentChangeCount != lastObservedChangeCount;
+    }
+
+    public void AdvanceObservedChangeCount(long currentChangeCount)
+    {
+        lock (sync)
+        {
+            lastObservedChangeCount = currentChangeCount;
+            hasObservedChangeCount = true;
+        }
+    }
+
+    public void Reset()
+    {
+        lock (sync)
+        {
+            lastObservedChangeCount = 0;
+            hasObservedChangeCount = false;
+        }
+    }
+}

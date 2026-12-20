@@ -300,21 +300,31 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         try
         {
             var shortcut = MapShortcutKey(e.Key);
-            if (shortcut == ShortcutKey.None) return;
             var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-            // Never intercept AltGr (Ctrl+Alt on Windows) or OS-level Alt/Win combos.
-            if (alt || meta) return;
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if (shortcut == ShortcutKey.Escape && !ctrl && !shift && WorkspaceView.TryCloseWordInsightPopover())
+
+            if (OperatingSystem.IsMacOS() && e.Key == Key.W &&
+                ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
+                !shift && !ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers))
+            {
+                e.Handled = true;
+                Close();
+                return;
+            }
+
+            if (shortcut == ShortcutKey.None) return;
+            // Never intercept AltGr (Ctrl+Alt on Windows) or non-primary OS modifiers.
+            if (ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers)) return;
+            if (shortcut == ShortcutKey.Escape && !ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) && !shift && WorkspaceView.TryCloseWordInsightPopover())
             {
                 e.Handled = true;
                 return;
             }
             if (shortcut != ShortcutKey.Escape && HasOpenLightDismissPopupOrFlyout())
                 return;
-            if (shortcut == ShortcutKey.Escape && !ctrl && !shift && !HasOpenPopupOrFlyout() &&
+            if (shortcut == ShortcutKey.Escape && !ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) && !shift && !HasOpenPopupOrFlyout() &&
                 IsInOptionsBar(e.Source) && ViewModel.Presets.DeleteArmed)
             {
                 ViewModel.Presets.DeleteArmed = false;
@@ -705,6 +715,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             WindowState = WindowState.Maximized;
         wasMaximizedBeforeTray = false;
         Activate();
+        if (OperatingSystem.IsMacOS())
+            MacOsInterop.ActivateCurrentApp();
         var topDialog = OwnedWindows.LastOrDefault(w => w.IsVisible);
         if (topDialog is not null)
             topDialog.Activate();

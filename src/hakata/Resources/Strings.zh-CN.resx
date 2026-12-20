@@ -5172,7 +5172,7 @@
     <value>Wayland 会隔离不同应用窗口：自动粘贴操作会将译文复制到剪贴板，而不会直接输入到其他应用中。</value>
   </data>
   <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
-    <value>全局快捷键、双击 Ctrl+C 和自动粘贴触发器目前在 macOS 上不可用。</value>
+    <value>全局快捷键和双击 Cmd+C 已启用。请在 macOS 系统设置中授予“辅助功能”权限，以启用自动获取选中文本和自动粘贴到其他应用。</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
     <value>在 Linux 上使用全局快捷键和双击 Ctrl+C 需要原生 Wayland 会话。您可以在桌面环境中将快捷键绑定到“hakata --quick-translate”。</value>
@@ -5194,5 +5194,149 @@
   </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>当前 Wayland 合成器不支持自动捕获选中文本 — 请在下方粘贴或输入文本。</value>
+  </data>
+  <data name="Quick_ToastCopiedMacOsAccessibility" xml:space="preserve">
+    <value>已翻译并复制（授予辅助功能权限即可自动粘贴）</value>
+  </data>
+  <data name="VM_Quick_PasteNeedsAccessibility" xml:space="preserve">
+    <value>仅已复制到剪贴板 — 请在系统设置中授予“辅助功能”权限以粘贴到应用</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc_MacOs" xml:space="preserve">
+    <value>修饰键 + 按键组合，例如 Cmd+Option+T 或 Cmd+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder_MacOs" xml:space="preserve">
+    <value>Cmd+Option+T</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title_MacOs" xml:space="preserve">
+    <value>双击 Cmd+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc_MacOs" xml:space="preserve">
+    <value>连续两次复制相同文本时触发快速翻译</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip_MacOs" xml:space="preserve">
+    <value>对选中文本快速连按两次 Cmd+C 可打开快速翻译</value>
+  </data>
+  <data name="Settings_Display_Tray_Header_MacOs" xml:space="preserve">
+    <value>菜单栏与程序坞</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title_MacOs" xml:space="preserve">
+    <value>显示菜单栏图标</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc_MacOs" xml:space="preserve">
+    <value>将 Hakata 保留在 macOS 菜单栏以便快速访问</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip_MacOs" xml:space="preserve">
+    <value>在菜单栏显示图标以便快速翻译和打开窗口</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title_MacOs" xml:space="preserve">
+    <value>关闭窗口时隐藏到菜单栏</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc_MacOs" xml:space="preserve">
+    <value>关闭主窗口时隐藏而不是退出；按 ⌘Q 或选择“退出”可完全退出</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip_MacOs" xml:space="preserve">
+    <value>使用 ⌘W 或红色关闭按钮时隐藏主窗口；使用 ⌘Q 或菜单中的“退出”来退出应用</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title_MacOs" xml:space="preserve">
+    <value>启动时隐藏在菜单栏</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc_MacOs" xml:space="preserve">
+    <value>在后台静默启动而不打开主窗口（或传入 --tray 参数）</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip_MacOs" xml:space="preserve">
+    <value>启动时在菜单栏运行，不显示主窗口</value>
+  </data>
+  <data name="MacOs_Perm_State_Granted" xml:space="preserve">
+    <value>已授予</value>
+  </data>
+  <data name="MacOs_Perm_State_Denied" xml:space="preserve">
+    <value>已拒绝</value>
+  </data>
+  <data name="MacOs_Perm_State_Restricted" xml:space="preserve">
+    <value>受限制</value>
+  </data>
+  <data name="MacOs_Perm_State_NotDetermined" xml:space="preserve">
+    <value>未请求</value>
+  </data>
+  <data name="MacOs_Perm_State_Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS 权限</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
+    <value>用于获取选中文本、自动粘贴和高级快捷键的系统隐私权限</value>
+  </data>
+  <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Settings_MacOs_RequestAccess" xml:space="preserve">
+    <value>请求权限</value>
+  </data>
+  <data name="Settings_MacOs_OpenSystemSettings" xml:space="preserve">
+    <value>打开系统设置</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Title" xml:space="preserve">
+    <value>辅助功能</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
+    <value>启用自动获取选中文本和自动粘贴到其他应用</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
+    <value>输入监控</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
+    <value>仅修饰键全局快捷键的可选权限；常规快捷键无需此权限即可使用</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
+    <value>macOS 麦克风权限</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Title" xml:space="preserve">
+    <value>麦克风访问</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Desc" xml:space="preserve">
+    <value>macOS 语音听写录音所需的系统权限</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Denied" xml:space="preserve">
+    <value>麦克风访问已被拒绝。请在 macOS 系统设置 → 隐私与安全性 → 麦克风中启用 Hakata。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Restricted" xml:space="preserve">
+    <value>麦克风访问受系统策略或家长控制限制。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_MissingUsage" xml:space="preserve">
+    <value>当前构建的 Info.plist 缺少 NSMicrophoneUsageDescription；请运行打包的 .app 应用包以请求麦克风权限。</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Unavailable" xml:space="preserve">
+    <value>当前环境中麦克风权限状态不可用。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Header" xml:space="preserve">
+    <value>macOS 钥匙串加密</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Title" xml:space="preserve">
+    <value>钥匙串保护</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Desc" xml:space="preserve">
+    <value>用于保护 API 密钥与本地历史密钥的 macOS 钥匙串访问状态</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Granted" xml:space="preserve">
+    <value>macOS 钥匙串已解锁，正使用 AES-256-GCM 保护您的 API 密钥和历史加密密钥。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Denied" xml:space="preserve">
+    <value>macOS 钥匙串已锁定或拒绝交互。现有密钥保持不变；新保存的密钥将使用仅限所有者访问 (0600) 的文件权限。</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Unavailable" xml:space="preserve">
+    <value>当前会话无法访问 macOS 钥匙串。密钥将在本地以仅限所有者访问 (0600) 的文件权限存储。</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle_MacOs" xml:space="preserve">
+    <value>双击复制（连按两次 Cmd+C）</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc_MacOs" xml:space="preserve">
+    <value>快速连按两次 Cmd+C 即可翻译选中的文本。</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS 权限（可选）</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
+    <value>您可以现在授予或稍后在“设置”中开启。即使不授予，Hakata 仍可通过剪贴板正常使用。</value>
   </data>
 </root>

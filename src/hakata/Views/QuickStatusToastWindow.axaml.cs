@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Hakata.Services;
 using Material.Icons;
 
 namespace Hakata.Views;
@@ -78,6 +79,11 @@ public partial class QuickStatusToastWindow : Window
 
     void ApplyClickThroughStyle()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            MacOsInput.ConfigureToastWindow(this);
+            return;
+        }
         if (!OperatingSystem.IsWindows()) return;
         var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         if (hwnd == IntPtr.Zero) return;

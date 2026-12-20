@@ -274,6 +274,8 @@ public sealed class TrayController : IDisposable
                     Menu = menu,
                     IsVisible = true,
                 };
+                if (OperatingSystem.IsMacOS())
+                    MacOSProperties.SetIsTemplateIcon(trayIcon, true);
                 trayIcon.Clicked += (_, _) => currentWindow?.ShowFromTray();
                 TrayIcon.SetIcons(app, [trayIcon]);
             }
@@ -291,13 +293,27 @@ public sealed class TrayController : IDisposable
 
     static WindowIcon? LoadAppIcon(Window? fallbackWindow)
     {
+        var primaryUri = OperatingSystem.IsMacOS()
+            ? "avares://hakata/Assets/tray-template.png"
+            : "avares://hakata/Assets/app.png";
         try
         {
-            using var stream = AssetLoader.Open(new Uri("avares://hakata/Assets/app.png"));
+            using var stream = AssetLoader.Open(new Uri(primaryUri));
             return new WindowIcon(stream);
         }
         catch (Exception)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                try
+                {
+                    using var fallbackStream = AssetLoader.Open(new Uri("avares://hakata/Assets/app.png"));
+                    return new WindowIcon(fallbackStream);
+                }
+                catch (Exception)
+                {
+                }
+            }
             return fallbackWindow?.Icon;
         }
     }

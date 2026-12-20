@@ -27,6 +27,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     readonly TranslationCoordinator coordinator;
     readonly bool ownsCoordinator;
     readonly History? history;
+    readonly IMacOsPermissionService? macOsPermissions;
     int run;
     bool disposed;
     bool suppressAutoRetranslate;
@@ -100,8 +101,28 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     bool HasSoundRoute => !string.IsNullOrWhiteSpace(settings.SoundUrl) || !string.IsNullOrWhiteSpace(settings.SoundRoute.BaseUrl);
     public bool HasSpeak => Speak is not null;
     public bool CanSpeak => Speak is not null && (Speak.IsSpeaking || (HasOutput && !IsBusy && !Speak.IsExporting && HasSoundRoute));
+    Func<bool>? macOsAccessibilityOverride;
+    internal Func<bool>? MacOsAccessibilityOverride
+    {
+        get => macOsAccessibilityOverride;
+        set
+        {
+            macOsAccessibilityOverride = value;
+            NotifyInsertAvailability();
+        }
+    }
+
+    bool IsInsertSupportedOnPlatform =>
+        MacOsAccessibilityOverride?.Invoke() ??
+        (!OperatingSystem.IsMacOS() ||
+         (macOsPermissions is not null
+             ? macOsPermissions.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted
+             : MacOsInterop.IsAccessibilityTrustedSafe()));
+
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
-    public bool CanInsert => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero;
+    public bool CanInsert => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero && IsInsertSupportedOnPlatform;
+    public bool ShowPasteButton => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero &&
+        (IsInsertSupportedOnPlatform || OperatingSystem.IsMacOS() || MacOsAccessibilityOverride is not null);
     public string StatusTip =>
         !string.IsNullOrEmpty(StatusDetail) && !string.Equals(StatusDetail, Status, StringComparison.Ordinal)
             ? (string.IsNullOrEmpty(Status) ? StatusDetail : $"{Status}\n{StatusDetail}")
@@ -114,9 +135,22 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string PinWindowTip => IsPinned
         ? Loc.T("VM_Quick_UnpinWindowTip")
         : Loc.T("VM_Quick_PinWindowTip");
-    public string PasteTip => !string.IsNullOrWhiteSpace(targetAppName)
-        ? Loc.T("VM_Quick_PasteIntoApp", targetAppName)
-        : Loc.T("VM_Quick_PasteIntoActive");
+    public string PasteTip
+    {
+        get
+        {
+            if (TargetWindow != IntPtr.Zero && !IsInsertSupportedOnPlatform)
+            {
+                var missingAcc = Loc.Manager.GetString("VM_Quick_PasteNeedsAccessibility", Loc.Instance.ActiveCulture);
+                return string.IsNullOrWhiteSpace(missingAcc)
+                    ? "Copied to clipboard only — grant Accessibility permission in System Settings to paste into apps"
+                    : missingAcc;
+            }
+            return !string.IsNullOrWhiteSpace(targetAppName)
+                ? Loc.T("VM_Quick_PasteIntoApp", targetAppName)
+                : Loc.T("VM_Quick_PasteIntoActive");
+        }
+    }
     public bool CanSwap
     {
         get
@@ -172,12 +206,14 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         History? history = null,
         ISpeechProvider? speechProvider = null,
         ISpeechPlayer? speechPlayer = null,
-        bool ownsCoordinator = false)
+        bool ownsCoordinator = false,
+        IMacOsPermissionService? macOsPermissions = null)
     {
         this.settingsService = settingsService;
         this.coordinator = coordinator;
         this.ownsCoordinator = ownsCoordinator;
         this.history = history;
+        this.macOsPermissions = macOsPermissions;
         secretGuard = new SecretGuardViewModel(settings);
         secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
         SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
@@ -206,6 +242,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
+        if (this.macOsPermissions is not null)
+            this.macOsPermissions.SnapshotChanged += OnMacOsPermissionsSnapshotChanged;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
 
         sourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
@@ -228,6 +266,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             return;
         }
         OnPropertyChanged(e.PropertyName);
+    }
+
+    void OnMacOsPermissionsSnapshotChanged(MacOsPermissionSnapshot _)
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (!disposed)
+                NotifyInsertAvailability();
+        });
+    }
+
+    void NotifyInsertAvailability()
+    {
+        OnPropertyChanged(nameof(CanInsert));
+        OnPropertyChanged(nameof(ShowPasteButton));
+        OnPropertyChanged(nameof(PasteTip));
+        InsertCommand.NotifyCanExecuteChanged();
     }
 
     void OnLanguageChanged()
@@ -290,11 +346,16 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnTranslitTargetChanged(string value) => OnPropertyChanged(nameof(HasTranslitTarget));
     partial void OnIsBusyChanged(bool value)
     {
-        Notify(nameof(IsOutputStale), nameof(CanSpeak), nameof(CanInsert));
+        Notify(nameof(IsOutputStale), nameof(CanSpeak), nameof(CanInsert), nameof(ShowPasteButton));
+        InsertCommand.NotifyCanExecuteChanged();
         NotifyQuickInsightsCanExecute();
     }
 
-    partial void OnIsInsertingChanged(bool value) => OnPropertyChanged(nameof(CanInsert));
+    partial void OnIsInsertingChanged(bool value)
+    {
+        Notify(nameof(CanInsert), nameof(ShowPasteButton));
+        InsertCommand.NotifyCanExecuteChanged();
+    }
 
     static LangItem? FindByIso(List<LangItem> items, string iso) =>
         items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
@@ -318,6 +379,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(HasOutput));
         OnPropertyChanged(nameof(CanOpenInMain));
         OnPropertyChanged(nameof(CanInsert));
+        OnPropertyChanged(nameof(ShowPasteButton));
+        InsertCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsOutputStale));
         OnPropertyChanged(nameof(CanSpeak));
         NotifyQuickInsightsCanExecute();
@@ -368,9 +431,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     partial void OnTargetWindowChanged(IntPtr value)
     {
-        targetAppName = OperatingSystem.IsWindows() ? Win32Input.TryGetWindowAppName(value) : null;
-        OnPropertyChanged(nameof(CanInsert));
-        OnPropertyChanged(nameof(PasteTip));
+        targetAppName = OperatingSystem.IsWindows()
+            ? Win32Input.TryGetWindowAppName(value)
+            : OperatingSystem.IsMacOS()
+                ? MacOsInput.TryGetProcessAppName(value)
+                : null;
+        NotifyInsertAvailability();
     }
 
     partial void OnSourceTextChanged(string value)
@@ -1740,7 +1806,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanInsert))]
     async Task Insert()
     {
         if (!CanInsert || disposed) return;
@@ -1823,6 +1889,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Speak?.Dispose();
         secretGuard.PropertyChanged -= OnSecretGuardPropertyChanged;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        if (macOsPermissions is not null)
+            macOsPermissions.SnapshotChanged -= OnMacOsPermissionsSnapshotChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;
         if (IsBusy || InsightsBusy || ApplyInsightBusy) coordinator.Cancel();

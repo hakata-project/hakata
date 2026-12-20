@@ -158,42 +158,57 @@ internal static class HistoryCrypto
         catch (Exception) { return new(KeyKind.Unreadable, null); }
         if (raw.AsSpan().StartsWith("pwd:v2:"u8) || raw.AsSpan().StartsWith("pwd:v1:"u8))
             return new(KeyKind.Password, null);
-        if (OperatingSystem.IsWindows())
+        if (KeyProtector.HasTestBackend || OperatingSystem.IsMacOS())
         {
-            try
+            if (raw.AsSpan().StartsWith("enc:v1:"u8))
+                return UnwrapProtectedKey(raw);
+            return raw.Length == 32 ? new(KeyKind.Machine, raw) : new(KeyKind.Unreadable, null);
+        }
+        if (OperatingSystem.IsWindows())
+            return UnwrapProtectedKey(raw);
+        return raw.Length == 32 ? new(KeyKind.Machine, raw) : new(KeyKind.Unreadable, null);
+    }
+
+    static KeyRead UnwrapProtectedKey(byte[] raw)
+    {
+        try
+        {
+            var encoded = Encoding.UTF8.GetString(raw);
+            if (!encoded.StartsWith(KeyProtector.Marker, StringComparison.Ordinal))
+                return new(KeyKind.Unreadable, null);
+            // Unprotect returns "" when the protected blob belongs to another user or machine, or Keychain is locked
+            var dek = KeyProtector.Unprotect(encoded);
+            if (dek.Length == 0) return new(KeyKind.Unreadable, null);
+            var dekBytes = Convert.FromBase64String(dek);
+            if (dekBytes.Length != 32)
             {
-                var encoded = Encoding.UTF8.GetString(raw);
-                if (!encoded.StartsWith(KeyProtector.Marker, StringComparison.Ordinal))
-                    return new(KeyKind.Unreadable, null);
-                // Unprotect returns "" when the DPAPI blob belongs to another user or machine
-                var dek = KeyProtector.Unprotect(encoded);
-                if (dek.Length == 0) return new(KeyKind.Unreadable, null);
-                var dekBytes = Convert.FromBase64String(dek);
-                if (dekBytes.Length != 32)
-                {
-                    CryptographicOperations.ZeroMemory(dekBytes);
-                    return new(KeyKind.Unreadable, null);
-                }
-                return new(KeyKind.Machine, dekBytes);
-            }
-            catch (Exception)
-            {
-                // a blob whose unwrapped plaintext is not a valid 32-byte base64 key is unreadable, not an error
+                CryptographicOperations.ZeroMemory(dekBytes);
                 return new(KeyKind.Unreadable, null);
             }
+            return new(KeyKind.Machine, dekBytes);
         }
-        return raw.Length == 32 ? new(KeyKind.Machine, raw) : new(KeyKind.Unreadable, null);
+        catch (Exception)
+        {
+            // a blob whose unwrapped plaintext is not a valid 32-byte base64 key is unreadable, not an error
+            return new(KeyKind.Unreadable, null);
+        }
     }
 
     /// <summary>The machine-unwrappable data key, or null. Never creates the file.</summary>
     public static byte[]? LoadKey(string dir, string fileName = "history.key") =>
         ReadKey(dir, fileName) is { Kind: KeyKind.Machine, Dek: { } dek } ? dek : null;
 
-    /// <summary>The key-file bytes for a machine-bound wrap: DPAPI ciphertext on Windows, raw 0600 off it.</summary>
-    public static byte[] MachineKeyFileBytes(byte[] dek) =>
-        OperatingSystem.IsWindows()
-            ? Encoding.UTF8.GetBytes(KeyProtector.Protect(Convert.ToBase64String(dek)))
+    /// <summary>The key-file bytes for a machine-bound wrap: DPAPI/Keychain-wrapped when available, raw 0600 fallback otherwise.</summary>
+    public static byte[] MachineKeyFileBytes(byte[] dek)
+    {
+        if (!KeyProtector.Available)
+            return dek;
+
+        var wrapped = KeyProtector.Protect(Convert.ToBase64String(dek));
+        return wrapped.StartsWith(KeyProtector.Marker, StringComparison.Ordinal)
+            ? Encoding.UTF8.GetBytes(wrapped)
             : dek;
+    }
 
     /// <summary>Loads the key, creating a fresh random one (and its file) when none exists yet. A
     /// password-wrapped or unreadable key file is never clobbered: null is returned instead.</summary>

@@ -5172,7 +5172,7 @@
     <value>Wayland isolates application windows: auto-paste actions copy translations to the clipboard instead of typing directly into other apps.</value>
   </data>
   <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
-    <value>Global hotkeys, double Ctrl+C, and auto-paste triggers are not currently available on macOS.</value>
+    <value>Global hotkeys and double Cmd+C are active. Grant Accessibility permission in macOS System Settings to enable automatic selection capture and auto-paste into other apps.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
     <value>Global hotkeys and double Ctrl+C on Linux require a native Wayland session. You can bind a desktop shortcut to "hakata --quick-translate" instead.</value>
@@ -5194,5 +5194,149 @@
   </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>Automatic text selection capture is unavailable on this Wayland compositor — paste or type text below.</value>
+  </data>
+  <data name="Quick_ToastCopiedMacOsAccessibility" xml:space="preserve">
+    <value>Translated &amp; copied (enable Accessibility to auto-paste)</value>
+  </data>
+  <data name="VM_Quick_PasteNeedsAccessibility" xml:space="preserve">
+    <value>Copied to clipboard only — grant Accessibility permission in System Settings to paste into apps</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc_MacOs" xml:space="preserve">
+    <value>Modifier + key combination, e.g. Cmd+Option+T or Cmd+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder_MacOs" xml:space="preserve">
+    <value>Cmd+Option+T</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title_MacOs" xml:space="preserve">
+    <value>Double Cmd+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc_MacOs" xml:space="preserve">
+    <value>Trigger quick translate when copying the same text twice in a row</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip_MacOs" xml:space="preserve">
+    <value>Pressing Cmd+C twice quickly on selected text opens quick translate</value>
+  </data>
+  <data name="Settings_Display_Tray_Header_MacOs" xml:space="preserve">
+    <value>Menu bar &amp; Dock</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title_MacOs" xml:space="preserve">
+    <value>Show menu bar icon</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc_MacOs" xml:space="preserve">
+    <value>Keep Hakata in the macOS menu bar for quick access</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip_MacOs" xml:space="preserve">
+    <value>Show an icon in the menu bar for quick translate and window access</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title_MacOs" xml:space="preserve">
+    <value>Close to menu bar</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc_MacOs" xml:space="preserve">
+    <value>Closing the main window hides it instead of quitting; press ⌘Q or choose Quit to exit</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip_MacOs" xml:space="preserve">
+    <value>Hide the main window when closed with ⌘W or the red button; use ⌘Q or Quit in the menu to exit</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title_MacOs" xml:space="preserve">
+    <value>Start hidden in menu bar</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc_MacOs" xml:space="preserve">
+    <value>Launch quietly in the background without opening the main window (or pass --tray)</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip_MacOs" xml:space="preserve">
+    <value>Start in the menu bar instead of showing the main window on launch</value>
+  </data>
+  <data name="MacOs_Perm_State_Granted" xml:space="preserve">
+    <value>Granted</value>
+  </data>
+  <data name="MacOs_Perm_State_Denied" xml:space="preserve">
+    <value>Denied</value>
+  </data>
+  <data name="MacOs_Perm_State_Restricted" xml:space="preserve">
+    <value>Restricted</value>
+  </data>
+  <data name="MacOs_Perm_State_NotDetermined" xml:space="preserve">
+    <value>Not requested</value>
+  </data>
+  <data name="MacOs_Perm_State_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS permissions</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
+    <value>System privacy permissions for text capture, pasting, and advanced shortcuts</value>
+  </data>
+  <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Settings_MacOs_RequestAccess" xml:space="preserve">
+    <value>Request access</value>
+  </data>
+  <data name="Settings_MacOs_OpenSystemSettings" xml:space="preserve">
+    <value>Open System Settings</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Title" xml:space="preserve">
+    <value>Accessibility</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
+    <value>Enables automatic selection capture and auto-paste into other apps</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
+    <value>Input Monitoring</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
+    <value>Optional permission for modifier-only global shortcuts; standard shortcuts work without it</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
+    <value>macOS microphone permission</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Title" xml:space="preserve">
+    <value>Microphone access</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Desc" xml:space="preserve">
+    <value>Required by macOS to record audio for voice dictation</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Denied" xml:space="preserve">
+    <value>Microphone access is denied. Enable Hakata under Privacy &amp; Security → Microphone in macOS System Settings.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Restricted" xml:space="preserve">
+    <value>Microphone access is restricted by system policy or parental controls.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_MissingUsage" xml:space="preserve">
+    <value>This app build is missing NSMicrophoneUsageDescription in Info.plist; run the packaged .app bundle to request microphone access.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Unavailable" xml:space="preserve">
+    <value>Microphone permission status is unavailable in this environment.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Header" xml:space="preserve">
+    <value>macOS Keychain encryption</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Title" xml:space="preserve">
+    <value>Keychain protection</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Desc" xml:space="preserve">
+    <value>Status of macOS Keychain access used to seal API keys and local history keys</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Granted" xml:space="preserve">
+    <value>macOS Keychain is unlocked and protecting your API keys and history encryption key with AES-256-GCM.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Denied" xml:space="preserve">
+    <value>macOS Keychain is locked or denied interaction. Existing keys remain untouched; newly saved keys use owner-only (0600) file permissions.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Unavailable" xml:space="preserve">
+    <value>macOS Keychain is unavailable in this session. Keys are stored locally with owner-only (0600) file permissions.</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle_MacOs" xml:space="preserve">
+    <value>Double-copy (Cmd+C twice)</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc_MacOs" xml:space="preserve">
+    <value>Press Cmd+C twice quickly to translate selected text.</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Header" xml:space="preserve">
+    <value>macOS permissions (optional)</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
+    <value>You can grant these now or later in Settings. Hakata works without them using clipboard copy.</value>
   </data>
 </root>

@@ -73,6 +73,7 @@ public partial class App : Application, IProfileSwitcher
                 mainWindow.AttachHotkeys();
                 trayController = new TrayController(this, forceTray, () => ExitApplication(desktop));
                 trayController.Attach(mainWindow, settingsService, profileName);
+                ConfigureMacOsApplicationIntegration(desktop, mainWindow);
 
                 if (startInTray)
                 {
@@ -190,5 +191,61 @@ public partial class App : Application, IProfileSwitcher
         if (desktop.MainWindow is MainWindow main)
             main.ForceClose();
         desktop.Shutdown();
+    }
+
+    void ConfigureMacOsApplicationIntegration(IClassicDesktopStyleApplicationLifetime desktop, MainWindow mainWindow)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+
+        desktop.ShutdownRequested += (_, _) =>
+        {
+            exiting = true;
+            if (desktop.MainWindow is MainWindow currentMain)
+                currentMain.AllowClose();
+        };
+
+        if (this.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+        {
+            void OnActivated(object? sender, ActivatedEventArgs e)
+            {
+                if (e.Kind == ActivationKind.Reopen)
+                    Dispatcher.UIThread.Post(() => SingleInstanceBridge.RaiseMainWindow(desktop));
+            }
+
+            activatable.Activated += OnActivated;
+            desktop.Exit += (_, _) => activatable.Activated -= OnActivated;
+        }
+
+        var settingsItem = new NativeMenuItem(Loc.T("Tray_Settings"));
+        settingsItem.Click += (_, _) =>
+        {
+            if (desktop.MainWindow is MainWindow currentMain && !currentMain.IsClosed)
+                currentMain.OpenSettingsFromTray();
+        };
+
+        var quickTranslateItem = new NativeMenuItem(Loc.T("Tray_QuickTranslate"));
+        quickTranslateItem.Click += (_, _) =>
+        {
+            if (desktop.MainWindow is MainWindow currentMain && !currentMain.IsClosed)
+                currentMain.OpenQuickTranslateFromTray(fromClipboard: false);
+        };
+
+        var appMenu = new NativeMenu();
+        appMenu.Items.Add(settingsItem);
+        appMenu.Items.Add(quickTranslateItem);
+        NativeMenu.SetMenu(this, appMenu);
+
+        void OnLanguageChanged()
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                settingsItem.Header = Loc.T("Tray_Settings");
+                quickTranslateItem.Header = Loc.T("Tray_QuickTranslate");
+            });
+        }
+
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
+        desktop.Exit += (_, _) => Loc.Instance.LanguageChanged -= OnLanguageChanged;
     }
 }

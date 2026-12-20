@@ -244,10 +244,24 @@ public partial class SelfTest
             "models: an empty effort array stays empty");
     }
 
-    /// <summary>The key in settings.json is DPAPI ciphertext, and a plain key from an older file still loads.</summary>
+    sealed class InMemoryMacOsKeychainBackend : IMacOsKeychainBackend
+    {
+        byte[]? masterKey;
+        public bool IsAvailable => true;
+        public int ProbeStatus() => 0;
+        public byte[]? TryGetMasterKey() => masterKey is null ? null : (byte[])masterKey.Clone();
+        public byte[]? GetOrCreateMasterKey() =>
+            (byte[])(masterKey ??= System.Security.Cryptography.RandomNumberGenerator.GetBytes(NativeMacOsKeychainBackend.MasterKeyBytes)).Clone();
+    }
+
+    /// <summary>The key in settings.json is DPAPI ciphertext (or macOS Keychain-wrapped), and a plain key from an older file still loads.</summary>
     [Fact]
     public void KeyProtection()
     {
+        using var macOsKeychainScope = OperatingSystem.IsMacOS()
+            ? KeyProtector.UseTestBackend(new InMemoryMacOsKeychainBackend())
+            : null;
+
         Assert.True(KeyProtector.Unprotect("") == "" && KeyProtector.Unprotect("sk-plain") == "sk-plain",
             "keys: a plain key from an older file is read as it stands");
         if (!KeyProtector.Available)

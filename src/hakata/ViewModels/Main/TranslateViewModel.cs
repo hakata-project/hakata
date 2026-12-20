@@ -161,7 +161,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public TranslateViewModel(SettingsService settingsService, History history, TranslationCoordinator coordinator,
         ISpeechProvider speechProvider, IModelCatalog modelCatalog, IAudioRecorder recorder, ISpeechPlayer player,
-        IThemeApplier? themeApplier = null)
+        IThemeApplier? themeApplier = null, IMacOsPermissionService? macOsPermissions = null)
     {
         this.settingsService = settingsService;
         this.historyStore = history;
@@ -222,7 +222,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Chrome.PropertyChanged += OnChromePropertyChanged;
         ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, () => RefreshProviderLabel());
         Usage = new(settingsService, modelCatalog, () => ActiveRoute);
-        Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
+        Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost, macOsPermissions);
         Dictation.PropertyChanged += OnDictationPropertyChanged;
         Speak = new(speechProvider, settings, player, history, () => History.Current, () => OutputText,
             statusSink, AddCost, coordinator, isQuickTranslate: false);

@@ -16,6 +16,9 @@ namespace Hakata.Views;
 /// secret-sensitivity checks on behalf of <see cref="MainWindow"/>.</summary>
 internal sealed class QuickTranslateCoordinator
 {
+    internal const string MacOsAccessibilityCopiedToastFallback =
+        "Translated & copied (enable Accessibility to auto-paste)";
+
     readonly SettingsService settingsService;
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
@@ -24,6 +27,8 @@ internal sealed class QuickTranslateCoordinator
     readonly Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain;
     readonly Action<int?> openSettings;
     readonly Func<bool>? isNativeWaylandOverride;
+    readonly IMacOsPermissionService? macOsPermissions;
+    readonly Func<bool>? isMacOsAccessibilityGrantedOverride;
 
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
@@ -41,7 +46,9 @@ internal sealed class QuickTranslateCoordinator
         Func<bool> isClosed,
         Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain,
         Action<int?> openSettings,
-        Func<bool>? isNativeWaylandOverride = null)
+        Func<bool>? isNativeWaylandOverride = null,
+        IMacOsPermissionService? macOsPermissions = null,
+        Func<bool>? isMacOsAccessibilityGrantedOverride = null)
     {
         this.settingsService = settingsService;
         this.hotkeyService = hotkeyService;
@@ -51,9 +58,32 @@ internal sealed class QuickTranslateCoordinator
         this.openInMain = openInMain;
         this.openSettings = openSettings;
         this.isNativeWaylandOverride = isNativeWaylandOverride;
+        this.macOsPermissions = macOsPermissions;
+        this.isMacOsAccessibilityGrantedOverride = isMacOsAccessibilityGrantedOverride;
     }
 
     bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
+
+    bool IsMacOsAccessibilityGranted() =>
+        isMacOsAccessibilityGrantedOverride?.Invoke() ??
+        (macOsPermissions is not null
+            ? macOsPermissions.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted
+            : MacOsInterop.IsAccessibilityTrustedSafe());
+
+    static PixelPoint GetCursorPosition(Window? referenceWindow = null)
+    {
+        if (OperatingSystem.IsWindows())
+            return Win32Input.GetCursorPosition();
+        if (OperatingSystem.IsMacOS())
+            return MacOsInput.GetCursorPosition(referenceWindow);
+        return default;
+    }
+
+    internal static string ResolveMacOsAccessibilityCopiedToast()
+    {
+        var localized = Loc.Manager.GetString("Quick_ToastCopiedMacOsAccessibility", Loc.Instance.ActiveCulture);
+        return string.IsNullOrWhiteSpace(localized) ? MacOsAccessibilityCopiedToastFallback : localized;
+    }
 
     public QuickTranslateCoordinator(
         SettingsService settingsService,
@@ -211,7 +241,7 @@ internal sealed class QuickTranslateCoordinator
 
             if (ReferenceEquals(quickPopup, pinnedPopup) && pinnedVm.IsPinned)
             {
-                var pinnedCursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
+                var pinnedCursor = GetCursorPosition(pinnedPopup);
                 var pinnedTrigger = new QuickTranslateTrigger(text, IntPtr.Zero, pinnedCursor, FromDoubleCopy: false);
                 var hasText = !string.IsNullOrWhiteSpace(text);
                 ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, preserveExisting: fromClipboard && !hasText);
@@ -248,7 +278,7 @@ internal sealed class QuickTranslateCoordinator
             if (gen != quickTriggerGen || !CanOpen)
                 return;
 
-            var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
+            var cursor = GetCursorPosition(popup);
             var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
             ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text),
                 centerWhenNoCursor: cursor == default || IsNativeWayland);
@@ -308,6 +338,10 @@ internal sealed class QuickTranslateCoordinator
         quickToast = null;
 
         var isNativeWayland = IsNativeWayland;
+        var isMacOsClipboardCopyMode = !isNativeWayland &&
+            (OperatingSystem.IsMacOS() || isMacOsAccessibilityGrantedOverride is not null) &&
+            trigger.TargetWindow != IntPtr.Zero &&
+            !IsMacOsAccessibilityGranted();
         var waylandClipboardCopyMode = isNativeWayland && trigger.TargetWindow == IntPtr.Zero;
         var usePasteResult =
             settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
@@ -377,7 +411,7 @@ internal sealed class QuickTranslateCoordinator
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
                     if (gen != quickTriggerGen || !CanOpen)
                         return;
-                    if (waylandClipboardCopyMode)
+                    if (waylandClipboardCopyMode || isMacOsClipboardCopyMode)
                     {
                         var copyTask = hotkeyService!.TryCopyTextAsync(
                             vm.OutputText,
@@ -390,7 +424,10 @@ internal sealed class QuickTranslateCoordinator
                         if (copied)
                         {
                             keepToast = true;
-                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastCopiedWayland")));
+                            var toastText = isMacOsClipboardCopyMode
+                                ? ResolveMacOsAccessibilityCopiedToast()
+                                : Loc.T("Quick_ToastCopiedWayland");
+                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(toastText));
                             return;
                         }
                         vm.Status = Loc.T("Main_QuickPasteFailed");

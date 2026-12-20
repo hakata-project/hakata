@@ -438,8 +438,8 @@
                              IsEnabled="{Binding IsGlobalHotkeySupported}">
                 <ToggleSwitch IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"/>
               </c:SettingsRow>
-              <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_DoubleCopyTitle}"
-                             Description="{loc:Tr Onboarding_Prefs_DoubleCopyDesc}"
+              <c:SettingsRow Title="{Binding DoubleCopyTitle}"
+                             Description="{Binding DoubleCopyDesc}"
                              IsEnabled="{Binding IsDoubleCopySupported}"
                              ShowDivider="True">
                 <ToggleSwitch IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"/>
@@ -457,6 +457,82 @@
                     </DataTemplate>
                   </c:SearchablePicker.ItemTemplate>
                 </c:SearchablePicker>
+              </c:SettingsRow>
+            </StackPanel>
+          </Border>
+
+          <!-- macOS permissions card (non-blocking, macOS only) -->
+          <Border x:Name="MacOsPermissionsCard" Classes="onboardCard" IsVisible="{Binding IsMacOs}">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{loc:Tr Onboarding_MacOs_Permissions_Header}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextMuted}"/>
+                  <TextBlock Text="{loc:Tr Onboarding_MacOs_Permissions_Subtitle}" Classes="hint" TextWrapping="Wrap"/>
+                </StackPanel>
+                <c:IconButton Grid.Column="1" Classes="settings" Icon="Refresh"
+                              Label="{loc:Tr Settings_MacOs_RefreshPermissions}"
+                              Command="{Binding RefreshPermissionsCommand}"
+                              VerticalAlignment="Top"/>
+              </Grid>
+              <c:SettingsRow Title="{loc:Tr Settings_MacOs_Accessibility_Title}"
+                             Description="{loc:Tr Settings_MacOs_Accessibility_Desc}">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                          BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                               Text="{Binding AccessibilityStateLabel}"/>
+                  </Border>
+                  <c:IconButton Classes="settings fieldRow" Icon="ShieldCheckOutline"
+                                Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                                IsVisible="{Binding CanRequestAccessibility}"
+                                Command="{Binding RequestAccessibilityCommand}"/>
+                  <c:IconButton Classes="settings fieldRow" Icon="OpenInNew"
+                                Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                                IsVisible="{Binding CanOpenAccessibilitySettings}"
+                                Command="{Binding OpenPrivacyPaneCommand}"
+                                CommandParameter="{x:Static loc:MacOsPermissionKind.Accessibility}"/>
+                </StackPanel>
+              </c:SettingsRow>
+              <c:SettingsRow Title="{loc:Tr Settings_MacOs_InputMonitoring_Title}"
+                             Description="{loc:Tr Settings_MacOs_InputMonitoring_Desc}"
+                             ShowDivider="True">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                          BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                               Text="{Binding InputMonitoringStateLabel}"/>
+                  </Border>
+                  <c:IconButton Classes="settings fieldRow" Icon="ShieldCheckOutline"
+                                Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                                IsVisible="{Binding CanRequestInputMonitoring}"
+                                Command="{Binding RequestInputMonitoringCommand}"/>
+                  <c:IconButton Classes="settings fieldRow" Icon="OpenInNew"
+                                Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                                IsVisible="{Binding CanOpenInputMonitoringSettings}"
+                                Command="{Binding OpenPrivacyPaneCommand}"
+                                CommandParameter="{x:Static loc:MacOsPermissionKind.InputMonitoring}"/>
+                </StackPanel>
+              </c:SettingsRow>
+              <c:SettingsRow Title="{loc:Tr Settings_MacOs_Microphone_Title}"
+                             Description="{loc:Tr Settings_MacOs_Microphone_Desc}"
+                             ShowDivider="True">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                          BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                               Text="{Binding MicrophoneStateLabel}"/>
+                  </Border>
+                  <c:IconButton Classes="settings fieldRow" Icon="MicrophoneOutline"
+                                Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                                IsVisible="{Binding CanRequestMicrophone}"
+                                Command="{Binding RequestMicrophoneCommand}"/>
+                  <c:IconButton Classes="settings fieldRow" Icon="OpenInNew"
+                                Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                                IsVisible="{Binding CanOpenMicrophoneSettings}"
+                                Command="{Binding OpenPrivacyPaneCommand}"
+                                CommandParameter="{x:Static loc:MacOsPermissionKind.Microphone}"/>
+                </StackPanel>
               </c:SettingsRow>
             </StackPanel>
           </Border>

@@ -31,7 +31,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     readonly IThemeApplier? themeApplier;
     readonly ILanguageApplier? languageApplier;
     readonly Func<LinuxDesktopCapabilities>? getCapabilities;
+    readonly IMacOsPermissionService? macOsPermissions;
+    readonly bool? isMacOsOverride;
     readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
+    readonly Action<MacOsPermissionSnapshot>? macOsSnapshotHandler;
+    MacOsPermissionSnapshot macOsPermissionsSnapshot;
     CancellationTokenSource? probeCts;
     CancellationTokenSource? localDetectCts;
     CancellationTokenSource? sampleCts;
@@ -192,7 +196,52 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             : "";
     public bool HasHttpWarn => !string.IsNullOrEmpty(HttpWarn);
 
-    LinuxDesktopCapabilities CurrentCapabilities => getCapabilities?.Invoke() ?? LinuxSession.CurrentCapabilities;
+    LinuxDesktopCapabilities CurrentCapabilities
+    {
+        get
+        {
+            if (getCapabilities is not null)
+                return getCapabilities();
+            var caps = LinuxSession.CurrentCapabilities;
+            if (IsMacOs && macOsPermissions is not null)
+            {
+                return caps with
+                {
+                    DisplayServer = LinuxDisplayServer.None,
+                    GlobalShortcutsSupported = true,
+                    CanMonitorDoubleCopy = true,
+                    CanSynthesizeInput = macOsPermissionsSnapshot.Accessibility.State == MacOsPermissionState.Granted,
+                    TrayWatcherAvailable = true,
+                };
+            }
+            return caps;
+        }
+    }
+
+    public bool IsMacOs => isMacOsOverride ?? OperatingSystem.IsMacOS();
+    public MacOsPermissionSnapshot MacOsPermissions => macOsPermissionsSnapshot;
+    public MacOsPermissionStatus AccessibilityPermission => macOsPermissionsSnapshot.Accessibility;
+    public MacOsPermissionStatus InputMonitoringPermission => macOsPermissionsSnapshot.InputMonitoring;
+    public MacOsPermissionStatus MicrophonePermission => macOsPermissionsSnapshot.Microphone;
+    public string AccessibilityStateLabel => SettingsViewModel.FormatPermissionState(AccessibilityPermission);
+    public string InputMonitoringStateLabel => SettingsViewModel.FormatPermissionState(InputMonitoringPermission);
+    public string MicrophoneStateLabel => SettingsViewModel.FormatPermissionState(MicrophonePermission);
+    public bool IsAccessibilityGranted => AccessibilityPermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestAccessibility => AccessibilityPermission.CanRequestInline;
+    public bool CanOpenAccessibilitySettings => AccessibilityPermission.CanOpenSettings;
+    public bool IsInputMonitoringGranted => InputMonitoringPermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestInputMonitoring => InputMonitoringPermission.CanRequestInline;
+    public bool CanOpenInputMonitoringSettings => InputMonitoringPermission.CanOpenSettings;
+    public bool IsMicrophoneGranted => MicrophonePermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestMicrophone => MicrophonePermission.CanRequestInline;
+    public bool CanOpenMicrophoneSettings => MicrophonePermission.CanOpenSettings;
+
+    public string DoubleCopyTitle => IsMacOs
+        ? Loc.T("Onboarding_Prefs_DoubleCopyTitle_MacOs")
+        : Loc.T("Onboarding_Prefs_DoubleCopyTitle");
+    public string DoubleCopyDesc => IsMacOs
+        ? Loc.T("Onboarding_Prefs_DoubleCopyDesc_MacOs")
+        : Loc.T("Onboarding_Prefs_DoubleCopyDesc");
 
     public bool IsGlobalHotkeySupported => CurrentCapabilities.GlobalShortcutsSupported;
     public bool IsDoubleCopySupported => CurrentCapabilities.CanMonitorDoubleCopy;
@@ -202,9 +251,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     public string PlatformHotkeyNoticeText => SettingsViewModel.ResolvePlatformHotkeyNoticeText(CurrentCapabilities);
 
     public string GlobalHotkeyTitle => Loc.T("Onboarding_Prefs_HotkeyTitle",
-        string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
-            ? AppSettings.DefaultGlobalHotkey
-            : settingsService.Settings.GlobalHotkey);
+        GlobalHotkeyParser.FormatDisplay(
+            string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
+                ? AppSettings.DefaultGlobalHotkey
+                : settingsService.Settings.GlobalHotkey,
+            IsMacOs));
 
     public IReadOnlyList<string> HotkeyKeycaps { get; }
 
@@ -250,7 +301,9 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         HttpClient? http = null,
         IThemeApplier? themeApplier = null,
         ILanguageApplier? languageApplier = null,
-        Func<LinuxDesktopCapabilities>? getCapabilities = null)
+        Func<LinuxDesktopCapabilities>? getCapabilities = null,
+        IMacOsPermissionService? macOsPermissions = null,
+        bool? isMacOsOverride = null)
     {
         this.settingsService = settingsService;
         ownsHttp = http is null;
@@ -258,6 +311,11 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         this.themeApplier = themeApplier;
         this.languageApplier = languageApplier;
         this.getCapabilities = getCapabilities;
+        this.macOsPermissions = macOsPermissions;
+        this.isMacOsOverride = isMacOsOverride;
+        macOsPermissionsSnapshot = macOsPermissions is not null
+            ? macOsPermissions.GetSnapshot()
+            : CreateDefaultMacOsSnapshot();
 
         var settings = settingsService.Settings;
         initialUiLanguage = settings.UiLanguage;
@@ -311,9 +369,24 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         var hotkeyText = string.IsNullOrWhiteSpace(settings.GlobalHotkey)
             ? AppSettings.DefaultGlobalHotkey
             : settings.GlobalHotkey;
-        HotkeyKeycaps = hotkeyText.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var displayHotkey = GlobalHotkeyParser.FormatDisplay(hotkeyText, IsMacOs);
+        HotkeyKeycaps = displayHotkey.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
+        if (macOsPermissions is not null)
+        {
+            var weakSelf = new WeakReference<OnboardingViewModel>(this);
+            Action<MacOsPermissionSnapshot>? snapshotHandler = null;
+            snapshotHandler = snapshot =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                    self.OnMacOsPermissionSnapshotChanged(snapshot);
+                else
+                    macOsPermissions.SnapshotChanged -= snapshotHandler;
+            };
+            macOsSnapshotHandler = snapshotHandler;
+            macOsPermissions.SnapshotChanged += snapshotHandler;
+        }
         {
             var weakSelf = new WeakReference<OnboardingViewModel>(this);
             Action<LinuxDesktopCapabilities>? capHandler = null;
@@ -356,10 +429,102 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(HttpWarn),
             nameof(HasHttpWarn),
             nameof(GlobalHotkeyTitle),
+            nameof(DoubleCopyTitle),
+            nameof(DoubleCopyDesc),
             nameof(PlatformHotkeyNoticeText),
+            nameof(AccessibilityStateLabel),
+            nameof(InputMonitoringStateLabel),
+            nameof(MicrophoneStateLabel),
             nameof(ReadySummaryText),
             nameof(ExtraModelsHeader),
             nameof(SampleButtonLabel));
+    }
+
+    static MacOsPermissionSnapshot CreateDefaultMacOsSnapshot() => new(
+        new MacOsPermissionStatus(MacOsPermissionKind.Accessibility, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.Microphone, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.Keychain, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        IsPackagedBundle: false,
+        HasMicUsageDescription: false);
+
+    void OnMacOsPermissionSnapshotChanged(MacOsPermissionSnapshot snapshot)
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (!disposed)
+                ApplyMacOsSnapshot(snapshot);
+        });
+    }
+
+    void ApplyMacOsSnapshot(MacOsPermissionSnapshot snapshot)
+    {
+        macOsPermissionsSnapshot = snapshot;
+        Notify(
+            nameof(MacOsPermissions),
+            nameof(AccessibilityPermission),
+            nameof(InputMonitoringPermission),
+            nameof(MicrophonePermission),
+            nameof(AccessibilityStateLabel),
+            nameof(InputMonitoringStateLabel),
+            nameof(MicrophoneStateLabel),
+            nameof(IsAccessibilityGranted),
+            nameof(CanRequestAccessibility),
+            nameof(CanOpenAccessibilitySettings),
+            nameof(IsInputMonitoringGranted),
+            nameof(CanRequestInputMonitoring),
+            nameof(CanOpenInputMonitoringSettings),
+            nameof(IsMicrophoneGranted),
+            nameof(CanRequestMicrophone),
+            nameof(CanOpenMicrophoneSettings),
+            nameof(IsGlobalHotkeySupported),
+            nameof(IsDoubleCopySupported),
+            nameof(IsQuickTriggerSupported),
+            nameof(ShowPlatformHotkeyNotice),
+            nameof(ShowWindowsOnlyHotkeyNotice),
+            nameof(PlatformHotkeyNoticeText));
+    }
+
+    [RelayCommand]
+    void RefreshPermissions()
+    {
+        if (disposed || macOsPermissions is null) return;
+        ApplyMacOsSnapshot(macOsPermissions.GetSnapshot());
+    }
+
+    [RelayCommand]
+    async Task RequestAccessibilityAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Accessibility);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    async Task RequestInputMonitoringAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.InputMonitoring);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    async Task RequestMicrophoneAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Microphone);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    void OpenPrivacyPane(MacOsPermissionKind kind)
+    {
+        if (disposed) return;
+        macOsPermissions?.OpenSystemSettings(kind);
     }
 
     partial void OnStepChanged(int value)
@@ -1349,6 +1514,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         disposed = true;
         if (capabilitiesChangedHandler is not null)
             LinuxSession.CapabilitiesChanged -= capabilitiesChangedHandler;
+        if (macOsPermissions is not null && macOsSnapshotHandler is not null)
+            macOsPermissions.SnapshotChanged -= macOsSnapshotHandler;
         if (!Completed && settingsService.Settings.OnboardingCompleted)
             RevertAppearancePreview();
         CancelProbe();

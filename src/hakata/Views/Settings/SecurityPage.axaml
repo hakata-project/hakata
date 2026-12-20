@@ -73,6 +73,34 @@
             </Grid>
           </Border>
         </c:SettingsSection>
+
+        <c:SettingsSection x:Name="MacOsKeychainSection"
+                           Icon="KeyOutline"
+                           Header="{loc:Tr Settings_MacOs_Keychain_Header}"
+                           IsVisible="{Binding IsMacOs}"
+                           Spacing="10">
+          <c:SettingsSection.HeaderAction>
+            <c:IconButton x:Name="RefreshKeychainStatusButton"
+                          Classes="settings"
+                          Icon="Refresh"
+                          Label="{loc:Tr Settings_MacOs_RefreshPermissions}"
+                          Command="{Binding RefreshPermissionsCommand}"/>
+          </c:SettingsSection.HeaderAction>
+          <StackPanel Spacing="10">
+            <c:SettingsRow x:Name="MacOsKeychainRow"
+                           Title="{loc:Tr Settings_MacOs_Keychain_Title}"
+                           Description="{loc:Tr Settings_MacOs_Keychain_Desc}">
+              <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                      BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                           Text="{Binding KeychainStateLabel}"/>
+              </Border>
+            </c:SettingsRow>
+            <Border Classes="infoCallout">
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding KeychainStatusDetail}"/>
+            </Border>
+          </StackPanel>
+        </c:SettingsSection>
       </StackPanel>
     </ScrollViewer>
   </Grid>

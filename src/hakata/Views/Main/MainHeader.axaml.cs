@@ -12,6 +12,8 @@ namespace Hakata.Views.Main;
 
 public partial class MainHeader : UserControl
 {
+    readonly List<(TextBlock Label, string Canonical)> shortcutHintLabels = [];
+
     public event EventHandler? SettingsRequested;
     public event EventHandler? ProfilesSettingsRequested;
     public event EventHandler? QuickTranslateRequested;
@@ -19,7 +21,24 @@ public partial class MainHeader : UserControl
     public MainHeader()
     {
         InitializeComponent();
+        CaptureShortcutHintLabels();
+        FormatShortcutHints(OperatingSystem.IsMacOS());
         RefreshProfileLabel();
+    }
+
+    void CaptureShortcutHintLabels()
+    {
+        foreach (var child in ShortcutsGrid.Children)
+        {
+            if (child is TextBlock tb && Grid.GetColumn(tb) == 0 && !string.IsNullOrEmpty(tb.Text))
+                shortcutHintLabels.Add((tb, tb.Text));
+        }
+    }
+
+    internal void FormatShortcutHints(bool isMacOs)
+    {
+        foreach (var (label, canonical) in shortcutHintLabels)
+            label.Text = ShortcutPlatform.FormatShortcut(canonical, isMacOs);
     }
 
     public void RefreshProfileLabel()

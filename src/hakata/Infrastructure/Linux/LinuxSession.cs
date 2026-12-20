@@ -166,16 +166,17 @@ public static class LinuxSession
         if (!isLinux)
         {
             var isWindows = isLinuxOverride is null && OperatingSystem.IsWindows();
+            var isMacOs = isLinuxOverride is null && OperatingSystem.IsMacOS();
             return new LinuxDesktopCapabilities(
                 DisplayServer: LinuxDisplayServer.None,
                 IsNativeWayland: false,
                 HasWaylandSocket: false,
                 HasX11Display: false,
-                GlobalShortcutsSupported: isWindows,
+                GlobalShortcutsSupported: isWindows || isMacOs,
                 BackgroundClipboard: WaylandClipboardCapability.NotApplicable,
-                CanCaptureSelection: isWindows,
-                CanMonitorDoubleCopy: isWindows,
-                CanSynthesizeInput: isWindows,
+                CanCaptureSelection: isWindows || isMacOs,
+                CanMonitorDoubleCopy: isWindows || isMacOs,
+                CanSynthesizeInput: isWindows || (isMacOs && MacOsInterop.IsAccessibilityTrustedSafe()),
                 TrayWatcherAvailable: true);
         }
 
@@ -255,6 +256,14 @@ public static class LinuxSession
 
     public static LinuxDesktopCapabilities SetTrayWatcherAvailable(bool available) =>
         UpdateCapabilities(previous => previous with { TrayWatcherAvailable = available });
+
+    public static LinuxDesktopCapabilities SetMacOsAccessibilityTrusted(bool trusted) =>
+        UpdateCapabilities(previous =>
+        {
+            if (previous.DisplayServer != LinuxDisplayServer.None)
+                return previous;
+            return previous with { CanSynthesizeInput = trusted };
+        });
 
     static LinuxDesktopCapabilities ApplyRuntimeDisplayServer(
         LinuxDesktopCapabilities previous,
@@ -348,11 +357,11 @@ public static class LinuxSession
                 IsNativeWayland: false,
                 HasWaylandSocket: false,
                 HasX11Display: false,
-                GlobalShortcutsSupported: OperatingSystem.IsWindows(),
+                GlobalShortcutsSupported: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
                 BackgroundClipboard: WaylandClipboardCapability.NotApplicable,
-                CanCaptureSelection: OperatingSystem.IsWindows(),
-                CanMonitorDoubleCopy: OperatingSystem.IsWindows(),
-                CanSynthesizeInput: OperatingSystem.IsWindows(),
+                CanCaptureSelection: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+                CanMonitorDoubleCopy: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+                CanSynthesizeInput: OperatingSystem.IsWindows() || (OperatingSystem.IsMacOS() && MacOsInterop.IsAccessibilityTrustedSafe()),
                 TrayWatcherAvailable: true),
         };
 

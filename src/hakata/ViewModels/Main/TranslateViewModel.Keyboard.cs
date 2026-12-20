@@ -53,34 +53,52 @@ public partial class TranslateViewModel
         void OpenQuickTranslate() { }
     }
 
+    static bool TryResolvePrimaryModifier(bool ctrl, bool alt, bool meta, bool? isMacOsOverride, out bool primary)
+    {
+        var isMacOs = isMacOsOverride ?? OperatingSystem.IsMacOS();
+        primary = isMacOs ? meta : ctrl;
+        var disallowed = isMacOs ? (alt || ctrl) : (alt || meta);
+        return !disallowed;
+    }
+
     internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
         bool alt = false, bool meta = false, bool allowPasteShortcut = true,
-        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true)
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true) =>
+        WillHandleShortcutForPlatform(key, ctrl, shift, alt, meta, allowPasteShortcut, allowWorkspaceShortcuts, allowEscapeCancel, isMacOsOverride: null);
+
+    internal bool WillHandleShortcutForPlatform(ShortcutKey key, bool ctrl, bool shift,
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true,
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true, bool? isMacOsOverride = null)
     {
-        if (alt || meta) return false;
-        if (ctrl && !shift && key is ShortcutKey.Enter or ShortcutKey.N or ShortcutKey.I)
+        if (!TryResolvePrimaryModifier(ctrl, alt, meta, isMacOsOverride, out var primary)) return false;
+        if (primary && !shift && key is ShortcutKey.Enter or ShortcutKey.N or ShortcutKey.I)
             return allowWorkspaceShortcuts;
-        if (ctrl && !shift && key is ShortcutKey.K or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
+        if (primary && !shift && key is ShortcutKey.K or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
             return true;
-        if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S or ShortcutKey.Q)
+        if (primary && shift && key is ShortcutKey.C or ShortcutKey.S or ShortcutKey.Q)
             return true;
-        if (ctrl && shift && key == ShortcutKey.V)
+        if (primary && shift && key == ShortcutKey.V)
             return allowPasteShortcut;
-        if (ctrl && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
+        if (primary && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
             return true;
-        if (allowEscapeCancel && !ctrl && !shift && key == ShortcutKey.Escape &&
+        if (allowEscapeCancel && !primary && !shift && key == ShortcutKey.Escape &&
             (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting))
             return true;
         return false;
     }
 
-    public async Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift,
+    public Task<bool> HandleShortcutAsync(ShortcutKey key, bool ctrl, bool shift,
         bool alt = false, bool meta = false, bool allowPasteShortcut = true,
-        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true)
-    {
-        if (alt || meta) return false;
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true) =>
+        HandleShortcutForPlatformAsync(key, ctrl, shift, alt, meta, allowPasteShortcut, allowWorkspaceShortcuts, allowEscapeCancel, isMacOsOverride: null);
 
-        if (ctrl && !shift && key == ShortcutKey.Enter)
+    internal async Task<bool> HandleShortcutForPlatformAsync(ShortcutKey key, bool ctrl, bool shift,
+        bool alt = false, bool meta = false, bool allowPasteShortcut = true,
+        bool allowWorkspaceShortcuts = true, bool allowEscapeCancel = true, bool? isMacOsOverride = null)
+    {
+        if (!TryResolvePrimaryModifier(ctrl, alt, meta, isMacOsOverride, out var primary)) return false;
+
+        if (primary && !shift && key == ShortcutKey.Enter)
         {
             if (!allowWorkspaceShortcuts) return false;
             // Route through the command so its re-entry guard applies: a second Ctrl+Enter must not start
@@ -89,13 +107,13 @@ public partial class TranslateViewModel
             return true;
         }
 
-        if (ctrl && !shift && key == ShortcutKey.K)
+        if (primary && !shift && key == ShortcutKey.K)
         {
             KeyboardHost?.FocusInput();
             return true;
         }
 
-        if (ctrl && !shift && key == ShortcutKey.N)
+        if (primary && !shift && key == ShortcutKey.N)
         {
             if (!allowWorkspaceShortcuts) return false;
             ClearAllCommand.Execute(null);
@@ -103,7 +121,7 @@ public partial class TranslateViewModel
             return true;
         }
 
-        if (ctrl && !shift && key == ShortcutKey.I)
+        if (primary && !shift && key == ShortcutKey.I)
         {
             if (!allowWorkspaceShortcuts) return false;
             if (KeyboardHost is { } host && await host.TriggerInsightsShortcutAsync())
@@ -113,56 +131,56 @@ public partial class TranslateViewModel
             return true;
         }
 
-        if (ctrl && shift && key == ShortcutKey.V)
+        if (primary && shift && key == ShortcutKey.V)
         {
             if (!allowPasteShortcut) return false;
             await PasteAsync();
             return true;
         }
 
-        if (ctrl && shift && key == ShortcutKey.C)
+        if (primary && shift && key == ShortcutKey.C)
         {
             await CopyOutputAsync();
             return true;
         }
 
-        if (ctrl && shift && key == ShortcutKey.S)
+        if (primary && shift && key == ShortcutKey.S)
         {
             if (SwapCommand.CanExecute(null)) SwapCommand.Execute(null);
             return true;
         }
 
-        if (ctrl && shift && key == ShortcutKey.Q)
+        if (primary && shift && key == ShortcutKey.Q)
         {
             KeyboardHost?.OpenQuickTranslate();
             return true;
         }
 
-        if (ctrl && !shift && key == ShortcutKey.B)
+        if (primary && !shift && key == ShortcutKey.B)
         {
             Chrome.ToggleSidebarCommand.Execute(null);
             return true;
         }
 
-        if (ctrl && !shift && key == ShortcutKey.Comma)
+        if (primary && !shift && key == ShortcutKey.Comma)
         {
             if (KeyboardHost is { } host) await host.OpenSettingsAsync();
             return true;
         }
 
         // quick preset switch: the options panel can be hidden, so the picker is not always reachable
-        if (ctrl && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
+        if (primary && !shift && key is >= ShortcutKey.Digit1 and <= ShortcutKey.Digit9)
         {
             Presets.SelectIndex(key - ShortcutKey.Digit1);
             return true;
         }
-        if (ctrl && !shift && key == ShortcutKey.P)
+        if (primary && !shift && key == ShortcutKey.P)
         {
             Presets.CycleNext();
             return true;
         }
 
-        if (allowEscapeCancel && !ctrl && !shift && key == ShortcutKey.Escape)
+        if (allowEscapeCancel && !primary && !shift && key == ShortcutKey.Escape)
         {
             if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting)
             {

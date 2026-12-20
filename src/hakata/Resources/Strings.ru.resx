@@ -5172,7 +5172,7 @@
     <value>Wayland изолирует окна приложений: при выборе авто-вставки перевод копируется в буфер обмена вместо прямой вставки в другое окно.</value>
   </data>
   <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
-    <value>Глобальные горячие клавиши, двойное Ctrl+C и авто-вставка пока недоступны на macOS.</value>
+    <value>Глобальные горячие клавиши и двойное Cmd+C активны. Разрешите доступ к «Универсальному доступу» в Системных настройках macOS, чтобы включить автозахват выделения и автовставку в другие приложения.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
     <value>Глобальные клавиши и двойное Ctrl+C в Linux требуют нативной сессии Wayland. Вместо этого можно назначить системную клавишу на «hakata --quick-translate».</value>
@@ -5194,5 +5194,149 @@
   </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>Автозахват выделенного текста недоступен в этом композиторе Wayland — вставьте или введите текст ниже.</value>
+  </data>
+  <data name="Quick_ToastCopiedMacOsAccessibility" xml:space="preserve">
+    <value>Переведено и скопировано (включите «Универсальный доступ» для автовставки)</value>
+  </data>
+  <data name="VM_Quick_PasteNeedsAccessibility" xml:space="preserve">
+    <value>Скопировано только в буфер обмена — разрешите «Универсальный доступ» в Системных настройках для вставки в приложения</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc_MacOs" xml:space="preserve">
+    <value>Модификатор + клавиша, напр. Cmd+Option+T или Cmd+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder_MacOs" xml:space="preserve">
+    <value>Cmd+Option+T</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title_MacOs" xml:space="preserve">
+    <value>Двойное Cmd+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc_MacOs" xml:space="preserve">
+    <value>Открывать быстрый перевод при копировании одного и того же текста дважды подряд</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip_MacOs" xml:space="preserve">
+    <value>Быстрое двойное нажатие Cmd+C на выделенном тексте открывает быстрый перевод</value>
+  </data>
+  <data name="Settings_Display_Tray_Header_MacOs" xml:space="preserve">
+    <value>Строка меню и Dock</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title_MacOs" xml:space="preserve">
+    <value>Показывать значок в строке меню</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc_MacOs" xml:space="preserve">
+    <value>Держать Hakata в строке меню macOS для быстрого доступа</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip_MacOs" xml:space="preserve">
+    <value>Показывать значок в строке меню для быстрого перевода и доступа к окну</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title_MacOs" xml:space="preserve">
+    <value>Сворачивать в строку меню при закрытии</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc_MacOs" xml:space="preserve">
+    <value>Закрытие главного окна скрывает его вместо выхода; для выхода нажмите ⌘Q или выберите «Завершить»</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip_MacOs" xml:space="preserve">
+    <value>Скрывать главное окно по ⌘W или красной кнопке; для выхода используйте ⌘Q или пункт «Завершить»</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title_MacOs" xml:space="preserve">
+    <value>Запускать скрытым в строке меню</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc_MacOs" xml:space="preserve">
+    <value>Тихий запуск в фоне без открытия главного окна (или передайте --tray)</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip_MacOs" xml:space="preserve">
+    <value>Запускаться в строке меню вместо показа главного окна при старте</value>
+  </data>
+  <data name="MacOs_Perm_State_Granted" xml:space="preserve">
+    <value>Разрешено</value>
+  </data>
+  <data name="MacOs_Perm_State_Denied" xml:space="preserve">
+    <value>Запрещено</value>
+  </data>
+  <data name="MacOs_Perm_State_Restricted" xml:space="preserve">
+    <value>Ограничено</value>
+  </data>
+  <data name="MacOs_Perm_State_NotDetermined" xml:space="preserve">
+    <value>Не запрошено</value>
+  </data>
+  <data name="MacOs_Perm_State_Unavailable" xml:space="preserve">
+    <value>Недоступно</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Header" xml:space="preserve">
+    <value>Разрешения macOS</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
+    <value>Системные разрешения приватности для захвата текста, вставки и расширенных сочетаний клавиш</value>
+  </data>
+  <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Settings_MacOs_RequestAccess" xml:space="preserve">
+    <value>Запросить доступ</value>
+  </data>
+  <data name="Settings_MacOs_OpenSystemSettings" xml:space="preserve">
+    <value>Открыть Системные настройки</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Title" xml:space="preserve">
+    <value>Универсальный доступ</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
+    <value>Включает автозахват выделения и автовставку в другие приложения</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
+    <value>Мониторинг ввода</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
+    <value>Необязательное разрешение для сочетаний только из модификаторов; обычные клавиши работают без него</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
+    <value>Разрешение микрофона macOS</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Title" xml:space="preserve">
+    <value>Доступ к микрофону</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Desc" xml:space="preserve">
+    <value>Требуется macOS для записи звука при голосовой диктовке</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Denied" xml:space="preserve">
+    <value>Доступ к микрофону запрещён. Включите Hakata в Системных настройках macOS → Конфиденциальность и безопасность → Микрофон.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Restricted" xml:space="preserve">
+    <value>Доступ к микрофону ограничен системной политикой или родительским контролем.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_MissingUsage" xml:space="preserve">
+    <value>В этой сборке отсутствует NSMicrophoneUsageDescription в Info.plist; запустите упакованный пакет .app для запроса микрофона.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Unavailable" xml:space="preserve">
+    <value>Статус разрешения микрофона недоступен в этой среде.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Header" xml:space="preserve">
+    <value>Шифрование Связкой ключей macOS</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Title" xml:space="preserve">
+    <value>Защита Связки ключей</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Desc" xml:space="preserve">
+    <value>Статус доступа к Связке ключей macOS для защиты API-ключей и локального ключа истории</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Granted" xml:space="preserve">
+    <value>Связка ключей macOS разблокирована и защищает ваши API-ключи и ключ истории с помощью AES-256-GCM.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Denied" xml:space="preserve">
+    <value>Связка ключей macOS заблокирована или доступ отклонён. Существующие ключи сохранены; новые хранятся с правами только для владельца (0600).</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Unavailable" xml:space="preserve">
+    <value>Связка ключей macOS недоступна в этом сеансе. Ключи хранятся локально с правами только для владельца (0600).</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle_MacOs" xml:space="preserve">
+    <value>Двойное копирование (дважды Cmd+C)</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc_MacOs" xml:space="preserve">
+    <value>Быстро нажмите Cmd+C дважды, чтобы перевести выделенный текст.</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Header" xml:space="preserve">
+    <value>Разрешения macOS (необязательно)</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
+    <value>Их можно выдать сейчас или позже в Настройках. Без них Hakata работает через буфер обмена.</value>
   </data>
 </root>

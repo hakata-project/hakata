@@ -24,6 +24,73 @@
 
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel Spacing="12">
+        <c:SettingsSection x:Name="MacOsPermissionsSection"
+                           Icon="ShieldLockOutline"
+                           Header="{loc:Tr Settings_MacOs_Permissions_Header}"
+                           Description="{loc:Tr Settings_MacOs_Permissions_Desc}"
+                           IsVisible="{Binding IsMacOs}"
+                           Spacing="10">
+          <c:SettingsSection.HeaderAction>
+            <c:IconButton x:Name="RefreshMacOsPermissionsButton"
+                          Classes="settings"
+                          Icon="Refresh"
+                          Label="{loc:Tr Settings_MacOs_RefreshPermissions}"
+                          Command="{Binding RefreshPermissionsCommand}"/>
+          </c:SettingsSection.HeaderAction>
+          <StackPanel Spacing="10">
+            <c:SettingsRow x:Name="MacOsAccessibilityRow"
+                           Title="{loc:Tr Settings_MacOs_Accessibility_Title}"
+                           Description="{loc:Tr Settings_MacOs_Accessibility_Desc}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                  <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                             Text="{Binding AccessibilityStateLabel}"/>
+                </Border>
+                <c:IconButton x:Name="RequestAccessibilityButton"
+                              Classes="settings fieldRow"
+                              Icon="ShieldCheckOutline"
+                              Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                              IsVisible="{Binding CanRequestAccessibility}"
+                              Command="{Binding RequestAccessibilityCommand}"/>
+                <c:IconButton x:Name="OpenAccessibilitySettingsButton"
+                              Classes="settings fieldRow"
+                              Icon="OpenInNew"
+                              Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                              IsVisible="{Binding CanOpenAccessibilitySettings}"
+                              Command="{Binding OpenPrivacyPaneCommand}"
+                              CommandParameter="{x:Static loc:MacOsPermissionKind.Accessibility}"/>
+              </StackPanel>
+            </c:SettingsRow>
+
+            <c:SettingsRow x:Name="MacOsInputMonitoringRow"
+                           Title="{loc:Tr Settings_MacOs_InputMonitoring_Title}"
+                           Description="{loc:Tr Settings_MacOs_InputMonitoring_Desc}"
+                           ShowDivider="True">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                  <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                             Text="{Binding InputMonitoringStateLabel}"/>
+                </Border>
+                <c:IconButton x:Name="RequestInputMonitoringButton"
+                              Classes="settings fieldRow"
+                              Icon="ShieldCheckOutline"
+                              Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                              IsVisible="{Binding CanRequestInputMonitoring}"
+                              Command="{Binding RequestInputMonitoringCommand}"/>
+                <c:IconButton x:Name="OpenInputMonitoringSettingsButton"
+                              Classes="settings fieldRow"
+                              Icon="OpenInNew"
+                              Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                              IsVisible="{Binding CanOpenInputMonitoringSettings}"
+                              Command="{Binding OpenPrivacyPaneCommand}"
+                              CommandParameter="{x:Static loc:MacOsPermissionKind.InputMonitoring}"/>
+              </StackPanel>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+
         <c:SettingsSection Icon="FlashOutline"
                            Header="{loc:Tr Settings_Quick_Triggers_Header}"
                            Spacing="10">
@@ -47,14 +114,14 @@
             </c:SettingsRow>
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_Shortcut_Title}"
-                           Description="{loc:Tr Settings_Display_Shortcut_Desc}"
+                           Description="{Binding ShortcutDescription}"
                            IsEnabled="{Binding CanEditGlobalHotkey}"
                            ShowDivider="True">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBox x:Name="GlobalHotkeyBox"
                          Width="220"
-                         Text="{Binding GlobalHotkey, Mode=TwoWay}"
-                         PlaceholderText="{loc:Tr Settings_Display_Shortcut_Placeholder}"
+                         Text="{Binding GlobalHotkeyDisplay, Mode=TwoWay}"
+                         PlaceholderText="{Binding ShortcutPlaceholder}"
                          AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_AutoName}"/>
                 <c:IconButton x:Name="RecordHotkeyButton"
                               Classes="settings fieldRow"
@@ -66,13 +133,13 @@
               </StackPanel>
             </c:SettingsRow>
 
-            <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
-                           Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
+            <c:SettingsRow Title="{Binding DoubleCopyTitle}"
+                           Description="{Binding DoubleCopyDesc}"
                            IsEnabled="{Binding IsDoubleCopySupported}"
                            ShowDivider="True">
               <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
-                            ToolTip.Tip="{loc:Tr Settings_Display_DoubleCopy_Tip}"/>
+                            ToolTip.Tip="{Binding DoubleCopyTip}"/>
             </c:SettingsRow>
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"

@@ -40,6 +40,49 @@
           </Grid>
         </Border>
 
+        <c:SettingsSection x:Name="MacOsMicrophoneSection"
+                           Icon="ShieldLockOutline"
+                           Header="{loc:Tr Settings_MacOs_Microphone_Header}"
+                           IsVisible="{Binding IsMacOs}"
+                           Spacing="10">
+          <c:SettingsSection.HeaderAction>
+            <c:IconButton x:Name="RefreshMicrophonePermissionButton"
+                          Classes="settings"
+                          Icon="Refresh"
+                          Label="{loc:Tr Settings_MacOs_RefreshPermissions}"
+                          Command="{Binding RefreshPermissionsCommand}"/>
+          </c:SettingsSection.HeaderAction>
+          <StackPanel Spacing="10">
+            <c:SettingsRow x:Name="MacOsMicrophoneRow"
+                           Title="{loc:Tr Settings_MacOs_Microphone_Title}"
+                           Description="{loc:Tr Settings_MacOs_Microphone_Desc}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                  <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                             Text="{Binding MicrophoneStateLabel}"/>
+                </Border>
+                <c:IconButton x:Name="RequestMicrophoneButton"
+                              Classes="settings fieldRow"
+                              Icon="MicrophoneOutline"
+                              Label="{loc:Tr Settings_MacOs_RequestAccess}"
+                              IsVisible="{Binding CanRequestMicrophone}"
+                              Command="{Binding RequestMicrophoneCommand}"/>
+                <c:IconButton x:Name="OpenMicrophoneSettingsButton"
+                              Classes="settings fieldRow"
+                              Icon="OpenInNew"
+                              Label="{loc:Tr Settings_MacOs_OpenSystemSettings}"
+                              IsVisible="{Binding CanOpenMicrophoneSettings}"
+                              Command="{Binding OpenPrivacyPaneCommand}"
+                              CommandParameter="{x:Static loc:MacOsPermissionKind.Microphone}"/>
+              </StackPanel>
+            </c:SettingsRow>
+            <Border Classes="infoCallout" IsVisible="{Binding HasMicrophonePermissionDetail}">
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding MicrophonePermissionDetail}"/>
+            </Border>
+          </StackPanel>
+        </c:SettingsSection>
+
         <c:SettingsSection Icon="MicrophoneOutline"
                            Header="{loc:Tr Settings_Speech_Stt_Header}"
                            Description="{loc:Tr Settings_Speech_Stt_Desc}"

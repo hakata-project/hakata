@@ -35,15 +35,19 @@ public sealed class GlobalHotkeyService : IDisposable
         DataFormat.CreateBytesPlatformFormat(WaylandDataControlClient.SecretHintMimeType);
 
     readonly SettingsService settingsService;
-    readonly DoubleCopyDetector doubleCopy = new();
+    readonly DoubleCopyDetector doubleCopy = new(minInterval: OperatingSystem.IsMacOS() ? TimeSpan.FromMilliseconds(40) : null);
     readonly DoubleCtrlCTracker ctrlCTracker = new();
+    readonly PasteboardPollTracker macOsPasteboardTracker = new();
     readonly SemaphoreSlim clipboardUpdateGate = new(1, 1);
     readonly SemaphoreSlim waylandPortalGate = new(1, 1);
+    readonly IMacOsPermissionService? macOsPermissions;
     readonly Func<bool>? isNativeWaylandOverride;
     readonly Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl;
     readonly Func<XdgPortalGlobalShortcutsClient>? createPortalClient;
     Window? hostWindow;
     IntPtr hostHandle;
+    MacOsGlobalHotkeyBackend? macOsHotkeyBackend;
+    DispatcherTimer? macOsPasteboardTimer;
     bool hotkeyRegistered;
     bool hotkeySuspended;
     bool clipboardListenerAttached;
@@ -77,18 +81,29 @@ public sealed class GlobalHotkeyService : IDisposable
         public bool Detached;
     }
 
-    public GlobalHotkeyService(SettingsService settingsService)
-        : this(settingsService, isNativeWaylandOverride: null, createWaylandDataControl: null, createPortalClient: null)
+    public GlobalHotkeyService(SettingsService settingsService, IMacOsPermissionService? macOsPermissions = null)
+        : this(settingsService, macOsPermissions, isNativeWaylandOverride: null, createWaylandDataControl: null, createPortalClient: null)
     {
     }
 
     internal GlobalHotkeyService(
         SettingsService settingsService,
-        Func<bool>? isNativeWaylandOverride = null,
+        Func<bool>? isNativeWaylandOverride,
         Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl = null,
         Func<XdgPortalGlobalShortcutsClient>? createPortalClient = null)
+        : this(settingsService, macOsPermissions: null, isNativeWaylandOverride, createWaylandDataControl, createPortalClient)
+    {
+    }
+
+    internal GlobalHotkeyService(
+        SettingsService settingsService,
+        IMacOsPermissionService? macOsPermissions,
+        Func<bool>? isNativeWaylandOverride,
+        Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl,
+        Func<XdgPortalGlobalShortcutsClient>? createPortalClient)
     {
         this.settingsService = settingsService;
+        this.macOsPermissions = macOsPermissions;
         this.isNativeWaylandOverride = isNativeWaylandOverride;
         this.createWaylandDataControl = createWaylandDataControl;
         this.createPortalClient = createPortalClient;
@@ -135,6 +150,11 @@ public sealed class GlobalHotkeyService : IDisposable
             AttachWayland();
             ApplySettings();
         }
+        else if (OperatingSystem.IsMacOS())
+        {
+            AttachMacOs();
+            ApplySettings();
+        }
 
         SingleInstanceBridge.DrainPendingQuickTranslate();
     }
@@ -170,6 +190,7 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
 
+        DetachMacOs();
         DetachWayland();
         hostWindow = null;
         hostHandle = IntPtr.Zero;
@@ -183,6 +204,12 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             if (hostWindow is null) return;
             _ = RunTrackedWaylandTask(ApplyWaylandSettingsAsync);
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            ApplyMacOsSettings();
             return;
         }
 
@@ -251,6 +278,13 @@ public sealed class GlobalHotkeyService : IDisposable
             return;
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            hotkeySuspended = true;
+            macOsHotkeyBackend?.Unregister();
+            return;
+        }
+
         if (!OperatingSystem.IsWindows()) return;
         hotkeySuspended = true;
         UnregisterCurrentHotkey();
@@ -263,7 +297,7 @@ public sealed class GlobalHotkeyService : IDisposable
         hotkeySuspended = false;
         if (disposed) return;
 
-        if (IsNativeWayland)
+        if (IsNativeWayland || OperatingSystem.IsMacOS())
         {
             if (hostWindow is not null)
                 ApplySettings();
@@ -289,10 +323,28 @@ public sealed class GlobalHotkeyService : IDisposable
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         var isSensitive = sensitive || ContainsDetectedSecret(text);
         var dataControl = waylandDataControl;
-        if (clipboard is null && dataControl is not { HasDataControl: true })
+        if (clipboard is null && dataControl is not { HasDataControl: true } && !(OperatingSystem.IsMacOS() && !IsNativeWayland))
             return false;
 
         SuppressClipboardMonitoring();
+
+        if (OperatingSystem.IsMacOS() && !IsNativeWayland)
+        {
+            if (MacOsInput.TrySetPasteboardString(text, isSensitive, out var seqAfterCopy))
+            {
+                macOsPasteboardTracker.AdvanceObservedChangeCount(seqAfterCopy);
+                SuppressClipboardMonitoring();
+                return true;
+            }
+            if (clipboard is not null &&
+                await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: false))
+            {
+                AdvanceMacOsPasteboardChangeCount();
+                SuppressClipboardMonitoring();
+                return true;
+            }
+            return false;
+        }
 
         if (IsNativeWayland && !IsOwnWindowActive() && dataControl is { HasDataControl: true })
         {
@@ -327,10 +379,14 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         var dataControl = waylandDataControl;
-        if (clipboard is null && (!IsNativeWayland || dataControl is not { HasDataControl: true }))
+        var isNativeWayland = IsNativeWayland;
+        var isMacOs = !isNativeWayland && OperatingSystem.IsMacOS();
+        if (clipboard is null && (!isNativeWayland || dataControl is not { HasDataControl: true }) && !isMacOs)
             return false;
 
-        var isNativeWayland = IsNativeWayland;
+        if (isMacOs)
+            return await PasteToMacOsWindowAsync(targetWindow, text, clipboard, expectedPid, sensitive, requireForeground, ct);
+
         if (targetWindow != IntPtr.Zero)
         {
             if (!OperatingSystem.IsWindows() || isNativeWayland)
@@ -854,6 +910,13 @@ public sealed class GlobalHotkeyService : IDisposable
         if (IsNativeWayland && dataControl is { HasDataControl: true })
             return await dataControl.TryReadSelectionTextAsync(ct);
 
+        if (OperatingSystem.IsMacOS())
+        {
+            var pbText = MacOsInput.TryGetPasteboardString();
+            if (!string.IsNullOrEmpty(pbText))
+                return pbText;
+        }
+
         return null;
     }
 
@@ -938,6 +1001,395 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
         return false;
+    }
+
+    bool IsMacOsAccessibilityGranted() =>
+        macOsPermissions is not null
+            ? macOsPermissions.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted
+            : MacOsInterop.IsAccessibilityTrustedSafe();
+
+    void AdvanceMacOsPasteboardChangeCount()
+    {
+        if (OperatingSystem.IsMacOS())
+            macOsPasteboardTracker.AdvanceObservedChangeCount(MacOsInput.GetPasteboardChangeCount());
+    }
+
+    void AttachMacOs()
+    {
+        UpdateOwnWindowActiveState();
+        isActiveSubscription = WindowBase.IsActiveProperty.Changed.Subscribe(
+            new ActionObserver<AvaloniaPropertyChangedEventArgs<bool>>(_ => UpdateOwnWindowActiveState()));
+
+        var backend = new MacOsGlobalHotkeyBackend();
+        backend.HotkeyPressed += OnMacOsHotkeyPressed;
+        macOsHotkeyBackend = backend;
+
+        macOsPasteboardTracker.AdvanceObservedChangeCount(MacOsInput.GetPasteboardChangeCount());
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(65) };
+        timer.Tick += OnMacOsPasteboardTimerTick;
+        macOsPasteboardTimer = timer;
+    }
+
+    void DetachMacOs()
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+
+        if (macOsPasteboardTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Tick -= OnMacOsPasteboardTimerTick;
+            macOsPasteboardTimer = null;
+        }
+
+        if (macOsHotkeyBackend is { } backend)
+        {
+            backend.HotkeyPressed -= OnMacOsHotkeyPressed;
+            backend.Dispose();
+            macOsHotkeyBackend = null;
+        }
+
+        macOsPasteboardTracker.Reset();
+
+        if (!IsNativeWayland)
+        {
+            isActiveSubscription?.Dispose();
+            isActiveSubscription = null;
+            Volatile.Write(ref anyOwnWindowActive, false);
+        }
+    }
+
+    void ApplyMacOsSettings()
+    {
+        if (!OperatingSystem.IsMacOS() || hostWindow is null)
+            return;
+
+        macOsHotkeyBackend?.Unregister();
+        RegistrationError = null;
+        doubleCopy.Reset();
+
+        var settings = settingsService.Settings;
+        if (settings.DoubleCopyEnabled)
+        {
+            macOsPasteboardTracker.AdvanceObservedChangeCount(MacOsInput.GetPasteboardChangeCount());
+            macOsPasteboardTimer?.Start();
+        }
+        else
+        {
+            macOsPasteboardTimer?.Stop();
+            macOsPasteboardTracker.Reset();
+        }
+
+        if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
+        {
+            RegistrationStatusChanged?.Invoke(null);
+            return;
+        }
+
+        if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
+        {
+            RegistrationError = parseError;
+            RegistrationStatusChanged?.Invoke(RegistrationError);
+            return;
+        }
+
+        if (macOsHotkeyBackend is null || !macOsHotkeyBackend.Register(binding))
+            RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", GlobalHotkeyParser.FormatDisplay(binding.Canonical, isMacOs: true));
+
+        RegistrationStatusChanged?.Invoke(RegistrationError);
+    }
+
+    void OnMacOsHotkeyPressed()
+    {
+        if (disposed || !OperatingSystem.IsMacOS())
+            return;
+
+        var pid = MacOsInput.GetFrontmostProcessId();
+        var ownWindow = pid <= 0 || MacOsInput.IsOwnProcess(pid) || MacOsInput.IsOwnApplicationActive();
+        var targetWindow = ownWindow ? IntPtr.Zero : new IntPtr(pid);
+        var targetPid = ownWindow ? 0u : (uint)pid;
+        var cursor = MacOsInput.GetCursorPosition(hostWindow);
+        var gen = ++hotkeyCaptureGen;
+
+        _ = RunGuardedAsync(() => HandleMacOsGlobalHotkeyAsync(gen, targetWindow, ownWindow, targetPid, cursor));
+    }
+
+    async Task HandleMacOsGlobalHotkeyAsync(int gen, IntPtr targetWindow, bool ownWindow, uint targetPid, PixelPoint cursor)
+    {
+        if (disposed || !OperatingSystem.IsMacOS())
+            return;
+
+        var prev = activeCaptureTask;
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        activeCaptureTask = tcs.Task;
+        try
+        {
+            if (prev is not null)
+                await prev;
+
+            if (disposed || hotkeyCaptureGen != gen)
+                return;
+
+            var captured = "";
+            if (!ownWindow && targetWindow != IntPtr.Zero && IsMacOsAccessibilityGranted())
+                captured = await CaptureMacOsSelectedTextAsync(gen);
+
+            if (disposed || hotkeyCaptureGen != gen)
+                return;
+
+            QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(targetWindow, ownWindow, cursor, targetPid, captured));
+        }
+        finally
+        {
+            if (ReferenceEquals(activeCaptureTask, tcs.Task))
+                activeCaptureTask = null;
+            tcs.TrySetResult();
+        }
+    }
+
+    async Task<string> CaptureMacOsSelectedTextAsync(int gen)
+    {
+        if (!OperatingSystem.IsMacOS() || disposed || hotkeyCaptureGen != gen || hostWindow is null)
+            return "";
+
+        var changeBefore = MacOsInput.GetPasteboardChangeCount();
+        var wasEmpty = MacOsInput.IsPasteboardEmpty();
+        var previousText = wasEmpty ? null : MacOsInput.TryGetPasteboardString();
+        if (disposed || hotkeyCaptureGen != gen || hostWindow is null)
+            return "";
+
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        if (!MacOsInput.SendCopyShortcut())
+            return "";
+
+        var changed = false;
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            if (MacOsInput.GetPasteboardChangeCount() != changeBefore)
+            {
+                changed = true;
+                break;
+            }
+            await Task.Delay(20);
+            if (disposed || hotkeyCaptureGen != gen || hostWindow is null)
+                break;
+        }
+
+        if (!changed)
+        {
+            if (!disposed)
+            {
+                var changeCurrent = MacOsInput.GetPasteboardChangeCount();
+                if (changeCurrent != changeBefore)
+                {
+                    SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+                    RestoreMacOsClipboard(previousText, wasEmpty, copied: "", changeCurrent);
+                    SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+                }
+            }
+            return "";
+        }
+
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        var excluded = MacOsInput.IsClipboardMonitoringExcluded();
+        var copied = excluded ? "" : (MacOsInput.TryGetPasteboardString()?.Trim() ?? "");
+        var changeAfterCopy = MacOsInput.GetPasteboardChangeCount();
+
+        if (disposed || hotkeyCaptureGen != gen || hostWindow is null)
+        {
+            if (!disposed)
+            {
+                SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+                RestoreMacOsClipboard(previousText, wasEmpty, copied, changeAfterCopy);
+                SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+            }
+            return "";
+        }
+
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+        RestoreMacOsClipboard(previousText, wasEmpty, copied, changeAfterCopy);
+        SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+        return copied;
+    }
+
+    void RestoreMacOsClipboard(string? previousText, bool wasEmpty, string copied, nint changeCountAfterCopy)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+
+        if (!string.IsNullOrEmpty(previousText))
+        {
+            if (MacOsInput.GetPasteboardChangeCount() != changeCountAfterCopy)
+                return;
+
+            if (MacOsInput.TrySetPasteboardString(previousText, sensitive: true, out var restoredChange))
+                macOsPasteboardTracker.AdvanceObservedChangeCount(restoredChange);
+        }
+        else if (wasEmpty || MacOsInput.IsClipboardMonitoringExcluded() || ContainsDetectedSecret(copied))
+        {
+            _ = MacOsInput.TryClearPasteboardIfChangeCountUnchanged(changeCountAfterCopy);
+            AdvanceMacOsPasteboardChangeCount();
+        }
+        else
+        {
+            AdvanceMacOsPasteboardChangeCount();
+        }
+    }
+
+    void OnMacOsPasteboardTimerTick(object? sender, EventArgs e)
+    {
+        if (disposed || !OperatingSystem.IsMacOS() || !settingsService.Settings.DoubleCopyEnabled || hostWindow is null)
+            return;
+
+        var changeCount = MacOsInput.GetPasteboardChangeCount();
+        if (!macOsPasteboardTracker.ShouldProcessChange(changeCount))
+            return;
+
+        macOsPasteboardTracker.AdvanceObservedChangeCount(changeCount);
+
+        if (MacOsInput.IsOwnApplicationActive() || IsOwnWindowActive())
+            return;
+
+        if (MacOsInput.IsClipboardMonitoringExcluded())
+            return;
+
+        var text = MacOsInput.TryGetPasteboardString();
+        var triggered = doubleCopy.OnClipboardText(text, DateTimeOffset.UtcNow);
+        if (!triggered || string.IsNullOrWhiteSpace(text))
+            return;
+
+        var pid = MacOsInput.GetFrontmostProcessId();
+        var own = pid <= 0 || MacOsInput.IsOwnProcess(pid);
+        if (own)
+            return;
+
+        var cursor = MacOsInput.GetCursorPosition(hostWindow);
+        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+            text.Trim(),
+            new IntPtr(pid),
+            cursor,
+            FromDoubleCopy: true,
+            TargetPid: (uint)pid));
+    }
+
+    async Task<bool> PasteToMacOsWindowAsync(
+        IntPtr targetWindow,
+        string text,
+        IClipboard? clipboard,
+        uint expectedPid,
+        bool sensitive,
+        bool requireForeground,
+        CancellationToken ct)
+    {
+        if (!OperatingSystem.IsMacOS() || disposed || ct.IsCancellationRequested || string.IsNullOrEmpty(text))
+            return false;
+
+        uint pid = 0;
+        if (targetWindow != IntPtr.Zero)
+        {
+            if (!IsMacOsAccessibilityGranted())
+                return false;
+
+            var rawPid = expectedPid != 0
+                ? expectedPid
+                : (targetWindow.ToInt64() > 0 && targetWindow.ToInt64() <= uint.MaxValue ? (uint)targetWindow.ToInt64() : 0u);
+            if (rawPid == 0 || MacOsInput.IsOwnProcess(unchecked((int)rawPid)) || !MacOsInput.IsProcessAlive(rawPid))
+                return false;
+
+            pid = rawPid;
+            if (requireForeground && !MacOsInput.IsTargetProcessFrontmost(pid))
+                return false;
+        }
+
+        if (disposed || ct.IsCancellationRequested)
+            return false;
+
+        var isSensitive = sensitive || ContainsDetectedSecret(text);
+        SuppressClipboardMonitoring();
+
+        nint changeCountAfterSet;
+        if (MacOsInput.TrySetPasteboardString(text, isSensitive, out changeCountAfterSet))
+        {
+            macOsPasteboardTracker.AdvanceObservedChangeCount(changeCountAfterSet);
+        }
+        else if (clipboard is not null &&
+                 await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: false, ct: ct))
+        {
+            changeCountAfterSet = MacOsInput.GetPasteboardChangeCount();
+            macOsPasteboardTracker.AdvanceObservedChangeCount(changeCountAfterSet);
+        }
+        else
+        {
+            return false;
+        }
+
+        SuppressClipboardMonitoring();
+
+        if (targetWindow == IntPtr.Zero)
+        {
+            if (disposed || ct.IsCancellationRequested)
+            {
+                if (isSensitive)
+                {
+                    _ = MacOsInput.TryClearPasteboardIfChangeCountUnchanged(changeCountAfterSet);
+                    AdvanceMacOsPasteboardChangeCount();
+                }
+                return false;
+            }
+            return true;
+        }
+
+        var sent = false;
+        try
+        {
+            if (disposed || ct.IsCancellationRequested || !MacOsInput.IsProcessAlive(pid))
+                return false;
+
+            if (requireForeground)
+            {
+                if (!MacOsInput.IsTargetProcessFrontmost(pid))
+                    return false;
+            }
+            else
+            {
+                await Task.Delay(40, ct);
+                if (disposed || ct.IsCancellationRequested || !MacOsInput.IsProcessAlive(pid))
+                    return false;
+
+                _ = MacOsInput.ActivateProcess(pid);
+                for (var i = 0; i < 4 && !MacOsInput.IsTargetProcessFrontmost(pid); i++)
+                {
+                    await Task.Delay(30, ct);
+                    if (disposed || ct.IsCancellationRequested || !MacOsInput.IsProcessAlive(pid))
+                        return false;
+                    if (i == 0)
+                        _ = MacOsInput.ActivateProcess(pid);
+                }
+
+                if (disposed || ct.IsCancellationRequested || !MacOsInput.IsTargetProcessFrontmost(pid))
+                    return false;
+            }
+
+            if (disposed || ct.IsCancellationRequested)
+                return false;
+
+            sent = MacOsInput.SendPasteShortcut();
+            return sent;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (isSensitive)
+            {
+                if (sent)
+                    await Task.Delay(150);
+                _ = MacOsInput.TryClearPasteboardIfChangeCountUnchanged(changeCountAfterSet);
+                AdvanceMacOsPasteboardChangeCount();
+            }
+        }
     }
 
     void AttachWayland()

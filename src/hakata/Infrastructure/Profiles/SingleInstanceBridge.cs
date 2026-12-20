@@ -21,6 +21,7 @@ internal static class SingleInstanceBridge
     static string? pendingActivationToken;
 
     static int linuxListenerStarted;
+    static int macOsListenerStarted;
 
     public static event Action<string?>? QuickTranslateRequested;
 
@@ -51,6 +52,32 @@ internal static class SingleInstanceBridge
                 pendingRaise = true;
                 if (!string.IsNullOrWhiteSpace(activationToken))
                     pendingRaiseActivationToken = activationToken;
+            }
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            try
+            {
+                if (window is Views.MainWindow main)
+                {
+                    main.ShowFromTray();
+                }
+                else
+                {
+                    if (!window.IsVisible)
+                        window.Show();
+                    if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
+                        window.WindowState = Avalonia.Controls.WindowState.Normal;
+                    window.Activate();
+                }
+
+                MacOsInterop.ActivateCurrentApp();
+            }
+            catch (Exception)
+            {
+                // Closed or closing window: activation is best-effort.
             }
             return;
         }
@@ -145,6 +172,23 @@ internal static class SingleInstanceBridge
                 Name = "second instance listener",
             };
             listener.Start();
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            if (Interlocked.Exchange(ref macOsListenerStarted, 1) != 0)
+                return;
+
+            var shutdown = new ManualResetEventSlim(false);
+            desktop.Exit += (_, _) => shutdown.Set();
+
+            var listener = new Thread(() => RunMacOsListenerLoop(desktop, shutdown))
+            {
+                IsBackground = true,
+                Name = "second instance listener",
+            };
+            listener.Start();
         }
     }
 
@@ -218,5 +262,74 @@ internal static class SingleInstanceBridge
         }
 
         Dispatcher.UIThread.Post(() => RaiseMainWindow(desktop, activationToken));
+    }
+
+    static void RunMacOsListenerLoop(IClassicDesktopStyleApplicationLifetime desktop, ManualResetEventSlim shutdown)
+    {
+        MacOsInstanceIpc.Server? activeServer = null;
+        string? boundDir = null;
+        string? failedDir = null;
+
+        try
+        {
+            while (!shutdown.IsSet)
+            {
+                var currentDir = Program.Guard.CurrentDir;
+                if (string.IsNullOrWhiteSpace(currentDir))
+                {
+                    if (activeServer is not null)
+                    {
+                        activeServer.Dispose();
+                        activeServer = null;
+                        boundDir = null;
+                    }
+                    failedDir = null;
+                }
+                else if (boundDir is null || !Profiles.SameDir(currentDir, boundDir))
+                {
+                    if (activeServer is not null)
+                    {
+                        activeServer.Dispose();
+                        activeServer = null;
+                        boundDir = null;
+                    }
+
+                    if (failedDir is null || !Profiles.SameDir(currentDir, failedDir))
+                    {
+                        if (MacOsInstanceIpc.TryStartServer(
+                            currentDir,
+                            command => HandleMacOsCommand(desktop, command),
+                            out var server,
+                            logDiagnostic: msg => Program.LogNote(Program.ResolveCrashLogPath(), msg)))
+                        {
+                            activeServer = server;
+                            boundDir = currentDir;
+                            failedDir = null;
+                        }
+                        else
+                        {
+                            failedDir = currentDir;
+                        }
+                    }
+                }
+
+                shutdown.Wait(250);
+            }
+        }
+        finally
+        {
+            activeServer?.Dispose();
+        }
+    }
+
+    static void HandleMacOsCommand(IClassicDesktopStyleApplicationLifetime desktop, string command)
+    {
+        if (string.Equals(command, MacOsInstanceIpc.QuickTranslateCommand, StringComparison.Ordinal))
+        {
+            RequestQuickTranslate();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => RaiseMainWindow(desktop));
     }
 }

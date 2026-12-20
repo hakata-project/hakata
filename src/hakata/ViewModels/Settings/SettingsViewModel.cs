@@ -25,8 +25,12 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly ILanguageApplier? languageApplier;
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<LinuxDesktopCapabilities>? getCapabilities;
+    readonly IMacOsPermissionService? macOsPermissions;
+    readonly bool? isMacOsOverride;
     readonly Action<string?>? hotkeyStatusHandler;
     readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
+    readonly Action<MacOsPermissionSnapshot>? macOsSnapshotHandler;
+    MacOsPermissionSnapshot macOsPermissionsSnapshot;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -525,7 +529,147 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// model label is stale until republished the way RefreshProviderLabel does after a successful write.</summary>
     public event Action? LabelRefreshRequested;
 
-    LinuxDesktopCapabilities CurrentCapabilities => getCapabilities?.Invoke() ?? LinuxSession.CurrentCapabilities;
+    LinuxDesktopCapabilities CurrentCapabilities
+    {
+        get
+        {
+            if (getCapabilities is not null)
+                return getCapabilities();
+            var caps = LinuxSession.CurrentCapabilities;
+            if (IsMacOs && macOsPermissions is not null)
+            {
+                var accGranted = macOsPermissionsSnapshot.Accessibility.State == MacOsPermissionState.Granted;
+                return caps with
+                {
+                    DisplayServer = LinuxDisplayServer.None,
+                    GlobalShortcutsSupported = true,
+                    CanMonitorDoubleCopy = true,
+                    CanSynthesizeInput = accGranted,
+                    TrayWatcherAvailable = true,
+                };
+            }
+            return caps;
+        }
+    }
+
+    public bool IsMacOs => isMacOsOverride ?? OperatingSystem.IsMacOS();
+    public bool IsNotMacOs => !IsMacOs;
+
+    public MacOsPermissionSnapshot MacOsPermissions => macOsPermissionsSnapshot;
+    public MacOsPermissionStatus AccessibilityPermission => macOsPermissionsSnapshot.Accessibility;
+    public MacOsPermissionStatus InputMonitoringPermission => macOsPermissionsSnapshot.InputMonitoring;
+    public MacOsPermissionStatus MicrophonePermission => macOsPermissionsSnapshot.Microphone;
+    public MacOsPermissionStatus KeychainPermission => macOsPermissionsSnapshot.Keychain;
+
+    public string AccessibilityStateLabel => FormatPermissionState(AccessibilityPermission);
+    public string InputMonitoringStateLabel => FormatPermissionState(InputMonitoringPermission);
+    public string MicrophoneStateLabel => FormatPermissionState(MicrophonePermission);
+    public string KeychainStateLabel => FormatPermissionState(KeychainPermission);
+
+    public bool IsAccessibilityGranted => AccessibilityPermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestAccessibility => AccessibilityPermission.CanRequestInline;
+    public bool CanOpenAccessibilitySettings => AccessibilityPermission.CanOpenSettings;
+    public bool IsInputMonitoringGranted => InputMonitoringPermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestInputMonitoring => InputMonitoringPermission.CanRequestInline;
+    public bool CanOpenInputMonitoringSettings => InputMonitoringPermission.CanOpenSettings;
+    public bool IsMicrophoneGranted => MicrophonePermission.State == MacOsPermissionState.Granted;
+    public bool CanRequestMicrophone => MicrophonePermission.CanRequestInline;
+    public bool CanOpenMicrophoneSettings => MicrophonePermission.CanOpenSettings;
+    public string MicrophonePermissionDetail => ResolveMicrophonePermissionDetail(MicrophonePermission);
+    public bool HasMicrophonePermissionDetail => !string.IsNullOrEmpty(MicrophonePermissionDetail);
+    public bool IsKeychainGranted => KeychainPermission.State == MacOsPermissionState.Granted;
+    public string KeychainStatusDetail => ResolveKeychainStatusDetail(KeychainPermission);
+
+    string? globalHotkeyDisplayDraft;
+    bool settingGlobalHotkeyDisplay;
+
+    public string GlobalHotkeyDisplay
+    {
+        get => globalHotkeyDisplayDraft ?? (IsMacOs ? GlobalHotkeyParser.FormatDisplay(GlobalHotkey, isMacOs: true) : GlobalHotkey);
+        set
+        {
+            var raw = value ?? "";
+            var parsedCanonical = IsMacOs && GlobalHotkeyParser.TryParse(raw, out var binding, out _) && binding is not null
+                ? binding.Canonical
+                : raw;
+            if (string.Equals(GlobalHotkeyDisplay, raw, StringComparison.Ordinal) &&
+                string.Equals(GlobalHotkey, parsedCanonical, StringComparison.Ordinal))
+                return;
+
+            settingGlobalHotkeyDisplay = true;
+            try
+            {
+                globalHotkeyDisplayDraft = raw;
+                GlobalHotkey = parsedCanonical;
+            }
+            finally
+            {
+                settingGlobalHotkeyDisplay = false;
+            }
+            OnPropertyChanged(nameof(GlobalHotkeyDisplay));
+        }
+    }
+
+    internal void CommitGlobalHotkeyDisplay()
+    {
+        if (globalHotkeyDisplayDraft is null)
+            return;
+        globalHotkeyDisplayDraft = null;
+        OnPropertyChanged(nameof(GlobalHotkeyDisplay));
+    }
+
+    partial void OnGlobalHotkeyChanged(string value)
+    {
+        if (!settingGlobalHotkeyDisplay)
+            globalHotkeyDisplayDraft = null;
+        OnPropertyChanged(nameof(GlobalHotkeyDisplay));
+    }
+
+    public string ShortcutDescription => IsMacOs
+        ? Loc.T("Settings_Display_Shortcut_Desc_MacOs")
+        : Loc.T("Settings_Display_Shortcut_Desc");
+    public string ShortcutPlaceholder => IsMacOs
+        ? Loc.T("Settings_Display_Shortcut_Placeholder_MacOs")
+        : Loc.T("Settings_Display_Shortcut_Placeholder");
+    public string DoubleCopyTitle => IsMacOs
+        ? Loc.T("Settings_Display_DoubleCopy_Title_MacOs")
+        : Loc.T("Settings_Display_DoubleCopy_Title");
+    public string DoubleCopyDesc => IsMacOs
+        ? Loc.T("Settings_Display_DoubleCopy_Desc_MacOs")
+        : Loc.T("Settings_Display_DoubleCopy_Desc");
+    public string DoubleCopyTip => IsMacOs
+        ? Loc.T("Settings_Display_DoubleCopy_Tip_MacOs")
+        : Loc.T("Settings_Display_DoubleCopy_Tip");
+    public string TraySectionHeader => IsMacOs
+        ? Loc.T("Settings_Display_Tray_Header_MacOs")
+        : Loc.T("Settings_Display_Tray_Header");
+    public string ShowTrayTitle => IsMacOs
+        ? Loc.T("Settings_Display_ShowTray_Title_MacOs")
+        : Loc.T("Settings_Display_ShowTray_Title");
+    public string ShowTrayDesc => IsMacOs
+        ? Loc.T("Settings_Display_ShowTray_Desc_MacOs")
+        : Loc.T("Settings_Display_ShowTray_Desc");
+    public string ShowTrayTip => IsMacOs
+        ? Loc.T("Settings_Display_ShowTray_Tip_MacOs")
+        : Loc.T("Settings_Display_ShowTray_Tip");
+    public string MinimizeToTrayTitle => IsMacOs
+        ? Loc.T("Settings_Display_MinToTray_Title_MacOs")
+        : Loc.T("Settings_Display_MinToTray_Title");
+    public string MinimizeToTrayDesc => IsMacOs
+        ? Loc.T("Settings_Display_MinToTray_Desc_MacOs")
+        : Loc.T("Settings_Display_MinToTray_Desc");
+    public string MinimizeToTrayTip => IsMacOs
+        ? Loc.T("Settings_Display_MinToTray_Tip_MacOs")
+        : Loc.T("Settings_Display_MinToTray_Tip");
+    public string StartInTrayTitle => IsMacOs
+        ? Loc.T("Settings_Display_StartInTray_Title_MacOs")
+        : Loc.T("Settings_Display_StartInTray_Title");
+    public string StartInTrayDesc => IsMacOs
+        ? Loc.T("Settings_Display_StartInTray_Desc_MacOs")
+        : Loc.T("Settings_Display_StartInTray_Desc");
+    public string StartInTrayTip => IsMacOs
+        ? Loc.T("Settings_Display_StartInTray_Tip_MacOs")
+        : Loc.T("Settings_Display_StartInTray_Tip");
 
     internal static bool ComputeShowPlatformHotkeyNotice(LinuxDesktopCapabilities caps) =>
         !caps.GlobalShortcutsSupported || !caps.CanMonitorDoubleCopy || !caps.CanSynthesizeInput;
@@ -595,17 +739,22 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public SettingsViewModel(SettingsService settingsService)
         : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
-            themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null, getCapabilities: null) { }
+            themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null,
+            getCapabilities: null, macOsPermissions: null, isMacOsOverride: null) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http,
         IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null,
         ILanguageApplier? languageApplier = null, GlobalHotkeyService? hotkeyService = null,
-        Func<LinuxDesktopCapabilities>? getCapabilities = null)
-        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier, hotkeyService, getCapabilities) { }
+        Func<LinuxDesktopCapabilities>? getCapabilities = null,
+        IMacOsPermissionService? macOsPermissions = null,
+        bool? isMacOsOverride = null)
+        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier,
+            hotkeyService, getCapabilities, macOsPermissions, isMacOsOverride) { }
 
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
         IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier,
-        GlobalHotkeyService? hotkeyService, Func<LinuxDesktopCapabilities>? getCapabilities)
+        GlobalHotkeyService? hotkeyService, Func<LinuxDesktopCapabilities>? getCapabilities,
+        IMacOsPermissionService? macOsPermissions, bool? isMacOsOverride)
     {
         loading = true;
         this.settingsService = settingsService;
@@ -615,6 +764,25 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         this.languageApplier = languageApplier;
         this.hotkeyService = hotkeyService;
         this.getCapabilities = getCapabilities;
+        this.macOsPermissions = macOsPermissions;
+        this.isMacOsOverride = isMacOsOverride;
+        macOsPermissionsSnapshot = macOsPermissions is not null
+            ? macOsPermissions.GetSnapshot()
+            : CreateDefaultMacOsSnapshot();
+        if (macOsPermissions is not null)
+        {
+            var weakSelf = new WeakReference<SettingsViewModel>(this);
+            Action<MacOsPermissionSnapshot>? snapshotHandler = null;
+            snapshotHandler = snapshot =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                    self.OnMacOsPermissionSnapshotChanged(snapshot);
+                else
+                    macOsPermissions.SnapshotChanged -= snapshotHandler;
+            };
+            macOsSnapshotHandler = snapshotHandler;
+            macOsPermissions.SnapshotChanged += snapshotHandler;
+        }
         if (hotkeyService is not null)
         {
             var weakSelf = new WeakReference<SettingsViewModel>(this);
@@ -818,10 +986,139 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         Notify(nameof(WindowTitle), nameof(CancelText), nameof(SaveText),
             nameof(SpeechUrlHint), nameof(SoundUrlHint),
-            nameof(PlatformHotkeyNoticeText), nameof(TrayHostNoticeText));
+            nameof(PlatformHotkeyNoticeText), nameof(TrayHostNoticeText),
+            nameof(ShortcutDescription), nameof(ShortcutPlaceholder),
+            nameof(DoubleCopyTitle), nameof(DoubleCopyDesc), nameof(DoubleCopyTip),
+            nameof(TraySectionHeader), nameof(ShowTrayTitle), nameof(ShowTrayDesc), nameof(ShowTrayTip),
+            nameof(MinimizeToTrayTitle), nameof(MinimizeToTrayDesc), nameof(MinimizeToTrayTip),
+            nameof(StartInTrayTitle), nameof(StartInTrayDesc), nameof(StartInTrayTip),
+            nameof(AccessibilityStateLabel), nameof(InputMonitoringStateLabel),
+            nameof(MicrophoneStateLabel), nameof(KeychainStateLabel),
+            nameof(MicrophonePermissionDetail), nameof(KeychainStatusDetail));
         RefreshQuickPresetChoices();
         foreach (var row in LanguageRouteRules)
             row.RefreshLanguages();
+    }
+
+    static MacOsPermissionSnapshot CreateDefaultMacOsSnapshot() => new(
+        new MacOsPermissionStatus(MacOsPermissionKind.Accessibility, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.Microphone, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        new MacOsPermissionStatus(MacOsPermissionKind.Keychain, MacOsPermissionState.Unavailable, false, false, "not-macos"),
+        IsPackagedBundle: false,
+        HasMicUsageDescription: false);
+
+    internal static string FormatPermissionState(MacOsPermissionStatus status) => status.State switch
+    {
+        MacOsPermissionState.Granted => Loc.T("MacOs_Perm_State_Granted"),
+        MacOsPermissionState.Denied => Loc.T("MacOs_Perm_State_Denied"),
+        MacOsPermissionState.Restricted => Loc.T("MacOs_Perm_State_Restricted"),
+        MacOsPermissionState.NotDetermined => Loc.T("MacOs_Perm_State_NotDetermined"),
+        _ => Loc.T("MacOs_Perm_State_Unavailable"),
+    };
+
+    internal static string ResolveMicrophonePermissionDetail(MacOsPermissionStatus status) => status.State switch
+    {
+        MacOsPermissionState.Denied => Loc.T("Settings_MacOs_Microphone_Detail_Denied"),
+        MacOsPermissionState.Restricted => Loc.T("Settings_MacOs_Microphone_Detail_Restricted"),
+        MacOsPermissionState.Unavailable when string.Equals(status.DetailCode, "missing-mic-usage-description", StringComparison.Ordinal) =>
+            Loc.T("Settings_MacOs_Microphone_Detail_MissingUsage"),
+        MacOsPermissionState.Unavailable when !string.Equals(status.DetailCode, "not-macos", StringComparison.Ordinal) =>
+            Loc.T("Settings_MacOs_Microphone_Detail_Unavailable"),
+        _ => "",
+    };
+
+    internal static string ResolveKeychainStatusDetail(MacOsPermissionStatus status) => status.State switch
+    {
+        MacOsPermissionState.Granted => Loc.T("Settings_MacOs_Keychain_Detail_Granted"),
+        MacOsPermissionState.Denied => Loc.T("Settings_MacOs_Keychain_Detail_Denied"),
+        _ => Loc.T("Settings_MacOs_Keychain_Detail_Unavailable"),
+    };
+
+    void OnMacOsPermissionSnapshotChanged(MacOsPermissionSnapshot snapshot)
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (!disposed)
+                ApplyMacOsSnapshot(snapshot);
+        });
+    }
+
+    void ApplyMacOsSnapshot(MacOsPermissionSnapshot snapshot)
+    {
+        macOsPermissionsSnapshot = snapshot;
+        Notify(
+            nameof(MacOsPermissions),
+            nameof(AccessibilityPermission),
+            nameof(InputMonitoringPermission),
+            nameof(MicrophonePermission),
+            nameof(KeychainPermission),
+            nameof(AccessibilityStateLabel),
+            nameof(InputMonitoringStateLabel),
+            nameof(MicrophoneStateLabel),
+            nameof(KeychainStateLabel),
+            nameof(IsAccessibilityGranted),
+            nameof(CanRequestAccessibility),
+            nameof(CanOpenAccessibilitySettings),
+            nameof(IsInputMonitoringGranted),
+            nameof(CanRequestInputMonitoring),
+            nameof(CanOpenInputMonitoringSettings),
+            nameof(IsMicrophoneGranted),
+            nameof(CanRequestMicrophone),
+            nameof(CanOpenMicrophoneSettings),
+            nameof(MicrophonePermissionDetail),
+            nameof(HasMicrophonePermissionDetail),
+            nameof(IsKeychainGranted),
+            nameof(KeychainStatusDetail),
+            nameof(IsGlobalHotkeySupported),
+            nameof(IsDoubleCopySupported),
+            nameof(IsQuickTriggerSupported),
+            nameof(CanEditGlobalHotkey),
+            nameof(ShowPlatformHotkeyNotice),
+            nameof(ShowWindowsOnlyHotkeyNotice),
+            nameof(PlatformHotkeyNoticeText));
+    }
+
+    [RelayCommand]
+    void RefreshPermissions()
+    {
+        if (disposed || macOsPermissions is null) return;
+        ApplyMacOsSnapshot(macOsPermissions.GetSnapshot());
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task RequestAccessibilityAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Accessibility);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task RequestInputMonitoringAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.InputMonitoring);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task RequestMicrophoneAsync()
+    {
+        if (disposed || macOsPermissions is null) return;
+        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Microphone);
+        if (!disposed)
+            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
+    }
+
+    [RelayCommand]
+    void OpenPrivacyPane(MacOsPermissionKind kind)
+    {
+        if (disposed) return;
+        macOsPermissions?.OpenSystemSettings(kind);
     }
 
     void OnLinuxCapabilitiesChanged()
@@ -1074,6 +1371,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (capabilitiesChangedHandler is not null)
             LinuxSession.CapabilitiesChanged -= capabilitiesChangedHandler;
+        if (macOsPermissions is not null && macOsSnapshotHandler is not null)
+            macOsPermissions.SnapshotChanged -= macOsSnapshotHandler;
         if (hotkeyService is not null && hotkeyStatusHandler is not null)
             hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;
         if (!suppressRollbackOnDispose)

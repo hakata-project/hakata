@@ -5172,7 +5172,7 @@
     <value>Wayland aísla las ventanas entre aplicaciones: las acciones de pegado automático copian las traducciones al portapapeles en lugar de escribirlas directamente en otras aplicaciones.</value>
   </data>
   <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
-    <value>Los atajos globales, doble Ctrl+C y el pegado automático no están disponibles actualmente en macOS.</value>
+    <value>Los atajos globales y doble Cmd+C están activos. Concede el permiso de Accesibilidad en Ajustes del Sistema de macOS para habilitar la captura automática de texto y el pegado automático en otras apps.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
     <value>Los atajos globales y el doble Ctrl+C en Linux requieren una sesión nativa de Wayland. Puedes asignar un atajo de escritorio a «hakata --quick-translate» en su lugar.</value>
@@ -5194,5 +5194,149 @@
   </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>La captura automática del texto seleccionado no está disponible en este compositor Wayland; pega o escribe el texto abajo.</value>
+  </data>
+  <data name="Quick_ToastCopiedMacOsAccessibility" xml:space="preserve">
+    <value>Traducido y copiado (activa Accesibilidad para pegar automáticamente)</value>
+  </data>
+  <data name="VM_Quick_PasteNeedsAccessibility" xml:space="preserve">
+    <value>Copiado solo al portapapeles — concede el permiso de Accesibilidad en Ajustes del Sistema para pegar en apps</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Desc_MacOs" xml:space="preserve">
+    <value>Modificador + tecla, p. ej., Cmd+Option+T o Cmd+Shift+Q</value>
+  </data>
+  <data name="Settings_Display_Shortcut_Placeholder_MacOs" xml:space="preserve">
+    <value>Cmd+Option+T</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Title_MacOs" xml:space="preserve">
+    <value>Doble Cmd+C</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Desc_MacOs" xml:space="preserve">
+    <value>Activar traducción rápida al copiar el mismo texto dos veces seguidas</value>
+  </data>
+  <data name="Settings_Display_DoubleCopy_Tip_MacOs" xml:space="preserve">
+    <value>Pulsar Cmd+C dos veces rápido sobre texto seleccionado abre la traducción rápida</value>
+  </data>
+  <data name="Settings_Display_Tray_Header_MacOs" xml:space="preserve">
+    <value>Barra de menús y Dock</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Title_MacOs" xml:space="preserve">
+    <value>Mostrar icono en la barra de menús</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Desc_MacOs" xml:space="preserve">
+    <value>Mantener Hakata en la barra de menús de macOS para acceso rápido</value>
+  </data>
+  <data name="Settings_Display_ShowTray_Tip_MacOs" xml:space="preserve">
+    <value>Mostrar un icono en la barra de menús para traducción rápida y acceso a la ventana</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Title_MacOs" xml:space="preserve">
+    <value>Cerrar a la barra de menús</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Desc_MacOs" xml:space="preserve">
+    <value>Cerrar la ventana principal la oculta en lugar de salir; pulsa ⌘Q o elige Salir para cerrar</value>
+  </data>
+  <data name="Settings_Display_MinToTray_Tip_MacOs" xml:space="preserve">
+    <value>Ocultar la ventana principal al cerrar con ⌘W o el botón rojo; usa ⌘Q o Salir en el menú para cerrar</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Title_MacOs" xml:space="preserve">
+    <value>Iniciar oculto en la barra de menús</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Desc_MacOs" xml:space="preserve">
+    <value>Iniciar silenciosamente en segundo plano sin abrir la ventana principal (o pasar --tray)</value>
+  </data>
+  <data name="Settings_Display_StartInTray_Tip_MacOs" xml:space="preserve">
+    <value>Iniciar en la barra de menús en lugar de mostrar la ventana principal al abrir</value>
+  </data>
+  <data name="MacOs_Perm_State_Granted" xml:space="preserve">
+    <value>Concedido</value>
+  </data>
+  <data name="MacOs_Perm_State_Denied" xml:space="preserve">
+    <value>Denegado</value>
+  </data>
+  <data name="MacOs_Perm_State_Restricted" xml:space="preserve">
+    <value>Restringido</value>
+  </data>
+  <data name="MacOs_Perm_State_NotDetermined" xml:space="preserve">
+    <value>No solicitado</value>
+  </data>
+  <data name="MacOs_Perm_State_Unavailable" xml:space="preserve">
+    <value>No disponible</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Header" xml:space="preserve">
+    <value>Permisos de macOS</value>
+  </data>
+  <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
+    <value>Permisos de privacidad del sistema para capturar texto, pegar y atajos avanzados</value>
+  </data>
+  <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Settings_MacOs_RequestAccess" xml:space="preserve">
+    <value>Solicitar acceso</value>
+  </data>
+  <data name="Settings_MacOs_OpenSystemSettings" xml:space="preserve">
+    <value>Abrir Ajustes del Sistema</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Title" xml:space="preserve">
+    <value>Accesibilidad</value>
+  </data>
+  <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
+    <value>Habilita la captura automática de selección y el pegado automático en otras apps</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
+    <value>Monitorización de entrada</value>
+  </data>
+  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
+    <value>Permiso opcional para atajos globales solo con modificadores; los atajos estándar funcionan sin él</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
+    <value>Permiso de micrófono en macOS</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Title" xml:space="preserve">
+    <value>Acceso al micrófono</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Desc" xml:space="preserve">
+    <value>Requerido por macOS para grabar audio en el dictado por voz</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Denied" xml:space="preserve">
+    <value>El acceso al micrófono fue denegado. Activa Hakata en Ajustes del Sistema de macOS → Privacidad y seguridad → Micrófono.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Restricted" xml:space="preserve">
+    <value>El acceso al micrófono está restringido por políticas del sistema o control parental.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_MissingUsage" xml:space="preserve">
+    <value>A esta compilación le falta NSMicrophoneUsageDescription en Info.plist; ejecuta el paquete .app para solicitar acceso al micrófono.</value>
+  </data>
+  <data name="Settings_MacOs_Microphone_Detail_Unavailable" xml:space="preserve">
+    <value>El estado del permiso de micrófono no está disponible en este entorno.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Header" xml:space="preserve">
+    <value>Cifrado con Llavero de macOS</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Title" xml:space="preserve">
+    <value>Protección del Llavero</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Desc" xml:space="preserve">
+    <value>Estado del acceso al Llavero de macOS usado para proteger claves API y claves del historial local</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Granted" xml:space="preserve">
+    <value>El Llavero de macOS está desbloqueado y protege tus claves API y la clave de cifrado del historial con AES-256-GCM.</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Denied" xml:space="preserve">
+    <value>El Llavero de macOS está bloqueado o denegó la interacción. Las claves existentes se conservan; las nuevas usan permisos de archivo solo para el propietario (0600).</value>
+  </data>
+  <data name="Settings_MacOs_Keychain_Detail_Unavailable" xml:space="preserve">
+    <value>El Llavero de macOS no está disponible en esta sesión. Las claves se guardan localmente con permisos solo para el propietario (0600).</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyTitle_MacOs" xml:space="preserve">
+    <value>Doble copia (Cmd+C dos veces)</value>
+  </data>
+  <data name="Onboarding_Prefs_DoubleCopyDesc_MacOs" xml:space="preserve">
+    <value>Pulsa Cmd+C dos veces rápido para traducir el texto seleccionado.</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Header" xml:space="preserve">
+    <value>Permisos de macOS (opcional)</value>
+  </data>
+  <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
+    <value>Puedes concederlos ahora o más tarde en Ajustes. Hakata funciona sin ellos mediante copia al portapapeles.</value>
   </data>
 </root>

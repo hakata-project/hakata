@@ -64,6 +64,12 @@ class Program
             return LinuxInstanceIpc.TrySendCommand(dir, command, activationToken);
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            var command = quickTranslate ? MacOsInstanceIpc.QuickTranslateCommand : MacOsInstanceIpc.RaiseCommand;
+            return MacOsInstanceIpc.TrySendCommand(dir, command);
+        }
+
         return false;
     }
 
@@ -265,6 +271,14 @@ class Program
             builder = builder.With(new X11PlatformOptions
             {
                 WmClass = LinuxDesktopMetadata.AppId,
+            });
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            builder = builder.With(new MacOSPlatformOptions
+            {
+                ShowInDock = true,
+                DisableDefaultApplicationMenuItems = false,
             });
         }
 

@@ -58,12 +58,17 @@ public static class AppServices
         services.AddSingleton<IProfileSwitcher>(_ =>
             Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
         services.AddSingleton<PendingUsageLedger>();
+        services.AddSingleton<MacOsSession>();
+        services.AddSingleton<IMacOsPermissionProbe, MacOsPermissionProbe>();
+        services.AddSingleton<IMacOsPermissionService, MacOsPermissionService>();
         services.AddSingleton(sp => new TranslationCoordinator(
             sp.GetRequiredService<ITranslationProvider>(),
             settings,
             history,
             sp.GetRequiredService<PendingUsageLedger>()));
-        services.AddSingleton<GlobalHotkeyService>();
+        services.AddSingleton(sp => new GlobalHotkeyService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetService<IMacOsPermissionService>()));
 
         services.AddTransient(sp => new TranslateViewModel(
             sp.GetRequiredService<SettingsService>(),
@@ -73,7 +78,8 @@ public static class AppServices
             sp.GetRequiredService<IModelCatalog>(),
             sp.GetRequiredService<IAudioRecorder>(),
             sp.GetRequiredService<ISpeechPlayer>(),
-            sp.GetRequiredService<IThemeApplier>()));
+            sp.GetRequiredService<IThemeApplier>(),
+            sp.GetService<IMacOsPermissionService>()));
         // History stays the singleton above: resolving it must not build a second TranslateViewModel
         // graph (theme re-apply, auto-price probe, history.Changed leak) on every settings open
         static SettingsViewModel CreateSettingsViewModel(IServiceProvider sp) => new(
@@ -82,12 +88,16 @@ public static class AppServices
             sp.GetRequiredService<IThemeApplier>(),
             sp.GetRequiredService<IProfileSwitcher>(),
             sp.GetRequiredService<ILanguageApplier>(),
-            sp.GetService<GlobalHotkeyService>());
+            sp.GetService<GlobalHotkeyService>(),
+            getCapabilities: null,
+            macOsPermissions: sp.GetService<IMacOsPermissionService>());
         static OnboardingViewModel CreateOnboardingViewModel(IServiceProvider sp) => new(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
-            sp.GetRequiredService<ILanguageApplier>());
+            sp.GetRequiredService<ILanguageApplier>(),
+            getCapabilities: null,
+            macOsPermissions: sp.GetService<IMacOsPermissionService>());
 
         services.AddTransient(CreateSettingsViewModel);
         services.AddTransient(CreateOnboardingViewModel);
@@ -107,7 +117,8 @@ public static class AppServices
                 hist,
                 sp.GetService<ISpeechProvider>(),
                 sp.GetService<ISpeechPlayer>(),
-                ownsCoordinator: true);
+                ownsCoordinator: true,
+                macOsPermissions: sp.GetService<IMacOsPermissionService>());
         }
 
         services.AddTransient<MainWindow>();

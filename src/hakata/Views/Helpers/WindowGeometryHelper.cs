@@ -11,6 +11,19 @@ namespace Hakata.Views;
 /// <summary>Restores and persists main-window size, screen-validated position, and maximized state.</summary>
 internal static class WindowGeometryHelper
 {
+    internal static PixelPoint ConvertQuartzDipToPixelPoint(Window window, double dipX, double dipY)
+    {
+        try
+        {
+            var screens = window.Screens;
+            return CursorPopupPositioner.ConvertQuartzDipToPixelPoint(screens?.All, screens?.Primary, dipX, dipY);
+        }
+        catch (Exception)
+        {
+            return new PixelPoint((int)Math.Round(dipX), (int)Math.Round(dipY));
+        }
+    }
+
     public static void RestoreGeometry(Window window, AppSettings settings, bool? isWaylandOverride = null)
     {
         if (settings.WindowWidth >= window.MinWidth) window.Width = settings.WindowWidth;

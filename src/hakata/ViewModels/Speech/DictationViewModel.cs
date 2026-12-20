@@ -25,9 +25,11 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     readonly StatusSink status;
     readonly Action<string> appendToInput;
     readonly Action<double> addCost;
+    readonly IMacOsPermissionService? macOsPermissions;
 
     public DictationViewModel(IAudioRecorder recorder, ISpeechProvider provider, TranslationCoordinator coordinator,
-        AppSettings settings, StatusSink status, Action<string> appendToInput, Action<double> addCost)
+        AppSettings settings, StatusSink status, Action<string> appendToInput, Action<double> addCost,
+        IMacOsPermissionService? macOsPermissions = null)
     {
         this.recorder = recorder;
         this.provider = provider;
@@ -36,6 +38,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         this.status = status;
         this.appendToInput = appendToInput;
         this.addCost = addCost;
+        this.macOsPermissions = macOsPermissions;
         recorder.RecordingStopped += OnRecorderStopped;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
@@ -44,9 +47,10 @@ public sealed partial class DictationViewModel : Observable, IDisposable
 
     public DictationViewModel(IAudioRecorder recorder, ISpeechProvider provider, TranslationCoordinator coordinator,
         AppSettings settings, Action<string> status, Action<bool> setError, Action<string> appendToInput, Action<double> addCost,
-        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null)
+        Action<string?>? statusDetail = null, Action<int?>? settingsTab = null,
+        IMacOsPermissionService? macOsPermissions = null)
         : this(recorder, provider, coordinator, settings,
-            new StatusSink(status, setError, statusDetail, settingsTab), appendToInput, addCost)
+            new StatusSink(status, setError, statusDetail, settingsTab), appendToInput, addCost, macOsPermissions)
     {
     }
 
@@ -58,7 +62,11 @@ public sealed partial class DictationViewModel : Observable, IDisposable
 
     [ObservableProperty] private bool isRecording;
     [ObservableProperty] private bool isTranscribing;
+    [ObservableProperty] private bool isRequestingMicPermission;
+    [ObservableProperty] private bool canOpenMicrophoneSettings;
     CancelSlot? cancelSlot;
+    CancellationTokenSource? permissionCts;
+    int micPermissionRequestActive;
     DateTimeOffset recordingStarted;
 
     public MaterialIconKind MicIcon => IsRecording ? MaterialIconKind.Stop
@@ -70,20 +78,34 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         : IsTranscribing ? Loc.T("VM_Dictation_TipUploading")
         : Loc.T("VM_Dictation_TipStart");
 
-    /// <summary>The button is inert while the take is uploading, so it must not look pressable.</summary>
-    public bool MicEnabled => !IsTranscribing;
+    /// <summary>The button is inert while the take is uploading or waiting on an OS permission prompt.</summary>
+    public bool MicEnabled => !IsTranscribing && !IsRequestingMicPermission;
 
     partial void OnIsRecordingChanged(bool value) => Notify(nameof(MicIcon), nameof(MicLabel), nameof(MicTip));
 
     partial void OnIsTranscribingChanged(bool value) =>
         Notify(nameof(MicIcon), nameof(MicLabel), nameof(MicTip), nameof(MicEnabled));
 
+    partial void OnIsRequestingMicPermissionChanged(bool value) => Notify(nameof(MicEnabled));
+
     void MicUnavailable(Exception ex) => status.Error(Loc.T("VM_Dictation_MicUnavailable", ex.Message));
+
+    static string DescribeMicPermissionIssue(MacOsPermissionStatus micStatus) => micStatus.State switch
+    {
+        MacOsPermissionState.Denied => Loc.T("Settings_MacOs_Microphone_Detail_Denied"),
+        MacOsPermissionState.Restricted => Loc.T("Settings_MacOs_Microphone_Detail_Restricted"),
+        MacOsPermissionState.Unavailable when string.Equals(micStatus.DetailCode, "missing-mic-usage-description", StringComparison.Ordinal) =>
+            Loc.T("Settings_MacOs_Microphone_Detail_MissingUsage"),
+        _ => Loc.T("Settings_MacOs_Microphone_Detail_Unavailable"),
+    };
+
+    [RelayCommand]
+    void OpenMicrophoneSettings() => macOsPermissions?.OpenSystemSettings(MacOsPermissionKind.Microphone);
 
     [RelayCommand]
     async Task ToggleMic()
     {
-        if (disposed || IsTranscribing) return;
+        if (disposed || IsTranscribing || Volatile.Read(ref micPermissionRequestActive) != 0) return;
         if (IsRecording)
         {
             await TranscribeRecordingAsync();
@@ -97,6 +119,51 @@ public sealed partial class DictationViewModel : Observable, IDisposable
                 null,
                 ProviderErrors.SpeechTab);
             return;
+        }
+        if (macOsPermissions is not null)
+        {
+            var micStatus = macOsPermissions.Check(MacOsPermissionKind.Microphone);
+            var isNonMacOsHost = micStatus.State == MacOsPermissionState.Unavailable &&
+                string.Equals(micStatus.DetailCode, "not-macos", StringComparison.Ordinal);
+            if (!isNonMacOsHost)
+            {
+                if (micStatus.State == MacOsPermissionState.NotDetermined)
+                {
+                    if (Interlocked.CompareExchange(ref micPermissionRequestActive, 1, 0) != 0) return;
+                    var reqCts = new CancellationTokenSource();
+                    var prevPermCts = Interlocked.Exchange(ref permissionCts, reqCts);
+                    Cts.SafeCancel(prevPermCts);
+                    IsRequestingMicPermission = true;
+                    try
+                    {
+                        micStatus = await macOsPermissions.RequestAsync(MacOsPermissionKind.Microphone, reqCts.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                    finally
+                    {
+                        IsRequestingMicPermission = false;
+                        Interlocked.Exchange(ref micPermissionRequestActive, 0);
+                        Interlocked.CompareExchange(ref permissionCts, null, reqCts);
+                        reqCts.Dispose();
+                    }
+                    if (disposed) return;
+                }
+
+                if (micStatus.State != MacOsPermissionState.Granted)
+                {
+                    CanOpenMicrophoneSettings = micStatus.CanOpenSettings;
+                    status.Error(
+                        Loc.T("VM_Dictation_MicUnavailable", DescribeMicPermissionIssue(micStatus)),
+                        micStatus.DetailCode ?? micStatus.State.ToString(),
+                        ProviderErrors.SpeechTab);
+                    return;
+                }
+
+                CanOpenMicrophoneSettings = false;
+            }
         }
         try
         {
@@ -289,6 +356,9 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         recorder.RecordingStopped -= OnRecorderStopped;
         DiscardRecording(silent: true);
+        var prevPermCts = Interlocked.Exchange(ref permissionCts, null);
+        if (prevPermCts is not null)
+            Cts.SafeCancel(prevPermCts);
         var prev = Interlocked.Exchange(ref cancelSlot, null);
         if (prev is not null)
         {

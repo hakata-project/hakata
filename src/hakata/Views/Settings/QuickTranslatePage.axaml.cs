@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -13,6 +14,7 @@ public partial class QuickTranslatePage : UserControl
     bool recordButtonPressed;
     string? savedHotkeyText;
     SettingsViewModel? recordingVm;
+    Window? subscribedWindow;
 
     internal bool IsRecordingHotkey => isRecordingHotkey;
 
@@ -57,20 +59,54 @@ public partial class QuickTranslatePage : UserControl
             if (isRecordingHotkey && !recordButtonPressed &&
                 !RecordHotkeyButton.IsFocused && !RecordHotkeyButton.IsKeyboardFocusWithin)
                 StopRecording(restorePrevious: true);
+            else if (!isRecordingHotkey && DataContext is SettingsViewModel vm)
+                vm.CommitGlobalHotkeyDisplay();
         };
+        AttachedToVisualTree += (_, _) => AttachWindowActivation();
         DetachedFromVisualTree += (_, _) =>
         {
+            DetachWindowActivation();
             if (isRecordingHotkey)
                 StopRecording(restorePrevious: true);
         };
         Loc.SubscribeWeak(this, static p => p.RefreshHotkeyLabels());
     }
 
+    void AttachWindowActivation()
+    {
+        var win = TopLevel.GetTopLevel(this) as Window;
+        if (ReferenceEquals(subscribedWindow, win))
+            return;
+        DetachWindowActivation();
+        if (win is not null)
+        {
+            subscribedWindow = win;
+            win.Activated += OnHostWindowActivated;
+            if (DataContext is SettingsViewModel { IsMacOs: true } vm)
+                vm.RefreshPermissionsCommand.Execute(null);
+        }
+    }
+
+    void DetachWindowActivation()
+    {
+        if (subscribedWindow is null)
+            return;
+        subscribedWindow.Activated -= OnHostWindowActivated;
+        subscribedWindow = null;
+    }
+
+    void OnHostWindowActivated(object? sender, EventArgs e)
+    {
+        if (DataContext is SettingsViewModel { IsMacOs: true } vm)
+            vm.RefreshPermissionsCommand.Execute(null);
+    }
+
     void RefreshHotkeyLabels()
     {
+        var isMacOs = (DataContext as SettingsViewModel)?.IsMacOs ?? OperatingSystem.IsMacOS();
         GlobalHotkeyBox.PlaceholderText = isRecordingHotkey
             ? Loc.T("Settings_Display_Shortcut_Recording")
-            : Loc.T("Settings_Display_Shortcut_Placeholder");
+            : Loc.T(isMacOs ? "Settings_Display_Shortcut_Placeholder_MacOs" : "Settings_Display_Shortcut_Placeholder");
         RecordHotkeyButton.Label = isRecordingHotkey
             ? Loc.T("Common_Cancel")
             : Loc.T("Settings_Display_Shortcut_Record");
@@ -93,9 +129,13 @@ public partial class QuickTranslatePage : UserControl
         if (DataContext is SettingsViewModel vm)
         {
             recordingVm = vm;
+            savedHotkeyText = vm.GlobalHotkey;
             vm.SuspendGlobalHotkey();
         }
-        savedHotkeyText = GlobalHotkeyBox.Text;
+        else
+        {
+            savedHotkeyText = GlobalHotkeyBox.Text;
+        }
         GlobalHotkeyBox.IsReadOnly = true;
         GlobalHotkeyBox.Text = "";
         GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Recording");
@@ -107,15 +147,23 @@ public partial class QuickTranslatePage : UserControl
     void StopRecording(bool restorePrevious)
     {
         var wasRecording = isRecordingHotkey;
+        var vm = recordingVm ?? DataContext as SettingsViewModel;
+        var isMacOs = vm?.IsMacOs ?? OperatingSystem.IsMacOS();
         isRecordingHotkey = false;
         GlobalHotkeyBox.IsReadOnly = false;
-        GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Placeholder");
+        GlobalHotkeyBox.PlaceholderText = Loc.T(isMacOs
+            ? "Settings_Display_Shortcut_Placeholder_MacOs"
+            : "Settings_Display_Shortcut_Placeholder");
         RecordHotkeyButton.Icon = MaterialIconKind.KeyboardOutline;
         RecordHotkeyButton.Label = Loc.T("Settings_Display_Shortcut_Record");
         if (restorePrevious && savedHotkeyText is not null)
-            GlobalHotkeyBox.Text = savedHotkeyText;
+        {
+            if (vm is not null)
+                vm.GlobalHotkey = savedHotkeyText;
+            else
+                GlobalHotkeyBox.Text = savedHotkeyText;
+        }
         savedHotkeyText = null;
-        var vm = recordingVm ?? DataContext as SettingsViewModel;
         recordingVm = null;
         if (wasRecording)
             vm?.ResumeGlobalHotkey();

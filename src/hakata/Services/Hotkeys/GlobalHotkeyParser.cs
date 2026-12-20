@@ -127,6 +127,38 @@ public static class GlobalHotkeyParser
         return string.Join('+', tokens);
     }
 
+    public static string FormatDisplay(HotkeyModifiers modifiers, string keyName, bool? isMacOs = null)
+    {
+        var macOs = isMacOs ?? OperatingSystem.IsMacOS();
+        if (!macOs)
+            return Format(modifiers, keyName);
+
+        var tokens = new List<string>(5);
+        if (modifiers.HasFlag(HotkeyModifiers.Control)) tokens.Add("Ctrl");
+        if (modifiers.HasFlag(HotkeyModifiers.Alt)) tokens.Add("Option");
+        if (modifiers.HasFlag(HotkeyModifiers.Shift)) tokens.Add("Shift");
+        if (modifiers.HasFlag(HotkeyModifiers.Win)) tokens.Add("Cmd");
+        tokens.Add(keyName);
+        return string.Join('+', tokens);
+    }
+
+    public static string FormatDisplay(string? hotkeyText, bool? isMacOs = null)
+    {
+        if (string.IsNullOrWhiteSpace(hotkeyText))
+            return "";
+
+        var macOs = isMacOs ?? OperatingSystem.IsMacOS();
+        if (!TryParse(hotkeyText, out var binding, out _) || binding is null)
+            return hotkeyText.Trim();
+
+        if (!macOs)
+            return binding.Canonical;
+
+        var lastPlus = binding.Canonical.LastIndexOf('+');
+        var keyName = lastPlus >= 0 ? binding.Canonical[(lastPlus + 1)..] : binding.Canonical;
+        return FormatDisplay(binding.Modifiers, keyName, isMacOs: true);
+    }
+
     static bool TryParseModifier(string token, out HotkeyModifiers modifier)
     {
         if (token.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) ||
@@ -135,7 +167,9 @@ public static class GlobalHotkeyParser
             modifier = HotkeyModifiers.Control;
             return true;
         }
-        if (token.Equals("Alt", StringComparison.OrdinalIgnoreCase))
+        if (token.Equals("Alt", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("Option", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("Opt", StringComparison.OrdinalIgnoreCase))
         {
             modifier = HotkeyModifiers.Alt;
             return true;
@@ -147,7 +181,9 @@ public static class GlobalHotkeyParser
         }
         if (token.Equals("Win", StringComparison.OrdinalIgnoreCase) ||
             token.Equals("Meta", StringComparison.OrdinalIgnoreCase) ||
-            token.Equals("Super", StringComparison.OrdinalIgnoreCase))
+            token.Equals("Super", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("Cmd", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("Command", StringComparison.OrdinalIgnoreCase))
         {
             modifier = HotkeyModifiers.Win;
             return true;

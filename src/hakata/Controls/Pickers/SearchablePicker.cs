@@ -552,7 +552,9 @@ public class SearchablePicker : UserControl, IDropDownControl
 
     void OnTriggerKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Down or Key.Enter or Key.Space && !IsDropDownOpen && HasItems())
+        if (e.Key is Key.Down or Key.Enter or Key.Space &&
+            (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0 &&
+            !IsDropDownOpen && HasItems())
         {
             IsDropDownOpen = true;
             e.Handled = true;

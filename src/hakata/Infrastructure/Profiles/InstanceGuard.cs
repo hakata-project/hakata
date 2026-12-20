@@ -170,7 +170,10 @@ public sealed class InstanceGuard : IDisposable
             createdDir = !Directory.Exists(dir);
             Directory.CreateDirectory(dir);
             StoreFile.RestrictDir(dir); // a fresh profile dir is owner-only before app.lock lands (S1.8)
-            f = StoreFile.OpenLockFile(Path.Combine(dir, "app.lock"));
+            var lockPath = Path.Combine(dir, "app.lock");
+            if (StoreFile.IsSymlink(lockPath))
+                return false;
+            f = StoreFile.OpenLockFile(lockPath);
             return true;
         }
         catch (Exception)

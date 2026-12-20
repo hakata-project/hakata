@@ -64,6 +64,9 @@ public partial class TranslationWorkspace : UserControl
     public TranslationWorkspace()
     {
         InitializeComponent();
+        var nuanceGesture = new KeyGesture(Key.I, ShortcutPlatform.PrimaryModifier);
+        InputNuancesItem.InputGesture = nuanceGesture;
+        OutputNuancesItem.InputGesture = nuanceGesture;
         SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWorkspacePointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnWorkspaceKeyDown, RoutingStrategies.Tunnel);
@@ -255,7 +258,7 @@ public partial class TranslationWorkspace : UserControl
         {
             suppressSelectionPill = false;
             if (ReferenceEquals(box, OutputBox) &&
-                e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
+                ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
                 e.GetCurrentPoint(box).Properties.IsLeftButtonPressed &&
                 OutputInsightUnderlines.TryHitTest(e.GetPosition(OutputInsightUnderlines), out var hitInsight) &&
                 hitInsight is not null)
@@ -332,10 +335,15 @@ public partial class TranslationWorkspace : UserControl
         }
     }
 
+    static bool IsPrimaryModifierKey(Key key) =>
+        OperatingSystem.IsMacOS()
+            ? key is Key.LWin or Key.RWin
+            : key is Key.LeftCtrl or Key.RightCtrl;
+
     void OnWorkspaceKeyDown(object? sender, KeyEventArgs e)
     {
         lastPointerShift = false;
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        if (IsPrimaryModifierKey(e.Key))
             SetCtrlPressed(true);
         if (HandlePopoverKeyDown(e.Key, e.KeyModifiers, fromPopoverFocus: WordInsightPopoverRoot.IsKeyboardFocusWithin, e.Source))
             e.Handled = true;
@@ -343,7 +351,7 @@ public partial class TranslationWorkspace : UserControl
 
     void OnWorkspaceKeyUp(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        if (IsPrimaryModifierKey(e.Key))
             SetCtrlPressed(false);
     }
 
@@ -369,13 +377,14 @@ public partial class TranslationWorkspace : UserControl
 
         var hasAlt = modifiers.HasFlag(KeyModifiers.Alt);
         var hasCtrl = modifiers.HasFlag(KeyModifiers.Control);
+        var hasPrimary = ShortcutPlatform.HasPrimaryModifier(modifiers);
         var hasShift = modifiers.HasFlag(KeyModifiers.Shift);
 
-        // Never hijack OS Win+Arrow / Meta combos or European AltGr (Ctrl+Alt).
-        if (modifiers.HasFlag(KeyModifiers.Meta) || (hasCtrl && hasAlt))
+        // Never hijack non-primary OS modifier combos or European AltGr (Ctrl+Alt).
+        if (ShortcutPlatform.HasDisallowedExtraModifiers(modifiers) || (hasCtrl && hasAlt))
             return false;
 
-        if (key == Key.I && hasCtrl && !hasShift && !hasAlt && DataContext is TranslateViewModel ctrlVm)
+        if (key == Key.I && hasPrimary && !hasShift && !hasAlt && DataContext is TranslateViewModel ctrlVm)
         {
             if (ctrlVm.HasMultipleInsights)
                 OnShowPopoverInCard(null, new RoutedEventArgs());
@@ -387,8 +396,8 @@ public partial class TranslationWorkspace : UserControl
         if (DataContext is not TranslateViewModel { PopoverInsight: { } insight } vm)
             return false;
 
-        if ((key == Key.Left && (hasAlt || (fromPopoverFocus && !hasCtrl))) ||
-            (key == Key.Right && (hasAlt || (fromPopoverFocus && !hasCtrl))))
+        if ((key == Key.Left && (hasAlt || (fromPopoverFocus && !hasPrimary))) ||
+            (key == Key.Right && (hasAlt || (fromPopoverFocus && !hasPrimary))))
         {
             return StepPopoverInsightBy(key == Key.Right ? 1 : -1);
         }
@@ -396,17 +405,17 @@ public partial class TranslationWorkspace : UserControl
         if (!fromPopoverFocus && !hasAlt)
             return false;
 
-        if (key == Key.Down && !hasCtrl)
+        if (key == Key.Down && !hasPrimary)
         {
             MovePopoverKeyboardSelection(1);
             return true;
         }
-        if (key == Key.Up && !hasCtrl)
+        if (key == Key.Up && !hasPrimary)
         {
             MovePopoverKeyboardSelection(-1);
             return true;
         }
-        if (key == Key.Enter && !hasCtrl && vm.CanApplyInsight)
+        if (key == Key.Enter && !hasPrimary && vm.CanApplyInsight)
         {
             // Never hijack Enter when the user tabbed to another popover control (steering chip, close, glossary, toggle, revert).
             if (IsNonVariantPopoverButtonFocused(source))
@@ -421,7 +430,7 @@ public partial class TranslationWorkspace : UserControl
                 return true;
             }
         }
-        if (key == Key.Back && !hasCtrl && !hasShift && insight.CanRevertWord && vm.CanApplyInsight)
+        if (key == Key.Back && !hasPrimary && !hasShift && insight.CanRevertWord && vm.CanApplyInsight)
         {
             var useAi = vm.UseSmartInsightApply;
             _ = SafeUi.Guard(async () =>
@@ -444,7 +453,7 @@ public partial class TranslationWorkspace : UserControl
             Key.D5 or Key.NumPad5 => 4,
             _ => -1,
         };
-        if (digit >= 0 && !hasCtrl && digit < insight.Alternatives.Count && vm.CanApplyInsight &&
+        if (digit >= 0 && !hasPrimary && digit < insight.Alternatives.Count && vm.CanApplyInsight &&
             insight.Alternatives[digit] is { Text.Length: > 0 } quickAlt)
         {
             SetPopoverKeyboardSelection(digit);
@@ -1283,7 +1292,7 @@ public partial class TranslationWorkspace : UserControl
     void OnSpeakForcePressed(object? sender, PointerPressedEventArgs e)
     {
         if (!SpeakButton.IsEnabled || DataContext is not TranslateViewModel { CanSpeak: true } vm) return;
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        if (!ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers)) return;
         if (!e.GetCurrentPoint(SpeakButton).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
         vm.Speak.ForceToggleCommand.Execute(null);
@@ -1659,7 +1668,7 @@ public partial class TranslationWorkspace : UserControl
 
     void OnOutputBoxPointerMoved(object? sender, PointerEventArgs e)
     {
-        isCtrlPressed = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        isCtrlPressed = ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers);
         if (isPointerSelecting ||
             e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed ||
             OutputBox.ContextFlyout?.IsOpen == true)

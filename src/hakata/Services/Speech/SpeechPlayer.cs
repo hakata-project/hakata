@@ -336,25 +336,26 @@ public sealed class SpeechPlayer : ISpeechPlayer
         try { done?.Set(); } catch (ObjectDisposedException) { }
     }
 
-    /// <summary>WinMM WaveOutEvent on Windows, ALSA on Linux. shortcut: no macOS backend, so playback reports itself
-    /// unavailable there instead of silently doing nothing.</summary>
+    /// <summary>WinMM WaveOutEvent on Windows, ALSA on Linux, and AudioQueue on macOS.</summary>
     static IWavePlayer NewOut()
     {
 #pragma warning disable CS0618 // NAudio 3.x marks WaveOutEvent obsolete as an alias of event-based WaveOut
         if (OperatingSystem.IsWindows()) return new WaveOutEvent();
 #pragma warning restore CS0618
         if (OperatingSystem.IsLinux()) return new AlsaOut();
+        if (OperatingSystem.IsMacOS()) return new MacOsAudioPlayer();
         throw new PlatformNotSupportedException(Loc.T("Services_Speech_PlaybackUnsupportedPlatform"));
     }
 
-    /// <summary>Windows reads by file extension (mp3, wav, aiff); libsndfile reads by content, so the
-    /// temp file's extension only has to be plausible there. The header guard runs first on every OS,
-    /// so no native decoder ever parses a hostile WAV.</summary>
+    /// <summary>Windows reads by file extension (mp3, wav, aiff); libsndfile on Linux and CoreAudio
+    /// ExtAudioFile on macOS decode by content. The header guard runs first on every OS, so no native
+    /// decoder ever parses a hostile WAV.</summary>
     internal static WaveStream OpenAudio(string path)
     {
         ThrowIfHostileWav(path);
         if (OperatingSystem.IsWindows()) return new AudioFileReader(path);
         if (OperatingSystem.IsLinux()) return new SoundFileReader(path);
+        if (OperatingSystem.IsMacOS()) return new MacOsExtAudioWaveStream(path);
         throw new PlatformNotSupportedException(Loc.T("Services_Speech_PlaybackUnsupportedPlatform"));
     }
 

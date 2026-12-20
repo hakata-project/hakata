@@ -242,7 +242,7 @@
                   <MenuItem x:Name="QuickSourceSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnQuickSourceSelectAll"/>
                   <Separator/>
                   <MenuItem x:Name="QuickSourceNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
-                            InputGesture="Ctrl+I" Click="OnQuickSourceNuances">
+                            Click="OnQuickSourceNuances">
                     <MenuItem.Icon>
                       <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
                     </MenuItem.Icon>
@@ -364,7 +364,7 @@
                     <MenuItem x:Name="QuickOutputSelectAllItem" Header="{loc:Tr Workspace_ContextSelectAll}" Click="OnQuickOutputSelectAll"/>
                     <Separator/>
                     <MenuItem x:Name="QuickOutputNuancesItem" Header="{loc:Tr Workspace_ContextNuancesForSelection}"
-                              InputGesture="Ctrl+I" Click="OnQuickOutputNuances">
+                              Click="OnQuickOutputNuances">
                       <MenuItem.Icon>
                         <mi:MaterialIcon Kind="TuneVariant" IconSize="14"/>
                       </MenuItem.Icon>
@@ -583,7 +583,8 @@
                       Content="{loc:Tr Quick_PasteToApp}"
                       Classes="primary"
                       Command="{Binding InsertCommand}"
-                      IsVisible="{Binding CanInsert}"
+                      IsVisible="{Binding ShowPasteButton}"
+                      ToolTip.ShowOnDisabled="True"
                       Padding="10,4" FontSize="12"
                       ToolTip.Tip="{Binding PasteTip}"/>
             </WrapPanel>

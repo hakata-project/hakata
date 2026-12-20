@@ -205,7 +205,20 @@ public partial class SettingsWindow : Window
         if (QuickTranslatePageView.IsRecordingHotkey)
             return;
 
-        if (e.Key == Key.F && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        if (OperatingSystem.IsMacOS() && e.Key == Key.W &&
+            ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Shift) &&
+            !ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers))
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+
+        if (e.Key == Key.F &&
+            ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Shift) &&
+            !ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers))
         {
             e.Handled = true;
             search.Focus();

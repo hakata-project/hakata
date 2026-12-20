@@ -368,11 +368,11 @@ public class PickerList : UserControl
 
     static bool IsRowActionShortcut(KeyEventArgs e) =>
         (e.Key == Key.S && e.KeyModifiers == KeyModifiers.Alt) ||
-        (e.Key == Key.D && e.KeyModifiers == KeyModifiers.Control) ||
+        (e.Key == Key.D && e.KeyModifiers == ShortcutPlatform.PrimaryModifier) ||
         (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None);
 
     static bool IsClearSearchShortcut(KeyEventArgs e) =>
-        (e.Key == Key.L && e.KeyModifiers == KeyModifiers.Control) ||
+        (e.Key == Key.L && e.KeyModifiers == ShortcutPlatform.PrimaryModifier) ||
         (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Alt);
 
     bool InvokeHighlightedRowAction()

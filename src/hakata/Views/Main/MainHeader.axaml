@@ -121,7 +121,7 @@
             <Flyout Placement="Bottom" VerticalOffset="5">
               <StackPanel Width="360" Spacing="6">
                 <TextBlock Classes="title" Text="{loc:Tr Main_ShortcutsTitle}"/>
-                <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                <Grid x:Name="ShortcutsGrid" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                   <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Enter"/>
                   <TextBlock Grid.Row="0" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutTranslate}"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+K"/>

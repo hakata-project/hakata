@@ -130,6 +130,8 @@ public static class SettingsSearchIndex
                 return false;
 
             case SettingsRow row:
+                if (!OperatingSystem.IsMacOS() && IsMacOsOnlyControl(row.Name))
+                    return false;
                 entries.Add(new SettingsSearchEntry
                 {
                     TabIndex = tabIndex,
@@ -163,6 +165,8 @@ public static class SettingsSearchIndex
                 return true;
 
             case SettingsSection section:
+                if (!OperatingSystem.IsMacOS() && IsMacOsOnlyControl(section.Name))
+                    return false;
                 // ProfilesPage binds Header dynamically to SelectedHeader; never cache a profile name in search breadcrumbs.
                 var sectionHeader = section.Name == "ProfileInspectorSection"
                     ? Loc.T("Settings_Search_ManageProfiles")
@@ -201,6 +205,15 @@ public static class SettingsSearchIndex
                 return anyRow;
         }
     }
+
+    static bool IsMacOsOnlyControl(string? name) => name is
+        "MacOsPermissionsSection" or
+        "MacOsMicrophoneSection" or
+        "MacOsKeychainSection" or
+        "MacOsAccessibilityRow" or
+        "MacOsInputMonitoringRow" or
+        "MacOsMicrophoneRow" or
+        "MacOsKeychainRow";
 
     static bool TryAddControlEntries(
         Control control,
