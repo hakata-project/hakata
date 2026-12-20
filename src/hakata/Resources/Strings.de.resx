@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>Ziehen, um die Größe anzupassen</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>Wichtige Nuancen</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>{0} geladen ({1} weitere übersprungen – es kann jeweils nur eine Datei geladen werden)</value>
+  </data>
 </root>

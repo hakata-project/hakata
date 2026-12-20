@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>ドラッグしてサイズを変更</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>重要なニュアンス</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>{0} を読み込みました（他 {1} 件をスキップ — 一度に読み込めるファイルは 1 つだけです）</value>
+  </data>
 </root>

@@ -180,6 +180,11 @@ public partial class TranslateViewModel
         if (KeyboardHost is not { } host) return;
         if (await host.GetClipboardTextAsync() is { Length: > 0 } text)
         {
+            if (IsError || (!IsBusy && !Dictation.IsRecording && !Dictation.IsTranscribing))
+            {
+                Status = "";
+                IsError = false;
+            }
             InputText = text;
             host.FocusInput();
         }
@@ -205,6 +210,7 @@ public partial class TranslateViewModel
         {
             if (!await host.SetClipboardTextAsync(text))
             {
+                copiedStatusText = null;
                 Cts.CancelAndDispose(ref copyStatusCts);
                 Status = Loc.T("VM_Translate_CopyFailed");
                 IsError = true;

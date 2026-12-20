@@ -2778,7 +2778,7 @@ public partial class SelfTest
                 Assert.False(idleAfterDirectClose.IsCompleted);
 
                 release3.TrySetResult();
-                await WithTimeout(idleAfterDirectClose, "Gate2 residual #1: WhenIdleAsync awaits popup after direct Close()");
+                await WithTimeout(idleAfterDirectClose, "WhenIdleAsync awaits popup after direct Close()");
             }
             finally
             {

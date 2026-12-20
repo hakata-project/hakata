@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>Потяните, чтобы изменить размер</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>Ключевые нюансы</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>Загружен файл {0} (пропущено ещё {1} — можно загрузить только один файл за раз)</value>
+  </data>
 </root>

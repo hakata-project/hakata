@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Models;
 
@@ -139,11 +140,12 @@ internal static class StoreFile
     /// buffer is sized from this handle's length). Throws <see cref="InvalidDataException"/> when
     /// the file is over <paramref name="max"/>.
     /// </summary>
-    internal static FileStream OpenReadCapped(string path, long max, bool rejectSymlinks = false)
+    internal static FileStream OpenReadCapped(string path, long max, bool rejectSymlinks = false, bool allowReadWriteShare = false)
     {
         if (rejectSymlinks && IsSymlinkOrHasSymlinkParent(path))
             throw new IOException($"Refusing to open symbolic link: {Path.GetFileName(path)}");
-        var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.None);
+        var share = allowReadWriteShare ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;
+        var fs = new FileStream(path, FileMode.Open, FileAccess.Read, share, 4096, FileOptions.None);
         try
         {
             if (rejectSymlinks && IsSymlinkOrHasSymlinkParent(path))
@@ -186,30 +188,81 @@ internal static class StoreFile
     /// <summary>Async twin of <see cref="ReadAllTextCapped"/> for a path; the cap is also enforced
     /// while reading (see <see cref="ReadAllTextCappedAsync(Stream, long)"/>), so a file grown after
     /// the open-time check cannot grow the result past the cap.</summary>
-    internal static async Task<string> ReadAllTextCappedAsync(string path, long max, bool rejectSymlinks = false)
+    internal static async Task<string> ReadAllTextCappedAsync(string path, long max, bool rejectSymlinks = false, bool allowReadWriteShare = false)
     {
-        using var fs = OpenReadCapped(path, max, rejectSymlinks);
+        using var fs = OpenReadCapped(path, max, rejectSymlinks, allowReadWriteShare);
         return await ReadAllTextCappedAsync(fs, max);
     }
 
     /// <summary>
-    /// Reads text from an already-open stream under the cap. The stream may not be seekable, so
-    /// its length cannot be checked up front - the cap is enforced while reading instead, so a
+    /// Reads text from an already-open stream under the byte cap. The stream may not be seekable, so
+    /// its length cannot be checked up front - the byte cap is enforced while reading instead, so a
     /// huge stream still never drives an allocation past it.
     /// </summary>
     internal static async Task<string> ReadAllTextCappedAsync(Stream stream, long max)
     {
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var text = new StringBuilder();
-        var buf = new char[81920];
-        int n;
-        while ((n = await reader.ReadAsync(buf)) > 0)
+        if (max < 0)
+            throw new InvalidDataException($"store text is over the {max}-byte cap");
+        using var capped = new ByteCappedStream(stream, max);
+        using var reader = new StreamReader(capped, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+        return await reader.ReadToEndAsync().ConfigureAwait(false);
+    }
+
+    sealed class ByteCappedStream(Stream inner, long maxBytes) : Stream
+    {
+        long totalRead;
+
+        void RecordRead(int count)
         {
-            if (text.Length + n > max)
-                throw new InvalidDataException($"store text is over the {max}-byte cap");
-            text.Append(buf, 0, n);
+            if (count <= 0) return;
+            totalRead += count;
+            if (totalRead > maxBytes)
+                throw new InvalidDataException($"store text is over the {maxBytes}-byte cap");
         }
-        return text.ToString();
+
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = inner.Read(buffer, offset, count);
+            RecordRead(n);
+            return n;
+        }
+        public override int Read(Span<byte> buffer)
+        {
+            var n = inner.Read(buffer);
+            RecordRead(n);
+            return n;
+        }
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            var n = await inner.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+            RecordRead(n);
+            return n;
+        }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var n = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            RecordRead(n);
+            return n;
+        }
+        public override int ReadByte()
+        {
+            var b = inner.ReadByte();
+            if (b >= 0) RecordRead(1);
+            return b;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>

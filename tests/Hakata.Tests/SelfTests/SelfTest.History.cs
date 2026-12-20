@@ -15,6 +15,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Hakata.Controls;
 using Hakata.Infrastructure;
 using Microsoft.Data.Sqlite;
@@ -1310,6 +1311,436 @@ public partial class SelfTest
         var key = new byte[32];
         var oversized = new byte[StoreFile.MaxStoreBytes + 1];
         Assert.Throws<CryptographicException>(() => HistoryCrypto.Decrypt(key, oversized));
+    }
+
+    [Fact]
+    public async Task ConcurrentHistoryRemoveAndMutationsPersistAtomically()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-conc-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var history = new History(dir);
+            var seeded = Enumerable.Range(0, 12)
+                .Select(i => new HistoryEntry { From = "en", To = "de", Source = $"src-{i}", Output = $"out-{i}" })
+                .ToList();
+            foreach (var e in seeded)
+                history.Add(e);
+
+            var toRemove = seeded.Where((_, idx) => idx % 2 == 0).ToList();
+            var toKeep = seeded.Where((_, idx) => idx % 2 == 1).ToList();
+
+            var mutateTask = Task.Run(() =>
+            {
+                for (var round = 0; round < 5; round++)
+                {
+                    foreach (var entry in seeded)
+                    {
+                        history.AddCost(entry, 0.01);
+                        history.SaveTransliteration(entry, "s", $"t-{round}");
+                    }
+                }
+            }, TestContext.Current.CancellationToken);
+
+            var removeTask = Task.Run(() =>
+            {
+                foreach (var entry in toRemove)
+                    history.Remove([entry]);
+            }, TestContext.Current.CancellationToken);
+
+            await Task.WhenAll(mutateTask, removeTask);
+
+            Assert.Equal(toKeep.Count, history.Entries.Count);
+            foreach (var kept in toKeep)
+                Assert.Contains(kept, history.Entries);
+
+            using var reloaded = new History(dir);
+            reloaded.Load();
+            Assert.Null(reloaded.RecoveryNotice);
+            Assert.Equal(toKeep.Count, reloaded.Entries.Count);
+            Assert.All(reloaded.Entries, e => Assert.StartsWith("t-", e.TranslitTarget, StringComparison.Ordinal));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryEntryLocalizationChangedUpdatesRowBindings()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-loc-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        var previous = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+            using var history = new History(dir);
+            var entry = new HistoryEntry { From = "auto", To = "en", Source = "hello", Output = "hallo" };
+            history.Add(entry);
+            var vm = new HistoryViewModel(history, _ => { }, _ => { });
+            vm.Refresh();
+
+            var initialRouteShort = entry.RouteShort;
+            Assert.Equal("Auto → EN", initialRouteShort);
+
+            var raised = new List<string>();
+            entry.PropertyChanged += (_, e) => { if (e.PropertyName is not null) raised.Add(e.PropertyName); };
+
+            Loc.Instance.Apply("ru");
+
+            Assert.Contains(nameof(HistoryEntry.RouteShort), raised);
+            Assert.Contains(nameof(HistoryEntry.AgoShort), raised);
+            Assert.Contains(nameof(HistoryEntry.RowToolTip), raised);
+            Assert.Contains(nameof(HistoryEntry.Route), raised);
+            Assert.Equal($"{Loc.T("Models_History_Auto")} → EN", entry.RouteShort);
+            Assert.NotEqual(initialRouteShort, entry.RouteShort);
+        }
+        finally
+        {
+            Loc.Instance.Apply(previous);
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistoryViewModelSelectWithoutRestoreAndDisarmClearsConfirmStatus()
+    {
+        using var history = new History();
+        var e1 = new HistoryEntry { From = "en", To = "de", Source = "one", Output = "eins" };
+        var e2 = new HistoryEntry { From = "en", To = "fr", Source = "two", Output = "deux" };
+        history.Add(e1);
+        history.Add(e2);
+
+        var restored = new List<HistoryEntry>();
+        var vm = new HistoryViewModel(history, _ => { }, restored.Add);
+
+        vm.SelectWithoutRestore(e1);
+        Assert.Same(e1, vm.SelectedEntry);
+        Assert.Empty(restored);
+
+        vm.RestoreEntry(e1);
+        Assert.Single(restored);
+        Assert.Same(e1, restored[0]);
+
+        // UX-02: Disarm clears confirmation prompt from TranslateViewModel.Status while preserving unrelated status.
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-ux02-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings { PersistenceDisabled = true };
+            using var h2 = new History(dir);
+            h2.Add(e1);
+            using var http = new System.Net.Http.HttpClient();
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var mainVm = new TranslateViewModel(new SettingsService(settings), h2,
+                new TranslationCoordinator(provider, settings, h2), provider, new FakeRecorder(), new FakePlayer());
+
+            mainVm.History.SelectedEntry = e1;
+            mainVm.History.DeleteSelectedCommand.Execute(null);
+            Assert.True(mainVm.History.DeleteArmed);
+            Assert.Equal(Loc.T("VM_History_DeleteConfirmOne"), mainVm.Status);
+
+            mainVm.History.Disarm();
+            Assert.False(mainVm.History.DeleteArmed);
+            Assert.Equal("", mainVm.Status);
+
+            // Unrelated status must remain intact when Disarm runs.
+            mainVm.History.ClearCommand.Execute(null);
+            Assert.True(mainVm.History.ClearArmed);
+            mainVm.Status = "Custom unrelated status";
+            mainVm.History.Disarm();
+            Assert.Equal("Custom unrelated status", mainVm.Status);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistorySetSelectionDisarmsDeleteAndClearsConfirmStatus()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-chal02-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings { PersistenceDisabled = true };
+            using var history = new History(dir);
+            var e1 = new HistoryEntry { From = "en", To = "de", Source = "one", Output = "eins" };
+            var e2 = new HistoryEntry { From = "en", To = "fr", Source = "two", Output = "deux" };
+            var e3 = new HistoryEntry { From = "en", To = "es", Source = "three", Output = "tres" };
+            history.Add(e1);
+            history.Add(e2);
+            history.Add(e3);
+
+            using var http = new System.Net.Http.HttpClient();
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var mainVm = new TranslateViewModel(new SettingsService(settings), history,
+                new TranslationCoordinator(provider, settings, history), provider, new FakeRecorder(), new FakePlayer());
+
+            mainVm.History.SetSelection([e1, e2]);
+            mainVm.History.DeleteSelectedCommand.Execute(null);
+            Assert.True(mainVm.History.DeleteArmed);
+            Assert.Equal(Loc.T("VM_History_DeleteConfirmMany", 2), mainVm.Status);
+
+            // Adding a 3rd item via Ctrl+Click (SetSelection without SelectedEntry change) must disarm and clear stale confirm status.
+            mainVm.History.SetSelection([e1, e2, e3]);
+            Assert.False(mainVm.History.DeleteArmed);
+            Assert.Equal("", mainVm.Status);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    sealed class NonSeekableUtf8Stream(byte[] data, int chunkSize = 3) : Stream
+    {
+        int pos;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (pos >= data.Length) return 0;
+            var take = Math.Min(Math.Min(count, chunkSize), data.Length - pos);
+            Array.Copy(data, pos, buffer, offset, take);
+            pos += take;
+            return take;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    class DropStorageFileProxy : DispatchProxy
+    {
+        public string FileName { get; set; } = "drop.txt";
+        public string? LocalPath { get; set; }
+        public Func<Task<Stream>>? OpenStream { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "get_Name" => FileName,
+            "get_Path" => LocalPath is not null ? new Uri(LocalPath) : new Uri($"content://virtual/{FileName}"),
+            "TryGetLocalPath" => LocalPath,
+            "OpenReadAsync" => OpenStream is not null ? OpenStream() : Task.FromResult<Stream>(new MemoryStream()),
+            "Dispose" => null,
+            _ => null,
+        };
+    }
+
+    static IStorageFile FakeDropFile(string name, string? localPath = null, Func<Task<Stream>>? openStream = null)
+    {
+        var proxy = DispatchProxy.Create<IStorageFile, DropStorageFileProxy>();
+        var handler = (DropStorageFileProxy)(object)proxy;
+        handler.FileName = name;
+        handler.LocalPath = localPath;
+        handler.OpenStream = openStream;
+        return proxy;
+    }
+
+    [Fact]
+    public async Task StoreFileAndDropFileLoaderRespectShareAndByteCapAndVirtualExceptions()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-drop-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. Open file held with FileShare.ReadWrite fails default StoreFile.OpenReadCapped (strict store posture)
+            //    but succeeds through DropFileLoader (allowReadWriteShare: true).
+            var sharedPath = Path.Combine(dir, "open-in-editor.txt");
+            using (var writer = new FileStream(sharedPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
+            {
+                var bytes = Encoding.UTF8.GetBytes("hello shared drop");
+                writer.Write(bytes, 0, bytes.Length);
+                writer.Flush();
+
+                Assert.Throws<IOException>(() => StoreFile.OpenReadCapped(sharedPath, 1024));
+
+                var dropShared = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("open-in-editor.txt", localPath: sharedPath));
+                Assert.NotNull(dropShared);
+                Assert.False(dropShared!.Value.IsError);
+                Assert.Equal("hello shared drop", dropShared.Value.Text);
+            }
+
+            // 2. Non-seekable UTF-8 stream enforces exact byte cap (6 chars = 12 UTF-8 bytes > 10-byte cap).
+            var utf8Bytes = Encoding.UTF8.GetBytes("éééééé");
+            Assert.Equal(12, utf8Bytes.Length);
+            using (var stream = new NonSeekableUtf8Stream(utf8Bytes))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => StoreFile.ReadAllTextCappedAsync(stream, 10));
+            }
+
+            // Exact-at-cap succeeds.
+            using (var exactStream = new NonSeekableUtf8Stream(utf8Bytes))
+            {
+                var exactText = await StoreFile.ReadAllTextCappedAsync(exactStream, 12);
+                Assert.Equal("éééééé", exactText);
+            }
+
+            // Virtual IStorageFile over DropFileLoader exceeding MaxDropBytes reports Main_DropTooLargeError.
+            var tooBigBytes = new byte[DropFileLoader.MaxDropBytes + 1];
+            Array.Fill(tooBigBytes, (byte)'a');
+            var tooBigResult = await DropFileLoader.LoadDroppedFileAsync(
+                FakeDropFile("huge.txt", openStream: () => Task.FromResult<Stream>(new NonSeekableUtf8Stream(tooBigBytes, 8192))));
+            Assert.NotNull(tooBigResult);
+            Assert.True(tooBigResult!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropTooLargeError", "huge.txt"), tooBigResult.Value.StatusMessage);
+
+            // 3. Virtual IStorageFile throwing NotSupportedException / InvalidOperationException maps to Main_DropReadError.
+            var notSup = await DropFileLoader.LoadDroppedFileAsync(
+                FakeDropFile("virtual.txt", openStream: () => Task.FromException<Stream>(new NotSupportedException("virtual"))));
+            Assert.NotNull(notSup);
+            Assert.True(notSup!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropReadError", "virtual.txt"), notSup.Value.StatusMessage);
+
+            var invOp = await DropFileLoader.LoadDroppedFileAsync(
+                FakeDropFile("virtual2.txt", openStream: () => Task.FromException<Stream>(new InvalidOperationException("unavailable"))));
+            Assert.NotNull(invOp);
+            Assert.True(invOp!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropReadError", "virtual2.txt"), invOp.Value.StatusMessage);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    class DropStorageFolderProxy : DispatchProxy
+    {
+        public string FolderName { get; set; } = "";
+        public string? LocalPath { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "get_Name" => FolderName,
+            "get_Path" => LocalPath is not null ? new Uri(LocalPath) : new Uri($"file:///virtual/{FolderName}"),
+            "TryGetLocalPath" => LocalPath,
+            "Dispose" => null,
+            _ => null,
+        };
+    }
+
+    static IStorageFolder FakeDropFolder(string name, string? localPath = null)
+    {
+        var proxy = DispatchProxy.Create<IStorageFolder, DropStorageFolderProxy>();
+        var handler = (DropStorageFolderProxy)(object)proxy;
+        handler.FolderName = name;
+        handler.LocalPath = localPath;
+        return proxy;
+    }
+
+    [Fact]
+    public async Task DropFileLoaderHandlesEncodingBomCapAndErrorBoundaries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drop-bounds-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. 0-byte file
+            var emptyPath = Path.Combine(dir, "zero.txt");
+            await File.WriteAllBytesAsync(emptyPath, [], ct);
+            var rZero = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("zero.txt", localPath: emptyPath));
+            Assert.NotNull(rZero);
+            Assert.Null(rZero!.Value.Text);
+            Assert.False(rZero.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropEmptyError", "zero.txt"), rZero.Value.StatusMessage);
+
+            // 2. UTF-8 BOM only
+            var bomOnlyPath = Path.Combine(dir, "bom.txt");
+            await File.WriteAllBytesAsync(bomOnlyPath, [0xEF, 0xBB, 0xBF], ct);
+            var rBomOnly = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("bom.txt", localPath: bomOnlyPath));
+            Assert.NotNull(rBomOnly);
+            Assert.Null(rBomOnly!.Value.Text);
+            Assert.False(rBomOnly.Value.IsError);
+
+            // 3. UTF-16 LE with BOM (contains 0x00 high bytes in raw file, must decode cleanly)
+            var utf16BomPath = Path.Combine(dir, "utf16bom.txt");
+            await File.WriteAllBytesAsync(utf16BomPath, [0xFF, 0xFE, (byte)'H', 0x00, (byte)'i', 0x00], ct);
+            var rUtf16Bom = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("utf16bom.txt", localPath: utf16BomPath));
+            Assert.Equal("Hi", rUtf16Bom!.Value.Text);
+            Assert.False(rUtf16Bom.Value.IsError);
+
+            // 4. UTF-16 LE without BOM (NUL bytes detected as binary)
+            var utf16NoBomPath = Path.Combine(dir, "utf16nobom.bin");
+            await File.WriteAllBytesAsync(utf16NoBomPath, [(byte)'H', 0x00, (byte)'i', 0x00], ct);
+            var rUtf16NoBom = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("utf16nobom.bin", localPath: utf16NoBomPath));
+            Assert.True(rUtf16NoBom!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropBinaryError", "utf16nobom.bin"), rUtf16NoBom.Value.StatusMessage);
+
+            // 5. Invalid UTF-8 bytes survive via replacement char without throwing
+            var invalidUtf8Path = Path.Combine(dir, "invalid.txt");
+            await File.WriteAllBytesAsync(invalidUtf8Path, [(byte)'A', 0x80, 0xE2, (byte)'B'], ct);
+            var rInvalidUtf8 = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("invalid.txt", localPath: invalidUtf8Path));
+            Assert.False(rInvalidUtf8!.Value.IsError);
+            Assert.Contains("A", rInvalidUtf8.Value.Text);
+            Assert.Contains("B", rInvalidUtf8.Value.Text);
+
+            // 6. Binary NUL byte at MaxDropBytes - 1
+            var nulNearEnd = new byte[DropFileLoader.MaxDropBytes];
+            Array.Fill(nulNearEnd, (byte)'a');
+            nulNearEnd[^1] = 0x00;
+            var nulEndPath = Path.Combine(dir, "nulend.bin");
+            await File.WriteAllBytesAsync(nulEndPath, nulNearEnd, ct);
+            var rNulEnd = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("nulend.bin", localPath: nulEndPath));
+            Assert.True(rNulEnd!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropBinaryError", "nulend.bin"), rNulEnd.Value.StatusMessage);
+
+            // 7. Exact MaxDropBytes (1 MiB) loads cleanly; MaxDropBytes + 1 is rejected
+            var exactCap = new byte[DropFileLoader.MaxDropBytes];
+            Array.Fill(exactCap, (byte)'x');
+            var exactPath = Path.Combine(dir, "exact.txt");
+            await File.WriteAllBytesAsync(exactPath, exactCap, ct);
+            var rExact = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("exact.txt", localPath: exactPath));
+            Assert.False(rExact!.Value.IsError);
+            Assert.Equal(DropFileLoader.MaxDropBytes, rExact.Value.Text!.Length);
+
+            var overCap = new byte[DropFileLoader.MaxDropBytes + 1];
+            Array.Fill(overCap, (byte)'x');
+            var overPath = Path.Combine(dir, "over.txt");
+            await File.WriteAllBytesAsync(overPath, overCap, ct);
+            var rOver = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("over.txt", localPath: overPath));
+            Assert.True(rOver!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropTooLargeError", "over.txt"), rOver.Value.StatusMessage);
+
+            // 8. Non-existent local file -> Main_DropReadError
+            var missingPath = Path.Combine(dir, "does-not-exist.txt");
+            var rMissing = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("does-not-exist.txt", localPath: missingPath));
+            Assert.True(rMissing!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropReadError", "does-not-exist.txt"), rMissing.Value.StatusMessage);
+
+            // 9. Read-only file loads cleanly
+            var roPath = Path.Combine(dir, "readonly.txt");
+            await File.WriteAllTextAsync(roPath, "readonly content", ct);
+            File.SetAttributes(roPath, FileAttributes.ReadOnly);
+            try
+            {
+                var rRo = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("readonly.txt", localPath: roPath));
+                Assert.False(rRo!.Value.IsError);
+                Assert.Equal("readonly content", rRo.Value.Text);
+            }
+            finally
+            {
+                File.SetAttributes(roPath, FileAttributes.Normal);
+            }
+
+            // 10. Directory drop -> Main_DropFolderError
+            var subDir = Path.Combine(dir, "sub");
+            Directory.CreateDirectory(subDir);
+            var rFolder = await DropFileLoader.LoadDroppedFileAsync(FakeDropFolder("sub", subDir));
+            Assert.True(rFolder!.Value.IsError);
+            Assert.Equal(Loc.T("Main_DropFolderError", "sub"), rFolder.Value.StatusMessage);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
     }
 
     // ---- end to end against a local mock endpoint ------------------------

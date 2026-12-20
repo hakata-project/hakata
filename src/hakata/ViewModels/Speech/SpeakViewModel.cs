@@ -92,7 +92,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         }
         var keep = new List<string>();
         var index = 0;
-        foreach (var entry in history.Entries) // newest first
+        foreach (var entry in history.SnapshotEntries()) // newest first
         {
             if (index++ < settings.SoundCacheEntries || entry.Favorite) keep.Add(entry.Id);
         }

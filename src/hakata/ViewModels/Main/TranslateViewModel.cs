@@ -172,15 +172,25 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             detail => StatusDetail = detail, tab => StatusSettingsTab = tab,
             isError: () => IsError);
 
-        SourceLanguages = LanguageCatalog.Build(history.Entries, includeAuto: true, settings.FavoriteLanguages);
-        TargetLanguages = LanguageCatalog.Build(history.Entries, includeAuto: false, settings.FavoriteLanguages);
+        var initialHistory = history.SnapshotEntries();
+        SourceLanguages = LanguageCatalog.Build(initialHistory, includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(initialHistory, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
         History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
         History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
-        if (history.RecoveryNotice is { } historyNotice) Status = historyNotice;
-        else if (settings.RecoveryNotice is { } settingsNotice) Status = settingsNotice;
+        var recoveryNotices = new List<string>(2);
+        if (!string.IsNullOrWhiteSpace(history.RecoveryNotice))
+            recoveryNotices.Add(history.RecoveryNotice);
+        if (!string.IsNullOrWhiteSpace(settings.RecoveryNotice) &&
+            !string.Equals(history.RecoveryNotice, settings.RecoveryNotice, StringComparison.Ordinal))
+            recoveryNotices.Add(settings.RecoveryNotice);
+        if (recoveryNotices.Count > 0)
+        {
+            Status = string.Join("\n", recoveryNotices);
+            IsError = true;
+        }
 
         sourceText = LanguageNames.Label(settings.SourceLang);
         targetText = LanguageNames.Label(settings.TargetLang);
@@ -191,7 +201,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Chrome = new ChromeViewModel(
             settingsService,
             m => Status = m,
-            RefreshProviderLabel,
+            () => RefreshProviderLabel(),
             themeApplier,
             isOverridden: () => ModelMenu?.HasOverride == true,
             onTierSelected: () =>
@@ -210,7 +220,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Presets.PropertyChanged += OnPresetsPropertyChanged;
         Chrome.OptionsEdited += OnChromeOptionsEdited;
         Chrome.PropertyChanged += OnChromePropertyChanged;
-        ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, RefreshProviderLabel);
+        ModelMenu = new(settingsService, () => Chrome.Tier, m => Status = m, () => RefreshProviderLabel());
         Usage = new(settingsService, modelCatalog, () => ActiveRoute);
         Dictation = new(recorder, speechProvider, coordinator, settings, statusSink, AppendToInput, AddCost);
         Dictation.PropertyChanged += OnDictationPropertyChanged;
@@ -353,7 +363,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         }
     }
 
-    public void RefreshProviderLabel()
+    public void RefreshProviderLabel(bool showStaleStatus = false)
     {
         ModelMenu?.ReconcileAfterSettingsSaved();
         Chrome?.NotifyTierSelection();
@@ -370,6 +380,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         SyncInsightsGlossaryState();
         NotifySecretCommandsCanExecuteChanged();
         Usage?.RefreshForRoute();
+        MarkOptionsChanged(showStatus: showStaleStatus);
     }
 
     /// <summary>Rebuilds the model menu across all configured providers (see <see cref="ModelMenu"/>).</summary>
@@ -594,7 +605,15 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
                 _ => "VM_Translate_StaleOptionsChanged",
             };
             if (showStatus && !IsError && !Dictation.IsRecording && !Dictation.IsTranscribing)
+            {
+                if (copiedStatusText is not null && string.Equals(Status, copiedStatusText, StringComparison.Ordinal))
+                {
+                    Cts.CancelAndDispose(ref copyStatusCts);
+                    copiedStatusText = null;
+                    Status = isErrorBeforeCopy ? "" : statusBeforeCopy;
+                }
                 showingStaleStatus = true;
+            }
         }
         else
         {
@@ -804,6 +823,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     partial void OnStatusChanged(string value)
     {
+        if (copiedStatusText is not null && !string.Equals(value, copiedStatusText, StringComparison.Ordinal))
+        {
+            copiedStatusText = null;
+            Cts.CancelAndDispose(ref copyStatusCts);
+        }
         showingStaleStatus = string.IsNullOrEmpty(value) && IsStale && !Dictation.IsRecording && !Dictation.IsTranscribing;
         isTranslationError = false;
         IsError = false; // every new status starts non-error; an error sets it right after
@@ -944,6 +968,22 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         if (e.PropertyName is nameof(HistoryViewModel.Current) or null or "")
             NotifyRevertState();
+        if (e.PropertyName is nameof(HistoryViewModel.ClearArmed) or nameof(HistoryViewModel.DeleteArmed) or null or "")
+            ClearStaleHistoryConfirmStatus();
+    }
+
+    void ClearStaleHistoryConfirmStatus()
+    {
+        if (History.ClearArmed || History.DeleteArmed) return;
+        var armed = History.ConsumeArmedConfirmStatus();
+        var current = Status;
+        if (string.IsNullOrEmpty(current)) return;
+        if ((armed is not null && string.Equals(current, armed, StringComparison.Ordinal)) ||
+            string.Equals(current, Loc.T("VM_History_ClearConfirmStatus"), StringComparison.Ordinal) ||
+            string.Equals(current, Loc.T("VM_History_DeleteConfirmOne"), StringComparison.Ordinal))
+        {
+            Status = "";
+        }
     }
 
     void ApplyOutputChange(HistoryEntry? entry, string text)

@@ -69,7 +69,10 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         {
             var route = CurrentRoute;
             var (_, output) = settings.PricesFor(route);
-            settingsService.TrySetPrices(route, (double)(value ?? 0m), output);
+            var sanitized = SettingsNormalizer.SanitizePrice((double)(value ?? 0m));
+            settingsService.TrySetPrices(route, sanitized, output);
+            if (value is null || value < 0m || (double)value.Value != sanitized)
+                OnPropertyChanged();
         }
     }
 
@@ -80,7 +83,10 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         {
             var route = CurrentRoute;
             var (input, _) = settings.PricesFor(route);
-            settingsService.TrySetPrices(route, input, (double)(value ?? 0m));
+            var sanitized = SettingsNormalizer.SanitizePrice((double)(value ?? 0m));
+            settingsService.TrySetPrices(route, input, sanitized);
+            if (value is null || value < 0m || (double)value.Value != sanitized)
+                OnPropertyChanged();
         }
     }
 
@@ -101,6 +107,15 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     public void SetUsage(HistoryEntry entry)
     {
         lastUsage = null;
+        UsageLabel = entry.UsageLabel;
+    }
+
+    /// <summary>Updates the footer after background tokens or speech costs land on the active entry,
+    /// preserving live repricing when the entry belongs to a live run.</summary>
+    public void UpdateEntryUsage(HistoryEntry entry)
+    {
+        if (lastUsage is not null)
+            lastUsage = new TokenUsage(entry.PromptTokens, entry.CompletionTokens, entry.UsageEstimated);
         UsageLabel = entry.UsageLabel;
     }
 

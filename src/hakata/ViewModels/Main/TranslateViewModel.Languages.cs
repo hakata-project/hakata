@@ -19,7 +19,7 @@ public sealed partial class TranslateViewModel
         detectedLang.Length > 0 &&
         detectedLang != "auto" &&
         ResolveSource("auto") == "auto" &&
-        SourceLanguages.Any(l => l.Iso == detectedLang);
+        SourceLanguages.Any(l => string.Equals(l.Iso, detectedLang, StringComparison.OrdinalIgnoreCase));
 
     [RelayCommand(CanExecute = nameof(CanLockDetected))]
     void LockDetected()
@@ -49,7 +49,7 @@ public sealed partial class TranslateViewModel
         get
         {
             var from = EffectiveSwapSource();
-            return from != "auto" && TargetLanguages.Any(l => l.Iso == from);
+            return from != "auto" && TargetLanguages.Any(l => string.Equals(l.Iso, from, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -58,7 +58,7 @@ public sealed partial class TranslateViewModel
     {
         var from = EffectiveSwapSource();
         var to = ResolveTarget(settings.TargetLang);
-        if (from == "auto" || !TargetLanguages.Any(l => l.Iso == from)) return;
+        if (from == "auto" || !TargetLanguages.Any(l => string.Equals(l.Iso, from, StringComparison.OrdinalIgnoreCase))) return;
         SetDetectedLang("");
         var trimmedInput = (InputText ?? "").Trim();
         manualTargetForText = trimmedInput.Length > 0 ? trimmedInput : null;
@@ -76,9 +76,9 @@ public sealed partial class TranslateViewModel
         syncingLanguages = true;
         try
         {
-            SourceSelected = SourceLanguages.FirstOrDefault(l => l.Iso == from);
+            SourceSelected = SourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, from, StringComparison.OrdinalIgnoreCase));
             SourceText = LanguageNames.Label(from);
-            TargetSelected = TargetLanguages.FirstOrDefault(l => l.Iso == to);
+            TargetSelected = TargetLanguages.FirstOrDefault(l => string.Equals(l.Iso, to, StringComparison.OrdinalIgnoreCase));
             TargetText = LanguageNames.Label(to);
             lastSourceIso = from;
             lastTargetIso = to;
@@ -202,7 +202,7 @@ public sealed partial class TranslateViewModel
         syncingLanguages = true;
         try
         {
-            SourceSelected = SourceLanguages.FirstOrDefault(l => l.Iso == from);
+            SourceSelected = SourceLanguages.FirstOrDefault(l => string.Equals(l.Iso, from, StringComparison.OrdinalIgnoreCase));
             SourceText = LanguageNames.Label(from);
         }
         finally
@@ -216,7 +216,7 @@ public sealed partial class TranslateViewModel
         syncingLanguages = true;
         try
         {
-            TargetSelected = TargetLanguages.FirstOrDefault(l => l.Iso == to);
+            TargetSelected = TargetLanguages.FirstOrDefault(l => string.Equals(l.Iso, to, StringComparison.OrdinalIgnoreCase));
             TargetText = LanguageNames.Label(to);
         }
         finally
@@ -297,8 +297,9 @@ public sealed partial class TranslateViewModel
         var prevTargetIso = TargetSelected?.Iso;
         var prevTargetText = TargetText;
 
-        SourceLanguages = LanguageCatalog.Build(historyStore.Entries, includeAuto: true, settings.FavoriteLanguages);
-        TargetLanguages = LanguageCatalog.Build(historyStore.Entries, includeAuto: false, settings.FavoriteLanguages);
+        var snapshot = historyStore.SnapshotEntries();
+        SourceLanguages = LanguageCatalog.Build(snapshot, includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(snapshot, includeAuto: false, settings.FavoriteLanguages);
         OnPropertyChanged(nameof(SourceLanguages));
         OnPropertyChanged(nameof(TargetLanguages));
 

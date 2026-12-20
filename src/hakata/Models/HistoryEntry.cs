@@ -18,6 +18,14 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     /// <summary>Bumps the relative timestamp so an open sidebar does not keep saying "just now".</summary>
     public void RaiseAgoChanged() => Notify(nameof(Ago), nameof(AgoShort), nameof(RowToolTip));
 
+    /// <summary>Refreshes all locale-dependent display fields and clears cached route text when the UI language switches.</summary>
+    public void RaiseLocalizationChanged()
+    {
+        if (searchCaches.TryGetValue(this, out var cache))
+            cache.Route = null;
+        Notify(nameof(Ago), nameof(AgoShort), nameof(Route), nameof(RouteShort), nameof(Target), nameof(RowToolTip));
+    }
+
     // a record may only derive from another record, so the set idiom lives in ModelNotify, not a base
     bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null) =>
         ModelNotify.Set(this, PropertyChanged, ref field, value, name);

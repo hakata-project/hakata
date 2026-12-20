@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>拖动以调整大小</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>关键细微差别</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>已加载 {0}（已跳过其余 {1} 个 — 每次只能加载一个文件）</value>
+  </data>
 </root>

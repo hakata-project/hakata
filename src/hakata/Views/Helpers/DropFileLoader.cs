@@ -28,7 +28,7 @@ internal static class DropFileLoader
             {
                 if (StoreFile.IsSymlinkOrHasSymlinkParent(localPath))
                     return new DropFileResult(null, Loc.T("Main_DropSymlinkError", file.Name), IsError: true);
-                text = await StoreFile.ReadAllTextCappedAsync(localPath, MaxDropBytes, rejectSymlinks: true);
+                text = await StoreFile.ReadAllTextCappedAsync(localPath, MaxDropBytes, rejectSymlinks: true, allowReadWriteShare: true);
             }
             else
             {
@@ -48,7 +48,7 @@ internal static class DropFileLoader
         {
             return new DropFileResult(null, Loc.T("Main_DropTooLargeError", file.Name), IsError: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
             return new DropFileResult(null, Loc.T("Main_DropReadError", file.Name), IsError: true);
         }

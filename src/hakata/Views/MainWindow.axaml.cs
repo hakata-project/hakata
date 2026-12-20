@@ -200,6 +200,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
 
         recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -222,12 +223,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         disarmTimer.Tick += (_, _) =>
         {
             disarmTimer.Stop();
-            var wasClearArmed = ViewModel.History.ClearArmed;
-            ViewModel.History.ClearArmed = false;
-            ViewModel.History.DeleteArmed = false;
+            ViewModel.History.Disarm();
             ViewModel.Presets.DeleteArmed = false;
-            if (wasClearArmed && string.Equals(ViewModel.Status, Loc.T("VM_History_ClearConfirmStatus"), StringComparison.Ordinal))
-                ViewModel.Status = "";
         };
         ViewModel.History.PropertyChanged += (_, e) =>
         {
@@ -311,6 +308,15 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 e.Handled = true;
                 return;
             }
+            if (shortcut != ShortcutKey.Escape && HasOpenLightDismissPopupOrFlyout())
+                return;
+            if (shortcut == ShortcutKey.Escape && !ctrl && !shift && !HasOpenPopupOrFlyout() &&
+                IsInOptionsBar(e.Source) && ViewModel.Presets.DeleteArmed)
+            {
+                ViewModel.Presets.DeleteArmed = false;
+                e.Handled = true;
+                return;
+            }
             var allowPasteShortcut = !IsInOtherTextBox(e.Source);
             var allowWorkspaceShortcuts = !IsInAuxiliaryInput(e.Source);
             var allowEscapeCancel = shortcut != ShortcutKey.Escape || ShouldAllowEscapeCancel(e.Source);
@@ -330,6 +336,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
         return target?.FindAncestorOfType<TextBox>(includeSelf: true) is { } tb &&
                !ReferenceEquals(tb, WorkspaceView.InputTextBox);
+    }
+
+    bool IsInOptionsBar(object? source)
+    {
+        var target = (source as Visual) ?? (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual);
+        return target?.FindAncestorOfType<TranslationOptionsBar>(includeSelf: true) is not null;
     }
 
     bool IsInAuxiliaryInput(object? source)
@@ -354,19 +366,27 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         if (target.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null ||
             target.FindAncestorOfType<PopupRoot>(includeSelf: true) is not null)
             return false;
+        if (target.FindAncestorOfType<TranslationOptionsBar>(includeSelf: true) is not null &&
+            ViewModel.Presets.DeleteArmed)
+            return false;
         if (target.FindAncestorOfType<HistorySidebar>(includeSelf: true) is not null)
         {
+            if (ViewModel.History.ClearArmed || ViewModel.History.DeleteArmed)
+                return false;
             if (target.FindAncestorOfType<TextBox>(includeSelf: true) is not null && ViewModel.History.HasSearchText)
                 return false;
             if (target.FindAncestorOfType<ListBox>(includeSelf: true) is not null &&
-                (ViewModel.History.ClearArmed || ViewModel.History.DeleteArmed ||
-                 ViewModel.History.Selection.Count > 0 || ViewModel.History.SelectedEntry is not null))
+                (ViewModel.History.Selection.Count > 0 || ViewModel.History.SelectedEntry is not null))
                 return false;
         }
         return true;
     }
 
-    bool HasOpenPopupOrFlyout()
+    bool HasOpenPopupOrFlyout() => HasOpenPopupOrFlyout(lightDismissOnly: false);
+
+    bool HasOpenLightDismissPopupOrFlyout() => HasOpenPopupOrFlyout(lightDismissOnly: true);
+
+    bool HasOpenPopupOrFlyout(bool lightDismissOnly)
     {
         if (ViewModel.History.IsContextMenuOpen) return true;
         foreach (var visual in this.GetVisualDescendants())
@@ -376,11 +396,16 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 case IDropDownControl { IsDropDownOpen: true }:
                 case ComboBox { IsDropDownOpen: true }:
                 case Button { Flyout.IsOpen: true }:
-                case Popup { IsOpen: true }:
                     return true;
+                case Popup { IsOpen: true } popup:
+                    if (!lightDismissOnly || popup.IsLightDismissEnabled)
+                        return true;
+                    break;
             }
             if (visual is Control c &&
-                (FlyoutBase.GetAttachedFlyout(c)?.IsOpen == true || c.ContextMenu?.IsOpen == true))
+                (FlyoutBase.GetAttachedFlyout(c)?.IsOpen == true ||
+                 c.ContextMenu?.IsOpen == true ||
+                 c.ContextFlyout?.IsOpen == true))
                 return true;
         }
         return false;
@@ -407,10 +432,43 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     // ---- settings & drag/drop --------------------------------------------
 
+    void CloseTransientPopups()
+    {
+        WorkspaceView.TryCloseWordInsightPopover();
+        SidebarView.CloseContextMenu();
+        foreach (var visual in this.GetVisualDescendants())
+        {
+            switch (visual)
+            {
+                case IDropDownControl { IsDropDownOpen: true } dd:
+                    dd.IsDropDownOpen = false;
+                    break;
+                case ComboBox { IsDropDownOpen: true } cb:
+                    cb.IsDropDownOpen = false;
+                    break;
+                case Button { Flyout: { IsOpen: true } btnFlyout }:
+                    btnFlyout.Hide();
+                    break;
+                case Popup { IsOpen: true } popup:
+                    popup.IsOpen = false;
+                    break;
+            }
+            if (visual is Control c)
+            {
+                if (FlyoutBase.GetAttachedFlyout(c) is { IsOpen: true } attached)
+                    attached.Hide();
+                if (c.ContextMenu is { IsOpen: true } menu)
+                    menu.Close();
+                if (c.ContextFlyout is { IsOpen: true } contextFlyout)
+                    contextFlyout.Hide();
+            }
+        }
+    }
+
     async Task OpenOnboardingAsync()
     {
         if (closed || settingsOpen || createOnboardingWindow is null) return;
-        WorkspaceView.TryCloseWordInsightPopover();
+        CloseTransientPopups();
         settingsOpen = true;
         try
         {
@@ -443,7 +501,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             }
             return;
         }
-        WorkspaceView.TryCloseWordInsightPopover();
+        CloseTransientPopups();
         settingsOpen = true;
         var launchOnboarding = false;
         try
@@ -469,7 +527,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         ViewModel.Chrome.SyncTheme();
         ViewModel.Chrome.SidebarWidth = settingsService.Settings.SidebarWidth;
-        ViewModel.RefreshProviderLabel();
+        ViewModel.RefreshProviderLabel(showStaleStatus: true);
         ViewModel.Presets.Reload();
         ViewModel.RefreshGlossary();
         ViewModel.RefreshLanguageCatalogs();
@@ -479,44 +537,76 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ViewModel.RefreshSecretDetection(resetAllowed: true);
     }
 
+    void SetDragHighlight(bool visible)
+    {
+        if (DropHighlightOverlay.IsVisible != visible)
+            DropHighlightOverlay.IsVisible = visible;
+    }
+
     void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer is { } data && SupportsDrop(data) ? DragDropEffects.Copy : DragDropEffects.None;
+        var supported = e.DataTransfer is { } data && SupportsDrop(data);
+        e.DragEffects = supported ? DragDropEffects.Copy : DragDropEffects.None;
+        SetDragHighlight(supported);
         e.Handled = true;
     }
+
+    void OnDragLeave(object? sender, DragEventArgs e) => SetDragHighlight(false);
 
     static bool SupportsDrop(IDataTransfer data) =>
         data.Formats.Contains(DataFormat.Text) || data.Formats.Contains(DataFormat.File);
 
+    void ClearStatusBeforeDropOrPaste()
+    {
+        if (ViewModel.IsError || (!ViewModel.IsBusy && !ViewModel.Dictation.IsRecording && !ViewModel.Dictation.IsTranscribing))
+        {
+            ViewModel.Status = "";
+            ViewModel.IsError = false;
+        }
+    }
+
     async void OnDrop(object? sender, DragEventArgs e)
     {
-        await SafeUi.Guard(async () =>
+        try
         {
-            if (e.DataTransfer is not { } data) return;
-            if (data.TryGetText() is { Length: > 0 } text)
+            await SafeUi.Guard(async () =>
             {
-                ViewModel.InputText = text;
-                WorkspaceView.FocusInput();
-            }
-            else if (data.TryGetFiles() is { Length: > 0 } files)
-            {
-                if (await DropFileLoader.LoadDroppedFileAsync(files[0]) is { } result)
+                if (e.DataTransfer is not { } data) return;
+                if (data.TryGetFiles() is { Length: > 0 } files)
                 {
+                    if (await DropFileLoader.LoadDroppedFileAsync(files[0]) is not { } result)
+                        return;
                     if (result.Text is not null)
                     {
+                        ClearStatusBeforeDropOrPaste();
                         ViewModel.InputText = result.Text;
+                        if (files.Length > 1)
+                        {
+                            ViewModel.Status = Loc.T("Main_DropMultiFileNotice", files[0].Name, files.Length - 1);
+                            ViewModel.IsError = false;
+                        }
                         WorkspaceView.FocusInput();
                     }
                     else if (result.StatusMessage is not null)
                     {
                         ViewModel.Status = result.StatusMessage;
-                        if (result.IsError) ViewModel.IsError = true;
+                        ViewModel.IsError = result.IsError;
                     }
                 }
-            }
-            else return;
-            e.Handled = true;
-        });
+                else if (data.TryGetText() is { Length: > 0 } text)
+                {
+                    ClearStatusBeforeDropOrPaste();
+                    ViewModel.InputText = text;
+                    WorkspaceView.FocusInput();
+                }
+                else return;
+                e.Handled = true;
+            });
+        }
+        finally
+        {
+            SetDragHighlight(false);
+        }
     }
 
     // ---- streaming -------------------------------------------------------

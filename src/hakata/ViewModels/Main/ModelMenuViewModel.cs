@@ -93,6 +93,7 @@ public sealed partial class ModelMenuViewModel : Observable
 
         foreach (var p in settings.Providers)
         {
+            if (string.IsNullOrWhiteSpace(p.BaseUrl)) continue;
             var name = p.Name?.Trim() ?? "";
             AddIfValid(name, p.Model);
             foreach (var extra in ProviderRow.ParseIds(p.ExtraModels))
@@ -100,10 +101,16 @@ public sealed partial class ModelMenuViewModel : Observable
         }
 
         // Also include any configured tier or active models not listed in ExtraModels.
-        AddIfValid(settings.Route(QualityTier.Basic).Provider, settings.Route(QualityTier.Basic).Model);
-        AddIfValid(settings.Route(QualityTier.Standard).Provider, settings.Route(QualityTier.Standard).Model);
-        AddIfValid(settings.Route(QualityTier.Best).Provider, settings.Route(QualityTier.Best).Model);
-        AddIfValid(active.Provider, active.Model);
+        void AddRouteIfConfigured(ProviderRoute route)
+        {
+            if (!string.IsNullOrWhiteSpace(route.BaseUrl))
+                AddIfValid(route.Provider, route.Model);
+        }
+
+        AddRouteIfConfigured(settings.Route(QualityTier.Basic));
+        AddRouteIfConfigured(settings.Route(QualityTier.Standard));
+        AddRouteIfConfigured(settings.Route(QualityTier.Best));
+        AddRouteIfConfigured(active);
     }
 
     /// <summary>Temporarily overrides the provider and model for the current session without modifying saved tier settings.</summary>
@@ -142,16 +149,20 @@ public sealed partial class ModelMenuViewModel : Observable
         return true;
     }
 
-    /// <summary>Refreshes a session override after Settings are saved, dropping it if its provider was removed.</summary>
+    /// <summary>Refreshes a session override and model choices after Settings are saved, dropping overrides whose provider was removed or has no BaseUrl.</summary>
     public void ReconcileAfterSettingsSaved()
     {
-        if (sessionOverride is not { } current) return;
         var settings = settingsService.Settings;
-        var stillExists = settings.Providers.Any(p => ProviderConfig.SameName(p.Name, current.Provider));
-        sessionOverride = stillExists
-            ? settings.RouteFor(current.Provider, current.Model, current.Effort)
-            : null;
+        if (sessionOverride is { } current)
+        {
+            var stillExists = settings.Providers.Any(p =>
+                ProviderConfig.SameName(p.Name, current.Provider) &&
+                !string.IsNullOrWhiteSpace(p.BaseUrl));
+            sessionOverride = stillExists
+                ? settings.RouteFor(current.Provider, current.Model, current.Effort)
+                : null;
+        }
         if (ModelMenuTitle.Length > 0)
-            FillModelChoices();
+            _ = LoadModelMenuAsync();
     }
 }

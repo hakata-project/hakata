@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>Glisser pour redimensionner</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>Nuances clés</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>{0} chargé ({1} autre(s) ignoré(s) — un seul fichier peut être chargé à la fois)</value>
+  </data>
 </root>

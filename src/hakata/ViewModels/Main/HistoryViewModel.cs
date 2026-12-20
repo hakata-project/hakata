@@ -44,6 +44,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     void OnLanguageChanged()
     {
         if (disposed) return;
+        foreach (var entry in history.SnapshotEntries())
+            entry.RaiseLocalizationChanged();
         Refresh();
         RaiseActionState();
         Notify(nameof(SearchMatchLabel), nameof(ClearButtonText), nameof(DeleteButtonText), nameof(DeleteRailText));
@@ -76,6 +78,15 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     [ObservableProperty] private bool deleteArmed;
 
     HistoryEntry? current;
+    HistoryEntry? suppressRestoreEntry;
+    string? armedConfirmStatus;
+
+    internal string? ConsumeArmedConfirmStatus()
+    {
+        var value = armedConfirmStatus;
+        armedConfirmStatus = null;
+        return value;
+    }
 
     /// <summary>
     /// The entry the star acts on. Kept apart from the list selection so a fresh translation can be starred,
@@ -148,7 +159,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
     public void SetSelection(IEnumerable<HistoryEntry> entries)
     {
-        Selection = [.. entries];
+        var next = entries as HistoryEntry[] ?? [.. entries];
+        var changed = Selection.Count != next.Length || !Selection.SequenceEqual(next);
+        Selection = next;
+        if (changed) Disarm();
         RaiseActionState();
     }
 
@@ -187,12 +201,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     };
     // short label: the rail is 210px and "Clear history" beside "Unfavorite" overflows the row
     public string ClearButtonText => ClearArmed
-        ? Loc.T("VM_History_ClearConfirmCount", history.Entries.Count)
+        ? Loc.T("VM_History_ClearConfirmCount", history.SnapshotEntries().Length)
         : Loc.T("VM_History_Clear");
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string ClearTip => ClearArmed
-        ? Loc.T("VM_History_ClearTipArmed", history.Entries.Count)
+        ? Loc.T("VM_History_ClearTipArmed", history.SnapshotEntries().Length)
         : Loc.T("VM_History_ClearTip");
 
     public string DeleteButtonText => DeleteArmed ? Loc.T("VM_History_ConfirmDelete") : Loc.T("VM_History_DeleteSelected");
@@ -241,7 +255,36 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     partial void OnSelectedEntryChanged(HistoryEntry? value)
     {
         Disarm();
-        if (value is not null) restore(value);
+        if (value is not null)
+        {
+            if (ReferenceEquals(value, suppressRestoreEntry))
+                suppressRestoreEntry = null;
+            else
+                restore(value);
+        }
+        RaiseActionState();
+    }
+
+    /// <summary>Selects <paramref name="entry"/> in the sidebar without restoring it into the workspace.</summary>
+    internal void SelectWithoutRestore(HistoryEntry entry)
+    {
+        if (entry is null) return;
+        if (ReferenceEquals(SelectedEntry, entry))
+        {
+            suppressRestoreEntry = null;
+            return;
+        }
+        suppressRestoreEntry = entry;
+        SelectedEntry = entry;
+        suppressRestoreEntry = null;
+    }
+
+    /// <summary>Disarms pending confirm actions and restores <paramref name="entry"/> into the workspace.</summary>
+    public void RestoreEntry(HistoryEntry entry)
+    {
+        if (entry is null) return;
+        Disarm();
+        restore(entry);
         RaiseActionState();
     }
 
@@ -256,10 +299,11 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             reportedSaveNotice = true;
         }
 
-        TotalCount = history.Entries.Count;
+        var snapshot = history.SnapshotEntries();
+        TotalCount = snapshot.Length;
         var favCount = 0;
         var spent = 0d;
-        foreach (var entry in history.Entries)
+        foreach (var entry in snapshot)
         {
             if (entry.Favorite) favCount++;
             spent += entry.Cost;
@@ -268,7 +312,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         HasSpend = spent > 0;
         SpendLabel = HasSpend ? Loc.T("VM_History_Spent", Pricing.CostLabel(spent)) : "";
 
-        ApplyFilter();
+        ApplyFilter(snapshot);
 
         Notify(nameof(SpendLabel), nameof(HasSpend), nameof(TotalCount), nameof(FavoritesCount),
             nameof(HasEntries), nameof(AllTabLabel), nameof(FavTabLabel),
@@ -281,16 +325,17 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         return reportedSaveNotice;
     }
 
-    void ApplyFilter()
+    void ApplyFilter(HistoryEntry[]? snapshot = null)
     {
+        var all = snapshot ?? history.SnapshotEntries();
         var query = SearchText?.Trim() ?? "";
         lastAppliedQuery = query;
         var tokens = query.Length == 0
             ? []
             : query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-        var wanted = new List<HistoryEntry>(history.Entries.Count);
-        foreach (var entry in history.Entries)
+        var wanted = new List<HistoryEntry>(all.Length);
+        foreach (var entry in all)
         {
             if (FavoritesOnly && !entry.Favorite) continue;
             if (tokens.Length == 0 || Matches(entry, tokens)) wanted.Add(entry);
@@ -366,11 +411,13 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     [RelayCommand(CanExecute = nameof(HasEntries))]
     void Clear()
     {
-        if (history.Entries.Count == 0) return;
+        if (history.SnapshotEntries().Length == 0) return;
         if (!ClearArmed)
         {
+            var confirm = Loc.T("VM_History_ClearConfirmStatus");
+            armedConfirmStatus = confirm;
             ClearArmed = true;
-            report(Loc.T("VM_History_ClearConfirmStatus"));
+            report(confirm);
             return;
         }
 
@@ -539,17 +586,18 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
         if (!DeleteArmed)
         {
+            var confirm = entries.Count == 1
+                ? Loc.T("VM_History_DeleteConfirmOne")
+                : Loc.T("VM_History_DeleteConfirmMany", entries.Count);
+            armedConfirmStatus = confirm;
             DeleteArmed = true;
             // the menu stays open on this click, so the confirm is the item now showing
-            report(entries.Count == 1
-                ? Loc.T("VM_History_DeleteConfirmOne")
-                : Loc.T("VM_History_DeleteConfirmMany", entries.Count));
+            report(confirm);
             return;
         }
 
-        foreach (var entry in entries) history.Entries.Remove(entry);
+        RunMutation(() => history.Remove(entries));
         if (current is not null && entries.Contains(current)) Current = null;
-        RunMutation(history.Save);
         SelectedEntry = null;
         SetSelection([]); // notify: CanAct must not stay true on the deleted rows
         if (!Refresh())

@@ -1794,4 +1794,1064 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    sealed class AuditTranslationProvider : ITranslationProvider
+    {
+        public Func<string, string, string, TranslationOptions, QualityTier, CancellationToken, Action<TokenUsage>?, Action<bool>?, IAsyncEnumerable<string>>? OnTranslate { get; init; }
+        public Func<string, string, string, TranslationOptions, QualityTier, ChunkContext, CancellationToken, Action<TokenUsage>?, Action<bool>?, IAsyncEnumerable<string>>? OnTranslateChunk { get; init; }
+        public Func<string, CancellationToken, Action<TokenUsage>?, Task<string>>? OnDetect { get; init; }
+        public Func<string, string, string, string, CancellationToken, Action<TokenUsage>?, Task<(string Source, string Translation)>>? OnTransliterate { get; init; }
+
+        public IAsyncEnumerable<string> TranslateAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+            OnTranslate is not null
+                ? OnTranslate(text, from, to, options, tier, ct, onUsage, onCut)
+                : SingleDelta("translated:" + text, onUsage);
+
+        public IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
+            ChunkContext context, CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+            OnTranslateChunk is not null
+                ? OnTranslateChunk(text, from, to, options, tier, context, ct, onUsage, onCut)
+                : TranslateAsync(text, from, to, options, tier, ct, onUsage, onCut);
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            OnDetect is not null ? OnDetect(text, ct, onUsage) : Task.FromResult("en");
+
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(("", new List<Alternative>()));
+
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(new List<WordInsight>());
+
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(existing);
+
+        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            OnTransliterate is not null ? OnTransliterate(text, translation, from, to, ct, onUsage) : Task.FromResult(("", ""));
+
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(source);
+
+        static async IAsyncEnumerable<string> SingleDelta(string delta, Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false));
+            yield return delta;
+        }
+    }
+
+    sealed class AuditSpeechProvider(TaskCompletionSource? speakStarted = null, TaskCompletionSource? speakRelease = null) : ISpeechProvider
+    {
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("dictated words");
+
+        public async Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            speakStarted?.TrySetResult();
+            if (speakRelease is not null)
+                await speakRelease.Task.WaitAsync(ct);
+            return ([1, 2, 3], "audio/mpeg", 0.0);
+        }
+    }
+
+    sealed class MemoryClipboardHost : TranslateViewModel.IKeyboardHost
+    {
+        public string? Text { get; set; }
+        public void FocusInput() { }
+        public Task OpenSettingsAsync() => Task.CompletedTask;
+        public Task<string?> GetClipboardTextAsync() => Task.FromResult(Text);
+        public Task<bool> SetClipboardTextAsync(string text) { Text = text; return Task.FromResult(true); }
+    }
+
+    [Fact]
+    public async Task SameLanguagePreflightAndExceptionClearStaleState()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "ru",
+                InputPricePerMTok = 3,
+                OutputPricePerMTok = 15,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            // Use explicit streaming provider so OutputText is populated.
+            var streamingStub = new AuditTranslationProvider
+            {
+                OnTranslate = (text, _, _, _, _, ct, onUsage, _) => StreamParts(["Привет"], onUsage, ct),
+                OnDetect = (_, _, _) => Task.FromResult("ru"),
+                OnTransliterate = (_, _, _, _, _, _) => Task.FromResult(("hello", "privet")),
+            };
+            using var coordinator = new TranslationCoordinator(streamingStub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+            Assert.Equal("Привет", vm.OutputText);
+            Assert.Equal("privet", vm.TranslitTarget);
+            Assert.True(vm.Usage.HasUsage);
+            Assert.NotNull(vm.History.Current);
+            vm.History.SelectedEntry = vm.History.Current;
+
+            // 1. Local preflight detects same-language ("Привет" -> ru) and clears stale workspace state.
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "auto");
+            vm.InputText = "Привет";
+            Assert.True(vm.IsStale);
+            await vm.TranslateAsync();
+
+            Assert.Equal("", vm.OutputText);
+            Assert.Equal("", vm.TranslitSource);
+            Assert.Equal("", vm.TranslitTarget);
+            Assert.False(vm.Usage.HasUsage);
+            Assert.Null(vm.History.Current);
+            Assert.Null(vm.History.SelectedEntry);
+            Assert.Empty(vm.History.Selection);
+            Assert.False(vm.IsStale);
+            Assert.False(vm.IsError);
+            Assert.Contains("Russian", vm.Status, StringComparison.OrdinalIgnoreCase);
+
+            // 2. Seed previous output/usage/selection again, then trigger remote SameLanguageException
+            //    with an ambiguous 2-char input so local detector defers to DetectAsync -> "ru".
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+            vm.History.SelectedEntry = vm.History.Current;
+            Assert.True(vm.Usage.HasUsage);
+
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "auto");
+            vm.InputText = "ab";
+            await vm.TranslateAsync();
+
+            Assert.Equal("", vm.OutputText);
+            Assert.False(vm.Usage.HasUsage);
+            Assert.Null(vm.History.Current);
+            Assert.Null(vm.History.SelectedEntry);
+            Assert.False(vm.IsStale);
+            Assert.False(vm.LanguageHintIsWarn);
+            Assert.Equal(Loc.T("VM_Translate_AlreadyInLanguageHint", LanguageNames.Label("ru")), vm.LanguageHint);
+            Assert.False(vm.IsError);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> StreamParts(string[] parts, Action<TokenUsage>? onUsage,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            foreach (var p in parts)
+                yield return p;
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false));
+        }
+    }
+
+    [Fact]
+    public async Task FailedOrEmptyCancelledRunResetsUsageAndClearsSelection()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var seeded = new HistoryEntry { From = "en", To = "de", Source = "seed", Output = "Saat", PromptTokens = 50, CompletionTokens = 25 };
+            history.Add(seeded);
+
+            var fail = true;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, _, _) => fail ? ThrowBeforeYield(ct) : WaitUntilCancel(ct),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            // Select seeded entry so Usage and SelectedEntry are both populated, then fail a new run.
+            vm.History.SelectedEntry = seeded;
+            Assert.True(vm.Usage.HasUsage);
+            Assert.Same(seeded, vm.History.SelectedEntry);
+
+            vm.InputText = "new text that fails";
+            await vm.TranslateAsync();
+
+            Assert.False(vm.Usage.HasUsage);
+            Assert.Null(vm.History.Current);
+            Assert.Null(vm.History.SelectedEntry);
+            Assert.Empty(vm.History.Selection);
+            Assert.True(vm.IsError);
+
+            // Clicking/selecting seeded entry again must fire restore.
+            vm.History.SelectedEntry = seeded;
+            Assert.Equal("seed", vm.InputText);
+            Assert.True(vm.Usage.HasUsage);
+
+            // Empty cancellation (before any token streams) must also clear Usage and SelectedEntry.
+            fail = false;
+            vm.InputText = "cancel before token";
+            var running = vm.TranslateAsync();
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            vm.Cancel();
+            await running;
+
+            Assert.Null(vm.History.SelectedEntry);
+            Assert.Empty(vm.History.Selection);
+            Assert.Null(vm.History.Current);
+            Assert.False(vm.Usage.HasUsage);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> ThrowBeforeYield([EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            throw new HttpRequestException("provider error");
+#pragma warning disable CS0162
+            yield break;
+#pragma warning restore CS0162
+        }
+
+        static async IAsyncEnumerable<string> WaitUntilCancel([EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
+    }
+
+    [Fact]
+    public async Task ChunkFailureRestoresPartialOutputPlainAndMasked()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                ChunkThreshold = 30,
+                InputPricePerMTok = 3,
+                OutputPricePerMTok = 15,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslateChunk = (text, _, _, _, _, ctx, ct, onUsage, _) =>
+                    ctx.Index == 0
+                        ? GoodChunk(text.Contains("⟪SECRET_", StringComparison.Ordinal) ? text.Replace("First", "Erste", StringComparison.Ordinal) : "Erster Teil.", onUsage)
+                        : BrokenSecondChunk(),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history) { MaxChunkChars = 30 };
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            // 1. Plain multi-chunk failure restores chunkEx.PartialOutput (no broken chunk 2 text).
+            vm.InputText = "First chunk sentence here.\n\nSecond chunk sentence here.";
+            await vm.TranslateAsync();
+
+            Assert.Equal("Erster Teil.", vm.OutputText);
+            Assert.DoesNotContain("broken", vm.OutputText, StringComparison.Ordinal);
+            Assert.True(vm.IsError);
+            Assert.True(vm.CanRetry);
+            Assert.True(vm.Usage.HasUsage);
+
+            // 2. Masked multi-chunk failure restores session.Restore(chunkEx.PartialOutput).
+            var secret = "sk-1234567890abcdef1234567890abcdef";
+            vm.InputText = $"First {secret}.\n\nSecond paragraph that splits cleanly.";
+            Assert.True(vm.IsSecretBlocked);
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+
+            Assert.Equal($"Erste {secret}.", vm.OutputText);
+            Assert.DoesNotContain("broken", vm.OutputText, StringComparison.Ordinal);
+            Assert.True(vm.IsError);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> GoodChunk(string text, Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(200, 100, Estimated: false));
+            yield return text;
+        }
+
+        static async IAsyncEnumerable<string> BrokenSecondChunk()
+        {
+            await Task.Yield();
+            yield return "broken partial delta";
+            throw new HttpRequestException("chunk 2 failure");
+        }
+    }
+
+    [Fact]
+    public async Task MaskedMidStreamCancelPopulatesEstimatedUsage()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var firstDeltaSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, _, _) => StreamThenWait(firstDeltaSent, ct),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "Hello sk-1234567890abcdef1234567890abcdef world";
+            Assert.True(vm.CanMaskSecret);
+
+            var runTask = vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            await firstDeltaSent.Task;
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            vm.Cancel();
+            await runTask;
+
+            Assert.True(vm.Usage.HasUsage);
+            Assert.Contains("tokens", vm.Usage.UsageLabel, StringComparison.Ordinal);
+            Assert.Equal(Loc.T("VM_Translate_Cancelled"), vm.Status);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> StreamThenWait(TaskCompletionSource sent,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            yield return "Hal";
+            await Task.Delay(80, ct);
+            yield return "lo ";
+            sent.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreClearsSecretGuardManualTargetAndMatchesIsoCaseInsensitively()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "auto",
+                TargetLang = "de",
+                LanguageRulesInMainWindow = true,
+                LanguageRouteRules = [new LanguageRouteRule { SourceIso = "ja", TargetIso = "fr", Enabled = true }],
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            string? seenTo = null;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, to, _, _, _, onUsage, _) =>
+                {
+                    seenTo = to;
+                    return ReturnOne("ok", onUsage);
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            var secretEntry = new HistoryEntry
+            {
+                From = "EN",
+                To = "DE",
+                Source = "use sk-1234567890abcdef1234567890abcdef here",
+                Output = "benutze key",
+            };
+            var otherEntry = new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "other sk-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+                Output = "anderer",
+            };
+            var japaneseEntry = new HistoryEntry
+            {
+                From = "auto",
+                To = "de",
+                Source = "こんにちは世界",
+                Output = "Hallo Welt",
+            };
+            history.Add(secretEntry);
+            history.Add(otherEntry);
+            history.Add(japaneseEntry);
+
+            // 1. Allow secret on otherEntry, then restore secretEntry -> secret must still be blocked & uppercase ISOs matched.
+            vm.InputText = otherEntry.Source;
+            await vm.TranslateAnywayCommand.ExecuteAsync(null);
+            Assert.False(vm.IsSecretBlocked);
+
+            vm.History.SelectedEntry = secretEntry;
+            Assert.True(vm.IsSecretBlocked);
+            Assert.Equal("en", vm.SourceSelected?.Iso);
+            Assert.Equal("de", vm.TargetSelected?.Iso);
+
+            // 2. Allow secret on secretEntry while keeping InputText == secretEntry.Source, then re-restore secretEntry
+            //    directly -> RefreshSecretDetection must run even though InputText did not change.
+            await vm.TranslateAnywayCommand.ExecuteAsync(null);
+            Assert.False(vm.IsSecretBlocked);
+            vm.History.RestoreEntry(secretEntry);
+            Assert.True(vm.IsSecretBlocked);
+
+            // 3. Set manualTargetForText on Japanese input, then restore japaneseEntry -> manualTargetForText must clear
+            //    so the ja -> fr route rule applies again when translating.
+            vm.InputText = japaneseEntry.Source;
+            vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "en");
+            vm.History.RestoreEntry(japaneseEntry);
+            await vm.TranslateAsync();
+            Assert.Equal("fr", seenTo);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> ReturnOne(string delta, Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
+            yield return delta;
+        }
+    }
+
+    [Fact]
+    public async Task StaleTransliterationSavesToEntryWithoutPollutingView()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "ja",
+                TargetLang = "en",
+                Transliteration = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var translitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var translitRelease = new TaskCompletionSource<(string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, _, onUsage, _) => Yield("Hello", onUsage),
+                OnTransliterate = async (_, _, _, _, _, _) =>
+                {
+                    translitStarted.TrySetResult();
+                    return await translitRelease.Task;
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "こんにちは";
+            await vm.TranslateAsync();
+            await translitStarted.Task;
+            var entry = vm.History.Current!;
+            Assert.NotNull(entry);
+
+            // User edits InputText before transliteration completes -> view becomes stale.
+            vm.InputText = "こんにちは!";
+            Assert.True(vm.IsStale);
+
+            translitRelease.TrySetResult(("konnichiwa", "hello"));
+            await vm.WhenIdleAsync();
+            for (var i = 0; i < 50 && entry.TranslitTarget.Length == 0; i++)
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+
+            Assert.Equal("hello", entry.TranslitTarget);
+            Assert.Equal("", vm.TranslitTarget);
+            Assert.False(vm.HasTranslitTarget);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> Yield(string text, Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            yield return text;
+        }
+    }
+
+    [Fact]
+    public async Task SettingsProviderChangeMarksStaleAndPickModelPreservesChoiceStatus()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Tier = QualityTier.Standard,
+                StandardModel = "m1",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m1", ExtraModels = ["m2", "m3"] }],
+            };
+            using var history = new History(dir);
+            var stub = new AuditTranslationProvider();
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            Assert.False(vm.IsStale);
+
+            // PickModel keeps choice.Label in Status while marking output stale.
+            vm.PickModel(new ModelChoice("p", "m2", "m2", false));
+            Assert.Equal("m2", vm.Status);
+            Assert.True(vm.IsStale);
+
+            // Re-translate under Standard tier (no override) then change Settings model and refresh with showStaleStatus: true.
+            vm.Chrome.SelectStandardTierCommand.Execute(null);
+            await vm.TranslateAsync();
+            Assert.False(vm.IsStale);
+
+            settings.StandardModel = "m3";
+            vm.RefreshProviderLabel(showStaleStatus: true);
+            Assert.True(vm.IsStale);
+            Assert.True(vm.ShowStaleStatus);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task LiveRepricingSurvivesPostTranslationAddUsageAndNegativePriceClamps()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "ja",
+                TargetLang = "en",
+                Transliteration = true,
+                InputPricePerMTok = 3,
+                OutputPricePerMTok = 15,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, _, onUsage, _) => YieldWithUsage(1000, 500, onUsage),
+                OnTransliterate = (_, _, _, _, _, onUsage) =>
+                {
+                    onUsage?.Invoke(new TokenUsage(1000, 500, Estimated: false));
+                    return Task.FromResult(("konnichiwa", "hello"));
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            vm.InputText = "こんにちは";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            Assert.Equal("hello", vm.TranslitTarget);
+            Assert.Equal(2000, vm.History.Current!.PromptTokens);
+            Assert.Equal(1000, vm.History.Current!.CompletionTokens);
+
+            // Live repricing must still update UsageLabel after transliteration AddUsage ran.
+            vm.Usage.InputPrice = 30m;
+            Assert.Contains("0.0750", vm.Usage.UsageLabel, StringComparison.Ordinal);
+
+            // Clamped negative/null price when already 0 must still raise PropertyChanged.
+            vm.Usage.InputPrice = 0m;
+            vm.Usage.OutputPrice = 0m;
+            var changed = new List<string>();
+            vm.Usage.PropertyChanged += (_, e) => { if (e.PropertyName is not null) changed.Add(e.PropertyName); };
+            vm.Usage.InputPrice = -5m;
+            vm.Usage.OutputPrice = null;
+            Assert.Equal(0m, vm.Usage.InputPrice);
+            Assert.Equal(0m, vm.Usage.OutputPrice);
+            Assert.Contains(nameof(UsageViewModel.InputPrice), changed);
+            Assert.Contains(nameof(UsageViewModel.OutputPrice), changed);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> YieldWithUsage(int p, int c, Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(p, c, Estimated: false));
+            yield return "Hello";
+        }
+    }
+
+    [Fact]
+    public async Task CopyStatusTimerDoesNotClobberStaleTransitionOrReappearOnRevert()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            using var coordinator = new TranslationCoordinator(new AuditTranslationProvider(), settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer())
+            {
+                KeyboardHost = new MemoryClipboardHost(),
+            };
+
+            vm.InputText = "hello";
+            await vm.TranslateAsync();
+            Assert.False(vm.IsStale);
+
+            await vm.CopyOutputAsync();
+            var copiedLabel = Loc.T("VM_Translate_Copied");
+            Assert.Equal(copiedLabel, vm.Status);
+
+            // Edit input right after copy -> stale status takes over.
+            vm.InputText = "hello edited";
+            Assert.True(vm.IsStale);
+            Assert.True(vm.ShowStaleStatus);
+
+            // Wait past the 2s copy timer -> ShowStaleStatus must remain true.
+            await Task.Delay(2300, TestContext.Current.CancellationToken);
+            Assert.True(vm.ShowStaleStatus);
+            Assert.NotEqual(copiedLabel, vm.StatusDisplay);
+
+            // Revert input back to shownSource -> StatusDisplay must not revert to "Copied".
+            vm.InputText = "hello";
+            Assert.False(vm.IsStale);
+            Assert.NotEqual(copiedLabel, vm.StatusDisplay);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task TranslateStartStopsSpeechAndDictationAndClearSilencesSpeakAndMaskedHonorsTruncated()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                CacheSound = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+
+            var speakStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var speakRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var speech = new AuditSpeechProvider(speakStarted, speakRelease);
+
+            var failMasked = false;
+            var truncateMasked = false;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, onCut) =>
+                {
+                    if (failMasked) throw new HttpRequestException("masked fail");
+                    return StreamMasked(truncateMasked, onUsage, onCut);
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            var recorder = new FakeRecorder();
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                speech, new StubCatalog(), recorder, new FakePlayer());
+
+            // 1. ClearInput silences Speak ("Playback stopped" must not overwrite cleared Status).
+            vm.OutputText = "Hallo";
+            var speakTask = vm.Speak.ToggleCommand.ExecuteAsync(null);
+            await speakStarted.Task;
+            vm.ClearInputCommand.Execute(null);
+            await speakTask;
+            Assert.Equal("", vm.Status);
+
+            // 2. Starting TranslateAsync silently stops active Speak and discards active Dictation.
+            var speakStarted2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var speakRelease2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var vm2 = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(speakStarted2, speakRelease2), new StubCatalog(), recorder, new FakePlayer());
+            vm2.OutputText = "Hallo";
+            var speakTask2 = vm2.Speak.ToggleCommand.ExecuteAsync(null);
+            await speakStarted2.Task;
+            vm2.Dictation.ToggleMicCommand.Execute(null);
+            Assert.True(vm2.Dictation.IsRecording);
+
+            vm2.InputText = "hello";
+            await vm2.TranslateAsync();
+            await speakTask2;
+            Assert.False(vm2.Speak.IsFetching);
+            Assert.False(vm2.Speak.IsSpeaking);
+            Assert.False(vm2.Dictation.IsRecording);
+            Assert.NotEqual(Loc.T("VM_Speak_Stopped"), vm2.Status);
+            Assert.NotEqual(Loc.T("VM_Dictation_RecordingDiscarded"), vm2.Status);
+
+            // 3. Masked translation honors outcome.Truncated and hides CanRetry when IsSecretBlocked.
+            truncateMasked = true;
+            vm2.InputText = "hello sk-1234567890abcdef1234567890abcdef";
+            await vm2.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            Assert.Contains("output limit reached", vm2.Status, StringComparison.OrdinalIgnoreCase);
+
+            truncateMasked = false;
+            failMasked = true;
+            vm2.InputText = "fail sk-9999999999abcdef9999999999abcdef";
+            Assert.True(vm2.IsSecretBlocked);
+            await vm2.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            Assert.True(vm2.IsError);
+            Assert.False(vm2.CanRetry);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> StreamMasked(bool truncated, Action<TokenUsage>? onUsage, Action<bool>? onCut)
+        {
+            await Task.Yield();
+            if (truncated) onCut?.Invoke(true);
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            yield return "Hallo";
+        }
+    }
+
+    [Fact]
+    public void DualRecoveryNoticeCombinesNoticesAndSetsIsError()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            using (var seed = new History(dir))
+            {
+                seed.Add(new HistoryEntry { From = "en", To = "de", Source = "a", Output = "b" });
+            }
+            // Corrupt history.db so history.RecoveryNotice is non-null.
+            var dbPath = Path.Combine(dir, "history.db");
+            var bytes = File.ReadAllBytes(dbPath);
+            bytes[^3] ^= 0xFF;
+            File.WriteAllBytes(dbPath, bytes);
+
+            using var history = new History(dir);
+            history.Load();
+            Assert.NotNull(history.RecoveryNotice);
+
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                RecoveryNotice = "Settings file could not be read.",
+            };
+            using var coordinator = new TranslationCoordinator(new AuditTranslationProvider(), settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            Assert.True(vm.IsError);
+            Assert.Contains(history.RecoveryNotice!, vm.Status, StringComparison.Ordinal);
+            Assert.Contains("Settings file could not be read.", vm.Status, StringComparison.Ordinal);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task TtfbEditMarksStaleWhileAutoRouteRuleDuringDetectDoesNot()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-ttfb-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Tier = QualityTier.Standard,
+                LanguageRulesInMainWindow = true,
+                LanguageRouteRules = [new LanguageRouteRule { SourceIso = "ja", TargetIso = "fr", Enabled = true }],
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+
+            var ttfbStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ttfbRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var useGate = true;
+            var stub = new AuditTranslationProvider
+            {
+                OnDetect = (_, _, _) => Task.FromResult("ja"),
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) =>
+                    useGate ? GateThenStream(ttfbStarted, ttfbRelease, onUsage, ct) : InstantStream(onUsage),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            // 1. Editing InputText and Tier during TTFB before the first token arrives must mark the finished result stale.
+            vm.InputText = "hello";
+            var runTask = vm.TranslateAsync();
+            await ttfbStarted.Task;
+
+            vm.InputText = "hello edited during TTFB";
+            vm.Chrome.SelectBasicTierCommand.Execute(null);
+            ttfbRelease.TrySetResult();
+            await runTask;
+
+            Assert.Equal("Hallo", vm.OutputText);
+            Assert.True(vm.IsStale);
+            Assert.True(vm.ShowStaleBanner);
+            Assert.False(vm.ExtrasEnabled);
+
+            // 2. Auto-routing resolveTarget changing Target during DetectAsync (without user editing languages) must NOT mark stale.
+            useGate = false;
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "auto");
+            vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+            vm.InputText = "ab"; // short ambiguous text -> DetectAsync returns "ja" -> route rule picks "fr"
+            await vm.TranslateAsync();
+
+            Assert.Equal("fr", vm.TargetSelected?.Iso);
+            Assert.False(vm.IsStale);
+            Assert.False(vm.ShowStaleBanner);
+            Assert.True(vm.ExtrasEnabled);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> GateThenStream(TaskCompletionSource started, TaskCompletionSource release,
+            Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            yield return "Hallo";
+        }
+
+        static async IAsyncEnumerable<string> InstantStream(Action<TokenUsage>? onUsage)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            yield return "Bonjour";
+        }
+    }
+
+    [Fact]
+    public async Task RestoreAndLoadFromQuickTranslateClearBackgroundRunningStatusWhenRunFinishesOrCancels()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-bg-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var saved = new HistoryEntry { From = "en", To = "de", Source = "saved", Output = "gespeichert" };
+            history.Add(saved);
+
+            var bgStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var bgRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelMode = false;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) =>
+                    cancelMode ? WaitUntilCancelled(bgStarted, ct) : WaitThenComplete(bgStarted, bgRelease, onUsage, ct),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            // 1. Restore while history-saving TranslateAsync is in flight, then let background run finish.
+            vm.InputText = "background source";
+            var run1 = vm.TranslateAsync();
+            await bgStarted.Task;
+            Assert.True(vm.IsBusy);
+
+            vm.History.SelectedEntry = saved;
+            Assert.Equal(Loc.T("VM_Translate_RestoredRunningInBackground"), vm.Status);
+            Assert.True(vm.IsBusy);
+
+            bgRelease.TrySetResult();
+            await run1;
+
+            Assert.False(vm.IsBusy);
+            Assert.Equal(Loc.T("VM_Translate_RestoredFromHistory"), vm.Status);
+            Assert.Equal("gespeichert", vm.OutputText);
+            Assert.Contains(history.Entries, e => e.Source == "background source" && e.Output == "Hintergrund");
+
+            // 2. LoadFromQuickTranslate while history-saving TranslateAsync is in flight, then cancel background run.
+            bgStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            cancelMode = true;
+            vm.InputText = "cancel in background";
+            var run2 = vm.TranslateAsync();
+            await bgStarted.Task;
+            Assert.True(vm.IsBusy);
+
+            vm.LoadFromQuickTranslate("quick src", "en", "de", entry: null, outputOverride: "schnelle Quelle");
+            Assert.Equal(Loc.T("VM_Translate_RestoredRunningInBackground"), vm.Status);
+
+            vm.Cancel();
+            await run2;
+
+            Assert.False(vm.IsBusy);
+            Assert.Equal("", vm.Status);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> WaitThenComplete(TaskCompletionSource started, TaskCompletionSource release,
+            Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            yield return "Hintergrund";
+        }
+
+        static async IAsyncEnumerable<string> WaitUntilCancelled(TaskCompletionSource started,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
+    }
+
+    [Fact]
+    public async Task RapidTranslateCancelRestoreClearSwapSequenceStaysConsistent()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-rapid-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var seed = new HistoryEntry { From = "en", To = "fr", Source = "bonjour seed", Output = "hello seed" };
+            history.Add(seed);
+
+            var call = 0;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, from, to, _, _, token, onUsage, _) =>
+                {
+                    var id = Interlocked.Increment(ref call);
+                    return StreamFast(id, from, to, onUsage, token);
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            for (var i = 0; i < 5; i++)
+            {
+                vm.InputText = $"msg-{i}";
+                var t1 = vm.TranslateAsync();
+                await Task.Yield();
+                vm.Cancel();
+                await t1;
+
+                vm.History.RestoreEntry(seed);
+                Assert.Equal("bonjour seed", vm.InputText);
+
+                vm.ClearInputCommand.Execute(null);
+                Assert.Equal("", vm.InputText);
+                Assert.Equal("", vm.OutputText);
+
+                vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+                vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+                if (vm.SwapCommand.CanExecute(null))
+                    vm.SwapCommand.Execute(null);
+
+                vm.InputText = $"final-{i}";
+                await vm.TranslateAsync();
+                Assert.False(vm.IsBusy);
+                Assert.StartsWith("ok:", vm.OutputText, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> StreamFast(int id, string from, string to, Action<TokenUsage>? onUsage,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Delay(5, ct);
+            onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
+            yield return $"ok:{id}:{from}->{to}";
+        }
+    }
 }

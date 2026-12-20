@@ -1,9 +1,20 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq;
 using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -190,6 +201,486 @@ public partial class UiTests
             finally
             {
                 main.Close();
+            }
+        });
+    }
+
+    public class UiDropFileProxy : DispatchProxy
+    {
+        public string FileName { get; set; } = "";
+        public string? LocalPath { get; set; }
+        public byte[] Bytes { get; set; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "get_Name" => FileName,
+            "get_Path" => LocalPath is not null ? new Uri(LocalPath) : new Uri($"file:///virtual/{FileName}"),
+            "TryGetLocalPath" => LocalPath,
+            "OpenReadAsync" => Task.FromResult<Stream>(new MemoryStream(Bytes, writable: false)),
+            "Dispose" => null,
+            _ => null,
+        };
+    }
+
+    static IStorageFile MakeDropFile(string name, string? localPath = null, byte[]? bytes = null)
+    {
+        var proxy = DispatchProxy.Create<IStorageFile, UiDropFileProxy>();
+        var handler = (UiDropFileProxy)(object)proxy;
+        handler.FileName = name;
+        handler.LocalPath = localPath;
+        handler.Bytes = bytes ?? [];
+        return proxy;
+    }
+
+    static Point CenterInWindow(Visual target, Window window) =>
+        target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+
+    [AvaloniaFact]
+    public async Task MainWindow_DragDropHighlightFilePrecedenceMultiFileAndErrorClear()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var file1 = Path.Combine(home, "first.txt");
+            var file2 = Path.Combine(home, "second.txt");
+            await File.WriteAllTextAsync(file1, "dropped file content");
+            await File.WriteAllTextAsync(file2, "second file content");
+
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var overlay = main.FindControl<Border>("DropHighlightOverlay")!;
+                Assert.False(overlay.IsVisible);
+
+                // 1. UX-01: DragOver toggles highlight on; DragLeave hides it.
+                var hoverData = new DataTransfer();
+                hoverData.Add(DataTransferItem.CreateFile(MakeDropFile("first.txt", localPath: file1)));
+                var dragOver = new DragEventArgs(DragDrop.DragOverEvent, hoverData, main, new Point(40, 40), KeyModifiers.None);
+                main.RaiseEvent(dragOver);
+                Pump(4);
+                Assert.True(overlay.IsVisible);
+                Assert.Equal(DragDropEffects.Copy, dragOver.DragEffects);
+
+                main.RaiseEvent(new DragEventArgs(DragDrop.DragLeaveEvent, hoverData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(4);
+                Assert.False(overlay.IsVisible);
+
+                // 2. BUG-11: Drop with both File and Text prefers File over Text, and hides highlight.
+                var mixedData = new DataTransfer();
+                mixedData.Add(DataTransferItem.CreateText(@"C:\fake\path-should-not-paste.txt"));
+                mixedData.Add(DataTransferItem.CreateFile(MakeDropFile("first.txt", localPath: file1)));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, mixedData, main, new Point(40, 40), KeyModifiers.None));
+                Assert.True(overlay.IsVisible);
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, mixedData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(8);
+                Assert.False(overlay.IsVisible);
+                Assert.Equal("dropped file content", main.ViewModel.InputText);
+
+                // 3. BUG-11: Valid drop clears prior IsError, without wiping active busy status when not an error.
+                var binaryData = new DataTransfer();
+                binaryData.Add(DataTransferItem.CreateFile(MakeDropFile("bad.bin", bytes: [0x41, 0x00, 0x42])));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, binaryData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(8);
+                Assert.True(main.ViewModel.IsError);
+
+                var validData = new DataTransfer();
+                validData.Add(DataTransferItem.CreateFile(MakeDropFile("first.txt", localPath: file1)));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, validData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(8);
+                Assert.False(main.ViewModel.IsError);
+                Assert.Equal("dropped file content", main.ViewModel.InputText);
+
+                // Busy non-error status survives valid text drop.
+                main.ViewModel.Status = "Translating…";
+                main.ViewModel.IsBusy = true;
+                var textData = new DataTransfer();
+                textData.Add(DataTransferItem.CreateText("dropped while busy"));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, textData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(6);
+                Assert.Equal("dropped while busy", main.ViewModel.InputText);
+                Assert.Equal("Translating…", main.ViewModel.Status);
+                main.ViewModel.IsBusy = false;
+
+                // 4. BUG-11: Multi-file drop loads first file and shows localized multi-file notice.
+                var multiData = new DataTransfer();
+                multiData.Add(DataTransferItem.CreateFile(MakeDropFile("first.txt", localPath: file1)));
+                multiData.Add(DataTransferItem.CreateFile(MakeDropFile("second.txt", localPath: file2)));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, multiData, main, new Point(40, 40), KeyModifiers.None));
+                Pump(8);
+                Assert.Equal("dropped file content", main.ViewModel.InputText);
+                Assert.Equal(Loc.T("Main_DropMultiFileNotice", "first.txt", 1), main.ViewModel.Status);
+                Assert.False(main.ViewModel.IsError);
+            }
+            finally
+            {
+                main.ForceClose();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_DropDirectlyOnInputBoxOutputBoxAndWhileRecordingWorks()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var file = Path.Combine(home, "direct.txt");
+            await File.WriteAllTextAsync(file, "dropped directly on textbox", ct);
+
+            using var services = AppServices.Create();
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.Providers.Add(new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1", Model = "m1" });
+            });
+            var main = services.GetRequiredService<MainWindow>();
+            main.ViewModel.RefreshProviderLabel();
+            main.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var workspace = main.FindControl<TranslationWorkspace>("WorkspaceView")!;
+                var inputBox = workspace.FindControl<TextBox>("InputBox")!;
+                var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
+
+                // Drop onto InputBox directly
+                var data1 = new DataTransfer();
+                data1.Add(DataTransferItem.CreateFile(MakeDropFile("direct.txt", localPath: file)));
+                inputBox.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, data1, inputBox, new Point(10, 10), KeyModifiers.None));
+                Dispatcher.UIThread.RunJobs();
+                inputBox.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data1, inputBox, new Point(10, 10), KeyModifiers.None));
+                for (var i = 0; i < 10; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10, ct);
+                }
+                Assert.Equal("dropped directly on textbox", main.ViewModel.InputText);
+
+                // Drop onto OutputBox directly
+                main.ViewModel.InputText = "before output drop";
+                var data2 = new DataTransfer();
+                data2.Add(DataTransferItem.CreateFile(MakeDropFile("direct.txt", localPath: file)));
+                outputBox.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data2, outputBox, new Point(10, 10), KeyModifiers.None));
+                for (var i = 0; i < 10; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10, ct);
+                }
+                Assert.Equal("dropped directly on textbox", main.ViewModel.InputText);
+
+                // Drop while Dictation.IsRecording preserves active recording status
+                main.ViewModel.Dictation.ToggleMicCommand.Execute(null);
+                Assert.True(main.ViewModel.Dictation.IsRecording);
+                var recStatus = main.ViewModel.Status;
+                main.ViewModel.InputText = "before rec drop";
+                var data3 = new DataTransfer();
+                data3.Add(DataTransferItem.CreateText("dropped during recording"));
+                main.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data3, main, new Point(10, 10), KeyModifiers.None));
+                for (var i = 0; i < 6; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10, ct);
+                }
+                Assert.Equal("dropped during recording", main.ViewModel.InputText);
+                Assert.Equal(recStatus, main.ViewModel.Status);
+                main.ViewModel.Dictation.DiscardRecording();
+            }
+            finally
+            {
+                main.ForceClose();
+            }
+        });
+    }
+
+    sealed class UiBlockingProvider : ITranslationProvider
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("en");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", ""));
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_KeyboardPopupsContextFlyoutEscDisarmAndModelessPopover()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            var blocking = new UiBlockingProvider();
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton<ITranslationProvider>(blocking);
+            using var services = collection.BuildServiceProvider();
+
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.SourceLang = "en";
+                s.TargetLang = "de";
+                s.Providers.Add(new ProviderConfig { Name = "p", BaseUrl = "https://example.invalid/v1", Model = "m1" });
+                s.Options.Presets.Add(new TranslationPreset { Id = "p1", Name = "Formal", Formality = Formality.Formal });
+            });
+            var history = services.GetRequiredService<History>();
+            history.Add(new HistoryEntry { From = "en", To = "de", Source = "one", Output = "eins" });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.ViewModel.History.Refresh();
+            main.ViewModel.Presets.Reload();
+            main.ViewModel.RefreshProviderLabel();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var sidebar = main.FindControl<HistorySidebar>("SidebarView")!;
+                var clearBtn = sidebar.FindControl<IconButton>("ClearHistoryButton")!;
+                var optionsBar = main.FindControl<TranslationOptionsBar>("OptionsBarView")!;
+                var deletePresetBtn = optionsBar.FindControl<IconButton>("DeletePresetButton")!;
+                var workspace = main.FindControl<TranslationWorkspace>("WorkspaceView")!;
+                var inputBox = workspace.FindControl<TextBox>("InputBox")!;
+                var header = main.FindControl<MainHeader>("HeaderView")!;
+                var modelButton = header.FindControl<Button>("ModelButton")!;
+
+                // Start an active translation so Esc cancellation would be observable via IsBusy.
+                main.ViewModel.InputText = "hello";
+                var translateTask = main.ViewModel.TranslateAsync();
+                await blocking.Started.Task;
+                Pump(4);
+                Assert.True(main.ViewModel.IsBusy);
+
+                // 1. Arm ClearHistoryButton and focus it -> Esc disarms without cancelling translation.
+                clearBtn.Focus();
+                clearBtn.Command!.Execute(clearBtn.CommandParameter);
+                Pump(4);
+                Assert.True(main.ViewModel.History.ClearArmed);
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                Assert.False(main.ViewModel.History.ClearArmed);
+                Assert.True(main.ViewModel.IsBusy);
+
+                // 2. Arm Presets.DeleteArmed inside OptionsBarView -> Esc disarms without cancelling translation.
+                main.ViewModel.Chrome.OptionsVisible = true;
+                main.ViewModel.Presets.SelectedPreset = main.ViewModel.Presets.Items[0];
+                Pump(4);
+                deletePresetBtn.Focus();
+                deletePresetBtn.Command!.Execute(deletePresetBtn.CommandParameter);
+                Pump(4);
+                Assert.True(main.ViewModel.Presets.DeleteArmed);
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                Assert.False(main.ViewModel.Presets.DeleteArmed);
+                Assert.True(main.ViewModel.IsBusy);
+
+                // 3. Open InputBox.ContextFlyout -> Esc must not cancel active translation.
+                Assert.NotNull(inputBox.ContextFlyout);
+                inputBox.ContextFlyout!.ShowAt(inputBox);
+                Pump(4);
+                Assert.True(inputBox.ContextFlyout.IsOpen);
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                Assert.True(main.ViewModel.IsBusy);
+                inputBox.ContextFlyout.Hide();
+                Pump(4);
+
+                // 4. Open light-dismiss ModelButton.Flyout -> Ctrl+B must NOT toggle sidebar.
+                var modelFlyout = Assert.IsType<Flyout>(modelButton.Flyout);
+                var sidebarBefore = main.ViewModel.Chrome.SidebarVisible;
+                modelFlyout.ShowAt(modelButton);
+                Pump(4);
+                Assert.True(modelFlyout.IsOpen);
+                main.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control);
+                Pump(4);
+                Assert.Equal(sidebarBefore, main.ViewModel.Chrome.SidebarVisible);
+                modelFlyout.Hide();
+                Pump(4);
+
+                // Cancel active translation cleanly first (verifying plain Esc cancels when nothing else intercepts).
+                inputBox.Focus();
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                await WithTimeout(translateTask, "cancel active translation");
+                Assert.False(main.ViewModel.IsBusy);
+
+                // 5. Park modeless WordInsightPopup open -> Ctrl+B still toggles sidebar, while Esc closes popover first
+                //    without cancelling active Speak playback.
+                var insightPopup = workspace.FindControl<Popup>("WordInsightPopup")!;
+                var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
+                Assert.False(insightPopup.IsLightDismissEnabled);
+                main.ViewModel.OutputText = "hallo";
+                main.ViewModel.IsStale = false;
+                main.ViewModel.Insights = [new WordInsight { Word = "hello", Current = "hallo" }];
+                outputBox.Focus();
+                outputBox.SelectionStart = 0;
+                outputBox.SelectionEnd = 5;
+                Pump(4);
+                Assert.True(await workspace.TriggerInsightsShortcutAsync());
+                Pump(4);
+                Assert.True(insightPopup.IsOpen);
+
+                main.ViewModel.Speak.IsSpeaking = true;
+                main.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control);
+                Pump(4);
+                Assert.NotEqual(sidebarBefore, main.ViewModel.Chrome.SidebarVisible);
+
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                Assert.False(insightPopup.IsOpen);
+                Assert.True(main.ViewModel.Speak.IsSpeaking);
+                main.ViewModel.Speak.IsSpeaking = false;
+            }
+            finally
+            {
+                main.ForceClose();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_HistoryRightClickSelectsWithoutRestoreAndLeftReclickRestores()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var history = services.GetRequiredService<History>();
+            var e1 = new HistoryEntry { From = "en", To = "de", Source = "first source", Output = "erste ausgabe" };
+            var e2 = new HistoryEntry { From = "en", To = "fr", Source = "second source", Output = "deuxieme sortie" };
+            history.Add(e1);
+            history.Add(e2);
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.ViewModel.History.Refresh();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var sidebar = main.FindControl<HistorySidebar>("SidebarView")!;
+                var list = sidebar.FindControl<ListBox>("HistoryList")!;
+
+                // Select e1 first, then write unsaved workspace edits.
+                list.SelectedItem = e1;
+                Pump(6);
+                main.ViewModel.InputText = "unsaved workspace input";
+                main.ViewModel.OutputText = "unsaved workspace output";
+                Pump(4);
+
+                var item2 = VisualExtensions.GetVisualDescendants(list)
+                    .OfType<ListBoxItem>()
+                    .First(i => ReferenceEquals(i.DataContext, e2));
+                var pt2 = CenterInWindow(item2, main);
+
+                // Right-click unselected e2: selects e2 for context actions without overwriting workspace.
+                main.MouseDown(pt2, MouseButton.Right, RawInputModifiers.None);
+                Pump(4);
+                main.MouseUp(pt2, MouseButton.Right, RawInputModifiers.None);
+                Pump(6);
+
+                Assert.Same(e2, main.ViewModel.History.SelectedEntry);
+                Assert.Equal("unsaved workspace input", main.ViewModel.InputText);
+                Assert.Equal("unsaved workspace output", main.ViewModel.OutputText);
+
+                // Close any opened context menu before left-clicking e2.
+                sidebar.CloseContextMenu();
+                Pump(4);
+
+                // Left-click already-selected e2: re-restores e2 into workspace.
+                main.MouseDown(pt2, MouseButton.Left, RawInputModifiers.None);
+                Pump(2);
+                main.MouseUp(pt2, MouseButton.Left, RawInputModifiers.None);
+                Pump(6);
+
+                Assert.Equal(e2.Source, main.ViewModel.InputText);
+                Assert.Equal(e2.Output, main.ViewModel.OutputText);
+            }
+            finally
+            {
+                main.ForceClose();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ShortcutsFlyoutContainsCtrlIAndOpenSettingsClosesTransientPopups()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var header = main.FindControl<MainHeader>("HeaderView")!;
+                var shortcutsBtn = header.FindControl<IconButton>("ShortcutsButton")!;
+                var shortcutsFlyout = Assert.IsType<Flyout>(shortcutsBtn.Flyout);
+                var flyoutContent = Assert.IsAssignableFrom<Control>(shortcutsFlyout.Content);
+
+                // UX-04: Shortcuts flyout includes Ctrl+I and localized Main_ShortcutInsights.
+                var shortcutLabel = Loc.T("Main_ShortcutInsights");
+                Assert.False(string.IsNullOrWhiteSpace(shortcutLabel));
+                var texts = VisualExtensions.GetVisualDescendants(flyoutContent)
+                    .OfType<TextBlock>()
+                    .Select(tb => tb.Text)
+                    .ToList();
+                Assert.Contains("Ctrl+I", texts);
+                Assert.Contains(shortcutLabel, texts);
+
+                // UX-05: Opening Settings (from tray/menu/command) closes open flyouts immediately.
+                shortcutsFlyout.ShowAt(shortcutsBtn);
+                Pump(4);
+                Assert.True(shortcutsFlyout.IsOpen);
+
+                main.OpenSettingsFromTray();
+                Pump(10);
+
+                Assert.False(shortcutsFlyout.IsOpen);
+                Assert.True(main.IsSettingsOpen);
+
+                // Close SettingsWindow, open modeless WordInsightPopup, and verify Ctrl+, closes it too.
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                Pump(6);
+                var workspace = main.FindControl<TranslationWorkspace>("WorkspaceView")!;
+                var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
+                var insightPopup = workspace.FindControl<Popup>("WordInsightPopup")!;
+                main.ViewModel.OutputText = "hallo";
+                main.ViewModel.Insights = [new WordInsight { Word = "hello", Current = "hallo" }];
+                outputBox.Focus();
+                outputBox.SelectionStart = 0;
+                outputBox.SelectionEnd = 5;
+                Pump(4);
+                Assert.True(workspace.TriggerInsightsShortcutAsync().GetAwaiter().GetResult());
+                Pump(4);
+                Assert.True(insightPopup.IsOpen);
+
+                main.KeyPressQwerty(PhysicalKey.Comma, RawInputModifiers.Control);
+                Pump(10);
+
+                Assert.False(insightPopup.IsOpen);
+                Assert.True(main.IsSettingsOpen);
+            }
+            finally
+            {
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                main.ForceClose();
             }
         });
     }

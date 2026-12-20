@@ -14,6 +14,7 @@ namespace Hakata.Views.Main;
 public partial class HistorySidebar : UserControl
 {
     HistoryViewModel? attachedHistory;
+    HistoryEntry? pendingLeftReclickEntry;
     bool rightClickedEmptySpace;
 
     public HistorySidebar()
@@ -21,6 +22,8 @@ public partial class HistorySidebar : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         HistoryList.AddHandler(PointerPressedEvent, OnHistoryListPointerPressed, RoutingStrategies.Tunnel);
+        HistoryList.AddHandler(PointerReleasedEvent, OnHistoryListPointerReleased, RoutingStrategies.Tunnel);
+        HistoryList.AddHandler(PointerCaptureLostEvent, (_, _) => pendingLeftReclickEntry = null, RoutingStrategies.Tunnel);
         if (HistoryList.ContextMenu is { } menu)
         {
             menu.Opening += OnContextMenuOpening;
@@ -32,22 +35,65 @@ public partial class HistorySidebar : UserControl
 
     void OnHistoryListPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(HistoryList).Properties.IsRightButtonPressed) return;
-        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-        if (item?.DataContext is HistoryEntry entry)
+        pendingLeftReclickEntry = null;
+        var point = e.GetCurrentPoint(HistoryList);
+        var sourceVisual = e.Source as Visual;
+        var item = sourceVisual?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+
+        if (point.Properties.IsRightButtonPressed)
         {
-            rightClickedEmptySpace = false;
-            var selected = HistoryList.SelectedItems;
-            if (selected is null || !selected.Contains(entry))
+            if (item?.DataContext is HistoryEntry entry)
             {
-                if (selected is { Count: > 0 })
-                    selected.Clear();
-                HistoryList.SelectedItem = entry;
+                rightClickedEmptySpace = false;
+                var selected = HistoryList.SelectedItems;
+                if (selected is null || !selected.Contains(entry))
+                {
+                    if (selected is { Count: > 0 })
+                        selected.Clear();
+                    if (DataContext is TranslateViewModel vm)
+                        vm.History.SelectWithoutRestore(entry);
+                    if (!ReferenceEquals(HistoryList.SelectedItem, entry))
+                        HistoryList.SelectedItem = entry;
+                }
             }
+            else
+            {
+                rightClickedEmptySpace = true;
+            }
+            return;
         }
-        else
+
+        if (point.Properties.IsLeftButtonPressed &&
+            e.KeyModifiers == KeyModifiers.None &&
+            sourceVisual?.FindAncestorOfType<Button>(includeSelf: true) is null &&
+            item?.DataContext is HistoryEntry pressedEntry &&
+            DataContext is TranslateViewModel activeVm &&
+            ReferenceEquals(activeVm.History.SelectedEntry, pressedEntry) &&
+            activeVm.History.Selection.Count <= 1 &&
+            (HistoryList.SelectedItems?.Count ?? 0) <= 1)
         {
-            rightClickedEmptySpace = true;
+            pendingLeftReclickEntry = pressedEntry;
+        }
+    }
+
+    void OnHistoryListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var entry = pendingLeftReclickEntry;
+        pendingLeftReclickEntry = null;
+        if (entry is null || e.KeyModifiers != KeyModifiers.None) return;
+        var kind = e.GetCurrentPoint(HistoryList).Properties.PointerUpdateKind;
+        if (e.InitialPressMouseButton != MouseButton.Left &&
+            !(e.InitialPressMouseButton == MouseButton.None && kind == PointerUpdateKind.LeftButtonReleased))
+            return;
+        var sourceVisual = e.Source as Visual;
+        if (sourceVisual?.FindAncestorOfType<Button>(includeSelf: true) is not null)
+            return;
+        var item = sourceVisual?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item?.DataContext is HistoryEntry releasedEntry &&
+            ReferenceEquals(releasedEntry, entry) &&
+            DataContext is TranslateViewModel vm)
+        {
+            vm.History.RestoreEntry(entry);
         }
     }
 
@@ -100,6 +146,16 @@ public partial class HistorySidebar : UserControl
     {
         if (DataContext is TranslateViewModel vm)
             vm.History.SetSelection(HistoryList.SelectedItems?.OfType<HistoryEntry>() ?? []);
+    }
+
+    void OnSidebarKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Source is Visual v && v.FindAncestorOfType<TextBox>(includeSelf: true) is not null &&
+            DataContext is TranslateViewModel searchVm && searchVm.History.HasSearchText)
+            return;
+        if (DataContext is TranslateViewModel vm && vm.History.Disarm())
+            e.Handled = true;
     }
 
     void OnSearchKeyDown(object? sender, KeyEventArgs e)

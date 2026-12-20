@@ -7,7 +7,8 @@
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Main.HistorySidebar"
              x:DataType="vm:TranslateViewModel"
-             x:CompileBindings="True">
+             x:CompileBindings="True"
+             KeyDown="OnSidebarKeyDown">
   <Border Background="{DynamicResource PanelBg}"
           BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,10,10,8">

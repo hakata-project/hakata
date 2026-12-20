@@ -5135,4 +5135,10 @@
   <data name="Quick_ResizeTip" xml:space="preserve">
     <value>Arrastra para cambiar el tamaño</value>
   </data>
+  <data name="Main_ShortcutInsights" xml:space="preserve">
+    <value>Matices clave</value>
+  </data>
+  <data name="Main_DropMultiFileNotice" xml:space="preserve">
+    <value>Se cargó {0} ({1} más omitidos: solo se puede cargar un archivo a la vez)</value>
+  </data>
 </root>

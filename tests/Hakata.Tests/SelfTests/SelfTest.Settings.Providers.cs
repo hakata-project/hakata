@@ -1168,4 +1168,44 @@ public partial class SelfTest
         Assert.Equal("o3", s4.BestModel);
         Assert.Equal("high", s4.BestEffort);
     }
+
+    [Fact]
+    public async Task ModelMenuReconcileDropsUrllessOverrideAndRefreshesChoices()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "Primary", BaseUrl = "https://primary.example/v1", Model = "p-model", ExtraModels = ["p-extra"] },
+                new ProviderConfig { Name = "Secondary", BaseUrl = "https://secondary.example/v1", Model = "s-model" },
+            ],
+            StandardProvider = "Primary",
+            StandardModel = "p-model",
+        };
+        var menu = new ModelMenuViewModel(new SettingsService(settings), () => QualityTier.Standard, _ => { }, () => { });
+        await menu.LoadModelMenuAsync();
+
+        var secChoice = Assert.Single(menu.ModelChoices, c => c.Provider == "Secondary" && c.Id == "s-model");
+        menu.PickModel(secChoice);
+        Assert.True(menu.HasOverride);
+        Assert.Equal("Secondary", menu.ActiveRoute.Provider);
+
+        // Clearing BaseUrl on the overridden provider must drop sessionOverride and remove URL-less provider from ModelChoices immediately.
+        settings.Providers[1].BaseUrl = "";
+        menu.ReconcileAfterSettingsSaved();
+        Assert.False(menu.HasOverride);
+        Assert.Equal("Primary", menu.ActiveRoute.Provider);
+        Assert.Equal("p-model", menu.ActiveRoute.Model);
+        Assert.DoesNotContain(menu.ModelChoices, c => ProviderConfig.SameName(c.Provider, "Secondary"));
+
+        // When sessionOverride is already null and menu was opened (ModelMenuTitle.Length > 0),
+        // removing a provider and adding ExtraModels still refreshes ModelChoices.
+        settings.Providers.RemoveAt(1);
+        settings.Providers[0].ExtraModels = ["p-extra", "p-new"];
+        menu.ReconcileAfterSettingsSaved();
+
+        Assert.DoesNotContain(menu.ModelChoices, c => c.Provider == "Secondary");
+        Assert.Contains(menu.ModelChoices, c => c.Id == "p-new");
+    }
 }

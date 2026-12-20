@@ -364,6 +364,26 @@ public sealed class History : IDisposable
         if (saved) Changed?.Invoke();
     }
 
+    public void Remove(IEnumerable<HistoryEntry> entries)
+    {
+        if (entries is null) return;
+        bool saved;
+        lock (gate)
+        {
+            var removed = false;
+            foreach (var entry in entries)
+                if (Entries.Remove(entry)) removed = true;
+            if (!removed) return;
+            saved = SaveCore();
+        }
+        if (saved) Changed?.Invoke();
+    }
+
+    internal HistoryEntry[] SnapshotEntries()
+    {
+        lock (gate) return [.. Entries];
+    }
+
     /// <summary>
     /// Rewrites the in-memory store, snapshots it to a temp file, encrypts the snapshot, verifies the
     /// ciphertext decrypts to the same rows, and only then atomically replaces history.db. At most 200
