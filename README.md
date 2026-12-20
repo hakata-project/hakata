@@ -38,28 +38,28 @@
 
 ## Features
 
+- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection, its own provider, model and effort routing in a dedicated settings tab, and a system tray icon. On Linux, native Wayland sessions are supported via the Global Shortcuts portal and clipboard data-control (or bind a compositor shortcut to `hakata --quick-translate`).
+- **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
+- **Model routing** - a model and reasoning effort per tier, a cross-provider session model switcher in the header, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
 - **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
 - **Auto-detect language routing** - with *Detect Language* as the source, rules map the detected language to a target (exact match or a `*` wildcard), separately for the main window and Quick Translate.
-- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection, its own provider, model and effort routing in a dedicated settings tab, and a system tray icon.
-- **Model routing** - a model and reasoning effort per tier, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
-- **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
-- **Glossary** - per-language-pair and case-sensitivity rules to keep domain terms consistent.
+- **Alternatives & Word Insights** - other phrasings with reasons, plus inline underlined nuance variants across the main workspace and Quick Translate with optional auto-run, configurable limits and explanation language, and smart AI or instant local apply modes.
 - **Back-translation & editing** - back-translate results with version diff highlighting, edit outputs directly and apply one-click variant substitutions.
-- **Alternatives** - other phrasings, each with a reason, plus nuance variants for unsure words.
-- **Long-text chunking** - context-aware splitting for long texts.
+- **Glossary** - per-language-pair and case-sensitivity rules to keep domain terms consistent.
 - **Presets** - name a wording setup and recall it with <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.
+- **Long-text chunking** - context-aware splitting for long texts.
+- **Transliteration** - a Latin-letter line under Cyrillic, Arabic, CJK and other non-Latin scripts.
+- **Voice** - dictate instead of typing, or have the finished text read back to you.
 - **History** - every translation, searchable and filterable, with starring and bulk delete.
 - **Cost tracking** - tokens in and out, a price per model and a running total.
-- **Voice** - dictate instead of typing, or have the finished text read back to you.
-- **Transliteration** - a Latin-letter line under Cyrillic, Arabic, CJK and other non-Latin scripts.
 - **Profiles** - separate data folders with history, settings and keys, switchable without restart.
 - **Multi-language UI** - the interface itself in English, German, Spanish, French, Japanese, Russian and Chinese, switchable live in Settings → Display.
 
 ## Requirements
 
 - **An OpenAI-compatible endpoint** - Opper or OpenRouter, the two this build is tested against, or any other `/chat/completions` server you point it at.
-- **Windows 10 or newer** for the prebuilt download. Linux has its own build; macOS runs from source.
-- **Windows or Linux for speech.** On Linux the app reaches PulseAudio and PipeWire through ALSA and needs `libasound2` and `libsndfile1` installed; on macOS it runs, but speech reports itself unavailable.
+- **Windows 10 or newer**, **Linux** (AppImage, with native Wayland support), or **macOS 12 or newer** (Apple Silicon and Intel) for prebuilt downloads.
+- **Windows, Linux, or macOS for speech.** On Linux the app reaches PulseAudio and PipeWire through ALSA and needs `libasound2` and `libsndfile1` installed; macOS uses CoreAudio natively.
 
 ## Installation
 
@@ -72,6 +72,13 @@
 
 1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
 2. Make it executable and run it (`chmod +x Hakata-linux.AppImage && ./Hakata-linux.AppImage`). Self-contained and self-updating.
+
+On native Wayland sessions, global hotkeys use the XDG Global Shortcuts portal and background double Ctrl+C / selection capture use clipboard data-control when your compositor supports them; otherwise bind a desktop shortcut to `hakata --quick-translate`. Wayland isolates windows, so auto-paste actions copy the translation to the clipboard instead of typing into other apps.
+
+### macOS
+
+1. Download `Hakata-osx-arm64-Setup.pkg` (Apple Silicon) or `Hakata-osx-x64-Setup.pkg` (Intel) from the latest [release](https://github.com/regularentropy/hakata/releases/latest) — or the matching `-Portable.zip` archive.
+2. Install and run `Hakata`. Self-contained: no .NET installation required. Builds are ad-hoc signed, so you may need to allow the app in System Settings → Privacy & Security on first launch.
 
 ### From source
 
@@ -100,8 +107,8 @@ On the first run a three-step onboarding wizard walks you through adding a provi
 
 ## Your data stays yours
 
-- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows and `~/.config/hakata/profiles/default/` on Linux; `HAKATA_HOME` moves them. Besides your provider, the only request is the GitHub update check, on by default and one toggle away in Settings → About.
-- **History is encrypted at rest.** On Windows a key bound to your account (DPAPI) unlocks it, so a copied history file is unreadable without it; elsewhere the key is a file only your user can read. Settings → Display can wrap it in a password, which is also how you move the folder to another machine.
+- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows and `~/.config/hakata/profiles/default/` on Linux and macOS; `HAKATA_HOME` moves them. Besides your provider, the only request is the GitHub update check, on by default and one toggle away in Settings → About.
+- **History is encrypted at rest.** On Windows a key bound to your account (DPAPI) unlocks it, and on macOS the key is sealed in Keychain with AES-256-GCM (falling back to owner-only `0600` file permissions if Keychain is locked or unavailable); on Linux the key is a file only your user can read. Settings → Security can wrap it in a password, which is also how you move the folder to another machine.
 - **Keys and cached audio are encrypted the same way.** An audio file is named after a keyed hash of its text, so it reveals nothing about what was said.
 - **What it does not protect against:** something already running as you, on an unlocked machine. Full-disk encryption is the tool for that.
 
@@ -109,7 +116,7 @@ On the first run a three-step onboarding wizard walks you through adding a provi
 
 A profile is its own data folder: history, settings and keys. Settings → Profiles creates, renames and deletes them; **Switch** loads one in the current window without a restart, *Open in new instance* runs a second one next to it, and *Set as default* decides what a plain launch opens.
 
-Hakata runs one instance per profile. A second launch brings the running window forward on Windows; elsewhere an exclusive lock keeps it to one.
+Hakata runs one instance per profile; a second launch brings the running window forward.
 
 ## Keyboard shortcuts
 
