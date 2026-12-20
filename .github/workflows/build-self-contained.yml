@@ -184,9 +184,114 @@ jobs:
             ./publish/linux-x64/**
             !./publish/linux-x64/*.pdb
 
+  build-macos:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore hakata.sln --runtime ${{ matrix.rid }}
+      - name: Build
+        run: dotnet build hakata.sln --configuration Release --no-restore
+      - name: Publish
+        run: dotnet publish src/hakata/hakata.csproj --configuration Release --output ./publish/${{ matrix.rid }} --runtime ${{ matrix.rid }} --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+      - name: Read package version
+        id: version
+        shell: bash
+        run: |
+          v=$(dotnet msbuild src/hakata/hakata.csproj -getProperty:Version | tr -d '\r\n' | xargs)
+          echo "VERSION=$v" >> "$GITHUB_OUTPUT"
+      - name: Prepare macOS bundle assets and ad-hoc sign binary
+        shell: bash
+        run: |
+          ver="${{ steps.version.outputs.VERSION }}"
+          iconset="$RUNNER_TEMP/app.iconset"
+          rm -rf "$iconset" "$RUNNER_TEMP/app.icns" "$RUNNER_TEMP/Info.plist"
+          mkdir -p "$iconset"
+          sips -z 16 16     src/hakata/Assets/app.png --out "$iconset/icon_16x16.png"
+          sips -z 32 32     src/hakata/Assets/app.png --out "$iconset/icon_16x16@2x.png"
+          sips -z 32 32     src/hakata/Assets/app.png --out "$iconset/icon_32x32.png"
+          sips -z 64 64     src/hakata/Assets/app.png --out "$iconset/icon_32x32@2x.png"
+          sips -z 128 128   src/hakata/Assets/app.png --out "$iconset/icon_128x128.png"
+          sips -z 256 256   src/hakata/Assets/app.png --out "$iconset/icon_128x128@2x.png"
+          sips -z 256 256   src/hakata/Assets/app.png --out "$iconset/icon_256x256.png"
+          iconutil -c icns "$iconset" -o "$RUNNER_TEMP/app.icns"
+          cp src/hakata/Packaging/macos/Info.plist "$RUNNER_TEMP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $ver" "$RUNNER_TEMP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $ver" "$RUNNER_TEMP/Info.plist"
+          codesign --force --sign - --entitlements src/hakata/Packaging/macos/hakata.entitlements "./publish/${{ matrix.rid }}/hakata"
+      # vpk packs the publish dir into .pkg, -Portable.zip, full + delta nupkg, and channel-scoped releases.<rid>.json.
+      # Pinned to the library's version.
+      - name: Install vpk
+        shell: bash
+        run: |
+          dotnet tool install --global vpk --version 1.2.161
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      # Fetch the latest published macOS package for this channel so vpk pack can compute a delta nupkg against it.
+      - name: Download previous Velopack release (for deltas)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! vpk download github --repoUrl "https://github.com/$GITHUB_REPOSITORY" --channel "${{ matrix.rid }}" --outputDir ./Releases --token "$GH_TOKEN"; then
+            echo "::warning::No previous Velopack macOS (${{ matrix.rid }}) release downloaded (first release or fetch failed); packing full package only."
+            rm -rf ./Releases
+          fi
+      - name: Pack Velopack macOS release
+        shell: bash
+        run: |
+          ver="${{ steps.version.outputs.VERSION }}"
+          if [ -d ./Releases ]; then
+            rm -f ./Releases/*.pkg ./Releases/*.zip ./Releases/RELEASES* ./Releases/releases*.json ./Releases/Hakata-"$ver"-*.nupkg
+          fi
+          vpk pack --packId Hakata --packVersion "$ver" --packDir "./publish/${{ matrix.rid }}" --mainExe hakata --channel "${{ matrix.rid }}" --runtime "${{ matrix.rid }}" --icon "$RUNNER_TEMP/app.icns" --plist "$RUNNER_TEMP/Info.plist"
+          find ./Releases -maxdepth 1 -type f -name '*.nupkg' ! -name "Hakata-$ver-*.nupkg" -delete
+      - name: Stage release files
+        shell: bash
+        run: |
+          if [ -e ./Releases/releases.osx.json ] || [ -e ./Releases/RELEASES-osx ]; then
+            echo "Unexpected generic osx release metadata emitted instead of channel ${{ matrix.rid }}" >&2
+            ls -la ./Releases >&2 || true
+            exit 1
+          fi
+          mkdir -p "./release-${{ matrix.rid }}"
+          shopt -s nullglob
+          pkgs=(./Releases/*.pkg)
+          zips=(./Releases/*.zip)
+          nupkgs=(./Releases/*.nupkg)
+          feed="./Releases/releases.${{ matrix.rid }}.json"
+          legacy=(./Releases/RELEASES*)
+          if [ ${#pkgs[@]} -eq 0 ] || [ ${#zips[@]} -eq 0 ] || [ ${#nupkgs[@]} -eq 0 ] || [ ! -f "$feed" ]; then
+            echo "vpk pack did not produce expected macOS release files for ${{ matrix.rid }} in ./Releases" >&2
+            ls -la ./Releases >&2 || true
+            exit 1
+          fi
+          cp "${pkgs[@]}" "${zips[@]}" "${nupkgs[@]}" "$feed" "${legacy[@]}" "./release-${{ matrix.rid }}/"
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.rid }}
+          path: ./release-${{ matrix.rid }}/*
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.rid }}
+          path: |
+            ./publish/${{ matrix.rid }}/**
+            !./publish/${{ matrix.rid }}/*.pdb
+            !./publish/${{ matrix.rid }}/**/*.dSYM/**
+
   # Draft, not latest: notes are written by hand before publishing. Re-runs reuse the draft.
   release:
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write # gh release create/upload
@@ -195,12 +300,63 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: release-win-x64
-          path: ./release-files
+          path: ./stage/win-x64
       - name: Download Linux release assets
         uses: actions/download-artifact@v8
         with:
           name: release-linux-x64
-          path: ./release-files
+          path: ./stage/linux-x64
+      - name: Download macOS arm64 release assets
+        uses: actions/download-artifact@v8
+        with:
+          name: release-osx-arm64
+          path: ./stage/osx-arm64
+      - name: Download macOS x64 release assets
+        uses: actions/download-artifact@v8
+        with:
+          name: release-osx-x64
+          path: ./stage/osx-x64
+      - name: Verify staged artifacts and check for filename collisions
+        shell: bash
+        run: |
+          shopt -s nullglob
+          check_glob() {
+            local pattern="$1"
+            local matches=($pattern)
+            if [ ${#matches[@]} -eq 0 ]; then
+              echo "Missing expected artifact matching: $pattern" >&2
+              exit 1
+            fi
+          }
+          check_glob "./stage/win-x64/*-Setup.exe"
+          check_glob "./stage/win-x64/releases.win.json"
+          check_glob "./stage/win-x64/*.nupkg"
+          check_glob "./stage/linux-x64/*.AppImage"
+          check_glob "./stage/linux-x64/releases.linux.json"
+          check_glob "./stage/linux-x64/*.nupkg"
+          check_glob "./stage/osx-arm64/Hakata-osx-arm64-Setup.pkg"
+          check_glob "./stage/osx-arm64/Hakata-osx-arm64-Portable.zip"
+          check_glob "./stage/osx-arm64/releases.osx-arm64.json"
+          check_glob "./stage/osx-arm64/*.nupkg"
+          check_glob "./stage/osx-x64/Hakata-osx-x64-Setup.pkg"
+          check_glob "./stage/osx-x64/Hakata-osx-x64-Portable.zip"
+          check_glob "./stage/osx-x64/releases.osx-x64.json"
+          check_glob "./stage/osx-x64/*.nupkg"
+
+          mkdir -p ./release-files
+          declare -A seen=()
+          for dir in ./stage/win-x64 ./stage/linux-x64 ./stage/osx-arm64 ./stage/osx-x64; do
+            for f in "$dir"/*; do
+              [ -f "$f" ] || continue
+              name=$(basename "$f")
+              if [ -n "${seen[$name]+x}" ]; then
+                echo "Duplicate filename across release artifacts: $name (in $dir and ${seen[$name]})" >&2
+                exit 1
+              fi
+              seen[$name]="$dir"
+              mv "$f" "./release-files/$name"
+            done
+          done
       - name: Generate SHA256SUMS.txt
         shell: bash
         run: |
