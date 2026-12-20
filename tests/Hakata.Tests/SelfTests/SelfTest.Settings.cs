@@ -1858,4 +1858,455 @@ public partial class SelfTest
             customHeaders: []);
         Assert.Null(modelsOk);
     }
+
+    [Fact]
+    public void SettingsAppearanceRollbackTracksLanguagePreviewSaveAndTransitionSuppression() => WithTempHome(_ =>
+    {
+        var theme = new RecordingThemeApplier();
+        var lang = new RecordingLanguageApplier();
+        using var http = new HttpClient();
+
+        // 1. Saved changes clear preview flags so subsequent Dispose does not re-apply appearance.
+        var savedSettings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+            Theme = ThemeMode.Light,
+            UiLanguage = "en",
+        };
+        var savedVm = new SettingsViewModel(new SettingsService(savedSettings), http, themeApplier: theme, languageApplier: lang);
+        savedVm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        savedVm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ja");
+        savedVm.SaveCommand.Execute(null);
+        theme.Applied.Clear();
+        lang.Applied.Clear();
+        savedVm.Dispose();
+        Assert.Empty(theme.Applied);
+        Assert.Empty(lang.Applied);
+
+        // 2. SuppressRollbackOnDispose skips reverting previewed theme and language on Dispose.
+        var transitionSettings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Theme = ThemeMode.Light,
+            UiLanguage = "en",
+        };
+        var transitionVm = new SettingsViewModel(new SettingsService(transitionSettings), http, themeApplier: theme, languageApplier: lang);
+        transitionVm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        transitionVm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ja");
+        theme.Applied.Clear();
+        lang.Applied.Clear();
+        transitionVm.SuppressRollbackOnDispose();
+        transitionVm.Dispose();
+        Assert.Empty(theme.Applied);
+        Assert.Empty(lang.Applied);
+        Assert.Equal(ThemeMode.Light, transitionSettings.Theme);
+        Assert.Equal("en", transitionSettings.UiLanguage);
+    });
+
+    [Fact]
+    public void DeletingPresetClearsDanglingReferencesWithoutMarkingSettingsDirty() => WithTempHome(_ =>
+    {
+        var p1 = new TranslationPreset { Id = "p1", Name = "First" };
+        var p2 = new TranslationPreset { Id = "p2", Name = "Second" };
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+            Options = new TranslationOptions
+            {
+                Presets = [p1, p2],
+                Preset = "p2",
+            },
+            QuickTranslatePresetId = "p2",
+        };
+        var svc = new SettingsService(settings);
+        svc.Save();
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(svc, http);
+
+        Assert.False(vm.IsDirty);
+        Assert.Equal("p2", vm.SelectedQuickPreset.Id);
+
+        // Delete p2 in manage-only Presets tab: clears both preset references on disk and keeps IsDirty false.
+        vm.Presets.SelectedPreset = p2;
+        vm.Presets.DeletePresetCommand.Execute(null);
+        vm.Presets.DeletePresetCommand.Execute(null);
+
+        Assert.False(vm.IsDirty);
+        Assert.Equal("", vm.SelectedQuickPreset.Id);
+        Assert.Equal("", settings.QuickTranslatePresetId);
+        Assert.Equal("", settings.Options.Preset);
+
+        var reloaded = SettingsService.Load();
+        Assert.Equal("", reloaded.QuickTranslatePresetId);
+        Assert.Equal("", reloaded.Options.Preset);
+
+        // If the user had already switched SelectedQuickPreset away from baseline before deleting baseline, IsDirty stays true.
+        var s2 = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+            Options = new TranslationOptions { Presets = [new TranslationPreset { Id = "a", Name = "A" }, new TranslationPreset { Id = "b", Name = "B" }] },
+            QuickTranslatePresetId = "b",
+        };
+        using var vm2 = new SettingsViewModel(new SettingsService(s2), http);
+        vm2.SelectedQuickPreset = vm2.QuickPresetChoices.First(c => c.Id == "a");
+        Assert.True(vm2.IsDirty);
+        vm2.Presets.SelectedPreset = vm2.Presets.Items.First(p => p.Id == "b");
+        vm2.Presets.DeletePresetCommand.Execute(null);
+        vm2.Presets.DeletePresetCommand.Execute(null);
+        Assert.True(vm2.IsDirty);
+        Assert.Equal("a", vm2.SelectedQuickPreset.Id);
+    });
+
+    [Fact]
+    public void FailedSavePreservesLiveErrorAndRevertsPreviewedAppearanceOnDispose() => WithTempHome(dir =>
+    {
+        var theme = new RecordingThemeApplier();
+        var lang = new RecordingLanguageApplier();
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+            Theme = ThemeMode.Light,
+            UiLanguage = "en",
+        };
+        var svc = new SettingsService(settings);
+        using var http = new HttpClient();
+        var vm = new SettingsViewModel(svc, http, themeApplier: theme, languageApplier: lang);
+
+        // First save succeeds and updates the saved baseline appearance to Dark / fr.
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        vm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "fr");
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("", vm.Error);
+
+        // Force subsequent Save() to fail, then preview System / ja and try Save.
+        File.Delete(AppSettings.FilePath);
+        Directory.CreateDirectory(AppSettings.FilePath);
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.System);
+        vm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ja");
+        var republished = 0;
+        vm.LabelRefreshRequested += () => republished++;
+
+        vm.SaveCommand.Execute(null);
+        Assert.Contains("Running on the new settings, but saving failed", vm.Error);
+        Assert.Equal(1, republished);
+        Assert.Equal(ThemeMode.System, settings.Theme);
+        Assert.Equal("ja", settings.UiLanguage);
+
+        // Closing/Disposing after failed save reverts appliers and settings back to last saved Dark / fr.
+        theme.Applied.Clear();
+        lang.Applied.Clear();
+        vm.Dispose();
+        Assert.Equal([ThemeMode.Dark], theme.Applied);
+        Assert.Equal(["fr"], lang.Applied);
+        Assert.Equal(ThemeMode.Dark, settings.Theme);
+        Assert.Equal("fr", settings.UiLanguage);
+    });
+
+    [Fact]
+    public void SettingsSaveClampsTransliterationAlternativesAndNormalizesNullNumericInputs() => WithTempHome(dir =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+        };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+
+        vm.TransliterationMaxChars = -25m;
+        vm.AlternativesCount = 9m;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(0, settings.TransliterationMaxChars);
+        Assert.Equal(5, settings.Options.AlternativesCount);
+        Assert.Equal(0m, vm.TransliterationMaxChars);
+        Assert.Equal(5m, vm.AlternativesCount);
+
+        vm.AlternativesCount = 0m;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(1, settings.Options.AlternativesCount);
+        Assert.Equal(1m, vm.AlternativesCount);
+
+        // Even when Save fails, cleared null numeric fields normalize back to their clamped persisted values.
+        Directory.CreateDirectory(Path.Combine(dir, "settings.json"));
+        var diskSettings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m" }],
+        };
+        using var failVm = new SettingsViewModel(new SettingsService(diskSettings), http);
+        failVm.LimitMaxTokens = true;
+        failVm.ChunkLongInput = true;
+        failVm.SpeechPricePerMinute = null;
+        failVm.SoundPricePerMChars = null;
+        failVm.SoundCacheEntries = null;
+        failVm.TransliterationMaxChars = null;
+        failVm.AlternativesCount = null;
+        failVm.AutoInsightsMaxChars = null;
+        failVm.InsightsMaxWords = null;
+        failVm.InsightsVariantsPerWord = null;
+        failVm.Temperature = null;
+        failVm.MaxTokens = null;
+        failVm.ChunkThreshold = null;
+        failVm.SidebarWidth = null;
+
+        failVm.SaveCommand.Execute(null);
+        Assert.Equal(0m, failVm.SpeechPricePerMinute);
+        Assert.Equal(0m, failVm.SoundPricePerMChars);
+        Assert.Equal(20m, failVm.SoundCacheEntries);
+        Assert.Equal(400m, failVm.TransliterationMaxChars);
+        Assert.Equal(3m, failVm.AlternativesCount);
+        Assert.Equal((decimal)AppSettings.DefaultAutoInsightsMaxChars, failVm.AutoInsightsMaxChars);
+        Assert.Equal((decimal)AppSettings.DefaultInsightsMaxWords, failVm.InsightsMaxWords);
+        Assert.Equal((decimal)AppSettings.DefaultInsightsVariantsPerWord, failVm.InsightsVariantsPerWord);
+        Assert.Equal(0.2m, failVm.Temperature);
+        Assert.Equal(4096m, failVm.MaxTokens);
+        Assert.Equal((decimal)TextChunker.LongInputThreshold, failVm.ChunkThreshold);
+        Assert.Equal((decimal)AppSettings.DefaultSidebarWidth, failVm.SidebarWidth);
+    });
+
+    [Fact]
+    public void ValidateDetailedRejectsCaseInsensitiveDuplicateCustomHeaders()
+    {
+        ProviderConfig[] providers =
+        [
+            new() { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+        ];
+
+        var dup = SettingsValidator.ValidateDetailed(
+            providers,
+            [],
+            speechUrl: null,
+            soundUrl: null,
+            proxyUrl: null,
+            [("X-Trace", "1"), ("  x-trace ", "2")]);
+        Assert.NotNull(dup);
+        Assert.Equal(ProviderErrors.ProvidersTab, dup!.TabIndex);
+        Assert.Equal(Loc.T("Validation_CustomHeaderInvalid", "x-trace"), dup.Message);
+
+        // Save in SettingsViewModel also surfaces the duplicate header error on the Providers tab.
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+            CustomHeaders =
+            [
+                new CustomHeader { Name = "X-Trace", Value = "1" },
+                new CustomHeader { Name = "x-trace", Value = "2" },
+            ],
+        };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        vm.SettingsTab = 3;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(ProviderErrors.ProvidersTab, vm.SettingsTab);
+        Assert.Equal(Loc.T("Validation_CustomHeaderInvalid", "x-trace"), vm.Error);
+    }
+
+    [Fact]
+    public void OnCatalogsLoadedForwardsPriceStatusFlagAndBaselinePreservation()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+        };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        vm.Providers.Row("OpenAI")!.ChatCatalog =
+        [
+            new ModelListing("gpt-4o", 2.5, 10.0),
+            new ModelListing("gpt-4o-mini", 0.5, 2.0),
+        ];
+
+        vm.Providers.ModelStatus = "Ready.";
+        vm.Providers.Rows[0].Model = "gpt-4o-mini";
+        Assert.True(vm.IsDirty);
+        vm.OnCatalogsLoaded(preserveCleanBaseline: false, reportPriceStatus: false);
+        Assert.True(vm.IsDirty);
+        Assert.True(vm.Slots.HasPublishedPrices);
+        Assert.Equal("Ready.", vm.Providers.ModelStatus);
+
+        vm.OnCatalogsLoaded(preserveCleanBaseline: true, reportPriceStatus: true);
+        Assert.False(vm.IsDirty);
+        Assert.Contains(Loc.T("SettingsVM_Slots_PricesFromListing", 0.5, 2.0), vm.Providers.ModelStatus);
+    }
+
+    [Fact]
+    public void SettingsValidatorRejectsEmptyHostHttpUrls()
+    {
+        Assert.False(SettingsValidator.IsHttp("https:///v1"));
+        Assert.False(SettingsValidator.IsHttp("http://:8080/v1"));
+
+        var badBaseUrl = SettingsValidator.ValidateDetailed(
+            [new ProviderConfig { Name = "OpenAI", BaseUrl = "https:///v1", Model = "gpt-4o" }],
+            [],
+            speechUrl: null,
+            soundUrl: null,
+            proxyUrl: null,
+            customHeaders: []);
+        Assert.NotNull(badBaseUrl);
+        Assert.Equal(ProviderErrors.ProvidersTab, badBaseUrl!.TabIndex);
+
+        var validProvider = new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" };
+        var badSpeechUrl = SettingsValidator.ValidateDetailed(
+            [validProvider],
+            [],
+            speechUrl: "https:///v1/audio/transcriptions",
+            soundUrl: null,
+            proxyUrl: null,
+            customHeaders: []);
+        Assert.NotNull(badSpeechUrl);
+        Assert.Equal(ProviderErrors.SpeechTab, badSpeechUrl!.TabIndex);
+
+        var badSoundUrl = SettingsValidator.ValidateDetailed(
+            [validProvider],
+            [],
+            speechUrl: null,
+            soundUrl: "http://:8080/v1/audio/speech",
+            proxyUrl: null,
+            customHeaders: []);
+        Assert.NotNull(badSoundUrl);
+        Assert.Equal(ProviderErrors.SpeechTab, badSoundUrl!.TabIndex);
+    }
+
+    [Fact]
+    public void SettingsViewModelRapidAppearancePreviewSaveFailureAndExtremeNumericBoundaries() => WithTempHome(dir =>
+    {
+        var theme = new RecordingThemeApplier();
+        var lang = new RecordingLanguageApplier();
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+            Theme = ThemeMode.Light,
+            UiLanguage = "en",
+        };
+        var svc = new SettingsService(settings);
+        using var http = new HttpClient();
+        var vm = new SettingsViewModel(svc, http, themeApplier: theme, languageApplier: lang);
+
+        // Rapid multi-step appearance previews followed by a failed Save must keep rollback intact for Cancel/Dispose.
+        Directory.CreateDirectory(AppSettings.FilePath);
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.System);
+        vm.SelectedTheme = SettingsViewModel.ThemeChoices.First(c => c.Value == ThemeMode.Dark);
+        vm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "ja");
+        vm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "de");
+        vm.SelectedUiLanguage = SettingsViewModel.UiLanguageChoices.First(c => c.Code == "fr");
+
+        vm.SaveCommand.Execute(null);
+        Assert.Contains("saving failed", vm.Error);
+
+        theme.Applied.Clear();
+        lang.Applied.Clear();
+        vm.CancelCommand.Execute(null);
+        Assert.Equal([ThemeMode.Light], theme.Applied);
+        Assert.Equal(["en"], lang.Applied);
+        Assert.Equal(ThemeMode.Light, settings.Theme);
+        Assert.Equal("en", settings.UiLanguage);
+
+        theme.Applied.Clear();
+        lang.Applied.Clear();
+        vm.Dispose();
+        Assert.Empty(theme.Applied);
+        Assert.Empty(lang.Applied);
+
+        // Boundary clamping for negative and huge decimals across all numeric fields.
+        Directory.Delete(AppSettings.FilePath);
+        var boundSettings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+        };
+        using var boundVm = new SettingsViewModel(new SettingsService(boundSettings), http);
+        boundVm.LimitMaxTokens = true;
+        boundVm.ChunkLongInput = true;
+
+        boundVm.SpeechPricePerMinute = -10m;
+        boundVm.SoundPricePerMChars = -0.01m;
+        boundVm.SoundCacheEntries = -5m;
+        boundVm.TransliterationMaxChars = -1m;
+        boundVm.AlternativesCount = -3m;
+        boundVm.AutoInsightsMaxChars = -100m;
+        boundVm.InsightsMaxWords = -50m;
+        boundVm.InsightsVariantsPerWord = 0m;
+        boundVm.Temperature = -2m;
+        boundVm.MaxTokens = -50m;
+        boundVm.ChunkThreshold = 100m;
+        boundVm.SidebarWidth = 10m;
+
+        boundVm.SaveCommand.Execute(null);
+        Assert.Equal("", boundVm.Error);
+        Assert.Equal(0d, boundSettings.SpeechPricePerMinute);
+        Assert.Equal(0d, boundSettings.SoundPricePerMChars);
+        Assert.Equal(0, boundSettings.SoundCacheEntries);
+        Assert.Equal(0, boundSettings.TransliterationMaxChars);
+        Assert.Equal(1, boundSettings.Options.AlternativesCount);
+        Assert.Equal(0, boundSettings.AutoInsightsMaxChars);
+        Assert.Equal(AppSettings.MinInsightsMaxWords, boundSettings.InsightsMaxWords);
+        Assert.Equal(AppSettings.MinInsightsVariantsPerWord, boundSettings.InsightsVariantsPerWord);
+        Assert.Equal(0.0, boundSettings.Temperature);
+        Assert.Equal(1, boundSettings.MaxTokens);
+        Assert.Equal(500, boundSettings.ChunkThreshold);
+        Assert.Equal(AppSettings.MinSidebarWidth, boundSettings.SidebarWidth);
+
+        boundVm.SpeechPricePerMinute = decimal.MaxValue;
+        boundVm.SoundPricePerMChars = decimal.MaxValue;
+        boundVm.SoundCacheEntries = 999_999m;
+        boundVm.TransliterationMaxChars = 99_999_999_999m;
+        boundVm.AlternativesCount = 999m;
+        boundVm.AutoInsightsMaxChars = 99_999_999_999m;
+        boundVm.InsightsMaxWords = 999_999m;
+        boundVm.InsightsVariantsPerWord = 999_999m;
+        boundVm.Temperature = 999m;
+        boundVm.MaxTokens = 99_999_999_999m;
+        boundVm.ChunkThreshold = 99_999_999m;
+        boundVm.SidebarWidth = 99_999m;
+
+        boundVm.SaveCommand.Execute(null);
+        Assert.Equal("", boundVm.Error);
+        Assert.Equal(1_000_000_000d, boundSettings.SpeechPricePerMinute);
+        Assert.Equal(1_000_000_000d, boundSettings.SoundPricePerMChars);
+        Assert.Equal(AppSettings.MaxSoundCacheEntries, boundSettings.SoundCacheEntries);
+        Assert.Equal(int.MaxValue, boundSettings.TransliterationMaxChars);
+        Assert.Equal(5, boundSettings.Options.AlternativesCount);
+        Assert.Equal(int.MaxValue, boundSettings.AutoInsightsMaxChars);
+        Assert.Equal(AppSettings.MaxInsightsMaxWords, boundSettings.InsightsMaxWords);
+        Assert.Equal(AppSettings.MaxInsightsVariantsPerWord, boundSettings.InsightsVariantsPerWord);
+        Assert.Equal(2.0, boundSettings.Temperature);
+        Assert.Equal(int.MaxValue, boundSettings.MaxTokens);
+        Assert.Equal(1_000_000, boundSettings.ChunkThreshold);
+        Assert.Equal(AppSettings.MaxSidebarWidth, boundSettings.SidebarWidth);
+        Assert.Equal((decimal)int.MaxValue, boundVm.MaxTokens);
+        Assert.Equal(1_000_000m, boundVm.ChunkThreshold);
+        Assert.Equal((decimal)AppSettings.MaxSidebarWidth, boundVm.SidebarWidth);
+    });
+
+    [Fact]
+    public void DeletingBaselineQuickPresetWhileAnotherIsSelectedAllowsRevertToClean() => WithTempHome(_ =>
+    {
+        var p1 = new TranslationPreset { Id = "p1", Name = "First" };
+        var p2 = new TranslationPreset { Id = "p2", Name = "Second" };
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+            Options = new TranslationOptions { Presets = [p1, p2] },
+            QuickTranslatePresetId = "p2",
+        };
+        var svc = new SettingsService(settings);
+        svc.Save();
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(svc, http);
+
+        vm.SelectedQuickPreset = vm.QuickPresetChoices.First(c => c.Id == "p1");
+        Assert.True(vm.IsDirty);
+
+        // Deleting baseline p2 clears QuickTranslatePresetId on disk to "".
+        vm.Presets.SelectedPreset = p2;
+        vm.Presets.DeletePresetCommand.Execute(null);
+        vm.Presets.DeletePresetCommand.Execute(null);
+        Assert.Equal("", settings.QuickTranslatePresetId);
+
+        // Switching QuickTranslatePreset back to Default ("") matches disk and must clear IsDirty.
+        vm.SelectedQuickPreset = vm.QuickPresetChoices.First(c => c.Id == "");
+        Assert.False(vm.IsDirty);
+    });
 }

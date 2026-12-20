@@ -14,9 +14,11 @@ internal static class SettingsValidator
 {
     internal const int QuickTranslateTab = 4;
 
-    /// <summary>True when <paramref name="url"/> is an absolute http or https URI.</summary>
+    /// <summary>True when <paramref name="url"/> is an absolute http or https URI with a host.</summary>
     internal static bool IsHttp(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https");
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == "http" || uri.Scheme == "https") &&
+        !string.IsNullOrWhiteSpace(uri.Host);
 
     /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
     internal static string? Validate(
@@ -116,6 +118,7 @@ internal static class SettingsValidator
         if (!string.IsNullOrWhiteSpace(proxyUrl) && !ProviderHttp.TryParseProxyUri(proxyUrl, out _))
             return new(Loc.T("Validation_ProxyInvalid"), ProviderErrors.ProvidersTab);
 
+        var seenHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in customHeaders)
         {
             var name = header.Name?.Trim() ?? "";
@@ -125,7 +128,7 @@ internal static class SettingsValidator
                 if (value.Length > 0) return new(Loc.T("Validation_CustomHeaderMissingName"), ProviderErrors.ProvidersTab);
                 continue;
             }
-            if (!ProviderHttp.IsValidCustomHeader(name, value))
+            if (!ProviderHttp.IsValidCustomHeader(name, value) || !seenHeaders.Add(name))
                 return new(Loc.T("Validation_CustomHeaderInvalid", name), ProviderErrors.ProvidersTab);
         }
 

@@ -1208,4 +1208,462 @@ public partial class SelfTest
         Assert.DoesNotContain(menu.ModelChoices, c => c.Provider == "Secondary");
         Assert.Contains(menu.ModelChoices, c => c.Id == "p-new");
     }
+
+    [Fact]
+    public async Task ProviderProbeServiceValidateBaseUrlAndExternalCancellation()
+    {
+        Assert.False(ProviderProbeService.ValidateBaseUrl("", "Demo", out _, out var missingErr, "Enter URL"));
+        Assert.Equal("Enter URL", missingErr);
+        Assert.False(ProviderProbeService.ValidateBaseUrl("   ", "Demo", out _, out var defaultMissingErr));
+        Assert.Equal(Loc.T("Validation_ProviderMissingBaseUrl"), defaultMissingErr);
+
+        foreach (var badUrl in new[] { "https:///v1", "http:///models", "http://:8080/v1", "ftp://api.example.com/v1" })
+        {
+            Assert.False(ProviderProbeService.ValidateBaseUrl(badUrl, "Demo", out _, out var badErr), $"Expected invalid URL: {badUrl}");
+            Assert.Equal(Loc.T("Validation_ProviderInvalidBaseUrl", "Demo"), badErr);
+        }
+
+        Assert.True(ProviderProbeService.ValidateBaseUrl("  https://api.example.com/v1  ", "Demo", out var trimmedCloud, out var cloudErr));
+        Assert.Equal("https://api.example.com/v1", trimmedCloud);
+        Assert.Null(cloudErr);
+        Assert.True(ProviderProbeService.ValidateBaseUrl("http://localhost:11434", "Local", out var trimmedLocal, out var localErr));
+        Assert.Equal("http://localhost:11434", trimmedLocal);
+        Assert.Null(localErr);
+
+        // 1. Cancelling external token during /models propagates OperationCanceledException without caching.
+        const string url1 = "https://cancel-models.example/v1";
+        using var svc1 = new SettingsService(new AppSettings { PersistenceDisabled = true });
+        using var cts1 = new CancellationTokenSource();
+        using var http1 = new HttpClient(new FuncHttpHandler(async (_, ct) =>
+        {
+            cts1.Cancel();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ProviderProbeService.ProbeAsync(http1, svc1, url1, "sk-1", includeAudio: true, ct: cts1.Token));
+        Assert.Null(svc1.GetCachedCatalogs(url1, "sk-1"));
+
+        // 2. Cancelling external token during /audio/models propagates OperationCanceledException without writing partial /models cache.
+        const string url2 = "https://cancel-audio.example/v1";
+        using var svc2 = new SettingsService(new AppSettings { PersistenceDisabled = true });
+        using var cts2 = new CancellationTokenSource();
+        using var http2 = new HttpClient(new FuncHttpHandler(async (req, ct) =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+            {
+                cts2.Cancel();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"chat-1\"}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ProviderProbeService.ProbeAsync(http2, svc2, url2, "sk-2", includeAudio: true, ct: cts2.Token));
+        Assert.Null(svc2.GetCachedCatalogs(url2, "sk-2"));
+
+        // 3. Cancelling external token as /audio/models returns 404 still propagates cancellation and skips subsequent audio routes & cache write.
+        const string url3 = "https://cancel-audio-404.example/v1";
+        var audioCalls = 0;
+        using var svc3 = new SettingsService(new AppSettings { PersistenceDisabled = true });
+        using var cts3 = new CancellationTokenSource();
+        using var http3 = new HttpClient(new FuncHttpHandler((req, _) =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+            {
+                audioCalls++;
+                cts3.Cancel();
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"chat-2\"}]}", Encoding.UTF8, "application/json"),
+            });
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ProviderProbeService.ProbeAsync(http3, svc3, url3, "sk-3", includeAudio: true, ct: cts3.Token));
+        Assert.Equal(1, audioCalls);
+        Assert.Null(svc3.GetCachedCatalogs(url3, "sk-3"));
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalReloadCancelsRowTestsAndDropsStaleCatalogsOnMutationOrDelete()
+    {
+        // 1. Global reload cancels an active per-row test cleanly before clearing RowStatus.
+        var rowStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken rowCt = default;
+        var rowCalls = 0;
+        using var reloadHttp = new HttpClient(new FuncHttpHandler(async (req, ct) =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (Interlocked.Increment(ref rowCalls) == 1)
+            {
+                rowCt = ct;
+                rowStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"reloaded-model\"}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+        using var reloadVm = new SettingsViewModel(new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://p.example/v1", Model = "m0" }],
+        }), reloadHttp);
+        var singleRow = reloadVm.Providers.Rows[0];
+
+        reloadVm.Providers.TestSingleRow(singleRow);
+        await rowStarted.Task;
+        Assert.True(singleRow.IsTesting);
+        Assert.Equal(Loc.T("SettingsVM_Providers_Connecting"), singleRow.RowStatus);
+        Assert.False(rowCt.IsCancellationRequested);
+
+        reloadVm.Providers.RefreshModelsCommand.Execute(null);
+        Assert.True(rowCt.IsCancellationRequested);
+        Assert.False(singleRow.IsTesting);
+        Assert.Equal("", singleRow.RowStatus);
+
+        for (var i = 0; i < 100 && (reloadVm.Providers.ModelsLoading || !singleRow.Models.Contains("reloaded-model")); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.False(reloadVm.Providers.ModelsLoading);
+        Assert.False(singleRow.IsTesting);
+        Assert.Equal("", singleRow.RowStatus);
+        Assert.Equal(["reloaded-model"], singleRow.Models);
+        Assert.Equal(Loc.T("SettingsVM_Providers_LoadedCount", 1) + " " + Loc.T("SettingsVM_Slots_NoPublishedPrices", "p"), reloadVm.Providers.ModelStatus);
+
+        // 2. Deleting a row mid-reload skips its stale ApplyCatalogs update and recomputes counts from surviving rows.
+        var openRouterInFlight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOpenRouter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var deleteHttp = new HttpClient(new FuncHttpHandler(async (req, _) =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (req.RequestUri?.Host == "vendor.example")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"data\":[{\"id\":\"v-1\"},{\"id\":\"v-2\"}]}", Encoding.UTF8, "application/json"),
+                };
+            }
+            openRouterInFlight.TrySetResult();
+            await releaseOpenRouter.Task;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"or-1\"}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+        using var deleteVm = new SettingsViewModel(new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "vendor", BaseUrl = "https://vendor.example/v1", Model = "v-def" },
+                new ProviderConfig { Name = "openrouter", BaseUrl = "https://openrouter.example/v1", Model = "" },
+            ],
+        }), deleteHttp);
+        var vendorRow = deleteVm.Providers.Rows[0];
+        var openRouterRow = deleteVm.Providers.Rows[1];
+
+        deleteVm.Providers.TestConnectionCommand.Execute(null);
+        await openRouterInFlight.Task;
+        deleteVm.Providers.Rows.Remove(vendorRow);
+        releaseOpenRouter.TrySetResult();
+
+        for (var i = 0; i < 100 && (deleteVm.Providers.ModelsLoading || !openRouterRow.Models.Contains("or-1")); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(vendorRow.Models);
+        Assert.Empty(vendorRow.ChatCatalog);
+        Assert.Equal(["or-1"], openRouterRow.Models);
+        Assert.Equal("or-1", openRouterRow.Model);
+        var expectedStatus = Loc.T("SettingsVM_Providers_ConnectedCount", 1) + " " +
+                             Loc.T("SettingsVM_Providers_UsingPicked", ProvidersViewModel.Label("openrouter", "or-1")) + " " +
+                             Loc.T("SettingsVM_Slots_NoPublishedPrices", "openrouter");
+        Assert.Equal(expectedStatus, deleteVm.Providers.ModelStatus);
+
+        // 3. URL or API key mutation invalidates captured RowCatalogs in ApplyCatalogs and mid-probe TestSingleRow.
+        using var staleVm = new SettingsViewModel(new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://old.example/v1", ApiKey = "k-old", Model = "" }],
+        }), new HttpClient(new StubMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound))));
+        var targetRow = staleVm.Providers.Rows[0];
+
+        targetRow.BaseUrl = "https://new.example/v1";
+        var pickedUrlChanged = staleVm.Providers.ApplyCatalogs(
+        [
+            new ProvidersViewModel.RowCatalogs(
+                targetRow, "https://old.example/v1", "k-old",
+                [new ModelListing("stale-url-model", null, null)], null, null, "stale-url-model"),
+        ]);
+        Assert.Empty(pickedUrlChanged);
+        Assert.Empty(targetRow.Models);
+        Assert.Equal("", targetRow.Model);
+
+        targetRow.ApiKey = "k-new";
+        var pickedKeyChanged = staleVm.Providers.ApplyCatalogs(
+        [
+            new ProvidersViewModel.RowCatalogs(
+                targetRow, "https://new.example/v1", "k-old",
+                [new ModelListing("stale-key-model", null, null)], null, null, "stale-key-model"),
+        ]);
+        Assert.Empty(pickedKeyChanged);
+        Assert.Empty(targetRow.Models);
+        Assert.Equal("", targetRow.Model);
+
+        // Editing ApiKey while a single-row probe is in flight cancels the stale probe cleanly.
+        var keyProbeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken keyProbeCt = default;
+        using var keyProbeHttp = new HttpClient(new FuncHttpHandler(async (_, ct) =>
+        {
+            keyProbeCt = ct;
+            keyProbeStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }));
+        using var keyProbeVm = new SettingsViewModel(new SettingsService(new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://key.example/v1", ApiKey = "k1", Model = "m0" }],
+        }), keyProbeHttp);
+        var keyRow = keyProbeVm.Providers.Rows[0];
+        keyProbeVm.Providers.TestSingleRow(keyRow);
+        await keyProbeStarted.Task;
+        Assert.True(keyRow.IsTesting);
+
+        keyRow.ApiKey = "k2";
+        Assert.True(keyProbeCt.IsCancellationRequested);
+        Assert.False(keyRow.IsTesting);
+        Assert.Equal("", keyRow.RowStatus);
+        Assert.Empty(keyRow.Models);
+    }
+
+    [AvaloniaFact]
+    public async Task AddFromPresetLocalOnEmptyRowKeepsRowStatusPastDebounce()
+    {
+        using var http = new HttpClient(new StubMessageHandler(req =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"gemma4:12b\"}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+        using var vm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true }), http);
+        var row = Assert.Single(vm.Providers.Rows);
+        var ollama = vm.Providers.QuickPresets.First(p => p.Id == "ollama");
+
+        vm.Providers.AddFromPresetCommand.Execute(ollama);
+
+        for (var i = 0; i < 100 && (row.IsTesting || row.Models.Count == 0); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+
+        // Wait past the 400ms connection-change debounce window to verify no queued global reload cancels/wipes RowStatus.
+        await Task.Delay(550, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.Providers.ModelsLoading);
+        Assert.False(row.IsTesting);
+        Assert.True(row.RowStatusOk);
+        Assert.Equal(Loc.T("SettingsVM_Providers_ConnectedCount", 1), row.RowStatus);
+        Assert.Equal(["gemma4:12b"], row.Models);
+        Assert.Equal("gemma4:12b", row.Model);
+    }
+
+    [Fact]
+    public void ModelCatalogCacheWithPersistenceDisabledIgnoresDiskCache()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-nocache-" + Guid.NewGuid().ToString("n"));
+        var savedOverride = AppSettings.DirOverride;
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string url = "https://disk.example/v1";
+            const string apiKey = "sk-disk";
+
+            var persistent = new ModelCatalogCache(dir, () => false);
+            persistent.Set(url, apiKey, new CachedCatalogs([new ModelListing("disk-model", null, null)], [], [], DateTimeOffset.UtcNow));
+            Assert.True(File.Exists(Path.Combine(dir, "models-cache.json")));
+            Assert.NotNull(new ModelCatalogCache(dir, () => false).Get(url, apiKey));
+
+            var memoryOnly = new ModelCatalogCache(dir, () => true);
+            Assert.Null(memoryOnly.Get(url, apiKey));
+
+            AppSettings.DirOverride = dir;
+            using var service = new SettingsService(new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = url, ApiKey = apiKey, Model = "m0" }],
+            });
+            Assert.Null(service.GetCachedCatalogs(url, apiKey));
+            using var vm = new SettingsViewModel(service, new HttpClient());
+            Assert.Empty(vm.Providers.Rows[0].Models);
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ConcurrentRowTestAndGlobalReloadAndCloudPresetOnPopulatedRow()
+    {
+        var rowBStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRowB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var globalStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseGlobal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var http = new HttpClient(new FuncHttpHandler(async (req, ct) =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (req.RequestUri?.Host == "b.example")
+            {
+                rowBStarted.TrySetResult();
+                await releaseRowB.Task.WaitAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"data\":[{\"id\":\"b-model\"}]}", Encoding.UTF8, "application/json"),
+                };
+            }
+            if (req.RequestUri?.Host == "a.example")
+            {
+                globalStarted.TrySetResult();
+                await releaseGlobal.Task.WaitAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"data\":[{\"id\":\"a-model\"}]}", Encoding.UTF8, "application/json"),
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":[{\"id\":\"local-model\"}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+
+        // 1. Cloud preset fills single untouched empty row without firing TestSingleRow; populated row appends a new row.
+        using var presetVm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true }), http);
+        var openaiPreset = presetVm.Providers.QuickPresets.First(p => p.Id == "openai");
+        var ollamaPreset = presetVm.Providers.QuickPresets.First(p => p.Id == "ollama");
+
+        presetVm.Providers.AddFromPresetCommand.Execute(openaiPreset);
+        Assert.Single(presetVm.Providers.Rows);
+        Assert.Equal("OpenAI", presetVm.Providers.Rows[0].Name);
+        Assert.False(presetVm.Providers.Rows[0].IsTesting);
+
+        presetVm.Providers.AddFromPresetCommand.Execute(openaiPreset);
+        Assert.Equal(2, presetVm.Providers.Rows.Count);
+        Assert.Equal("OpenAI 2", presetVm.Providers.Rows[1].Name);
+
+        presetVm.Providers.AddFromPresetCommand.Execute(ollamaPreset);
+        Assert.Equal(3, presetVm.Providers.Rows.Count);
+        var localRow = presetVm.Providers.Rows[2];
+        for (var i = 0; i < 80 && (localRow.IsTesting || localRow.Models.Count == 0); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Assert.Equal(["local-model"], localRow.Models);
+        Assert.True(localRow.RowStatusOk);
+
+        // 2. Global reload in flight on row A + concurrent TestSingleRow on row B + mid-probe RemoveProvider on a third row.
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "a0" },
+                new ProviderConfig { Name = "B", BaseUrl = "https://b.example/v1", Model = "b0" },
+                new ProviderConfig { Name = "C", BaseUrl = "https://b.example/v1", Model = "c0" },
+            ],
+        };
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        var rowA = vm.Providers.Rows[0];
+        var rowB = vm.Providers.Rows[1];
+        var rowC = vm.Providers.Rows[2];
+
+        vm.Providers.RefreshModelsCommand.Execute(null);
+        await globalStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        vm.Providers.TestSingleRow(rowB);
+        vm.Providers.TestSingleRow(rowC);
+        await rowBStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(rowB.IsTesting);
+
+        // Remove rowC mid-probe; rowC must cancel cleanly and disappear from Rows.
+        vm.Providers.RemoveProvider(rowC);
+        Assert.False(rowC.IsTesting);
+        Assert.DoesNotContain(rowC, vm.Providers.Rows);
+
+        releaseRowB.TrySetResult();
+        releaseGlobal.TrySetResult();
+        for (var i = 0; i < 100 && (vm.Providers.ModelsLoading || rowB.IsTesting || rowA.Models.Count == 0); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.Providers.ModelsLoading);
+        Assert.False(rowB.IsTesting);
+        Assert.True(rowB.RowStatusOk);
+        Assert.Equal(["b-model"], rowB.Models);
+        Assert.Equal(["a-model"], rowA.Models);
+    }
+
+    [Fact]
+    public async Task ModelCatalogCacheRecoversFromCorruptJsonAndCorruptCiphertext()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-corrupt-cache-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var cachePath = Path.Combine(dir, "models-cache.json");
+            const string url = "https://corrupt.example/v1";
+            const string apiKey = "sk-corrupt";
+
+            // 1. Corrupt JSON on disk returns null on Get and self-heals on Set.
+            await File.WriteAllTextAsync(cachePath, "{not-valid-json", TestContext.Current.CancellationToken);
+            var cache1 = new ModelCatalogCache(dir, () => false);
+            Assert.Null(cache1.Get(url, apiKey));
+            cache1.Set(url, apiKey, new CachedCatalogs([new ModelListing("healed-1", null, null)], [], [], DateTimeOffset.UtcNow));
+            var reloaded1 = new ModelCatalogCache(dir, () => false).Get(url, apiKey);
+            Assert.NotNull(reloaded1);
+            Assert.Equal("healed-1", Assert.Single(reloaded1!.Chat).Id);
+
+            // 2. Corrupt encrypted payload (HKT2 magic + invalid ciphertext) returns null and self-heals on Set.
+            var dek = new byte[32];
+            Array.Fill(dek, (byte)0x42);
+            await File.WriteAllBytesAsync(cachePath, "HKT2\0\0\0\0bad-cipher"u8.ToArray(), TestContext.Current.CancellationToken);
+            var cache2 = new ModelCatalogCache(dir, () => false, () => dek, ownsDek: false);
+            Assert.Null(cache2.Get(url, apiKey));
+            cache2.Set(url, apiKey, new CachedCatalogs([new ModelListing("healed-2", null, null)], [], [], DateTimeOffset.UtcNow));
+            var reloaded2 = new ModelCatalogCache(dir, () => false, () => dek, ownsDek: false).Get(url, apiKey);
+            Assert.NotNull(reloaded2);
+            Assert.Equal("healed-2", Assert.Single(reloaded2!.Chat).Id);
+
+            // 3. Pre-cancelled external token on ProviderProbeService.ProbeAsync throws without invoking HTTP handler.
+            var called = false;
+            using var preCancelled = new CancellationTokenSource();
+            preCancelled.Cancel();
+            using var svc = new SettingsService(new AppSettings { PersistenceDisabled = true });
+            using var http = new HttpClient(new FuncHttpHandler((_, _) =>
+            {
+                called = true;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            }));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                ProviderProbeService.ProbeAsync(http, svc, url, apiKey, ct: preCancelled.Token));
+            Assert.False(called);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

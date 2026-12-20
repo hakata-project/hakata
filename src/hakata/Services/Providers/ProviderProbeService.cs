@@ -38,7 +38,9 @@ internal static class ProviderProbeService
             errorMessage = missingUrlMessage ?? Loc.T("Validation_ProviderMissingBaseUrl");
             return false;
         }
-        if (!SettingsValidator.IsHttp(url))
+        if (!SettingsValidator.IsHttp(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            string.IsNullOrWhiteSpace(uri.Host))
         {
             var label = string.IsNullOrWhiteSpace(providerLabel) ? url : providerLabel.Trim();
             errorMessage = Loc.T("Validation_ProviderInvalidBaseUrl", label);
@@ -63,6 +65,7 @@ internal static class ProviderProbeService
         bool includeAudio = false,
         CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var url = baseUrl.Trim();
         var key = apiKey?.Trim() ?? "";
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -86,16 +89,23 @@ internal static class ProviderProbeService
         {
             timedOut = true;
         }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            ct.ThrowIfCancellationRequested();
+        }
         catch (Exception ex)
         {
             failure = ex;
         }
 
-        if (includeAudio && failure is null && !timedOut && !ct.IsCancellationRequested)
+        ct.ThrowIfCancellationRequested();
+
+        if (includeAudio && failure is null && !timedOut)
         {
             try
             {
                 speech = await AudioCatalogAsync(http, url, key, type: null, headers, timeoutCts.Token, ct);
+                ct.ThrowIfCancellationRequested();
                 sound = await AudioCatalogAsync(http, url, key, type: "tts", headers, timeoutCts.Token, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -108,6 +118,8 @@ internal static class ProviderProbeService
                 // or wipe/cache empty audio lists.
             }
         }
+
+        ct.ThrowIfCancellationRequested();
 
         if (chat is not null)
         {
@@ -161,10 +173,12 @@ internal static class ProviderProbeService
         catch (OperationCanceledException) { return null; }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
         {
+            outerCt.ThrowIfCancellationRequested();
             return Array.Empty<ModelListing>();
         }
         catch (Exception)
         {
+            outerCt.ThrowIfCancellationRequested();
             return null;
         }
     }

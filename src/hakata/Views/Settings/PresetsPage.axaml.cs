@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -58,8 +59,7 @@ public partial class PresetsPage : UserControl
             if (file is null || rootVm is not { } vm) return;
             var json = vm.Presets.ToJson();
             await using var stream = await file.OpenWriteAsync();
-            using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-            await writer.WriteAsync(json);
+            await WriteExportAsync(stream, json);
             rootVm?.Say(Loc.T("Settings_Presets_Export_Saved", file.Name), error: false);
         }
         catch (Exception ex)
@@ -95,25 +95,7 @@ public partial class PresetsPage : UserControl
                 text = await StoreFile.ReadAllTextCappedAsync(stream, PresetTransfer.MaxImportBytes);
             }
             if (rootVm is not { } vm) return;
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                vm.Say(Loc.T("Settings_Presets_Import_Empty"));
-                return;
-            }
-            using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
-            {
-                if (doc.RootElement.ValueKind != JsonValueKind.Array)
-                {
-                    vm.Say(Loc.T("Settings_Presets_Import_ExpectedArray"));
-                    return;
-                }
-            }
-            var added = vm.Presets.MergeJson(text);
-            vm.Say(
-                added > 0
-                    ? Loc.T(added == 1 ? "Settings_Presets_Import_AddedOne" : "Settings_Presets_Import_AddedMany", added)
-                    : Loc.T("Settings_Presets_Import_NoNew"),
-                error: false);
+            ApplyImportedText(vm, text);
         }
         catch (JsonException)
         {
@@ -124,5 +106,41 @@ public partial class PresetsPage : UserControl
             Program.LogCrash(ex);
             rootVm?.Say(Loc.T("Settings_Presets_Import_Error", ex.Message));
         }
+    }
+
+    internal static async Task WriteExportAsync(Stream stream, string json)
+    {
+        if (stream.CanSeek)
+        {
+            stream.SetLength(0);
+            stream.Position = 0;
+        }
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
+        await writer.WriteAsync(json);
+        await writer.FlushAsync();
+    }
+
+    internal static void ApplyImportedText(SettingsViewModel vm, string text)
+    {
+        text = text.TrimStart('\uFEFF');
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            vm.Say(Loc.T("Settings_Presets_Import_Empty"));
+            return;
+        }
+        using (var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 }))
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                vm.Say(Loc.T("Settings_Presets_Import_ExpectedArray"));
+                return;
+            }
+        }
+        var added = vm.Presets.MergeJson(text);
+        vm.Say(
+            added > 0
+                ? Loc.T(added == 1 ? "Settings_Presets_Import_AddedOne" : "Settings_Presets_Import_AddedMany", added)
+                : Loc.T("Settings_Presets_Import_NoNew"),
+            error: false);
     }
 }

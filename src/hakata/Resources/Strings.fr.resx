@@ -160,7 +160,7 @@
     <value>Afficher la fenêtre</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>Mot de passe de l'historique</value>
+    <value>Mot de passe du profil</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>Ouvrir ici</value>
@@ -244,7 +244,7 @@
     <value>Déverrouiller</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>Déverrouiller l'historique</value>
+    <value>Déverrouiller le profil</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>Déverrouiller « {0} »</value>
@@ -2185,7 +2185,7 @@
     <value>Changer le mot de passe…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Rechiffrer la clé d'historique de ce profil avec un nouveau mot de passe</value>
+    <value>Protéger à nouveau la clé de chiffrement de ce profil avec un nouveau mot de passe</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Cloner les paramètres du profil</value>
@@ -2293,7 +2293,7 @@
     <value>Protection par mot de passe activée pour « {0} »</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>Impossible de lire la clé d'historique de « {0} »</value>
+    <value>Impossible de lire la clé de chiffrement de « {0} »</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>Protection par mot de passe retirée de « {0} »</value>
@@ -2383,7 +2383,7 @@
     <value>Définir un mot de passe…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Protéger la clé d'historique de ce profil avec un mot de passe</value>
+    <value>Protéger la clé de chiffrement de ce profil avec un mot de passe</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>État du profil</value>

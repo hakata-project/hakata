@@ -32,6 +32,9 @@ internal static class GlossaryTransfer
         IEnumerable<GlossaryEntry> existing,
         int maxEntries = MaxImportEntries)
     {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        json = json.TrimStart('\uFEFF');
         if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > MaxImportBytes)
             return [];
 

@@ -804,4 +804,47 @@ public partial class UiTests
             }
         });
     }
+
+    [AvaloniaFact]
+    public void SearchablePicker_UnlistedLangItem_DisplaysLabelAndNeverBlanks()
+    {
+        var picker = new SearchablePicker
+        {
+            Width = 240,
+            ItemsSource = GlossaryViewModel.LanguageChoices,
+            PlaceholderText = "Select language",
+            SelectedItem = GlossaryViewModel.LanguageChoices[0],
+        };
+        var host = new Window { Width = 360, Height = 200, Content = picker };
+        host.Show();
+        Pump(6);
+        try
+        {
+            var triggerLabel = VisualExtensions.GetVisualDescendants(picker)
+                .OfType<Button>()
+                .First(b => b.Classes.Contains("pickerTrigger"))
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .First();
+
+            var unlisted = new LangItem("tlh", Languages.NameOf("tlh"));
+            picker.SelectedItem = unlisted;
+            Pump(4);
+
+            Assert.Equal(-1, picker.SelectedIndex);
+            Assert.Equal(unlisted, picker.SelectedItem);
+            Assert.Equal("tlh", triggerLabel.Text);
+            Assert.DoesNotContain("placeholder", triggerLabel.Classes);
+
+            // Even a LangItem with an empty Name falls back to its ISO code rather than blanking.
+            picker.SelectedItem = new LangItem("qya", "");
+            Pump(4);
+            Assert.Equal("qya", triggerLabel.Text);
+            Assert.DoesNotContain("placeholder", triggerLabel.Classes);
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
 }

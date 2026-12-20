@@ -134,6 +134,8 @@ public partial class SettingsWindow : Window
         GlossaryPageView.DataContext = null;
         AboutPageView.DataContext = null;
         Content = null;
+        if (Application.Current is App { IsTransitioning: true })
+            vm?.SuppressRollbackOnDispose();
         vm?.Dispose();
     }
 

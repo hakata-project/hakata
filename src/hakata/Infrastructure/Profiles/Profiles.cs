@@ -204,11 +204,16 @@ public static class Profiles
     /// History, lock files, and passwords are not copied.</summary>
     public static string CloneSettings(
         string baseDir, string sourceName, string targetName,
-        byte[]? sourceDek = null, AppSettings? fallbackSourceSettings = null)
+        byte[]? sourceDek = null, AppSettings? fallbackSourceSettings = null) =>
+        CloneSettings(baseDir, sourceName, targetName, sourceDek, fallbackSourceSettings, sourceGuarded: false);
+
+    internal static string CloneSettings(
+        string baseDir, string sourceName, string targetName,
+        byte[]? sourceDek, AppSettings? fallbackSourceSettings, bool sourceGuarded)
     {
         var source = List(baseDir).FirstOrDefault(e => NameEquals(e.Name, sourceName))
             ?? throw new InvalidOperationException($"profile '{sourceName}' does not exist");
-        if (HeldByOtherInstance(source.Dir))
+        if (!sourceGuarded && HeldByOtherInstance(source.Dir))
             throw new InvalidOperationException("the profile is running in another instance");
         EnsureNewNameAvailable(baseDir, targetName);
 

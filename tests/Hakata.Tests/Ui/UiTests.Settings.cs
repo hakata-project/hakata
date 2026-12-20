@@ -4,7 +4,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Microsoft.Extensions.DependencyInjection;
+using System;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
 using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -522,6 +528,325 @@ public partial class UiTests
                 Assert.True(vm.IsError);
                 Assert.Equal(ProviderErrors.SpeechTab, tabs.SelectedIndex);
                 Assert.Contains("MissingAudioProvider", errorText.Text);
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task GlossaryAndPresetsTransfer_BomImportAndExportOverwriteTruncation()
+    {
+        var glossaryJson = GlossaryTransfer.Serialize(
+        [
+            new GlossaryEntry
+            {
+                Id = "bom-g1",
+                Source = "Hakata",
+                Target = "博多",
+                Kind = GlossaryRuleKind.TranslateAs,
+                From = "en",
+                To = "ja",
+                Enabled = true,
+            },
+        ]);
+        var presetJson = PresetTransfer.Serialize(
+        [
+            new TranslationPreset
+            {
+                Id = "bom-p1",
+                Name = "Technical",
+                Context = "API docs",
+            },
+        ]);
+
+        // Transfer parsers strip leading UTF-8 BOM and return empty on BOM-only input.
+        var parsedGlossary = GlossaryTransfer.ParseNewEntries("\uFEFF" + glossaryJson, []);
+        Assert.Single(parsedGlossary);
+        Assert.Equal("Hakata", parsedGlossary[0].Source);
+        Assert.Empty(GlossaryTransfer.ParseNewEntries("\uFEFF", []));
+
+        var parsedPresets = PresetTransfer.ParseNewEntries("\uFEFF" + presetJson, []);
+        Assert.Single(parsedPresets);
+        Assert.Equal("Technical", parsedPresets[0].Name);
+        Assert.Empty(PresetTransfer.ParseNewEntries("\uFEFF", []));
+
+        // Export stream truncation clears trailing bytes when overwriting a longer file.
+        using (var glossaryStream = new MemoryStream())
+        {
+            await glossaryStream.WriteAsync(Encoding.UTF8.GetBytes(new string('X', 512)), TestContext.Current.CancellationToken);
+            glossaryStream.Position = 0;
+            await GlossaryPage.WriteExportAsync(glossaryStream, glossaryJson);
+            var written = Encoding.UTF8.GetString(glossaryStream.ToArray());
+            Assert.Equal(glossaryJson, written);
+            using var doc = JsonDocument.Parse(written);
+            Assert.Equal(JsonValueKind.Array, doc.RootElement.ValueKind);
+        }
+
+        using (var presetsStream = new MemoryStream())
+        {
+            await presetsStream.WriteAsync(Encoding.UTF8.GetBytes(new string('Y', 512)), TestContext.Current.CancellationToken);
+            presetsStream.Position = 0;
+            await PresetsPage.WriteExportAsync(presetsStream, presetJson);
+            var written = Encoding.UTF8.GetString(presetsStream.ToArray());
+            Assert.Equal(presetJson, written);
+            using var doc = JsonDocument.Parse(written);
+            Assert.Equal(JsonValueKind.Array, doc.RootElement.ValueKind);
+        }
+
+        // Page import handlers strip leading UTF-8 BOM before JsonDocument.Parse and handle BOM-only text.
+        using var settingsVm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true }));
+        GlossaryPage.ApplyImportedText(settingsVm, "\uFEFF" + glossaryJson);
+        Assert.False(settingsVm.IsError);
+        Assert.Single(settingsVm.Glossary.Items);
+
+        GlossaryPage.ApplyImportedText(settingsVm, "\uFEFF");
+        Assert.True(settingsVm.IsError);
+        Assert.Equal(Loc.T("Settings_Glossary_Import_Empty"), settingsVm.Error);
+
+        PresetsPage.ApplyImportedText(settingsVm, "\uFEFF" + presetJson);
+        Assert.False(settingsVm.IsError);
+        Assert.Contains(settingsVm.Presets.Items, p => p.Name == "Technical");
+
+        PresetsPage.ApplyImportedText(settingsVm, "\uFEFF");
+        Assert.True(settingsVm.IsError);
+        Assert.Equal(Loc.T("Settings_Presets_Import_Empty"), settingsVm.Error);
+    }
+
+    [Fact]
+    public void GlossaryViewModel_DraftLanguageAndCaseCommandsReevaluate()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true };
+        using var vm = new GlossaryViewModel(new SettingsService(settings));
+
+        var addCalls = 0;
+        var updateCalls = 0;
+        var clearCalls = 0;
+        vm.AddEntryCommand.CanExecuteChanged += (_, _) => addCalls++;
+        vm.UpdateEntryCommand.CanExecuteChanged += (_, _) => updateCalls++;
+        vm.ClearDraftCommand.CanExecuteChanged += (_, _) => clearCalls++;
+
+        Assert.False(vm.ClearDraftCommand.CanExecute(null));
+
+        vm.DraftFrom = GlossaryViewModel.LanguageChoices.First(l => l.Iso == "en");
+        Assert.Equal(1, addCalls);
+        Assert.Equal(1, updateCalls);
+        Assert.Equal(1, clearCalls);
+        Assert.True(vm.ClearDraftCommand.CanExecute(null));
+
+        vm.ClearDraftCommand.Execute(null);
+        Assert.False(vm.ClearDraftCommand.CanExecute(null));
+        Assert.Equal("", vm.DraftFrom.Iso);
+
+        var prevAdd = addCalls;
+        var prevUpdate = updateCalls;
+        var prevClear = clearCalls;
+
+        vm.DraftTo = GlossaryViewModel.LanguageChoices.First(l => l.Iso == "ja");
+        Assert.Equal(prevAdd + 1, addCalls);
+        Assert.Equal(prevUpdate + 1, updateCalls);
+        Assert.Equal(prevClear + 1, clearCalls);
+        Assert.True(vm.ClearDraftCommand.CanExecute(null));
+
+        vm.DraftTo = GlossaryViewModel.LanguageChoices[0];
+        Assert.False(vm.ClearDraftCommand.CanExecute(null));
+
+        prevAdd = addCalls;
+        prevUpdate = updateCalls;
+        prevClear = clearCalls;
+
+        vm.DraftCaseSensitive = true;
+        Assert.Equal(prevAdd + 1, addCalls);
+        Assert.Equal(prevUpdate + 1, updateCalls);
+        Assert.Equal(prevClear + 1, clearCalls);
+        Assert.True(vm.ClearDraftCommand.CanExecute(null));
+
+        vm.ClearDraftCommand.Execute(null);
+        Assert.False(vm.DraftCaseSensitive);
+        Assert.False(vm.ClearDraftCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public void SettingsWindowSearchEnterPassThroughWhenEmptyAndJumpsWhenVisible()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var searchBox = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBox>()
+                    .First(t => t.Name == "PART_SearchBox");
+                var resultsList = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<ListBox>()
+                    .First(l => l.Name == "PART_SearchResults");
+                var searchController = Assert.IsType<SettingsSearchController>(
+                    typeof(SettingsWindow)
+                        .GetField("search", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .GetValue(window));
+
+                searchBox.Focus();
+                Pump(4);
+                Assert.False(resultsList.IsVisible);
+
+                // Empty search must not consume Enter in HandleNavigationKeyDown.
+                var emptyEnter = new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Enter,
+                    Source = searchBox,
+                };
+                Assert.False(searchController.HandleNavigationKeyDown(emptyEnter));
+                Assert.False(emptyEnter.Handled);
+
+                // Visible search results consume Enter and jump to the matched tab without triggering Save.
+                searchBox.Text = "glossary";
+                Pump(8);
+                Assert.True(resultsList.IsVisible);
+                Assert.True(resultsList.ItemCount > 0);
+                resultsList.SelectedIndex = -1;
+
+                searchBox.Focus();
+                Pump(2);
+                var matchEnter = new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Enter,
+                    Source = searchBox,
+                };
+                searchBox.RaiseEvent(matchEnter);
+                Pump(8);
+
+                Assert.True(matchEnter.Handled);
+                Assert.True(window.IsVisible);
+                Assert.False(vm.IsError && vm.Error == Loc.T("Validation_ProviderRequired"));
+                var firstMatch = Assert.IsType<SettingsSearchEntry>(resultsList.Items[0]);
+                Assert.Equal(firstMatch.TabIndex, tabs.SelectedIndex);
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void GlossaryAndPresetsTransfer_MalformedJsonWhitespaceAndOversizedCaps()
+    {
+        // BOM + whitespace before array succeeds cleanly.
+        var gJson = GlossaryTransfer.Serialize([new GlossaryEntry { Id = "g1", Source = "Alpha", Target = "A", From = "auto", To = "*" }]);
+        var gParsed = GlossaryTransfer.ParseNewEntries("\uFEFF  \n\t " + gJson, []);
+        var gItem = Assert.Single(gParsed);
+        Assert.Equal("", gItem.From);
+        Assert.Equal("", gItem.To);
+
+        // Malformed JSON and non-array payloads fail safely without throwing.
+        Assert.Empty(GlossaryTransfer.ParseNewEntries("[{\"Source\":\"unterminated\"", []));
+        Assert.Empty(PresetTransfer.ParseNewEntries("{\"Name\":\"object-not-array\"}", []));
+
+        using var vm = new SettingsViewModel(new SettingsService(new AppSettings { PersistenceDisabled = true }));
+        Assert.ThrowsAny<JsonException>(() => GlossaryPage.ApplyImportedText(vm, "[{\"Source\":\"bad\""));
+
+        GlossaryPage.ApplyImportedText(vm, "{}");
+        Assert.True(vm.IsError);
+        Assert.Equal(Loc.T("Settings_Glossary_Import_ExpectedArray"), vm.Error);
+
+        // Duplicate id/name skipping + oversized field truncation + maxEntries cap.
+        var longName = new string('N', 300);
+        var longContext = new string('C', 2000);
+        var presetsPayload = PresetTransfer.Serialize(
+        [
+            new TranslationPreset { Id = "dup-id", Name = "First" },
+            new TranslationPreset { Id = "dup-id", Name = "Second" },
+            new TranslationPreset { Id = "other-id", Name = "first" },
+            new TranslationPreset { Id = "long-id", Name = longName, Context = longContext },
+            new TranslationPreset { Id = "over-cap", Name = "OverCap" },
+        ]);
+        var pParsed = PresetTransfer.ParseNewEntries(presetsPayload, [], maxEntries: 2);
+        Assert.Equal(2, pParsed.Count);
+        Assert.Equal("First", pParsed[0].Name);
+        Assert.Equal(128, pParsed[1].Name.Length);
+        Assert.Equal(1000, pParsed[1].Context.Length);
+    }
+
+    [AvaloniaFact]
+    public void SettingsWindowSearchNoResultsAndNavigationKeys()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var searchBox = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBox>()
+                    .First(t => t.Name == "PART_SearchBox");
+                var resultsList = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<ListBox>()
+                    .First(l => l.Name == "PART_SearchResults");
+                var noResults = VisualExtensions.GetVisualDescendants(tabs)
+                    .OfType<TextBlock>()
+                    .First(t => t.Name == "PART_NoResults");
+                var searchController = Assert.IsType<SettingsSearchController>(
+                    typeof(SettingsWindow)
+                        .GetField("search", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .GetValue(window));
+
+                searchBox.Focus();
+                Pump(4);
+
+                // Hidden results: Down/Up/Enter are not handled by search navigation.
+                foreach (var key in new[] { Key.Down, Key.Up, Key.Enter })
+                {
+                    var ev = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = searchBox };
+                    Assert.False(searchController.HandleNavigationKeyDown(ev));
+                    Assert.False(ev.Handled);
+                }
+
+                // Visible results: Down/Up move selection and Escape clears search without closing window.
+                searchBox.Text = "glossary";
+                Pump(8);
+                Assert.True(resultsList.IsVisible);
+                Assert.True(resultsList.ItemCount > 0);
+                var downEv = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, Source = searchBox };
+                Assert.True(searchController.HandleNavigationKeyDown(downEv));
+                Assert.True(downEv.Handled);
+                var upEv = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up, Source = searchBox };
+                Assert.True(searchController.HandleNavigationKeyDown(upEv));
+                Assert.True(upEv.Handled);
+                Assert.Equal(0, resultsList.SelectedIndex);
+
+                var escEv = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = searchBox };
+                searchBox.RaiseEvent(escEv);
+                Pump(4);
+                Assert.True(window.IsVisible);
+                Assert.Equal("", searchBox.Text);
+
+                // Active non-matching search ("No results"): pressing Enter in search box must NOT save/validate/close Settings.
+                searchBox.Text = "zzzzz_nonexistent_setting_query";
+                Pump(8);
+                Assert.False(resultsList.IsVisible);
+                Assert.True(noResults.IsVisible);
+
+                searchBox.Focus();
+                Pump(2);
+                var noMatchEnter = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = searchBox };
+                searchBox.RaiseEvent(noMatchEnter);
+                Pump(8);
+                Assert.True(window.IsVisible);
+                Assert.True(noMatchEnter.Handled);
+                Assert.Equal("", vm.Error);
             }
             finally
             {

@@ -492,10 +492,14 @@ public class SearchablePicker : UserControl, IDropDownControl
             if (template.Build(item) is TextBlock tb)
             {
                 tb.DataContext = item;
-                return tb.Text ?? "";
+                if (!string.IsNullOrWhiteSpace(tb.Text))
+                    return tb.Text;
             }
         }
-        return item.ToString() ?? "";
+        var text = item.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(text) && item is LangItem lang)
+            return lang.Iso;
+        return text;
     }
 
     void SetOpenState(bool value)

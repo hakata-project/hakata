@@ -49,7 +49,7 @@ public partial class ProfilePickerWindow : Window
     /// <see cref="RunManager"/> for a second launch.</summary>
     public ProfilePickerWindow() : this([], Profiles.DefaultName, manager: false) { }
 
-    ProfilePickerWindow(IReadOnlyList<Profiles.ProfileEntry> profiles, string activeName, bool manager)
+    internal ProfilePickerWindow(IReadOnlyList<Profiles.ProfileEntry> profiles, string activeName, bool manager)
     {
         this.activeName = activeName;
         this.manager = manager;
@@ -68,7 +68,7 @@ public partial class ProfilePickerWindow : Window
         // rows are the entries themselves (name + directory + running flag); selection starts at the profile the launch resolves to
         List.ItemsSource = rows;
         var start = rows.ToList().FindIndex(r => Profiles.NameEquals(r.Name, activeName));
-        List.SelectedIndex = start >= 0 ? start : 0;
+        List.SelectedIndex = rows.Count == 0 ? -1 : (start >= 0 ? start : 0);
         ApplyLocalizedText();
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         Closed += (_, _) => Loc.Instance.LanguageChanged -= OnLanguageChanged;
@@ -105,7 +105,14 @@ public partial class ProfilePickerWindow : Window
 
     void UpdateActionButtons()
     {
-        if (List.SelectedItem is not Row row) return;
+        if (List.SelectedItem is not Row row)
+        {
+            OpenButton.IsEnabled = false;
+            NewInstanceButton.IsEnabled = false;
+            OpenButton.Content = manager ? Loc.T("Dialog_OpenHere") : Loc.T("Common_Open");
+            return;
+        }
+        OpenButton.IsEnabled = true;
         if (manager)
         {
             OpenButton.Content = row.Running ? Loc.T("Dialog_FocusWindow") : Loc.T("Dialog_OpenHere");
@@ -114,6 +121,7 @@ public partial class ProfilePickerWindow : Window
         else
         {
             OpenButton.Content = row.Running ? Loc.T("Dialog_FocusWindow") : Loc.T("Common_Open");
+            NewInstanceButton.IsEnabled = false;
         }
     }
 

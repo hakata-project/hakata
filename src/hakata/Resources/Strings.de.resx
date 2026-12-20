@@ -160,7 +160,7 @@
     <value>Fenster in den Vordergrund</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>Verlaufspasswort</value>
+    <value>Profilpasswort</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>Hier öffnen</value>
@@ -244,7 +244,7 @@
     <value>Entsperren</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>Verlauf entsperren</value>
+    <value>Profil entsperren</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>„{0}“ entsperren</value>
@@ -2185,7 +2185,7 @@
     <value>Passwort ändern…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Verlaufsschlüssel dieses Profils mit einem neuen Passwort neu verschlüsseln</value>
+    <value>Verschlüsselungsschlüssel dieses Profils mit einem neuen Passwort neu schützen</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Profileinstellungen klonen</value>
@@ -2293,7 +2293,7 @@
     <value>Passwortschutz für „{0}“ aktiviert</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>Verlaufsschlüssel für „{0}“ konnte nicht gelesen werden</value>
+    <value>Verschlüsselungsschlüssel für „{0}“ konnte nicht gelesen werden</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>Passwortschutz von „{0}“ entfernt</value>
@@ -2383,7 +2383,7 @@
     <value>Passwort festlegen…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Verlaufsschlüssel dieses Profils mit einem Passwort schützen</value>
+    <value>Verschlüsselungsschlüssel dieses Profils mit einem Passwort schützen</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>Profilstatus</value>

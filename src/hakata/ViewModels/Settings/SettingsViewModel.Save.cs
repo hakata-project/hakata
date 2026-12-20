@@ -101,30 +101,30 @@ public sealed partial class SettingsViewModel
         settings.BestEffort = bestDropped ? "" : Slots.BestEffort?.Trim() ?? "";
         settings.QuickTranslateEffort = quickDropped ? "" : Slots.QuickTranslateEffort?.Trim() ?? "";
         settings.Transliteration = Transliteration;
-        settings.TransliterationMaxChars = (int)(TransliterationMaxChars ?? 400m);
+        settings.TransliterationMaxChars = (int)Math.Clamp(TransliterationMaxChars ?? 400m, 0m, int.MaxValue);
         settings.TransliterationOnSource = TransliterationOnSource;
         settings.SaveExtras = SaveExtras;
-        settings.Options.AlternativesCount = (int)(AlternativesCount ?? 3m);
+        settings.Options.AlternativesCount = (int)Math.Clamp(AlternativesCount ?? 3m, 1m, 5m);
         settings.AutoInsights = AutoInsights;
-        settings.AutoInsightsMaxChars = Math.Max(0, (int)(AutoInsightsMaxChars ?? AppSettings.DefaultAutoInsightsMaxChars));
+        settings.AutoInsightsMaxChars = (int)Math.Clamp(AutoInsightsMaxChars ?? AppSettings.DefaultAutoInsightsMaxChars, 0m, int.MaxValue);
         settings.AutoInsightsModel = AutoInsightsModel;
-        settings.InsightsMaxWords = Math.Clamp((int)(InsightsMaxWords ?? AppSettings.DefaultInsightsMaxWords), AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
-        settings.InsightsVariantsPerWord = Math.Clamp((int)(InsightsVariantsPerWord ?? AppSettings.DefaultInsightsVariantsPerWord), AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
+        settings.InsightsMaxWords = (int)Math.Clamp(InsightsMaxWords ?? AppSettings.DefaultInsightsMaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
+        settings.InsightsVariantsPerWord = (int)Math.Clamp(InsightsVariantsPerWord ?? AppSettings.DefaultInsightsVariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
         settings.InsightsExplanationLanguage = SelectedInsightExplanationLanguage?.Value ?? InsightExplanationLanguage.Ui;
         settings.InsightsApplyMode = InsightsApplyMode;
         settings.Temperature = Math.Clamp((double)(Temperature ?? 0.2m), 0.0, 2.0);
-        settings.MaxTokens = LimitMaxTokens ? Math.Max(1, (int)(MaxTokens ?? 4096m)) : 0;
-        settings.ChunkThreshold = ChunkLongInput ? Math.Clamp((int)(ChunkThreshold ?? TextChunker.LongInputThreshold), 500, 1_000_000) : 0;
+        settings.MaxTokens = LimitMaxTokens ? (int)Math.Clamp(MaxTokens ?? 4096m, 1m, int.MaxValue) : 0;
+        settings.ChunkThreshold = ChunkLongInput ? (int)Math.Clamp(ChunkThreshold ?? TextChunker.LongInputThreshold, 500m, 1_000_000m) : 0;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
         settings.Theme = SelectedTheme.Value;
-        themePreviewed = false;
         themeApplier?.Apply(settings.Theme);
         settings.UiLanguage = SelectedUiLanguage.Code;
         languageApplier?.Apply(settings.UiLanguage);
         settings.SidebarWidth = Math.Clamp((double)(SidebarWidth ?? (decimal)AppSettings.DefaultSidebarWidth), AppSettings.MinSidebarWidth, AppSettings.MaxSidebarWidth);
         settings.SettingsTab = Math.Clamp(SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+        NormalizeNumericInputs(settings);
         settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
         settings.GlobalHotkey = GlobalHotkeyParser.TryParse(GlobalHotkey, out var parsedHotkey, out _)
             ? parsedHotkey!.Canonical
@@ -172,10 +172,51 @@ public sealed partial class SettingsViewModel
             LabelRefreshRequested?.Invoke();
             return;
         }
+        themePreviewed = false;
+        languagePreviewed = false;
+        savedTheme = settings.Theme;
+        savedUiLanguage = settings.UiLanguage;
         foreach (var row in Providers.Rows) row.CommitPriceBaseline();
         baseline = CaptureSnapshot();
         IsDirty = false;
         CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    void NormalizeNumericInputs(AppSettings settings)
+    {
+        var prevLoading = loading;
+        loading = true;
+        try
+        {
+            if (SpeechPricePerMinute is null || SpeechPricePerMinute < 0m || SpeechPricePerMinute > 1_000_000_000m)
+                SpeechPricePerMinute = (decimal)settings.SpeechPricePerMinute;
+            if (SoundPricePerMChars is null || SoundPricePerMChars < 0m || SoundPricePerMChars > 1_000_000_000m)
+                SoundPricePerMChars = (decimal)settings.SoundPricePerMChars;
+            if (SoundCacheEntries is null || SoundCacheEntries < 0m || SoundCacheEntries > AppSettings.MaxSoundCacheEntries)
+                SoundCacheEntries = settings.SoundCacheEntries;
+            if (TransliterationMaxChars is null || TransliterationMaxChars < 0m || TransliterationMaxChars > int.MaxValue)
+                TransliterationMaxChars = settings.TransliterationMaxChars;
+            if (AlternativesCount is null || AlternativesCount < 1m || AlternativesCount > 5m)
+                AlternativesCount = settings.Options.AlternativesCount;
+            if (AutoInsightsMaxChars is null || AutoInsightsMaxChars < 0m || AutoInsightsMaxChars > int.MaxValue)
+                AutoInsightsMaxChars = settings.AutoInsightsMaxChars;
+            if (InsightsMaxWords is null || InsightsMaxWords < AppSettings.MinInsightsMaxWords || InsightsMaxWords > AppSettings.MaxInsightsMaxWords)
+                InsightsMaxWords = settings.InsightsMaxWords;
+            if (InsightsVariantsPerWord is null || InsightsVariantsPerWord < AppSettings.MinInsightsVariantsPerWord || InsightsVariantsPerWord > AppSettings.MaxInsightsVariantsPerWord)
+                InsightsVariantsPerWord = settings.InsightsVariantsPerWord;
+            if (Temperature is null || Temperature < 0m || Temperature > 2m)
+                Temperature = (decimal)settings.Temperature;
+            if (MaxTokens is null || (LimitMaxTokens && (MaxTokens < 1m || MaxTokens > int.MaxValue)))
+                MaxTokens = LimitMaxTokens ? settings.MaxTokens : 0m;
+            if (ChunkThreshold is null || (ChunkLongInput && (ChunkThreshold < 500m || ChunkThreshold > 1_000_000m)))
+                ChunkThreshold = ChunkLongInput ? settings.ChunkThreshold : TextChunker.LongInputThreshold;
+            if (SidebarWidth is null || SidebarWidth < (decimal)AppSettings.MinSidebarWidth || SidebarWidth > (decimal)AppSettings.MaxSidebarWidth)
+                SidebarWidth = (decimal)settings.SidebarWidth;
+        }
+        finally
+        {
+            loading = prevLoading;
+        }
     }
 
     /// <summary>A slot naming a provider that is no longer on the list falls back to the first one,
@@ -194,14 +235,7 @@ public sealed partial class SettingsViewModel
         // When hosted in SettingsWindow, defer language revert until the window actually closes
         // (Dispose) so declining the "Discard unsaved changes?" prompt keeps the live UI consistent.
         if (CloseRequested is null)
-        {
-            if (themePreviewed)
-            {
-                themePreviewed = false;
-                themeApplier?.Apply(settingsService.Settings.Theme);
-            }
-            languageApplier?.Apply(settingsService.Settings.UiLanguage);
-        }
+            RevertPreviewedAppearance();
         else
             CloseRequested.Invoke(this, EventArgs.Empty);
     }

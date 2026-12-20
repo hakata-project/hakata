@@ -92,6 +92,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     bool isSaving;
     bool disposed;
     bool themePreviewed;
+    bool languagePreviewed;
+    bool suppressRollbackOnDispose;
+    ThemeMode savedTheme;
+    string savedUiLanguage;
     bool hotkeySuspendedByDialog;
     string? suspendedGlobalHotkey;
     string? lastSoundModel;
@@ -585,6 +589,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             hotkeyService.RegistrationStatusChanged += handler;
         }
         var settings = settingsService.Settings;
+        savedTheme = settings.Theme;
+        savedUiLanguage = settings.UiLanguage;
         speechUrl = settings.SpeechUrl;
         soundVoice = settings.SoundVoice;
         soundUrl = settings.SoundUrl;
@@ -714,7 +720,28 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     partial void OnSelectedUiLanguageChanged(UiLanguageChoice value)
     {
         if (!loading && value is not null)
+        {
+            languagePreviewed = true;
             languageApplier?.Apply(value.Code);
+        }
+    }
+
+    internal void SuppressRollbackOnDispose() => suppressRollbackOnDispose = true;
+
+    void RevertPreviewedAppearance()
+    {
+        if (themePreviewed)
+        {
+            themePreviewed = false;
+            settingsService.Settings.Theme = savedTheme;
+            themeApplier?.Apply(savedTheme);
+        }
+        if (languagePreviewed)
+        {
+            languagePreviewed = false;
+            settingsService.Settings.UiLanguage = savedUiLanguage;
+            languageApplier?.Apply(savedUiLanguage);
+        }
     }
 
     void OnLanguageChanged()
@@ -741,7 +768,14 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             loading = prevLoading;
         }
         if (!loading && baseline is not null)
+        {
+            if (baseline.QuickPresetId.Length > 0 &&
+                !QuickPresetChoices.Any(c => string.Equals(c.Id, baseline.QuickPresetId, StringComparison.Ordinal)))
+            {
+                baseline = baseline with { QuickPresetId = "" };
+            }
             RefreshDirty();
+        }
     }
 
     public IReadOnlyList<string> FavoriteModels => settingsService.Settings.FavoriteModels.ToList();
@@ -835,13 +869,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     internal void OnPriceChanged() => MarkDirty();
 
     /// <summary>The listings answered: rebuild the slots, then the voice picker, and preserve any active footer error.</summary>
-    internal void OnCatalogsLoaded(bool preserveCleanBaseline = false)
+    internal void OnCatalogsLoaded(bool preserveCleanBaseline = false, bool reportPriceStatus = true)
     {
         var wasDirty = IsDirty;
         loading = true; // a catalog answer rebuilds pickers, it is not a user edit
         try
         {
-            Slots.OnCatalogsLoaded();
+            Slots.OnCatalogsLoaded(reportStatus: reportPriceStatus);
             RefreshSoundVoices();
         }
         finally { loading = false; }
@@ -951,12 +985,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         if (hotkeyService is not null && hotkeyStatusHandler is not null)
             hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;
-        if (themePreviewed)
-        {
-            themePreviewed = false;
-            themeApplier?.Apply(settingsService.Settings.Theme);
-        }
-        languageApplier?.Apply(settingsService.Settings.UiLanguage);
+        if (!suppressRollbackOnDispose)
+            RevertPreviewedAppearance();
         settingsService.FavoriteModelsChanged -= OnFavoriteModelsChanged;
         Providers.CancelPending();
         Glossary.Dispose();

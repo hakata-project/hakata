@@ -160,7 +160,7 @@
     <value>ウィンドウを前面に表示</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>履歴パスワード</value>
+    <value>プロファイルパスワード</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>ここで開く</value>
@@ -244,7 +244,7 @@
     <value>ロック解除</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>履歴のロックを解除</value>
+    <value>プロファイルのロックを解除</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>「{0}」のロックを解除</value>
@@ -2185,7 +2185,7 @@
     <value>パスワードを変更…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>新しいパスワードでこのプロファイルの履歴キーを再保護します</value>
+    <value>新しいパスワードでこのプロファイルの暗号化キーを再保護します</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>プロファイル設定を複製</value>
@@ -2293,7 +2293,7 @@
     <value>「{0}」のパスワード保護を有効にしました</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>「{0}」の履歴キーを読み取れませんでした</value>
+    <value>「{0}」の暗号化キーを読み取れませんでした</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>「{0}」のパスワード保護を解除しました</value>
@@ -2383,7 +2383,7 @@
     <value>パスワードを設定…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>このプロファイルの履歴キーをパスワードで保護します</value>
+    <value>このプロファイルの暗号化キーをパスワードで保護します</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>プロファイルの状態</value>

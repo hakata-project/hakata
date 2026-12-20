@@ -116,6 +116,27 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         ClearDraftCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnDraftFromChanged(LangItem value)
+    {
+        AddEntryCommand.NotifyCanExecuteChanged();
+        UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnDraftToChanged(LangItem value)
+    {
+        AddEntryCommand.NotifyCanExecuteChanged();
+        UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnDraftCaseSensitiveChanged(bool value)
+    {
+        AddEntryCommand.NotifyCanExecuteChanged();
+        UpdateEntryCommand.NotifyCanExecuteChanged();
+        ClearDraftCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnDeleteArmedChanged(bool value)
     {
         OnPropertyChanged(nameof(DeleteText));
@@ -129,7 +150,14 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
 
     bool CanAddEntry => IsDraftValid;
     bool CanUpdateEntry => SelectedEntry is not null && IsDraftValid;
-    bool CanClearDraft => SelectedEntry is not null || !string.IsNullOrEmpty(DraftSource) || !string.IsNullOrEmpty(DraftTarget);
+    bool CanClearDraft =>
+        SelectedEntry is not null ||
+        !string.IsNullOrEmpty(DraftSource) ||
+        !string.IsNullOrEmpty(DraftTarget) ||
+        DraftKindIndex != 0 ||
+        !string.IsNullOrEmpty(DraftFrom?.Iso) ||
+        !string.IsNullOrEmpty(DraftTo?.Iso) ||
+        DraftCaseSensitive;
 
     [RelayCommand(CanExecute = nameof(CanClearDraft))]
     void ClearDraft()

@@ -310,13 +310,15 @@
                          IsReadOnly="{Binding !CanModifySelected}"
                          PlaceholderText="{loc:Tr Settings_Profiles_Rename_Placeholder}"
                          AutomationProperties.Name="{loc:Tr Settings_Profiles_Rename_InputAutoName}"/>
-                <c:IconButton Classes="settings fieldRow" Grid.Column="1" Icon="PencilOutline"
+                <c:IconButton x:Name="RenameProfileButton" Classes="settings fieldRow" Grid.Column="1" Icon="PencilOutline"
                               Label="{loc:Tr Settings_Common_Rename_Label}"
                               Command="{Binding RenameCommand}"
-                              IsEnabled="{Binding CanModifySelected}"
+                              IsEnabled="{Binding CanRenameSelected}"
                               ToolTip.Tip="{loc:Tr Settings_Profiles_Rename_Tip}"
                               AutomationProperties.Name="{loc:Tr Settings_Profiles_Rename_AutoName}"/>
               </Grid>
+              <TextBlock Classes="hint" Foreground="{DynamicResource Warn}" Text="{Binding RenameNameHint}"
+                         IsVisible="{Binding HasRenameNameHint}"/>
               <Border Classes="infoCallout" IsVisible="{Binding ShowCannotModify}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                   <mi:MaterialIcon Kind="InformationOutline" IconSize="14"

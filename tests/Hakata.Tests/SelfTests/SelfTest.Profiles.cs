@@ -1,14 +1,18 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
+using Hakata.Views.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -1127,5 +1131,855 @@ public partial class SelfTest
         await vmFail.SwitchToCommand.ExecuteAsync(otherRow2);
         Assert.True(vmFail.StatusIsError);
         Assert.Equal(Loc.T("SettingsVM_Profiles_SwitchFailed"), vmFail.Status);
+    });
+
+    [AvaloniaFact]
+    public void ProfilesViewModelRenameValidationAndLocalizedErrors() => WithTempHome(baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+            Profiles.Create(baseDir, "Alpha");
+            Profiles.Create(baseDir, "Beta");
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+
+            var vm = new ProfilesViewModel();
+            var page = new ProfilesPage { DataContext = vm };
+            var host = new Window { Content = page, Width = 800, Height = 600 };
+            host.Show();
+            Pump(4);
+            try
+            {
+                var renameBtn = page.FindControl<IconButton>("RenameProfileButton")!;
+
+                // Default profile cannot be renamed and has no rename validation hint.
+                vm.Selected = vm.Rows.First(r => r.IsDefault);
+                Assert.False(vm.CanRenameSelected);
+                Assert.False(vm.HasRenameNameHint);
+                Assert.Equal("", vm.RenameNameHint);
+                Assert.False(renameBtn.IsEnabled);
+
+                // Selecting Alpha initializes RenameName = "Alpha": unchanged name disables Rename without noisy hint.
+                vm.Selected = vm.Rows.First(r => r.Name == "Alpha");
+                Assert.Equal("Alpha", vm.RenameName);
+                Assert.False(vm.CanRenameSelected);
+                Assert.False(vm.HasRenameNameHint);
+                Assert.False(renameBtn.IsEnabled);
+
+                // Empty name disables Rename without hint.
+                vm.RenameName = "  ";
+                Assert.False(vm.CanRenameSelected);
+                Assert.False(vm.HasRenameNameHint);
+                Assert.False(renameBtn.IsEnabled);
+
+                // Colliding name shows localized NameAlreadyExists hint and disables Rename button.
+                vm.RenameName = "Beta";
+                Assert.False(vm.CanRenameSelected);
+                Assert.True(vm.HasRenameNameHint);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameAlreadyExists", "Beta"), vm.RenameNameHint);
+                Assert.False(renameBtn.IsEnabled);
+
+                // Direct RenameCommand invocation reports localized collision error and keeps selection.
+                vm.RenameCommand.Execute(null);
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameAlreadyExists", "Beta"), vm.Status);
+                Assert.Equal("Alpha", vm.Selected?.Name);
+
+                // Invalid name shows localized NameInvalid hint and direct command reports localized error.
+                vm.RenameName = "CON";
+                Assert.False(vm.CanRenameSelected);
+                Assert.True(vm.HasRenameNameHint);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameInvalid"), vm.RenameNameHint);
+                Assert.False(renameBtn.IsEnabled);
+                vm.RenameCommand.Execute(null);
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameInvalid"), vm.Status);
+                Assert.Equal("Alpha", vm.Selected?.Name);
+
+                // Valid unused name enables Rename button and clears hint.
+                vm.RenameName = "Gamma";
+                Assert.True(vm.CanRenameSelected);
+                Assert.False(vm.HasRenameNameHint);
+                Assert.True(renameBtn.IsEnabled);
+
+                // CreateCommand reports localized errors for invalid and duplicate names.
+                vm.NewName = "Beta";
+                vm.CreateCommand.Execute(null);
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameAlreadyExists", "Beta"), vm.Status);
+
+                vm.NewName = "..";
+                vm.CreateCommand.Execute(null);
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameInvalid"), vm.Status);
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+            AppSettings.DirOverride = savedOverride;
+        }
+    });
+
+    [AvaloniaFact]
+    public async Task ProfilesPageCloneNonRunningAndProtectedProfiles() => await WithTempHomeAsync(async baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        var prevLang = Loc.Instance.CurrentCode;
+        HistoryCrypto.ResetUnlockAttempts();
+        try
+        {
+            Loc.Instance.Apply("en");
+            Directory.CreateDirectory(Profiles.DefaultDir(baseDir));
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+
+            // 1. Unprotected non-running source with settings + history.db.
+            var unprotDir = Profiles.Create(baseDir, "SourceUnprotected");
+            var unprotKey = HistoryCrypto.LoadOrCreateKey(unprotDir)!;
+            SettingsService.WriteEncryptedSettings(Path.Combine(unprotDir, "settings.json"), unprotKey, new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "P1", BaseUrl = "https://api.example.com/v1", ApiKey = "sk-unprot", Model = "m1" }],
+                StandardModel = "m1",
+            });
+            File.WriteAllBytes(Path.Combine(unprotDir, "history.db"), HistoryCrypto.Encrypt(unprotKey, "hist-unprot"u8.ToArray()));
+
+            // 2. Password-protected non-running source with settings + history.db.
+            var protDir = Profiles.Create(baseDir, "SourceProtected");
+            var protKey = HistoryCrypto.LoadOrCreateKey(protDir)!;
+            SettingsService.WriteEncryptedSettings(Path.Combine(protDir, "settings.json"), protKey, new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "P2", BaseUrl = "https://api.example.com/v1", ApiKey = "sk-prot", Model = "m2" }],
+                StandardModel = "m2",
+            });
+            File.WriteAllText(HistoryCrypto.KeyPath(protDir), HistoryCrypto.WrapPassword(protKey, "secret-pw"));
+            File.WriteAllBytes(Path.Combine(protDir, "history.db"), HistoryCrypto.Encrypt(protKey, "hist-prot"u8.ToArray()));
+
+            // 3. Rival-locked non-running profile.
+            var rivalDir = Profiles.Create(baseDir, "RivalLocked");
+
+            var vm = new ProfilesViewModel();
+            var page = new ProfilesPage { DataContext = vm };
+            using var history = new History(Profiles.DefaultDir(baseDir));
+            var svc = new SettingsService(new AppSettings());
+            var host = new Window { Content = page, Width = 800, Height = 600 };
+            page.Initialize(history, svc, host);
+            host.Show();
+            Pump(4);
+            try
+            {
+                // Unprotected non-running clone succeeds without self-lock contention and releases source guard cleanly.
+                vm.Selected = vm.Rows.First(r => r.Name == "SourceUnprotected");
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "ClonedUnprotected";
+                await page.ExecuteCloneAsync();
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.False(vm.IsCloning);
+                Assert.Equal("ClonedUnprotected", vm.Selected?.Name);
+                Assert.False(vm.Rows.First(r => r.Name == "SourceUnprotected").Running);
+                var clonedUnprotDir = Profiles.DirOf(baseDir, "ClonedUnprotected")!;
+                Assert.True(File.Exists(Path.Combine(clonedUnprotDir, "settings.json")));
+                Assert.False(File.Exists(Path.Combine(clonedUnprotDir, "history.db")));
+                Assert.False(HistoryCrypto.IsPasswordKeyFile(clonedUnprotDir));
+                AppSettings.DirOverride = clonedUnprotDir;
+                var loadedUnprot = SettingsService.Load();
+                Assert.Equal("sk-unprot", Assert.Single(loadedUnprot.Providers).ApiKey);
+                AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+
+                // Invalid or duplicate clone target name is rejected BEFORE opening PasswordWindow.
+                vm.Selected = vm.Rows.First(r => r.Name == "SourceProtected");
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "ClonedUnprotected";
+                await page.ExecuteCloneAsync();
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameAlreadyExists", "ClonedUnprotected"), vm.Status);
+                Assert.Empty(host.OwnedWindows);
+
+                vm.CloneName = "  ";
+                await page.ExecuteCloneAsync();
+                Assert.True(vm.StatusIsError);
+                Assert.Equal(Loc.T("SettingsVM_Profiles_NameInvalid"), vm.Status);
+                Assert.Empty(host.OwnedWindows);
+
+                // Password-protected non-running clone prompts PasswordWindow, unlocks, and clones with a fresh key.
+                vm.CloneName = "ClonedProtected";
+                var cloneTask = page.ExecuteCloneAsync();
+                PasswordWindow? pwdWin = null;
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (DateTime.UtcNow < deadline && (pwdWin = host.OwnedWindows.OfType<PasswordWindow>().FirstOrDefault()) is null)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                Assert.NotNull(pwdWin);
+                pwdWin!.FindControl<TextBox>("PasswordBox")!.Text = "secret-pw";
+                pwdWin.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                while (DateTime.UtcNow < deadline && !cloneTask.IsCompleted)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                Assert.True(cloneTask.IsCompleted, "protected profile clone should complete after password submission");
+                await cloneTask;
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.False(vm.IsCloning);
+                Assert.Equal("ClonedProtected", vm.Selected?.Name);
+                var clonedProtDir = Profiles.DirOf(baseDir, "ClonedProtected")!;
+                Assert.True(File.Exists(Path.Combine(clonedProtDir, "settings.json")));
+                Assert.False(File.Exists(Path.Combine(clonedProtDir, "history.db")));
+                Assert.False(HistoryCrypto.IsPasswordKeyFile(clonedProtDir));
+                var freshDek = HistoryCrypto.LoadKey(clonedProtDir);
+                Assert.NotNull(freshDek);
+                Assert.False(freshDek!.SequenceEqual(protKey));
+                AppSettings.DirOverride = clonedProtDir;
+                var loadedProt = SettingsService.Load();
+                Assert.Equal("sk-prot", Assert.Single(loadedProt.Providers).ApiKey);
+                AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+
+                // Real rival-instance locks remain rejected both in Profiles.CloneSettings and ProfilesPage.ExecuteCloneAsync.
+                using var rival = new InstanceGuard();
+                Assert.True(rival.TryAcquire(rivalDir));
+                Assert.Throws<InvalidOperationException>(() => Profiles.CloneSettings(baseDir, "RivalLocked", "RivalCopy"));
+
+                vm.Selected = vm.Rows.First(r => r.Name == "RivalLocked");
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "RivalCopy";
+                await page.ExecuteCloneAsync();
+                Assert.True(vm.StatusIsError);
+                Assert.Null(Profiles.DirOf(baseDir, "RivalCopy"));
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            HistoryCrypto.ResetUnlockAttempts();
+            Loc.Instance.Apply(prevLang);
+            AppSettings.DirOverride = savedOverride;
+        }
+    });
+
+    [AvaloniaFact]
+    public async Task ProfilesViewModelRefreshPreservesCloneRenameAndMultiSelection() => await WithTempHomeAsync(async baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        try
+        {
+            Directory.CreateDirectory(Profiles.DefaultDir(baseDir));
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+            var workDir = Profiles.Create(baseDir, "Work");
+            var tempDir = Profiles.Create(baseDir, "Temp");
+            var otherDir = Profiles.Create(baseDir, "Other");
+
+            var vm = new ProfilesViewModel();
+            var page = new ProfilesPage { DataContext = vm };
+            var host = new Window { Content = page, Width = 800, Height = 600 };
+            host.Show();
+            Pump(4);
+            try
+            {
+                var list = page.FindControl<ListBox>("ProfileList")!;
+
+                // 1. In-progress clone and dirty rename survive background refresh even when the row record updates.
+                var work = vm.Rows.First(r => r.Name == "Work");
+                vm.Selected = work;
+                Pump(2);
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "Work draft";
+                vm.RenameName = "Work renamed";
+
+                var workDek = HistoryCrypto.LoadOrCreateKey(workDir)!;
+                File.WriteAllText(HistoryCrypto.KeyPath(workDir), HistoryCrypto.WrapPassword(workDek, "pw"));
+                Profiles.Create(baseDir, "Added");
+
+                await vm.RefreshAsync();
+                Pump(4);
+
+                Assert.Equal("Work", vm.Selected?.Name);
+                Assert.True(vm.Selected?.IsProtected);
+                Assert.True(vm.IsCloning);
+                Assert.Equal("Work draft", vm.CloneName);
+                Assert.Equal("Work renamed", vm.RenameName);
+                Assert.Equal("Work renamed", page.RenameProfileBox.Text);
+
+                // 2. Multi-selection in both VM and ListBox.SelectedItems survives reactivation refresh.
+                vm.CancelCloneCommand.Execute(null);
+                var workUpdated = vm.Rows.First(r => r.Name == "Work");
+                var tempRow = vm.Rows.First(r => r.Name == "Temp");
+                list.SelectedItems!.Clear();
+                list.SelectedItems.Add(workUpdated);
+                list.SelectedItems.Add(tempRow);
+                Pump(4);
+                Assert.True(vm.IsMultiSelected);
+                Assert.Equal(2, list.SelectedItems.Count);
+
+                var tempDek = HistoryCrypto.LoadOrCreateKey(tempDir)!;
+                File.WriteAllText(HistoryCrypto.KeyPath(tempDir), HistoryCrypto.WrapPassword(tempDek, "pw2"));
+                Profiles.Create(baseDir, "Extra");
+
+                await vm.RefreshAsync();
+                Pump(4);
+
+                Assert.True(vm.IsMultiSelected);
+                Assert.False(vm.ShowInspector);
+                Assert.Equal(2, list.SelectedItems.Count);
+                var selectedNames = list.SelectedItems.OfType<ProfilesViewModel.ProfileRow>().Select(r => r.Name).ToList();
+                Assert.Contains("Work", selectedNames);
+                Assert.Contains("Temp", selectedNames);
+
+                // 3. When the selected profile disappears externally, stale clone/rename drafts reset cleanly.
+                list.SelectedItems.Clear();
+                vm.Selected = vm.Rows.First(r => r.Name == "Other");
+                Pump(2);
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "Other draft";
+                vm.RenameName = "Other edited";
+                Directory.Delete(otherDir, recursive: true);
+
+                await vm.RefreshAsync();
+                Pump(4);
+
+                Assert.NotEqual("Other", vm.Selected?.Name);
+                Assert.False(vm.IsCloning);
+                Assert.Equal("", vm.CloneName);
+                Assert.Equal(vm.Selected?.Name ?? "", vm.RenameName);
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+        }
+    });
+
+    [Fact]
+    public void ProfilesViewModelDisarmsConfirmationAcrossSiblingActions() => WithTempHome(baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        try
+        {
+            Directory.CreateDirectory(Profiles.DefaultDir(baseDir));
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+            Profiles.Create(baseDir, "Work");
+            Profiles.Create(baseDir, "Spare");
+
+            var vm = new ProfilesViewModel();
+            vm.Selected = vm.Rows.First(r => r.Name == "Work");
+
+            // Arm Delete, then invoke StartClone -> DeleteArmed clears.
+            vm.DeleteCommand.Execute(null);
+            Assert.True(vm.DeleteArmed);
+            vm.StartCloneCommand.Execute(null);
+            Assert.False(vm.DeleteArmed);
+            vm.CancelCloneCommand.Execute(null);
+
+            // Arm Delete, then invoke Rename -> DeleteArmed clears.
+            vm.DeleteCommand.Execute(null);
+            Assert.True(vm.DeleteArmed);
+            vm.RenameName = "Work2";
+            vm.RenameCommand.Execute(null);
+            Assert.False(vm.DeleteArmed);
+            Assert.Equal("Work2", vm.Selected?.Name);
+
+            // Arm Delete, then invoke SetDefault -> DeleteArmed clears.
+            vm.DeleteCommand.Execute(null);
+            Assert.True(vm.DeleteArmed);
+            vm.SetDefaultCommand.Execute(null);
+            Assert.False(vm.DeleteArmed);
+
+            // Restore default pointer so Work2 is deletable again; arm PasswordArmed, then click Delete -> PasswordArmed clears.
+            vm.Selected = vm.Rows.First(r => r.IsDefault);
+            vm.SetDefaultCommand.Execute(null);
+            vm.Selected = vm.Rows.First(r => r.Name == "Work2");
+            vm.PasswordArmed = true;
+            vm.DeleteCommand.Execute(null);
+            Assert.False(vm.PasswordArmed);
+            Assert.True(vm.DeleteArmed);
+
+            // Switching to BulkDelete clears DeleteArmed; Create clears BulkDeleteArmed.
+            vm.SetSelection([vm.Rows.First(r => r.Name == "Work2"), vm.Rows.First(r => r.Name == "Spare")]);
+            vm.DeleteArmed = true;
+            vm.BulkDeleteCommand.Execute(null);
+            Assert.False(vm.DeleteArmed);
+            Assert.True(vm.BulkDeleteArmed);
+
+            vm.NewName = "Fresh";
+            vm.CreateCommand.Execute(null);
+            Assert.False(vm.BulkDeleteArmed);
+        }
+        finally
+        {
+            AppSettings.DirOverride = savedOverride;
+        }
+    });
+
+    [AvaloniaFact]
+    public async Task PasswordWindowLockoutFocusAndBusyRevealState() => await WithTempHomeAsync(async baseDir =>
+    {
+        HistoryCrypto.ResetUnlockAttempts();
+        try
+        {
+            var profileDir = Profiles.Create(baseDir, "Locked");
+            var dek = HistoryCrypto.LoadOrCreateKey(profileDir)!;
+            var header = HistoryCrypto.WrapPassword(dek, "correct-pw");
+            File.WriteAllText(HistoryCrypto.KeyPath(profileDir), header);
+
+            // Default fallback titles must use profile-scoped resource keys.
+            var defaultWin = new PasswordWindow();
+            Assert.Equal(Loc.T("Dialog_UnlockProfileTitle"), defaultWin.Title);
+            Assert.Equal(Loc.T("Dialog_UnlockProfileTitle"), defaultWin.FindControl<TextBlock>("TitleText")!.Text);
+            var setWin = new PasswordWindow(setMode: true, tryUnlock: null);
+            Assert.Equal(Loc.T("Dialog_SetProfilePasswordTitle"), setWin.Title);
+
+            // 1. Busy state disables RevealPasswordButton and RevealConfirmButton during async check.
+            using var checkGate = new ManualResetEventSlim(false);
+            var busyWin = new PasswordWindow(
+                setMode: false,
+                _ => { checkGate.Wait(TimeSpan.FromSeconds(5)); return false; },
+                profileName: "Locked",
+                allowSwitchProfile: true,
+                allowResetProfile: true,
+                lockoutScope: profileDir);
+            busyWin.Show();
+            Pump(4);
+            try
+            {
+                var pwBox = busyWin.FindControl<TextBox>("PasswordBox")!;
+                var revealPw = busyWin.FindControl<IconButton>("RevealPasswordButton")!;
+                var revealConfirm = busyWin.FindControl<IconButton>("RevealConfirmButton")!;
+                var okBtn = busyWin.FindControl<Button>("OkButton")!;
+
+                pwBox.Text = "wrong";
+                okBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(2);
+
+                Assert.False(pwBox.IsEnabled);
+                Assert.False(revealPw.IsEnabled);
+                Assert.False(revealConfirm.IsEnabled);
+                Assert.False(okBtn.IsEnabled);
+
+                checkGate.Set();
+                var busyDeadline = DateTime.UtcNow.AddSeconds(5);
+                while (DateTime.UtcNow < busyDeadline && !pwBox.IsEnabled)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                Assert.True(pwBox.IsEnabled);
+                Assert.True(revealPw.IsEnabled);
+            }
+            finally
+            {
+                checkGate.Set();
+                busyWin.Close();
+            }
+
+            // 2. Final failed attempt enters lockout, disables reveal buttons, and moves focus to SwitchProfileButton.
+            while (HistoryCrypto.RemainingUnlockAttempts(profileDir) > 1)
+                HistoryCrypto.UnwrapPassword(header, "wrong", scope: profileDir);
+
+            var lockoutWin = new PasswordWindow(
+                setMode: false,
+                pw => HistoryCrypto.TryUnwrapPasswordFile(profileDir, pw) is not null,
+                profileName: "Locked",
+                allowSwitchProfile: true,
+                allowResetProfile: true,
+                lockoutScope: profileDir);
+            lockoutWin.Show();
+            Pump(4);
+            try
+            {
+                var pwBox = lockoutWin.FindControl<TextBox>("PasswordBox")!;
+                var revealPw = lockoutWin.FindControl<IconButton>("RevealPasswordButton")!;
+                var revealConfirm = lockoutWin.FindControl<IconButton>("RevealConfirmButton")!;
+                var okBtn = lockoutWin.FindControl<Button>("OkButton")!;
+                var switchBtn = lockoutWin.FindControl<Button>("SwitchProfileButton")!;
+
+                pwBox.Focus();
+                pwBox.Text = "wrong";
+                okBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var lockDeadline = DateTime.UtcNow.AddSeconds(10);
+                while (DateTime.UtcNow < lockDeadline && !HistoryCrypto.IsUnlockLockedOutFor(profileDir))
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                Pump(4);
+
+                Assert.True(HistoryCrypto.IsUnlockLockedOutFor(profileDir));
+                Assert.False(pwBox.IsEnabled);
+                Assert.False(revealPw.IsEnabled);
+                Assert.False(revealConfirm.IsEnabled);
+                Assert.False(okBtn.IsEnabled);
+                Assert.True(switchBtn.IsKeyboardFocusWithin);
+            }
+            finally
+            {
+                lockoutWin.Close();
+            }
+
+            // 3. Reopening while locked out focuses ResetProfileButton if SwitchProfile is hidden, else CancelButton.
+            var resetFallbackWin = new PasswordWindow(
+                setMode: false,
+                _ => false,
+                profileName: "Locked",
+                allowSwitchProfile: false,
+                allowResetProfile: true,
+                lockoutScope: profileDir);
+            resetFallbackWin.Show();
+            Pump(4);
+            try
+            {
+                Assert.False(resetFallbackWin.FindControl<IconButton>("RevealPasswordButton")!.IsEnabled);
+                Assert.True(resetFallbackWin.FindControl<Button>("ResetProfileButton")!.IsKeyboardFocusWithin);
+            }
+            finally
+            {
+                resetFallbackWin.Close();
+            }
+
+            var cancelFallbackWin = new PasswordWindow(
+                setMode: false,
+                _ => false,
+                profileName: "Locked",
+                allowSwitchProfile: false,
+                allowResetProfile: false,
+                lockoutScope: profileDir);
+            cancelFallbackWin.Show();
+            Pump(4);
+            try
+            {
+                Assert.False(cancelFallbackWin.FindControl<IconButton>("RevealPasswordButton")!.IsEnabled);
+                Assert.True(cancelFallbackWin.FindControl<Button>("CancelButton")!.IsKeyboardFocusWithin);
+            }
+            finally
+            {
+                cancelFallbackWin.Close();
+            }
+        }
+        finally
+        {
+            HistoryCrypto.ResetUnlockAttempts();
+        }
+    });
+
+    [AvaloniaFact]
+    public void ProfilePickerWindowDisablesActionsWithoutSelection() => WithTempHome(baseDir =>
+    {
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+
+            // Empty list disables Open and NewInstance buttons.
+            var emptyWin = new ProfilePickerWindow();
+            emptyWin.Show();
+            Pump(4);
+            try
+            {
+                Assert.False(emptyWin.FindControl<Button>("OpenButton")!.IsEnabled);
+                Assert.False(emptyWin.FindControl<Button>("NewInstanceButton")!.IsEnabled);
+            }
+            finally
+            {
+                emptyWin.Close();
+            }
+
+            Profiles.Create(baseDir, "Work");
+            var entries = Profiles.List(baseDir);
+
+            // Clearing selection in both standard and manager modes disables action buttons and keeps fallback labels.
+            foreach (var manager in new[] { false, true })
+            {
+                var win = new ProfilePickerWindow(entries, Profiles.DefaultName, manager);
+                win.Show();
+                Pump(4);
+                try
+                {
+                    var list = win.FindControl<ListBox>("List")!;
+                    var openBtn = win.FindControl<Button>("OpenButton")!;
+                    var newBtn = win.FindControl<Button>("NewInstanceButton")!;
+
+                    Assert.True(openBtn.IsEnabled);
+                    Assert.Equal(manager, newBtn.IsEnabled);
+
+                    list.SelectedItem = null;
+                    Pump(2);
+                    Assert.False(openBtn.IsEnabled);
+                    Assert.False(newBtn.IsEnabled);
+                    Assert.Equal(Loc.T(manager ? "Dialog_OpenHere" : "Common_Open"), openBtn.Content);
+
+                    list.SelectedIndex = 0;
+                    Pump(2);
+                    Assert.True(openBtn.IsEnabled);
+                }
+                finally
+                {
+                    win.Close();
+                }
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+        }
+    });
+
+    [AvaloniaFact]
+    public async Task ProfilesPagePasswordActionsReleaseGuardAndKeepRowUsable() => await WithTempHomeAsync(async baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        var prevLang = Loc.Instance.CurrentCode;
+        HistoryCrypto.ResetUnlockAttempts();
+        try
+        {
+            Loc.Instance.Apply("en");
+            Directory.CreateDirectory(Profiles.DefaultDir(baseDir));
+            AppSettings.DirOverride = Profiles.DefaultDir(baseDir);
+            var workDir = Profiles.Create(baseDir, "Work");
+            HistoryCrypto.LoadOrCreateKey(workDir);
+
+            var vm = new ProfilesViewModel();
+            var page = new ProfilesPage { DataContext = vm };
+            using var history = new History(Profiles.DefaultDir(baseDir));
+            var svc = new SettingsService(new AppSettings());
+            var host = new Window { Content = page, Width = 800, Height = 600 };
+            page.Initialize(history, svc, host);
+            host.Show();
+            Pump(4);
+            try
+            {
+                async Task<PasswordWindow> WaitForPasswordWindowAsync(PasswordWindow? previous = null)
+                {
+                    var deadline = DateTime.UtcNow.AddSeconds(10);
+                    PasswordWindow? win = null;
+                    while (DateTime.UtcNow < deadline &&
+                           (win = host.OwnedWindows.OfType<PasswordWindow>().FirstOrDefault(w => w != previous && w.IsVisible)) is null)
+                    {
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        await Task.Delay(20);
+                    }
+                    Assert.NotNull(win);
+                    return win!;
+                }
+
+                async Task AwaitOperationAsync(Task op)
+                {
+                    var deadline = DateTime.UtcNow.AddSeconds(10);
+                    while (DateTime.UtcNow < deadline && !op.IsCompleted)
+                    {
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        await Task.Delay(20);
+                    }
+                    Assert.True(op.IsCompleted, "password operation should complete");
+                    await op;
+                }
+
+                vm.Selected = vm.Rows.First(r => r.Name == "Work");
+
+                // 1. Set password: cancel after a simulated refresh while guard is held -> Running must clear on exit.
+                var setCancelTask = page.ExecuteSetPasswordAsync();
+                var setCancelWin = await WaitForPasswordWindowAsync();
+                vm.Refresh();
+                setCancelWin.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(setCancelTask);
+
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.False(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+                Assert.True(vm.CanCloneSelected);
+
+                // 2. Set password: complete -> IsProtected = true, Running = false, actions stay enabled.
+                var setTask = page.ExecuteSetPasswordAsync();
+                var setWin = await WaitForPasswordWindowAsync();
+                setWin.FindControl<TextBox>("PasswordBox")!.Text = "pw-first";
+                setWin.FindControl<TextBox>("ConfirmBox")!.Text = "pw-first";
+                setWin.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(setTask);
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.True(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+                Assert.True(vm.CanCloneSelected);
+
+                // 3. Change password: cancel on second prompt after refresh -> Running must clear on exit.
+                var changeCancelTask = page.ExecuteChangePasswordAsync();
+                var verifyWin1 = await WaitForPasswordWindowAsync();
+                verifyWin1.FindControl<TextBox>("PasswordBox")!.Text = "pw-first";
+                verifyWin1.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var newCancelWin = await WaitForPasswordWindowAsync(verifyWin1);
+                vm.Refresh();
+                newCancelWin.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(changeCancelTask);
+
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.True(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+
+                // 4. Change password: complete -> new password works and Running stays false.
+                var changeTask = page.ExecuteChangePasswordAsync();
+                var verifyWin2 = await WaitForPasswordWindowAsync();
+                verifyWin2.FindControl<TextBox>("PasswordBox")!.Text = "pw-first";
+                verifyWin2.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var newWin = await WaitForPasswordWindowAsync(verifyWin2);
+                newWin.FindControl<TextBox>("PasswordBox")!.Text = "pw-second";
+                newWin.FindControl<TextBox>("ConfirmBox")!.Text = "pw-second";
+                newWin.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(changeTask);
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.True(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+                Assert.NotNull(HistoryCrypto.TryUnwrapPasswordFile(workDir, "pw-second"));
+
+                // 5. Remove password: first click arms, second click cancel after refresh clears Running, second click confirm removes protection.
+                await page.ExecuteRemovePasswordAsync();
+                Assert.True(vm.PasswordArmed);
+
+                var removeCancelTask = page.ExecuteRemovePasswordAsync();
+                var removeCancelWin = await WaitForPasswordWindowAsync();
+                vm.Refresh();
+                removeCancelWin.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(removeCancelTask);
+
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.True(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+
+                await page.ExecuteRemovePasswordAsync();
+                Assert.True(vm.PasswordArmed);
+                var removeTask = page.ExecuteRemovePasswordAsync();
+                var removeWin = await WaitForPasswordWindowAsync();
+                removeWin.FindControl<TextBox>("PasswordBox")!.Text = "pw-second";
+                removeWin.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await AwaitOperationAsync(removeTask);
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.False(vm.Selected!.IsRunning);
+                Assert.False(vm.Selected.Running);
+                Assert.False(vm.Selected.IsProtected);
+                Assert.True(vm.CanManagePassword);
+                Assert.True(vm.CanModifySelected);
+                Assert.True(vm.CanCloneSelected);
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            HistoryCrypto.ResetUnlockAttempts();
+            Loc.Instance.Apply(prevLang);
+            AppSettings.DirOverride = savedOverride;
+        }
+    });
+
+    [AvaloniaFact]
+    public async Task ProfilesPageCloneRunningProfileResetAndWindowsReservedNames() => await WithTempHomeAsync(async baseDir =>
+    {
+        var savedOverride = AppSettings.DirOverride;
+        var prevLang = Loc.Instance.CurrentCode;
+        HistoryCrypto.ResetUnlockAttempts();
+        try
+        {
+            Loc.Instance.Apply("en");
+            var defDir = Profiles.DefaultDir(baseDir);
+            Directory.CreateDirectory(defDir);
+            AppSettings.DirOverride = defDir;
+
+            var resetTargetDir = Profiles.Create(baseDir, "ResetMe");
+            var resetKey = HistoryCrypto.LoadOrCreateKey(resetTargetDir)!;
+            SettingsService.WriteEncryptedSettings(Path.Combine(resetTargetDir, "settings.json"), resetKey, new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "ResetP", BaseUrl = "https://reset.example/v1", Model = "m" }],
+            });
+            File.WriteAllBytes(Path.Combine(resetTargetDir, "history.db"), "dummy"u8.ToArray());
+
+            var vm = new ProfilesViewModel();
+            var page = new ProfilesPage { DataContext = vm };
+            using var history = new History(defDir);
+            var liveSettings = new AppSettings
+            {
+                Providers = [new ProviderConfig { Name = "LiveP", BaseUrl = "https://live.example/v1", ApiKey = "sk-live", Model = "live-m" }],
+            };
+            var svc = new SettingsService(liveSettings);
+            var host = new Window { Content = page, Width = 800, Height = 600 };
+            page.Initialize(history, svc, host);
+            host.Show();
+            Pump(4);
+            try
+            {
+                // 1. Cloning the currently running default profile uses live fallback settings when settings.json is absent.
+                vm.Selected = vm.Rows.First(r => r.IsRunning);
+                vm.StartCloneCommand.Execute(null);
+                vm.CloneName = "RunningCopy";
+                await page.ExecuteCloneAsync();
+
+                Assert.False(vm.StatusIsError, vm.Status);
+                Assert.Equal("RunningCopy", vm.Selected?.Name);
+                var copyDir = Profiles.DirOf(baseDir, "RunningCopy")!;
+                Assert.True(File.Exists(Path.Combine(copyDir, "settings.json")));
+                Assert.False(File.Exists(Path.Combine(copyDir, "history.db")));
+                AppSettings.DirOverride = copyDir;
+                var loadedCopy = SettingsService.Load();
+                Assert.Equal("sk-live", Assert.Single(loadedCopy.Providers).ApiKey);
+                AppSettings.DirOverride = defDir;
+
+                // 2. Reserved Windows device names and invalid path forms are rejected with localized error.
+                Assert.False(Profiles.IsValidName("bad "));
+                Assert.False(Profiles.IsValidName("a\nb"));
+                foreach (var bad in new[] { "CON", "nul", "COM1.txt", "LPT9", "..", ".", "bad.", "default" })
+                {
+                    Assert.False(Profiles.IsValidName(bad), $"Expected invalid profile name: '{bad}'");
+                    vm.NewName = bad;
+                    Assert.False(vm.CanCreateNew);
+                    vm.CreateCommand.Execute(null);
+                    Assert.True(vm.StatusIsError);
+                    Assert.Equal(Loc.T("SettingsVM_Profiles_NameInvalid"), vm.Status);
+                }
+
+                // 3. Profiles.Reset clears settings/history/key on a non-running profile cleanly.
+                Profiles.Reset(baseDir, "ResetMe");
+                Assert.True(Directory.Exists(resetTargetDir));
+                Assert.False(File.Exists(Path.Combine(resetTargetDir, "settings.json")));
+                Assert.False(File.Exists(Path.Combine(resetTargetDir, "history.db")));
+                Assert.False(File.Exists(HistoryCrypto.KeyPath(resetTargetDir)));
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            HistoryCrypto.ResetUnlockAttempts();
+            Loc.Instance.Apply(prevLang);
+            AppSettings.DirOverride = savedOverride;
+        }
     });
 }

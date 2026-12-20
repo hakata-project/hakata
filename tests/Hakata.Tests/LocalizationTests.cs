@@ -645,4 +645,39 @@ public sealed class LocalizationTests : SelfTestBase
             Loc.Instance.Apply(prev);
         }
     }
+
+    [Fact]
+    public void ProfilePasswordResources_AllCulturesUseProfileScopeWithoutHistoryWording()
+    {
+        var root = FindRepoRoot();
+        var resDir = Path.Combine(root, "src", "hakata", "Resources");
+        string[] keys =
+        [
+            "Dialog_HistoryPasswordTitle",
+            "Dialog_UnlockHistoryTitle",
+            "Settings_Profiles_SetPassword_Tip",
+            "Settings_Profiles_ChangePassword_Tip",
+            "Settings_Profiles_Password_ReadKeyError",
+        ];
+        string[] staleFragments = ["history", "Verlauf", "historial", "historique", "履歴", "истори", "历史"];
+
+        foreach (var code in AllCodes)
+        {
+            var fileName = code == "en" ? "Strings.resx" : $"Strings.{code}.resx";
+            var map = ReadResx(Path.Combine(resDir, fileName));
+
+            Assert.Equal(map["Settings_Profiles_Password_Title"], map["Dialog_HistoryPasswordTitle"]);
+            Assert.Equal(map["Dialog_UnlockProfileTitle"], map["Dialog_UnlockHistoryTitle"]);
+            Assert.Contains("{0}", map["Settings_Profiles_Password_ReadKeyError"]);
+
+            foreach (var key in keys)
+            {
+                var value = map[key];
+                foreach (var fragment in staleFragments)
+                {
+                    Assert.DoesNotContain(fragment, value, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
 }

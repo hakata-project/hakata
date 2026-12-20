@@ -25,7 +25,7 @@ public partial class PasswordWindow : Window
 
     public PasswordWindow() : this(setMode: false, tryUnlock: null) { }
 
-    PasswordWindow(
+    internal PasswordWindow(
         bool setMode,
         Func<string, bool>? tryUnlock,
         string? profileName = null,
@@ -73,7 +73,7 @@ public partial class PasswordWindow : Window
         Opened += (_, _) =>
         {
             if (PasswordBox.IsEnabled) PasswordBox.Focus();
-            else CancelButton.Focus();
+            else FocusLockoutFallback();
         };
         Closing += (_, e) =>
         {
@@ -87,30 +87,54 @@ public partial class PasswordWindow : Window
 
     void OnToggleRevealPassword(object? sender, RoutedEventArgs e)
     {
+        if (isChecking || !PasswordBox.IsEnabled) return;
         PasswordBox.RevealPassword = !PasswordBox.RevealPassword;
         RevealPasswordButton.Icon = PasswordBox.RevealPassword ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
     }
 
     void OnToggleRevealConfirm(object? sender, RoutedEventArgs e)
     {
+        if (isChecking || !ConfirmBox.IsEnabled) return;
         ConfirmBox.RevealPassword = !ConfirmBox.RevealPassword;
         RevealConfirmButton.Icon = ConfirmBox.RevealPassword ? MaterialIconKind.VisibilityOff : MaterialIconKind.Visibility;
+    }
+
+    void FocusLockoutFallback()
+    {
+        if (SwitchProfileButton is { IsVisible: true, IsEnabled: true })
+            SwitchProfileButton.Focus();
+        else if (ResetProfileButton is { IsVisible: true, IsEnabled: true })
+            ResetProfileButton.Focus();
+        else if (CancelButton is { IsVisible: true, IsEnabled: true })
+            CancelButton.Focus();
     }
 
     void ApplyLockoutState()
     {
         PasswordBox.IsEnabled = false;
+        RevealPasswordButton.IsEnabled = false;
+        RevealConfirmButton.IsEnabled = false;
         OkButton.IsEnabled = false;
         ErrorText.Text = LockoutMessage;
         ErrorText.IsVisible = true;
+        if (IsVisible &&
+            !SwitchProfileButton.IsKeyboardFocusWithin &&
+            !ResetProfileButton.IsKeyboardFocusWithin &&
+            !CancelButton.IsKeyboardFocusWithin)
+        {
+            FocusLockoutFallback();
+        }
     }
 
     void SetBusy(bool busy)
     {
         isChecking = busy;
         BusyBar.IsVisible = busy;
-        PasswordBox.IsEnabled = !busy && (setMode || !HistoryCrypto.IsUnlockLockedOutFor(lockoutScope));
+        var passwordEnabled = !busy && (setMode || !HistoryCrypto.IsUnlockLockedOutFor(lockoutScope));
+        PasswordBox.IsEnabled = passwordEnabled;
+        RevealPasswordButton.IsEnabled = passwordEnabled;
         ConfirmBox.IsEnabled = !busy;
+        RevealConfirmButton.IsEnabled = !busy;
         SwitchProfileButton.IsEnabled = !busy;
         ResetProfileButton.IsEnabled = !busy;
         CancelButton.IsEnabled = !busy;

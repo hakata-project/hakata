@@ -57,11 +57,29 @@ public sealed partial class ProfilesViewModel
         return ok;
     }
 
+    bool EnsureValidTargetName(string name)
+    {
+        if (name.Length == 0 || !Profiles.IsValidName(name))
+        {
+            Say(Loc.T("SettingsVM_Profiles_NameInvalid"), error: true);
+            return false;
+        }
+        if (Rows.Any(r => Profiles.NameEquals(r.Name, name)) ||
+            Profiles.List(Profiles.BaseDir).Any(e => Profiles.NameEquals(e.Name, name)))
+        {
+            Say(Loc.T("SettingsVM_Profiles_NameAlreadyExists", name), error: true);
+            return false;
+        }
+        return true;
+    }
+
     [RelayCommand]
     void Create()
     {
         if (Switching()) return;
+        DisarmActions();
         var created = NewName.Trim();
+        if (!EnsureValidTargetName(created)) return;
         if (Guarded(() => { Profiles.Create(Profiles.BaseDir, created); NewName = ""; }, Loc.T("SettingsVM_Profiles_Created", created)))
             Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, created));
     }
@@ -69,6 +87,7 @@ public sealed partial class ProfilesViewModel
     [RelayCommand]
     void StartClone()
     {
+        DisarmActions();
         if (RequireCloneableSource() is not { } row) return;
         CloneName = SuggestCloneName(row.Name);
         IsCloning = true;
@@ -78,6 +97,7 @@ public sealed partial class ProfilesViewModel
     [RelayCommand]
     void CancelClone()
     {
+        DisarmActions();
         IsCloning = false;
         CloneName = "";
     }
@@ -85,12 +105,30 @@ public sealed partial class ProfilesViewModel
     [RelayCommand]
     void Clone() => CloneSelectedWithKey(sourceDek: null, fallbackSourceSettings: null);
 
-    internal bool CloneSelectedWithKey(byte[]? sourceDek, AppSettings? fallbackSourceSettings)
+    internal bool CloneSelectedWithKey(
+        byte[]? sourceDek,
+        AppSettings? fallbackSourceSettings,
+        bool sourceGuarded = false,
+        Action? onCloned = null)
     {
-        if (RequireCloneableSource() is not { } row) return false;
+        DisarmActions();
+        if (RequireCloneableSource() is not { } row)
+        {
+            onCloned?.Invoke();
+            return false;
+        }
         var target = CloneName.Trim();
+        if (!EnsureValidTargetName(target))
+        {
+            onCloned?.Invoke();
+            return false;
+        }
         var ok = Guarded(
-            () => Profiles.CloneSettings(Profiles.BaseDir, row.Name, target, sourceDek, fallbackSourceSettings),
+            () =>
+            {
+                try { Profiles.CloneSettings(Profiles.BaseDir, row.Name, target, sourceDek, fallbackSourceSettings, sourceGuarded); }
+                finally { onCloned?.Invoke(); }
+            },
             Loc.T("SettingsVM_Profiles_Cloned", row.Name, target));
         if (ok)
         {
@@ -124,8 +162,10 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
+        DisarmActions();
         if (!GuardRowUsable(row, isDelete: false)) return;
         var nextName = RenameName.Trim();
+        if (!EnsureValidTargetName(nextName)) return;
         if (Guarded(() => Profiles.Rename(Profiles.BaseDir, row.Name, nextName), Loc.T("SettingsVM_Profiles_Renamed", row.Name, nextName)))
             Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, nextName));
     }
@@ -135,8 +175,9 @@ public sealed partial class ProfilesViewModel
     {
         if (Switching()) return;
         if (RequireSelected() is not { } row) return;
-        if (!GuardRowUsable(row, isDelete: true)) return;
-        if (row.IsLaunchDefault) { Say(Loc.T("SettingsVM_Profiles_DeleteBlockedLaunchDefault", row.Name), error: true); return; }
+        DisarmActions(keepDelete: true);
+        if (!GuardRowUsable(row, isDelete: true)) { DeleteArmed = false; return; }
+        if (row.IsLaunchDefault) { DeleteArmed = false; Say(Loc.T("SettingsVM_Profiles_DeleteBlockedLaunchDefault", row.Name), error: true); return; }
         if (!DeleteArmed)
         {
             DeleteArmed = true; // the folder goes away recursively: never on one click
@@ -151,6 +192,7 @@ public sealed partial class ProfilesViewModel
     void BulkDelete()
     {
         if (Switching()) return;
+        DisarmActions(keepBulkDelete: true);
         var targets = multi.Where(IsBulkDeletable).ToList();
         if (targets.Count == 0) return;
         if (!BulkDeleteArmed)
@@ -207,6 +249,7 @@ public sealed partial class ProfilesViewModel
         // the launch-default row is a valid switch target even while another profile runs:
         // switching to it is how the previous default becomes deletable
         if (row is null) return;
+        DisarmActions();
         if (row.IsRunning) { Say(Loc.T("SettingsVM_Profiles_AlreadyUsingRow", row.Name), error: true); return; }
         if (profileSwitcher is { } switcher)
         {
@@ -233,6 +276,7 @@ public sealed partial class ProfilesViewModel
     [RelayCommand]
     void FocusSelected()
     {
+        DisarmActions();
         if (RequireSelected() is not { } row || !row.Running) return;
         FocusRow(row);
     }
@@ -243,6 +287,7 @@ public sealed partial class ProfilesViewModel
     void SetDefault()
     {
         if (Switching() || Selected is not { } row) return; // any existing profile can be the launch default, including the running one
+        DisarmActions();
         Guarded(() => Profiles.SetActive(Profiles.BaseDir, row.Name),
             Loc.T("SettingsVM_Profiles_SetDefaultSuccess", row.Name));
     }
@@ -252,6 +297,7 @@ public sealed partial class ProfilesViewModel
     void OpenNew()
     {
         if (Switching()) return;
+        DisarmActions();
         if (RequireSelected() is not { } row) return;
         if (row.IsRunning) { Say(Loc.T("SettingsVM_Profiles_AlreadyUsingThisWindow"), error: true); return; }
         if (row.Running) { FocusRow(row); return; }

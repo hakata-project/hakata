@@ -21,10 +21,13 @@ public partial class ProfilesPage : UserControl
     History? history;
     SettingsService? settingsService;
     Window? owner;
+    ProfilesViewModel? attachedProfiles;
+    bool syncingSelection;
 
     public ProfilesPage()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
         OnEnterKey(NewProfileNameBox, () =>
         {
             if (DataContext is ProfilesViewModel profiles && profiles.CreateCommand.CanExecute(null))
@@ -49,9 +52,60 @@ public partial class ProfilesPage : UserControl
 
     internal void Clear()
     {
+        if (attachedProfiles is not null)
+        {
+            attachedProfiles.SelectionReconciled -= OnSelectionReconciled;
+            attachedProfiles = null;
+        }
         history = null;
         settingsService = null;
         owner = null;
+    }
+
+    void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (attachedProfiles is not null)
+        {
+            attachedProfiles.SelectionReconciled -= OnSelectionReconciled;
+            attachedProfiles = null;
+        }
+        if (DataContext is ProfilesViewModel profiles)
+        {
+            attachedProfiles = profiles;
+            attachedProfiles.SelectionReconciled += OnSelectionReconciled;
+            OnSelectionReconciled();
+        }
+    }
+
+    void OnSelectionReconciled()
+    {
+        if (DataContext is not ProfilesViewModel profiles) return;
+        var target = profiles.SelectedRows;
+        if (target.Count == 0 || ProfileList.SelectedItems is not { } selectedItems) return;
+        var alreadyMatches = selectedItems.Count == target.Count;
+        if (alreadyMatches)
+        {
+            for (var i = 0; i < target.Count; i++)
+            {
+                if (!selectedItems.Contains(target[i]))
+                {
+                    alreadyMatches = false;
+                    break;
+                }
+            }
+        }
+        if (alreadyMatches) return;
+        syncingSelection = true;
+        try
+        {
+            selectedItems.Clear();
+            foreach (var row in target)
+                selectedItems.Add(row);
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
     }
 
     static void OnEnterKey(TextBox box, Action action) =>
@@ -78,15 +132,34 @@ public partial class ProfilesPage : UserControl
     internal async Task ExecuteCloneAsync()
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
-        if (profiles.Selected is not { } row || row.Running) return;
+        if (profiles.Selected is not { } row) return;
+        if (row.Running)
+        {
+            profiles.Say(Loc.T("SettingsVM_Profiles_CloseOtherBeforeClone", row.Name), error: true);
+            return;
+        }
+        profiles.DisarmActions();
+        if (!profiles.CanConfirmClone)
+        {
+            var hint = profiles.CloneNameHint;
+            profiles.Say(hint.Length > 0 ? hint : Loc.T("SettingsVM_Profiles_NameInvalid"), error: true);
+            return;
+        }
         try
         {
             byte[]? sourceDek = null;
             var ownsSourceDek = false;
+            InstanceGuard? guard = null;
+            var guardAcquired = false;
+            var refreshed = false;
             try
             {
-                using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
-                if (!row.IsRunning && guard is null) return;
+                if (!row.IsRunning)
+                {
+                    guard = TryAcquireNonRunningGuard(profiles, row.Dir);
+                    if (guard is null) return;
+                    guardAcquired = true;
+                }
                 if (row.IsProtected)
                 {
                     sourceDek = await UnlockKeyAsync(row);
@@ -98,10 +171,22 @@ public partial class ProfilesPage : UserControl
                     sourceDek = history?.DataKey ?? HistoryCrypto.LoadKey(row.Dir);
                 }
                 var fallback = row.IsRunning ? settingsService?.Settings : null;
-                profiles.CloneSelectedWithKey(sourceDek, fallback);
+                refreshed = true;
+                profiles.CloneSelectedWithKey(
+                    sourceDek,
+                    fallback,
+                    sourceGuarded: guard is not null,
+                    onCloned: () =>
+                    {
+                        guard?.Dispose();
+                        guard = null;
+                    });
             }
             finally
             {
+                guard?.Dispose();
+                guard = null;
+                if (guardAcquired && !refreshed) profiles.Refresh();
                 if (ownsSourceDek && sourceDek is not null)
                     CryptographicOperations.ZeroMemory(sourceDek);
             }
@@ -115,7 +200,8 @@ public partial class ProfilesPage : UserControl
 
     void OnProfileSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not ProfilesViewModel profiles || sender is not ListBox list) return;
+        if (syncingSelection || DataContext is not ProfilesViewModel profiles || sender is not ListBox list) return;
+        if (profiles.IsReconcilingRows) return;
         profiles.SetSelection(list.SelectedItems?.OfType<ProfilesViewModel.ProfileRow>() ?? []);
     }
 
@@ -166,14 +252,23 @@ public partial class ProfilesPage : UserControl
         }
     }
 
-    async void OnSetPasswordClick(object? sender, RoutedEventArgs e)
+    async void OnSetPasswordClick(object? sender, RoutedEventArgs e) => await ExecuteSetPasswordAsync();
+
+    internal async Task ExecuteSetPasswordAsync()
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
+        profiles.DisarmActions();
+        InstanceGuard? guard = null;
+        var needRefresh = false;
         try
         {
-            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
-            if (!row.IsRunning && guard is null) return;
+            if (!row.IsRunning)
+            {
+                guard = TryAcquireNonRunningGuard(profiles, row.Dir);
+                if (guard is null) return;
+                needRefresh = true;
+            }
             if (HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
             var password = await PasswordWindow.PromptSetAsync(owner, profileName: row.Name);
             if (password is null) return;
@@ -198,23 +293,38 @@ public partial class ProfilesPage : UserControl
                 if (!row.IsRunning) CryptographicOperations.ZeroMemory(key);
             }
             profiles.Say(Loc.T("Settings_Profiles_Password_Enabled", row.Name));
-            profiles.Refresh();
+            needRefresh = true;
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_SetError", row.Name, ex.Message), error: true);
         }
+        finally
+        {
+            guard?.Dispose();
+            guard = null;
+            if (needRefresh) profiles.Refresh();
+        }
     }
 
-    async void OnChangePasswordClick(object? sender, RoutedEventArgs e)
+    async void OnChangePasswordClick(object? sender, RoutedEventArgs e) => await ExecuteChangePasswordAsync();
+
+    internal async Task ExecuteChangePasswordAsync()
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
+        profiles.DisarmActions();
+        InstanceGuard? guard = null;
+        var needRefresh = false;
         try
         {
-            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
-            if (!row.IsRunning && guard is null) return;
+            if (!row.IsRunning)
+            {
+                guard = TryAcquireNonRunningGuard(profiles, row.Dir);
+                if (guard is null) return;
+                needRefresh = true;
+            }
             if (!HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
             var dek = await UnlockKeyAsync(row,
                 titleOverride: Loc.T("Dialog_ChangePasswordVerifyTitle", row.Name),
@@ -241,19 +351,30 @@ public partial class ProfilesPage : UserControl
             }
             profiles.PasswordArmed = false;
             profiles.Say(Loc.T("Settings_Profiles_Password_Updated", row.Name));
-            profiles.Refresh();
+            needRefresh = true;
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_ChangeError", row.Name, ex.Message), error: true);
         }
+        finally
+        {
+            guard?.Dispose();
+            guard = null;
+            if (needRefresh) profiles.Refresh();
+        }
     }
 
-    async void OnRemovePasswordClick(object? sender, RoutedEventArgs e)
+    async void OnRemovePasswordClick(object? sender, RoutedEventArgs e) => await ExecuteRemovePasswordAsync();
+
+    internal async Task ExecuteRemovePasswordAsync()
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { } row || row.Running) return;
+        profiles.DisarmActions(keepPassword: true);
+        InstanceGuard? guard = null;
+        var needRefresh = false;
         try
         {
             if (!HistoryCrypto.IsPasswordKeyFile(row.Dir)) return;
@@ -264,8 +385,12 @@ public partial class ProfilesPage : UserControl
                 return;
             }
             profiles.PasswordArmed = false;
-            using var guard = row.IsRunning ? null : TryAcquireNonRunningGuard(profiles, row.Dir);
-            if (!row.IsRunning && guard is null) return;
+            if (!row.IsRunning)
+            {
+                guard = TryAcquireNonRunningGuard(profiles, row.Dir);
+                if (guard is null) return;
+                needRefresh = true;
+            }
             var dek = await UnlockKeyAsync(row,
                 titleOverride: Loc.T("Dialog_RemovePasswordVerifyTitle", row.Name),
                 hintOverride: Loc.T("Dialog_RemovePasswordVerifyHint", row.Name),
@@ -285,12 +410,18 @@ public partial class ProfilesPage : UserControl
                 if (!row.IsRunning) CryptographicOperations.ZeroMemory(dek);
             }
             profiles.Say(Loc.T("Settings_Profiles_Password_Removed", row.Name));
-            profiles.Refresh();
+            needRefresh = true;
         }
         catch (Exception ex)
         {
             Program.LogCrash(ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_RemoveError", row.Name, ex.Message), error: true);
+        }
+        finally
+        {
+            guard?.Dispose();
+            guard = null;
+            if (needRefresh) profiles.Refresh();
         }
     }
 
@@ -298,6 +429,7 @@ public partial class ProfilesPage : UserControl
     {
         if (DataContext is not ProfilesViewModel profiles || owner is null) return;
         if (profiles.Selected is not { IsRunning: false, Running: false } row) return;
+        profiles.DisarmActions();
         try
         {
             var confirmed = await ConfirmWindow.AskAsync(

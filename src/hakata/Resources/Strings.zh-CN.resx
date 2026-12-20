@@ -160,7 +160,7 @@
     <value>前置窗口</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>历史记录密码</value>
+    <value>配置文件密码</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>在此窗口打开</value>
@@ -244,7 +244,7 @@
     <value>解锁</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>解锁历史记录</value>
+    <value>解锁配置文件</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>解锁“{0}”</value>
@@ -2185,7 +2185,7 @@
     <value>修改密码…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>使用新密码重新加密此配置文件的历史密钥</value>
+    <value>使用新密码重新保护此配置文件的加密密钥</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>克隆配置文件设置</value>
@@ -2293,7 +2293,7 @@
     <value>已为“{0}”启用密码保护</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>无法读取“{0}”的历史密钥</value>
+    <value>无法读取“{0}”的加密密钥</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>已移除“{0}”的密码保护</value>
@@ -2383,7 +2383,7 @@
     <value>设置密码…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>使用密码加密此配置文件的历史密钥</value>
+    <value>使用密码保护此配置文件的加密密钥</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>配置文件状态</value>

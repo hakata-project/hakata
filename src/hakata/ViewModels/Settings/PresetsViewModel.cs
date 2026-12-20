@@ -283,6 +283,10 @@ public sealed partial class PresetsViewModel : Observable
 
         // Update the backing list before Items so CollectionChanged subscribers read consistent state.
         settings.Options.Presets.Remove(preset);
+        if (string.Equals(settings.QuickTranslatePresetId, preset.Id, StringComparison.Ordinal))
+            settings.QuickTranslatePresetId = "";
+        if (manageOnly && string.Equals(settings.Options.Preset, preset.Id, StringComparison.Ordinal))
+            settings.Options.Preset = "";
         Items.Remove(preset);
         DeleteArmed = false;
         SelectedPreset = null;

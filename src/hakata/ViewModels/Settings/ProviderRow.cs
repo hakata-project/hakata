@@ -295,6 +295,7 @@ public sealed partial class ProviderRow : Observable
 
     partial void OnBaseUrlChanged(string? value)
     {
+        owner.CancelRowTest(this);
         owner.ProviderConnectionChanged();
         RowStatus = "";
         RowStatusDetail = "";
@@ -304,6 +305,7 @@ public sealed partial class ProviderRow : Observable
 
     partial void OnApiKeyChanged(string? value)
     {
+        owner.CancelRowTest(this);
         owner.ProviderConnectionChanged();
         RowStatus = "";
         RowStatusDetail = "";

@@ -1668,4 +1668,110 @@ public partial class SelfTest
         vm.Slots.SoundProvider = "OpenAI";
         Assert.Equal("custom-voice", vm.SoundVoice);
     }
+
+    [AvaloniaFact]
+    public async Task TestSingleRowPreservesGlobalModelStatusAndSuppressesPriceStatus()
+    {
+        using var http = new HttpClient(new StubMessageHandler(req =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal) == true)
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            var body = req.RequestUri?.Host == "openrouter.example"
+                ? "{\"data\":[{\"id\":\"or-chat\",\"pricing\":{\"prompt\":\"0.000002\",\"completion\":\"0.000008\"}}]}"
+                : "{\"data\":[{\"id\":\"gpt-4o\"}]}";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
+        }));
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Tier = QualityTier.Basic,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenRouter", BaseUrl = "https://openrouter.example/v1", ApiKey = "k1", Model = "or-chat" },
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", ApiKey = "k2", Model = "gpt-4o" },
+            ],
+        };
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+
+        // 1. Per-row test on a priced catalog updates row status and stashes prices without wiping or appending to global ModelStatus.
+        vm.Providers.ModelStatus = "Previous global error";
+        vm.Providers.ModelStatusIsError = true;
+        var pricedRow = vm.Providers.Rows[0];
+        vm.Providers.TestSingleRow(pricedRow);
+        for (var i = 0; i < 100 && (pricedRow.IsTesting || pricedRow.Models.Count == 0); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.False(pricedRow.IsTesting);
+        Assert.True(pricedRow.RowStatusOk);
+        Assert.Equal(Loc.T("SettingsVM_Providers_ConnectedCount", 1), pricedRow.RowStatus);
+        Assert.Equal("Previous global error", vm.Providers.ModelStatus);
+        Assert.True(vm.Providers.ModelStatusIsError);
+        Assert.True(vm.Slots.HasPublishedPrices);
+        Assert.Equal(2d, vm.Slots.PublishedInput);
+        Assert.Equal(8d, vm.Slots.PublishedOutput);
+
+        // 2. Per-row test on an unpriced cloud catalog does not leak unpublished-price hints onto global ModelStatus.
+        vm.Slots.BasicProvider = "OpenAI";
+        vm.Providers.ModelStatus = "Global status intact";
+        vm.Providers.ModelStatusIsError = false;
+        var unpricedRow = vm.Providers.Rows[1];
+        vm.Providers.TestSingleRow(unpricedRow);
+        for (var i = 0; i < 100 && (unpricedRow.IsTesting || unpricedRow.Models.Count == 0); i++)
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.False(unpricedRow.IsTesting);
+        Assert.True(unpricedRow.RowStatusOk);
+        Assert.Equal(Loc.T("SettingsVM_Providers_ConnectedCount", 1), unpricedRow.RowStatus);
+        Assert.Equal("Global status intact", vm.Providers.ModelStatus);
+        Assert.False(vm.Providers.ModelStatusIsError);
+        Assert.False(vm.Slots.HasPublishedPrices);
+    }
+
+    [AvaloniaFact]
+    public void SlotRoutingAndEffortsEdgeCasesHandlePrefixProviderNamesAndDisabledReasoningEffort()
+    {
+        // Prefix-overlapping provider names split cleanly on "Name · Model".
+        IReadOnlyList<(string Label, IReadOnlyList<string> Models)> providers =
+        [
+            ("OpenAI", ["gpt-4o", "shared"]),
+            ("OpenAI EU", ["gpt-4o", "eu-only"]),
+        ];
+        Assert.Equal(("OpenAI EU", "gpt-4o"), SlotRouting.SplitSlotText("OpenAI", "OpenAI EU · gpt-4o", providers));
+        Assert.Equal(("OpenAI", "shared"), SlotRouting.SplitSlotText("OpenAI", "shared", providers));
+        Assert.Equal(("OpenAI EU", "custom-model"), SlotRouting.SplitSlotText("OpenAI EU", "custom-model", providers));
+        Assert.Equal("OpenAI EU · gpt-4o", SlotRouting.FormatSlotText("OpenAI EU", "gpt-4o", holderCount: 2));
+        Assert.Equal("eu-only", SlotRouting.FormatSlotText("OpenAI EU", "eu-only", holderCount: 1));
+
+        // Unknown stored effort stays selectable when provider no longer lists it.
+        var effortValues = SlotRouting.BuildEffortValues(["low", "high"], "custom-effort", ["medium"]);
+        Assert.Equal(["", "low", "high", "custom-effort"], effortValues);
+
+        // When fallback tier's model publishes Parameters without reasoning_effort, QuickTranslate offers only ProviderDefault.
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "chat-no-effort" },
+            ],
+            StandardModel = "chat-no-effort",
+            QuickTranslateTier = QualityTier.Standard,
+            QuickTranslateProvider = "",
+            QuickTranslateModel = "",
+        };
+        using var vm = new SettingsViewModel(new SettingsService(settings), new HttpClient());
+        vm.Providers.Row("OpenAI")!.ChatCatalog =
+        [
+            new ModelListing("chat-no-effort", null, null, Efforts: null, Parameters: ["temperature", "max_tokens"]),
+        ];
+        vm.OnCatalogsLoaded();
+
+        Assert.Equal([""], vm.Slots.StandardEfforts.Select(e => e.Value).ToList());
+        Assert.Equal([""], vm.Slots.QuickTranslateEfforts.Select(e => e.Value).ToList());
+    }
 }

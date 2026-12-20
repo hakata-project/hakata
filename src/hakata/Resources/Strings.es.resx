@@ -160,7 +160,7 @@
     <value>Enfocar ventana</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>Contraseña del historial</value>
+    <value>Contraseña del perfil</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>Abrir aquí</value>
@@ -244,7 +244,7 @@
     <value>Desbloquear</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>Desbloquear historial</value>
+    <value>Desbloquear perfil</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>Desbloquear '{0}'</value>
@@ -2185,7 +2185,7 @@
     <value>Cambiar contraseña…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Volver a cifrar la clave del historial de este perfil con una nueva contraseña</value>
+    <value>Volver a proteger la clave de cifrado de este perfil con una nueva contraseña</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Clonar ajustes del perfil</value>
@@ -2293,7 +2293,7 @@
     <value>Protección con contraseña activada para '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>No se pudo leer la clave del historial de '{0}'</value>
+    <value>No se pudo leer la clave de cifrado de '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>Protección con contraseña quitada de '{0}'</value>
@@ -2383,7 +2383,7 @@
     <value>Establecer contraseña…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Proteger la clave del historial de este perfil con una contraseña</value>
+    <value>Proteger la clave de cifrado de este perfil con una contraseña</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>Estado del perfil</value>

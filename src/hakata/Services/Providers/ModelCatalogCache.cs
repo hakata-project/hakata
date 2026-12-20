@@ -203,6 +203,11 @@ internal sealed class ModelCatalogCache
     void LoadDiskCache(byte[]? catalogKey)
     {
         if (cacheLoaded) return;
+        if (isPersistenceDisabled())
+        {
+            cacheLoaded = true;
+            return;
+        }
         if (!File.Exists(cachePath))
         {
             cacheLoaded = true;

@@ -80,11 +80,16 @@ internal sealed class SettingsSearchController : IDisposable
             return true;
         }
 
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Enter && (searchResultsList is { IsVisible: true } || noResultsLabel is { IsVisible: true }))
         {
             e.Handled = true;
-            if (searchResultsList?.SelectedItem is SettingsSearchEntry match)
-                JumpTo(match);
+            if (searchResultsList is { IsVisible: true })
+            {
+                var match = searchResultsList.SelectedItem as SettingsSearchEntry
+                            ?? (searchResultsList.ItemCount > 0 ? searchResultsList.Items[0] as SettingsSearchEntry : null);
+                if (match is not null)
+                    JumpTo(match);
+            }
             return true;
         }
 

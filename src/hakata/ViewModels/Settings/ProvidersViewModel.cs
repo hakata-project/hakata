@@ -203,7 +203,10 @@ public sealed partial class ProvidersViewModel : Observable
         NotifyCatalogState();
         owner.OnProvidersChanged();
         if (SecretGuard.IsLocalEndpoint(preset.BaseUrl))
+        {
+            CancelCurrent();
             TestSingleRow(target);
+        }
     }
 
     static string? PickDefaultModel(string url, IReadOnlyList<ModelListing> catalog) =>
@@ -283,15 +286,26 @@ public sealed partial class ProvidersViewModel : Observable
     internal void CancelPending()
     {
         CancelCurrent();
-        foreach (var cts in rowTestCts.Values.ToList())
-            Cts.SafeCancel(cts);
-        rowTestCts.Clear();
+        CancelAllRowTests();
     }
 
-    void CancelRowTest(ProviderRow row)
+    internal void CancelRowTest(ProviderRow row)
     {
         if (rowTestCts.Remove(row, out var existing))
+        {
             Cts.SafeCancel(existing);
+            row.IsTesting = false;
+        }
+    }
+
+    void CancelAllRowTests()
+    {
+        foreach (var (row, cts) in rowTestCts.ToList())
+        {
+            Cts.SafeCancel(cts);
+            row.IsTesting = false;
+        }
+        rowTestCts.Clear();
     }
 
     void CancelCurrent() => Cts.SafeCancel(modelsCts);
@@ -331,8 +345,6 @@ public sealed partial class ProvidersViewModel : Observable
         row.RowStatusOk = false;
         row.RowStatusDetail = "";
         row.RowStatus = Loc.T("SettingsVM_Providers_Connecting");
-        ModelStatus = "";
-        ModelStatusIsError = false;
 
         var apiKey = row.ApiKey?.Trim() ?? "";
         using var proxyHttp = owner.CreateProxyOverrideHttpClient(out var proxyError);
@@ -383,7 +395,7 @@ public sealed partial class ProvidersViewModel : Observable
                 : Loc.T("SettingsVM_Providers_ConnectedCount", chat.Count);
 
             NotifyCatalogState();
-            owner.OnCatalogsLoaded();
+            owner.OnCatalogsLoaded(reportPriceStatus: false);
         }
         catch (OperationCanceledException)
         {
@@ -410,55 +422,70 @@ public sealed partial class ProvidersViewModel : Observable
     }
 
     /// <summary>One row's fetch outcome: null chat means the chat call failed and the row keeps its old list.</summary>
-    readonly record struct RowCatalogs(ProviderRow Row, IReadOnlyList<ModelListing>? Chat,
-        IReadOnlyList<ModelListing>? Speech, IReadOnlyList<ModelListing>? Sound, string? PickedDefault);
+    internal readonly record struct RowCatalogs(ProviderRow Row, string RequestUrl, string RequestApiKey,
+        IReadOnlyList<ModelListing>? Chat, IReadOnlyList<ModelListing>? Speech, IReadOnlyList<ModelListing>? Sound,
+        string? PickedDefault);
+
+    readonly record struct RowFailure(ProviderRow? Row, string RequestUrl, string RequestApiKey, string Message);
+
+    bool IsMatchingRow(ProviderRow row, string requestUrl, string requestApiKey) =>
+        Rows.Contains(row) &&
+        string.Equals(Url(row), requestUrl, StringComparison.Ordinal) &&
+        string.Equals(row.ApiKey?.Trim() ?? "", requestApiKey, StringComparison.Ordinal);
 
     /// <summary>Fetches and parses every configured row's catalogs, failures included; throws as the walk does.</summary>
-    async Task<(List<string> failures, List<RowCatalogs> fetched)> FetchCatalogsAsync(CancellationToken ct)
+    async Task<(List<RowFailure> failures, List<RowCatalogs> fetched)> FetchCatalogsAsync(CancellationToken ct)
     {
-        var failures = new List<string>();
+        var failures = new List<RowFailure>();
         var fetched = new List<RowCatalogs>();
         using var proxyHttp = owner.CreateProxyOverrideHttpClient(out var proxyError);
         if (proxyError is not null)
         {
-            failures.Add(proxyError);
+            failures.Add(new RowFailure(null, "", "", proxyError));
             return (failures, fetched);
         }
         var probeHttp = proxyHttp ?? http;
         foreach (var row in Rows.ToList()) // a provider added mid-load must not break the walk
         {
+            ct.ThrowIfCancellationRequested();
+            if (!Rows.Contains(row)) continue;
             var url = Url(row);
+            var apiKey = row.ApiKey?.Trim() ?? "";
             if (url.Length == 0)
             {
-                fetched.Add(new RowCatalogs(row, Array.Empty<ModelListing>(),
+                fetched.Add(new RowCatalogs(row, url, apiKey, Array.Empty<ModelListing>(),
                     Array.Empty<ModelListing>(), Array.Empty<ModelListing>(), null));
                 continue;
             }
-            var apiKey = row.ApiKey?.Trim() ?? "";
             var result = await ProviderProbeService.ProbeAsync(
                 probeHttp, owner.Service, url, apiKey, owner.BuildCustomHeaders(), includeAudio: true, ct);
 
+            if (!IsMatchingRow(row, url, apiKey))
+                continue;
+
             if (result.TimedOut)
-                failures.Add(Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label));
+                failures.Add(new RowFailure(row, url, apiKey, Loc.T("SettingsVM_Providers_TimedOutFailure", row.Label)));
             else if (!result.Succeeded && (result.ErrorStatus ?? result.ErrorDetail) is { } reason)
-                failures.Add(Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, reason));
+                failures.Add(new RowFailure(row, url, apiKey, Loc.T("SettingsVM_Providers_ErrorFailure", row.Label, reason)));
 
             string? pickedDefault = null;
             // a pasted link is enough: pick the preset's suggested model if present, else the first listed
             if (result.Chat is { Count: > 0 } catalog && string.IsNullOrWhiteSpace(row.Model))
                 pickedDefault = PickDefaultModel(url, catalog);
 
-            fetched.Add(new RowCatalogs(row, result.Chat, result.Speech, result.Sound, pickedDefault));
+            fetched.Add(new RowCatalogs(row, url, apiKey, result.Chat, result.Speech, result.Sound, pickedDefault));
         }
         return (failures, fetched);
     }
 
     /// <summary>Puts the fetched catalogs on the rows; returns the labels of the defaults picked for empty model fields.</summary>
-    static List<string> ApplyCatalogs(List<RowCatalogs> fetched)
+    internal List<string> ApplyCatalogs(List<RowCatalogs> fetched)
     {
         var picked = new List<string>();
         foreach (var f in fetched)
         {
+            if (!IsMatchingRow(f.Row, f.RequestUrl, f.RequestApiKey))
+                continue;
             if (f.Chat is { } chat)
             {
                 f.Row.ChatCatalog = chat;
@@ -485,11 +512,13 @@ public sealed partial class ProvidersViewModel : Observable
             var configured = Rows.Where(r => Url(r).Length > 0).ToList();
             if (configured.Count == 0)
             {
+                CancelAllRowTests();
                 // first run: an empty field is not a failed connection
                 ModelStatusIsError = probe;
                 ModelStatus = probe ? Loc.T("SettingsVM_Providers_EnterApiLinkFirst") : "";
                 return;
             }
+            CancelAllRowTests();
             ModelsLoading = true;
             ModelStatusIsError = false;
             ModelStatus = probe ? Loc.T("SettingsVM_Providers_Connecting") : Loc.T("SettingsVM_Providers_LoadingModels");
@@ -502,28 +531,38 @@ public sealed partial class ProvidersViewModel : Observable
             var (failures, fetched) = await FetchCatalogsAsync(ct);
             var wasDirtyBeforeApply = owner.IsDirty;
             var picked = ApplyCatalogs(fetched);
+            var activeFailures = failures
+                .Where(f => f.Row is null || IsMatchingRow(f.Row, f.RequestUrl, f.RequestApiKey))
+                .Select(f => f.Message)
+                .ToList();
+            var activeConfigured = Rows.Where(r => Url(r).Length > 0).ToList();
 
-            var first = configured[0];
-            if (failures.Count == 0)
+            if (activeConfigured.Count == 0 && activeFailures.Count == 0)
+            {
+                ModelStatusIsError = probe;
+                ModelStatus = probe ? Loc.T("SettingsVM_Providers_EnterApiLinkFirst") : "";
+            }
+            else if (activeFailures.Count == 0)
             {
                 ModelStatusIsError = false;
-                if (Rows.Count == 1)
+                if (activeConfigured.Count == 1 && Rows.Count == 1)
                 {
+                    var first = activeConfigured[0];
                     ModelStatus = first.Models.Count == 0
                         ? Loc.T(probe ? "SettingsVM_Providers_ConnectedNoModels" : "SettingsVM_Providers_LoadedNoModels")
                         : Loc.T(probe ? "SettingsVM_Providers_ConnectedCount" : "SettingsVM_Providers_LoadedCount", first.Models.Count);
                 }
                 else
                 {
-                    var counts = string.Join(", ", configured.Select(r => Loc.T("SettingsVM_Providers_ProviderModelCount", r.Label, r.Models.Count)));
-                    ModelStatus = Loc.T(probe ? "SettingsVM_Providers_ConnectedMulti" : "SettingsVM_Providers_LoadedMulti", configured.Count, counts);
+                    var counts = string.Join(", ", activeConfigured.Select(r => Loc.T("SettingsVM_Providers_ProviderModelCount", r.Label, r.Models.Count)));
+                    ModelStatus = Loc.T(probe ? "SettingsVM_Providers_ConnectedMulti" : "SettingsVM_Providers_LoadedMulti", activeConfigured.Count, counts);
                 }
             }
             else
             {
                 ModelStatusIsError = true;
                 ModelStatus = probe
-                    ? Loc.T("SettingsVM_Providers_ConnectionFailed", string.Join(" ", failures))
+                    ? Loc.T("SettingsVM_Providers_ConnectionFailed", string.Join(" ", activeFailures))
                     : Loc.T("SettingsVM_Providers_ModelListUnavailable");
             }
             if (picked.Count > 0) ModelStatus += " " + Loc.T("SettingsVM_Providers_UsingPicked", string.Join(", ", picked));

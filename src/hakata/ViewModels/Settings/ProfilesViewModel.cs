@@ -59,6 +59,7 @@ public sealed partial class ProfilesViewModel : Observable
     /// <summary>The list's full selection (the view pushes it on every selection change).</summary>
     public void SetSelection(IEnumerable<ProfileRow> rows)
     {
+        if (IsReconcilingRows) return;
         multi = rows.ToList();
         BulkDeleteArmed = false;
         NotifyMulti();
@@ -107,9 +108,21 @@ public sealed partial class ProfilesViewModel : Observable
     public bool HasNewNameHint => NewNameHint.Length > 0;
     public bool CanCreateNew => IsValidUnusedName(NewName);
 
+    public string RenameNameHint => CanModifySelected ? ValidateRenameHint(RenameName) : "";
+    public bool HasRenameNameHint => RenameNameHint.Length > 0;
+    public bool CanRenameSelected => CanModifySelected && IsValidUnusedName(RenameName);
+
     public string CloneNameHint => ValidateNameHint(CloneName);
     public bool HasCloneNameHint => CloneNameHint.Length > 0;
     public bool CanConfirmClone => CanCloneSelected && IsValidUnusedName(CloneName);
+
+    string ValidateRenameHint(string input)
+    {
+        var trimmed = input.Trim();
+        if (trimmed.Length == 0) return "";
+        if (Selected is { } row && Profiles.NameEquals(trimmed, row.Name)) return "";
+        return ValidateNameHint(trimmed);
+    }
 
     string ValidateNameHint(string input)
     {
@@ -131,6 +144,11 @@ public sealed partial class ProfilesViewModel : Observable
 
     readonly IProfileSwitcher? profileSwitcher;
     bool refreshingLanguage;
+    bool reconcilingRows;
+
+    internal bool IsReconcilingRows => refreshingLanguage || reconcilingRows;
+    internal IReadOnlyList<ProfileRow> SelectedRows => multi;
+    internal event Action? SelectionReconciled;
 
     public ProfilesViewModel(IProfileSwitcher? profileSwitcher = null) : this(refresh: true, profileSwitcher) { }
 
@@ -144,13 +162,26 @@ public sealed partial class ProfilesViewModel : Observable
     void RefreshLocalized()
     {
         var prevName = Selected?.Name;
+        var prevMulti = multi.Count > 0 ? multi.ToList() : null;
         refreshingLanguage = true;
         try
         {
             for (var i = 0; i < Rows.Count; i++)
                 Rows[i] = Rows[i] with { };
+            if (prevMulti is not null)
+            {
+                var reconciled = new List<ProfileRow>(prevMulti.Count);
+                foreach (var prev in prevMulti)
+                {
+                    if (Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prev.Name)) is { } match &&
+                        !reconciled.Any(r => Profiles.NameEquals(r.Name, match.Name)))
+                        reconciled.Add(match);
+                }
+                multi = reconciled;
+            }
             if (prevName is not null)
                 Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prevName));
+            SelectionReconciled?.Invoke();
         }
         finally
         {
@@ -160,7 +191,7 @@ public sealed partial class ProfilesViewModel : Observable
             nameof(DeleteAutomationName), nameof(RemovePasswordAutomationName),
             nameof(SelectedHeader), nameof(SelectedSubtitle), nameof(CannotModifyReason),
             nameof(BulkTitle), nameof(BulkDeleteText),
-            nameof(NewNameHint), nameof(CloneNameHint), nameof(ProfileCountText));
+            nameof(NewNameHint), nameof(RenameNameHint), nameof(CloneNameHint), nameof(ProfileCountText));
     }
 
     partial void OnNewNameChanged(string value)
@@ -168,6 +199,13 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(NewNameHint));
         Notify(nameof(HasNewNameHint));
         Notify(nameof(CanCreateNew));
+    }
+
+    partial void OnRenameNameChanged(string value)
+    {
+        Notify(nameof(RenameNameHint));
+        Notify(nameof(HasRenameNameHint));
+        Notify(nameof(CanRenameSelected));
     }
 
     partial void OnCloneNameChanged(string value)
@@ -195,7 +233,7 @@ public sealed partial class ProfilesViewModel : Observable
 
     partial void OnSelectedChanged(ProfileRow? value)
     {
-        if (refreshingLanguage) return;
+        if (refreshingLanguage || reconcilingRows) return;
         // a new selection must never inherit the armed state aimed at the previous one
         DeleteArmed = false;
         PasswordArmed = false;
@@ -203,6 +241,13 @@ public sealed partial class ProfilesViewModel : Observable
         CloneName = "";
         RenameName = value?.Name ?? ""; // the rename field starts from the row's current name
         NotifySelectedProperties();
+    }
+
+    internal void DisarmActions(bool keepDelete = false, bool keepPassword = false, bool keepBulkDelete = false)
+    {
+        if (!keepDelete) DeleteArmed = false;
+        if (!keepPassword) PasswordArmed = false;
+        if (!keepBulkDelete) BulkDeleteArmed = false;
     }
 
     void NotifySelectedProperties()
@@ -230,6 +275,9 @@ public sealed partial class ProfilesViewModel : Observable
         Notify(nameof(CanOpenNewSelected));
         Notify(nameof(CanSetDefaultSelected));
         Notify(nameof(CanModifySelected));
+        Notify(nameof(CanRenameSelected));
+        Notify(nameof(RenameNameHint));
+        Notify(nameof(HasRenameNameHint));
         Notify(nameof(CanDeleteSelected));
         Notify(nameof(ShowCannotModify));
         Notify(nameof(ShowDeleteBlocked));
@@ -283,21 +331,40 @@ public sealed partial class ProfilesViewModel : Observable
     void ApplyRows(List<ProfileRow> wanted)
     {
         var previousName = Selected?.Name;
-        // in place: a Reset would null the bound SelectedItem (#0049); records compare by value, so IndexOf matches
-        CollectionSync.InPlace(Rows, wanted);
+        var previousMulti = multi.Count > 0 ? multi.ToList() : null;
         var rebuilt = previousName is null || !wanted.Any(r => Profiles.NameEquals(r.Name, previousName));
-        Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, previousName)) ?? Rows.FirstOrDefault();
-        if (rebuilt) RenameName = Selected?.Name ?? ""; // the row list changed: the field must name the row that is selected now
-        if (multi.Count > 0)
+        reconcilingRows = true;
+        try
         {
-            var reconciled = new List<ProfileRow>(multi.Count);
-            foreach (var prev in multi)
+            // in place: a Reset would null the bound SelectedItem (#0049); records compare by value, so IndexOf matches
+            CollectionSync.InPlace(Rows, wanted);
+            List<ProfileRow>? reconciled = null;
+            if (previousMulti is not null)
             {
-                if (Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prev.Name)) is { } match &&
-                    !reconciled.Any(r => Profiles.NameEquals(r.Name, match.Name)))
-                    reconciled.Add(match);
+                reconciled = new List<ProfileRow>(previousMulti.Count);
+                foreach (var prev in previousMulti)
+                {
+                    if (Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, prev.Name)) is { } match &&
+                        !reconciled.Any(r => Profiles.NameEquals(r.Name, match.Name)))
+                        reconciled.Add(match);
+                }
+                multi = reconciled;
             }
-            multi = reconciled;
+            Selected = Rows.FirstOrDefault(r => Profiles.NameEquals(r.Name, previousName))
+                ?? reconciled?.FirstOrDefault()
+                ?? Rows.FirstOrDefault();
+            if (rebuilt)
+            {
+                // the selected row vanished or was initialized: clear stale clone/rename drafts for the new selection
+                IsCloning = false;
+                CloneName = "";
+                RenameName = Selected?.Name ?? "";
+            }
+            SelectionReconciled?.Invoke();
+        }
+        finally
+        {
+            reconcilingRows = false;
         }
         DeleteArmed = false;
         BulkDeleteArmed = false;

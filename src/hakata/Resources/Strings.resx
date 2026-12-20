@@ -160,7 +160,7 @@
     <value>Focus window</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>History password</value>
+    <value>Profile password</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>Open here</value>
@@ -244,7 +244,7 @@
     <value>Unlock</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>Unlock history</value>
+    <value>Unlock profile</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>Unlock '{0}'</value>
@@ -2185,7 +2185,7 @@
     <value>Change password…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Re-wrap this profile's history key with a new password</value>
+    <value>Re-wrap this profile's encryption key with a new password</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Clone profile settings</value>
@@ -2293,7 +2293,7 @@
     <value>Password protection enabled for '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>Could not read the history key for '{0}'</value>
+    <value>Could not read the encryption key for '{0}'</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>Password protection removed from '{0}'</value>
@@ -2383,7 +2383,7 @@
     <value>Set password…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Wrap this profile's history key with a password</value>
+    <value>Protect this profile's encryption key with a password</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>Profile status</value>

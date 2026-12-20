@@ -160,7 +160,7 @@
     <value>Перейти к окну</value>
   </data>
   <data name="Dialog_HistoryPasswordTitle" xml:space="preserve">
-    <value>Пароль истории</value>
+    <value>Пароль профиля</value>
   </data>
   <data name="Dialog_OpenHere" xml:space="preserve">
     <value>Открыть здесь</value>
@@ -244,7 +244,7 @@
     <value>Разблокировать</value>
   </data>
   <data name="Dialog_UnlockHistoryTitle" xml:space="preserve">
-    <value>Разблокировать историю</value>
+    <value>Разблокировать профиль</value>
   </data>
   <data name="Dialog_UnlockNamedProfileTitle" xml:space="preserve">
     <value>Разблокировать «{0}»</value>
@@ -2185,7 +2185,7 @@
     <value>Сменить пароль…</value>
   </data>
   <data name="Settings_Profiles_ChangePassword_Tip" xml:space="preserve">
-    <value>Переупаковать ключ истории этого профиля с новым паролем</value>
+    <value>Защитить ключ шифрования этого профиля новым паролем</value>
   </data>
   <data name="Settings_Profiles_Clone_AutoName" xml:space="preserve">
     <value>Клонировать настройки профиля</value>
@@ -2293,7 +2293,7 @@
     <value>Защита паролем включена для «{0}»</value>
   </data>
   <data name="Settings_Profiles_Password_ReadKeyError" xml:space="preserve">
-    <value>Не удалось прочитать ключ истории для «{0}»</value>
+    <value>Не удалось прочитать ключ шифрования для «{0}»</value>
   </data>
   <data name="Settings_Profiles_Password_Removed" xml:space="preserve">
     <value>Защита паролем снята с «{0}»</value>
@@ -2383,7 +2383,7 @@
     <value>Задать пароль…</value>
   </data>
   <data name="Settings_Profiles_SetPassword_Tip" xml:space="preserve">
-    <value>Защитить ключ истории этого профиля паролем</value>
+    <value>Защитить ключ шифрования этого профиля паролем</value>
   </data>
   <data name="Settings_Profiles_Status_AutoName" xml:space="preserve">
     <value>Статус профиля</value>
