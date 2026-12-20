@@ -110,13 +110,18 @@
           </Button.Flyout>
         </Button>
 
+        <c:IconButton x:Name="QuickTranslateButton" Icon="FlashOutline" IconSize="16" Padding="6,3" MinHeight="28"
+                      Click="OnQuickTranslateClick"
+                      ToolTip.Tip="{loc:Tr Main_QuickTranslateTip}"
+                      AutomationProperties.Name="{loc:Tr Main_QuickTranslateName}"/>
+
         <c:IconButton x:Name="ShortcutsButton" Icon="KeyboardOutline" IconSize="16" Padding="6,3" MinHeight="28"
                       ToolTip.Tip="{loc:Tr Main_ShortcutsTitle}" AutomationProperties.Name="{loc:Tr Main_ShortcutsTitle}">
           <c:IconButton.Flyout>
             <Flyout Placement="Bottom" VerticalOffset="5">
               <StackPanel Width="360" Spacing="6">
                 <TextBlock Classes="title" Text="{loc:Tr Main_ShortcutsTitle}"/>
-                <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                   <TextBlock Grid.Row="0" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Enter"/>
                   <TextBlock Grid.Row="0" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutTranslate}"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+K"/>
@@ -143,8 +148,10 @@
                   <TextBlock Grid.Row="11" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutSpeakForce}"/>
                   <TextBlock Grid.Row="12" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Alt+S / Ctrl+L"/>
                   <TextBlock Grid.Row="12" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutPickerActions}"/>
-                  <TextBlock Grid.Row="13" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
-                  <TextBlock Grid.Row="13" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCancel}"/>
+                  <TextBlock Grid.Row="13" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Ctrl+Shift+Q"/>
+                  <TextBlock Grid.Row="13" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutQuickTranslate}"/>
+                  <TextBlock Grid.Row="14" Grid.Column="0" Classes="field" FontWeight="SemiBold" Text="Esc"/>
+                  <TextBlock Grid.Row="14" Grid.Column="1" Classes="small" Text="{loc:Tr Main_ShortcutCancel}"/>
                 </Grid>
               </StackPanel>
             </Flyout>

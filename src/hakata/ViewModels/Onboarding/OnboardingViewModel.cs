@@ -182,6 +182,9 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             : "";
     public bool HasHttpWarn => !string.IsNullOrEmpty(HttpWarn);
 
+    public bool IsGlobalHotkeySupported => OperatingSystem.IsWindows();
+    public bool ShowWindowsOnlyHotkeyNotice => !OperatingSystem.IsWindows();
+
     public string GlobalHotkeyTitle => Loc.T("Onboarding_Prefs_HotkeyTitle",
         string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
             ? AppSettings.DefaultGlobalHotkey
@@ -1132,10 +1135,13 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         if (SelectedTargetLang is { Iso.Length: > 0 } target)
             settings.TargetLang = target.Iso;
 
-        settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
-        settings.DoubleCopyEnabled = DoubleCopyEnabled;
-        if (SelectedQuickTranslateAction is not null)
-            settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
+        if (IsGlobalHotkeySupported)
+        {
+            settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
+            settings.DoubleCopyEnabled = DoubleCopyEnabled;
+            if (SelectedQuickTranslateAction is not null)
+                settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
+        }
         settings.OnboardingCompleted = true;
 
         try

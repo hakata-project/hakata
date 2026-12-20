@@ -114,7 +114,8 @@ public sealed partial class TranslateViewModel
 
     internal void LoadFromQuickTranslate(
         string source, string fromIso, string toIso, HistoryEntry? entry,
-        string? outputOverride = null, IReadOnlyList<WordInsight>? insightsOverride = null, bool insightsFromFullScan = false)
+        string? outputOverride = null, IReadOnlyList<WordInsight>? insightsOverride = null,
+        bool insightsFromFullScan = false, bool outputIsStale = false)
     {
         if (entry is not null)
         {
@@ -144,7 +145,7 @@ public sealed partial class TranslateViewModel
         History.Current = null;
         History.ClearSelectionCommand.Execute(null);
         secretGuard.ClearCurrent();
-        shownSource = source.Trim();
+        shownSource = outputIsStale ? null : source.Trim();
         shownOptions = CurrentOptionsSnapshot();
         SetOutputSystem(outputOverride ?? "");
         outputDirty = false;
@@ -161,12 +162,15 @@ public sealed partial class TranslateViewModel
             SyncInsightsGlossaryState();
         }
         Usage.Reset();
-        IsStale = false;
+        staleReasonKey = "VM_Translate_StaleSourceEdited";
+        IsStale = outputIsStale && !string.IsNullOrWhiteSpace(outputOverride);
         Status = wasRecording
             ? Loc.T("VM_Dictation_RecordingDiscarded")
             : IsBusy
                 ? Loc.T("VM_Translate_RestoredRunningInBackground")
                 : "";
+        showingStaleStatus = IsStale && string.IsNullOrEmpty(Status);
+        NotifyStatusPresentation();
     }
 
     /// <summary>A fresh translation (or a restored one) starts with empty side panels.</summary>

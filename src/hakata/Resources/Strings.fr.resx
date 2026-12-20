@@ -841,7 +841,7 @@
     <value>Copier</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>Copier la traduction et fermer</value>
+    <value>Copier la traduction et fermer (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>Détectée : {0}</value>
@@ -850,7 +850,7 @@
     <value>Ouvrir dans Hakata</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>Ouvrir le texte et la traduction dans la fenêtre principale de Hakata</value>
+    <value>Ouvrir le texte et la traduction dans la fenêtre principale de Hakata (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>Coller dans l'app</value>
@@ -883,7 +883,7 @@
     <value>Texte à traduire (Ctrl+Enter pour lancer)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>Inverser les langues</value>
+    <value>Inverser les langues (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>Traduction rapide</value>
@@ -4788,7 +4788,7 @@
     <value>Tout effacer ({0}) ?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>Copier la traduction dans le presse-papiers</value>
+    <value>Copier la traduction dans le presse-papiers (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>Le presse-papiers ne contient aucun texte</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>Supprimé du glossaire : « {0} »</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>Le fournisseur « {0} » configuré pour {1} est introuvable. Sélectionnez un fournisseur valide ou effacez ce champ.</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>Traduction rapide</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>Ouvrir la fenêtre de traduction rapide (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>Fenêtre de traduction rapide</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>Glisser pour redimensionner</value>
   </data>
 </root>

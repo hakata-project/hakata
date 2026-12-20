@@ -89,6 +89,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// <summary>True while the dialog's fields are being loaded or rebuilt from a catalog answer,
     /// so those writes never mark the dialog dirty.</summary>
     bool loading;
+    bool isSaving;
+    bool disposed;
     bool themePreviewed;
     bool hotkeySuspendedByDialog;
     string? suspendedGlobalHotkey;
@@ -685,6 +687,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             RefreshSoundVoices();
         }
         settingsService.FavoriteModelsChanged += OnFavoriteModelsChanged;
+        settingsService.Saved += OnExternalSettingsSaved;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         // no catalog fetch on open (#0081): it lagged the dialog, and the Refresh button or a
         // connection-field edit loads the pickers on demand
@@ -744,6 +747,50 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public IReadOnlyList<string> FavoriteModels => settingsService.Settings.FavoriteModels.ToList();
 
     void OnFavoriteModelsChanged() => OnPropertyChanged(nameof(FavoriteModels));
+
+    void OnExternalSettingsSaved()
+    {
+        if (disposed || isSaving) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (disposed || loading || isSaving || baseline is null) return;
+
+            var live = settingsService.Settings;
+            var liveTargetMatch = QuickTargetLangChoices.FirstOrDefault(l =>
+                    string.Equals(l.Iso, live.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
+                ?? QuickTargetLangChoices[0];
+            var liveApplyMode = Enum.IsDefined(live.InsightsApplyMode)
+                ? live.InsightsApplyMode
+                : InsightApplyMode.SmartAi;
+
+            var currentTargetIso = SelectedQuickTargetLang?.Iso ?? "";
+            var syncTarget = string.Equals(currentTargetIso, baseline.QuickTargetLangIso, StringComparison.OrdinalIgnoreCase) &&
+                             !string.Equals(currentTargetIso, liveTargetMatch.Iso, StringComparison.OrdinalIgnoreCase);
+            var syncApplyMode = InsightsApplyMode == baseline.InsightsApplyMode &&
+                                InsightsApplyMode != liveApplyMode;
+            if (!syncTarget && !syncApplyMode) return;
+
+            loading = true;
+            try
+            {
+                if (syncTarget)
+                {
+                    baseline = baseline with { QuickTargetLangIso = liveTargetMatch.Iso };
+                    SelectedQuickTargetLang = liveTargetMatch;
+                }
+                if (syncApplyMode)
+                {
+                    baseline = baseline with { InsightsApplyMode = liveApplyMode };
+                    InsightsApplyMode = liveApplyMode;
+                }
+            }
+            finally
+            {
+                loading = false;
+            }
+            RefreshDirty();
+        });
+    }
 
     [RelayCommand]
     void ToggleFavoriteModel(string? modelId) =>
@@ -896,6 +943,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
+        settingsService.Saved -= OnExternalSettingsSaved;
         if (hotkeySuspendedByDialog)
             ResumeGlobalHotkey();
         Loc.Instance.LanguageChanged -= OnLanguageChanged;

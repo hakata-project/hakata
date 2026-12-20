@@ -57,7 +57,12 @@ public static class AppServices
         services.AddSingleton<ILanguageApplier, LocLanguageApplier>();
         services.AddSingleton<IProfileSwitcher>(_ =>
             Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
-        services.AddSingleton(sp => new TranslationCoordinator(sp.GetRequiredService<ITranslationProvider>(), settings, history));
+        services.AddSingleton<PendingUsageLedger>();
+        services.AddSingleton(sp => new TranslationCoordinator(
+            sp.GetRequiredService<ITranslationProvider>(),
+            settings,
+            history,
+            sp.GetRequiredService<PendingUsageLedger>()));
         services.AddSingleton<GlobalHotkeyService>();
 
         services.AddTransient(sp => new TranslateViewModel(
@@ -94,7 +99,8 @@ public static class AppServices
             var qtCoordinator = new TranslationCoordinator(
                 sp.GetRequiredService<ITranslationProvider>(),
                 settingsSvc.Settings,
-                hist);
+                hist,
+                sp.GetRequiredService<PendingUsageLedger>());
             return new QuickTranslateViewModel(
                 settingsSvc,
                 qtCoordinator,

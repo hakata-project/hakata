@@ -25,8 +25,47 @@ public sealed class ChunkTranslationException(
     public TokenUsage? BilledUsage { get; } = billedUsage;
 }
 
+/// <summary>Thread-safe accumulator for unplaced token usage and costs (detect, failed chunks, speech before any saved entry) shared across coordinators.</summary>
+public sealed class PendingUsageLedger
+{
+    readonly Lock gate = new();
+    double pendingCost;
+    TokenUsage? pendingUsage;
+
+    public void AddCost(double cost)
+    {
+        if (cost <= 0 || double.IsNaN(cost) || double.IsInfinity(cost)) return;
+        lock (gate) pendingCost += cost;
+    }
+
+    public void AddUsage(TokenUsage usage, ProviderRoute route)
+    {
+        var cost = Pricing.Cost(usage, route) ?? 0;
+        lock (gate)
+        {
+            pendingUsage = pendingUsage is { } held ? held.AddTokens(usage) : usage;
+            pendingCost += cost;
+        }
+    }
+
+    public (TokenUsage? Usage, double Cost) Drain()
+    {
+        lock (gate)
+        {
+            var result = (pendingUsage, pendingCost);
+            pendingUsage = null;
+            pendingCost = 0;
+            return result;
+        }
+    }
+}
+
 /// <summary>Owns the provider, the cancellation token of the current run, streaming coalescing and history.</summary>
-public sealed class TranslationCoordinator(ITranslationProvider provider, AppSettings settings, History history) : IDisposable
+public sealed class TranslationCoordinator(
+    ITranslationProvider provider,
+    AppSettings settings,
+    History history,
+    PendingUsageLedger? ledger = null) : IDisposable
 {
     sealed class CtsSlot { public CancellationTokenSource? Current; }
 
@@ -37,9 +76,7 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     readonly CtsSlot insightsSlot = new();
     readonly CtsSlot applyInsightSlot = new();
     readonly CtsSlot backTranslateSlot = new();
-    readonly object pendingLock = new();
-    double pendingCost;
-    TokenUsage? pendingUsage;
+    readonly PendingUsageLedger ledger = ledger ?? new PendingUsageLedger();
     readonly object idleLock = new();
     int active;
     TaskCompletionSource idle = NewIdle();
@@ -347,37 +384,30 @@ public sealed class TranslationCoordinator(ITranslationProvider provider, AppSet
     public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true, ProviderRoute? route = null)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
-        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier));
+        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory);
         if (saveToHistory)
             history.Add(entry);
         return entry;
     }
 
     /// <summary>A speech cost that has no entry yet (a dictation before any run) rides on the next entry.</summary>
-    public void AddPendingCost(double cost) { lock (pendingLock) pendingCost += cost; }
+    public void AddPendingCost(double cost) => ledger.AddCost(cost);
 
     /// <summary>An extra request (detect, or an extra billed to no entry) rides on the next entry with its tokens.</summary>
-    public void AddPendingUsage(TokenUsage usage, ProviderRoute? route = null)
-    {
-        var effectiveRoute = route ?? settings.Route(settings.Tier);
-        lock (pendingLock)
-        {
-            pendingUsage = pendingUsage is { } held ? held.AddTokens(usage) : usage;
-            pendingCost += Pricing.Cost(usage, effectiveRoute) ?? 0;
-        }
-    }
+    public void AddPendingUsage(TokenUsage usage, ProviderRoute? route = null) =>
+        ledger.AddUsage(usage, route ?? settings.Route(settings.Tier));
 
-    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route)
+    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending)
     {
-        // the detect (and any other unplaced extra) rides the run's own tokens
-        double extraCost;
-        TokenUsage total;
-        lock (pendingLock)
+        // the detect (and any other unplaced extra) rides the run's own tokens only when saved to History
+        double extraCost = 0;
+        TokenUsage total = usage;
+        if (drainPending)
         {
-            total = pendingUsage is { } extra ? usage.AddTokens(extra) : usage;
-            pendingUsage = null;
+            var (pendingUsage, pendingCost) = ledger.Drain();
+            if (pendingUsage is { } extra)
+                total = usage.AddTokens(extra);
             extraCost = pendingCost;
-            pendingCost = 0;
         }
         var cost = (Pricing.Cost(usage, route) ?? 0) + extraCost;
         return new HistoryEntry

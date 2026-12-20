@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -2179,13 +2180,24 @@ public partial class SelfTest
         TaskCompletionSource release,
         Action onCancel) : StubTranslationProvider
     {
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
         public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
             TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
             Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
         {
             started.TrySetResult();
-            using var reg = ct.Register(onCancel);
-            await release.Task.WaitAsync(ct);
+            try
+            {
+                await release.Task.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                if (ct.IsCancellationRequested)
+                    onCancel();
+                throw;
+            }
             yield return "hallo";
         }
     }
@@ -2270,5 +2282,601 @@ public partial class SelfTest
         detector.SuppressFor(TimeSpan.FromMilliseconds(600), t0 + TimeSpan.FromMilliseconds(200));
         detector.SeedCopy("second", t0 + TimeSpan.FromMilliseconds(250));
         Assert.True(detector.OnClipboardText("second", t0 + TimeSpan.FromMilliseconds(500)));
+    }
+
+    sealed class LedgerRegressionProvider : StubTranslationProvider
+    {
+        public string Mode { get; set; } = "normal";
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
+            return Task.FromResult(Mode == "same" ? "en" : "fr");
+        }
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false));
+            yield return $"[{from}->{to}] {text}";
+            onCut?.Invoke(false);
+        }
+
+        public override Task<(string Source, string Translation)> TransliterationAsync(string text, string translation,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
+            return Task.FromResult(("", "translit"));
+        }
+    }
+
+    sealed class PricedSpeechStub(double cost) : ISpeechProvider
+    {
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("");
+
+        public Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct) =>
+            Task.FromResult((Wav.FromPcm(new byte[1600], 16000, 1, 16), "audio/wav", cost));
+    }
+
+    sealed class MultiChunkQuickStub(bool includeTranslit = false) : StubTranslationProvider
+    {
+        public int TranslitCalls { get; private set; }
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context,
+            [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return $"C{context.Index + 1}:{text}";
+            onCut?.Invoke(false);
+        }
+
+        public override Task<(string Source, string Translation)> TransliterationAsync(string text, string translation,
+            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            TranslitCalls++;
+            return Task.FromResult(("", includeTranslit ? "romanized-fallback" : ""));
+        }
+    }
+
+    [Fact]
+    public async Task QuickTranslateSharedLedgerPreservesUsageAndCostAcrossDisposeAndUnsavedRuns()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-bug02-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "auto",
+                TargetLang = "en",
+                QuickTranslateTargetLang = "en",
+                QuickTranslateFallbackLang = "en",
+                InputPricePerMTok = 10.0,
+                OutputPricePerMTok = 20.0,
+                Transliteration = true,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            var settingsSvc = new SettingsService(settings);
+            using var history = new History(dir);
+            var provider = new LedgerRegressionProvider();
+            var ledger = new PendingUsageLedger();
+            var speechStub = new PricedSpeechStub(0.005);
+            var player = new FakePlayer();
+
+            // 1. Unsaved secret run + SameLanguageException detect + Speak with null entry before Dispose().
+            using (var qtCoord = new TranslationCoordinator(provider, settings, history, ledger))
+            using (var qvm = new QuickTranslateViewModel(settingsSvc, qtCoord, history, speechStub, player))
+            {
+                qvm.AutoRetranslateDelayMs = 0;
+                qvm.LoadTrigger("sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234567890", IntPtr.Zero);
+                Assert.True(qvm.IsSecretBlocked);
+                await qvm.TranslateAnywayCommand.ExecuteAsync(null); // saveToHistory: false (detect 10/5 + translate 100/50)
+                Assert.Empty(history.Entries);
+
+                // Speak when lastEntry is null (with clean non-secret output) -> cost 0.005 lands on shared ledger.
+                qvm.OutputText = "bonjour";
+                await qvm.Speak!.ToggleCommand.ExecuteAsync(null);
+                await qtCoord.UntilIdleAsync();
+
+                // SameLanguageException after DetectAsync (10/5) also stays on ledger.
+                provider.Mode = "same";
+                qvm.TargetSelected = qvm.TargetLanguages.First(l => l.Iso == "en");
+                qvm.SourceText = "ok";
+                Assert.False(await qvm.TranslateAsync());
+                Assert.Empty(history.Entries);
+            }
+
+            // 2. Next persisted translation on a separate coordinator sharing the ledger absorbs all pending usage + cost.
+            provider.Mode = "normal";
+            using var mainCoord = new TranslationCoordinator(provider, settings, history, ledger);
+            var outcome = await mainCoord.TranslateAsync("ok", "auto", "en", QualityTier.Standard, _ => { });
+
+            Assert.Single(history.Entries);
+            // Detect (10+10+10=30, 5+5+5=15) across TranslateAnyway (saveToHistory:false), SameLanguageException, and final run + Final (100, 50) = 130 prompt, 65 completion.
+            Assert.Equal(130, outcome.Entry.PromptTokens);
+            Assert.Equal(65, outcome.Entry.CompletionTokens);
+            // Token cost = (130*10 + 65*20)/1e6 = 0.0026, plus Speak 0.005 = 0.0076.
+            Assert.True(Math.Abs(outcome.Entry.Cost - 0.0076) < 1e-9, $"Expected 0.0076, got {outcome.Entry.Cost}");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void GlobalHotkeyHasObservedClipboardSinceRejectsStaleAndAcceptsNewerSeq()
+    {
+        Assert.False(GlobalHotkeyService.HasObservedClipboardSince(false, 105u, 100u));
+        Assert.False(GlobalHotkeyService.HasObservedClipboardSince(true, 100u, 100u));
+        Assert.False(GlobalHotkeyService.HasObservedClipboardSince(true, 99u, 100u));
+        Assert.True(GlobalHotkeyService.HasObservedClipboardSince(true, 101u, 100u));
+
+        // Unsigned 32-bit wrap-around ordering.
+        Assert.True(GlobalHotkeyService.HasObservedClipboardSince(true, 1u, uint.MaxValue));
+        Assert.False(GlobalHotkeyService.HasObservedClipboardSince(true, uint.MaxValue, 1u));
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateCoordinatorTrayAndOwnWindowTriggerCancelHeadlessPasteResult()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateAction = QuickTranslateAction.PasteResult,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelledCount = 0;
+        var provider = new BlockingQuickCoordinatorProvider(started, release, () => Interlocked.Increment(ref cancelledCount));
+        using var translationCoord = new TranslationCoordinator(provider, settings, history);
+        using var hotkeyService = new GlobalHotkeyService(settingsService);
+        var clipHost = new Avalonia.Controls.Window();
+        clipHost.Show();
+        var clipboard = clipHost.Clipboard!;
+
+        var coord = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService,
+            () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)
+            {
+                AutoRetranslateDelayMs = 0,
+            }),
+            () => clipboard,
+            isClosed: () => false,
+            openInMain: (_, _, _, _) => { },
+            openSettings: _ => { });
+
+        try
+        {
+            // BUG-06: Tray trigger cancels active headless PasteResult VM and opens clean popup without fallback overwrite.
+            var headlessTask = coord.HandleQuickTranslateAsync(
+                new QuickTranslateTrigger("Hello world", new IntPtr(0x1234), new Avalonia.PixelPoint(100, 100), FromDoubleCopy: false, TargetPid: 100));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            await coord.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            await headlessTask;
+            Assert.Equal(1, Volatile.Read(ref cancelledCount));
+            Assert.NotNull(coord.QuickPopup);
+            var trayVm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            Assert.Equal("", trayVm.SourceText);
+
+            // UX-11: Own-window hotkey trigger cancels active headless PasteResult VM and activates pinned popup without overwriting it.
+            trayVm.TogglePinWindowCommand.Execute(null);
+            trayVm.SourceText = "Pinned text";
+            var started2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelled2 = 0;
+            var provider2 = new BlockingQuickCoordinatorProvider(started2, release2, () => Interlocked.Increment(ref cancelled2));
+            using var translationCoord2 = new TranslationCoordinator(provider2, settings, history);
+            var coord2 = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord2, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+            try
+            {
+                await coord2.HandleTrayQuickTranslateAsync(fromClipboard: false);
+                var pinnedVm = Assert.IsType<QuickTranslateViewModel>(coord2.QuickPopup!.DataContext);
+                pinnedVm.TogglePinWindowCommand.Execute(null);
+                pinnedVm.SourceText = "Keep pinned";
+
+                var headless2 = coord2.HandleQuickTranslateAsync(
+                    new QuickTranslateTrigger("Other", new IntPtr(0x1234), default, FromDoubleCopy: false, TargetPid: 200));
+                await started2.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+                await coord2.HandleQuickTranslateAsync(new QuickTranslateTrigger("", IntPtr.Zero, default, FromDoubleCopy: false));
+                await headless2;
+
+                Assert.Equal(1, Volatile.Read(ref cancelled2));
+                Assert.Equal("Keep pinned", pinnedVm.SourceText);
+            }
+            finally
+            {
+                release2.TrySetResult();
+                coord2.CloseAll();
+            }
+        }
+        finally
+        {
+            release.TrySetResult();
+            coord.CloseAll();
+            clipHost.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PasteToWindowAsyncHonorsCancellationAndSupersededPasteResultSkipsPaste()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateAction = QuickTranslateAction.PasteResult,
+        };
+        var settingsService = new SettingsService(settings);
+        using var hotkeyService = new GlobalHotkeyService(settingsService);
+
+        var clipHost = new Avalonia.Controls.Window();
+        clipHost.Show();
+        try
+        {
+            var clipboard = clipHost.Clipboard!;
+            await clipboard.SetTextAsync("sentinel");
+
+            // 1. Pre-cancelled token returns false before writing clipboard.
+            using var preCts = new CancellationTokenSource();
+            preCts.Cancel();
+            Assert.False(await hotkeyService.PasteToWindowAsync(IntPtr.Zero, "hello", clipboard, ct: preCts.Token));
+            Assert.Equal("sentinel", await clipboard.TryGetTextAsync());
+
+            // 2. Cancelled mid-retry stops TrySetClipboardTextAsync immediately without writing sensitive fallback.
+            using var midCts = new CancellationTokenSource();
+            var retryCount = 0;
+            Assert.False(await GlobalHotkeyService.TrySetClipboardTextAsync(
+                clipboard, "secret-value", sensitive: true, IntPtr.Zero,
+                setSensitive: (_, _) =>
+                {
+                    retryCount++;
+                    midCts.Cancel();
+                    return false;
+                },
+                ct: midCts.Token));
+            Assert.Equal(1, retryCount);
+            Assert.Equal("sentinel", await clipboard.TryGetTextAsync());
+
+            // 3. Superseded PasteResult does not overwrite clipboard/paste or open fallback popup.
+            var history = new History();
+            var transStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var transRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = new BlockingQuickCoordinatorProvider(transStarted, transRelease, () => { });
+            using var translationCoord = new TranslationCoordinator(provider, settings, history);
+            var coord = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+            try
+            {
+                var first = coord.HandleQuickTranslateAsync(
+                    new QuickTranslateTrigger("First", new IntPtr(0x1234), default, FromDoubleCopy: false, TargetPid: 111));
+                await transStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+                // Supersede with a tray trigger before translation finishes; release translation after.
+                await coord.HandleTrayQuickTranslateAsync(fromClipboard: false);
+                transRelease.TrySetResult();
+                await first;
+                Assert.Equal("sentinel", await clipboard.TryGetTextAsync());
+                Assert.NotNull(coord.QuickPopup);
+                Assert.Equal("", Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext).SourceText);
+            }
+            finally
+            {
+                transRelease.TrySetResult();
+                coord.CloseAll();
+            }
+        }
+        finally
+        {
+            clipHost.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateTrayEmptyClipboardPreservesTargetPidAndClearsError()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        using var translationCoord = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+        var clipHost = new Avalonia.Controls.Window();
+        clipHost.Show();
+        var emptyClip = clipHost.Clipboard!;
+        await emptyClip.ClearAsync();
+
+        var coord = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService: null,
+            () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)
+            {
+                AutoRetranslateDelayMs = 0,
+            }),
+            () => emptyClip,
+            isClosed: () => false,
+            openInMain: (_, _, _, _) => { },
+            openSettings: _ => { });
+
+        try
+        {
+            await coord.HandleQuickTranslateAsync(
+                new QuickTranslateTrigger("Keep", new IntPtr(0x1234), default, FromDoubleCopy: false, TargetPid: 4321));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            vm.TogglePinWindowCommand.Execute(null);
+            vm.Status = "Previous failure";
+            vm.IsError = true;
+
+            await coord.HandleTrayQuickTranslateAsync(fromClipboard: true);
+
+            Assert.Equal(Loc.T("Quick_ClipboardEmpty"), vm.Status);
+            Assert.False(vm.IsError);
+            var pidField = typeof(QuickTranslateCoordinator).GetField("quickTargetPid",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            Assert.Equal(4321u, (uint)pidField.GetValue(coord)!);
+        }
+        finally
+        {
+            coord.CloseAll();
+            clipHost.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateCoordinatorWhenIdleAwaitsSupersededHeadlessAndPasteTasks()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "ru",
+            QuickTranslateAction = QuickTranslateAction.PasteResult,
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        using var hotkeyService = new GlobalHotkeyService(settingsService);
+        var clipHost = new Avalonia.Controls.Window();
+        clipHost.Show();
+
+        try
+        {
+            // 1. Superseded headless VM is awaited by WhenIdleAsync().
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = new BlockingQuickCoordinatorProvider(started, release, () => { });
+            using var translationCoord = new TranslationCoordinator(provider, settings, history);
+            var clipboard = clipHost.Clipboard!;
+            var coord = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+
+            try
+            {
+                var headlessTask = coord.HandleQuickTranslateAsync(
+                    new QuickTranslateTrigger("Hello", new IntPtr(0x1234), default, FromDoubleCopy: false, TargetPid: 100));
+                await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+                await coord.HandleTrayQuickTranslateAsync(fromClipboard: false);
+                var idleAfterSupersede = coord.WhenIdleAsync();
+                Assert.False(idleAfterSupersede.IsCompleted);
+
+                release.TrySetResult();
+                await headlessTask;
+                await WithTimeout(idleAfterSupersede, "BUG-21: WhenIdleAsync awaits superseded headless VM");
+            }
+            finally
+            {
+                release.TrySetResult();
+                coord.CloseAll();
+            }
+
+            // 2. Closing popup with in-flight translation + PasteToWindowAsync from popup InsertAsync are tracked by WhenIdleAsync().
+            using var echoCoord = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            settings.QuickTranslateAction = QuickTranslateAction.ShowPopup;
+            var coord2 = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, echoCoord, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+
+            try
+            {
+                await coord2.HandleQuickTranslateAsync(new QuickTranslateTrigger("Hello", IntPtr.Zero, default, FromDoubleCopy: false));
+                var vm = Assert.IsType<QuickTranslateViewModel>(coord2.QuickPopup!.DataContext);
+                for (var i = 0; i < 40 && (vm.IsBusy || !vm.HasOutput); i++)
+                    await Task.Delay(15, TestContext.Current.CancellationToken);
+
+                Assert.True(await vm.InsertAsync!(IntPtr.Zero, vm.OutputText));
+                await WithTimeout(coord2.WhenIdleAsync(), "BUG-21: WhenIdleAsync awaits PasteToWindowAsync");
+            }
+            finally
+            {
+                coord2.CloseAll();
+            }
+
+            // 3. Direct popup.Close() while translation is in flight tracks vm.WhenIdleAsync().
+            var started3 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release3 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider3 = new BlockingQuickCoordinatorProvider(started3, release3, () => { });
+            using var coordTrans3 = new TranslationCoordinator(provider3, settings, history);
+            var coord3 = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, coordTrans3, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+
+            try
+            {
+                await coord3.HandleQuickTranslateAsync(new QuickTranslateTrigger("Hello direct close", IntPtr.Zero, default, FromDoubleCopy: false));
+                await started3.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+                coord3.QuickPopup!.Close();
+                var idleAfterDirectClose = coord3.WhenIdleAsync();
+                Assert.False(idleAfterDirectClose.IsCompleted);
+
+                release3.TrySetResult();
+                await WithTimeout(idleAfterDirectClose, "Gate2 residual #1: WhenIdleAsync awaits popup after direct Close()");
+            }
+            finally
+            {
+                release3.TrySetResult();
+                coord3.CloseAll();
+            }
+        }
+        finally
+        {
+            clipHost.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateChunkProgressAndFallbackPopupCollapseAndTranslit()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-ux01-06-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "ja",
+                QuickTranslateTargetLang = "ja",
+                Transliteration = true,
+                QuickTranslateAction = QuickTranslateAction.PasteResult,
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.com/v1", Model = "m" }],
+            };
+            var settingsSvc = new SettingsService(settings);
+            using var history = new History(dir);
+            var chunkStub = new MultiChunkQuickStub(includeTranslit: true);
+            using var coordinator = new TranslationCoordinator(chunkStub, settings, history)
+            {
+                ChunkThreshold = 20,
+                MaxChunkChars = 20,
+            };
+
+            // 1. UX-01: Multi-chunk progress updates Status and invokes ChunkProgressChanged.
+            using (var vm = new QuickTranslateViewModel(settingsSvc, coordinator, history) { AutoRetranslateDelayMs = 0 })
+            {
+                var progress = new List<(int Current, int Total)>();
+                var sawChunkStatus = false;
+                vm.ChunkProgressChanged += (c, t) =>
+                {
+                    progress.Add((c, t));
+                    if (vm.Status == Loc.T("VM_Translate_TranslatingChunk", c, t))
+                        sawChunkStatus = true;
+                };
+                vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+                vm.SourceText = "First chunk here.\n\nSecond chunk here.\n\nThird chunk.";
+                Assert.True(await vm.TranslateAsync());
+                Assert.Equal([(1, 3), (2, 3), (3, 3)], progress);
+                Assert.True(sawChunkStatus);
+            }
+
+            // 2. UX-06: PasteResult fallback to a new popup collapses long source and runs transliteration.
+            using var hotkeyService = new GlobalHotkeyService(settingsSvc);
+            var clipHost = new Avalonia.Controls.Window();
+            clipHost.Show();
+            var clipboard = clipHost.Clipboard!;
+            var coord = new QuickTranslateCoordinator(
+                settingsSvc,
+                hotkeyService,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsSvc, coordinator, history)
+                {
+                    AutoRetranslateDelayMs = 0,
+                }),
+                () => clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _) => { },
+                openSettings: _ => { });
+            try
+            {
+                var longSource = "First long paragraph for fallback test.\n\nSecond long paragraph for fallback test.";
+                Assert.True(longSource.Length > 70);
+                // Non-existent HWND + dead PID causes PasteToWindowAsync to fail and fall back to popup.
+                await coord.HandleQuickTranslateAsync(
+                    new QuickTranslateTrigger(longSource, new IntPtr(0x123456), default, FromDoubleCopy: false, TargetPid: uint.MaxValue));
+
+                Assert.NotNull(coord.QuickPopup);
+                var fallbackVm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+                Assert.True(fallbackVm.IsSourceCollapsed);
+                for (var i = 0; i < 40 && string.IsNullOrEmpty(fallbackVm.TranslitTarget); i++)
+                    await Task.Delay(20, TestContext.Current.CancellationToken);
+                Assert.Equal("romanized-fallback", fallbackVm.TranslitTarget);
+                Assert.True(chunkStub.TranslitCalls >= 1);
+            }
+            finally
+            {
+                coord.CloseAll();
+                clipHost.Close();
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
     }
 }

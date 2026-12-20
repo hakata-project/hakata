@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hakata.Controls;
@@ -52,12 +55,13 @@ public partial class QuickTranslateWindow : Window
 
         DataContext = viewModel;
         ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
-        ApplyErrorStatusLayout(viewModel.IsError);
+        UpdateStatusLayout();
 
         void OnCloseRequested(object? sender, EventArgs e) => Close();
         void OnActivateRequested(object? sender, EventArgs e)
         {
             if (isClosed) return;
+            deactivationGen++;
             if (!IsVisible) Show();
             Activate();
         }
@@ -66,7 +70,11 @@ public partial class QuickTranslateWindow : Window
             userInteractedWithSource = false;
             outputScrollPin.Reset();
             ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
-            ApplyErrorStatusLayout(viewModel.IsError);
+            UpdateStatusLayout();
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!isClosed) UpdatePresetBarLayout();
+            }, DispatcherPriority.Loaded);
             ScheduleInitialFocus();
         }
         void OnSourceFocusRequested(object? sender, EventArgs e)
@@ -82,9 +90,24 @@ public partial class QuickTranslateWindow : Window
             {
                 ApplySourceCollapsedHeight(viewModel.IsSourceCollapsed);
             }
-            else if (e.PropertyName == nameof(QuickTranslateViewModel.IsError))
+            else if (e.PropertyName is nameof(QuickTranslateViewModel.IsError) or
+                     nameof(QuickTranslateViewModel.Status) or
+                     nameof(QuickTranslateViewModel.HasStatusSettingsTab))
             {
-                ApplyErrorStatusLayout(viewModel.IsError);
+                UpdateStatusLayout();
+            }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.IsInserting))
+            {
+                deactivationGen++;
+            }
+            else if (e.PropertyName is nameof(QuickTranslateViewModel.ModelLabel) or
+                     nameof(QuickTranslateViewModel.HasQuickModelOverride) or
+                     nameof(QuickTranslateViewModel.SelectedPreset))
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!isClosed) UpdatePresetBarLayout();
+                }, DispatcherPriority.Loaded);
             }
             else if (e.PropertyName == nameof(QuickTranslateViewModel.IsBusy))
             {
@@ -206,6 +229,13 @@ public partial class QuickTranslateWindow : Window
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
         PresetCombo.DropDownClosed += OnComboDropDownClosed;
         SizeChanged += OnWindowSizeChanged;
+        PresetBar.SizeChanged += (_, _) => UpdatePresetBarLayout();
+        PresetBarGrid.SizeChanged += (_, _) => UpdatePresetBarLayout();
+        TierTrack.SizeChanged += (_, _) => UpdatePresetBarLayout();
+        PresetCombo.SizeChanged += (_, _) => UpdatePresetBarLayout();
+        PresetLabelText.SizeChanged += (_, _) => UpdatePresetBarLayout();
+        FooterRow1Grid.SizeChanged += (_, _) => UpdateStatusLayout();
+        FooterButtonsPanel.SizeChanged += (_, _) => UpdateStatusLayout();
         OutputScroll.ScrollChanged += (_, _) => ClearQuickUnderlineHover();
         OutputBox.SizeChanged += (_, _) => ScheduleQuickUnderlinesRefresh();
         OutputBox.PointerMoved += OnQuickOutputPointerMoved;
@@ -247,7 +277,8 @@ public partial class QuickTranslateWindow : Window
             quickUnderlineTipTimer.Stop();
             ToolTip.SetIsOpen(OutputBox, false);
             UpdateQuickUnderlineCursor();
-            ScheduleDeactivationCheck();
+            if (DataContext is not QuickTranslateViewModel { IsInserting: true })
+                ScheduleDeactivationCheck();
         };
     }
 
@@ -520,16 +551,78 @@ public partial class QuickTranslateWindow : Window
             collapsed ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
     }
 
-    void ApplyErrorStatusLayout(bool isError)
+    void UpdatePresetBarLayout()
     {
-        if (isError)
+        if (isClosed) return;
+        var gridWidth = PresetBarGrid.Bounds.Width;
+        var tierWidth = TierTrack.Bounds.Width;
+        if (gridWidth <= 0 || tierWidth <= 0) return;
+
+        var usedWidth =
+            PresetLabelText.Bounds.Width + PresetLabelText.Margin.Left + PresetLabelText.Margin.Right +
+            PresetCombo.Bounds.Width + PresetCombo.Margin.Left + PresetCombo.Margin.Right +
+            tierWidth + TierTrack.Margin.Left + TierTrack.Margin.Right;
+        var remainingWidth = gridWidth - usedWidth;
+
+        if (remainingWidth < 120)
+        {
+            Grid.SetRow(ModelButton, 1);
+            Grid.SetColumn(ModelButton, 0);
+            Grid.SetColumnSpan(ModelButton, 4);
+            ModelButton.HorizontalAlignment = HorizontalAlignment.Right;
+            ModelButton.Margin = new Thickness(0, 4, 0, 0);
+            ModelLabelText.MaxWidth = 320;
+        }
+        else
+        {
+            Grid.SetRow(ModelButton, 0);
+            Grid.SetColumn(ModelButton, 2);
+            Grid.SetColumnSpan(ModelButton, 1);
+            ModelButton.HorizontalAlignment = HorizontalAlignment.Right;
+            ModelButton.Margin = new Thickness(8, 0, 0, 0);
+            ModelLabelText.MaxWidth = 170;
+        }
+    }
+
+    void UpdateStatusLayout()
+    {
+        if (isClosed || DataContext is not QuickTranslateViewModel vm) return;
+
+        var status = vm.Status ?? "";
+        var promote = false;
+        if (!string.IsNullOrEmpty(status))
+        {
+            if (vm.IsError)
+            {
+                promote = true;
+            }
+            else if (FooterRow1Grid.Bounds.Width > 0)
+            {
+                var availableRow1Width = FooterRow1Grid.Bounds.Width - FooterButtonsPanel.Bounds.Width - 16;
+                var typeface = new Typeface(StatusText.FontFamily, StatusText.FontStyle, StatusText.FontWeight);
+                var formatted = new FormattedText(
+                    status,
+                    CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    StatusText.FontSize,
+                    Brushes.Black);
+                var measuredWidth = formatted.Width;
+                if (vm.HasStatusSettingsTab && StatusSettingsButton.Bounds.Width > 0)
+                    measuredWidth += StatusSettingsButton.Bounds.Width + 6;
+                if (measuredWidth > availableRow1Width)
+                    promote = true;
+            }
+        }
+
+        if (promote)
         {
             Grid.SetRow(StatusArea, 0);
             Grid.SetColumn(StatusArea, 0);
             Grid.SetColumnSpan(StatusArea, 2);
             StatusArea.Margin = new Thickness(0, 0, 0, 6);
-            StatusText.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-            StatusText.TextTrimming = Avalonia.Media.TextTrimming.None;
+            StatusText.TextWrapping = TextWrapping.Wrap;
+            StatusText.TextTrimming = TextTrimming.None;
         }
         else
         {
@@ -537,8 +630,8 @@ public partial class QuickTranslateWindow : Window
             Grid.SetColumn(StatusArea, 0);
             Grid.SetColumnSpan(StatusArea, 1);
             StatusArea.Margin = new Thickness(0, 0, 8, 0);
-            StatusText.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
-            StatusText.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+            StatusText.TextWrapping = TextWrapping.NoWrap;
+            StatusText.TextTrimming = TextTrimming.CharacterEllipsis;
         }
     }
 
@@ -618,6 +711,8 @@ public partial class QuickTranslateWindow : Window
 
     void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        if (e.WidthChanged)
+            UpdatePresetBarLayout();
         if (!IsVisible || userResized || !e.HeightChanged) return;
         if (!placedAboveCursor && e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -20,13 +21,14 @@ internal sealed class QuickTranslateCoordinator
     readonly Func<QuickTranslateWindow>? createQuickTranslateWindow;
     readonly Func<IClipboard?> getClipboard;
     readonly Func<bool> isClosed;
-    readonly Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool> openInMain;
+    readonly Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain;
     readonly Action<int?> openSettings;
 
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
     QuickTranslateViewModel? activeHeadlessVm;
-    readonly List<Task> closingIdleTasks = [];
+    CancellationTokenSource? activePasteCts;
+    readonly HashSet<Task> activeIdleTasks = [];
     int quickTriggerGen;
     uint quickTargetPid;
 
@@ -36,7 +38,7 @@ internal sealed class QuickTranslateCoordinator
         Func<QuickTranslateWindow>? createQuickTranslateWindow,
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
-        Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool> openInMain,
+        Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain,
         Action<int?> openSettings)
     {
         this.settingsService = settingsService;
@@ -54,10 +56,24 @@ internal sealed class QuickTranslateCoordinator
         Func<QuickTranslateWindow>? createQuickTranslateWindow,
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
+        Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool> openInMain,
+        Action<int?> openSettings)
+        : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
+            (src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan, _) =>
+                openInMain(src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan), openSettings)
+    {
+    }
+
+    public QuickTranslateCoordinator(
+        SettingsService settingsService,
+        GlobalHotkeyService? hotkeyService,
+        Func<QuickTranslateWindow>? createQuickTranslateWindow,
+        Func<IClipboard?> getClipboard,
+        Func<bool> isClosed,
         Action<string, string, string, HistoryEntry?, string?> openInMain,
         Action<int?> openSettings)
         : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
-            (src, from, to, entry, outputOverride, _, _) => openInMain(src, from, to, entry, outputOverride), openSettings)
+            (src, from, to, entry, outputOverride, _, _, _) => openInMain(src, from, to, entry, outputOverride), openSettings)
     {
     }
 
@@ -70,7 +86,7 @@ internal sealed class QuickTranslateCoordinator
         Action<string, string, string, HistoryEntry?> openInMain,
         Action<int?> openSettings)
         : this(settingsService, hotkeyService, createQuickTranslateWindow, getClipboard, isClosed,
-            (src, from, to, entry, _, _, _) => openInMain(src, from, to, entry), openSettings)
+            (src, from, to, entry, _, _, _, _) => openInMain(src, from, to, entry), openSettings)
     {
     }
 
@@ -79,19 +95,39 @@ internal sealed class QuickTranslateCoordinator
     internal bool CanOpen =>
         !isClosed() &&
         createQuickTranslateWindow is not null &&
-        Application.Current is not App { IsTransitioning: true };
+        (Application.Current is not App app || (!app.IsTransitioning && !app.IsSwitching));
+
+    void TrackIdleTask(Task task)
+    {
+        if (task.IsCompleted) return;
+        lock (activeIdleTasks)
+            activeIdleTasks.Add(task);
+        _ = RemoveCompletedIdleTaskAsync(task);
+    }
+
+    async Task RemoveCompletedIdleTaskAsync(Task task)
+    {
+        try { await task.ConfigureAwait(false); }
+        catch { /* callers observe task exceptions; idle tracking only tracks lifetime */ }
+        finally
+        {
+            lock (activeIdleTasks)
+                activeIdleTasks.Remove(task);
+        }
+    }
 
     internal void CloseAll()
     {
         quickTriggerGen++;
+        Cts.SafeCancel(activePasteCts);
         if (activeHeadlessVm is { } headless)
         {
             headless.CancelCommand.Execute(null);
-            closingIdleTasks.Add(headless.WhenIdleAsync());
+            TrackIdleTask(headless.WhenIdleAsync());
         }
         activeHeadlessVm = null;
         if (quickPopup is { DataContext: QuickTranslateViewModel popupVm })
-            closingIdleTasks.Add(popupVm.WhenIdleAsync());
+            TrackIdleTask(popupVm.WhenIdleAsync());
         quickPopup?.Close();
         quickPopup = null;
         quickToast?.Close();
@@ -100,11 +136,29 @@ internal sealed class QuickTranslateCoordinator
 
     internal async Task WhenIdleAsync()
     {
-        var tasks = new List<Task>(closingIdleTasks);
-        closingIdleTasks.Clear();
-        if (activeHeadlessVm is { } headless) tasks.Add(headless.WhenIdleAsync());
-        if (quickPopup is { DataContext: QuickTranslateViewModel popupVm }) tasks.Add(popupVm.WhenIdleAsync());
-        if (tasks.Count > 0) await Task.WhenAll(tasks);
+        while (true)
+        {
+            List<Task> snapshot;
+            lock (activeIdleTasks)
+            {
+                activeIdleTasks.RemoveWhere(static t => t.IsCompleted);
+                snapshot = [.. activeIdleTasks];
+            }
+            if (activeHeadlessVm is { } headless)
+            {
+                var t = headless.WhenIdleAsync();
+                if (!t.IsCompleted) snapshot.Add(t);
+            }
+            if (quickPopup is { DataContext: QuickTranslateViewModel popupVm })
+            {
+                var t = popupVm.WhenIdleAsync();
+                if (!t.IsCompleted) snapshot.Add(t);
+            }
+            if (snapshot.Count == 0)
+                return;
+            try { await Task.WhenAll(snapshot); }
+            catch { /* keep awaiting remaining tasks until all active work is idle */ }
+        }
     }
 
     bool TryGetPinnedPopup(out QuickTranslateWindow popup, out QuickTranslateViewModel vm)
@@ -125,6 +179,13 @@ internal sealed class QuickTranslateCoordinator
         if (!CanOpen || createQuickTranslateWindow is null) return;
 
         var gen = ++quickTriggerGen;
+        if (activeHeadlessVm is { } supersededHeadless)
+        {
+            supersededHeadless.CancelCommand.Execute(null);
+            TrackIdleTask(supersededHeadless.WhenIdleAsync());
+            activeHeadlessVm = null;
+        }
+        Cts.SafeCancel(activePasteCts);
         quickToast?.Close();
         quickToast = null;
         var text = "";
@@ -145,11 +206,16 @@ internal sealed class QuickTranslateCoordinator
                 var hasText = !string.IsNullOrWhiteSpace(text);
                 ReusePinnedPopup(pinnedPopup, pinnedVm, pinnedTrigger, preserveExisting: fromClipboard && !hasText);
                 if (fromClipboard && !hasText)
+                {
                     pinnedVm.Status = Loc.T("Quick_ClipboardEmpty");
+                    pinnedVm.IsError = false;
+                }
                 return;
             }
         }
 
+        if (quickPopup is { DataContext: QuickTranslateViewModel closingVm })
+            TrackIdleTask(closingVm.WhenIdleAsync());
         quickPopup?.Close();
         var popup = createQuickTranslateWindow();
         if (popup.DataContext is not QuickTranslateViewModel vm)
@@ -171,13 +237,17 @@ internal sealed class QuickTranslateCoordinator
             var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
             ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
             if (fromClipboard && string.IsNullOrWhiteSpace(text))
+            {
                 vm.Status = Loc.T("Quick_ClipboardEmpty");
+                vm.IsError = false;
+            }
             showed = true;
         }
         finally
         {
             if (!showed)
             {
+                TrackIdleTask(vm.WhenIdleAsync());
                 vm.Dispose();
                 popup.Close();
             }
@@ -193,12 +263,28 @@ internal sealed class QuickTranslateCoordinator
             string.IsNullOrWhiteSpace(trigger.Text) &&
             quickPopup is { IsVisible: true } openPopup)
         {
+            quickTriggerGen++;
+            if (activeHeadlessVm is { } supersededHeadless)
+            {
+                supersededHeadless.CancelCommand.Execute(null);
+                TrackIdleTask(supersededHeadless.WhenIdleAsync());
+                activeHeadlessVm = null;
+            }
+            Cts.SafeCancel(activePasteCts);
+            quickToast?.Close();
+            quickToast = null;
             openPopup.Activate();
             return;
         }
 
         var gen = ++quickTriggerGen;
-        activeHeadlessVm?.CancelCommand.Execute(null);
+        if (activeHeadlessVm is { } prevHeadless)
+        {
+            prevHeadless.CancelCommand.Execute(null);
+            TrackIdleTask(prevHeadless.WhenIdleAsync());
+            activeHeadlessVm = null;
+        }
+        Cts.SafeCancel(activePasteCts);
         quickToast?.Close();
         quickToast = null;
 
@@ -216,7 +302,11 @@ internal sealed class QuickTranslateCoordinator
         }
 
         if (!TryGetPinnedPopup(out _, out _))
+        {
+            if (quickPopup is { DataContext: QuickTranslateViewModel closingVm })
+                TrackIdleTask(closingVm.WhenIdleAsync());
             quickPopup?.Close();
+        }
 
         var popup = createQuickTranslateWindow();
         if (popup.DataContext is not QuickTranslateViewModel vm)
@@ -228,6 +318,7 @@ internal sealed class QuickTranslateCoordinator
         var showed = false;
         QuickStatusToastWindow? toast = null;
         var keepToast = false;
+        Action<int, int>? chunkProgressHandler = null;
         try
         {
             if (usePasteResult)
@@ -240,6 +331,13 @@ internal sealed class QuickTranslateCoordinator
                         quickToast = null;
                 };
                 toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
+
+                chunkProgressHandler = (current, total) =>
+                {
+                    if (gen != quickTriggerGen || total <= 1 || toast is null) return;
+                    toast.ShowBusy(Loc.T("VM_Translate_TranslatingChunk", current, total), trigger.CursorPosition);
+                };
+                vm.ChunkProgressChanged += chunkProgressHandler;
 
                 activeHeadlessVm = vm;
                 vm.SkipTransliteration = true;
@@ -255,10 +353,32 @@ internal sealed class QuickTranslateCoordinator
                 if (ok)
                 {
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
-                    // Only auto-paste if the user is still in the window they triggered from; never
-                    // steal focus back to a window they already left while waiting on the model.
-                    var pasted = await hotkeyService!.PasteToWindowAsync(trigger.TargetWindow, vm.OutputText, getClipboard() ?? popup.Clipboard,
-                        expectedPid: trigger.TargetPid, sensitive: sensitive, requireForeground: true);
+                    if (gen != quickTriggerGen || !CanOpen)
+                        return;
+                    var pasteCts = new CancellationTokenSource();
+                    activePasteCts = pasteCts;
+                    bool pasted;
+                    try
+                    {
+                        // Only auto-paste if the user is still in the window they triggered from; never
+                        // steal focus back to a window they already left while waiting on the model.
+                        var pasteTask = hotkeyService!.PasteToWindowAsync(
+                            trigger.TargetWindow,
+                            vm.OutputText,
+                            getClipboard() ?? popup.Clipboard,
+                            expectedPid: trigger.TargetPid,
+                            sensitive: sensitive,
+                            requireForeground: true,
+                            ct: pasteCts.Token);
+                        TrackIdleTask(pasteTask);
+                        pasted = await pasteTask;
+                    }
+                    finally
+                    {
+                        if (ReferenceEquals(activePasteCts, pasteCts))
+                            activePasteCts = null;
+                        pasteCts.Dispose();
+                    }
                     if (gen != quickTriggerGen || !CanOpen)
                         return;
                     if (pasted)
@@ -289,6 +409,7 @@ internal sealed class QuickTranslateCoordinator
                     pinnedFallback.Activate();
                     return;
                 }
+                vm.PrepareFallbackPopup();
                 ShowQuickPopup(popup, vm, trigger, startTranslation: false);
                 showed = true;
                 return;
@@ -299,12 +420,15 @@ internal sealed class QuickTranslateCoordinator
         }
         finally
         {
+            if (chunkProgressHandler is not null)
+                vm.ChunkProgressChanged -= chunkProgressHandler;
             if (ReferenceEquals(activeHeadlessVm, vm))
                 activeHeadlessVm = null;
             if (!keepToast && toast is not null)
                 toast.Close();
             if (!showed)
             {
+                TrackIdleTask(vm.WhenIdleAsync());
                 vm.Dispose();
                 popup.Close();
             }
@@ -314,9 +438,11 @@ internal sealed class QuickTranslateCoordinator
     void ReusePinnedPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
         bool preserveExisting)
     {
-        quickTargetPid = trigger.TargetPid;
         if (!preserveExisting)
+        {
+            quickTargetPid = trigger.TargetPid;
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
+        }
         if (!popup.IsVisible)
             popup.Show();
         popup.Activate();
@@ -326,7 +452,11 @@ internal sealed class QuickTranslateCoordinator
         bool startTranslation, bool centerWhenNoCursor = false)
     {
         if (quickPopup is not null && !ReferenceEquals(quickPopup, popup))
+        {
+            if (quickPopup is { DataContext: QuickTranslateViewModel oldVm })
+                TrackIdleTask(oldVm.WhenIdleAsync());
             quickPopup.Close();
+        }
 
         quickTargetPid = trigger.TargetPid;
         vm.CopyRequested += text =>
@@ -343,18 +473,21 @@ internal sealed class QuickTranslateCoordinator
             if (hotkeyService is null)
                 return Task.FromResult(false);
             var sensitive = IsSensitiveText(vm, text);
-            return hotkeyService.PasteToWindowAsync(hwnd, text, getClipboard() ?? popup.Clipboard,
+            var pasteTask = hotkeyService.PasteToWindowAsync(hwnd, text, getClipboard() ?? popup.Clipboard,
                 expectedPid: quickTargetPid, sensitive: sensitive);
+            TrackIdleTask(pasteTask);
+            return pasteTask;
         };
         vm.OpenInMainRequested += (src, from, to, entry) =>
         {
             var carryInsights = vm.HasOutput && !vm.IsOutputStale;
             openInMain(src, from, to, entry, entry is null ? vm.OutputText : null,
-                carryInsights ? vm.Insights : null, carryInsights && vm.HasFullInsightsScan);
+                carryInsights ? vm.Insights : null, carryInsights && vm.HasFullInsightsScan, vm.IsOutputStale);
         };
         vm.OpenSettingsRequested += tab => openSettings(tab);
         popup.Closed += (_, _) =>
         {
+            TrackIdleTask(vm.WhenIdleAsync());
             if (ReferenceEquals(quickPopup, popup))
                 quickPopup = null;
         };

@@ -841,7 +841,7 @@
     <value>コピー</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>訳文をコピーして閉じる</value>
+    <value>訳文をコピーして閉じる (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>検出: {0}</value>
@@ -850,7 +850,7 @@
     <value>Hakata で開く</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>原文と訳文を Hakata のメインウィンドウで開きます</value>
+    <value>原文と訳文を Hakata のメインウィンドウで開きます (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>アプリへ貼付</value>
@@ -883,7 +883,7 @@
     <value>翻訳するテキスト (Ctrl+Enter で実行)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>言語を入れ替え</value>
+    <value>言語を入れ替え (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>クイック翻訳</value>
@@ -4788,7 +4788,7 @@
     <value>すべて削除 ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>翻訳をクリップボードにコピー</value>
+    <value>翻訳をクリップボードにコピー (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>クリップボードにテキストがありません</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>用語集から「{0}」を削除しました</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>「{1}」に設定されているプロバイダー「{0}」が見つかりません。有効なプロバイダーを選択するか、欄を空にしてください。</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>クイック翻訳</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>クイック翻訳ポップアップを開く (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>クイック翻訳ポップアップ</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>ドラッグしてサイズを変更</value>
   </data>
 </root>

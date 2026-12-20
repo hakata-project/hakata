@@ -14,6 +14,7 @@ public partial class MainHeader : UserControl
 {
     public event EventHandler? SettingsRequested;
     public event EventHandler? ProfilesSettingsRequested;
+    public event EventHandler? QuickTranslateRequested;
 
     public MainHeader()
     {
@@ -103,4 +104,7 @@ public partial class MainHeader : UserControl
         ModelButton.Flyout?.Hide();
         SettingsRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    void OnQuickTranslateClick(object? sender, RoutedEventArgs e) =>
+        QuickTranslateRequested?.Invoke(this, EventArgs.Empty);
 }

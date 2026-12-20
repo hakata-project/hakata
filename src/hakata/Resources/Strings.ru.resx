@@ -841,7 +841,7 @@
     <value>Копировать</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>Копировать перевод и закрыть</value>
+    <value>Копировать перевод и закрыть (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>Определён: {0}</value>
@@ -850,7 +850,7 @@
     <value>Открыть в Hakata</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>Открыть текст и перевод в основном окне Hakata</value>
+    <value>Открыть текст и перевод в основном окне Hakata (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>Вставить в приложение</value>
@@ -883,7 +883,7 @@
     <value>Текст для перевода (Ctrl+Enter — запуск)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>Поменять языки местами</value>
+    <value>Поменять языки местами (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>Быстрый перевод</value>
@@ -4788,7 +4788,7 @@
     <value>Удалить всё ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>Скопировать перевод в буфер обмена</value>
+    <value>Скопировать перевод в буфер обмена (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>В буфере обмена нет текста</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>Удалено из глоссария: «{0}»</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>Провайдер «{0}», указанный для «{1}», не найден. Выберите существующего провайдера или очистите поле.</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>Быстрый перевод</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>Открыть окно быстрого перевода (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>Окно быстрого перевода</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>Потяните, чтобы изменить размер</value>
   </data>
 </root>

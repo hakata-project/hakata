@@ -85,6 +85,9 @@ internal static class SettingsValidator
         // provider's default model; if neither carries a model, it is a validation error
         foreach (var (slot, providerName, model, tabIndex) in tierSlots)
         {
+            if (tabIndex == QuickTranslateTab && !string.IsNullOrWhiteSpace(providerName) &&
+                providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName)) is null)
+                return new(Loc.T("Validation_SlotMissingProvider", providerName.Trim(), slot), tabIndex);
             if (!string.IsNullOrWhiteSpace(model)) continue;
             var connection = string.IsNullOrWhiteSpace(providerName)
                 ? providers[0]

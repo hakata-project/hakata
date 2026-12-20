@@ -21,6 +21,7 @@ public enum ShortcutKey
     O,
     Comma,
     P,
+    Q,
     Escape,
     Digit0,
     Digit1,
@@ -49,6 +50,7 @@ public partial class TranslateViewModel
         Task<string?> GetClipboardTextAsync();
         Task<bool> SetClipboardTextAsync(string text);
         Task<bool> TriggerInsightsShortcutAsync() => Task.FromResult(false);
+        void OpenQuickTranslate() { }
     }
 
     internal bool WillHandleShortcut(ShortcutKey key, bool ctrl, bool shift,
@@ -60,7 +62,7 @@ public partial class TranslateViewModel
             return allowWorkspaceShortcuts;
         if (ctrl && !shift && key is ShortcutKey.K or ShortcutKey.B or ShortcutKey.Comma or ShortcutKey.P)
             return true;
-        if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S)
+        if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S or ShortcutKey.Q)
             return true;
         if (ctrl && shift && key == ShortcutKey.V)
             return allowPasteShortcut;
@@ -127,6 +129,12 @@ public partial class TranslateViewModel
         if (ctrl && shift && key == ShortcutKey.S)
         {
             if (SwapCommand.CanExecute(null)) SwapCommand.Execute(null);
+            return true;
+        }
+
+        if (ctrl && shift && key == ShortcutKey.Q)
+        {
+            KeyboardHost?.OpenQuickTranslate();
             return true;
         }
 

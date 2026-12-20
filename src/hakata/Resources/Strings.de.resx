@@ -841,7 +841,7 @@
     <value>Kopieren</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>Übersetzung kopieren und schließen</value>
+    <value>Übersetzung kopieren und schließen (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>Erkannt: {0}</value>
@@ -850,7 +850,7 @@
     <value>In Hakata öffnen</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>Text und Übersetzung im Hakata-Hauptfenster öffnen</value>
+    <value>Text und Übersetzung im Hakata-Hauptfenster öffnen (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>In App einfügen</value>
@@ -883,7 +883,7 @@
     <value>Zu übersetzender Text (Ctrl+Enter zum Ausführen)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>Sprachen tauschen</value>
+    <value>Sprachen tauschen (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>Schnellübersetzung</value>
@@ -4788,7 +4788,7 @@
     <value>Alle löschen ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>Übersetzung in die Zwischenablage kopieren</value>
+    <value>Übersetzung in die Zwischenablage kopieren (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>Zwischenablage enthält keinen Text</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>„{0}“ aus dem Glossar entfernt</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>Der für „{1}“ konfigurierte Anbieter „{0}“ wurde nicht gefunden. Wählen Sie einen gültigen Anbieter oder leeren Sie das Feld.</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>Schnellübersetzung</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>Schnellübersetzungs-Fenster öffnen (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>Schnellübersetzungs-Fenster</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>Ziehen, um die Größe anzupassen</value>
   </data>
 </root>

@@ -408,7 +408,8 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{loc:Tr Onboarding_Prefs_QuickHeader}" FontSize="12" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                            IsVisible="{Binding IsGlobalHotkeySupported}">
                   <ItemsControl ItemsSource="{Binding HotkeyKeycaps}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -426,17 +427,24 @@
                   </ItemsControl>
                 </StackPanel>
               </Grid>
+              <Border Classes="infoCallout" IsVisible="{Binding ShowWindowsOnlyHotkeyNotice}">
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="{loc:Tr Settings_Quick_WindowsOnlyNotice}"/>
+              </Border>
               <c:SettingsRow Title="{Binding GlobalHotkeyTitle}"
-                             Description="{loc:Tr Onboarding_Prefs_HotkeyDesc}">
+                             Description="{loc:Tr Onboarding_Prefs_HotkeyDesc}"
+                             IsEnabled="{Binding IsGlobalHotkeySupported}">
                 <ToggleSwitch IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"/>
               </c:SettingsRow>
               <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_DoubleCopyTitle}"
                              Description="{loc:Tr Onboarding_Prefs_DoubleCopyDesc}"
+                             IsEnabled="{Binding IsGlobalHotkeySupported}"
                              ShowDivider="True">
                 <ToggleSwitch IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"/>
               </c:SettingsRow>
               <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_ActionTitle}"
                              Description="{loc:Tr Onboarding_Prefs_ActionDesc}"
+                             IsEnabled="{Binding IsGlobalHotkeySupported}"
                              ShowDivider="True">
                 <c:SearchablePicker Width="200" ShowSearch="False"
                                     ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"

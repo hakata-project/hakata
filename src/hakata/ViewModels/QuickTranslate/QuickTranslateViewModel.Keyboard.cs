@@ -16,7 +16,7 @@ public sealed partial class QuickTranslateViewModel
         if (ctrl && shift && key is ShortcutKey.C or ShortcutKey.S)
             return true;
         if (!ctrl && !shift && key == ShortcutKey.Enter && allowBareEnter)
-            return CanInsert || HasOutput;
+            return !IsBusy && !IsInserting && (CanInsert || HasOutput);
         return false;
     }
 
@@ -87,6 +87,7 @@ public sealed partial class QuickTranslateViewModel
 
         if (!ctrl && !shift && key == ShortcutKey.Enter && allowBareEnter)
         {
+            if (IsBusy || IsInserting) return false;
             if (CanInsert)
             {
                 await InsertCommand.ExecuteAsync(null);

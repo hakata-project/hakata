@@ -38,6 +38,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     void TranslateViewModel.IKeyboardHost.FocusInput() => WorkspaceView.FocusInput();
     Task TranslateViewModel.IKeyboardHost.OpenSettingsAsync() => OpenSettingsAsync();
     Task<bool> TranslateViewModel.IKeyboardHost.TriggerInsightsShortcutAsync() => WorkspaceView.TriggerInsightsShortcutAsync();
+    void TranslateViewModel.IKeyboardHost.OpenQuickTranslate() => OpenQuickTranslateFromTray(fromClipboard: false);
     async Task<string?> TranslateViewModel.IKeyboardHost.GetClipboardTextAsync() =>
         Clipboard is { } cb ? await cb.TryGetTextAsync() : null;
     async Task<bool> TranslateViewModel.IKeyboardHost.SetClipboardTextAsync(string text)
@@ -104,10 +105,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             createQuickTranslateWindow,
             () => Clipboard,
             () => closed,
-            (src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan) =>
+            (src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan, outputIsStale) =>
             {
                 if (closed) return;
-                ViewModel.LoadFromQuickTranslate(src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan);
+                ViewModel.LoadFromQuickTranslate(src, from, to, entry, outputOverride, insightsOverride, insightsFromFullScan, outputIsStale);
                 ShowFromTray();
             },
             tab =>
@@ -150,6 +151,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         HeaderView.SettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync());
         HeaderView.ProfilesSettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync(8));
+        HeaderView.QuickTranslateRequested += (_, _) => OpenQuickTranslateFromTray(fromClipboard: false);
         FooterView.NewRequested += (_, _) =>
         {
             ViewModel.ClearAllCommand.Execute(null);
@@ -396,6 +398,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         Key.I => ShortcutKey.I,
         Key.OemComma => ShortcutKey.Comma,
         Key.P => ShortcutKey.P,
+        Key.Q => ShortcutKey.Q,
         Key.Escape => ShortcutKey.Escape,
         >= Key.D1 and <= Key.D9 => ShortcutKey.Digit1 + (key - Key.D1),
         >= Key.NumPad1 and <= Key.NumPad9 => ShortcutKey.Digit1 + (key - Key.NumPad1),
@@ -425,7 +428,21 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     async Task OpenSettingsAsync(int? tab = null)
     {
-        if (closed || settingsOpen) return;
+        if (closed) return;
+        if (settingsOpen)
+        {
+            if (OwnedWindows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } existingSettings)
+            {
+                if (tab is { } requestedTab && existingSettings.DataContext is SettingsViewModel existingVm)
+                    existingVm.SettingsTab = requestedTab;
+                existingSettings.Activate();
+            }
+            else
+            {
+                OwnedWindows.LastOrDefault(w => w.IsVisible)?.Activate();
+            }
+            return;
+        }
         WorkspaceView.TryCloseWordInsightPopover();
         settingsOpen = true;
         var launchOnboarding = false;
@@ -527,6 +544,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         {
             activeHotkeyError = regError;
             ViewModel.Status = regError;
+            ViewModel.StatusSettingsTab = SettingsValidator.QuickTranslateTab;
             ViewModel.IsError = true;
         }
     }
@@ -601,7 +619,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     internal void OpenQuickTranslateFromTray(bool fromClipboard)
     {
-        if (!quickTranslate.CanOpen) return;
+        if (!quickTranslate.CanOpen || TrayController.HasOpenModalDialog(this)) return;
         _ = SafeUi.Guard(() => quickTranslate.HandleTrayQuickTranslateAsync(fromClipboard));
     }
 
@@ -623,13 +641,14 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         activeHotkeyError = error;
         ViewModel.Status = error;
+        ViewModel.StatusSettingsTab = SettingsValidator.QuickTranslateTab;
         ViewModel.IsError = true;
         TrayStateChanged?.Invoke();
     }
 
     void OnQuickTranslateRequested(QuickTranslateTrigger trigger)
     {
-        if (!quickTranslate.CanOpen) return;
+        if (!quickTranslate.CanOpen || TrayController.HasOpenModalDialog(this)) return;
         _ = SafeUi.Guard(() => quickTranslate.HandleQuickTranslateAsync(trigger));
     }
 

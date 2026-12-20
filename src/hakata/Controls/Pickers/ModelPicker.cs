@@ -206,7 +206,7 @@ public class ModelPicker : UserControl, IDropDownControl
             watchedItems.CollectionChanged -= OnItemsChanged;
             watchedItems.CollectionChanged += OnItemsChanged;
         }
-        cachedDropWidth = -1;
+        cachedDropWidth = null;
         OnLanguageChanged();
     }
 

@@ -45,6 +45,7 @@ public sealed class GlobalHotkeyService : IDisposable
     uint lastObservedClipboardSeq;
     bool hasObservedClipboardSeq;
     int hotkeyCaptureGen;
+    Task? activeCaptureTask;
     bool disposed;
 
     public GlobalHotkeyService(SettingsService settingsService)
@@ -63,10 +64,10 @@ public sealed class GlobalHotkeyService : IDisposable
         if (disposed || !OperatingSystem.IsWindows()) return;
         Detach();
 
-        hostWindow = window;
         var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         if (handle == IntPtr.Zero) return;
 
+        hostWindow = window;
         hostHandle = handle;
         Win32Properties.AddWndProcHookCallback(window, WndProc);
         hookAttached = true;
@@ -78,6 +79,7 @@ public sealed class GlobalHotkeyService : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
 
+        hotkeyCaptureGen++;
         UnregisterCurrentHotkey();
         if (rawInputRegistered && hostHandle != IntPtr.Zero)
         {
@@ -193,9 +195,9 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null,
-        uint expectedPid = 0, bool sensitive = false, bool requireForeground = false)
+        uint expectedPid = 0, bool sensitive = false, bool requireForeground = false, CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(text)) return false;
+        if (disposed || ct.IsCancellationRequested || string.IsNullOrEmpty(text)) return false;
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
         if (clipboard is null) return false;
@@ -210,20 +212,29 @@ public sealed class GlobalHotkeyService : IDisposable
                 return false;
         }
 
+        if (disposed || ct.IsCancellationRequested) return false;
         var isSensitive = sensitive || ContainsDetectedSecret(text);
         SuppressClipboardMonitoring();
-        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle))
+        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, ct: ct))
             return false;
         var seqAfterSet = OperatingSystem.IsWindows() ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
 
         if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow))
+        {
+            if (disposed || ct.IsCancellationRequested)
+            {
+                if (OperatingSystem.IsWindows() && isSensitive)
+                    Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+                return false;
+            }
             return true;
+        }
 
         var sent = false;
         try
         {
-            if (!Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+            if (disposed || ct.IsCancellationRequested || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                 return false;
 
             if (requireForeground)
@@ -233,25 +244,32 @@ public sealed class GlobalHotkeyService : IDisposable
             }
             else
             {
-                await Task.Delay(40);
-                if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                await Task.Delay(40, ct);
+                if (disposed || ct.IsCancellationRequested || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                     return false;
 
                 _ = Win32Input.SetForegroundWindow(targetWindow);
                 for (var i = 0; i < 3 && !Win32Input.IsTargetForeground(targetWindow); i++)
                 {
-                    await Task.Delay(30);
-                    if (disposed || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                    await Task.Delay(30, ct);
+                    if (disposed || ct.IsCancellationRequested || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                         return false;
                     if (i == 0) _ = Win32Input.SetForegroundWindow(targetWindow);
                 }
 
-                if (!Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                if (disposed || ct.IsCancellationRequested || !Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
                     return false;
             }
 
+            if (disposed || ct.IsCancellationRequested)
+                return false;
+
             sent = Win32Input.SendPasteShortcut();
             return sent;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         finally
         {
@@ -341,22 +359,40 @@ public sealed class GlobalHotkeyService : IDisposable
     {
         if (disposed || !OperatingSystem.IsWindows()) return;
 
-        var captured = "";
-        var clipboard = hostWindow?.Clipboard;
-        if (!ownWindow && clipboard is not null && foreground != IntPtr.Zero && Win32Input.IsWindow(foreground))
-            captured = await CaptureSelectedTextAsync(clipboard, gen);
+        var prev = activeCaptureTask;
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        activeCaptureTask = tcs.Task;
+        try
+        {
+            if (prev is not null)
+                await prev;
 
-        if (disposed || hotkeyCaptureGen != gen) return;
-        QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid, captured));
+            if (disposed || hotkeyCaptureGen != gen) return;
+
+            var captured = "";
+            var clipboard = hostWindow?.Clipboard;
+            if (!ownWindow && clipboard is not null && foreground != IntPtr.Zero && Win32Input.IsWindow(foreground))
+                captured = await CaptureSelectedTextAsync(clipboard, gen);
+
+            if (disposed || hotkeyCaptureGen != gen) return;
+            QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid, captured));
+        }
+        finally
+        {
+            if (ReferenceEquals(activeCaptureTask, tcs.Task))
+                activeCaptureTask = null;
+            tcs.TrySetResult();
+        }
     }
 
     [SupportedOSPlatform("windows")]
     async Task<string> CaptureSelectedTextAsync(IClipboard clipboard, int gen)
     {
+        var ownerHwnd = hostHandle;
         var wasEmpty = Win32Input.CountClipboardFormats() == 0;
         var previousText = wasEmpty ? null : await TryReadClipboardTextOnceAsync(clipboard);
         var previousSnapshot = !wasEmpty && previousText is null
-            ? Win32Input.TrySnapshotNonTextClipboard(hostHandle)
+            ? Win32Input.TrySnapshotNonTextClipboard(ownerHwnd)
             : null;
         if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
 
@@ -369,19 +405,36 @@ public sealed class GlobalHotkeyService : IDisposable
             () => disposed || hotkeyCaptureGen != gen || hostWindow is null);
         if (!changed)
         {
-            // Only restore if this capture timed out (not superseded by a newer hotkey press) and the copy landed late.
-            if (!disposed && hotkeyCaptureGen == gen && hostWindow is not null && Win32Input.GetClipboardSequenceNumber() != seqBefore)
-                await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied: "", Win32Input.GetClipboardSequenceNumber());
+            // Restore if the copy actually landed (including late arrival or after supersession by a newer press).
+            if (!disposed)
+            {
+                var seqCurrent = Win32Input.GetClipboardSequenceNumber();
+                if (seqCurrent != seqBefore)
+                {
+                    SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+                    await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied: "", seqCurrent, ownerHwnd);
+                    SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+                }
+            }
             return "";
         }
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
         var copied = (await TryReadClipboardTextAsync(clipboard))?.Trim() ?? "";
-        if (disposed || hotkeyCaptureGen != gen || hostWindow is null) return "";
-
         var seqAfterCopy = Win32Input.GetClipboardSequenceNumber();
+        if (disposed || hotkeyCaptureGen != gen || hostWindow is null)
+        {
+            if (!disposed)
+            {
+                SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
+                await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied, seqAfterCopy, ownerHwnd);
+                SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
+            }
+            return "";
+        }
+
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
-        await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied, seqAfterCopy);
+        await RestoreClipboardAsync(clipboard, previousText, previousSnapshot, wasEmpty, copied, seqAfterCopy, ownerHwnd);
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
         return copied;
     }
@@ -393,23 +446,27 @@ public sealed class GlobalHotkeyService : IDisposable
         Win32Input.ClipboardSnapshot? previousSnapshot,
         bool wasEmpty,
         string copied,
-        uint seqAfterCopy)
+        uint seqAfterCopy,
+        IntPtr ownerHwnd = default)
     {
+        var effectiveOwner = hostHandle != IntPtr.Zero
+            ? hostHandle
+            : (ownerHwnd != IntPtr.Zero && Win32Input.IsWindow(ownerHwnd) ? ownerHwnd : IntPtr.Zero);
         if (!string.IsNullOrEmpty(previousText))
         {
             // Only restore if nothing else wrote to the clipboard since our capture.
             if (Win32Input.GetClipboardSequenceNumber() != seqAfterCopy)
                 return;
             // Restoring prior clipboard text is a synthetic write; keep it out of clipboard history/cloud sync.
-            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, hostHandle);
+            await TrySetClipboardTextAsync(clipboard, previousText, sensitive: true, effectiveOwner);
         }
         else if (previousSnapshot is { Entries.Count: > 0 })
         {
-            Win32Input.TryRestoreClipboardSnapshot(hostHandle, previousSnapshot, seqAfterCopy);
+            Win32Input.TryRestoreClipboardSnapshot(effectiveOwner, previousSnapshot, seqAfterCopy);
         }
         else if (wasEmpty || Win32Input.IsClipboardMonitoringExcluded() || ContainsDetectedSecret(copied))
         {
-            Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterCopy);
+            Win32Input.TryClearClipboardIfSequenceUnchanged(effectiveOwner, seqAfterCopy);
         }
     }
 
@@ -428,6 +485,9 @@ public sealed class GlobalHotkeyService : IDisposable
 
     internal static QuickTranslateTrigger BuildGlobalHotkeyTrigger(IntPtr foreground, bool ownWindow, PixelPoint cursor, uint targetPid = 0, string text = "") =>
         new(text, ownWindow ? IntPtr.Zero : foreground, cursor, FromDoubleCopy: false, TargetPid: targetPid);
+
+    internal static bool HasObservedClipboardSince(bool hasObserved, uint lastObservedSeq, uint seqBeforeFirst) =>
+        hasObserved && unchecked((int)(lastObservedSeq - seqBeforeFirst)) > 0;
 
     void HandleRawInput(IntPtr lParam)
     {
@@ -472,12 +532,12 @@ public sealed class GlobalHotkeyService : IDisposable
         // Snapshot press #1's clipboard digest only when it actually came from press #1 (or later),
         // never from an unrelated older copy before press #1.
         byte[]? firstPressHash = null;
-        var hasHashFromFirstPress = hasObservedClipboardSeq && lastObservedClipboardSeq != seqBeforeFirst;
+        var hasHashFromFirstPress = HasObservedClipboardSince(hasObservedClipboardSeq, lastObservedClipboardSeq, seqBeforeFirst);
         if (hasHashFromFirstPress)
             doubleCopy.TryCopyLastHash(now, out firstPressHash);
-        var waitSeq = hasObservedClipboardSeq && seqAtSecond != lastObservedClipboardSeq
-            ? seqBeforeFirst
-            : seqAtSecond;
+        var waitSeq = hasHashFromFirstPress && seqAtSecond == lastObservedClipboardSeq
+            ? seqAtSecond
+            : seqBeforeFirst;
         doubleCopy.SuppressFor(TimeSpan.FromMilliseconds(600), now);
         var cursor = Win32Input.GetCursorPosition();
         var pid = Win32Input.GetWindowProcessId(foreground);
@@ -638,10 +698,13 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text,
-        bool sensitive = false, IntPtr ownerHwnd = default, Func<IntPtr, string, bool>? setSensitive = null)
+        bool sensitive = false, IntPtr ownerHwnd = default, Func<IntPtr, string, bool>? setSensitive = null,
+        CancellationToken ct = default)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
+            if (ct.IsCancellationRequested)
+                return false;
             try
             {
                 if (sensitive && setSensitive is not null)
@@ -666,7 +729,17 @@ public sealed class GlobalHotkeyService : IDisposable
             {
                 // Another app or clipboard history may briefly hold OpenClipboard; retry shortly.
             }
-            if (attempt < 2) await Task.Delay(20);
+            if (attempt < 2)
+            {
+                try
+                {
+                    await Task.Delay(20, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return false;
+                }
+            }
         }
         return false;
     }

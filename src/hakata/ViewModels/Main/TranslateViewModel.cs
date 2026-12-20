@@ -35,7 +35,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     /// <summary>Why the shown result is stale: the source was edited, or a preset changed the options.</summary>
     string staleReasonKey = "VM_Translate_StaleSourceEdited";
     /// <summary>The trimmed source the shown output was produced from; editing back to it clears the stale flag.</summary>
-    string shownSource = "";
+    string? shownSource = "";
     /// <summary>The options and languages the shown output was produced with; reverting to them clears the stale flag.</summary>
     OptionsSnapshot shownOptions;
     LanguageSnapshot shownLanguages;

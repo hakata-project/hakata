@@ -151,7 +151,15 @@ public sealed partial class SettingsViewModel
         {
             Slots.ApplyPublishedPrices(reportStatus: false);
             if (Slots.HasPublishedPrices) settingsService.SetPrices(settings.Route(settings.Tier), Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
-            settingsService.Save();
+            isSaving = true;
+            try
+            {
+                settingsService.Save();
+            }
+            finally
+            {
+                isSaving = false;
+            }
         }
         catch (Exception ex)
         {

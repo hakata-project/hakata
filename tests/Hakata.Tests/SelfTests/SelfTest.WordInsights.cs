@@ -2559,4 +2559,82 @@ public partial class SelfTest
         public Task<List<ModelListing>> ListModelCatalogAsync(ProviderRoute route, CancellationToken ct = default) =>
             Task.FromResult(new List<ModelListing>());
     }
+
+    /// <summary>BUG-15: QuickTranslateViewModel.ApplyInsightVariantAsync error populates StatusDetail and StatusSettingsTab.</summary>
+    [Fact]
+    public Task Quick_ApplyInsightVariant_ErrorPopulatesStatusDetailAndSettingsTab() => WithTempHomeAsync(async _ =>
+    {
+        var stub = new InsightsTestProvider
+        {
+            ApplyGate = _ => Task.FromException<string>(
+                new HttpRequestException("apply insight unauthorized", null, HttpStatusCode.Unauthorized)),
+        };
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            SaveExtras = true,
+            SourceLang = "en",
+            TargetLang = "ru",
+            InsightsApplyMode = InsightApplyMode.SmartAi,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
+        };
+        var history = new History();
+        var svc = new SettingsService(settings);
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
+
+        qvm.SourceText = "Important advice";
+        Assert.True(await qvm.TranslateAsync());
+        await qvm.InsightsAsync();
+        Assert.NotEmpty(qvm.Insights);
+
+        var applied = await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: true);
+        Assert.False(applied);
+        Assert.True(qvm.IsError);
+        Assert.Contains("unauthorized", qvm.StatusDetail ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ProviderErrors.ProvidersTab, qvm.StatusSettingsTab);
+    });
+
+    /// <summary>BUG-17: QuickTranslateViewModel.RevertInsightWordAsync preserves sentence-cased result.AppliedText in insight.Current and persisted History.</summary>
+    [Fact]
+    public Task Quick_RevertInsightWord_PreservesAppliedCasingConsistentWithHistory() => WithTempHomeAsync(async _ =>
+    {
+        var stub = new InsightsTestProvider();
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            SaveExtras = true,
+            SourceLang = "en",
+            TargetLang = "ru",
+            InsightsApplyMode = InsightApplyMode.InstantLocal,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
+        };
+        var history = new History();
+        var svc = new SettingsService(settings);
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
+
+        qvm.SourceText = "Important advice";
+        Assert.True(await qvm.TranslateAsync());
+        Assert.Equal("Важный совет", qvm.OutputText);
+
+        var insight = new WordInsight
+        {
+            Word = "Important",
+            Original = "важный", // lowercase metadata while sentence-start output uses "Важный"
+            Current = "Важный",
+            Alternatives = [new Alternative { Text = "значимый", Explanation = "v1" }],
+        };
+        qvm.Insights = [insight];
+
+        Assert.True(await qvm.ApplyInsightVariantAsync(insight, "значимый", useAiOverride: false));
+        Assert.StartsWith("Значимый", qvm.OutputText);
+        Assert.True(insight.CanRevertWord);
+
+        Assert.True(await qvm.RevertInsightWordAsync(insight, useAiOverride: false));
+        Assert.Equal("Важный совет", qvm.OutputText);
+        Assert.Equal("Важный", insight.Current);
+        Assert.Equal("Важный", history.Entries[0].Insights[0].Current);
+        Assert.Equal("Важный совет", history.Entries[0].Output);
+    });
 }

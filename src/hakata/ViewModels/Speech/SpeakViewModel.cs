@@ -105,6 +105,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     CancellationTokenSource? cts;
     CancellationTokenSource? exportCts;
     bool disposed;
+    bool silentCancel;
 
     public MaterialIconKind SoundIcon => IsSpeaking ? MaterialIconKind.Stop : MaterialIconKind.VolumeHigh;
     public string SoundLabel => IsSpeaking ? Loc.T("VM_Speak_Stop") : Loc.T("VM_Speak_Listen");
@@ -234,6 +235,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         }
 
         var ct = Cts.Replace(ref cts).Token;
+        silentCancel = false;
         IsSpeaking = true;
         status.ClearError();
         Prune(); // a lowered limit or a fresh favorite applies before the lookup
@@ -259,14 +261,20 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             }
             if (!disposed && !status.HasError)
             {
-                status.Info(ct.IsCancellationRequested
-                    ? Loc.T("VM_Speak_PlaybackStopped")
-                    : fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+                if (ct.IsCancellationRequested)
+                {
+                    if (!silentCancel)
+                        status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+                }
+                else
+                {
+                    status.Info(fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+                }
             }
         }
         catch (OperationCanceledException)
         {
-            if (!disposed) status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+            if (!disposed && !silentCancel) status.Info(Loc.T("VM_Speak_PlaybackStopped"));
         }
         catch (Exception ex)
         {
@@ -274,13 +282,19 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         }
         finally
         {
+            silentCancel = false;
             if (!disposed) IsSpeaking = false;
         }
     }
 
     /// <summary>A profile swap must be able to end both a render and a playing clip.</summary>
-    public void Cancel()
+    public void Cancel() => Cancel(silent: false);
+
+    /// <summary>Cancels any in-flight render/export or playing clip; when <paramref name="silent"/> is true,
+    /// suppresses the "Playback stopped" status update so a newer caller status stays intact.</summary>
+    public void Cancel(bool silent)
     {
+        silentCancel = silent;
         Cts.SafeCancel(cts, exportCts);
         player.Stop();
     }

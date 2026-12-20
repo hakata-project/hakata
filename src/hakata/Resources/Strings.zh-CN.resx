@@ -841,7 +841,7 @@
     <value>复制</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>复制译文并关闭</value>
+    <value>复制译文并关闭 (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>检测到：{0}</value>
@@ -850,7 +850,7 @@
     <value>在 Hakata 中打开</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>在 Hakata 主窗口中打开原文和译文</value>
+    <value>在 Hakata 主窗口中打开原文和译文 (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>粘贴到应用</value>
@@ -883,7 +883,7 @@
     <value>输入要翻译的文本（按 Ctrl+Enter 执行）…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>互换语言</value>
+    <value>互换语言 (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>快速翻译</value>
@@ -4788,7 +4788,7 @@
     <value>全部清空 ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>将译文复制到剪贴板</value>
+    <value>将译文复制到剪贴板 (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>剪贴板中没有文本</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>已从术语表移除“{0}”</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>未找到为“{1}”配置的提供商“{0}”。请选择有效的提供商或清空该栏。</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>快速翻译</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>打开快速翻译弹窗 (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>快速翻译弹窗</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>拖动以调整大小</value>
   </data>
 </root>

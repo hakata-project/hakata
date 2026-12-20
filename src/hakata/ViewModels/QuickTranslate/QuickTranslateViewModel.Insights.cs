@@ -549,6 +549,8 @@ public sealed partial class QuickTranslateViewModel
             {
                 Status = ProviderErrors.StatusMessage(
                     ex, Loc.T("VM_Translate_WhatApplyVariant"), ProviderErrors.SafeUrl(() => route.BaseUrl));
+                StatusDetail = ex.Message;
+                StatusSettingsTab = ProviderErrors.SettingsTabFor(ex);
                 IsError = true;
             }
             return false;
@@ -571,10 +573,6 @@ public sealed partial class QuickTranslateViewModel
         var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride);
         if (applied)
         {
-            insight.Current = original;
-            insight.ActiveVariant = "";
-            insight.SyncActiveState();
-            NotifyQuickInsightIndicatorsChanged();
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
             IsError = false;
         }
@@ -637,6 +635,8 @@ public sealed partial class QuickTranslateViewModel
             insight.SyncActiveState();
         }
         NotifyQuickInsightIndicatorsChanged();
+        outputDirty = false;
+        Cts.CancelAndDispose(ref outputSaveCts);
         suppressQuickOutputEdit = true;
         try { OutputText = updatedOutput; }
         finally { suppressQuickOutputEdit = false; }

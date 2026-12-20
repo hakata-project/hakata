@@ -1,11 +1,17 @@
 using System;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq;
 using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -238,5 +244,417 @@ public partial class UiTests
             System.Threading.Tasks.Task.FromResult<string?>("9.9.9");
         public bool WaitExitThenApply() { WaitExitCalls++; return true; }
         public UpdateOutcome DiscardPending() => UpdateOutcome.Succeeded;
+    }
+
+    // ---- M6 UI regression tests ------------------------------------------
+
+    /// <summary>BUG-05: ModelPicker detached and re-attached invalidates cachedDropWidth and measures long model IDs instead of keeping -1.</summary>
+    [AvaloniaFact]
+    public void ModelPicker_DetachedReattached_MeasuresLongModelIds()
+    {
+        var picker = new ModelPicker
+        {
+            Width = 220,
+            ItemsSource = new[] { "short-model" },
+        };
+        var host = new Window { Width = 500, Height = 360, Content = picker };
+        host.Show();
+        Pump(6);
+        try
+        {
+            picker.IsDropDownOpen = true;
+            Pump(4);
+            picker.IsDropDownOpen = false;
+            Pump(2);
+
+            // Detach from visual tree and swap in a long model ID, then re-attach.
+            host.Content = null;
+            Pump(2);
+            picker.ItemsSource = new[]
+            {
+                "organization-namespace/extremely-long-reasoning-model-identifier-for-width-measurement-v3",
+            };
+            host.Content = picker;
+            Pump(6);
+
+            picker.IsDropDownOpen = true;
+            Pump(6);
+
+            var popup = ((Panel)picker.Content!).Children.OfType<Popup>().First();
+            var border = Assert.IsType<Border>(popup.Child);
+            var list = Assert.IsType<PickerList>(border.Child);
+            Assert.True(list.Width > 250, $"Expected measured dropdown list width > 250, got {list.Width}");
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
+
+    /// <summary>BUG-08: Unpinned QuickTranslateWindow stays open showing error when Insert fails and window is deactivated.</summary>
+    [AvaloniaFact]
+    public async Task QuickTranslateWindow_UnpinnedStaysOpenOnInsertFailureAndDeactivation()
+    {
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "hakata-ui-bug08-" + Guid.NewGuid().ToString("n"));
+        System.IO.Directory.CreateDirectory(dir);
+        var prevHome = Environment.GetEnvironmentVariable("HAKATA_HOME");
+        Environment.SetEnvironmentVariable("HAKATA_HOME", dir);
+        try
+        {
+            using var services = AppServices.Create();
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+            vm.IsPinned = false;
+            vm.TargetWindow = new IntPtr(12345);
+            vm.SourceText = "hello";
+            vm.OutputText = "hallo";
+
+            var pasteTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            vm.InsertAsync = (_, _) => pasteTcs.Task;
+
+            quick.Show();
+            Pump(6);
+
+            var other = new Window { Width = 200, Height = 120 };
+            other.Show();
+            try
+            {
+                var insertTask = vm.InsertCommand.ExecuteAsync(null);
+                Pump(4);
+                Assert.True(vm.IsInserting);
+
+                // Deactivate QuickTranslateWindow while pasting is in flight
+                other.Activate();
+                Pump(4);
+                pasteTcs.SetResult(false);
+                await WithTimeout(insertTask, "BUG-08 insertTask");
+                await Task.Delay(120);
+                Pump(8);
+
+                Assert.True(quick.IsVisible, "Unpinned QuickTranslateWindow must stay open after Insert fails");
+                Assert.True(vm.IsError);
+                Assert.Equal(Loc.T("VM_Quick_PasteFailed"), vm.Status);
+            }
+            finally
+            {
+                other.Close();
+                quick.Close();
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HAKATA_HOME", prevHome);
+            try { System.IO.Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    /// <summary>UX-02: Hotkey registration error on MainWindow sets StatusSettingsTab to QuickTranslateTab.</summary>
+    [AvaloniaFact]
+    public void MainWindow_HotkeyRegistrationError_SetsStatusSettingsTabToQuickTranslate()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(6);
+            try
+            {
+                var handler = typeof(MainWindow).GetMethod(
+                    "OnHotkeyRegistrationStatusChanged",
+                    BindingFlags.Instance | BindingFlags.NonPublic)!;
+                handler.Invoke(main, ["Ctrl+Shift+T is already in use"]);
+                Pump(2);
+
+                Assert.True(main.ViewModel.IsError);
+                Assert.Equal("Ctrl+Shift+T is already in use", main.ViewModel.Status);
+                Assert.Equal(SettingsValidator.QuickTranslateTab, main.ViewModel.StatusSettingsTab);
+                Assert.Equal("Ctrl+Shift+T is already in use", main.ActiveHotkeyError);
+
+                handler.Invoke(main, [null]);
+                Pump(2);
+                Assert.False(main.ViewModel.IsError);
+                Assert.Null(main.ActiveHotkeyError);
+            }
+            finally
+            {
+                main.ForceClose();
+            }
+        });
+    }
+
+    /// <summary>UX-03: OnboardingViewModel and OnboardingWindow expose platform-gated global hotkey support and non-Windows notice.</summary>
+    [AvaloniaFact]
+    public void Onboarding_PlatformGuard_ExposesIsGlobalHotkeySupportedAndNoticeVisibility()
+    {
+        var svc = new SettingsService(new AppSettings { PersistenceDisabled = true });
+        using var vm = new OnboardingViewModel(svc);
+        Assert.Equal(OperatingSystem.IsWindows(), vm.IsGlobalHotkeySupported);
+        Assert.Equal(!OperatingSystem.IsWindows(), vm.ShowWindowsOnlyHotkeyNotice);
+
+        var win = new OnboardingWindow(vm);
+        vm.Step = 2;
+        win.Show();
+        Pump(8);
+        try
+        {
+            var notice = VisualExtensions.GetVisualDescendants(win)
+                .OfType<Border>()
+                .First(b => b.Classes.Contains("infoCallout"));
+            Assert.Equal(!OperatingSystem.IsWindows(), notice.IsVisible);
+
+            var hotkeyTitle = vm.GlobalHotkeyTitle;
+            var hotkeyRow = VisualExtensions.GetVisualDescendants(win)
+                .OfType<SettingsRow>()
+                .First(r => r.Title == hotkeyTitle);
+            Assert.Equal(OperatingSystem.IsWindows(), hotkeyRow.IsEnabled);
+        }
+        finally
+        {
+            win.Close();
+        }
+    }
+
+    /// <summary>UX-04: PresetBar with HasQuickModelOverride = true and a long preset at Width 540..600 keeps ModelButton.Bounds.Width >= 90.</summary>
+    [AvaloniaTheory]
+    [InlineData(540)]
+    [InlineData(560)]
+    [InlineData(600)]
+    public void QuickTranslateWindow_PresetBarWithOverrideAndLongPreset_KeepsModelButtonWidth(double width)
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var svc = services.GetRequiredService<SettingsService>();
+            svc.TryMutate(s =>
+            {
+                s.Providers.Add(new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", Model = "gpt-4o" });
+                s.StandardProvider = "Cloud";
+                s.StandardModel = "gpt-4o";
+                s.QuickTranslateModel = "gpt-4o-mini-quick-override";
+                s.Options.Presets.Add(new TranslationPreset
+                {
+                    Id = "long-preset",
+                    Name = "Very Long Business Correspondence Preset Title For Narrow Window",
+                    Formality = Formality.Formal,
+                });
+                s.QuickTranslatePresetId = "long-preset";
+            }, "save failed", null);
+
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            quick.Width = width;
+            quick.Show();
+            Pump(12);
+            try
+            {
+                var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+                Assert.True(vm.HasQuickModelOverride);
+                var modelButton = quick.FindControl<Button>("ModelButton")!;
+                Assert.True(
+                    modelButton.Bounds.Width >= 90,
+                    $"Expected ModelButton.Bounds.Width >= 90 at Width={width}, got {modelButton.Bounds.Width:F1}");
+            }
+            finally
+            {
+                quick.Close();
+            }
+        });
+    }
+
+    /// <summary>UX-05: Long non-error status promotes StatusArea to wrapped full-width Row 0 in QuickTranslateWindow.</summary>
+    [AvaloniaFact]
+    public void QuickTranslateWindow_LongNonErrorStatus_PromotesStatusAreaToWrappedRow0()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            quick.Width = 540;
+            quick.Show();
+            Pump(8);
+            try
+            {
+                var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+                var statusArea = quick.FindControl<Grid>("StatusArea")!;
+                var statusText = quick.FindControl<SelectableTextBlock>("StatusText")!;
+
+                vm.IsError = false;
+                vm.Status = new string('M', 140) + " long informational status message";
+                Pump(8);
+
+                Assert.Equal(0, Grid.GetRow(statusArea));
+                Assert.Equal(2, Grid.GetColumnSpan(statusArea));
+                Assert.Equal(TextWrapping.Wrap, statusText.TextWrapping);
+
+                vm.Status = "OK";
+                Pump(6);
+                Assert.Equal(1, Grid.GetRow(statusArea));
+                Assert.Equal(1, Grid.GetColumnSpan(statusArea));
+                Assert.Equal(TextWrapping.NoWrap, statusText.TextWrapping);
+            }
+            finally
+            {
+                quick.Close();
+            }
+        });
+    }
+
+    /// <summary>UX-07: OpenQuickTranslateFromTray does not open popup while modal SettingsWindow is open; OpenSettingsAsync activates existing SettingsWindow on requested tab.</summary>
+    [AvaloniaFact]
+    public void MainWindow_TrayQuickTranslateBlockedWhileSettingsOpen_AndOpenSettingsActivatesExistingTab()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(8);
+            try
+            {
+                var headerView = main.FindControl<Hakata.Views.Main.MainHeader>("HeaderView")!;
+                var settingsBtn = VisualExtensions.GetVisualDescendants(headerView)
+                    .OfType<IconButton>()
+                    .First(b => b.Label == Loc.T("Common_Settings"));
+                settingsBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(10);
+
+                Assert.True(main.IsSettingsOpen);
+                var settingsWin = Assert.Single(main.OwnedWindows.OfType<SettingsWindow>());
+                var settingsVm = Assert.IsType<SettingsViewModel>(settingsWin.DataContext);
+                Assert.Equal(0, settingsVm.SettingsTab);
+
+                // Tray trigger and global hotkey trigger must not open QuickTranslate while modal SettingsWindow is open
+                main.OpenQuickTranslateFromTray(fromClipboard: false);
+                Pump(8);
+                Assert.Null(main.QuickPopup);
+
+                var onQuickReq = typeof(MainWindow).GetMethod(
+                    "OnQuickTranslateRequested",
+                    BindingFlags.Instance | BindingFlags.NonPublic)!;
+                onQuickReq.Invoke(main, [new QuickTranslateTrigger("Blocked by settings", IntPtr.Zero, default, FromDoubleCopy: false)]);
+                Pump(8);
+                Assert.Null(main.QuickPopup);
+
+                // Requesting OpenSettingsAsync with QuickTranslateTab activates existing SettingsWindow on tab 4
+                main.ViewModel.Status = "Hotkey error";
+                main.ViewModel.IsError = true;
+                main.ViewModel.StatusSettingsTab = SettingsValidator.QuickTranslateTab;
+                Pump(4);
+                var statusSettingsBtn = main.FindControl<Hakata.Views.Main.MainFooter>("FooterView")!
+                    .FindControl<Button>("StatusSettingsButton")!;
+                statusSettingsBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(8);
+
+                Assert.Single(main.OwnedWindows.OfType<SettingsWindow>());
+                Assert.Equal(SettingsValidator.QuickTranslateTab, settingsVm.SettingsTab);
+
+                // Close SettingsWindow and verify global trigger is also blocked while modal OnboardingWindow is open
+                settingsWin.Close();
+                Pump(6);
+                var onboarding = services.GetRequiredService<OnboardingWindow>();
+                var onboardingDialog = onboarding.ShowDialog(main);
+                Pump(8);
+                Assert.Single(main.OwnedWindows.OfType<OnboardingWindow>());
+
+                onQuickReq.Invoke(main, [new QuickTranslateTrigger("Blocked by onboarding", IntPtr.Zero, default, FromDoubleCopy: false)]);
+                Pump(8);
+                Assert.Null(main.QuickPopup);
+                Assert.False(onboardingDialog.IsCompleted);
+            }
+            finally
+            {
+                foreach (var owned in main.OwnedWindows.ToList())
+                    owned.Close();
+                main.ForceClose();
+            }
+        });
+    }
+
+    /// <summary>UX-08: MainHeader QuickTranslateButton and Ctrl+Shift+Q both open the Quick Translate popup.</summary>
+    [AvaloniaFact]
+    public async Task MainWindow_HeaderButtonAndCtrlShiftQ_OpenQuickTranslatePopup()
+    {
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "hakata-ui-ux08-" + Guid.NewGuid().ToString("n"));
+        System.IO.Directory.CreateDirectory(dir);
+        var prevHome = Environment.GetEnvironmentVariable("HAKATA_HOME");
+        Environment.SetEnvironmentVariable("HAKATA_HOME", dir);
+        try
+        {
+            using var services = AppServices.Create();
+            services.GetRequiredService<SettingsService>().Settings.OnboardingCompleted = true;
+            var main = services.GetRequiredService<MainWindow>();
+            main.Show();
+            Pump(8);
+            try
+            {
+                var headerBtn = main.FindControl<Hakata.Views.Main.MainHeader>("HeaderView")!
+                    .FindControl<IconButton>("QuickTranslateButton")!;
+                headerBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(10);
+
+                Assert.NotNull(main.QuickPopup);
+                Assert.True(main.QuickPopup!.IsVisible);
+
+                main.QuickPopup.Close();
+                Pump(6);
+                await WithTimeout(main.WhenQuickTranslateIdleAsync(), "UX-08 idle 1");
+
+                main.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Q,
+                    KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift,
+                    Source = main,
+                });
+                Pump(10);
+
+                Assert.NotNull(main.QuickPopup);
+                Assert.True(main.QuickPopup!.IsVisible);
+            }
+            finally
+            {
+                main.ForceClose();
+                await WithTimeout(main.WhenQuickTranslateIdleAsync(), "UX-08 idle 2");
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HAKATA_HOME", prevHome);
+            try { System.IO.Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    /// <summary>UX-10: QuickTranslateWindow InsightsButton is focusable, ResizeGrip has a visible Path indicator, and Stop button carries Footer_StopTip.</summary>
+    [AvaloniaFact]
+    public void QuickTranslateWindow_InsightsFocusable_ResizeGripHasIndicator_AndStopButtonHasTip()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            quick.Show();
+            Pump(8);
+            try
+            {
+                var insightsButton = quick.FindControl<IconButton>("InsightsButton")!;
+                Assert.True(insightsButton.Focusable);
+
+                var resizeGrip = quick.FindControl<Border>("ResizeGrip")!;
+                var gripPath = VisualExtensions.GetVisualDescendants(resizeGrip).OfType<Path>().FirstOrDefault();
+                Assert.NotNull(gripPath);
+                Assert.True(gripPath!.IsVisible);
+
+                var stopBtn = VisualExtensions.GetVisualDescendants(quick)
+                    .OfType<Button>()
+                    .First(b => Equals(b.Content, Loc.T("Common_Stop")));
+                Assert.Equal(Loc.T("Footer_StopTip"), ToolTip.GetTip(stopBtn));
+            }
+            finally
+            {
+                quick.Close();
+            }
+        });
     }
 }

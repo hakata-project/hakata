@@ -1318,4 +1318,658 @@ public partial class SelfTest
         Assert.True(await vm.TranslateAsync());
         Assert.Equal("en", vm.TargetSelected?.Iso);
     }
+
+    // ---- M6 regression tests (Quick Translate) ---------------------------
+
+    sealed class ChunkFailQuickStub : StubTranslationProvider
+    {
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return "Chunk1";
+        }
+
+        public override async IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            if (context.Index == 0)
+            {
+                yield return "Chunk1";
+                yield break;
+            }
+            throw new HttpRequestException("chunk 2 upstream 401", null, HttpStatusCode.Unauthorized);
+        }
+    }
+
+    sealed class BlockingSecretQuickStub : StubTranslationProvider
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Delay(80, ct);
+            yield return "partial ";
+            Started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            finally
+            {
+                if (ct.IsCancellationRequested)
+                    Cancelled.TrySetResult();
+            }
+        }
+    }
+
+    sealed class EchoQuickWithTranslitStub : StubTranslationProvider
+    {
+        public int TranslitCalls { get; private set; }
+        public string DetectedIso { get; set; } = "fr";
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult(DetectedIso);
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return "privet";
+        }
+
+        public override Task<(string Source, string Translation)> TransliterationAsync(
+            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            TranslitCalls++;
+            return Task.FromResult((text, "translit-" + translation));
+        }
+    }
+
+    sealed class BlockingSpeechQuickStub : ISpeechProvider
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            return ([], "audio/mpeg", 0);
+        }
+
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("");
+    }
+
+    sealed class FailingSpeechQuickStub : ISpeechProvider
+    {
+        public Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct) =>
+            Task.FromException<(byte[], string, double)>(
+                new HttpRequestException("tts unauthorized", null, HttpStatusCode.Unauthorized));
+
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("");
+    }
+
+    /// <summary>BUG-01: Multi-chunk failure unwraps ChunkTranslationException into localized chunk error, detail, tab, and marks output stale.</summary>
+    [Fact]
+    public Task Quick_Chunk2Failure_UnwrapsChunkExceptionSetsDetailTabAndStale() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+        };
+        var svc = new SettingsService(settings);
+        var history = new History();
+        var stub = new ChunkFailQuickStub();
+        using var coord = new TranslationCoordinator(stub, settings, history)
+        {
+            ChunkThreshold = 20,
+            MaxChunkChars = 20,
+        };
+        using var vm = new QuickTranslateViewModel(svc, coord, history);
+
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+        vm.SourceText = "First chunk text.\n\nSecond chunk text.";
+
+        Assert.False(await vm.TranslateAsync());
+        Assert.Equal("Chunk1", vm.OutputText);
+        Assert.True(vm.IsError);
+        Assert.True(vm.IsOutputStale);
+        Assert.Equal(ProviderErrors.ProvidersTab, vm.StatusSettingsTab);
+        Assert.Contains("401", vm.StatusDetail ?? "");
+        Assert.Contains("2", vm.Status);
+    });
+
+    /// <summary>BUG-09: Regional target variants (zh_cn vs zh, pt_br vs pt) are treated as the same language family for fallback resolution.</summary>
+    [Theory]
+    [InlineData("zh_cn", "zh", "en", "en")]
+    [InlineData("zh", "zh_cn", "fr", "fr")]
+    [InlineData("pt_br", "pt", "es", "es")]
+    [InlineData("pt", "pt_br", "de", "de")]
+    public void Quick_ResolveFallbackTargetIso_HandlesRegionalVariants(
+        string detectedIso, string currentTargetIso, string primaryTarget, string expectedFallback)
+    {
+        var settings = new AppSettings
+        {
+            TargetLang = currentTargetIso,
+            QuickTranslateTargetLang = currentTargetIso,
+            QuickTranslateFallbackLang = expectedFallback,
+        };
+        if (primaryTarget == currentTargetIso)
+            settings.QuickTranslateFallbackLang = expectedFallback;
+
+        var resolved = QuickTranslatePresets.ResolveFallbackTargetIso(detectedIso, currentTargetIso, settings, []);
+        Assert.Equal(expectedFallback, resolved);
+    }
+
+    /// <summary>BUG-10: Clearing SourceText to empty or switching SourceSelected into a secret-blocked route cancels in-flight translation and clears stale stream.</summary>
+    [Fact]
+    public Task Quick_ClearOrSecretSourceSwitch_CancelsInFlightAndClearsStream() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "Ollama", BaseUrl = "http://127.0.0.1:11434/v1", ApiKey = "" },
+                new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" },
+            ],
+            BasicProvider = "Cloud",
+            BasicModel = "gpt-mini",
+            StandardProvider = "Ollama",
+            StandardModel = "llama",
+            QuickTranslateTier = QualityTier.Standard,
+            SkipSecretCheckForLocalProviders = true,
+            QuickTranslateProtectSecrets = true,
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+            Transliteration = false,
+        };
+        var svc = new SettingsService(settings);
+
+        // Part 1: clearing SourceText to "" while IsBusy cancels and clears partial output
+        var stub1 = new BlockingSecretQuickStub();
+        var history1 = new History();
+        using var coord1 = new TranslationCoordinator(stub1, settings, history1);
+        using var vm1 = new QuickTranslateViewModel(svc, coord1, history1) { AutoRetranslateDelayMs = 0 };
+        var partialShown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm1.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && vm1.OutputText == "partial ")
+                partialShown.TrySetResult();
+        };
+        vm1.SourceSelected = vm1.SourceLanguages.First(l => l.Iso == "en");
+        vm1.SourceText = "hello world";
+        var task1 = vm1.TranslateAsync();
+        await WithTimeout(stub1.Started.Task, "BUG-10 start 1");
+        await WithTimeout(partialShown.Task, "BUG-10 partial 1");
+        Assert.True(vm1.IsBusy);
+        Assert.Equal("partial ", vm1.OutputText);
+
+        vm1.SourceText = "";
+        await WithTimeout(stub1.Cancelled.Task, "BUG-10 cancel 1");
+        await WithTimeout(task1, "BUG-10 task 1");
+        Assert.False(vm1.IsBusy);
+        Assert.Equal("", vm1.OutputText);
+
+        // Part 2: switching SourceSelected from explicit "en" (local Standard route) to "auto" (triggers cloud Basic detection)
+        // causes IsSecretBlocked -> cancels in-flight translation and clears stale stream
+        var stub2 = new BlockingSecretQuickStub();
+        var history2 = new History();
+        using var coord2 = new TranslationCoordinator(stub2, settings, history2);
+        using var vm2 = new QuickTranslateViewModel(svc, coord2, history2) { AutoRetranslateDelayMs = 0 };
+        vm2.SourceSelected = vm2.SourceLanguages.First(l => l.Iso == "en");
+        vm2.SourceText = "key sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234567890";
+        var task2 = vm2.TranslateAsync();
+        await WithTimeout(stub2.Started.Task, "BUG-10 start 2");
+        Assert.True(vm2.IsBusy);
+
+        vm2.SourceSelected = vm2.SourceLanguages.First(l => l.Iso == "auto");
+        Assert.True(vm2.IsSecretBlocked);
+        await WithTimeout(stub2.Cancelled.Task, "BUG-10 cancel 2");
+        await WithTimeout(task2, "BUG-10 task 2");
+        Assert.False(vm2.IsBusy);
+        Assert.Equal("", vm2.OutputText);
+    });
+
+    /// <summary>BUG-11: TransliterationMaxChars == 0 disables transliteration, and limit compares against source text length.</summary>
+    [Fact]
+    public void Quick_WantsTransliteration_ZeroDisablesAndComparesSourceLength()
+    {
+        var disabled = new AppSettings { Transliteration = true, TransliterationMaxChars = 0 };
+        Assert.False(disabled.WantsTransliteration("hello"));
+
+        var limited = new AppSettings { Transliteration = true, TransliterationMaxChars = 5 };
+        Assert.True(limited.WantsTransliteration("12345"));
+        Assert.False(limited.WantsTransliteration("123456"));
+    }
+
+    /// <summary>BUG-12: Non-secret ApplyFallbackFrom copies Tier, UseQuickModelOverride, SelectedPreset, userPickedTargetManually, and ruleBaseTargetIso.</summary>
+    [Fact]
+    public Task Quick_ApplyFallbackFrom_CopiesRoutePresetAndRuleState() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-std",
+            BestProvider = "Cloud",
+            BestModel = "gpt-best",
+            QuickTranslateModel = "gpt-quick",
+            QuickTranslateTier = QualityTier.Standard,
+            QuickTranslatePresetId = "",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+            LanguageRouteRules = [new LanguageRouteRule { SourceIso = "fr", TargetIso = "es", Enabled = true }],
+        };
+        var svc = new SettingsService(settings);
+        var stub = new EchoQuickWithTranslitStub();
+        var h1 = new History();
+        var h2 = new History();
+        using var coord1 = new TranslationCoordinator(stub, settings, h1);
+        using var coord2 = new TranslationCoordinator(stub, settings, h2);
+        using var sourceVm = new QuickTranslateViewModel(svc, coord1, h1) { AutoRetranslateDelayMs = 0 };
+        using var popupVm = new QuickTranslateViewModel(svc, coord2, h2) { AutoRetranslateDelayMs = 0 };
+
+        sourceVm.Tier = QualityTier.Best;
+        sourceVm.UseQuickModelOverride = true;
+        var formalPreset = sourceVm.PresetChoices.First(p => p.Id == QuickTranslatePresets.FormalId);
+        sourceVm.SelectedPreset = formalPreset;
+        sourceVm.SourceText = "bonjour tout le monde";
+        Assert.True(await sourceVm.TranslateAsync());
+        Assert.Equal("es", sourceVm.TargetSelected?.Iso);
+        Assert.NotEmpty(sourceVm.RuleBadgeText);
+
+        // Now mark target manually picked on a second pass to verify userPickedTargetManually copies too
+        sourceVm.TargetSelected = sourceVm.TargetLanguages.First(l => l.Iso == "it");
+
+        popupVm.ApplyFallbackFrom(sourceVm, new IntPtr(42));
+        Assert.Equal(QualityTier.Best, popupVm.Tier);
+        Assert.True(popupVm.UseQuickModelOverride);
+        Assert.Equal(formalPreset.Id, popupVm.SelectedPreset.Id);
+        Assert.Equal(new IntPtr(42), popupVm.TargetWindow);
+        Assert.Equal("it", popupVm.TargetSelected?.Iso);
+
+        // Because userPickedTargetManually was copied, re-translating French preserves "it" instead of re-applying the fr->es rule
+        Assert.True(await popupVm.TranslateAsync());
+        Assert.Equal("it", popupVm.TargetSelected?.Iso);
+    });
+
+    /// <summary>BUG-16: ClearSource, LoadTrigger, and ApplyFallbackFrom cancel Speak silently without overwriting status; SpeakViewModel propagates IsError via StatusSink.</summary>
+    [Fact]
+    public Task Quick_SpeakCancelIsSilentOnTransitions_AndErrorsHonorIsError() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            SoundProvider = "Cloud",
+            SoundModel = "tts-1",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+        };
+        var svc = new SettingsService(settings);
+
+        var blockingSpeech = new BlockingSpeechQuickStub();
+        var player = new FakePlayer();
+        var stub = new EchoQuickWithTranslitStub();
+        var history = new History();
+        using var coord = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(svc, coord, history, blockingSpeech, player);
+
+        vm.SourceText = "hello";
+        Assert.True(await vm.TranslateAsync());
+        Assert.NotNull(vm.Speak);
+
+        var speakTask = vm.Speak!.ToggleCommand.ExecuteAsync(null);
+        await WithTimeout(blockingSpeech.Started.Task, "BUG-16 start 1");
+        Assert.True(vm.Speak.IsSpeaking);
+
+        vm.ClearSourceCommand.Execute(null);
+        await WithTimeout(speakTask, "BUG-16 cancel 1");
+        Assert.Equal(Loc.T("VM_Quick_Cleared"), vm.Status);
+        Assert.False(vm.IsError);
+
+        // LoadTrigger also cancels Speak silently
+        var blockingSpeech2 = new BlockingSpeechQuickStub();
+        using var coord2 = new TranslationCoordinator(stub, settings, history);
+        using var vm2 = new QuickTranslateViewModel(svc, coord2, history, blockingSpeech2, player);
+        vm2.SourceText = "hello";
+        Assert.True(await vm2.TranslateAsync());
+        var speakTask2 = vm2.Speak!.ToggleCommand.ExecuteAsync(null);
+        await WithTimeout(blockingSpeech2.Started.Task, "BUG-16 start 2");
+        vm2.LoadTrigger("", new IntPtr(10));
+        await WithTimeout(speakTask2, "BUG-16 cancel 2");
+        Assert.Equal(Loc.T("VM_Quick_EnterTextPrompt"), vm2.Status);
+        Assert.False(vm2.IsError);
+
+        // ApplyFallbackFrom cancels Speak silently on destination VM
+        var blockingSpeech3 = new BlockingSpeechQuickStub();
+        using var coord3 = new TranslationCoordinator(stub, settings, history);
+        using var vm3 = new QuickTranslateViewModel(svc, coord3, history, blockingSpeech3, player);
+        vm3.SourceText = "hello";
+        Assert.True(await vm3.TranslateAsync());
+        var speakTask3 = vm3.Speak!.ToggleCommand.ExecuteAsync(null);
+        await WithTimeout(blockingSpeech3.Started.Task, "BUG-16 start 3");
+        vm3.ApplyFallbackFrom(vm2, new IntPtr(20));
+        await WithTimeout(speakTask3, "BUG-16 cancel 3");
+        Assert.Equal(Loc.T("VM_Quick_EnterTextPrompt"), vm3.Status);
+
+        // Error case: SpeakViewModel error sets IsError = true and StatusSettingsTab via StatusSink
+        using var errCoord = new TranslationCoordinator(stub, settings, history);
+        using var errVm = new QuickTranslateViewModel(svc, errCoord, history, new FailingSpeechQuickStub(), player);
+        errVm.SourceText = "hello";
+        Assert.True(await errVm.TranslateAsync());
+        await errVm.Speak!.ToggleCommand.ExecuteAsync(null);
+        Assert.True(errVm.IsError);
+        Assert.Equal(ProviderErrors.ProvidersTab, errVm.StatusSettingsTab);
+    });
+
+    /// <summary>BUG-18: ApplySettingsChanged cancels/blocks when secret protection tightens and clears/re-translates when relaxed.</summary>
+    [Fact]
+    public Task Quick_ApplySettingsChanged_TightensAndRelaxesSecretBlock() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = false,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+            QuickTranslateProtectSecrets = false,
+        };
+        var svc = new SettingsService(settings);
+
+        var blocking = new BlockingSecretQuickStub();
+        var history1 = new History();
+        using var coord = new TranslationCoordinator(blocking, settings, history1);
+        using var vm = new QuickTranslateViewModel(svc, coord, history1) { AutoRetranslateDelayMs = 0 };
+
+        vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+        vm.SourceText = "token sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234567890";
+        var inFlight = vm.TranslateAsync();
+        await WithTimeout(blocking.Started.Task, "BUG-18 start");
+        Assert.True(vm.IsBusy);
+
+        // Tighten protection while busy -> cancels, clears output, enters secret-blocked state
+        svc.TryMutate(s => s.QuickTranslateProtectSecrets = true, "save failed", null);
+        await WithTimeout(blocking.Cancelled.Task, "BUG-18 cancel");
+        await WithTimeout(inFlight, "BUG-18 inFlight");
+        Assert.True(vm.IsSecretBlocked);
+        Assert.False(vm.IsBusy);
+        Assert.Equal("", vm.OutputText);
+
+        // Relax protection -> unblocks and triggers re-translation automatically
+        var history2 = new History();
+        using var coord2 = new TranslationCoordinator(new EchoQuickWithTranslitStub(), settings, history2);
+        using var vm2 = new QuickTranslateViewModel(svc, coord2, history2) { AutoRetranslateDelayMs = 0 };
+        vm2.SourceSelected = vm2.SourceLanguages.First(l => l.Iso == "en");
+        vm2.SourceText = "token sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234567890";
+        Assert.False(await vm2.TranslateAsync());
+        Assert.True(vm2.IsSecretBlocked);
+
+        var translatedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm2.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && vm2.OutputText == "privet")
+                translatedTcs.TrySetResult();
+        };
+        svc.TryMutate(s => s.QuickTranslateProtectSecrets = false, "save failed", null);
+        await WithTimeout(translatedTcs.Task, "BUG-18 retranslate");
+        Assert.False(vm2.IsSecretBlocked);
+        Assert.Equal("privet", vm2.OutputText);
+    });
+
+    /// <summary>BUG-20 + UX-09: Manual output edits commit to History/OpenInMain, CanInsert is false while IsBusy, and stale OpenInMain preserves IsStale in TranslateViewModel even when source is empty.</summary>
+    [Fact]
+    public Task Quick_ManualEditPersists_CanInsertFalseWhileBusy_StaleOpenInMainPreserved() => WithTempHomeAsync(async dir =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+        };
+        var svc = new SettingsService(settings);
+
+        // Part 1: CanInsert is false while IsBusy
+        var blocking = new BlockingSecretQuickStub();
+        var busyHistory = new History();
+        using var coordBusy = new TranslationCoordinator(blocking, settings, busyHistory);
+        using var vmBusy = new QuickTranslateViewModel(svc, coordBusy, busyHistory) { AutoRetranslateDelayMs = 0 };
+        vmBusy.TargetWindow = new IntPtr(99);
+        vmBusy.SourceText = "hello";
+        var busyTask = vmBusy.TranslateAsync();
+        await WithTimeout(blocking.Started.Task, "BUG-20 start");
+        Assert.True(vmBusy.IsBusy);
+        Assert.False(vmBusy.CanInsert);
+        coordBusy.Cancel();
+        await WithTimeout(busyTask, "BUG-20 cancel");
+
+        // Part 2: Manual output edit commits to History & OpenInMain passes matchingEntry
+        var history = new History();
+        using var coord = new TranslationCoordinator(new EchoQuickWithTranslitStub(), settings, history);
+        using var vm = new QuickTranslateViewModel(svc, coord, history) { AutoRetranslateDelayMs = 0 };
+        vm.SourceText = "hello";
+        Assert.True(await vm.TranslateAsync());
+
+        vm.OutputText = "edited output";
+        HistoryEntry? openedEntry = null;
+        vm.OpenInMainRequested += (_, _, _, entry) => openedEntry = entry;
+        vm.OpenInMainCommand.Execute(null);
+
+        Assert.NotNull(openedEntry);
+        Assert.Equal("edited output", openedEntry!.Output);
+        Assert.Equal("edited output", history.Entries[0].Output);
+
+        // Part 3: Stale OpenInMain preserves IsStale = true in TranslateViewModel even when source is empty
+        using var http = new HttpClient();
+        using var mainVm = NewTranslateVm(settings, dir, http, history);
+        mainVm.LoadFromQuickTranslate("", "auto", "de", null, outputOverride: "stale output", outputIsStale: true);
+        Assert.True(mainVm.IsStale);
+        Assert.Equal("stale output", mainVm.OutputText);
+    });
+
+    /// <summary>Gate 2 residual #2: Bare Enter does not fall through to Copy/Close when HasOutput is true while IsBusy or IsInserting is true.</summary>
+    [Fact]
+    public Task Quick_BareEnter_DoesNotCopyOrCloseWhileBusyOrInserting() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            TargetLang = "de",
+            QuickTranslateTargetLang = "de",
+        };
+        var svc = new SettingsService(settings);
+
+        // Part A: IsBusy == true with partial HasOutput == true
+        var blocking = new BlockingSecretQuickStub();
+        var busyHistory = new History();
+        using var coordBusy = new TranslationCoordinator(blocking, settings, busyHistory);
+        using var vmBusy = new QuickTranslateViewModel(svc, coordBusy, busyHistory) { AutoRetranslateDelayMs = 0 };
+        var partialShown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vmBusy.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText) && vmBusy.OutputText == "partial ")
+                partialShown.TrySetResult();
+        };
+        var copiedBusy = false;
+        var closedBusy = false;
+        vmBusy.CopyRequested += _ => copiedBusy = true;
+        vmBusy.CloseRequested += (_, _) => closedBusy = true;
+
+        vmBusy.SourceText = "hello";
+        var busyTask = vmBusy.TranslateAsync();
+        await WithTimeout(blocking.Started.Task, "BareEnter IsBusy start");
+        await WithTimeout(partialShown.Task, "BareEnter IsBusy partial");
+        Assert.True(vmBusy.IsBusy);
+        Assert.True(vmBusy.HasOutput);
+
+        Assert.False(vmBusy.WillHandleShortcut(ShortcutKey.Enter, ctrl: false, shift: false, allowBareEnter: true));
+        Assert.False(await vmBusy.HandleShortcutAsync(ShortcutKey.Enter, ctrl: false, shift: false, allowBareEnter: true));
+        Assert.False(copiedBusy);
+        Assert.False(closedBusy);
+
+        coordBusy.Cancel();
+        await WithTimeout(busyTask, "BareEnter IsBusy cancel");
+
+        // Part B: IsInserting == true with HasOutput == true
+        var history = new History();
+        using var coord = new TranslationCoordinator(new EchoQuickWithTranslitStub(), settings, history);
+        using var vm = new QuickTranslateViewModel(svc, coord, history) { AutoRetranslateDelayMs = 0 };
+        var copiedInsert = false;
+        var closedInsert = false;
+        vm.CopyRequested += _ => copiedInsert = true;
+        vm.CloseRequested += (_, _) => closedInsert = true;
+        vm.TargetWindow = new IntPtr(99);
+        vm.SourceText = "hello";
+        Assert.True(await vm.TranslateAsync());
+        Assert.True(vm.HasOutput);
+
+        var pasteTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.InsertAsync = (_, _) => pasteTcs.Task;
+        var insertTask = vm.InsertCommand.ExecuteAsync(null);
+        Assert.True(vm.IsInserting);
+
+        Assert.False(vm.WillHandleShortcut(ShortcutKey.Enter, ctrl: false, shift: false, allowBareEnter: true));
+        Assert.False(await vm.HandleShortcutAsync(ShortcutKey.Enter, ctrl: false, shift: false, allowBareEnter: true));
+        Assert.False(copiedInsert);
+        Assert.False(closedInsert);
+
+        pasteTcs.SetResult(false);
+        await WithTimeout(insertTask, "BareEnter IsInserting done");
+    });
+
+    sealed class LateTranslitQuickStub : StubTranslationProvider
+    {
+        public TaskCompletionSource TranslitStarted { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseTranslit { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ResetTranslitGate()
+        {
+            TranslitStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ReleaseTranslit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            onUsage?.Invoke(new TokenUsage(100, 50, Estimated: false));
+            yield return "привет";
+        }
+
+        public override async Task<(string Source, string Translation)> TransliterationAsync(
+            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            TranslitStarted.TrySetResult();
+            await ReleaseTranslit.Task;
+            onUsage?.Invoke(new TokenUsage(25, 15, Estimated: false));
+            return ("", "privet-late");
+        }
+    }
+
+    /// <summary>Gate 2 Round 2: Pending transliteration resolving after ClearSource or secret-block does not overwrite TranslitTarget, while completed API usage/cost is still accounted.</summary>
+    [Fact]
+    public Task Quick_LateTransliteration_DoesNotOverwriteAfterClearOrSecretBlock() => WithTempHomeAsync(async _ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k" }],
+            BasicProvider = "Cloud",
+            BasicModel = "gpt-mini",
+            StandardProvider = "Cloud",
+            StandardModel = "gpt-test",
+            TargetLang = "ru",
+            QuickTranslateTargetLang = "ru",
+            Transliteration = true,
+            InputPricePerMTok = 10.0,
+            OutputPricePerMTok = 20.0,
+            QuickTranslateProtectSecrets = true,
+        };
+        var svc = new SettingsService(settings);
+        var stub = new LateTranslitQuickStub();
+
+        // Part 1: ClearSource while TransliterationAsync is pending after translation finished
+        var history1 = new History();
+        using (var coord1 = new TranslationCoordinator(stub, settings, history1))
+        using (var vm1 = new QuickTranslateViewModel(svc, coord1, history1) { AutoRetranslateDelayMs = 0 })
+        {
+            vm1.SourceSelected = vm1.SourceLanguages.First(l => l.Iso == "en");
+            vm1.SourceText = "hello";
+            Assert.True(await vm1.TranslateAsync());
+            Assert.False(vm1.IsBusy);
+            await WithTimeout(stub.TranslitStarted.Task, "LateTranslit start 1");
+
+            var entry1 = Assert.Single(history1.Entries);
+            var baseCost1 = entry1.Cost;
+            Assert.Equal(100, entry1.PromptTokens);
+
+            vm1.ClearSourceCommand.Execute(null);
+            stub.ReleaseTranslit.TrySetResult();
+            await WithTimeout(coord1.UntilIdleAsync(), "LateTranslit idle 1");
+
+            Assert.Equal("", vm1.TranslitTarget);
+            Assert.Equal("", entry1.TranslitTarget);
+            Assert.Equal(125, entry1.PromptTokens);
+            Assert.Equal(65, entry1.CompletionTokens);
+            Assert.True(entry1.Cost > baseCost1);
+        }
+
+        // Part 2: Secret-block transition while TransliterationAsync is pending after translation finished
+        stub.ResetTranslitGate();
+        var history2 = new History();
+        using (var coord2 = new TranslationCoordinator(stub, settings, history2))
+        using (var vm2 = new QuickTranslateViewModel(svc, coord2, history2) { AutoRetranslateDelayMs = 0 })
+        {
+            vm2.SourceSelected = vm2.SourceLanguages.First(l => l.Iso == "en");
+            vm2.SourceText = "hello";
+            Assert.True(await vm2.TranslateAsync());
+            Assert.False(vm2.IsBusy);
+            await WithTimeout(stub.TranslitStarted.Task, "LateTranslit start 2");
+
+            var entry2 = Assert.Single(history2.Entries);
+            var baseCost2 = entry2.Cost;
+
+            vm2.SourceText = "token sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234567890";
+            Assert.True(vm2.IsSecretBlocked);
+            stub.ReleaseTranslit.TrySetResult();
+            await WithTimeout(coord2.UntilIdleAsync(), "LateTranslit idle 2");
+
+            Assert.Equal("", vm2.TranslitTarget);
+            Assert.Equal("", entry2.TranslitTarget);
+            Assert.Equal(125, entry2.PromptTokens);
+            Assert.Equal(65, entry2.CompletionTokens);
+            Assert.True(entry2.Cost > baseCost2);
+        }
+    });
 }

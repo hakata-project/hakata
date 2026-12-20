@@ -110,12 +110,13 @@
               BorderThickness="0,0,0,1"
               Padding="12,6"
               PointerPressed="OnTitleBarPointerPressed">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <TextBlock Grid.Column="0" Text="{loc:Tr Common_Preset}" FontSize="11"
+        <Grid x:Name="PresetBarGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto,*,Auto">
+          <TextBlock x:Name="PresetLabelText" Grid.Row="0" Grid.Column="0" Text="{loc:Tr Common_Preset}" FontSize="11"
                      Foreground="{DynamicResource TextMuted}"
                      VerticalAlignment="Center" Margin="0,0,6,0"/>
 
           <c:SearchablePicker x:Name="PresetCombo"
+                    Grid.Row="0"
                     Grid.Column="1"
                     ShowSearch="False"
                     ItemsSource="{Binding PresetChoices}"
@@ -131,6 +132,7 @@
           </c:SearchablePicker>
 
           <Button x:Name="ModelButton"
+                  Grid.Row="0"
                   Grid.Column="2"
                   Classes="linkButton"
                   HorizontalAlignment="Right"
@@ -185,7 +187,7 @@
             </Button.Flyout>
           </Button>
 
-          <Border Grid.Column="3" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0"
+          <Border x:Name="TierTrack" Grid.Row="0" Grid.Column="3" Classes="segTrack" VerticalAlignment="Center" Margin="8,0,0,0"
                   ToolTip.Tip="{Binding ModelLabel}">
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="QuickModelTierButton"
@@ -489,7 +491,6 @@
                           IconSize="16"
                           Classes="quiet"
                           Classes.active="{Binding InsightsVisible}"
-                          Focusable="False"
                           MinWidth="24" MinHeight="26" Padding="5,3"
                           IsEnabled="{Binding CanOpenOrToggleInsights}"
                           Click="OnQuickInsightsButtonClick"
@@ -531,7 +532,7 @@
                          Foreground="{DynamicResource AccentForeground}"
                          AutomationProperties.Name="{loc:Tr Quick_ProgressName}"/>
           </Grid>
-          <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+          <Grid x:Name="FooterRow1Grid" Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
             <Grid x:Name="StatusArea" Grid.Row="1" Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,8,0" VerticalAlignment="Center">
               <SelectableTextBlock x:Name="StatusText"
                                    Grid.Column="0"
@@ -554,7 +555,7 @@
               </Button>
             </Grid>
 
-            <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
+            <WrapPanel x:Name="FooterButtonsPanel" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
               <Button Content="{loc:Tr Common_Translate}"
                       Command="{Binding TranslateCommand}"
                       IsVisible="{Binding !ShowBusyProgress}"
@@ -563,7 +564,9 @@
               <Button Content="{loc:Tr Common_Stop}"
                       Command="{Binding CancelCommand}"
                       IsVisible="{Binding ShowBusyProgress}"
-                      Padding="9,4" FontSize="12"/>
+                      Padding="9,4" FontSize="12"
+                      ToolTip.Tip="{loc:Tr Footer_StopTip}"
+                      AutomationProperties.Name="{loc:Tr Footer_StopName}"/>
               <Button Content="{loc:Tr Quick_Copy}"
                       Command="{Binding CopyCommand}"
                       IsEnabled="{Binding HasOutput}"
@@ -590,12 +593,22 @@
       <!-- Bottom-right resize grip for borderless window -->
       <Border x:Name="ResizeGrip"
               Grid.Row="5"
-              Width="12" Height="12"
+              Width="16" Height="16"
               HorizontalAlignment="Right"
               VerticalAlignment="Bottom"
               Background="Transparent"
               Cursor="BottomRightCorner"
-              PointerPressed="OnResizeGripPointerPressed"/>
+              ToolTip.Tip="{loc:Tr Quick_ResizeTip}"
+              PointerPressed="OnResizeGripPointerPressed">
+        <Path Data="M 10,2 L 2,10 M 10,6 L 6,10"
+              Stroke="{DynamicResource TextFaint}"
+              StrokeThickness="1.2"
+              Opacity="0.7"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Margin="0,0,2,2"
+              IsHitTestVisible="False"/>
+      </Border>
     </Grid>
   </Border>
 </Window>

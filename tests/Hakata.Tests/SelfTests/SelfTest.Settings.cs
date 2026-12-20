@@ -1779,4 +1779,83 @@ public partial class SelfTest
         Assert.Contains(Loc.T("SettingsVM_Presets_SaveFailedPrefix"), reported);
         Assert.DoesNotContain(Loc.T("VM_Preset_Updated", "Work"), reported);
     });
+
+    /// <summary>BUG-03: External TryMutate for QuickTranslateTargetLang and InsightsApplyMode syncs into open SettingsViewModel without losing local edits or falsely marking dirty, and Save does not overwrite them.</summary>
+    [Fact]
+    public void ExternalSettingsSaveSyncsQuickTargetAndInsightsModeIntoOpenSettingsVm() => WithTempHome(_ =>
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = false,
+            Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
+            QuickTranslateTargetLang = "de",
+            InsightsApplyMode = InsightApplyMode.SmartAi,
+            Temperature = 0.2,
+        };
+        var svc = new SettingsService(settings);
+        using var client = new HttpClient();
+        using var vm = new SettingsViewModel(svc, client);
+        Assert.False(vm.IsDirty);
+
+        // 1. Clean open dialog syncs external TryMutate without marking dirty
+        svc.TryMutate(s =>
+        {
+            s.QuickTranslateTargetLang = "fr";
+            s.InsightsApplyMode = InsightApplyMode.InstantLocal;
+        }, "save failed", null);
+        Assert.Equal("fr", vm.SelectedQuickTargetLang.Iso);
+        Assert.Equal(InsightApplyMode.InstantLocal, vm.InsightsApplyMode);
+        Assert.False(vm.IsDirty);
+
+        // 2. User edits an unrelated field while external TryMutate changes QuickTranslateTargetLang + InsightsApplyMode again:
+        //    the unrelated edit is preserved, external changes sync in, and Save keeps the external values.
+        vm.Temperature = 0.6m;
+        Assert.True(vm.IsDirty);
+
+        svc.TryMutate(s =>
+        {
+            s.QuickTranslateTargetLang = "ja";
+            s.InsightsApplyMode = InsightApplyMode.SmartAi;
+        }, "save failed", null);
+        Assert.Equal("ja", vm.SelectedQuickTargetLang.Iso);
+        Assert.Equal(InsightApplyMode.SmartAi, vm.InsightsApplyMode);
+        Assert.Equal(0.6m, vm.Temperature);
+        Assert.True(vm.IsDirty);
+
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("", vm.Error);
+        Assert.Equal("ja", settings.QuickTranslateTargetLang);
+        Assert.Equal(InsightApplyMode.SmartAi, settings.InsightsApplyMode);
+        Assert.Equal(0.6, settings.Temperature);
+    });
+
+    /// <summary>BUG-19: SettingsValidator.ValidateDetailed rejects a missing QuickTranslateProvider on QuickTranslateTab even when QuickTranslateModel is non-empty, while keeping ModelsTab stale-provider drop intact.</summary>
+    [Fact]
+    public void ValidateDetailedRejectsMissingQuickProviderEvenWithModel_WhileModelsTabAllowsStaleProviderDrop()
+    {
+        IReadOnlyList<ProviderConfig> providers =
+        [
+            new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+        ];
+
+        var quickErr = SettingsValidator.ValidateDetailed(
+            providers,
+            [(Loc.T("Validation_SlotQuickTranslate"), "RemovedProvider", "gpt-4o-mini", SettingsValidator.QuickTranslateTab)],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: []);
+        Assert.NotNull(quickErr);
+        Assert.Equal(SettingsValidator.QuickTranslateTab, quickErr!.TabIndex);
+        Assert.Contains("RemovedProvider", quickErr.Message);
+
+        var modelsOk = SettingsValidator.ValidateDetailed(
+            providers,
+            [(Loc.T("Validation_SlotStandard"), "RemovedProvider", "gpt-4o-mini", ProviderErrors.ModelsTab)],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: []);
+        Assert.Null(modelsOk);
+    }
 }

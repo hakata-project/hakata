@@ -159,10 +159,13 @@ internal sealed class ProfileSessionCoordinator
 
         var oldWindow = desktop?.MainWindow;
         var dialogOwner = oldWindow?.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? oldWindow;
+        var confirmingQuickPopup = (oldWindow as MainWindow)?.QuickPopup;
 
         // Confirm before setting switching=true (App.IsTransitioning) so open dialogs and active work
         // are never silently discarded.
+        var proceedToSwitch = false;
         confirming = true;
+        SetWindowEnabled(confirmingQuickPopup, false);
         try
         {
             if (oldWindow?.OwnedWindows.OfType<SettingsWindow>()
@@ -189,13 +192,18 @@ internal sealed class ProfileSessionCoordinator
                     isDanger: true);
                 if (!proceed) return ProfileSwitchResult.Cancelled;
             }
+            proceedToSwitch = true;
         }
         finally
         {
             confirming = false;
+            if (!proceedToSwitch)
+                SetWindowEnabled(confirmingQuickPopup, true);
         }
 
         switching = true;
+        var committed = false;
+        QuickTranslateWindow? switchingQuickPopup = null;
         try
         {
             // Keep the old profile's guard held until commit: another instance cannot steal oldDir
@@ -206,8 +214,8 @@ internal sealed class ProfileSessionCoordinator
             AppSettings.DirOverride = newDir;
             oldWindow = desktop?.MainWindow;
             dialogOwner = oldWindow?.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? oldWindow;
+            switchingQuickPopup = (oldWindow as MainWindow)?.QuickPopup;
             var oldServices = getServices();
-            var committed = false;
             MainWindow? newWindow = null;
             ServiceProvider? newServices = null;
             try
@@ -215,9 +223,10 @@ internal sealed class ProfileSessionCoordinator
                 // disabling the old window (and any modal dialog above it) and building the new graph
                 // must stay inside this try: the catch below is the only rollback path, and a throw
                 // before it would leave windows disabled with the dir stuck on the new profile
-                if (oldWindow is not null) oldWindow.IsEnabled = false;
+                SetWindowEnabled(oldWindow, false);
                 if (dialogOwner is not null && !ReferenceEquals(dialogOwner, oldWindow))
-                    dialogOwner.IsEnabled = false;
+                    SetWindowEnabled(dialogOwner, false);
+                SetWindowEnabled(switchingQuickPopup, false);
                 byte[]? targetDek = null;
                 try
                 {
@@ -267,9 +276,12 @@ internal sealed class ProfileSessionCoordinator
                 if (desktop is not null && !ReferenceEquals(desktop.MainWindow, oldWindow))
                     desktop.MainWindow = oldWindow;
                 if (oldWindow is MainWindow oldMainHotkeys) oldMainHotkeys.AttachHotkeys();
+                SetWindowEnabled(switchingQuickPopup, true);
+                if (!ReferenceEquals(confirmingQuickPopup, switchingQuickPopup))
+                    SetWindowEnabled(confirmingQuickPopup, true);
                 if (dialogOwner is not null && !ReferenceEquals(dialogOwner, oldWindow))
-                    dialogOwner.IsEnabled = true;
-                if (oldWindow is not null) oldWindow.IsEnabled = true;
+                    SetWindowEnabled(dialogOwner, true);
+                SetWindowEnabled(oldWindow, true);
                 return ex is OperationCanceledException ? ProfileSwitchResult.Cancelled : ProfileSwitchResult.Failed;
             }
             try { attachTray(newWindow, newServices.GetRequiredService<SettingsService>(), name); }
@@ -301,8 +313,21 @@ internal sealed class ProfileSessionCoordinator
         }
         finally
         {
+            if (!committed)
+            {
+                SetWindowEnabled(switchingQuickPopup, true);
+                if (!ReferenceEquals(confirmingQuickPopup, switchingQuickPopup))
+                    SetWindowEnabled(confirmingQuickPopup, true);
+            }
             switching = false;
         }
+    }
+
+    static void SetWindowEnabled(Window? window, bool enabled)
+    {
+        if (window is null) return;
+        try { window.IsEnabled = enabled; }
+        catch (Exception) { /* ignore closed/disposed window */ }
     }
 
     internal static async Task ActivateProfileDirAsync(string baseDir, string name, string dir)

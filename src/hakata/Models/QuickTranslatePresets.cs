@@ -81,11 +81,11 @@ public static class QuickTranslatePresets
         AppSettings settings,
         IReadOnlyList<HistoryEntry>? history)
     {
-        if (!string.Equals(detectedIso, currentTargetIso, StringComparison.OrdinalIgnoreCase))
+        if (!Languages.SameLanguageFamily(detectedIso, currentTargetIso))
             return currentTargetIso;
 
         if (!string.IsNullOrWhiteSpace(settings.QuickTranslateFallbackLang) &&
-            !string.Equals(settings.QuickTranslateFallbackLang, detectedIso, StringComparison.OrdinalIgnoreCase))
+            !Languages.SameLanguageFamily(settings.QuickTranslateFallbackLang, detectedIso))
             return settings.QuickTranslateFallbackLang;
 
         return LocalLanguageDetector.ResolveSmartTarget(detectedIso, currentTargetIso, settings, history);

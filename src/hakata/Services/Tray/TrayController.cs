@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -31,6 +32,7 @@ public sealed class TrayController : IDisposable
 
     TrayIcon? trayIcon;
     MainWindow? currentWindow;
+    INotifyCollectionChanged? currentOwnedWindows;
     SettingsService? currentSettings;
     string currentProfileName = Profiles.DefaultName;
     bool disposed;
@@ -85,6 +87,13 @@ public sealed class TrayController : IDisposable
         window.CanMinimizeToTrayHost = () => IsActive;
         window.TrayStateChanged += OnWindowTrayStateChanged;
         window.PropertyChanged += OnWindowPropertyChanged;
+        window.Activated += OnWindowActivationChanged;
+        window.Deactivated += OnWindowActivationChanged;
+        if (window.OwnedWindows is INotifyCollectionChanged ownedWindows)
+        {
+            currentOwnedWindows = ownedWindows;
+            ownedWindows.CollectionChanged += OnOwnedWindowsChanged;
+        }
         settingsService.Saved += OnSettingsSaved;
 
         SyncIcon();
@@ -183,13 +192,30 @@ public sealed class TrayController : IDisposable
 
     void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
+        if (e.Property == Window.IsVisibleProperty ||
+            e.Property == Window.WindowStateProperty ||
+            e.Property == WindowBase.IsActiveProperty ||
+            e.Property == Window.IsEnabledProperty)
             RefreshMenuState();
+    }
+
+    void OnWindowActivationChanged(object? sender, EventArgs e) => RefreshMenuState();
+
+    void OnOwnedWindowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        RefreshMenuState();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed) RefreshMenuState();
+        });
     }
 
     void RefreshMenuState()
     {
-        toggleWindowItem.Header = FormatToggleLabel(CanHideToTray(currentWindow));
+        var hasModal = HasOpenModalDialog(currentWindow);
+        toggleWindowItem.Header = FormatToggleLabel(IsWindowShown(currentWindow) && !hasModal);
+        quickTranslateItem.IsEnabled = !hasModal;
+        translateClipboardItem.IsEnabled = !hasModal;
     }
 
     void OnLanguageChanged()
@@ -280,11 +306,18 @@ public sealed class TrayController : IDisposable
 
     void DetachCurrent()
     {
+        if (currentOwnedWindows is not null)
+        {
+            currentOwnedWindows.CollectionChanged -= OnOwnedWindowsChanged;
+            currentOwnedWindows = null;
+        }
         if (currentWindow is not null)
         {
             currentWindow.CanMinimizeToTrayHost = null;
             currentWindow.TrayStateChanged -= OnWindowTrayStateChanged;
             currentWindow.PropertyChanged -= OnWindowPropertyChanged;
+            currentWindow.Activated -= OnWindowActivationChanged;
+            currentWindow.Deactivated -= OnWindowActivationChanged;
             currentWindow = null;
         }
         if (currentSettings is not null)

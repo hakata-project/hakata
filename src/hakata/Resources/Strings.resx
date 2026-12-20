@@ -841,7 +841,7 @@
     <value>Copy</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>Copy translation and close</value>
+    <value>Copy translation and close (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>Detected: {0}</value>
@@ -850,7 +850,7 @@
     <value>Open in Hakata</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>Open text and translation in Hakata main window</value>
+    <value>Open text and translation in Hakata main window (Ctrl+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>Paste to app</value>
@@ -883,7 +883,7 @@
     <value>Text to translate (Ctrl+Enter to run)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>Swap languages</value>
+    <value>Swap languages (Ctrl+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>Quick Translate</value>
@@ -4788,7 +4788,7 @@
     <value>Clear all ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>Copy translation to clipboard</value>
+    <value>Copy translation to clipboard (Ctrl+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>Clipboard has no text</value>
@@ -5119,5 +5119,20 @@
   </data>
   <data name="VM_Translate_RemovedFromGlossary" xml:space="preserve">
     <value>Removed &apos;{0}&apos; from glossary</value>
+  </data>
+  <data name="Validation_SlotMissingProvider" xml:space="preserve">
+    <value>Provider &quot;{0}&quot; configured for {1} was not found. Select a valid provider or clear the slot.</value>
+  </data>
+  <data name="Main_QuickTranslateName" xml:space="preserve">
+    <value>Quick Translate</value>
+  </data>
+  <data name="Main_QuickTranslateTip" xml:space="preserve">
+    <value>Open Quick Translate popup (Ctrl+Shift+Q)</value>
+  </data>
+  <data name="Main_ShortcutQuickTranslate" xml:space="preserve">
+    <value>Quick Translate popup</value>
+  </data>
+  <data name="Quick_ResizeTip" xml:space="preserve">
+    <value>Drag to resize</value>
   </data>
 </root>
