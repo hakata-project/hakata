@@ -1,66 +1,222 @@
 using System;
 using System.Threading;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using Hakata.Views;
 
 namespace Hakata.Infrastructure;
 
-/// <summary>Bridges second-instance raise signals to the active desktop window, parking early
-/// raises until a main window exists.</summary>
+/// <summary>Bridges second-instance raise and quick-translate signals to the active desktop
+/// window, parking early signals until the main window / hotkey service is ready.</summary>
 internal static class SingleInstanceBridge
 {
+    static readonly Lock RaiseLock = new();
+    static readonly Lock QuickTranslateLock = new();
+
     /// <summary>A raise signal that arrived before a MainWindow existed; drained once one does.</summary>
-    static volatile bool pendingRaise;
+    static bool pendingRaise;
+    static string? pendingRaiseActivationToken;
+
+    /// <summary>A quick-translate signal that arrived before GlobalHotkeyService attached; drained once it does.</summary>
+    static bool pendingQuickTranslate;
+    static string? pendingActivationToken;
+
+    static int linuxListenerStarted;
+
+    public static event Action<string?>? QuickTranslateRequested;
 
     /// <summary>Drains any parked raise signal once a MainWindow is ready.</summary>
     public static void DrainPendingRaise(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (!pendingRaise) return;
-        pendingRaise = false;
-        RaiseMainWindow(desktop);
+        string? token;
+        lock (RaiseLock)
+        {
+            if (!pendingRaise) return;
+            pendingRaise = false;
+            token = pendingRaiseActivationToken;
+            pendingRaiseActivationToken = null;
+        }
+
+        RaiseMainWindow(desktop, token);
     }
 
     /// <summary>Brings the running window to the front. Before the window exists (startup, mid-swap)
-    /// the raise is parked in <see cref="pendingRaise"/> and drained once a window is shown; a raise
-    /// on a closed window is best-effort and swallowed.</summary>
-    public static void RaiseMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    /// the raise is parked and drained once a window is shown; a raise on a closed window is
+    /// best-effort and swallowed.</summary>
+    public static void RaiseMainWindow(IClassicDesktopStyleApplicationLifetime desktop, string? activationToken = null)
     {
-        if (desktop.MainWindow is not { } window) { pendingRaise = true; return; } // startup: not built yet
-        try
+        if (desktop.MainWindow is not { } window)
         {
-            if (window is MainWindow main)
+            lock (RaiseLock)
             {
-                main.ShowFromTray();
-                return;
+                pendingRaise = true;
+                if (!string.IsNullOrWhiteSpace(activationToken))
+                    pendingRaiseActivationToken = activationToken;
             }
-            window.Show();
-            window.WindowState = WindowState.Normal;
-            window.Activate();
+            return;
         }
-        catch (Exception) { /* closed or closing: a raise is best-effort */ }
+
+        WaylandActivationHelper.ActivateWindow(window, activationToken);
     }
 
-    /// <summary>Windows: a second launch signals this one instead of running beside it and rewriting the
-    /// same history. Polls the guard's current show event, so a hot profile switch is picked up within ~250 ms.</summary>
+    /// <summary>Dispatches a quick-translate trigger (from <c>--quick-translate</c> or second-instance IPC)
+    /// on the UI thread, or parks it until <see cref="GlobalHotkeyService"/> attaches and drains it.</summary>
+    public static void RequestQuickTranslate(string? activationToken = null)
+    {
+        Action<string?>? handler;
+        lock (QuickTranslateLock)
+        {
+            handler = QuickTranslateRequested;
+            if (handler is null)
+            {
+                pendingQuickTranslate = true;
+                if (!string.IsNullOrWhiteSpace(activationToken))
+                    pendingActivationToken = activationToken;
+                return;
+            }
+        }
+
+        DispatchQuickTranslate(handler, activationToken);
+    }
+
+    /// <summary>Drains any parked quick-translate request once a subscriber has attached.</summary>
+    public static void DrainPendingQuickTranslate()
+    {
+        Action<string?>? handler;
+        string? token;
+        lock (QuickTranslateLock)
+        {
+            if (!pendingQuickTranslate) return;
+            handler = QuickTranslateRequested;
+            if (handler is null) return;
+            pendingQuickTranslate = false;
+            token = pendingActivationToken;
+            pendingActivationToken = null;
+        }
+
+        DispatchQuickTranslate(handler, token);
+    }
+
+    static void DispatchQuickTranslate(Action<string?> handler, string? activationToken)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            handler(activationToken);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => handler(activationToken));
+    }
+
+    /// <summary>Starts the OS-appropriate second-instance listener: Windows polls the guard's
+    /// <c>ShowEvent</c>; Linux binds a user-private Unix domain socket via <see cref="LinuxInstanceIpc"/>
+    /// and rebinds automatically when <see cref="Program.Guard"/> switches profiles.</summary>
     public static void ListenForSecondInstance(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (!OperatingSystem.IsWindows()) return;
-
-        var listener = new Thread(() =>
+        if (OperatingSystem.IsWindows())
         {
-            while (true)
+            var listener = new Thread(() =>
             {
-                var show = Program.Guard.ShowEvent;
-                if (show is null) { Thread.Sleep(200); continue; }
-                bool signaled;
-                try { signaled = show.WaitOne(250); }
-                catch (ObjectDisposedException) { continue; } // the event was swapped out mid-wait
-                if (signaled)
-                    Dispatcher.UIThread.Post(() => RaiseMainWindow(desktop));
+                while (true)
+                {
+                    var show = Program.Guard.ShowEvent;
+                    if (show is null) { Thread.Sleep(200); continue; }
+                    bool signaled;
+                    try { signaled = show.WaitOne(250); }
+                    catch (ObjectDisposedException) { continue; } // the event was swapped out mid-wait
+                    if (signaled)
+                        Dispatcher.UIThread.Post(() => RaiseMainWindow(desktop));
+                }
+            }) { IsBackground = true, Name = "second instance listener" };
+            listener.Start();
+            return;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            if (Interlocked.Exchange(ref linuxListenerStarted, 1) != 0)
+                return;
+
+            var shutdown = new ManualResetEventSlim(false);
+            desktop.Exit += (_, _) => shutdown.Set();
+
+            var listener = new Thread(() => RunLinuxListenerLoop(desktop, shutdown))
+            {
+                IsBackground = true,
+                Name = "second instance listener",
+            };
+            listener.Start();
+        }
+    }
+
+    static void RunLinuxListenerLoop(IClassicDesktopStyleApplicationLifetime desktop, ManualResetEventSlim shutdown)
+    {
+        LinuxInstanceIpc.Server? activeServer = null;
+        string? boundDir = null;
+        string? failedDir = null;
+
+        try
+        {
+            while (!shutdown.IsSet)
+            {
+                var currentDir = Program.Guard.CurrentDir;
+                if (string.IsNullOrWhiteSpace(currentDir))
+                {
+                    if (activeServer is not null)
+                    {
+                        activeServer.Dispose();
+                        activeServer = null;
+                        boundDir = null;
+                    }
+                    failedDir = null;
+                }
+                else if (boundDir is null || !Profiles.SameDir(currentDir, boundDir))
+                {
+                    if (activeServer is not null)
+                    {
+                        activeServer.Dispose();
+                        activeServer = null;
+                        boundDir = null;
+                    }
+
+                    if (failedDir is null || !Profiles.SameDir(currentDir, failedDir))
+                    {
+                        if (LinuxInstanceIpc.TryStartServer(
+                            currentDir,
+                            (command, activationToken) => HandleLinuxCommand(desktop, command, activationToken),
+                            out var server,
+                            logDiagnostic: msg => Program.LogNote(Program.ResolveCrashLogPath(), msg)))
+                        {
+                            activeServer = server;
+                            boundDir = currentDir;
+                            failedDir = null;
+                        }
+                        else
+                        {
+                            failedDir = currentDir;
+                        }
+                    }
+                }
+
+                shutdown.Wait(250);
             }
-        }) { IsBackground = true, Name = "second instance listener" };
-        listener.Start();
+        }
+        finally
+        {
+            activeServer?.Dispose();
+        }
+    }
+
+    static void HandleLinuxCommand(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        string command,
+        string? activationToken)
+    {
+        if (string.Equals(command, LinuxInstanceIpc.QuickTranslateCommand, StringComparison.Ordinal))
+        {
+            RequestQuickTranslate(activationToken);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => RaiseMainWindow(desktop, activationToken));
     }
 }

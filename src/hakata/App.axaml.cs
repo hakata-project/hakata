@@ -52,8 +52,10 @@ public partial class App : Application, IProfileSwitcher
         {
             Loc.Instance.Apply(Loc.SystemCode);
             Loc.PreloadAll();
+            LinuxSession.RefreshRuntimeBackend();
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                var wantQuickTranslate = Program.HasQuickTranslateArg(desktop.Args);
                 // The unlock dialog and the profile picker are the windows before MainWindow exists, so shut down on main-window close, not last-window close.
                 desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
                 services = await profileSession.StartupAsync(desktop);
@@ -91,6 +93,12 @@ public partial class App : Application, IProfileSwitcher
                     // assigned after an awaited unlock, the lifetime's one-time ShowMainWindow() already ran - show it here
                     if (!mainWindow.IsVisible) mainWindow.Show();
                     SingleInstanceBridge.DrainPendingRaise(desktop); // a raise that arrived during startup
+                }
+
+                if (wantQuickTranslate && !settingsService.Settings.NeedsOnboarding)
+                {
+                    var activationToken = Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN");
+                    Dispatcher.UIThread.Post(() => SingleInstanceBridge.RequestQuickTranslate(activationToken));
                 }
                 desktop.Exit += (_, _) =>
                 {

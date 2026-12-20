@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Hakata.Infrastructure;
@@ -18,20 +20,28 @@ public sealed record QuickTranslateTrigger(
     IntPtr TargetWindow,
     PixelPoint CursorPosition,
     bool FromDoubleCopy,
-    uint TargetPid = 0);
+    uint TargetPid = 0,
+    string? ActivationToken = null);
 
 /// <summary>
-/// Registers the configured global hotkey and double-copy listener on Windows and captures
-/// selected text from the foreground window. No-ops gracefully on non-Windows platforms.
+/// Registers the configured global hotkey and double-copy listener on Windows and native
+/// Linux Wayland sessions, and captures selected text. No-ops gracefully on unsupported platforms.
 /// </summary>
 public sealed class GlobalHotkeyService : IDisposable
 {
     const int HotkeyId = 0x484B; // "HK"
 
+    internal static readonly DataFormat<byte[]> SecretHintFormat =
+        DataFormat.CreateBytesPlatformFormat(WaylandDataControlClient.SecretHintMimeType);
+
     readonly SettingsService settingsService;
     readonly DoubleCopyDetector doubleCopy = new();
     readonly DoubleCtrlCTracker ctrlCTracker = new();
     readonly SemaphoreSlim clipboardUpdateGate = new(1, 1);
+    readonly SemaphoreSlim waylandPortalGate = new(1, 1);
+    readonly Func<bool>? isNativeWaylandOverride;
+    readonly Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl;
+    readonly Func<XdgPortalGlobalShortcutsClient>? createPortalClient;
     Window? hostWindow;
     IntPtr hostHandle;
     bool hotkeyRegistered;
@@ -39,20 +49,53 @@ public sealed class GlobalHotkeyService : IDisposable
     bool clipboardListenerAttached;
     bool rawInputRegistered;
     bool hookAttached;
+    bool singleInstanceSubscribed;
     bool cKeyDown;
     long cKeyDownAt;
     IntPtr cKeyDownForeground;
     uint lastObservedClipboardSeq;
     bool hasObservedClipboardSeq;
     int hotkeyCaptureGen;
+    int waylandCaptureGen;
     Task? activeCaptureTask;
+    WaylandDataControlClient? waylandDataControl;
+    XdgPortalGlobalShortcutsClient? portalShortcuts;
+    WaylandLifecycleScope? waylandScope;
+    readonly Lock waylandLifecycleLock = new();
+    Task? waylandConnectTask;
+    IDisposable? isActiveSubscription;
+    bool anyOwnWindowActive;
+    bool wasNeedsOnboarding;
+    bool portalProbedOnce;
+    string? appliedWaylandHotkey;
     bool disposed;
 
+    sealed class WaylandLifecycleScope
+    {
+        public readonly CancellationTokenSource Cts = new();
+        public int ActiveUsers;
+        public bool Detached;
+    }
+
     public GlobalHotkeyService(SettingsService settingsService)
+        : this(settingsService, isNativeWaylandOverride: null, createWaylandDataControl: null, createPortalClient: null)
+    {
+    }
+
+    internal GlobalHotkeyService(
+        SettingsService settingsService,
+        Func<bool>? isNativeWaylandOverride = null,
+        Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl = null,
+        Func<XdgPortalGlobalShortcutsClient>? createPortalClient = null)
     {
         this.settingsService = settingsService;
+        this.isNativeWaylandOverride = isNativeWaylandOverride;
+        this.createWaylandDataControl = createWaylandDataControl;
+        this.createPortalClient = createPortalClient;
         this.settingsService.Saved += OnSettingsSaved;
     }
+
+    bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
 
     public string? RegistrationError { get; private set; }
 
@@ -61,48 +104,89 @@ public sealed class GlobalHotkeyService : IDisposable
 
     public void Attach(Window window)
     {
-        if (disposed || !OperatingSystem.IsWindows()) return;
+        if (disposed) return;
         Detach();
 
-        var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-        if (handle == IntPtr.Zero) return;
+        var isNativeWayland = IsNativeWayland;
+        if (OperatingSystem.IsWindows() && !isNativeWayland)
+        {
+            var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero) return;
+
+            hostWindow = window;
+            hostHandle = handle;
+            Win32Properties.AddWndProcHookCallback(window, WndProc);
+            hookAttached = true;
+
+            SingleInstanceBridge.QuickTranslateRequested += OnSingleInstanceQuickTranslateRequested;
+            singleInstanceSubscribed = true;
+
+            ApplySettings();
+            SingleInstanceBridge.DrainPendingQuickTranslate();
+            return;
+        }
 
         hostWindow = window;
-        hostHandle = handle;
-        Win32Properties.AddWndProcHookCallback(window, WndProc);
-        hookAttached = true;
+        SingleInstanceBridge.QuickTranslateRequested += OnSingleInstanceQuickTranslateRequested;
+        singleInstanceSubscribed = true;
 
-        ApplySettings();
+        if (isNativeWayland)
+        {
+            AttachWayland();
+            ApplySettings();
+        }
+
+        SingleInstanceBridge.DrainPendingQuickTranslate();
     }
 
     public void Detach()
     {
-        if (!OperatingSystem.IsWindows()) return;
-
         hotkeyCaptureGen++;
-        UnregisterCurrentHotkey();
-        if (rawInputRegistered && hostHandle != IntPtr.Zero)
+        Interlocked.Increment(ref waylandCaptureGen);
+
+        if (singleInstanceSubscribed)
         {
-            Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
-            rawInputRegistered = false;
+            SingleInstanceBridge.QuickTranslateRequested -= OnSingleInstanceQuickTranslateRequested;
+            singleInstanceSubscribed = false;
         }
-        if (clipboardListenerAttached && hostHandle != IntPtr.Zero)
+
+        if (OperatingSystem.IsWindows())
         {
-            Win32Input.RemoveClipboardFormatListener(hostHandle);
-            clipboardListenerAttached = false;
+            UnregisterCurrentHotkey();
+            if (rawInputRegistered && hostHandle != IntPtr.Zero)
+            {
+                Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
+                rawInputRegistered = false;
+            }
+            if (clipboardListenerAttached && hostHandle != IntPtr.Zero)
+            {
+                Win32Input.RemoveClipboardFormatListener(hostHandle);
+                clipboardListenerAttached = false;
+            }
+            if (hookAttached && hostWindow is not null)
+            {
+                Win32Properties.RemoveWndProcHookCallback(hostWindow, WndProc);
+                hookAttached = false;
+            }
         }
-        if (hookAttached && hostWindow is not null)
-        {
-            Win32Properties.RemoveWndProcHookCallback(hostWindow, WndProc);
-            hookAttached = false;
-        }
+
+        DetachWayland();
         hostWindow = null;
         hostHandle = IntPtr.Zero;
     }
 
     public void ApplySettings()
     {
-        if (disposed || !OperatingSystem.IsWindows() || hostHandle == IntPtr.Zero) return;
+        if (disposed) return;
+
+        if (IsNativeWayland)
+        {
+            if (hostWindow is null) return;
+            _ = RunTrackedWaylandTask(ApplyWaylandSettingsAsync);
+            return;
+        }
+
+        if (!OperatingSystem.IsWindows() || hostHandle == IntPtr.Zero) return;
 
         UnregisterCurrentHotkey();
         RegistrationError = null;
@@ -157,7 +241,17 @@ public sealed class GlobalHotkeyService : IDisposable
     /// <summary>Temporarily unregisters the active OS hotkey while the user records a replacement in Settings.</summary>
     public void SuspendHotkey()
     {
-        if (disposed || !OperatingSystem.IsWindows()) return;
+        if (disposed) return;
+
+        if (IsNativeWayland)
+        {
+            hotkeySuspended = true;
+            if (hostWindow is not null)
+                ApplySettings();
+            return;
+        }
+
+        if (!OperatingSystem.IsWindows()) return;
         hotkeySuspended = true;
         UnregisterCurrentHotkey();
     }
@@ -167,7 +261,16 @@ public sealed class GlobalHotkeyService : IDisposable
     {
         if (!hotkeySuspended) return;
         hotkeySuspended = false;
-        if (!disposed && OperatingSystem.IsWindows() && hostHandle != IntPtr.Zero)
+        if (disposed) return;
+
+        if (IsNativeWayland)
+        {
+            if (hostWindow is not null)
+                ApplySettings();
+            return;
+        }
+
+        if (OperatingSystem.IsWindows() && hostHandle != IntPtr.Zero)
             ApplySettings();
     }
 
@@ -184,14 +287,37 @@ public sealed class GlobalHotkeyService : IDisposable
         if (string.IsNullOrEmpty(text)) return false;
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
-        if (clipboard is null) return false;
-
         var isSensitive = sensitive || ContainsDetectedSecret(text);
-        SuppressClipboardMonitoring();
-        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle))
+        var dataControl = waylandDataControl;
+        if (clipboard is null && dataControl is not { HasDataControl: true })
             return false;
+
         SuppressClipboardMonitoring();
-        return true;
+
+        if (IsNativeWayland && !IsOwnWindowActive() && dataControl is { HasDataControl: true })
+        {
+            if (await dataControl.TrySetSelectionTextAsync(text, isSensitive))
+            {
+                SuppressClipboardMonitoring();
+                return true;
+            }
+        }
+
+        if (clipboard is not null &&
+            await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: IsNativeWayland))
+        {
+            SuppressClipboardMonitoring();
+            return true;
+        }
+
+        if (IsNativeWayland && dataControl is { HasDataControl: true } &&
+            await dataControl.TrySetSelectionTextAsync(text, isSensitive))
+        {
+            SuppressClipboardMonitoring();
+            return true;
+        }
+
+        return false;
     }
 
     public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null,
@@ -200,32 +326,61 @@ public sealed class GlobalHotkeyService : IDisposable
         if (disposed || ct.IsCancellationRequested || string.IsNullOrEmpty(text)) return false;
 
         var clipboard = hostWindow?.Clipboard ?? fallbackClipboard;
-        if (clipboard is null) return false;
+        var dataControl = waylandDataControl;
+        if (clipboard is null && (!IsNativeWayland || dataControl is not { HasDataControl: true }))
+            return false;
 
-        if (OperatingSystem.IsWindows() && targetWindow != IntPtr.Zero && !IsOwnProcessWindow(targetWindow))
+        var isNativeWayland = IsNativeWayland;
+        if (targetWindow != IntPtr.Zero)
         {
-            if (!Win32Input.IsWindow(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+            if (!OperatingSystem.IsWindows() || isNativeWayland)
                 return false;
-            // In background PasteResult mode, never steal focus or overwrite the clipboard if the user
-            // already switched away from the originating window while waiting on the model.
-            if (requireForeground && !Win32Input.IsTargetForeground(targetWindow))
-                return false;
+            if (!IsOwnProcessWindow(targetWindow))
+            {
+                if (!Win32Input.IsWindow(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
+                    return false;
+                // In background PasteResult mode, never steal focus or overwrite the clipboard if the user
+                // already switched away from the originating window while waiting on the model.
+                if (requireForeground && !Win32Input.IsTargetForeground(targetWindow))
+                    return false;
+            }
         }
 
         if (disposed || ct.IsCancellationRequested) return false;
         var isSensitive = sensitive || ContainsDetectedSecret(text);
         SuppressClipboardMonitoring();
-        if (!await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, ct: ct))
+
+        var wroteViaDataControl = false;
+        var wroteClipboard = false;
+        if (isNativeWayland && !IsOwnWindowActive() && dataControl is { HasDataControl: true })
+        {
+            wroteViaDataControl = await dataControl.TrySetSelectionTextAsync(text, isSensitive, ct);
+            wroteClipboard = wroteViaDataControl;
+        }
+
+        if (!wroteClipboard && clipboard is not null)
+            wroteClipboard = await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: isNativeWayland, ct: ct);
+
+        if (!wroteClipboard && isNativeWayland && dataControl is { HasDataControl: true })
+        {
+            wroteViaDataControl = await dataControl.TrySetSelectionTextAsync(text, isSensitive, ct);
+            wroteClipboard = wroteViaDataControl;
+        }
+
+        if (!wroteClipboard)
             return false;
-        var seqAfterSet = OperatingSystem.IsWindows() ? Win32Input.GetClipboardSequenceNumber() : 0u;
+
+        var seqAfterSet = OperatingSystem.IsWindows() && !isNativeWayland ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
 
-        if (!OperatingSystem.IsWindows() || targetWindow == IntPtr.Zero || IsOwnProcessWindow(targetWindow))
+        if (targetWindow == IntPtr.Zero || (OperatingSystem.IsWindows() && !isNativeWayland && IsOwnProcessWindow(targetWindow)))
         {
             if (disposed || ct.IsCancellationRequested)
             {
-                if (OperatingSystem.IsWindows() && isSensitive)
+                if (OperatingSystem.IsWindows() && !isNativeWayland && isSensitive)
                     Win32Input.TryClearClipboardIfSequenceUnchanged(hostHandle, seqAfterSet);
+                else if (isNativeWayland && isSensitive && wroteViaDataControl && dataControl is not null)
+                    _ = await dataControl.TryClearSelectionAsync(CancellationToken.None);
                 return false;
             }
             return true;
@@ -679,6 +834,29 @@ public sealed class GlobalHotkeyService : IDisposable
         return pid == (uint)Environment.ProcessId;
     }
 
+    internal async Task<string?> TryReadClipboardTextWithFallbackAsync(IClipboard? clipboard, CancellationToken ct = default)
+    {
+        var dataControl = waylandDataControl;
+        if (IsNativeWayland && (!IsOwnWindowActive() || clipboard is null) && dataControl is { HasDataControl: true })
+        {
+            var bgText = await dataControl.TryReadSelectionTextAsync(ct);
+            if (!string.IsNullOrEmpty(bgText))
+                return bgText;
+        }
+
+        if (clipboard is not null)
+        {
+            var text = await TryReadClipboardTextAsync(clipboard);
+            if (!string.IsNullOrEmpty(text))
+                return text;
+        }
+
+        if (IsNativeWayland && dataControl is { HasDataControl: true })
+            return await dataControl.TryReadSelectionTextAsync(ct);
+
+        return null;
+    }
+
     internal static async Task<string?> TryReadClipboardTextAsync(IClipboard clipboard)
     {
         for (var attempt = 0; attempt < 3; attempt++)
@@ -697,10 +875,21 @@ public sealed class GlobalHotkeyService : IDisposable
         return null;
     }
 
+    internal static DataTransfer BuildSensitiveDataTransfer(string text)
+    {
+        var item = new DataTransferItem();
+        item.Set(DataFormat.Text, text);
+        item.Set(SecretHintFormat, Encoding.UTF8.GetBytes(WaylandDataControlClient.SecretHintValue));
+        var transfer = new DataTransfer();
+        transfer.Add(item);
+        return transfer;
+    }
+
     internal static async Task<bool> TrySetClipboardTextAsync(IClipboard clipboard, string text,
         bool sensitive = false, IntPtr ownerHwnd = default, Func<IntPtr, string, bool>? setSensitive = null,
-        CancellationToken ct = default)
+        bool? attachWaylandSecretHint = null, CancellationToken ct = default)
     {
+        var useWaylandSecretHint = attachWaylandSecretHint ?? LinuxSession.IsNativeWayland;
         for (var attempt = 0; attempt < 3; attempt++)
         {
             if (ct.IsCancellationRequested)
@@ -712,12 +901,19 @@ public sealed class GlobalHotkeyService : IDisposable
                     if (setSensitive(ownerHwnd, text))
                         return true;
                 }
-                else if (sensitive && OperatingSystem.IsWindows())
+                else if (sensitive && OperatingSystem.IsWindows() && !useWaylandSecretHint)
                 {
                     // Never fall back to unprotected SetTextAsync for sensitive text on Windows;
                     // retry Win32 sensitive clipboard write on transient OpenClipboard contention.
                     if (Win32Input.TrySetSensitiveClipboardText(ownerHwnd, text))
                         return true;
+                }
+                else if (sensitive && useWaylandSecretHint)
+                {
+                    // Attach x-kde-passwordManagerHint="secret" alongside text/plain via DataTransfer.
+                    using var transfer = BuildSensitiveDataTransfer(text);
+                    await clipboard.SetDataAsync(transfer);
+                    return true;
                 }
                 else
                 {
@@ -742,6 +938,422 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
         return false;
+    }
+
+    void AttachWayland()
+    {
+        lock (waylandLifecycleLock)
+        {
+            waylandScope = new WaylandLifecycleScope();
+        }
+        wasNeedsOnboarding = settingsService.Settings.NeedsOnboarding;
+        portalProbedOnce = false;
+        appliedWaylandHotkey = null;
+        UpdateOwnWindowActiveState();
+        isActiveSubscription = WindowBase.IsActiveProperty.Changed.Subscribe(
+            new ActionObserver<AvaloniaPropertyChangedEventArgs<bool>>(_ => UpdateOwnWindowActiveState()));
+
+        var dataControl = createWaylandDataControl?.Invoke(doubleCopy, IsOwnWindowActive)
+            ?? new WaylandDataControlClient(doubleCopy, IsOwnWindowActive);
+        dataControl.DoubleCopyTriggered += OnWaylandDoubleCopyTriggered;
+        dataControl.MonitorDoubleCopy = settingsService.Settings.DoubleCopyEnabled;
+        waylandDataControl = dataControl;
+        waylandConnectTask = RunTrackedWaylandTask(ct => ConnectWaylandDataControlAsync(dataControl, ct));
+
+        var portal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient();
+        portal.Activated += OnPortalShortcutActivated;
+        portal.RegistrationStatusChanged += OnPortalRegistrationStatusChanged;
+        portalShortcuts = portal;
+    }
+
+    void DetachWayland()
+    {
+        isActiveSubscription?.Dispose();
+        isActiveSubscription = null;
+        Volatile.Write(ref anyOwnWindowActive, false);
+
+        WaylandLifecycleScope? scope;
+        var shouldDisposeScope = false;
+        lock (waylandLifecycleLock)
+        {
+            scope = waylandScope;
+            waylandScope = null;
+            if (scope is not null)
+            {
+                scope.Detached = true;
+                shouldDisposeScope = scope.ActiveUsers == 0;
+            }
+        }
+        waylandConnectTask = null;
+
+        if (scope is not null)
+        {
+            try { scope.Cts.Cancel(); } catch (Exception) { }
+            if (shouldDisposeScope)
+                scope.Cts.Dispose();
+        }
+
+        var dataControl = waylandDataControl;
+        waylandDataControl = null;
+        if (dataControl is not null)
+        {
+            dataControl.DoubleCopyTriggered -= OnWaylandDoubleCopyTriggered;
+            try { dataControl.Dispose(); } catch (Exception) { }
+        }
+
+        var portal = portalShortcuts;
+        portalShortcuts = null;
+        if (portal is not null)
+        {
+            portal.Activated -= OnPortalShortcutActivated;
+            portal.RegistrationStatusChanged -= OnPortalRegistrationStatusChanged;
+            try { portal.Dispose(); } catch (Exception) { }
+        }
+
+        appliedWaylandHotkey = null;
+        portalProbedOnce = false;
+        wasNeedsOnboarding = false;
+    }
+
+    Task RunTrackedWaylandTask(Func<CancellationToken, Task> work)
+    {
+        WaylandLifecycleScope scope;
+        CancellationToken ct;
+        lock (waylandLifecycleLock)
+        {
+            if (disposed || waylandScope is null || waylandScope.Detached)
+                return Task.CompletedTask;
+            scope = waylandScope;
+            ct = scope.Cts.Token;
+            scope.ActiveUsers++;
+        }
+
+        return RunTrackedWaylandCoreAsync(work, scope, ct);
+    }
+
+    async Task RunTrackedWaylandCoreAsync(Func<CancellationToken, Task> work, WaylandLifecycleScope scope, CancellationToken ct)
+    {
+        try
+        {
+            await work(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || scope.Detached || disposed)
+        {
+        }
+        catch (ObjectDisposedException) when (ct.IsCancellationRequested || scope.Detached || disposed)
+        {
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+        }
+        finally
+        {
+            var shouldDispose = false;
+            lock (waylandLifecycleLock)
+            {
+                if (scope.ActiveUsers > 0)
+                    scope.ActiveUsers--;
+                if (scope.Detached && scope.ActiveUsers == 0)
+                    shouldDispose = true;
+            }
+            if (shouldDispose)
+                scope.Cts.Dispose();
+        }
+    }
+
+    static async Task ConnectWaylandDataControlAsync(WaylandDataControlClient client, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested)
+            return;
+        await client.ConnectAsync(ct: ct).ConfigureAwait(false);
+    }
+
+    async Task ApplyWaylandSettingsAsync(CancellationToken ct)
+    {
+        var portal = portalShortcuts;
+        if (portal is null || disposed || ct.IsCancellationRequested)
+            return;
+
+        try
+        {
+            await waylandPortalGate.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (disposed || ct.IsCancellationRequested || hostWindow is null || !ReferenceEquals(portalShortcuts, portal))
+                return;
+
+            var settings = settingsService.Settings;
+            if (waylandDataControl is { } dc)
+                dc.MonitorDoubleCopy = settings.DoubleCopyEnabled;
+
+            if (settings.NeedsOnboarding)
+            {
+                wasNeedsOnboarding = true;
+                portalProbedOnce = true;
+                _ = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
+                DispatchRegistrationError(null);
+                return;
+            }
+
+            var onboardingCompletedNow = wasNeedsOnboarding;
+            wasNeedsOnboarding = false;
+
+            if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
+            {
+                if (!portalProbedOnce)
+                {
+                    portalProbedOnce = true;
+                    _ = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
+                }
+                await portal.CloseSessionAsync(ct).ConfigureAwait(false);
+                DispatchRegistrationError(null);
+                return;
+            }
+
+            if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
+            {
+                portalProbedOnce = true;
+                var supported = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
+                await portal.CloseSessionAsync(ct).ConfigureAwait(false);
+                appliedWaylandHotkey = null;
+                DispatchRegistrationError(supported ? parseError : null);
+                return;
+            }
+
+            var hotkeyChanged = appliedWaylandHotkey is not null &&
+                !string.Equals(appliedWaylandHotkey, binding.Canonical, StringComparison.Ordinal);
+
+            if (portal.IsBound && !hotkeyChanged && !onboardingCompletedNow)
+                return;
+
+            portalProbedOnce = true;
+            var bound = await portal.EnsureRegisteredAsync(
+                binding,
+                forceRebind: hotkeyChanged,
+                description: Loc.T("Tray_QuickTranslate"),
+                ct: ct).ConfigureAwait(false);
+
+            if (disposed || ct.IsCancellationRequested || !ReferenceEquals(portalShortcuts, portal))
+                return;
+
+            if (bound)
+                appliedWaylandHotkey = binding.Canonical;
+
+            DispatchRegistrationError(portal.IsSupported ? portal.RegistrationError : null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (ObjectDisposedException) when (ct.IsCancellationRequested || disposed || !ReferenceEquals(portalShortcuts, portal))
+        {
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+        }
+        finally
+        {
+            waylandPortalGate.Release();
+        }
+    }
+
+    void OnPortalRegistrationStatusChanged(string? error)
+    {
+        if (disposed) return;
+        var portal = portalShortcuts;
+        var effectiveError = portal is { IsSupported: true } ? error : null;
+        DispatchRegistrationError(effectiveError);
+    }
+
+    void DispatchRegistrationError(string? error)
+    {
+        if (disposed) return;
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ApplyRegistrationError(error);
+            return;
+        }
+        Dispatcher.UIThread.Post(() => ApplyRegistrationError(error));
+    }
+
+    void ApplyRegistrationError(string? error)
+    {
+        if (disposed) return;
+        if (string.Equals(RegistrationError, error, StringComparison.Ordinal))
+            return;
+        RegistrationError = error;
+        RegistrationStatusChanged?.Invoke(error);
+    }
+
+    void OnWaylandDoubleCopyTriggered(string text)
+    {
+        if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled || string.IsNullOrWhiteSpace(text))
+            return;
+        if (IsOwnWindowActive())
+            return;
+
+        var trigger = new QuickTranslateTrigger(text.Trim(), IntPtr.Zero, default, FromDoubleCopy: true);
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            if (!disposed && hostWindow is not null && settingsService.Settings.DoubleCopyEnabled && !IsOwnWindowActive())
+                QuickTranslateRequested?.Invoke(trigger);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed && hostWindow is not null && settingsService.Settings.DoubleCopyEnabled && !IsOwnWindowActive())
+                QuickTranslateRequested?.Invoke(trigger);
+        });
+    }
+
+    void OnPortalShortcutActivated(string? activationToken)
+    {
+        if (disposed || hostWindow is null || !settingsService.Settings.GlobalHotkeyEnabled || hotkeySuspended)
+            return;
+
+        var gen = Interlocked.Increment(ref waylandCaptureGen);
+        _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: true, ct));
+    }
+
+    void OnSingleInstanceQuickTranslateRequested(string? activationToken)
+    {
+        if (disposed || hostWindow is null)
+            return;
+
+        if (IsNativeWayland)
+        {
+            var gen = Interlocked.Increment(ref waylandCaptureGen);
+            _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: false, ct));
+            return;
+        }
+
+        var trigger = new QuickTranslateTrigger("", IntPtr.Zero, default, FromDoubleCopy: false, TargetPid: 0, ActivationToken: activationToken);
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            if (!disposed && hostWindow is not null)
+                QuickTranslateRequested?.Invoke(trigger);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed && hostWindow is not null)
+                QuickTranslateRequested?.Invoke(trigger);
+        });
+    }
+
+    async Task HandleWaylandQuickTranslateTriggerAsync(int gen, string? activationToken, bool requireGlobalHotkeyEnabled, CancellationToken ct)
+    {
+        if (disposed || ct.IsCancellationRequested || hostWindow is null)
+            return;
+
+        var connectTask = waylandConnectTask;
+        if (connectTask is not null && !connectTask.IsCompleted)
+        {
+            try
+            {
+                await connectTask.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // Best-effort wait; proceed with empty selection if compositor connection is slow/unavailable.
+            }
+        }
+
+        if (disposed || ct.IsCancellationRequested || hostWindow is null)
+            return;
+        if (requireGlobalHotkeyEnabled && (!settingsService.Settings.GlobalHotkeyEnabled || hotkeySuspended))
+            return;
+        if (Volatile.Read(ref waylandCaptureGen) != gen)
+            return;
+
+        var captured = "";
+        var dataControl = waylandDataControl;
+        if (dataControl is { HasDataControl: true })
+        {
+            var primary = await dataControl.TryReadPrimarySelectionTextAsync(ct).ConfigureAwait(false);
+            captured = primary?.Trim() ?? "";
+        }
+
+        if (disposed || ct.IsCancellationRequested || hostWindow is null || Volatile.Read(ref waylandCaptureGen) != gen)
+            return;
+
+        var trigger = new QuickTranslateTrigger(
+            captured,
+            IntPtr.Zero,
+            default,
+            FromDoubleCopy: false,
+            TargetPid: 0,
+            ActivationToken: activationToken);
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            if (!disposed && hostWindow is not null)
+                QuickTranslateRequested?.Invoke(trigger);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed && hostWindow is not null)
+                QuickTranslateRequested?.Invoke(trigger);
+        });
+    }
+
+    bool UpdateOwnWindowActiveState()
+    {
+        var active = false;
+        try
+        {
+            if (hostWindow is { IsActive: true })
+            {
+                active = true;
+            }
+            else if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                foreach (var w in desktop.Windows)
+                {
+                    if (w.IsActive)
+                    {
+                        active = true;
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            active = false;
+        }
+
+        Volatile.Write(ref anyOwnWindowActive, active);
+        return active;
+    }
+
+    bool IsOwnWindowActive()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            return UpdateOwnWindowActiveState();
+        return Volatile.Read(ref anyOwnWindowActive);
+    }
+
+    sealed class ActionObserver<T>(Action<T> onNext) : IObserver<T>
+    {
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+        public void OnNext(T value) => onNext(value);
     }
 
     public void Dispose()

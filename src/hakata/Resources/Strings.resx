@@ -1456,7 +1456,7 @@
     <value>Enable double Ctrl+C quick translate</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>Trigger quick translate when copying the same text twice in a row (Windows)</value>
+    <value>Trigger quick translate when copying the same text twice in a row</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>Pressing Ctrl+C twice quickly on selected text opens quick translate</value>
@@ -1468,7 +1468,7 @@
     <value>Enable global hotkey</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>Capture selected text from any app and translate it (Windows)</value>
+    <value>Capture selected text from any app and translate it</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>Register a system-wide shortcut to translate selected text from any application</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>Loaded {0} ({1} more skipped — only one file can be loaded at a time)</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>This Wayland compositor does not expose the Global Shortcuts portal. You can bind a compositor shortcut to "hakata --quick-translate" instead.</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>This Wayland compositor does not expose clipboard data-control, so background Double Ctrl+C and automatic text selection capture are unavailable.</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland isolates application windows: auto-paste actions copy translations to the clipboard instead of typing directly into other apps.</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>Global hotkeys, double Ctrl+C, and auto-paste triggers are not currently available on macOS.</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Global hotkeys and double Ctrl+C on Linux require a native Wayland session. You can bind a desktop shortcut to "hakata --quick-translate" instead.</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>No system tray host (StatusNotifierWatcher) was detected in this Linux session. Closing the main window will exit the app instead of hiding to the tray.</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>Could not bring {0} to front.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>The desktop environment does not support the XDG Global Shortcuts portal.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>Global shortcut setup was cancelled.</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>Translated &amp; copied to clipboard</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>Automatic text selection capture is unavailable on this Wayland compositor — paste or type text below.</value>
   </data>
 </root>

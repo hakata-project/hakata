@@ -1,17 +1,45 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
+using Hakata.Infrastructure;
 
 namespace Hakata.Views;
 
 /// <summary>Positions a popup window near a screen cursor point while respecting screen working area and DPI scaling.</summary>
 internal static class CursorPopupPositioner
 {
-    public static bool PositionNearCursor(Window window, PixelPoint cursor, double logicalWidth, double logicalHeight)
+    public static bool PositionNearCursor(
+        Window window,
+        PixelPoint cursor,
+        double logicalWidth,
+        double logicalHeight,
+        bool? allowGlobalPositioning = null)
     {
-        var screen = window.Screens.ScreenFromPoint(cursor) ?? window.Screens.Primary;
+        var canPositionGlobally = allowGlobalPositioning ?? !LinuxSession.IsNativeWayland;
+        if (!canPositionGlobally)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            return false;
+        }
+
+        Screen? screen = null;
+        try
+        {
+            screen = window.Screens?.ScreenFromPoint(cursor) ?? window.Screens?.Primary;
+        }
+        catch (Exception)
+        {
+            // Headless or pre-platform windows may not expose screen metrics yet.
+        }
+
         if (screen is null)
         {
+            if (cursor == default)
+            {
+                window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                return false;
+            }
             window.Position = new PixelPoint(cursor.X + 12, cursor.Y + 18);
             return false;
         }

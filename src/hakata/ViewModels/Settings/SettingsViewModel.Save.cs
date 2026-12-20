@@ -43,7 +43,7 @@ public sealed partial class SettingsViewModel
             soundUrl,
             ProxyUrl,
             CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList(),
-            OperatingSystem.IsWindows() && GlobalHotkeyEnabled,
+            IsGlobalHotkeySupported && GlobalHotkeyEnabled,
             GlobalHotkey,
             Slots.SpeechProvider,
             Slots.SoundProvider);

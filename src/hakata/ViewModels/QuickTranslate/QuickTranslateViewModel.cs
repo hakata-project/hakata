@@ -1743,7 +1743,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     [RelayCommand]
     async Task Insert()
     {
-        if (!HasOutput || disposed) return;
+        if (!CanInsert || disposed) return;
         CommitOutputEdit();
         var hwnd = TargetWindow;
         var text = OutputText;

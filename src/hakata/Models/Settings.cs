@@ -291,11 +291,11 @@ public sealed class AppSettings
     // the release the user chose to ignore: the launch check stays quiet until a different one appears
     public string IgnoredUpdateTag { get; set; } = "";
 
-    // global hotkeys and quick-translate popup (Windows-only OS hooks)
+    // global hotkeys and quick-translate popup (Windows and Linux Wayland)
     public const string DefaultGlobalHotkey = "Ctrl+Alt+T";
-    public bool GlobalHotkeyEnabled { get; set; } = OperatingSystem.IsWindows();
+    public bool GlobalHotkeyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
     public string GlobalHotkey { get; set; } = DefaultGlobalHotkey;
-    public bool DoubleCopyEnabled { get; set; } = OperatingSystem.IsWindows();
+    public bool DoubleCopyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
     public bool QuickTranslateProtectSecrets { get; set; } = true;
     public bool ProtectSecretsInMainWindow { get; set; } = true;
     public SecretProtectionLevel SecretProtectionLevel { get; set; } = SecretProtectionLevel.Standard;

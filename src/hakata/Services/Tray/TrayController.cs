@@ -22,6 +22,8 @@ public sealed class TrayController : IDisposable
 
     readonly Application app;
     readonly Action onExitRequested;
+    readonly Func<bool>? isTrayHostAvailable;
+    readonly LinuxTrayWatcherProbe? trayProbe;
     bool forceShowForSession;
     readonly NativeMenu menu;
     readonly NativeMenuItem toggleWindowItem;
@@ -37,11 +39,16 @@ public sealed class TrayController : IDisposable
     string currentProfileName = Profiles.DefaultName;
     bool disposed;
 
-    public TrayController(Application app, bool forceShowForSession, Action onExitRequested)
+    public TrayController(
+        Application app,
+        bool forceShowForSession,
+        Action onExitRequested,
+        Func<bool>? isTrayHostAvailable = null)
     {
         this.app = app;
         this.forceShowForSession = forceShowForSession;
         this.onExitRequested = onExitRequested;
+        this.isTrayHostAvailable = isTrayHostAvailable;
 
         toggleWindowItem = new NativeMenuItem(Loc.T("Tray_ShowHakata"));
         toggleWindowItem.Click += (_, _) => OnToggleWindow();
@@ -70,9 +77,19 @@ public sealed class TrayController : IDisposable
         menu.Opening += (_, _) => RefreshMenuState();
 
         Loc.Instance.LanguageChanged += OnLanguageChanged;
+
+        if (isTrayHostAvailable is null &&
+            LinuxSession.CurrentCapabilities.DisplayServer is LinuxDisplayServer.Wayland or LinuxDisplayServer.X11)
+        {
+            trayProbe = new LinuxTrayWatcherProbe();
+            trayProbe.AvailabilityChanged += OnTrayProbeAvailabilityChanged;
+            _ = StartTrayProbeAsync(trayProbe);
+        }
     }
 
     public bool IsActive => !disposed && trayIcon is { IsVisible: true };
+
+    public bool IsTrayHostAvailable => !disposed && (isTrayHostAvailable?.Invoke() ?? trayProbe?.IsAvailable ?? true);
 
     public void Attach(MainWindow window, SettingsService settingsService, string profileName)
     {
@@ -84,7 +101,7 @@ public sealed class TrayController : IDisposable
         currentSettings = settingsService;
         currentProfileName = profileName;
 
-        window.CanMinimizeToTrayHost = () => IsActive;
+        window.CanMinimizeToTrayHost = () => IsActive && IsTrayHostAvailable;
         window.TrayStateChanged += OnWindowTrayStateChanged;
         window.PropertyChanged += OnWindowPropertyChanged;
         window.Activated += OnWindowActivationChanged;
@@ -327,11 +344,42 @@ public sealed class TrayController : IDisposable
         }
     }
 
+    async System.Threading.Tasks.Task StartTrayProbeAsync(LinuxTrayWatcherProbe probe)
+    {
+        try
+        {
+            await probe.StartAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Non-blocking fail-safe: tray probe never interrupts app startup.
+        }
+    }
+
+    void OnTrayProbeAvailabilityChanged(bool _)
+    {
+        if (disposed) return;
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            OnWindowTrayStateChanged();
+            return;
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed) OnWindowTrayStateChanged();
+        });
+    }
+
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        if (trayProbe is not null)
+        {
+            trayProbe.AvailabilityChanged -= OnTrayProbeAvailabilityChanged;
+            trayProbe.Dispose();
+        }
         DetachCurrent();
         RemoveTrayIcon();
     }

@@ -23,6 +23,7 @@ internal sealed class QuickTranslateCoordinator
     readonly Func<bool> isClosed;
     readonly Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain;
     readonly Action<int?> openSettings;
+    readonly Func<bool>? isNativeWaylandOverride;
 
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
@@ -39,7 +40,8 @@ internal sealed class QuickTranslateCoordinator
         Func<IClipboard?> getClipboard,
         Func<bool> isClosed,
         Action<string, string, string, HistoryEntry?, string?, IReadOnlyList<WordInsight>?, bool, bool> openInMain,
-        Action<int?> openSettings)
+        Action<int?> openSettings,
+        Func<bool>? isNativeWaylandOverride = null)
     {
         this.settingsService = settingsService;
         this.hotkeyService = hotkeyService;
@@ -48,7 +50,10 @@ internal sealed class QuickTranslateCoordinator
         this.isClosed = isClosed;
         this.openInMain = openInMain;
         this.openSettings = openSettings;
+        this.isNativeWaylandOverride = isNativeWaylandOverride;
     }
+
+    bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
 
     public QuickTranslateCoordinator(
         SettingsService settingsService,
@@ -192,8 +197,13 @@ internal sealed class QuickTranslateCoordinator
         var clipboardRead = false;
         if (TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
         {
-            if (fromClipboard && (getClipboard() ?? pinnedPopup.Clipboard) is { } cb)
-                text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
+            if (fromClipboard)
+            {
+                var cb = getClipboard() ?? pinnedPopup.Clipboard;
+                text = (hotkeyService is not null
+                    ? await hotkeyService.TryReadClipboardTextWithFallbackAsync(cb)
+                    : cb is not null ? await GlobalHotkeyService.TryReadClipboardTextAsync(cb) : null)?.Trim() ?? "";
+            }
             clipboardRead = true;
 
             if (gen != quickTriggerGen || !CanOpen)
@@ -227,15 +237,21 @@ internal sealed class QuickTranslateCoordinator
         var showed = false;
         try
         {
-            if (!clipboardRead && fromClipboard && (getClipboard() ?? popup.Clipboard) is { } cb)
-                text = (await GlobalHotkeyService.TryReadClipboardTextAsync(cb))?.Trim() ?? "";
+            if (!clipboardRead && fromClipboard)
+            {
+                var cb = getClipboard() ?? popup.Clipboard;
+                text = (hotkeyService is not null
+                    ? await hotkeyService.TryReadClipboardTextWithFallbackAsync(cb)
+                    : cb is not null ? await GlobalHotkeyService.TryReadClipboardTextAsync(cb) : null)?.Trim() ?? "";
+            }
 
             if (gen != quickTriggerGen || !CanOpen)
                 return;
 
             var cursor = OperatingSystem.IsWindows() ? Win32Input.GetCursorPosition() : default;
             var trigger = new QuickTranslateTrigger(text, IntPtr.Zero, cursor, FromDoubleCopy: false);
-            ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text), centerWhenNoCursor: cursor == default);
+            ShowQuickPopup(popup, vm, trigger, startTranslation: !string.IsNullOrWhiteSpace(text),
+                centerWhenNoCursor: cursor == default || IsNativeWayland);
             if (fromClipboard && string.IsNullOrWhiteSpace(text))
             {
                 vm.Status = Loc.T("Quick_ClipboardEmpty");
@@ -273,7 +289,10 @@ internal sealed class QuickTranslateCoordinator
             Cts.SafeCancel(activePasteCts);
             quickToast?.Close();
             quickToast = null;
-            openPopup.Activate();
+            if (!string.IsNullOrWhiteSpace(trigger.ActivationToken))
+                WaylandActivationHelper.ActivateWindow(openPopup, trigger.ActivationToken);
+            else
+                openPopup.Activate();
             return;
         }
 
@@ -288,16 +307,19 @@ internal sealed class QuickTranslateCoordinator
         quickToast?.Close();
         quickToast = null;
 
+        var isNativeWayland = IsNativeWayland;
+        var waylandClipboardCopyMode = isNativeWayland && trigger.TargetWindow == IntPtr.Zero;
         var usePasteResult =
             settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
             !string.IsNullOrWhiteSpace(trigger.Text) &&
-            trigger.TargetWindow != IntPtr.Zero &&
+            (trigger.TargetWindow != IntPtr.Zero || isNativeWayland) &&
             settingsService.Settings.HasProvider &&
             hotkeyService is not null;
 
         if (!usePasteResult && TryGetPinnedPopup(out var pinnedPopup, out var pinnedVm))
         {
             ReusePinnedPopup(pinnedPopup, pinnedVm, trigger, preserveExisting: false);
+            ApplyWaylandEmptySelectionHintIfNeeded(pinnedVm, trigger, isNativeWayland);
             return;
         }
 
@@ -350,45 +372,67 @@ internal sealed class QuickTranslateCoordinator
                 if (gen != quickTriggerGen || !CanOpen)
                     return;
 
-                if (ok)
+                if (ok && !vm.IsSecretBlocked)
                 {
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
                     if (gen != quickTriggerGen || !CanOpen)
                         return;
-                    var pasteCts = new CancellationTokenSource();
-                    activePasteCts = pasteCts;
-                    bool pasted;
-                    try
+                    if (waylandClipboardCopyMode)
                     {
-                        // Only auto-paste if the user is still in the window they triggered from; never
-                        // steal focus back to a window they already left while waiting on the model.
-                        var pasteTask = hotkeyService!.PasteToWindowAsync(
-                            trigger.TargetWindow,
+                        var copyTask = hotkeyService!.TryCopyTextAsync(
                             vm.OutputText,
                             getClipboard() ?? popup.Clipboard,
-                            expectedPid: trigger.TargetPid,
-                            sensitive: sensitive,
-                            requireForeground: true,
-                            ct: pasteCts.Token);
-                        TrackIdleTask(pasteTask);
-                        pasted = await pasteTask;
+                            sensitive: sensitive);
+                        TrackIdleTask(copyTask);
+                        var copied = await copyTask;
+                        if (gen != quickTriggerGen || !CanOpen)
+                            return;
+                        if (copied)
+                        {
+                            keepToast = true;
+                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastCopiedWayland")));
+                            return;
+                        }
+                        vm.Status = Loc.T("Main_QuickPasteFailed");
+                        vm.IsError = true;
                     }
-                    finally
+                    else
                     {
-                        if (ReferenceEquals(activePasteCts, pasteCts))
-                            activePasteCts = null;
-                        pasteCts.Dispose();
+                        var pasteCts = new CancellationTokenSource();
+                        activePasteCts = pasteCts;
+                        bool pasted;
+                        try
+                        {
+                            // Only auto-paste if the user is still in the window they triggered from; never
+                            // steal focus back to a window they already left while waiting on the model.
+                            var pasteTask = hotkeyService!.PasteToWindowAsync(
+                                trigger.TargetWindow,
+                                vm.OutputText,
+                                getClipboard() ?? popup.Clipboard,
+                                expectedPid: trigger.TargetPid,
+                                sensitive: sensitive,
+                                requireForeground: true,
+                                ct: pasteCts.Token);
+                            TrackIdleTask(pasteTask);
+                            pasted = await pasteTask;
+                        }
+                        finally
+                        {
+                            if (ReferenceEquals(activePasteCts, pasteCts))
+                                activePasteCts = null;
+                            pasteCts.Dispose();
+                        }
+                        if (gen != quickTriggerGen || !CanOpen)
+                            return;
+                        if (pasted)
+                        {
+                            keepToast = true;
+                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
+                            return;
+                        }
+                        vm.Status = Loc.T("Main_QuickPasteFailed");
+                        vm.IsError = true;
                     }
-                    if (gen != quickTriggerGen || !CanOpen)
-                        return;
-                    if (pasted)
-                    {
-                        keepToast = true;
-                        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
-                        return;
-                    }
-                    vm.Status = Loc.T("Main_QuickPasteFailed");
-                    vm.IsError = true;
                 }
                 else if (!vm.IsError &&
                     !vm.IsSecretBlocked &&
@@ -397,25 +441,26 @@ internal sealed class QuickTranslateCoordinator
                 {
                     vm.Status = Loc.T("Main_QuickNoTranslation");
                 }
-                // Fall back to showing the popup if translation failed, was paused for a secret, or paste failed.
+                // Fall back to showing the popup if translation failed, was paused for a secret, or paste/copy failed.
                 toast.Close();
                 toast = null;
                 if (TryGetPinnedPopup(out var pinnedFallback, out var pinnedFallbackVm))
                 {
                     quickTargetPid = trigger.TargetPid;
                     pinnedFallbackVm.ApplyFallbackFrom(vm, trigger.TargetWindow);
-                    if (!pinnedFallback.IsVisible)
-                        pinnedFallback.Show();
-                    pinnedFallback.Activate();
+                    ActivatePopup(pinnedFallback, trigger.ActivationToken);
                     return;
                 }
                 vm.PrepareFallbackPopup();
-                ShowQuickPopup(popup, vm, trigger, startTranslation: false);
+                ShowQuickPopup(popup, vm, trigger, startTranslation: false,
+                    centerWhenNoCursor: trigger.CursorPosition == default || isNativeWayland);
                 showed = true;
                 return;
             }
 
-            ShowQuickPopup(popup, vm, trigger, startTranslation: true);
+            ShowQuickPopup(popup, vm, trigger, startTranslation: true,
+                centerWhenNoCursor: trigger.CursorPosition == default || isNativeWayland);
+            ApplyWaylandEmptySelectionHintIfNeeded(vm, trigger, isNativeWayland);
             showed = true;
         }
         finally
@@ -443,9 +488,34 @@ internal sealed class QuickTranslateCoordinator
             quickTargetPid = trigger.TargetPid;
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
         }
+        ActivatePopup(popup, trigger.ActivationToken);
+    }
+
+    static void ActivatePopup(QuickTranslateWindow popup, string? activationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(activationToken))
+        {
+            WaylandActivationHelper.ActivateWindow(popup, activationToken);
+            return;
+        }
         if (!popup.IsVisible)
             popup.Show();
         popup.Activate();
+    }
+
+    static void ApplyWaylandEmptySelectionHintIfNeeded(
+        QuickTranslateViewModel vm,
+        QuickTranslateTrigger trigger,
+        bool isNativeWayland)
+    {
+        if (isNativeWayland &&
+            !trigger.FromDoubleCopy &&
+            string.IsNullOrWhiteSpace(trigger.Text) &&
+            !LinuxSession.CurrentCapabilities.CanCaptureSelection)
+        {
+            vm.Status = Loc.T("Quick_WaylandSelectionUnavailable");
+            vm.IsError = false;
+        }
     }
 
     void ShowQuickPopup(QuickTranslateWindow popup, QuickTranslateViewModel vm, QuickTranslateTrigger trigger,
@@ -466,7 +536,7 @@ internal sealed class QuickTranslateCoordinator
             if (hotkeyService is not null)
                 _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb, sensitive));
             else if (cb is not null)
-                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive));
+                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive, attachWaylandSecretHint: IsNativeWayland));
         };
         vm.InsertAsync = (hwnd, text) =>
         {
@@ -499,8 +569,7 @@ internal sealed class QuickTranslateCoordinator
             popup.PositionNearCursor(trigger.CursorPosition);
         if (startTranslation)
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
-        popup.Show();
-        popup.Activate();
+        ActivatePopup(popup, trigger.ActivationToken);
     }
 
     bool IsSensitiveText(QuickTranslateViewModel vm, string text) =>

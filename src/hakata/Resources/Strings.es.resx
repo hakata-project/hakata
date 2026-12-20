@@ -1456,7 +1456,7 @@
     <value>Activar traducción rápida con doble Ctrl+C</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>Lanzar traducción rápida al copiar el mismo texto dos veces seguidas (Windows)</value>
+    <value>Lanzar traducción rápida al copiar el mismo texto dos veces seguidas</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>Pulsar Ctrl+C dos veces seguidas sobre texto seleccionado abre la traducción rápida</value>
@@ -1468,7 +1468,7 @@
     <value>Activar atajo global</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>Capturar texto seleccionado desde cualquier aplicación y traducirlo (Windows)</value>
+    <value>Capturar texto seleccionado desde cualquier aplicación y traducirlo</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>Registrar un atajo del sistema para traducir texto seleccionado desde cualquier aplicación</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>Se cargó {0} ({1} más omitidos: solo se puede cargar un archivo a la vez)</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>Este compositor Wayland no expone el portal Global Shortcuts. Puedes asignar un atajo del compositor a «hakata --quick-translate» en su lugar.</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>Este compositor Wayland no expone data-control del portapapeles, por lo que Doble Ctrl+C en segundo plano y la captura automática de selección no están disponibles.</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland aísla las ventanas entre aplicaciones: las acciones de pegado automático copian las traducciones al portapapeles en lugar de escribirlas directamente en otras aplicaciones.</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>Los atajos globales, doble Ctrl+C y el pegado automático no están disponibles actualmente en macOS.</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Los atajos globales y el doble Ctrl+C en Linux requieren una sesión nativa de Wayland. Puedes asignar un atajo de escritorio a «hakata --quick-translate» en su lugar.</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>No se detectó ningún anfitrión de bandeja del sistema (StatusNotifierWatcher) en esta sesión de Linux. Al cerrar la ventana principal se saldrá de la aplicación en lugar de ocultarla en la bandeja.</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>No se pudo traer {0} al frente.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>El entorno de escritorio no admite el portal XDG Global Shortcuts.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>Se canceló la configuración del atajo global.</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>Traducido y copiado al portapapeles</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>La captura automática del texto seleccionado no está disponible en este compositor Wayland; pega o escribe el texto abajo.</value>
   </data>
 </root>

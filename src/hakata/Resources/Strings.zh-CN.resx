@@ -1456,7 +1456,7 @@
     <value>启用双击 Ctrl+C 快速翻译</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>连续两次复制相同文本时触发快速翻译 (Windows)</value>
+    <value>连续两次复制相同文本时触发快速翻译</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>选中文本后快速连按两次 Ctrl+C 即可打开快速翻译</value>
@@ -1468,7 +1468,7 @@
     <value>启用全局热键</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>从任意应用捕获选中文本并翻译 (Windows)</value>
+    <value>从任意应用捕获选中文本并翻译</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>注册系统级快捷键以从任意应用翻译选中的文本</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>已加载 {0}（已跳过其余 {1} 个 — 每次只能加载一个文件）</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>当前 Wayland 合成器未提供 Global Shortcuts 门户。您可以在合成器中将快捷键绑定到“hakata --quick-translate”。</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>当前 Wayland 合成器不支持剪贴板 data-control 协议，因此无法使用后台双击 Ctrl+C 和自动捕获选中文本。</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland 会隔离不同应用窗口：自动粘贴操作会将译文复制到剪贴板，而不会直接输入到其他应用中。</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>全局快捷键、双击 Ctrl+C 和自动粘贴触发器目前在 macOS 上不可用。</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>在 Linux 上使用全局快捷键和双击 Ctrl+C 需要原生 Wayland 会话。您可以在桌面环境中将快捷键绑定到“hakata --quick-translate”。</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>当前 Linux 会话未检测到系统托盘宿主 (StatusNotifierWatcher)。关闭主窗口将直接退出应用，而不会隐藏到托盘。</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>无法将“{0}”置于前台。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>当前桌面环境不支持 XDG Global Shortcuts 门户。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>已取消全局快捷键设置。</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>已翻译并复制到剪贴板</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>当前 Wayland 合成器不支持自动捕获选中文本 — 请在下方粘贴或输入文本。</value>
   </data>
 </root>

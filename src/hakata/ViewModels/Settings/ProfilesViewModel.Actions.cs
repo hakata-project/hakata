@@ -306,7 +306,11 @@ public sealed partial class ProfilesViewModel
 
     void FocusRow(ProfileRow row)
     {
-        Program.RaiseInstance(row.Dir);
+        if (!Program.RaiseInstance(row.Dir))
+        {
+            Say(Loc.T("SettingsVM_Profiles_FocusFailed", row.Name), error: true);
+            return;
+        }
         Say(Loc.T("SettingsVM_Profiles_BroughtToFront", row.Name));
     }
 }

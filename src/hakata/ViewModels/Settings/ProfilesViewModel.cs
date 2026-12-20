@@ -88,7 +88,7 @@ public sealed partial class ProfilesViewModel : Observable
     public bool CanResetSelected => Selected is { IsRunning: false, Running: false, IsProtected: true };
     public bool CanCloneSelected => Selected is { Running: false };
     public bool CanSwitchSelected => Selected is { IsRunning: false, Running: false };
-    public bool CanFocusSelected => OperatingSystem.IsWindows() && Selected is { Running: true };
+    public bool CanFocusSelected => (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && Selected is { Running: true };
     public bool CanOpenNewSelected => Selected is { IsRunning: false, Running: false };
     public bool CanSetDefaultSelected => Selected is { IsLaunchDefault: false };
     public bool CanModifySelected => Selected is { IsDefault: false, IsRunning: false, Running: false };
@@ -391,7 +391,7 @@ public sealed partial class ProfilesViewModel : Observable
         bool HasData = false)
     {
         public bool CanSwitch => !IsRunning && !Running;
-        public bool CanFocus => OperatingSystem.IsWindows() && Running;
+        public bool CanFocus => (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && Running;
         public bool IsFree => !IsRunning && !Running;
 
         public MaterialIconKind AvatarIcon => (IsRunning, Running, IsProtected) switch

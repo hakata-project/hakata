@@ -1456,7 +1456,7 @@
     <value>Быстрый перевод по двойному Ctrl+C</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>Запускать быстрый перевод при двойном копировании одного текста подряд (Windows)</value>
+    <value>Запускать быстрый перевод при двойном копировании одного текста подряд</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>Быстрое двойное нажатие Ctrl+C на выделенном тексте открывает быстрый перевод</value>
@@ -1468,7 +1468,7 @@
     <value>Включить глобальную горячую клавишу</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>Захват выделенного текста из любого приложения и его перевод (Windows)</value>
+    <value>Захват выделенного текста из любого приложения и его перевод</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>Зарегистрировать общесистемную комбинацию для перевода выделенного текста из любого приложения</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>Загружен файл {0} (пропущено ещё {1} — можно загрузить только один файл за раз)</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>Этот композитор Wayland не поддерживает портал Global Shortcuts. Вместо этого можно назначить системную клавишу на команду «hakata --quick-translate».</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>Этот композитор Wayland не поддерживает протокол data-control буфера обмена, поэтому фоновое двойное Ctrl+C и автозахват выделения недоступны.</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland изолирует окна приложений: при выборе авто-вставки перевод копируется в буфер обмена вместо прямой вставки в другое окно.</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>Глобальные горячие клавиши, двойное Ctrl+C и авто-вставка пока недоступны на macOS.</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Глобальные клавиши и двойное Ctrl+C в Linux требуют нативной сессии Wayland. Вместо этого можно назначить системную клавишу на «hakata --quick-translate».</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>В этой сессии Linux не обнаружен хост системного трея (StatusNotifierWatcher). Закрытие главного окна завершит приложение вместо сворачивания в трей.</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>Не удалось вывести {0} на передний план.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>Окружение рабочего стола не поддерживает портал XDG Global Shortcuts.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>Настройка глобальной горячей клавиши отменена.</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>Переведено и скопировано в буфер обмена</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>Автозахват выделенного текста недоступен в этом композиторе Wayland — вставьте или введите текст ниже.</value>
   </data>
 </root>

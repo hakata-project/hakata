@@ -30,6 +30,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     readonly bool ownsHttp;
     readonly IThemeApplier? themeApplier;
     readonly ILanguageApplier? languageApplier;
+    readonly Func<LinuxDesktopCapabilities>? getCapabilities;
+    readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
     CancellationTokenSource? probeCts;
     CancellationTokenSource? localDetectCts;
     CancellationTokenSource? sampleCts;
@@ -190,8 +192,14 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             : "";
     public bool HasHttpWarn => !string.IsNullOrEmpty(HttpWarn);
 
-    public bool IsGlobalHotkeySupported => OperatingSystem.IsWindows();
-    public bool ShowWindowsOnlyHotkeyNotice => !OperatingSystem.IsWindows();
+    LinuxDesktopCapabilities CurrentCapabilities => getCapabilities?.Invoke() ?? LinuxSession.CurrentCapabilities;
+
+    public bool IsGlobalHotkeySupported => CurrentCapabilities.GlobalShortcutsSupported;
+    public bool IsDoubleCopySupported => CurrentCapabilities.CanMonitorDoubleCopy;
+    public bool IsQuickTriggerSupported => IsGlobalHotkeySupported || IsDoubleCopySupported;
+    public bool ShowPlatformHotkeyNotice => SettingsViewModel.ComputeShowPlatformHotkeyNotice(CurrentCapabilities);
+    public bool ShowWindowsOnlyHotkeyNotice => ShowPlatformHotkeyNotice;
+    public string PlatformHotkeyNoticeText => SettingsViewModel.ResolvePlatformHotkeyNoticeText(CurrentCapabilities);
 
     public string GlobalHotkeyTitle => Loc.T("Onboarding_Prefs_HotkeyTitle",
         string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
@@ -241,13 +249,15 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         SettingsService settingsService,
         HttpClient? http = null,
         IThemeApplier? themeApplier = null,
-        ILanguageApplier? languageApplier = null)
+        ILanguageApplier? languageApplier = null,
+        Func<LinuxDesktopCapabilities>? getCapabilities = null)
     {
         this.settingsService = settingsService;
         ownsHttp = http is null;
         this.http = http ?? new HttpClient();
         this.themeApplier = themeApplier;
         this.languageApplier = languageApplier;
+        this.getCapabilities = getCapabilities;
 
         var settings = settingsService.Settings;
         initialUiLanguage = settings.UiLanguage;
@@ -304,6 +314,35 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         HotkeyKeycaps = hotkeyText.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         Loc.SubscribeWeak(this, static vm => vm.RefreshLocalized());
+        {
+            var weakSelf = new WeakReference<OnboardingViewModel>(this);
+            Action<LinuxDesktopCapabilities>? capHandler = null;
+            capHandler = _ =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                    self.OnLinuxCapabilitiesChanged();
+                else
+                    LinuxSession.CapabilitiesChanged -= capHandler;
+            };
+            capabilitiesChangedHandler = capHandler;
+            LinuxSession.CapabilitiesChanged += capHandler;
+        }
+    }
+
+    void OnLinuxCapabilitiesChanged()
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (disposed) return;
+            Notify(
+                nameof(IsGlobalHotkeySupported),
+                nameof(IsDoubleCopySupported),
+                nameof(IsQuickTriggerSupported),
+                nameof(ShowPlatformHotkeyNotice),
+                nameof(ShowWindowsOnlyHotkeyNotice),
+                nameof(PlatformHotkeyNoticeText));
+        });
     }
 
     void RefreshLocalized()
@@ -317,6 +356,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(HttpWarn),
             nameof(HasHttpWarn),
             nameof(GlobalHotkeyTitle),
+            nameof(PlatformHotkeyNoticeText),
             nameof(ReadySummaryText),
             nameof(ExtraModelsHeader),
             nameof(SampleButtonLabel));
@@ -1218,13 +1258,10 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         if (SelectedTargetLang is { Iso.Length: > 0 } target)
             settings.TargetLang = target.Iso;
 
-        if (IsGlobalHotkeySupported)
-        {
-            settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
-            settings.DoubleCopyEnabled = DoubleCopyEnabled;
-            if (SelectedQuickTranslateAction is not null)
-                settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
-        }
+        settings.GlobalHotkeyEnabled = GlobalHotkeyEnabled;
+        settings.DoubleCopyEnabled = DoubleCopyEnabled;
+        if (SelectedQuickTranslateAction is not null)
+            settings.QuickTranslateAction = SelectedQuickTranslateAction.Value;
         settings.OnboardingCompleted = true;
 
         try
@@ -1310,6 +1347,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        if (capabilitiesChangedHandler is not null)
+            LinuxSession.CapabilitiesChanged -= capabilitiesChangedHandler;
         if (!Completed && settingsService.Settings.OnboardingCompleted)
             RevertAppearancePreview();
         CancelProbe();

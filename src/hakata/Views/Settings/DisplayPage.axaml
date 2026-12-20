@@ -82,6 +82,11 @@
                            Header="{loc:Tr Settings_Display_Tray_Header}"
                            Spacing="10">
           <StackPanel Spacing="10">
+            <Border Classes="infoCallout" IsVisible="{Binding ShowTrayHostNotice}">
+              <TextBlock Classes="hint" TextWrapping="Wrap"
+                         Text="{Binding TrayHostNoticeText}"/>
+            </Border>
+
             <c:SettingsRow Title="{loc:Tr Settings_Display_ShowTray_Title}"
                            Description="{loc:Tr Settings_Display_ShowTray_Desc}">
               <ToggleSwitch x:Name="ShowTrayIconToggle" IsChecked="{Binding ShowTrayIcon, Mode=TwoWay}"

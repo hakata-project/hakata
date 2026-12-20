@@ -28,9 +28,9 @@
                            Header="{loc:Tr Settings_Quick_Triggers_Header}"
                            Spacing="10">
           <StackPanel Spacing="10">
-            <Border Classes="infoCallout" IsVisible="{Binding ShowWindowsOnlyHotkeyNotice}">
+            <Border Classes="infoCallout" IsVisible="{Binding ShowPlatformHotkeyNotice}">
               <TextBlock Classes="hint" TextWrapping="Wrap"
-                         Text="{loc:Tr Settings_Quick_WindowsOnlyNotice}"/>
+                         Text="{Binding PlatformHotkeyNoticeText}"/>
             </Border>
 
             <Border Classes="infoCallout" IsVisible="{Binding HasHotkeyRegistrationError}">
@@ -68,7 +68,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_DoubleCopy_Title}"
                            Description="{loc:Tr Settings_Display_DoubleCopy_Desc}"
-                           IsEnabled="{Binding IsGlobalHotkeySupported}"
+                           IsEnabled="{Binding IsDoubleCopySupported}"
                            ShowDivider="True">
               <ToggleSwitch x:Name="DoubleCopyToggle" IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{loc:Tr Settings_Display_DoubleCopy_AutoName}"
@@ -77,7 +77,7 @@
 
             <c:SettingsRow Title="{loc:Tr Settings_Display_OnTrigger_Title}"
                            Description="{loc:Tr Settings_Display_OnTrigger_Desc}"
-                           IsEnabled="{Binding IsGlobalHotkeySupported}"
+                           IsEnabled="{Binding IsQuickTriggerSupported}"
                            ShowDivider="True">
               <c:SearchablePicker x:Name="QuickTranslateActionBox" Width="280" ShowSearch="False"
                                   ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"

@@ -1456,7 +1456,7 @@
     <value>Activer la traduction rapide par double Ctrl+C</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>Déclencher la traduction rapide en copiant deux fois de suite le même texte (Windows)</value>
+    <value>Déclencher la traduction rapide en copiant deux fois de suite le même texte</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>Appuyer deux fois rapidement sur Ctrl+C sur un texte sélectionné ouvre la traduction rapide</value>
@@ -1468,7 +1468,7 @@
     <value>Activer le raccourci global</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>Capturer le texte sélectionné depuis n'importe quelle application et le traduire (Windows)</value>
+    <value>Capturer le texte sélectionné depuis n'importe quelle application et le traduire</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>Enregistrer un raccourci système pour traduire le texte sélectionné depuis n'importe quelle application</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>{0} chargé ({1} autre(s) ignoré(s) — un seul fichier peut être chargé à la fois)</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>Ce compositeur Wayland ne prend pas en charge le portail Global Shortcuts. Vous pouvez lier un raccourci du compositeur à « hakata --quick-translate ».</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>Ce compositeur Wayland n'expose pas le protocole data-control du presse-papiers ; le double Ctrl+C en arrière-plan et la capture automatique de sélection sont indisponibles.</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland isole les fenêtres des applications : le collage automatique copie les traductions dans le presse-papiers au lieu de les coller directement dans d'autres applications.</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>Les raccourcis globaux, le double Ctrl+C et le collage automatique ne sont pas disponibles pour le moment sur macOS.</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Les raccourcis globaux et le double Ctrl+C sous Linux nécessitent une session Wayland native. Vous pouvez lier un raccourci de bureau à « hakata --quick-translate ».</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>Aucun hôte de zone de notification (StatusNotifierWatcher) n'a été détecté dans cette session Linux. La fermeture de la fenêtre principale quittera l'application au lieu de la masquer.</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>Impossible de mettre {0} au premier plan.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>L'environnement de bureau ne prend pas en charge le portail XDG Global Shortcuts.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>La configuration du raccourci global a été annulée.</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>Traduit et copié dans le presse-papiers</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>La capture automatique du texte sélectionné est indisponible sur ce compositeur Wayland — collez ou saisissez le texte ci-dessous.</value>
   </data>
 </root>

@@ -429,9 +429,9 @@
                   </ItemsControl>
                 </StackPanel>
               </Grid>
-              <Border Classes="infoCallout" IsVisible="{Binding ShowWindowsOnlyHotkeyNotice}">
+              <Border Classes="infoCallout" IsVisible="{Binding ShowPlatformHotkeyNotice}">
                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                           Text="{loc:Tr Settings_Quick_WindowsOnlyNotice}"/>
+                           Text="{Binding PlatformHotkeyNoticeText}"/>
               </Border>
               <c:SettingsRow Title="{Binding GlobalHotkeyTitle}"
                              Description="{loc:Tr Onboarding_Prefs_HotkeyDesc}"
@@ -440,13 +440,13 @@
               </c:SettingsRow>
               <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_DoubleCopyTitle}"
                              Description="{loc:Tr Onboarding_Prefs_DoubleCopyDesc}"
-                             IsEnabled="{Binding IsGlobalHotkeySupported}"
+                             IsEnabled="{Binding IsDoubleCopySupported}"
                              ShowDivider="True">
                 <ToggleSwitch IsChecked="{Binding DoubleCopyEnabled, Mode=TwoWay}"/>
               </c:SettingsRow>
               <c:SettingsRow Title="{loc:Tr Onboarding_Prefs_ActionTitle}"
                              Description="{loc:Tr Onboarding_Prefs_ActionDesc}"
-                             IsEnabled="{Binding IsGlobalHotkeySupported}"
+                             IsEnabled="{Binding IsQuickTriggerSupported}"
                              ShowDivider="True">
                 <c:SearchablePicker MinWidth="200" MaxWidth="320" ShowSearch="False"
                                     ItemsSource="{x:Static vm:SettingsViewModel.QuickTranslateActionChoices}"

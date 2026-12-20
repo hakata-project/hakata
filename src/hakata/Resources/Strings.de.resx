@@ -1456,7 +1456,7 @@
     <value>Schnellübersetzung per doppeltem Ctrl+C aktivieren</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>Schnellübersetzung auslösen, wenn derselbe Text zweimal hintereinander kopiert wird (Windows)</value>
+    <value>Schnellübersetzung auslösen, wenn derselbe Text zweimal hintereinander kopiert wird</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>Zweimaliges schnelles Drücken von Ctrl+C auf markiertem Text öffnet die Schnellübersetzung</value>
@@ -1468,7 +1468,7 @@
     <value>Globales Tastenkürzel aktivieren</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>Markierten Text aus jeder App erfassen und übersetzen (Windows)</value>
+    <value>Markierten Text aus jeder App erfassen und übersetzen</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>Systemweites Tastenkürzel registrieren, um markierten Text aus jeder Anwendung zu übersetzen</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>{0} geladen ({1} weitere übersprungen – es kann jeweils nur eine Datei geladen werden)</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>Dieser Wayland-Compositor stellt das Global-Shortcuts-Portal nicht bereit. Sie können stattdessen ein Compositor-Tastenkürzel an „hakata --quick-translate“ binden.</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>Dieser Wayland-Compositor stellt keine Zwischenablage-Steuerung (data-control) bereit; Hintergrund-Doppel-Strg+C und automatische Textauswahlerfassung sind nicht verfügbar.</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland isoliert Anwendungsfenster: Aktionen zum automatischen Einfügen kopieren Übersetzungen in die Zwischenablage, statt direkt in andere Apps einzufügen.</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>Globale Tastenkürzel, doppeltes Strg+C und automatisches Einfügen sind unter macOS derzeit nicht verfügbar.</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Globale Tastenkürzel und doppeltes Strg+C unter Linux erfordern eine native Wayland-Sitzung. Sie können stattdessen ein Desktop-Kürzel an „hakata --quick-translate“ binden.</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>In dieser Linux-Sitzung wurde kein System-Tray-Host (StatusNotifierWatcher) erkannt. Beim Schließen des Hauptfensters wird die App beendet, statt in das Tray minimiert zu werden.</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>{0} konnte nicht in den Vordergrund geholt werden.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>Die Desktop-Umgebung unterstützt das XDG-Portal für globale Tastenkürzel nicht.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>Die Einrichtung des globalen Tastenkürzels wurde abgebrochen.</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>Übersetzt und in die Zwischenablage kopiert</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>Die automatische Erfassung markierter Texte wird von diesem Wayland-Compositor nicht unterstützt — fügen Sie den Text unten ein oder geben Sie ihn ein.</value>
   </data>
 </root>

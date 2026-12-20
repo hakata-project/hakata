@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Hakata.Infrastructure;
 using Hakata.Models;
 
 namespace Hakata.Views;
@@ -10,23 +11,23 @@ namespace Hakata.Views;
 /// <summary>Restores and persists main-window size, screen-validated position, and maximized state.</summary>
 internal static class WindowGeometryHelper
 {
-    public static void RestoreGeometry(Window window, AppSettings settings)
+    public static void RestoreGeometry(Window window, AppSettings settings, bool? isWaylandOverride = null)
     {
         if (settings.WindowWidth >= window.MinWidth) window.Width = settings.WindowWidth;
         if (settings.WindowHeight >= window.MinHeight) window.Height = settings.WindowHeight;
         // Apply clamped size + manual position before first show when screen metrics are available,
         // avoiding a visible jump on startup.
-        ApplyBoundsAndPosition(window, settings, applyMaximized: false);
+        ApplyBoundsAndPosition(window, settings, applyMaximized: false, isWayland: isWaylandOverride ?? LinuxSession.IsNativeWayland);
     }
 
     /// <summary>Reapplies a saved position only when enough of the titlebar lands in a connected screen's
     /// working area, clamps size to that working area, then restores maximized state.</summary>
-    public static void RestorePosition(Window window, AppSettings settings)
+    public static void RestorePosition(Window window, AppSettings settings, bool? isWaylandOverride = null)
     {
-        ApplyBoundsAndPosition(window, settings, applyMaximized: true);
+        ApplyBoundsAndPosition(window, settings, applyMaximized: true, isWayland: isWaylandOverride ?? LinuxSession.IsNativeWayland);
     }
 
-    static void ApplyBoundsAndPosition(Window window, AppSettings settings, bool applyMaximized)
+    static void ApplyBoundsAndPosition(Window window, AppSettings settings, bool applyMaximized, bool isWayland)
     {
         IReadOnlyList<Screen>? allScreens = null;
         Screen? primary = null;
@@ -41,7 +42,7 @@ internal static class WindowGeometryHelper
         }
 
         Screen? targetScreen = null;
-        if (settings.WindowX is { } x && settings.WindowY is { } y && allScreens is { Count: > 0 })
+        if (!isWayland && settings.WindowX is { } x && settings.WindowY is { } y && allScreens is { Count: > 0 })
         {
             var probeW = Math.Max(100, (int)Math.Round(window.Width > 0 ? window.Width : window.MinWidth));
             targetScreen = FindBestScreenForTitlebar(allScreens, x, y, probeW);
@@ -108,14 +109,16 @@ internal static class WindowGeometryHelper
             window.Height = Math.Max(window.MinHeight, maxH);
     }
 
-    public static void SaveGeometry(Window window, AppSettings settings)
+    public static void SaveGeometry(Window window, AppSettings settings, bool? isWaylandOverride = null)
     {
         // Closing/exiting while minimized must not erase a previously maximized window state.
         if (window.WindowState == WindowState.Minimized) return;
+        var isWayland = isWaylandOverride ?? LinuxSession.IsNativeWayland;
         var isMaximized = window.WindowState == WindowState.Maximized;
         settings.WindowMaximized = isMaximized;
         if (isMaximized)
         {
+            if (isWayland) return;
             // Remember which monitor the window was maximized on so reopening restores onto that monitor.
             try
             {
@@ -138,7 +141,10 @@ internal static class WindowGeometryHelper
         if (window.WindowState != WindowState.Normal) return;
         settings.WindowWidth = window.Width;
         settings.WindowHeight = window.Height;
-        settings.WindowX = window.Position.X;
-        settings.WindowY = window.Position.Y;
+        if (!isWayland)
+        {
+            settings.WindowX = window.Position.X;
+            settings.WindowY = window.Position.Y;
+        }
     }
 }

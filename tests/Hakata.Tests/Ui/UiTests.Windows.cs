@@ -389,14 +389,19 @@ public partial class UiTests
         });
     }
 
-    /// <summary>UX-03: OnboardingViewModel and OnboardingWindow expose platform-gated global hotkey support and non-Windows notice.</summary>
+    /// <summary>UX-03: OnboardingViewModel and OnboardingWindow expose capability-driven hotkey/double-copy support and platform notice.</summary>
     [AvaloniaFact]
     public void Onboarding_PlatformGuard_ExposesIsGlobalHotkeySupportedAndNoticeVisibility()
     {
         var svc = new SettingsService(new AppSettings { PersistenceDisabled = true });
         using var vm = new OnboardingViewModel(svc);
-        Assert.Equal(OperatingSystem.IsWindows(), vm.IsGlobalHotkeySupported);
-        Assert.Equal(!OperatingSystem.IsWindows(), vm.ShowWindowsOnlyHotkeyNotice);
+        var caps = LinuxDesktopCapabilities.Current;
+        var expectedNotice = !caps.GlobalShortcutsSupported || !caps.CanMonitorDoubleCopy || !caps.CanSynthesizeInput;
+        Assert.Equal(caps.GlobalShortcutsSupported, vm.IsGlobalHotkeySupported);
+        Assert.Equal(caps.CanMonitorDoubleCopy, vm.IsDoubleCopySupported);
+        Assert.Equal(caps.GlobalShortcutsSupported || caps.CanMonitorDoubleCopy, vm.IsQuickTriggerSupported);
+        Assert.Equal(expectedNotice, vm.ShowPlatformHotkeyNotice);
+        Assert.Equal(expectedNotice, vm.ShowWindowsOnlyHotkeyNotice);
 
         var win = new OnboardingWindow(vm);
         vm.Step = 2;
@@ -407,17 +412,59 @@ public partial class UiTests
             var notice = VisualExtensions.GetVisualDescendants(win)
                 .OfType<Border>()
                 .First(b => b.Classes.Contains("infoCallout"));
-            Assert.Equal(!OperatingSystem.IsWindows(), notice.IsVisible);
+            Assert.Equal(vm.ShowPlatformHotkeyNotice, notice.IsVisible);
 
-            var hotkeyTitle = vm.GlobalHotkeyTitle;
-            var hotkeyRow = VisualExtensions.GetVisualDescendants(win)
-                .OfType<SettingsRow>()
-                .First(r => r.Title == hotkeyTitle);
-            Assert.Equal(OperatingSystem.IsWindows(), hotkeyRow.IsEnabled);
+            var rows = VisualExtensions.GetVisualDescendants(win).OfType<SettingsRow>().ToList();
+            var hotkeyRow = rows.First(r => r.Title == vm.GlobalHotkeyTitle);
+            var doubleCopyRow = rows.First(r => r.Title == Loc.T("Onboarding_Prefs_DoubleCopyTitle"));
+            var actionRow = rows.First(r => r.Title == Loc.T("Onboarding_Prefs_ActionTitle"));
+
+            Assert.Equal(vm.IsGlobalHotkeySupported, hotkeyRow.IsEnabled);
+            Assert.Equal(vm.IsDoubleCopySupported, doubleCopyRow.IsEnabled);
+            Assert.Equal(vm.IsQuickTriggerSupported, actionRow.IsEnabled);
         }
         finally
         {
             win.Close();
+        }
+
+        var waylandPartial = new LinuxDesktopCapabilities(
+            DisplayServer: LinuxDisplayServer.Wayland,
+            IsNativeWayland: true,
+            HasWaylandSocket: true,
+            HasX11Display: false,
+            GlobalShortcutsSupported: false,
+            BackgroundClipboard: WaylandClipboardCapability.AvailableExtDataControl,
+            CanCaptureSelection: true,
+            CanMonitorDoubleCopy: true,
+            CanSynthesizeInput: false,
+            TrayWatcherAvailable: true);
+        using var waylandVm = new OnboardingViewModel(svc, getCapabilities: () => waylandPartial);
+        Assert.False(waylandVm.IsGlobalHotkeySupported);
+        Assert.True(waylandVm.IsDoubleCopySupported);
+        Assert.True(waylandVm.IsQuickTriggerSupported);
+        Assert.True(waylandVm.ShowPlatformHotkeyNotice);
+        Assert.Equal(Loc.T("Settings_Quick_WaylandPortalNotice"), waylandVm.PlatformHotkeyNoticeText);
+
+        var waylandWin = new OnboardingWindow(waylandVm);
+        waylandVm.Step = 2;
+        waylandWin.Show();
+        Pump(8);
+        try
+        {
+            var notice = VisualExtensions.GetVisualDescendants(waylandWin)
+                .OfType<Border>()
+                .First(b => b.Classes.Contains("infoCallout"));
+            Assert.True(notice.IsVisible);
+
+            var rows = VisualExtensions.GetVisualDescendants(waylandWin).OfType<SettingsRow>().ToList();
+            Assert.False(rows.First(r => r.Title == waylandVm.GlobalHotkeyTitle).IsEnabled);
+            Assert.True(rows.First(r => r.Title == Loc.T("Onboarding_Prefs_DoubleCopyTitle")).IsEnabled);
+            Assert.True(rows.First(r => r.Title == Loc.T("Onboarding_Prefs_ActionTitle")).IsEnabled);
+        }
+        finally
+        {
+            waylandWin.Close();
         }
     }
 

@@ -24,7 +24,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly IThemeApplier? themeApplier;
     readonly ILanguageApplier? languageApplier;
     readonly GlobalHotkeyService? hotkeyService;
+    readonly Func<LinuxDesktopCapabilities>? getCapabilities;
     readonly Action<string?>? hotkeyStatusHandler;
+    readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -523,8 +525,42 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     /// model label is stale until republished the way RefreshProviderLabel does after a successful write.</summary>
     public event Action? LabelRefreshRequested;
 
-    public bool IsGlobalHotkeySupported => OperatingSystem.IsWindows();
-    public bool ShowWindowsOnlyHotkeyNotice => !OperatingSystem.IsWindows();
+    LinuxDesktopCapabilities CurrentCapabilities => getCapabilities?.Invoke() ?? LinuxSession.CurrentCapabilities;
+
+    internal static bool ComputeShowPlatformHotkeyNotice(LinuxDesktopCapabilities caps) =>
+        !caps.GlobalShortcutsSupported || !caps.CanMonitorDoubleCopy || !caps.CanSynthesizeInput;
+
+    internal static string ResolvePlatformHotkeyNoticeText(LinuxDesktopCapabilities caps)
+    {
+        if (!ComputeShowPlatformHotkeyNotice(caps))
+            return "";
+
+        if (caps.DisplayServer == LinuxDisplayServer.Wayland)
+        {
+            if (!caps.GlobalShortcutsSupported)
+                return Loc.T("Settings_Quick_WaylandPortalNotice");
+            if (!caps.CanMonitorDoubleCopy)
+                return Loc.T("Settings_Quick_WaylandNoDataControlNotice");
+            if (!caps.CanSynthesizeInput)
+                return Loc.T("Settings_Quick_WaylandLimitedPasteNotice");
+        }
+
+        if (caps.DisplayServer is LinuxDisplayServer.X11 or LinuxDisplayServer.Headless)
+            return Loc.T("Settings_Quick_LinuxNonWaylandNotice");
+
+        return Loc.T("Settings_Quick_MacOsNotice");
+    }
+
+    public bool IsGlobalHotkeySupported => CurrentCapabilities.GlobalShortcutsSupported;
+    public bool IsDoubleCopySupported => CurrentCapabilities.CanMonitorDoubleCopy;
+    public bool IsQuickTriggerSupported => IsGlobalHotkeySupported || IsDoubleCopySupported;
+    public bool ShowPlatformHotkeyNotice => ComputeShowPlatformHotkeyNotice(CurrentCapabilities);
+    public bool ShowWindowsOnlyHotkeyNotice => ShowPlatformHotkeyNotice;
+    public string PlatformHotkeyNoticeText => ResolvePlatformHotkeyNoticeText(CurrentCapabilities);
+    public bool ShowTrayHostNotice =>
+        CurrentCapabilities.DisplayServer is LinuxDisplayServer.Wayland or LinuxDisplayServer.X11 &&
+        !CurrentCapabilities.TrayWatcherAvailable;
+    public string TrayHostNoticeText => Loc.T("Settings_Display_TrayHostMissingNotice");
     public bool CanEditGlobalHotkey => IsGlobalHotkeySupported && GlobalHotkeyEnabled;
     public string? HotkeyRegistrationError => hotkeyService?.RegistrationError;
     public bool HasHotkeyRegistrationError => !string.IsNullOrEmpty(HotkeyRegistrationError);
@@ -559,16 +595,17 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public SettingsViewModel(SettingsService settingsService)
         : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
-            themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null) { }
+            themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null, getCapabilities: null) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http,
         IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null,
-        ILanguageApplier? languageApplier = null, GlobalHotkeyService? hotkeyService = null)
-        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier, hotkeyService) { }
+        ILanguageApplier? languageApplier = null, GlobalHotkeyService? hotkeyService = null,
+        Func<LinuxDesktopCapabilities>? getCapabilities = null)
+        : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier, hotkeyService, getCapabilities) { }
 
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
         IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier,
-        GlobalHotkeyService? hotkeyService)
+        GlobalHotkeyService? hotkeyService, Func<LinuxDesktopCapabilities>? getCapabilities)
     {
         loading = true;
         this.settingsService = settingsService;
@@ -577,6 +614,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         this.themeApplier = themeApplier;
         this.languageApplier = languageApplier;
         this.hotkeyService = hotkeyService;
+        this.getCapabilities = getCapabilities;
         if (hotkeyService is not null)
         {
             var weakSelf = new WeakReference<SettingsViewModel>(this);
@@ -590,6 +628,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             };
             hotkeyStatusHandler = handler;
             hotkeyService.RegistrationStatusChanged += handler;
+        }
+        {
+            var weakSelf = new WeakReference<SettingsViewModel>(this);
+            Action<LinuxDesktopCapabilities>? capHandler = null;
+            capHandler = _ =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                    self.OnLinuxCapabilitiesChanged();
+                else
+                    LinuxSession.CapabilitiesChanged -= capHandler;
+            };
+            capabilitiesChangedHandler = capHandler;
+            LinuxSession.CapabilitiesChanged += capHandler;
         }
         var settings = settingsService.Settings;
         savedTheme = settings.Theme;
@@ -766,10 +817,29 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     void OnLanguageChanged()
     {
         Notify(nameof(WindowTitle), nameof(CancelText), nameof(SaveText),
-            nameof(SpeechUrlHint), nameof(SoundUrlHint));
+            nameof(SpeechUrlHint), nameof(SoundUrlHint),
+            nameof(PlatformHotkeyNoticeText), nameof(TrayHostNoticeText));
         RefreshQuickPresetChoices();
         foreach (var row in LanguageRouteRules)
             row.RefreshLanguages();
+    }
+
+    void OnLinuxCapabilitiesChanged()
+    {
+        if (disposed) return;
+        UiThread.PostOrRun(() =>
+        {
+            if (disposed) return;
+            Notify(
+                nameof(IsGlobalHotkeySupported),
+                nameof(IsDoubleCopySupported),
+                nameof(IsQuickTriggerSupported),
+                nameof(CanEditGlobalHotkey),
+                nameof(ShowPlatformHotkeyNotice),
+                nameof(ShowWindowsOnlyHotkeyNotice),
+                nameof(PlatformHotkeyNoticeText),
+                nameof(ShowTrayHostNotice));
+        });
     }
 
     void RefreshQuickPresetChoices()
@@ -1002,6 +1072,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         if (hotkeySuspendedByDialog)
             ResumeGlobalHotkey();
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        if (capabilitiesChangedHandler is not null)
+            LinuxSession.CapabilitiesChanged -= capabilitiesChangedHandler;
         if (hotkeyService is not null && hotkeyStatusHandler is not null)
             hotkeyService.RegistrationStatusChanged -= hotkeyStatusHandler;
         if (!suppressRollbackOnDispose)

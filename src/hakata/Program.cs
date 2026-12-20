@@ -1,5 +1,6 @@
 using Avalonia;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -26,16 +27,44 @@ class Program
 
     internal static string ShowEventNameFor(string dir) => ShowEventName + Profiles.InstanceSuffix(dir);
 
-    /// <summary>Windows: sets the show event of the instance running <paramref name="dir"/>, if one exists.</summary>
-    internal static void RaiseInstance(string dir)
+    internal static bool HasQuickTranslateArg(IReadOnlyList<string>? args)
     {
-        if (!OperatingSystem.IsWindows()) return;
-        try
+        if (args is null || args.Count == 0) return false;
+        foreach (var arg in args)
         {
-            using var ev = EventWaitHandle.OpenExisting(ShowEventNameFor(dir));
-            ev.Set();
+            if (string.Equals(arg, "--quick-translate", StringComparison.OrdinalIgnoreCase))
+                return true;
         }
-        catch (Exception) { }
+        return false;
+    }
+
+    /// <summary>Signals the running instance of <paramref name="dir"/> to raise its window or
+    /// trigger Quick Translate. Returns true if an existing instance accepted the signal.</summary>
+    internal static bool RaiseInstance(string dir, bool quickTranslate = false)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var ev = EventWaitHandle.OpenExisting(ShowEventNameFor(dir));
+                if (!quickTranslate)
+                    ev.Set();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            var command = quickTranslate ? LinuxInstanceIpc.QuickTranslateCommand : LinuxInstanceIpc.RaiseCommand;
+            var activationToken = Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN");
+            return LinuxInstanceIpc.TrySendCommand(dir, command, activationToken);
+        }
+
+        return false;
     }
 
     /// <summary>Owns the single-instance guard of the active profile's dir; swappable at runtime
@@ -111,6 +140,7 @@ class Program
         }
 
         CrashLogPath = Path.Combine(activeDir, CrashLogFileName);
+        var wantQuickTranslate = HasQuickTranslateArg(args);
         // Only retry when launched via an internal profile relaunch that may race the parent's exit;
         // a normal user shortcut click raises the running window immediately with zero delay.
         var isRelaunch = Environment.GetEnvironmentVariable("HAKATA_RELAUNCH") == "1";
@@ -121,7 +151,8 @@ class Program
             if (Guard.TryAcquire(activeDir)) break;
             if (i >= maxRetries)
             {
-                RaiseInstance(activeDir);
+                RaiseInstance(activeDir, wantQuickTranslate);
+                if (wantQuickTranslate) return 0;
                 if (!OperatingSystem.IsWindows())
                     Console.Error.WriteLine("Hakata is already running.");
                 // dir mode or single-profile setup: just raise the running instance and exit cleanly.
@@ -215,11 +246,33 @@ class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
-            .UsePlatformDetect()
+    {
+        var builder = AppBuilder.Configure<App>()
+            .UsePlatformDetect();
+
+        if (LinuxSession.ShouldUseWayland())
+        {
+            builder = builder
+                .UseWayland()
+                .With(new WaylandPlatformOptions
+                {
+                    AppId = LinuxDesktopMetadata.AppId,
+                    UseDmabufSwapchain = null,
+                });
+        }
+        else if (LinuxSession.Detect() == LinuxDisplayServer.X11)
+        {
+            builder = builder.With(new X11PlatformOptions
+            {
+                WmClass = LinuxDesktopMetadata.AppId,
+            });
+        }
+
+        return builder
 #if DEBUG
             .WithDeveloperTools()
 #endif
             .WithInterFont()
             .LogToTrace();
+    }
 }

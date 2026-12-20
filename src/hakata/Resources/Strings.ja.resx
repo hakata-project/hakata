@@ -1456,7 +1456,7 @@
     <value>Ctrl+C の2回押しでクイック翻訳を有効にする</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Desc" xml:space="preserve">
-    <value>同じテキストを連続して2回コピーしたときにクイック翻訳を起動します (Windows)</value>
+    <value>同じテキストを連続して2回コピーしたときにクイック翻訳を起動します</value>
   </data>
   <data name="Settings_Display_DoubleCopy_Tip" xml:space="preserve">
     <value>選択したテキストで Ctrl+C を素早く2回押すとクイック翻訳が開きます</value>
@@ -1468,7 +1468,7 @@
     <value>グローバルホットキーを有効にする</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Desc" xml:space="preserve">
-    <value>任意のアプリから選択テキストを取得して翻訳します (Windows)</value>
+    <value>任意のアプリから選択テキストを取得して翻訳します</value>
   </data>
   <data name="Settings_Display_GlobalHotkey_Tip" xml:space="preserve">
     <value>どのアプリケーションからでも選択テキストを翻訳できるシステム共通のショートカットを登録します</value>
@@ -5161,5 +5161,38 @@
   </data>
   <data name="Main_DropMultiFileNotice" xml:space="preserve">
     <value>{0} を読み込みました（他 {1} 件をスキップ — 一度に読み込めるファイルは 1 つだけです）</value>
+  </data>
+  <data name="Settings_Quick_WaylandPortalNotice" xml:space="preserve">
+    <value>この Wayland コンポジターは Global Shortcuts ポータルに対応していません。代わりにコンポジターのショートカットに「hakata --quick-translate」を割り当てられます。</value>
+  </data>
+  <data name="Settings_Quick_WaylandNoDataControlNotice" xml:space="preserve">
+    <value>この Wayland コンポジターはクリップボードの data-control に対応していないため、バックグラウンドでの Ctrl+C 2回押しと選択テキストの自動取得は利用できません。</value>
+  </data>
+  <data name="Settings_Quick_WaylandLimitedPasteNotice" xml:space="preserve">
+    <value>Wayland ではウィンドウ間が分離されているため、自動貼り付けアクションは他アプリへ直接入力する代わりに翻訳結果をクリップボードにコピーします。</value>
+  </data>
+  <data name="Settings_Quick_MacOsNotice" xml:space="preserve">
+    <value>グローバルホットキー、Ctrl+C 2回押し、自動貼り付けトリガーは現在 macOS では利用できません。</value>
+  </data>
+  <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
+    <value>Linux でグローバルホットキーと Ctrl+C 2回押しを使うにはネイティブ Wayland セッションが必要です。代わりにデスクトップショートカットに「hakata --quick-translate」を割り当てられます。</value>
+  </data>
+  <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
+    <value>この Linux セッションではシステムトレイホスト (StatusNotifierWatcher) が検出されませんでした。メインウィンドウを閉じると、トレイに格納されずにアプリが終了します。</value>
+  </data>
+  <data name="SettingsVM_Profiles_FocusFailed" xml:space="preserve">
+    <value>{0} を前面に表示できませんでした。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandPortalUnavailable" xml:space="preserve">
+    <value>デスクトップ環境が XDG Global Shortcuts ポータルに対応していません。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
+    <value>グローバルショートカットの設定がキャンセルされました。</value>
+  </data>
+  <data name="Quick_ToastCopiedWayland" xml:space="preserve">
+    <value>翻訳してクリップボードにコピーしました</value>
+  </data>
+  <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
+    <value>この Wayland コンポジターでは選択テキストの自動取得が利用できません — 下の欄に貼り付けるか入力してください。</value>
   </data>
 </root>

@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hakata.Controls;
+using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
@@ -724,6 +725,7 @@ public partial class QuickTranslateWindow : Window
     {
         if (e.WidthChanged)
             UpdatePresetBarLayout();
+        if (LinuxSession.IsNativeWayland) return;
         if (!IsVisible || userResized || !e.HeightChanged) return;
         if (!placedAboveCursor && e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
