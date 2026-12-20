@@ -80,7 +80,7 @@ internal static class SpeechVoiceResolver
         string defaultPath)
     {
         var typed = overrideUrl?.Trim() ?? "";
-        if (typed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        if (typed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !SecretGuard.IsLocalEndpoint(typed))
             return Loc.T("Services_Speech_PlainHttpWarning");
         var baseUrl = providerBaseUrl?.Trim() ?? "";
         var derived = baseUrl.Length == 0 ? null : ProviderErrors.SafeUrl(() => derive(baseUrl));

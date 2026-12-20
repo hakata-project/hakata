@@ -506,6 +506,7 @@
                         Icon="{Binding Speak.SoundIcon}"
                         IconSize="16"
                         Classes="quiet"
+                        Classes.active="{Binding Speak.IsSpeaking}"
                         MinWidth="24" MinHeight="26" Padding="5,3"
                         IsVisible="{Binding HasSpeak}"
                         IsEnabled="{Binding CanSpeak}"

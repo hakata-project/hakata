@@ -27,11 +27,14 @@ internal static class SettingsValidator
         string? proxyUrl,
         IReadOnlyList<(string Name, string Value)> customHeaders,
         bool globalHotkeyEnabled = false,
-        string? globalHotkey = null) =>
+        string? globalHotkey = null,
+        string? speechProvider = null,
+        string? soundProvider = null) =>
         ValidateDetailed(
             rawProviders,
             tierSlots.Select(t => (t.Slot, t.ProviderName, t.Model, ProviderErrors.ModelsTab)).ToList(),
-            speechUrl, soundUrl, proxyUrl, customHeaders, globalHotkeyEnabled, globalHotkey)?.Message;
+            speechUrl, soundUrl, proxyUrl, customHeaders, globalHotkeyEnabled, globalHotkey,
+            speechProvider, soundProvider)?.Message;
 
     /// <summary>Like <see cref="Validate"/>, also returning the Settings tab index where the invalid field lives.</summary>
     internal static SettingsValidationError? ValidateDetailed(
@@ -42,7 +45,9 @@ internal static class SettingsValidator
         string? proxyUrl,
         IReadOnlyList<(string Name, string Value)> customHeaders,
         bool globalHotkeyEnabled = false,
-        string? globalHotkey = null)
+        string? globalHotkey = null,
+        string? speechProvider = null,
+        string? soundProvider = null)
     {
         var providers = new List<ProviderConfig>();
         foreach (var provider in rawProviders)
@@ -79,6 +84,17 @@ internal static class SettingsValidator
         {
             if (url.Length == 0 || IsHttp(url)) continue;
             return new(Loc.T("Validation_SpeechUrlInvalid", label), ProviderErrors.SpeechTab);
+        }
+
+        foreach (var (slotLabel, providerName) in new[]
+                 {
+                     (Loc.T("Validation_SpeechToTextLabel"), speechProvider),
+                     (Loc.T("Validation_TextToSpeechLabel"), soundProvider),
+                 })
+        {
+            if (!string.IsNullOrWhiteSpace(providerName) &&
+                providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName)) is null)
+                return new(Loc.T("Validation_SlotMissingProvider", providerName.Trim(), slotLabel), ProviderErrors.SpeechTab);
         }
 
         // a slot naming a provider (or defaulting to providers[0]) with no model inherits that

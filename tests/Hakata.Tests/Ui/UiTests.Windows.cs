@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -653,6 +655,151 @@ public partial class UiTests
             }
             finally
             {
+                quick.Close();
+            }
+        });
+    }
+
+    sealed class QuickControllableSpeechProvider : ISpeechProvider
+    {
+        public TaskCompletionSource SpeakStarted { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource SpeakRelease { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int SpeakCalls { get; private set; }
+
+        public void Reset()
+        {
+            SpeakStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            SpeakRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("");
+
+        public async Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            SpeakCalls++;
+            SpeakStarted.TrySetResult();
+            await SpeakRelease.Task.WaitAsync(ct);
+            return ([1, 2, 3], "audio/mpeg", 0d);
+        }
+    }
+
+    sealed class QuickEchoTranslationProvider : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return "translated-" + text;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("en");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", ""));
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+    }
+
+    [AvaloniaFact]
+    public async Task QuickTranslateWindow_SpeakRouteProgressErrorResetTranslateCancelAndCtrlClick()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            var speech = new QuickControllableSpeechProvider();
+            var player = new FakePlayer();
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton<ITranslationProvider>(new QuickEchoTranslationProvider());
+            collection.AddSingleton<ISpeechProvider>(speech);
+            collection.AddSingleton<ISpeechPlayer>(player);
+            using var services = collection.BuildServiceProvider();
+
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.CacheSound = false;
+                s.SourceLang = "en";
+                s.TargetLang = "de";
+                s.Providers.Add(new ProviderConfig { Name = "Incomplete", BaseUrl = "", Model = "" });
+            });
+
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+            vm.AutoRetranslateDelayMs = 0;
+            quick.Show();
+            Pump(10);
+            try
+            {
+                var speakBtn = quick.FindControl<IconButton>("SpeakButton")!;
+                var pointer = new Avalonia.Input.Pointer(0, PointerType.Mouse, true);
+                var ctrlLeftProps = new PointerPointProperties(
+                    RawInputModifiers.LeftMouseButton | RawInputModifiers.Control,
+                    PointerUpdateKind.LeftButtonPressed);
+
+                // 1. Without Sound route, CanSpeak is false and Ctrl+clicking disabled SpeakButton does nothing.
+                vm.OutputText = "hallo";
+                Pump(4);
+                Assert.False(vm.CanSpeak);
+                Assert.False(speakBtn.IsEnabled);
+                speakBtn.RaiseEvent(new PointerPressedEventArgs(
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                Pump(4);
+                Assert.Equal(0, speech.SpeakCalls);
+
+                // 2. Enabling Sound route via SettingsService.Save() enables CanSpeak.
+                settingsSvc.Mutate(s => s.Providers[0].BaseUrl = "https://api.example.com/v1");
+                Pump(6);
+                Assert.True(vm.CanSpeak);
+                Assert.True(speakBtn.IsEnabled);
+
+                // 3. Prior IsError resets when Speak posts a subsequent info status, ShowBusyProgress tracks Speak.IsFetching,
+                //    SpeakButton gets "active" class, and CanSpeak stays true while speaking even when OutputText is cleared.
+                vm.Status = "Previous error";
+                vm.IsError = true;
+                var busyNotified = new List<string>();
+                vm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) busyNotified.Add(e.PropertyName); };
+
+                speakBtn.RaiseEvent(new PointerPressedEventArgs(
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                await WithTimeout(speech.SpeakStarted.Task, "quick speak started");
+                Pump(4);
+
+                Assert.Equal(1, speech.SpeakCalls);
+                Assert.False(vm.IsError);
+                Assert.True(vm.Speak!.IsFetching);
+                Assert.True(vm.ShowBusyProgress);
+                Assert.Contains(nameof(QuickTranslateViewModel.ShowBusyProgress), busyNotified);
+                Assert.True(vm.Speak.IsSpeaking);
+                Assert.Contains("active", speakBtn.Classes);
+
+                // Starting a new translation silently cancels active Speak without leaving VM_Speak_PlaybackStopped.
+                vm.SourceText = "hello";
+                Assert.True(await vm.TranslateAsync());
+                Pump(6);
+                Assert.False(vm.Speak.IsSpeaking);
+                Assert.False(vm.Speak.IsFetching);
+                Assert.False(vm.ShowBusyProgress);
+                Assert.DoesNotContain("active", speakBtn.Classes);
+                Assert.NotEqual(Loc.T("VM_Speak_PlaybackStopped"), vm.Status);
+                Assert.Equal("translated-hello", vm.OutputText);
+
+                // Finish cleanly and verify CanSpeak allows stopping even if IsBusy becomes true while IsSpeaking.
+                speech.Reset();
+                var speakTask2 = vm.Speak.ToggleCommand.ExecuteAsync(null);
+                await WithTimeout(speech.SpeakStarted.Task, "quick second speak started");
+                vm.IsBusy = true;
+                Assert.True(vm.CanSpeak);
+                vm.IsBusy = false;
+                vm.Speak.Cancel(silent: true);
+                await WithTimeout(speakTask2, "quick second speak stopped");
+            }
+            finally
+            {
+                speech.SpeakRelease.TrySetResult();
                 quick.Close();
             }
         });

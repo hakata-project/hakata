@@ -20,11 +20,12 @@ public sealed partial class SettingsViewModel
         var row = Providers.Row(provider);
         var catalog = row?.SoundCatalog ?? Array.Empty<ModelListing>();
         var id = Slots.SoundModel?.Trim() ?? "";
-        var rowChanged = lastSoundRow is not null && !ReferenceEquals(row, lastSoundRow);
+        var rowChanged = lastSoundModel is not null && !ReferenceEquals(row, lastSoundRow);
         var modelChanged = lastSoundModel is not null &&
                            !(rowChanged && id.Length == 0) &&
-                           (!string.Equals(id, lastSoundModel, StringComparison.OrdinalIgnoreCase) ||
-                            !ProviderConfig.SameName(provider, lastSoundProvider));
+                           (rowChanged ||
+                            !string.Equals(id, lastSoundModel, StringComparison.OrdinalIgnoreCase) ||
+                            (row is null && !ProviderConfig.SameName(provider, lastSoundProvider)));
         lastSoundModel = id;
         lastSoundProvider = provider;
         lastSoundRow = row;

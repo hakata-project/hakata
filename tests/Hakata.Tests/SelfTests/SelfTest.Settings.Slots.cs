@@ -1535,4 +1535,137 @@ public partial class SelfTest
         Assert.Contains("Anthropic", vm.Slots.QuickTranslateProviders[0].Label);
         Assert.Contains("claude-haiku", vm.Slots.QuickTranslateProviderModels);
     }
+
+    [Fact]
+    public void ValidateDetailedRejectsMissingSpeechOrSoundProviderWhilePreservingModelsTabDrop()
+    {
+        IReadOnlyList<ProviderConfig> providers =
+        [
+            new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+        ];
+
+        var missingSpeech = SettingsValidator.ValidateDetailed(
+            providers,
+            [(Loc.T("Tier_Standard"), "OpenAI", "gpt-4o", ProviderErrors.ModelsTab)],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: [],
+            speechProvider: "DeletedStt");
+        Assert.NotNull(missingSpeech);
+        Assert.Equal(ProviderErrors.SpeechTab, missingSpeech!.TabIndex);
+        Assert.Contains("DeletedStt", missingSpeech.Message);
+
+        var missingSound = SettingsValidator.ValidateDetailed(
+            providers,
+            [(Loc.T("Tier_Standard"), "OpenAI", "gpt-4o", ProviderErrors.ModelsTab)],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: [],
+            speechProvider: "OpenAI",
+            soundProvider: "DeletedTts");
+        Assert.NotNull(missingSound);
+        Assert.Equal(ProviderErrors.SpeechTab, missingSound!.TabIndex);
+        Assert.Contains("DeletedTts", missingSound.Message);
+
+        // Stale provider on ModelsTab still drops cleanly when speech/sound providers are valid.
+        var modelsDropOk = SettingsValidator.ValidateDetailed(
+            providers,
+            [(Loc.T("Tier_Standard"), "RemovedProvider", "gpt-4o-mini", ProviderErrors.ModelsTab)],
+            speechUrl: "",
+            soundUrl: "",
+            proxyUrl: "",
+            customHeaders: [],
+            speechProvider: "OpenAI",
+            soundProvider: "");
+        Assert.Null(modelsDropOk);
+    }
+
+    [Fact]
+    public void SettingsNormalizerAndViewModelSaveClampCacheEntriesSanitizePricesAndStripSpeechUrlQuery() => WithTempHome(_ =>
+    {
+        // 1. SettingsNormalizer bounds SoundCacheEntries, sanitizes speech prices, and strips query/fragment from URLs.
+        var low = new AppSettings
+        {
+            SoundCacheEntries = -12,
+            SpeechPricePerMinute = -3.5,
+            SoundPricePerMChars = double.NaN,
+            SpeechUrl = "  https://stt.example.com/v1/audio/transcriptions?api_key=abc#frag  ",
+            SoundUrl = "  https://tts.example.com/v1/audio/speech?token=xyz#sec  ",
+        };
+        SettingsNormalizer.Normalize(low);
+        Assert.Equal(0, low.SoundCacheEntries);
+        Assert.Equal(0d, low.SpeechPricePerMinute);
+        Assert.Equal(0d, low.SoundPricePerMChars);
+        Assert.Equal("https://stt.example.com/v1/audio/transcriptions", low.SpeechUrl);
+        Assert.Equal("https://tts.example.com/v1/audio/speech", low.SoundUrl);
+
+        var high = new AppSettings
+        {
+            SoundCacheEntries = 999,
+            SpeechPricePerMinute = 5_000_000_000d,
+            SoundPricePerMChars = double.PositiveInfinity,
+        };
+        SettingsNormalizer.Normalize(high);
+        Assert.Equal(AppSettings.MaxSoundCacheEntries, high.SoundCacheEntries);
+        Assert.Equal(1_000_000_000d, high.SpeechPricePerMinute);
+        Assert.Equal(0d, high.SoundPricePerMChars);
+
+        // 2. SettingsViewModel.Save clamps SoundCacheEntries, sanitizes prices, and strips query/fragment from SpeechUrl/SoundUrl.
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" }],
+        };
+        var svc = new SettingsService(settings);
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(svc, http);
+
+        vm.SoundCacheEntries = 450m;
+        vm.SpeechPricePerMinute = -5m;
+        vm.SoundPricePerMChars = 2_000_000_000m;
+        vm.SpeechUrl = "https://stt.example.com/audio/transcriptions?token=leak#top";
+        vm.SoundUrl = "https://tts.example.com/audio/speech?key=leak#bot";
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal("", vm.Error);
+        Assert.Equal(AppSettings.MaxSoundCacheEntries, settings.SoundCacheEntries);
+        Assert.Equal(0d, settings.SpeechPricePerMinute);
+        Assert.Equal(1_000_000_000d, settings.SoundPricePerMChars);
+        Assert.Equal("https://stt.example.com/audio/transcriptions", settings.SpeechUrl);
+        Assert.Equal("https://tts.example.com/audio/speech", settings.SoundUrl);
+
+        vm.SoundCacheEntries = -10m;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(0, settings.SoundCacheEntries);
+    });
+
+    [Fact]
+    public void SwitchingSoundProviderFromDefaultToFirstProviderPreservesSoundVoice()
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+                new ProviderConfig { Name = "Other", BaseUrl = "https://other.example.com/v1", Model = "m2" },
+            ],
+            SoundProvider = "",
+            SoundModel = "tts-a",
+            SoundVoice = "custom-voice",
+        };
+        using var http = new HttpClient();
+        using var vm = new SettingsViewModel(new SettingsService(settings), http);
+        vm.Providers.Row("OpenAI")!.SoundCatalog =
+        [
+            new ModelListing("tts-a", null, null, Voices: ["default-voice", "custom-voice"], DefaultVoice: "default-voice"),
+        ];
+        vm.OnCatalogsLoaded();
+        Assert.Equal("custom-voice", vm.SoundVoice);
+
+        // Switching from "" (implicit Providers[0]) to explicit "OpenAI" targets the same provider row and preserves SoundVoice.
+        vm.Slots.SoundProvider = "OpenAI";
+        Assert.Equal("custom-voice", vm.SoundVoice);
+    }
 }

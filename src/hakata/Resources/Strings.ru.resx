@@ -315,6 +315,9 @@
   <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
     <value>Не удалось связаться с {0} — проверьте сеть и базовый URL в Настройках → Провайдеры</value>
   </data>
+  <data name="Errors_SpeechUnsafeAudioUrl" xml:space="preserve">
+    <value>провайдер вернул небезопасный или заблокированный URL аудио</value>
+  </data>
   <data name="Footer_LongInput" xml:space="preserve">
     <value>Длинный текст — перевод по частям</value>
   </data>
@@ -3392,6 +3395,12 @@
   <data name="VM_Dictation_Cancelled" xml:space="preserve">
     <value>Транскрибация отменена</value>
   </data>
+  <data name="VM_Dictation_DeviceError" xml:space="preserve">
+    <value>Микрофон неожиданно прекратил работу. Проверьте устройство ввода звука.</value>
+  </data>
+  <data name="VM_Dictation_MaxDurationReached" xml:space="preserve">
+    <value>Достигнута максимальная длительность записи (5 мин). Распознавание…</value>
+  </data>
   <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
     <value>Микрофон недоступен: {0}</value>
   </data>
@@ -3710,11 +3719,17 @@
   <data name="VM_Speak_AudioReady" xml:space="preserve">
     <value>Аудио готово к сохранению</value>
   </data>
+  <data name="VM_Speak_DeviceError" xml:space="preserve">
+    <value>Ошибка воспроизведения звука. Проверьте устройство вывода звука.</value>
+  </data>
   <data name="VM_Speak_ExportCancelled" xml:space="preserve">
     <value>Экспорт отменён</value>
   </data>
   <data name="VM_Speak_Listen" xml:space="preserve">
     <value>Прослушать</value>
+  </data>
+  <data name="VM_Speak_NoProvider" xml:space="preserve">
+    <value>Провайдер синтеза речи не настроен. Откройте настройки, чтобы добавить его.</value>
   </data>
   <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
     <value>Воспроизведение завершено</value>

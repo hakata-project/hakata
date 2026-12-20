@@ -182,6 +182,7 @@ public partial class QuickTranslateWindow : Window
         {
             isClosed = true;
             quickUnderlineTipTimer.Stop();
+            SpeakButton.RemoveHandler(PointerPressedEvent, OnSpeakForcePressed);
             ClearQuickInsightItemSubscriptions();
             ClearQuickUnderlineHover();
             QuickOutputUnderlines.SetMarks(null);
@@ -223,6 +224,7 @@ public partial class QuickTranslateWindow : Window
             userInteractedWithSource = true;
             viewModel.ExpandSource();
         }, RoutingStrategies.Tunnel);
+        SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
         StatusText.AddHandler(PointerReleasedEvent, OnStatusReleased, RoutingStrategies.Bubble, handledEventsToo: true);
 
         SourceLangCombo.DropDownClosed += OnComboDropDownClosed;
@@ -535,6 +537,15 @@ public partial class QuickTranslateWindow : Window
                 return insight;
         }
         return null;
+    }
+
+    void OnSpeakForcePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (isClosed || !SpeakButton.IsEnabled || DataContext is not QuickTranslateViewModel { CanSpeak: true } vm) return;
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        if (!e.GetCurrentPoint(SpeakButton).Properties.IsLeftButtonPressed) return;
+        e.Handled = true;
+        vm.Speak?.ForceToggleCommand.Execute(null);
     }
 
     void OnOpenModelSettings(object? sender, RoutedEventArgs e)

@@ -25,6 +25,7 @@ public sealed partial class OpenAiCompatibleProvider
 
     /// <summary>One rendered clip past this is refused: a file link is not a place to stream bytes into memory.</summary>
     internal const int MaxSpeechBytes = 32_000_000;
+    static readonly TimeSpan CatalogProbeTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>True when two absolute URLs share scheme, host, and port so credentials and custom headers stay on the same origin.</summary>
     static bool SameOrigin(string urlA, string urlB) =>
@@ -55,6 +56,11 @@ public sealed partial class OpenAiCompatibleProvider
             if (upload.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnsupportedMediaType)
             {
                 using var json = await ProviderHttp.PostAsync(http, url, WavJson(wav, model), apiKey, ct, headers);
+                if (upload.StatusCode == HttpStatusCode.BadRequest &&
+                    json.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.UnsupportedMediaType)
+                {
+                    await ProviderHttp.EnsureOk(upload, ct);
+                }
                 (text, reported) = await TranscriptAsync(json, ct);
             }
             else
@@ -124,13 +130,21 @@ public sealed partial class OpenAiCompatibleProvider
         async Task<ModelListing?> Fetch()
         {
             // the cached task must not capture any one caller's token: one cancel would hand every
-            // concurrent waiter a null ("free"); the fetch runs on its own token, each caller
+            // concurrent waiter a null ("free"); the fetch runs on a bounded probe timeout, each caller
             // cancels only its own wait
             var task = catalogs.GetOrAdd(key, _ => FetchCatalog(route, tts, CancellationToken.None));
             List<ModelListing>? list;
             try { list = await task.WaitAsync(ct); }
-            catch (OperationCanceledException) { return null; }
-            // a failed or cancelled fetch must not cache its null forever, so drop the entry for a retry (#0057);
+            catch (OperationCanceledException)
+            {
+                _ = task.ContinueWith(
+                    t => { if (!t.IsCompletedSuccessfully || t.Result is null) catalogs.TryRemove(KeyValuePair.Create(key, t)); },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                return null;
+            }
+            // a failed or timed-out fetch must not cache its null forever, so drop the entry for a retry (#0057);
             // done after the await because GetOrAdd inserts only once the factory returns
             if (list is null) catalogs.TryRemove(KeyValuePair.Create(key, task));
             return list?.FirstOrDefault(m => string.Equals(m.Id, model, StringComparison.OrdinalIgnoreCase));
@@ -139,13 +153,16 @@ public sealed partial class OpenAiCompatibleProvider
 
     async Task<List<ModelListing>?> FetchCatalog(ProviderRoute route, bool tts, CancellationToken ct)
     {
+        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probeCts.CancelAfter(CatalogProbeTimeout);
         try
         {
-            return await CatalogApi.ListAudioModelsAsync(http, route.BaseUrl, route.ApiKey, ct, tts ? "tts" : null, settings.CustomHeaders);
+            return await CatalogApi.ListAudioModelsAsync(http, route.BaseUrl, route.ApiKey, probeCts.Token, tts ? "tts" : null, settings.CustomHeaders)
+                .WaitAsync(probeCts.Token);
         }
         catch (Exception)
         {
-            // no catalog (yet) means no published price, which the caller reads as "this one is free to us"
+            // no catalog (yet) or probe timed out means no published price, which the caller reads as "this one is free to us"
             return null;
         }
     }
@@ -172,7 +189,8 @@ public sealed partial class OpenAiCompatibleProvider
             voice = voice.Length > 0 ? voice : null,
         };
         using var res = await ProviderHttp.PostJsonOkAsync(http, url, payload, apiKey, ct, headers);
-        var mime = res.Content.Headers.ContentType?.MediaType ?? "audio/mpeg";
+        var rawMime = res.Content.Headers.ContentType?.MediaType?.Trim();
+        var mime = string.IsNullOrEmpty(rawMime) ? "audio/mpeg" : rawMime;
         byte[] body;
         try
         {
@@ -183,17 +201,30 @@ public sealed partial class OpenAiCompatibleProvider
             ProviderHttp.AttachRequestUrl(ex, res.RequestMessage?.RequestUri);
             throw;
         }
-        if (!string.Equals(mime, "application/json", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(mime, "text/plain", StringComparison.OrdinalIgnoreCase))
-        {
-            if (body.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
+        if (body.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
+        var isJsonOrText = mime.Contains("json", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(mime, "text/plain", StringComparison.OrdinalIgnoreCase)
+            || ((string.IsNullOrEmpty(rawMime) || string.Equals(mime, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
+                && LooksLikeJsonObject(body));
+        if (!isJsonOrText)
             return (body, mime, await SynthesisCostAsync(route, text, reported: null, sameOrigin, ct));
-        }
 
         var json = Encoding.UTF8.GetString(body);
         var envelope = await EnvelopeAsync(json, ct) ?? throw new HttpRequestException(ProviderHttp.Describe(json));
         if (envelope.Audio.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
         return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, sameOrigin, ct));
+    }
+
+    static bool LooksLikeJsonObject(ReadOnlySpan<byte> body)
+    {
+        if (body.Length >= 3 && body[0] == 0xEF && body[1] == 0xBB && body[2] == 0xBF)
+            body = body[3..];
+        foreach (var b in body)
+        {
+            if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n') continue;
+            return b == (byte)'{';
+        }
+        return false;
     }
 
     /// <summary>The provider's own price for the render, else its published per-character rate,
@@ -228,8 +259,10 @@ public sealed partial class OpenAiCompatibleProvider
         // a stored file is handed back as a link; it is signed, so the provider key stays here.
         // The link client carries no credentials, follows no redirects and connects only to the
         // address it validated, so a rebinding DNS answer cannot turn this into an internal probe.
-        if (Jsons.Str(audio, "url") is { Length: > 0 } link && LinkGuard.IsFetchableLink(link, out var uri, requireHttps: true))
+        if (Jsons.Str(audio, "url").Trim() is { Length: > 0 } link)
         {
+            if (!LinkGuard.IsFetchableLink(link, out var uri, requireHttps: true))
+                throw new HttpRequestException(Loc.T("Errors_SpeechUnsafeAudioUrl"));
             using var req = new HttpRequestMessage(HttpMethod.Get, uri);
             using var fetched = await ProviderHttp.SendAsync(LinkGuard.LinkHttp, req, ct);
             await ProviderHttp.EnsureOk(fetched, ct);

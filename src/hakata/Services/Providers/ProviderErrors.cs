@@ -63,6 +63,17 @@ internal static class ProviderErrors
         _ => null,
     };
 
+    /// <summary>The Settings tab that fixes a speech/sound provider failure, or null when no settings change helps.</summary>
+    public static int? SettingsTabForSpeech(Exception ex, bool hasCustomUrl) => ex switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => ProvidersTab,
+        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => SpeechTab,
+        HttpRequestException { StatusCode: { } code } when (int)code >= 500 => null,
+        HttpRequestException { StatusCode: not null } => hasCustomUrl ? SpeechTab : ProvidersTab,
+        HttpRequestException { InnerException: not null } => hasCustomUrl ? SpeechTab : ProvidersTab,
+        _ => null,
+    };
+
     static string Host(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : Clip(url);
 

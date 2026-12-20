@@ -44,7 +44,9 @@ public sealed partial class SettingsViewModel
             ProxyUrl,
             CustomHeaders.Select(h => (Name: h.Name ?? "", Value: h.Value ?? "")).ToList(),
             OperatingSystem.IsWindows() && GlobalHotkeyEnabled,
-            GlobalHotkey);
+            GlobalHotkey,
+            Slots.SpeechProvider,
+            Slots.SoundProvider);
     }
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
@@ -85,14 +87,14 @@ public sealed partial class SettingsViewModel
         settings.SpeechProvider = speechProvider;
         settings.SoundProvider = soundProvider;
         settings.SpeechModel = speechDropped ? "" : Slots.SpeechModel?.Trim() ?? "";
-        settings.SpeechUrl = SpeechUrl?.Trim() ?? "";
+        settings.SpeechUrl = ProviderUrls.StripQuery(SpeechUrl?.Trim() ?? "");
         settings.SoundModel = soundDropped ? "" : Slots.SoundModel?.Trim() ?? "";
         settings.SoundVoice = SoundVoice?.Trim() ?? "";
-        settings.SoundUrl = SoundUrl?.Trim() ?? "";
-        settings.SpeechPricePerMinute = (double)(SpeechPricePerMinute ?? 0m);
-        settings.SoundPricePerMChars = (double)(SoundPricePerMChars ?? 0m);
+        settings.SoundUrl = ProviderUrls.StripQuery(SoundUrl?.Trim() ?? "");
+        settings.SpeechPricePerMinute = SettingsNormalizer.SanitizePrice((double)(SpeechPricePerMinute ?? 0m));
+        settings.SoundPricePerMChars = SettingsNormalizer.SanitizePrice((double)(SoundPricePerMChars ?? 0m));
         settings.CacheSound = CacheSound;
-        settings.SoundCacheEntries = (int)(SoundCacheEntries ?? 20m);
+        settings.SoundCacheEntries = (int)Math.Clamp(SoundCacheEntries ?? 20m, 0m, AppSettings.MaxSoundCacheEntries);
         settings.ReasoningEffort = Slots.ReasoningEffort?.Trim() ?? "";
         settings.BasicEffort = basicDropped ? "" : Slots.BasicEffort?.Trim() ?? "";
         settings.StandardEffort = standardDropped ? "" : Slots.StandardEffort?.Trim() ?? "";

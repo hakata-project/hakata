@@ -50,7 +50,7 @@ public sealed partial class QuickTranslateViewModel
         CanAskInsights || (HasOutput && !IsBusy && !InsightsBusy && !ApplyInsightBusy && !IsOutputStale && Insights.Count > 0);
     public bool CanApplyQuickInsight =>
         HasOutput && !IsBusy && !InsightsBusy && !ApplyInsightBusy && !IsOutputStale;
-    public bool ShowBusyProgress => IsBusy || ApplyInsightBusy;
+    public bool ShowBusyProgress => IsBusy || ApplyInsightBusy || Speak?.IsFetching == true;
     public bool UsesSmartInsightApply => settings.InsightsApplyMode == InsightApplyMode.SmartAi;
 
     public bool UseSmartInsightApply

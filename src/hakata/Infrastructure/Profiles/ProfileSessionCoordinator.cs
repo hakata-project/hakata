@@ -182,7 +182,8 @@ internal sealed class ProfileSessionCoordinator
 
             if (oldWindow is MainWindow oldMainBusy &&
                 (oldMainBusy.ViewModel.IsBusy || oldMainBusy.ViewModel.IsExtraBusy ||
-                 oldMainBusy.ViewModel.Dictation.IsRecording || oldMainBusy.ViewModel.Dictation.IsTranscribing))
+                 oldMainBusy.ViewModel.Dictation.IsRecording || oldMainBusy.ViewModel.Dictation.IsTranscribing ||
+                 oldMainBusy.ViewModel.Speak.IsSpeaking || oldMainBusy.ViewModel.Speak.IsFetching || oldMainBusy.ViewModel.Speak.IsExporting))
             {
                 var proceed = await ConfirmWindow.AskAsync(
                     dialogOwner ?? oldWindow,
@@ -297,7 +298,10 @@ internal sealed class ProfileSessionCoordinator
                         // cancel in-flight work on the live old view model, then wait until it has actually
                         // finished (cancellation ends the requests via their token - no fixed sleep), so
                         // disposing the graph cannot fault a running request into crash.log
-                        oldMain.ViewModel.Cancel();
+                        oldMain.ViewModel.Dictation.DiscardRecording(silent: true);
+                        oldMain.ViewModel.Dictation.Cancel(silent: true);
+                        oldMain.ViewModel.Speak.Cancel(silent: true);
+                        oldMain.ViewModel.Cancel(speak: false, silentDictation: true, silentSpeak: true);
                         await oldMain.ViewModel.WhenIdleAsync();
                         await oldMain.WhenQuickTranslateIdleAsync();
                     }

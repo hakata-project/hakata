@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using NAudio.Wave;
@@ -29,7 +30,18 @@ public interface ISpeechPlayer : IDisposable
             Play(audio, mimeType);
     }
 
+    /// <summary>Plays the clip while claiming ownership for <paramref name="owner"/>;
+    /// returns <c>true</c> if playback finished normally, or <c>false</c> if stopped/preempted/cancelled.</summary>
+    bool PlayOwned(byte[] audio, string mimeType, CancellationToken cancellationToken, object owner)
+    {
+        PlayCancellable(audio, mimeType, cancellationToken);
+        return !cancellationToken.IsCancellationRequested;
+    }
+
     void Stop();
+
+    /// <summary>Stops active playback only if <paramref name="owner"/> currently owns it.</summary>
+    void StopOwned(object owner) => Stop();
 }
 
 /// <summary>
@@ -48,42 +60,83 @@ public sealed class SpeechPlayer : ISpeechPlayer
 
     readonly SemaphoreSlim playLock = new(1, 1);
     readonly Lock gate = new();
-    IWavePlayer? device;
+    IWavePlayer? activeOutput;
+    object? activeOutputLock;
     ManualResetEventSlim? activeDone;
+    object? activeOwner;
     long generation;
+    bool stoppedByStop;
     bool disposed;
 
-    public bool IsPlaying { get { lock (gate) return device is not null; } }
+    public bool IsPlaying { get { lock (gate) return activeOutput is not null; } }
 
     public void Play(byte[] audio, string mimeType) => PlayCancellable(audio, mimeType, CancellationToken.None);
 
-    public void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken)
+    public void PlayCancellable(byte[] audio, string mimeType, CancellationToken cancellationToken) =>
+        PlayCore(audio, mimeType, cancellationToken, owner: null);
+
+    public bool PlayOwned(byte[] audio, string mimeType, CancellationToken cancellationToken, object owner) =>
+        PlayCore(audio, mimeType, cancellationToken, owner);
+
+    bool PlayCore(byte[] audio, string mimeType, CancellationToken cancellationToken, object? owner)
     {
-        if (cancellationToken.IsCancellationRequested) return;
+        if (cancellationToken.IsCancellationRequested) return false;
         long myGen;
+        IWavePlayer? prevOutput;
+        object? prevOutputLock;
+        ManualResetEventSlim? prevDone;
         lock (gate)
         {
-            if (disposed || cancellationToken.IsCancellationRequested) return;
+            if (disposed || cancellationToken.IsCancellationRequested) return false;
             myGen = ++generation;
-            StopLocked();
+            stoppedByStop = false;
+            activeOwner = owner;
+            DetachActiveLocked(out prevOutput, out prevOutputLock, out prevDone);
         }
-        using var cancelReg = cancellationToken.Register(() => StopGeneration(myGen));
+        StopAndSignal(prevOutput, prevOutputLock, prevDone);
+
+        CancellationTokenRegistration cancelReg = default;
+        try
+        {
+            cancelReg = cancellationToken.Register(() => StopGeneration(myGen));
+        }
+        catch (ObjectDisposedException)
+        {
+            StopGeneration(myGen);
+            return false;
+        }
+        using var _ = cancelReg;
         if (cancellationToken.IsCancellationRequested)
         {
             StopGeneration(myGen);
-            return;
+            return false;
         }
-        playLock.Wait();
+
+        var acquiredLock = false;
+        try
+        {
+            playLock.Wait(cancellationToken);
+            acquiredLock = true;
+        }
+        catch (OperationCanceledException)
+        {
+            StopGeneration(myGen);
+            return false;
+        }
+
         var path = Path.Combine(dir, $"hakata-speech-{Guid.NewGuid():n}{Extension(mimeType)}");
         WaveStream? reader = null;
         IWavePlayer? output = null;
+        var outputLock = new object();
         EventHandler<StoppedEventArgs>? onStopped = null;
+        Exception? playbackException = null;
         using var done = new ManualResetEventSlim();
         try
         {
             lock (gate)
             {
-                if (disposed || generation != myGen) return;
+                if (disposed || Volatile.Read(ref generation) != myGen || cancellationToken.IsCancellationRequested)
+                    return false;
             }
             StoreFile.EnsurePrivateDir(dir);
             // the clip is the user's text spoken aloud: created owner-only (0600 off Windows), never world-readable
@@ -93,91 +146,203 @@ public sealed class SpeechPlayer : ISpeechPlayer
             using (var file = new FileStream(path, options)) file.Write(audio);
             reader = OpenAudio(path); // inside the try so a bad clip still reaches the delete
             output = NewOut();
-            onStopped = (_, _) =>
+            onStopped = (_, e) =>
             {
+                if (e?.Exception is { } ex)
+                    Volatile.Write(ref playbackException, ex);
                 try { done.Set(); } catch (ObjectDisposedException) { }
             };
             output.PlaybackStopped += onStopped;
             lock (gate)
             {
-                if (disposed || generation != myGen) return;
+                if (disposed || Volatile.Read(ref generation) != myGen || cancellationToken.IsCancellationRequested)
+                    return false;
                 // assigned before the Init/Play gap: a Stop landing in that window must not be lost
-                device = output;
+                activeOutput = output;
+                activeOutputLock = outputLock;
                 activeDone = done;
             }
             output.Init(reader);
             lock (gate)
             {
-                if (disposed || generation != myGen) return;
+                if (disposed || Volatile.Read(ref generation) != myGen || cancellationToken.IsCancellationRequested)
+                    return false;
             }
             output.Play();
+
+            var abortStart = false;
+            IWavePlayer? abortOutput = null;
+            object? abortLock = null;
+            ManualResetEventSlim? abortDone = null;
             lock (gate)
             {
-                if (disposed || generation != myGen)
+                if (disposed || Volatile.Read(ref generation) != myGen || cancellationToken.IsCancellationRequested)
                 {
-                    try { output.Stop(); } catch (Exception) { /* the device is already gone */ }
-                    return;
+                    abortStart = true;
+                    if (ReferenceEquals(activeOutput, output))
+                        DetachActiveLocked(out abortOutput, out abortLock, out abortDone);
                 }
             }
-            var maxWait = TimeSpan.FromSeconds(Math.Clamp(reader.TotalTime.TotalSeconds + 30, 30, 600));
-            done.Wait(maxWait); // ends with the clip, on Stop, or if the audio driver drops PlaybackStopped
+            if (abortStart)
+            {
+                StopAndSignal(abortOutput ?? output, abortLock ?? outputLock, abortDone);
+                return false;
+            }
+
+            var totalSeconds = double.IsFinite(reader.TotalTime.TotalSeconds) ? reader.TotalTime.TotalSeconds : 0;
+            var maxWait = TimeSpan.FromSeconds(Math.Max(totalSeconds + 30, 30));
+            if (!done.Wait(maxWait))
+                StopGeneration(myGen);
+
+            bool completedNaturally;
+            lock (gate)
+            {
+                completedNaturally = !disposed
+                    && Volatile.Read(ref generation) == myGen
+                    && !stoppedByStop
+                    && !cancellationToken.IsCancellationRequested;
+            }
+            var deviceEx = Volatile.Read(ref playbackException);
+            if (deviceEx is not null)
+            {
+                if (completedNaturally)
+                    ExceptionDispatchInfo.Throw(deviceEx);
+                return false;
+            }
+            return completedNaturally;
         }
         finally
         {
             if (output is not null && onStopped is not null)
                 output.PlaybackStopped -= onStopped;
+            IWavePlayer? toStopOnExit = null;
             lock (gate)
             {
-                if (ReferenceEquals(device, output)) device = null;
+                if (ReferenceEquals(activeOutput, output))
+                {
+                    toStopOnExit = activeOutput;
+                    activeOutput = null;
+                    activeOutputLock = null;
+                }
                 if (ReferenceEquals(activeDone, done)) activeDone = null;
-                output?.Dispose();
+                if (generation == myGen && ReferenceEquals(activeOwner, owner)) activeOwner = null;
+            }
+            if (output is not null)
+            {
+                lock (outputLock)
+                {
+                    if (toStopOnExit is not null)
+                    {
+                        try { toStopOnExit.Stop(); } catch (Exception) { /* the device is already gone */ }
+                    }
+                    try { output.Dispose(); } catch (Exception) { }
+                }
             }
             reader?.Dispose();
             try { File.Delete(path); } catch (Exception) { /* the decoder still holds it; the app dir keeps it private */ }
-            playLock.Release();
+            if (acquiredLock) playLock.Release();
         }
     }
 
     public void Stop()
     {
+        IWavePlayer? toStop;
+        object? toStopLock;
+        ManualResetEventSlim? toSignal;
         lock (gate)
         {
             generation++;
-            StopLocked();
+            stoppedByStop = true;
+            activeOwner = null;
+            DetachActiveLocked(out toStop, out toStopLock, out toSignal);
         }
+        StopAndSignal(toStop, toStopLock, toSignal);
+    }
+
+    public void StopOwned(object owner)
+    {
+        IWavePlayer? toStop;
+        object? toStopLock;
+        ManualResetEventSlim? toSignal;
+        lock (gate)
+        {
+            if (!ReferenceEquals(activeOwner, owner)) return;
+            generation++;
+            stoppedByStop = true;
+            activeOwner = null;
+            DetachActiveLocked(out toStop, out toStopLock, out toSignal);
+        }
+        StopAndSignal(toStop, toStopLock, toSignal);
     }
 
     void StopGeneration(long targetGen)
     {
+        IWavePlayer? toStop;
+        object? toStopLock;
+        ManualResetEventSlim? toSignal;
         lock (gate)
         {
             if (generation != targetGen) return;
             generation++;
-            StopLocked();
+            stoppedByStop = true;
+            activeOwner = null;
+            DetachActiveLocked(out toStop, out toStopLock, out toSignal);
         }
+        StopAndSignal(toStop, toStopLock, toSignal);
     }
 
     public void Dispose()
     {
+        IWavePlayer? toStop;
+        object? toStopLock;
+        ManualResetEventSlim? toSignal;
         lock (gate)
         {
             disposed = true;
             generation++;
-            StopLocked();
+            stoppedByStop = true;
+            activeOwner = null;
+            DetachActiveLocked(out toStop, out toStopLock, out toSignal);
         }
+        StopAndSignal(toStop, toStopLock, toSignal);
     }
 
-    void StopLocked()
+    void DetachActiveLocked(out IWavePlayer? output, out object? outputLock, out ManualResetEventSlim? done)
     {
-        try { device?.Stop(); } catch (Exception) { /* the device is already gone */ }
-        try { activeDone?.Set(); } catch (ObjectDisposedException) { }
+        output = activeOutput;
+        outputLock = activeOutputLock;
+        done = activeDone;
+        activeOutput = null;
+        activeOutputLock = null;
+        activeDone = null;
     }
 
-    /// <summary>WinMM on Windows, ALSA on Linux. shortcut: no macOS backend, so playback reports itself
+    static void StopAndSignal(IWavePlayer? output, object? outputLock, ManualResetEventSlim? done)
+    {
+        if (output is not null)
+        {
+            if (outputLock is not null)
+            {
+                lock (outputLock)
+                {
+                    try { output.Stop(); } catch (Exception) { /* the device is already gone */ }
+                }
+            }
+            else
+            {
+                try { output.Stop(); } catch (Exception) { /* the device is already gone */ }
+            }
+        }
+        try { done?.Set(); } catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>WinMM WaveOutEvent on Windows, ALSA on Linux. shortcut: no macOS backend, so playback reports itself
     /// unavailable there instead of silently doing nothing.</summary>
     static IWavePlayer NewOut()
     {
-        if (OperatingSystem.IsWindows()) return new WaveOut();
+#pragma warning disable CS0618 // NAudio 3.x marks WaveOutEvent obsolete as an alias of event-based WaveOut
+        if (OperatingSystem.IsWindows()) return new WaveOutEvent();
+#pragma warning restore CS0618
         if (OperatingSystem.IsLinux()) return new AlsaOut();
         throw new PlatformNotSupportedException(Loc.T("Services_Speech_PlaybackUnsupportedPlatform"));
     }
@@ -366,10 +531,20 @@ public sealed class SpeechPlayer : ISpeechPlayer
     /// <summary>NAudio decodes these by file extension on Windows. shortcut: ogg, flac and pcm have no
     /// Windows decoder here, the play attempt fails with its own message; add a decoder when a provider
     /// returns one by default. On Linux libsndfile decodes them and only the extension is optimistic.</summary>
-    internal static string Extension(string mimeType) => mimeType?.Trim().ToLowerInvariant() switch
+    internal static string Extension(string? mimeType)
     {
-        "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
-        "audio/aiff" or "audio/x-aiff" => ".aiff",
-        _ => ".mp3",
-    };
+        var normalized = mimeType?.Trim().ToLowerInvariant() ?? "";
+        var semi = normalized.IndexOf(';');
+        if (semi >= 0) normalized = normalized[..semi].TrimEnd();
+        return normalized switch
+        {
+            "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
+            "audio/aiff" or "audio/x-aiff" => ".aiff",
+            "audio/ogg" or "audio/opus" => ".ogg",
+            "audio/flac" => ".flac",
+            "audio/webm" => ".webm",
+            "audio/mp4" or "audio/m4a" or "audio/aac" => ".m4a",
+            _ => ".mp3",
+        };
+    }
 }

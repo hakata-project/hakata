@@ -684,4 +684,269 @@ public partial class UiTests
             }
         });
     }
+
+    sealed class ControllableTranslationProvider : ITranslationProvider
+    {
+        public TaskCompletionSource Started { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Reset()
+        {
+            Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            yield return "hallo";
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("en");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", ""));
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+    }
+
+    sealed class ControllableUiSpeechProvider : ISpeechProvider
+    {
+        public TaskCompletionSource SpeakStarted { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource SpeakRelease { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int SpeakCalls { get; private set; }
+
+        public void ResetSpeak()
+        {
+            SpeakStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            SpeakRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null) =>
+            Task.FromResult("dictated");
+
+        public async Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            SpeakCalls++;
+            SpeakStarted.TrySetResult();
+            await SpeakRelease.Task.WaitAsync(ct);
+            return ([1, 2, 3], "audio/mpeg", 0d);
+        }
+    }
+
+    sealed class TrackingUiRecorder : IAudioRecorder
+    {
+        public bool IsRecording { get; private set; }
+        public int StopCalls { get; private set; }
+        public void Start() => IsRecording = true;
+        public byte[] Stop()
+        {
+            StopCalls++;
+            IsRecording = false;
+            return Wav.FromPcm(new byte[3200], MicrophoneRecorder.SampleRate, 1, 16);
+        }
+        public void Dispose() => IsRecording = false;
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_HideToTrayAndClosedStopSpeechAndDictationWithoutCancellingTranslation()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            var translation = new ControllableTranslationProvider();
+            var speech = new ControllableUiSpeechProvider();
+            var recorder = new TrackingUiRecorder();
+            var player = new FakePlayer();
+
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton<ITranslationProvider>(translation);
+            collection.AddSingleton<ISpeechProvider>(speech);
+            collection.AddSingleton<IAudioRecorder>(recorder);
+            collection.AddSingleton<ISpeechPlayer>(player);
+            using var services = collection.BuildServiceProvider();
+
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.SourceLang = "en";
+                s.TargetLang = "de";
+                s.Providers.Add(new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example.com/v1", Model = "m1" });
+            });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.ViewModel.RefreshProviderLabel();
+            main.Show();
+            Pump(10);
+            try
+            {
+                main.ViewModel.InputText = "hello";
+                var translateTask = main.ViewModel.TranslateAsync();
+                await WithTimeout(translation.Started.Task, "main translate started");
+                Assert.True(main.ViewModel.IsBusy);
+
+                main.ViewModel.OutputText = "hallo";
+                var speakTask = main.ViewModel.Speak.ToggleCommand.ExecuteAsync(null);
+                await WithTimeout(speech.SpeakStarted.Task, "main speak started");
+                await main.ViewModel.Dictation.ToggleMicCommand.ExecuteAsync(null);
+                Assert.True(main.ViewModel.Speak.IsSpeaking);
+                Assert.True(main.ViewModel.Dictation.IsRecording);
+
+                var statusBeforeHide = main.ViewModel.Status;
+                main.HideToTray();
+                Pump(8);
+                await WithTimeout(speakTask, "hide to tray stops speak");
+
+                Assert.False(main.IsVisible);
+                Assert.False(main.ViewModel.Dictation.IsRecording);
+                Assert.False(main.ViewModel.Speak.IsSpeaking);
+                Assert.True(main.ViewModel.IsBusy);
+                Assert.NotEqual(Loc.T("VM_Dictation_RecordingDiscarded"), main.ViewModel.Status);
+                Assert.NotEqual(Loc.T("VM_Speak_PlaybackStopped"), main.ViewModel.Status);
+                Assert.Equal(statusBeforeHide, main.ViewModel.Status);
+
+                translation.Release.TrySetResult();
+                await WithTimeout(translateTask, "translation finishes after HideToTray");
+                Assert.False(main.ViewModel.IsBusy);
+
+                main.ShowFromTray();
+                Pump(6);
+                speech.ResetSpeak();
+                main.ViewModel.OutputText = "nochmal";
+                var speakTask2 = main.ViewModel.Speak.ToggleCommand.ExecuteAsync(null);
+                await WithTimeout(speech.SpeakStarted.Task, "second speak started");
+                await main.ViewModel.Dictation.ToggleMicCommand.ExecuteAsync(null);
+                Assert.True(main.ViewModel.Speak.IsSpeaking);
+                Assert.True(main.ViewModel.Dictation.IsRecording);
+
+                main.ForceClose();
+                Pump(8);
+                await WithTimeout(speakTask2, "closed stops speak");
+                Assert.False(main.ViewModel.Dictation.IsRecording);
+                Assert.False(main.ViewModel.Speak.IsSpeaking);
+                Assert.False(main.ViewModel.IsBusy);
+            }
+            finally
+            {
+                translation.Release.TrySetResult();
+                speech.SpeakRelease.TrySetResult();
+                main.ForceClose();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task TranslationWorkspace_ActiveClassesCtrlClickGuardAndCanSpeakCanExportSoundStates()
+    {
+        await WithTempHomeAsync(async _ =>
+        {
+            var speech = new ControllableUiSpeechProvider();
+            var recorder = new TrackingUiRecorder();
+            var player = new FakePlayer();
+
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton<ISpeechProvider>(speech);
+            collection.AddSingleton<IAudioRecorder>(recorder);
+            collection.AddSingleton<ISpeechPlayer>(player);
+            using var services = collection.BuildServiceProvider();
+
+            var settingsSvc = services.GetRequiredService<SettingsService>();
+            settingsSvc.Mutate(s =>
+            {
+                s.OnboardingCompleted = true;
+                s.CacheSound = false;
+                s.Providers.Add(new ProviderConfig { Name = "Incomplete", BaseUrl = "", Model = "" });
+            });
+
+            var main = services.GetRequiredService<MainWindow>();
+            main.ViewModel.RefreshProviderLabel();
+            main.Show();
+            Pump(10);
+            try
+            {
+                var workspace = main.FindControl<TranslationWorkspace>("WorkspaceView")!;
+                var micBtn = workspace.FindControl<IconButton>("MicButton")!;
+                var speakBtn = workspace.FindControl<IconButton>("SpeakButton")!;
+                var exportBtn = workspace.FindControl<IconButton>("ExportSoundButton")!;
+
+                // 1. Without a valid Sound route, CanSpeak and CanExportSound remain false even with OutputText.
+                main.ViewModel.OutputText = "hallo";
+                Pump(4);
+                Assert.False(main.ViewModel.CanSpeak);
+                Assert.False(main.ViewModel.CanExportSound);
+                Assert.False(speakBtn.IsEnabled);
+                Assert.False(exportBtn.IsEnabled);
+
+                // Ctrl+clicking disabled SpeakButton must NOT trigger ForceToggleCommand.
+                var pointer = new Avalonia.Input.Pointer(0, PointerType.Mouse, true);
+                var ctrlLeftProps = new PointerPointProperties(
+                    RawInputModifiers.LeftMouseButton | RawInputModifiers.Control,
+                    PointerUpdateKind.LeftButtonPressed);
+                speakBtn.RaiseEvent(new PointerPressedEventArgs(
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                Pump(4);
+                Assert.Equal(0, speech.SpeakCalls);
+
+                // 2. Adding a valid provider and calling RefreshProviderLabel enables CanSpeak and CanExportSound.
+                settingsSvc.Mutate(s => s.Providers[0].BaseUrl = "https://api.example.com/v1");
+                main.ViewModel.RefreshProviderLabel();
+                Pump(6);
+                Assert.True(main.ViewModel.CanSpeak);
+                Assert.True(main.ViewModel.CanExportSound);
+                Assert.True(speakBtn.IsEnabled);
+
+                // 3. MicButton gets "active" class while Dictation.IsRecording.
+                await main.ViewModel.Dictation.ToggleMicCommand.ExecuteAsync(null);
+                Pump(4);
+                Assert.Contains("active", micBtn.Classes);
+                main.ViewModel.Dictation.DiscardRecording(silent: true);
+                Pump(4);
+                Assert.DoesNotContain("active", micBtn.Classes);
+
+                // 4. Ctrl+clicking enabled SpeakButton triggers ForceToggleCommand; SpeakButton gets "active" class;
+                //    CanExportSound is false during IsFetching/IsSpeaking while CanSpeak remains true to allow Stop.
+                speakBtn.RaiseEvent(new PointerPressedEventArgs(
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                await WithTimeout(speech.SpeakStarted.Task, "workspace ctrl-click speak started");
+                Pump(4);
+                Assert.Equal(1, speech.SpeakCalls);
+                Assert.True(main.ViewModel.Speak.IsFetching);
+                Assert.True(main.ViewModel.Speak.IsSpeaking);
+                Assert.Contains("active", speakBtn.Classes);
+                Assert.True(main.ViewModel.CanSpeak);
+                Assert.False(main.ViewModel.CanExportSound);
+
+                speech.SpeakRelease.TrySetResult();
+                await WithTimeout(main.ViewModel.WhenIdleAsync(), "workspace speak idle");
+                Pump(4);
+                Assert.DoesNotContain("active", speakBtn.Classes);
+                Assert.True(main.ViewModel.CanExportSound);
+
+                // 5. While ClipForExportAsync is exporting, CanSpeak and CanExportSound both disable.
+                speech.ResetSpeak();
+                var exportTask = main.ViewModel.Speak.ClipForExportAsync();
+                await WithTimeout(speech.SpeakStarted.Task, "workspace export started");
+                Pump(4);
+                Assert.True(main.ViewModel.Speak.IsExporting);
+                Assert.False(main.ViewModel.CanSpeak);
+                Assert.False(main.ViewModel.CanExportSound);
+
+                speech.SpeakRelease.TrySetResult();
+                await WithTimeout(exportTask, "workspace export finished");
+                Pump(4);
+                Assert.True(main.ViewModel.CanSpeak);
+                Assert.True(main.ViewModel.CanExportSound);
+            }
+            finally
+            {
+                speech.SpeakRelease.TrySetResult();
+                main.ForceClose();
+            }
+        });
+    }
 }

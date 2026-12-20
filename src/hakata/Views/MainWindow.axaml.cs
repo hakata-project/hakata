@@ -246,6 +246,10 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             agoTimer.Stop();
             disarmTimer.Stop();
             recordingTimer.Stop();
+            ViewModel.Dictation.DiscardRecording(silent: true);
+            ViewModel.Dictation.Cancel(silent: true);
+            ViewModel.Speak.Cancel(silent: true);
+            ViewModel.Cancel(speak: false, silentDictation: true, silentSpeak: true);
             DetachHotkeys();
             quickTranslate.CloseAll();
         };
@@ -671,6 +675,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     {
         if (closed || settingsOpen) return;
         WorkspaceView.TryCloseWordInsightPopover();
+        ViewModel.Dictation.DiscardRecording(silent: true);
+        ViewModel.Dictation.Cancel(silent: true);
+        ViewModel.Speak.Cancel(silent: true);
         ViewModel.CommitOutputEdit();
         wasMaximizedBeforeTray = WindowState == WindowState.Maximized;
         if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);

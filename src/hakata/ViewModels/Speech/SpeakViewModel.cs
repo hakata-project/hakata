@@ -74,9 +74,20 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         disposed = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         history.Changed -= Prune;
-        Cts.CancelAndDispose(ref cts);
-        Cts.CancelAndDispose(ref exportCts);
-        player.Stop();
+        var prevSpeak = Interlocked.Exchange(ref speakSlot, null);
+        if (prevSpeak is not null)
+        {
+            prevSpeak.Silent = true;
+            Cts.SafeCancel(prevSpeak.Cts);
+        }
+        var prevExport = Interlocked.Exchange(ref exportSlot, null);
+        if (prevExport is not null)
+        {
+            prevExport.Silent = true;
+            Cts.SafeCancel(prevExport.Cts);
+        }
+        if (IsSpeaking)
+            player.StopOwned(this);
     }
 
     /// <summary>
@@ -99,13 +110,22 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         cache.Prune(keep);
     }
 
+    sealed class CancelSlot
+    {
+        public readonly CancellationTokenSource Cts = new();
+        public volatile bool Silent;
+    }
+
     [ObservableProperty] private bool isSpeaking;
     [ObservableProperty] private bool isFetching;
     [ObservableProperty] private bool isExporting;
-    CancellationTokenSource? cts;
-    CancellationTokenSource? exportCts;
+    readonly SemaphoreSlim renderGate = new(1, 1);
+    CancelSlot? speakSlot;
+    CancelSlot? exportSlot;
+    long speakRunId;
+    long exportRunId;
+    long fetchId;
     bool disposed;
-    bool silentCancel;
 
     public MaterialIconKind SoundIcon => IsSpeaking ? MaterialIconKind.Stop : MaterialIconKind.VolumeHigh;
     public string SoundLabel => IsSpeaking ? Loc.T("VM_Speak_Stop") : Loc.T("VM_Speak_Listen");
@@ -118,50 +138,83 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     // concurrent presses are the whole point: the second one is the Stop, so the running press
     // must not disable the button while it waits for the provider and for the clip to end
     [RelayCommand(AllowConcurrentExecutions = true)]
-    Task Toggle() => Run(force: false);
+    Task Toggle() => disposed ? Task.CompletedTask : Run(force: false);
 
     /// <summary>Ctrl+click on the sound button: render again instead of replaying the cached clip.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    Task ForceToggle() => Run(force: true);
+    Task ForceToggle() => disposed ? Task.CompletedTask : Run(force: true);
 
     /// <summary>The spoken translation as a plain audio file for the save dialog: the cached clip when
     /// there is one, else a fresh render billed to the current entry like any other speech.</summary>
     public async Task<(byte[] Audio, string MimeType)?> ClipForExportAsync()
     {
-        if (IsExporting) return null;
+        if (disposed || IsExporting) return null;
         var text = textToSpeak().Trim();
         if (text.Length == 0)
         {
             status.Info(Loc.T("VM_Speak_TranslateBeforeExport"));
             return null;
         }
+        if (!EnsureSoundRoute())
+            return null;
+
         var (entry, key) = CacheKeyFor(text);
-        if (entry is not null && settings.CacheSound && cache.Get(entry.Id, key) is { } hit)
-            return (hit.Audio, hit.MimeType);
-        if (CheckSecretBlocked(text))
-            return null;
-        var token = Cts.Replace(ref exportCts).Token;
+        var myExport = Interlocked.Increment(ref exportRunId);
+        var mySlot = new CancelSlot();
+        var prevSlot = Interlocked.Exchange(ref exportSlot, mySlot);
+        if (prevSlot is not null)
+        {
+            prevSlot.Silent = true;
+            Cts.SafeCancel(prevSlot.Cts);
+        }
+        var token = mySlot.Cts.Token;
         IsExporting = true;
-        try
+        return await coordinator.TrackAsync<(byte[] Audio, string MimeType)?>(async () =>
         {
-            var (audio, mimeType) = await RenderAsync(text, entry, key, token);
-            if (!disposed) status.Info(Loc.T("VM_Speak_AudioReady"));
-            return (audio, mimeType);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!disposed) status.Info(Loc.T("VM_Speak_ExportCancelled"));
-            return null;
-        }
-        catch (Exception ex)
-        {
-            if (!disposed) ReportError(ex);
-            return null;
-        }
-        finally
-        {
-            if (!disposed) IsExporting = false;
-        }
+            try
+            {
+                await renderGate.WaitAsync(token);
+                try
+                {
+                    var cached = entry is not null && settings.CacheSound
+                        ? await Task.Run(() =>
+                        {
+                            token.ThrowIfCancellationRequested();
+                            return cache.Get(entry.Id, key);
+                        }, token)
+                        : null;
+                    if (cached is { } hit)
+                        return (hit.Audio, hit.MimeType);
+                    if (CheckSecretBlocked(text))
+                        return null;
+                    var (audio, mimeType) = await RenderAsync(text, entry, key, token);
+                    if (!disposed) status.Info(Loc.T("VM_Speak_AudioReady"));
+                    return (audio, mimeType);
+                }
+                finally
+                {
+                    renderGate.Release();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                if (!disposed && !mySlot.Silent && Volatile.Read(ref exportRunId) == myExport)
+                    status.Info(Loc.T("VM_Speak_ExportCancelled"));
+                return null;
+            }
+            catch (Exception ex)
+            {
+                if (!disposed && Volatile.Read(ref exportRunId) == myExport) ReportError(ex);
+                return null;
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref exportSlot, null, mySlot);
+                mySlot.Cts.Dispose();
+                if (Volatile.Read(ref exportRunId) == myExport && !disposed)
+                    IsExporting = false;
+            }
+        });
     }
 
     /// <summary>Renders the clip, bills it to <paramref name="entry"/> and stores it when the cache is
@@ -170,19 +223,21 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     {
         var model = settings.EffectiveSoundModel;
         status.Info(model.Length > 0 ? Loc.T("VM_Speak_RenderingWithModel", model) : Loc.T("VM_Speak_Rendering"));
+        var myFetch = Interlocked.Increment(ref fetchId);
         IsFetching = true;
         try
         {
-            var (audio, mimeType, cost) = await coordinator.TrackAsync(() => provider.SpeakAsync(text, ct));
+            var (audio, mimeType, cost) = await provider.SpeakAsync(text, ct);
             addCost(entry, cost); // billed to the entry that was current when the render started
             // no entry means nothing owns this clip, so it is played and not stored
-            if (entry is not null && settings.CacheSound)
-                await coordinator.TrackAsync(() => Task.Run(() => cache.Put(entry.Id, key, audio, mimeType)));
+            if (entry is not null && settings.CacheSound && (settings.SoundCacheEntries > 0 || entry.Favorite))
+                await Task.Run(() => cache.Put(entry.Id, key, audio, mimeType));
             return (audio, mimeType);
         }
         finally
         {
-            if (!disposed) IsFetching = false;
+            if (!disposed && Volatile.Read(ref fetchId) == myFetch)
+                IsFetching = false;
         }
     }
 
@@ -202,6 +257,18 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SoundUrl, () => ProviderUrls.SpeakUrl(settings.SoundRoute.BaseUrl)));
 
+    bool EnsureSoundRoute()
+    {
+        var hasRoute = !string.IsNullOrWhiteSpace(settings.SoundUrl) || !string.IsNullOrWhiteSpace(settings.SoundRoute.BaseUrl);
+        if (hasRoute && RequestUrl() is not null)
+            return true;
+        status.Error(
+            Loc.T("VM_Speak_NoProvider"),
+            null,
+            ProviderErrors.SpeechTab);
+        return false;
+    }
+
     /// <summary>Blocks cloud TTS when secrets are detected in the text to be spoken.</summary>
     bool CheckSecretBlocked(string text)
     {
@@ -216,14 +283,18 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
 
     // a status line that names the fix; the raw provider detail stays on the tooltip
     void ReportError(Exception ex) =>
-        status.ReportProviderError(ProviderErrors.StatusMessage(ex, Loc.T("VM_Speak_WhatSound"), RequestUrl()), ex);
+        status.Error(
+            ProviderErrors.StatusMessage(ex, Loc.T("VM_Speak_WhatSound"), RequestUrl()),
+            ex.Message,
+            ProviderErrors.SettingsTabForSpeech(ex, hasCustomUrl: !string.IsNullOrWhiteSpace(settings.SoundUrl)));
 
     async Task Run(bool force)
     {
+        if (disposed) return;
         if (IsSpeaking)
         {
-            Cts.SafeCancel(cts); // a render still in flight never reaches the player
-            player.Stop();   // a clip already playing ends here
+            Cts.SafeCancel(Volatile.Read(ref speakSlot)?.Cts); // a render still in flight never reaches the player
+            player.StopOwned(this);                            // a clip already playing ends here
             return;
         }
 
@@ -233,58 +304,110 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
             status.Info(Loc.T("VM_Speak_TranslateBeforeListen"));
             return;
         }
+        if (!EnsureSoundRoute())
+            return;
 
-        var ct = Cts.Replace(ref cts).Token;
-        silentCancel = false;
+        var myRun = Interlocked.Increment(ref speakRunId);
+        var mySlot = new CancelSlot();
+        var prevSlot = Interlocked.Exchange(ref speakSlot, mySlot);
+        if (prevSlot is not null)
+        {
+            prevSlot.Silent = true;
+            Cts.SafeCancel(prevSlot.Cts);
+        }
+        var ct = mySlot.Cts.Token;
         IsSpeaking = true;
         status.ClearError();
-        Prune(); // a lowered limit or a fresh favorite applies before the lookup
         var (entry, key) = CacheKeyFor(text);
-        try
+        await coordinator.TrackAsync(async () =>
         {
-            var cached = entry is not null && settings.CacheSound && !force ? cache.Get(entry.Id, key) : null;
-            var fromCache = cached is not null;
-            if (cached is { } hit)
+            try
             {
+                await renderGate.WaitAsync(ct);
+                (byte[] Audio, string MimeType) clip;
+                bool fromCache;
+                try
+                {
+                    var cached = await Task.Run(() =>
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        Prune(); // a lowered limit or a fresh favorite applies before the lookup
+                        ct.ThrowIfCancellationRequested();
+                        return entry is not null && settings.CacheSound && !force ? cache.Get(entry.Id, key) : null;
+                    }, ct);
+                    fromCache = cached is not null;
+                    if (cached is { } hit)
+                    {
+                        clip = (hit.Audio, hit.MimeType);
+                    }
+                    else
+                    {
+                        if (CheckSecretBlocked(text))
+                            return;
+                        clip = await RenderAsync(text, entry, key, ct);
+                    }
+                }
+                finally
+                {
+                    renderGate.Release();
+                }
+
                 ct.ThrowIfCancellationRequested();
-                status.Info(Loc.T("VM_Speak_SpeakingCached"));
-                await coordinator.TrackAsync(() => Task.Run(() => player.PlayCancellable(hit.Audio, hit.MimeType, ct)));
-            }
-            else
-            {
-                if (CheckSecretBlocked(text))
+                status.Info(fromCache ? Loc.T("VM_Speak_SpeakingCached") : Loc.T("VM_Speak_Speaking"));
+
+                bool completed;
+                try
+                {
+                    completed = await Task.Run(() =>
+                        player.PlayOwned(clip.Audio, clip.MimeType, ct, this));
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    if (!disposed)
+                        status.Error(Loc.T("VM_Speak_DeviceError"), ex.Message);
                     return;
-                var (audio, mimeType) = await RenderAsync(text, entry, key, ct);
-                ct.ThrowIfCancellationRequested();
-                status.Info(Loc.T("VM_Speak_Speaking"));
-                await coordinator.TrackAsync(() => Task.Run(() => player.PlayCancellable(audio, mimeType, ct)));
-            }
-            if (!disposed && !status.HasError)
-            {
-                if (ct.IsCancellationRequested)
+                }
+                catch (Exception)
                 {
-                    if (!silentCancel)
+                    if (!disposed && !status.HasError && !mySlot.Silent)
                         status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+                    return;
                 }
-                else
+
+                if (!disposed && !status.HasError)
                 {
-                    status.Info(fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+                    if (!completed || ct.IsCancellationRequested)
+                    {
+                        if (!mySlot.Silent)
+                            status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+                    }
+                    else
+                    {
+                        status.Info(fromCache ? Loc.T("VM_Speak_PlayedFromCache") : Loc.T("VM_Speak_PlaybackFinished"));
+                    }
                 }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            if (!disposed && !silentCancel) status.Info(Loc.T("VM_Speak_PlaybackStopped"));
-        }
-        catch (Exception ex)
-        {
-            if (!disposed) ReportError(ex);
-        }
-        finally
-        {
-            silentCancel = false;
-            if (!disposed) IsSpeaking = false;
-        }
+            catch (OperationCanceledException)
+            {
+                if (!disposed && !mySlot.Silent && Volatile.Read(ref speakRunId) == myRun)
+                    status.Info(Loc.T("VM_Speak_PlaybackStopped"));
+            }
+            catch (Exception ex)
+            {
+                if (!disposed && Volatile.Read(ref speakRunId) == myRun) ReportError(ex);
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref speakSlot, null, mySlot);
+                mySlot.Cts.Dispose();
+                if (Volatile.Read(ref speakRunId) == myRun && !disposed)
+                    IsSpeaking = false;
+            }
+        });
     }
 
     /// <summary>A profile swap must be able to end both a render and a playing clip.</summary>
@@ -294,8 +417,20 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     /// suppresses the "Playback stopped" status update so a newer caller status stays intact.</summary>
     public void Cancel(bool silent)
     {
-        silentCancel = silent;
-        Cts.SafeCancel(cts, exportCts);
-        player.Stop();
+        var wasSpeaking = IsSpeaking;
+        var s = Volatile.Read(ref speakSlot);
+        if (s is not null)
+        {
+            s.Silent = silent;
+            Cts.SafeCancel(s.Cts);
+        }
+        var e = Volatile.Read(ref exportSlot);
+        if (e is not null)
+        {
+            e.Silent = silent;
+            Cts.SafeCancel(e.Cts);
+        }
+        if (wasSpeaking)
+            player.StopOwned(this);
     }
 }

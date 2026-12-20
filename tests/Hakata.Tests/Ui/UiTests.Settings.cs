@@ -456,4 +456,77 @@ public partial class UiTests
             return System.Threading.Tasks.Task.FromResult(ProfileSwitchResult.Switched);
         }
     }
+
+    [AvaloniaFact]
+    public void SpeechPageAudioUrlHintsExemptLoopbackAndValidationErrorsJumpToSpeechTab()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var settings = services.GetRequiredService<SettingsService>().Settings;
+            settings.Providers =
+            [
+                new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.openai.com/v1", Model = "gpt-4o" },
+            ];
+
+            var window = services.GetRequiredService<SettingsWindow>();
+            window.Show();
+            Pump(15);
+            try
+            {
+                var vm = Assert.IsType<SettingsViewModel>(window.DataContext);
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                tabs.SelectedIndex = ProviderErrors.SpeechTab;
+                Pump(8);
+
+                var page = window.FindControl<Hakata.Views.Settings.SpeechPage>("SpeechPageView")!;
+                var speechUrlBox = page.FindControl<TextBox>("SpeechUrlBox")!;
+                var soundUrlBox = page.FindControl<TextBox>("SoundUrlBox")!;
+                var errorText = window.FindControl<TextBlock>("ErrorText")!;
+                var saveBtn = VisualExtensions.GetVisualDescendants(window)
+                    .OfType<Button>()
+                    .First(b => b.Classes.Contains("dialogPrimary"));
+
+                // Non-loopback plain HTTP triggers PlainHttpWarning; loopback endpoints are exempted.
+                speechUrlBox.Text = "http://example.com/v1/audio/transcriptions";
+                Pump(4);
+                Assert.Equal(Loc.T("Services_Speech_PlainHttpWarning"), vm.SpeechUrlHint);
+
+                speechUrlBox.Text = "http://localhost:8000/v1/audio/transcriptions";
+                soundUrlBox.Text = "http://127.0.0.1:8000/v1/audio/speech";
+                Pump(4);
+                Assert.NotEqual(Loc.T("Services_Speech_PlainHttpWarning"), vm.SpeechUrlHint);
+                Assert.NotEqual(Loc.T("Services_Speech_PlainHttpWarning"), vm.SoundUrlHint);
+
+                // Switch away from SpeechTab, set an invalid SpeechUrl (and test dangling SoundProvider), then Save:
+                // SettingsWindow stays open and jumps to SpeechTab.
+                tabs.SelectedIndex = ProviderErrors.ProvidersTab;
+                Pump(4);
+                speechUrlBox.Text = "not-a-valid-speech-url";
+                Pump(4);
+                saveBtn.Command!.Execute(saveBtn.CommandParameter);
+                Pump(8);
+                Assert.True(window.IsVisible);
+                Assert.True(vm.IsError);
+                Assert.Equal(ProviderErrors.SpeechTab, tabs.SelectedIndex);
+                Assert.False(string.IsNullOrWhiteSpace(errorText.Text));
+
+                // Fix SpeechUrl, set dangling SoundProvider, switch away, and Save -> jumps to SpeechTab again.
+                speechUrlBox.Text = "";
+                tabs.SelectedIndex = ProviderErrors.ProvidersTab;
+                vm.Slots.SoundProvider = "MissingAudioProvider";
+                Pump(4);
+                saveBtn.Command.Execute(saveBtn.CommandParameter);
+                Pump(8);
+                Assert.True(window.IsVisible);
+                Assert.True(vm.IsError);
+                Assert.Equal(ProviderErrors.SpeechTab, tabs.SelectedIndex);
+                Assert.Contains("MissingAudioProvider", errorText.Text);
+            }
+            finally
+            {
+                if (window.IsVisible) window.Close();
+            }
+        });
+    }
 }

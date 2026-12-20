@@ -205,6 +205,8 @@ public sealed class AppSettings
     // keep the rendered clips on disk: the same translation plays without a new request
     public bool CacheSound { get; set; } = true;
 
+    public const int MaxSoundCacheEntries = 200;
+
     // how many of the newest history entries keep their audio besides the favorites; 0 keeps none
     public int SoundCacheEntries { get; set; } = 20;
 

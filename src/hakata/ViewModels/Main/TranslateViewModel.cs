@@ -241,6 +241,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             OnPropertyChanged(nameof(UseSmartInsightApply));
             OnPropertyChanged(nameof(InsightApplyModeLabel));
             OnPropertyChanged(nameof(InsightApplyModeTip));
+            OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(CanExportSound));
             SyncInsightsGlossaryState();
         });
     }
@@ -331,10 +333,16 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     {
         if (string.IsNullOrEmpty(e.PropertyName))
         {
-            Notify(nameof(HasSecretWarning), nameof(SecretWarningText), nameof(IsSecretBlocked), nameof(CanMaskSecret));
+            Notify(nameof(HasSecretWarning), nameof(SecretWarningText), nameof(IsSecretBlocked), nameof(CanMaskSecret),
+                nameof(CanSpeak), nameof(CanExportSound));
             return;
         }
         OnPropertyChanged(e.PropertyName);
+        if (e.PropertyName == nameof(IsSecretBlocked))
+        {
+            OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(CanExportSound));
+        }
     }
 
     void OnDictationPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -349,16 +357,22 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
+        {
             OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(CanExportSound));
+        }
         else if (e.PropertyName == nameof(SpeakViewModel.IsFetching))
         {
             OnPropertyChanged(nameof(ShowProgress));
             OnPropertyChanged(nameof(ShowFooterProgress));
+            OnPropertyChanged(nameof(CanSpeak));
+            OnPropertyChanged(nameof(CanExportSound));
         }
         else if (e.PropertyName == nameof(SpeakViewModel.IsExporting))
         {
             OnPropertyChanged(nameof(ShowProgress));
             OnPropertyChanged(nameof(ShowFooterProgress));
+            OnPropertyChanged(nameof(CanSpeak));
             OnPropertyChanged(nameof(CanExportSound));
         }
     }
@@ -372,6 +386,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(IsLongInput));
         OnPropertyChanged(nameof(CanRunSecretAction));
         OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(CanSpeak));
+        OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(AlternativesTip));
         OnPropertyChanged(nameof(InsightsTip));
         OnPropertyChanged(nameof(UseSmartInsightApply));
@@ -624,10 +640,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         NotifyStatusPresentation();
     }
 
+    bool HasSoundRoute => !string.IsNullOrWhiteSpace(settings.SoundUrl) || !string.IsNullOrWhiteSpace(settings.SoundRoute.BaseUrl);
+
     /// <summary>Alternatives, insights, and back-translation need a finished, non-stale translation with no extra in flight.</summary>
     public bool ExtrasEnabled => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0;
 
-    public bool CanExportSound => ExtrasEnabled && !Speak.IsExporting;
+    public bool CanExportSound => ExtrasEnabled && !IsSecretBlocked && !Speak.IsExporting && !Speak.IsFetching && !Speak.IsSpeaking && HasSoundRoute;
 
     public string AlternativesTip => Loc.T("Workspace_AlternativesTip", settings.Options.AlternativesCount);
 
@@ -785,7 +803,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
-    public bool CanSpeak => (!IsBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0) || Speak.IsSpeaking;
+    public bool CanSpeak => Speak.IsSpeaking ||
+        (!IsBusy && !IsStale && !isPartialFailure && !IsSecretBlocked &&
+         !string.IsNullOrWhiteSpace(OutputText) && !Speak.IsExporting && HasSoundRoute);
 
     /// <summary>Long inputs are automatically split into chunks with context preserved across parts.</summary>
     public bool IsLongInput => settings.ChunkThreshold > 0 && (InputText?.Length ?? 0) > settings.ChunkThreshold;

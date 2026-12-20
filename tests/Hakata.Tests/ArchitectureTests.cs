@@ -711,11 +711,28 @@ public sealed class ArchitectureTests : SelfTestBase
     public void SpeechVoiceResolver_FormatAudioUrlHint_HandlesHttpDerivedAndInvalidBaseUrl()
     {
         var httpWarning = SpeechVoiceResolver.FormatAudioUrlHint(
-            "  HTTP://localhost:8000/v1/audio/transcriptions  ",
+            "  HTTP://example.com/v1/audio/transcriptions  ",
             "https://api.openai.com/v1",
             ProviderUrls.AudioUrl,
             "/audio/transcriptions");
-        Assert.Equal("Plain HTTP - the API key travels unencrypted to this endpoint.", httpWarning);
+        Assert.Equal(Loc.T("Services_Speech_PlainHttpWarning"), httpWarning);
+
+        foreach (var loopback in new[]
+                 {
+                     "  HTTP://localhost:8000/v1/audio/transcriptions  ",
+                     "http://127.0.0.1:8000/v1/audio/transcriptions",
+                 })
+        {
+            var loopbackHint = SpeechVoiceResolver.FormatAudioUrlHint(
+                loopback,
+                "https://api.openai.com/v1",
+                ProviderUrls.AudioUrl,
+                "/audio/transcriptions");
+            Assert.NotEqual(Loc.T("Services_Speech_PlainHttpWarning"), loopbackHint);
+            Assert.Equal(
+                "Empty posts to https://api.openai.com/v1/audio/transcriptions. Set this when the chat URL has no transcription route (OpenRouter, Ollama, gateway compat paths).",
+                loopbackHint);
+        }
 
         var derivedHint = SpeechVoiceResolver.FormatAudioUrlHint(
             "",

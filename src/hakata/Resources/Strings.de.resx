@@ -315,6 +315,9 @@
   <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
     <value>{0} nicht erreichbar – prüfen Sie die Verbindung und die Basis-URL unter Einstellungen → Anbieter</value>
   </data>
+  <data name="Errors_SpeechUnsafeAudioUrl" xml:space="preserve">
+    <value>der Anbieter hat eine unsichere oder blockierte Audio-URL zurückgegeben</value>
+  </data>
   <data name="Footer_LongInput" xml:space="preserve">
     <value>Langer Text – wird in Abschnitten übersetzt</value>
   </data>
@@ -3392,6 +3395,12 @@
   <data name="VM_Dictation_Cancelled" xml:space="preserve">
     <value>Transkription abgebrochen</value>
   </data>
+  <data name="VM_Dictation_DeviceError" xml:space="preserve">
+    <value>Mikrofon wurde unerwartet unterbrochen. Prüfen Sie Ihr Audioeingabegerät.</value>
+  </data>
+  <data name="VM_Dictation_MaxDurationReached" xml:space="preserve">
+    <value>Maximale Aufnahmedauer (5 Min.) erreicht. Transkribiere…</value>
+  </data>
   <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
     <value>Mikrofon nicht verfügbar: {0}</value>
   </data>
@@ -3710,11 +3719,17 @@
   <data name="VM_Speak_AudioReady" xml:space="preserve">
     <value>Audio bereit zum Speichern</value>
   </data>
+  <data name="VM_Speak_DeviceError" xml:space="preserve">
+    <value>Audiowiedergabe fehlgeschlagen. Prüfen Sie Ihr Audioausgabegerät.</value>
+  </data>
   <data name="VM_Speak_ExportCancelled" xml:space="preserve">
     <value>Export abgebrochen</value>
   </data>
   <data name="VM_Speak_Listen" xml:space="preserve">
     <value>Anhören</value>
+  </data>
+  <data name="VM_Speak_NoProvider" xml:space="preserve">
+    <value>Kein Text-zu-Sprache-Anbieter konfiguriert. Öffnen Sie die Einstellungen, um einen hinzuzufügen.</value>
   </data>
   <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
     <value>Wiedergabe beendet</value>

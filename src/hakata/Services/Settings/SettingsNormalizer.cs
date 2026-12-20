@@ -63,10 +63,10 @@ internal static class SettingsNormalizer
         settings.SpeechProvider ??= "";
         settings.SoundProvider ??= "";
         settings.SpeechModel ??= "";
-        settings.SpeechUrl ??= "";
+        settings.SpeechUrl = ProviderUrls.StripQuery((settings.SpeechUrl ?? "").Trim());
         settings.SoundModel ??= "";
         settings.SoundVoice ??= "";
-        settings.SoundUrl ??= "";
+        settings.SoundUrl = ProviderUrls.StripQuery((settings.SoundUrl ?? "").Trim());
         settings.ReasoningEffort ??= "";
         settings.BasicEffort ??= "";
         settings.StandardEffort ??= "";
@@ -99,7 +99,7 @@ internal static class SettingsNormalizer
         MigrateLegacyPrices(settings);
         settings.SpeechPricePerMinute = SanitizePrice(settings.SpeechPricePerMinute);
         settings.SoundPricePerMChars = SanitizePrice(settings.SoundPricePerMChars);
-        settings.SoundCacheEntries = Math.Max(0, settings.SoundCacheEntries);
+        settings.SoundCacheEntries = Math.Clamp(settings.SoundCacheEntries, 0, AppSettings.MaxSoundCacheEntries);
         settings.TransliterationMaxChars = Math.Max(0, settings.TransliterationMaxChars);
         settings.AutoInsightsMaxChars = Math.Max(0, settings.AutoInsightsMaxChars);
         if (!Enum.IsDefined(settings.AutoInsightsModel)) settings.AutoInsightsModel = AutoInsightsModelMode.ActiveTier;

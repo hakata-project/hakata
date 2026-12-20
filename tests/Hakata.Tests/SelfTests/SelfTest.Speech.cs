@@ -1282,4 +1282,1071 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    sealed class FailingWaveIn : IWaveIn
+    {
+        public WaveFormat WaveFormat { get; set; } = new(MicrophoneRecorder.SampleRate, 16, 1);
+        public event EventHandler<WaveInEventArgs>? DataAvailable;
+        public event EventHandler<StoppedEventArgs>? RecordingStopped;
+        public int StopCalls { get; private set; }
+        public int DisposeCalls { get; private set; }
+        public void StartRecording() { }
+        public void StopRecording()
+        {
+            StopCalls++;
+            throw new InvalidOperationException("device disconnected during stop");
+        }
+        public void Dispose()
+        {
+            DisposeCalls++;
+            throw new InvalidOperationException("device disconnected during dispose");
+        }
+        public void EmitUnused()
+        {
+            DataAvailable?.Invoke(this, new WaveInEventArgs([], 0));
+            RecordingStopped?.Invoke(this, new StoppedEventArgs());
+        }
+    }
+
+    sealed class EventfulRecorder : IAudioRecorder
+    {
+        public bool IsRecording { get; private set; }
+        public event Action<AudioStopReason, Exception?>? RecordingStopped;
+        public void Start() => IsRecording = true;
+        public byte[] Stop()
+        {
+            IsRecording = false;
+            RecordingStopped?.Invoke(AudioStopReason.Normal, null);
+            return Wav.FromPcm([], MicrophoneRecorder.SampleRate, 1, 16);
+        }
+        public void RaiseStop(AudioStopReason reason, Exception? ex)
+        {
+            IsRecording = false;
+            RecordingStopped?.Invoke(reason, ex);
+        }
+        public void Dispose() => IsRecording = false;
+    }
+
+    [Fact]
+    public void MicrophoneRecorderStopReasonsAndSafeDeviceDisposal()
+    {
+        Assert.Equal(
+            [AudioStopReason.Normal, AudioStopReason.DeviceError, AudioStopReason.MaxDurationReached],
+            Enum.GetValues<AudioStopReason>());
+
+        // Interface default event accessors and custom recorder stop reasons.
+        IAudioRecorder defaultRecorder = new FakeRecorder();
+        Action<AudioStopReason, Exception?> noopHandler = (_, _) => { };
+        defaultRecorder.RecordingStopped += noopHandler;
+        defaultRecorder.RecordingStopped -= noopHandler;
+
+        var eventful = new EventfulRecorder();
+        var observed = new System.Collections.Generic.List<(AudioStopReason Reason, Exception? Ex)>();
+        eventful.RecordingStopped += (r, ex) => observed.Add((r, ex));
+        eventful.Start();
+        var deviceEx = new IOException("mic unplugged");
+        eventful.RaiseStop(AudioStopReason.DeviceError, deviceEx);
+        eventful.RaiseStop(AudioStopReason.MaxDurationReached, null);
+        Assert.Equal(2, observed.Count);
+        Assert.Equal(AudioStopReason.DeviceError, observed[0].Reason);
+        Assert.Same(deviceEx, observed[0].Ex);
+        Assert.Equal(AudioStopReason.MaxDurationReached, observed[1].Reason);
+        Assert.Null(observed[1].Ex);
+
+        // Idle MicrophoneRecorder Stop/Dispose never throws and emits a valid empty WAV header.
+        using var idleRecorder = new MicrophoneRecorder();
+        Assert.False(idleRecorder.IsRecording);
+        var idleWav = idleRecorder.Stop();
+        Assert.Equal(Wav.HeaderBytes, idleWav.Length);
+        idleRecorder.Dispose();
+        idleRecorder.Dispose();
+
+        // Active session whose underlying IWaveIn throws on StopRecording and Dispose still yields buffered PCM as WAV.
+        var sessionType = typeof(MicrophoneRecorder).GetNestedType("RecordingSession",
+            System.Reflection.BindingFlags.NonPublic)!;
+        var activeField = typeof(MicrophoneRecorder).GetField("active",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var mic = new FailingWaveIn();
+        var pcm = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var ms = new MemoryStream();
+        ms.Write(pcm);
+        var session = Activator.CreateInstance(sessionType, mic, ms)!;
+        var stoppedSignal = (ManualResetEventSlim)sessionType.GetField("StoppedSignal")!.GetValue(session)!;
+        stoppedSignal.Set();
+
+        using var recorder = new MicrophoneRecorder();
+        activeField.SetValue(recorder, session);
+        Assert.True(recorder.IsRecording);
+
+        var wav = recorder.Stop();
+        Assert.False(recorder.IsRecording);
+        Assert.Equal(Wav.HeaderBytes + pcm.Length, wav.Length);
+        Assert.Equal(pcm, wav.AsSpan(Wav.HeaderBytes).ToArray());
+        Assert.Equal(1, mic.DisposeCalls);
+    }
+
+    sealed class FakeWavePlayer : IWavePlayer
+    {
+        public PlaybackState PlaybackState { get; private set; }
+        public float Volume { get; set; } = 1f;
+        public WaveFormat OutputWaveFormat { get; } = new(16000, 16, 1);
+        public int StopCalls;
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+        public void Init(IWaveProvider waveProvider) { }
+        public void Play() => PlaybackState = PlaybackState.Playing;
+        public void Pause() => PlaybackState = PlaybackState.Paused;
+        public void Stop()
+        {
+            Interlocked.Increment(ref StopCalls);
+            PlaybackState = PlaybackState.Stopped;
+            PlaybackStopped?.Invoke(this, new StoppedEventArgs());
+        }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task SpeechPlayerExtensionsOwnershipIsolationAndCancellationSafety()
+    {
+        // 1. MIME -> extension mapping.
+        Assert.Equal(".ogg", SpeechPlayer.Extension("audio/ogg"));
+        Assert.Equal(".ogg", SpeechPlayer.Extension("audio/opus"));
+        Assert.Equal(".ogg", SpeechPlayer.Extension(" AUDIO/OGG; codecs=opus "));
+        Assert.Equal(".flac", SpeechPlayer.Extension("audio/flac"));
+        Assert.Equal(".webm", SpeechPlayer.Extension("audio/webm"));
+        Assert.Equal(".m4a", SpeechPlayer.Extension("audio/mp4"));
+        Assert.Equal(".m4a", SpeechPlayer.Extension("audio/m4a"));
+        Assert.Equal(".m4a", SpeechPlayer.Extension("audio/aac"));
+        Assert.Equal(".wav", SpeechPlayer.Extension("audio/wav"));
+        Assert.Equal(".wav", SpeechPlayer.Extension("audio/x-wav"));
+        Assert.Equal(".wav", SpeechPlayer.Extension("audio/wave"));
+        Assert.Equal(".aiff", SpeechPlayer.Extension("audio/aiff"));
+        Assert.Equal(".aiff", SpeechPlayer.Extension("audio/x-aiff"));
+        Assert.Equal(".mp3", SpeechPlayer.Extension("audio/mpeg"));
+        Assert.Equal(".mp3", SpeechPlayer.Extension(""));
+        Assert.Equal(".mp3", SpeechPlayer.Extension(null));
+
+        // 2. StopOwned / PlayOwned ownership isolation and preemption on SpeechPlayer.
+        await WithTempHomeAsync(async _ =>
+        {
+            using var player = new SpeechPlayer(new AppSettings());
+            var owner1 = new object();
+            var owner2 = new object();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var activeOutputField = typeof(SpeechPlayer).GetField("activeOutput", flags)!;
+            var activeDoneField = typeof(SpeechPlayer).GetField("activeDone", flags)!;
+            var activeOwnerField = typeof(SpeechPlayer).GetField("activeOwner", flags)!;
+
+            var fakeOut = new FakeWavePlayer();
+            fakeOut.Play();
+            using var done1 = new ManualResetEventSlim(false);
+            activeOutputField.SetValue(player, fakeOut);
+            activeDoneField.SetValue(player, done1);
+            activeOwnerField.SetValue(player, owner1);
+
+            // Another owner's StopOwned must NOT touch owner1's active playback.
+            player.StopOwned(owner2);
+            Assert.True(player.IsPlaying);
+            Assert.Equal(0, fakeOut.StopCalls);
+            Assert.False(done1.IsSet);
+
+            // Owner1's StopOwned stops and clears active playback.
+            player.StopOwned(owner1);
+            Assert.False(player.IsPlaying);
+            Assert.Equal(1, fakeOut.StopCalls);
+            Assert.True(done1.IsSet);
+
+            // PlayOwned by owner2 preempts owner1's active playback and signals it.
+            var fakeOutPreempt = new FakeWavePlayer();
+            fakeOutPreempt.Play();
+            using var donePreempt = new ManualResetEventSlim(false);
+            using var preemptCts = new CancellationTokenSource();
+            fakeOutPreempt.PlaybackStopped += (_, _) => preemptCts.Cancel();
+            activeOutputField.SetValue(player, fakeOutPreempt);
+            activeDoneField.SetValue(player, donePreempt);
+            activeOwnerField.SetValue(player, owner1);
+
+            Assert.False(player.PlayOwned([1, 2, 3], "audio/mpeg", preemptCts.Token, owner2));
+            Assert.Equal(1, fakeOutPreempt.StopCalls);
+            Assert.True(donePreempt.IsSet);
+
+            // Pre-cancelled token returns false without throwing or playing.
+            using var preCancelled = new CancellationTokenSource();
+            preCancelled.Cancel();
+            Assert.False(player.PlayOwned([1, 2, 3], "audio/wav", preCancelled.Token, owner1));
+            Assert.False(player.IsPlaying);
+
+            // Already-disposed CTS and concurrent CTS cancel/dispose while calling PlayOwned/PlayCancellable are ObjectDisposedException-safe.
+            var tinyWav = Wav.FromPcm(new byte[320], MicrophoneRecorder.SampleRate, 1, 16);
+            using (var disposedCts = new CancellationTokenSource())
+            {
+                disposedCts.Cancel();
+                var disposedToken = disposedCts.Token;
+                disposedCts.Dispose();
+                Assert.False(player.PlayOwned(tinyWav, "audio/wav", disposedToken, owner2));
+            }
+
+            var raceTasks = Enumerable.Range(0, 16).Select(async i =>
+            {
+                using var cts = new CancellationTokenSource();
+                var token = cts.Token;
+                var cancelTask = Task.Run(() =>
+                {
+                    cts.Cancel();
+                    cts.Dispose();
+                });
+                var playTask = Task.Run(() =>
+                {
+                    try
+                    {
+                        var owner = new object();
+                        if ((i & 1) == 0)
+                            player.PlayOwned(tinyWav, "audio/wav", token, owner);
+                        else
+                            player.PlayCancellable(tinyWav, "audio/wav", token);
+                    }
+                    catch (InvalidDataException) { }
+                    catch (IOException) { }
+                    catch (NAudio.MmException) { }
+                    catch (System.Runtime.InteropServices.COMException) { }
+                });
+                await Task.WhenAll(cancelTask, playTask);
+            });
+            await Task.WhenAll(raceTasks);
+
+            // Real PlayOwned preemption check when a Windows wave output device is available.
+            if (OperatingSystem.IsWindows() && WaveOut.DeviceCount > 0)
+            {
+                var longWav = Wav.FromPcm(new byte[MicrophoneRecorder.SampleRate * 2 * 3], MicrophoneRecorder.SampleRate, 1, 16);
+                bool? firstCompletedNormally = null;
+                var firstStarted = Task.Run(() =>
+                {
+                    try
+                    {
+                        firstCompletedNormally = player.PlayOwned(longWav, "audio/wav", TestContext.Current.CancellationToken, owner1);
+                    }
+                    catch (NAudio.MmException)
+                    {
+                        firstCompletedNormally = null;
+                    }
+                });
+                for (var i = 0; i < 60 && !player.IsPlaying; i++)
+                    await Task.Delay(25, TestContext.Current.CancellationToken);
+                if (player.IsPlaying)
+                {
+                    using var stopSecond = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
+                    player.PlayOwned(longWav, "audio/wav", stopSecond.Token, owner2);
+                    await firstStarted;
+                    Assert.Equal(false, firstCompletedNormally);
+                }
+                else
+                {
+                    player.Stop();
+                    await firstStarted;
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public async Task SoundCacheConcurrentGetPutPruneAndPreservation()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-soundcache-conc-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var cache = new SoundCache(dir);
+            var anchorKey = SoundCache.Key("https://api.example.com/v1", "", "tts-1", "nova", "anchor");
+            var anchorBytes = new byte[] { 10, 20, 30, 40 };
+            cache.Put("keepanchor", anchorKey, anchorBytes, "audio/mpeg");
+            cache.Put("keepother", anchorKey, [1, 2, 3], "audio/wav");
+            cache.Put("dropentry", anchorKey, [4, 5, 6], "audio/mpeg");
+
+            // Synchronous Prune removes unkept entries and preserves kept entries.
+            cache.Prune(["keepanchor", "keepother"]);
+            var kept = cache.Get("keepanchor", anchorKey);
+            Assert.NotNull(kept);
+            Assert.Equal(anchorBytes, kept!.Value.Audio);
+            Assert.Equal("audio/mpeg", kept.Value.MimeType);
+            Assert.NotNull(cache.Get("keepother", anchorKey));
+            Assert.Null(cache.Get("dropentry", anchorKey));
+
+            // Concurrent Get / Put / Prune must not throw IOException sharing violations or corrupt kept clips.
+            var workers = Enumerable.Range(0, 8).Select(worker => Task.Run(() =>
+            {
+                var key = SoundCache.Key("https://api.example.com/v1", "", "tts-1", "alloy", $"text-{worker}");
+                for (var iter = 0; iter < 20; iter++)
+                {
+                    cache.Put($"w{worker}", key, [(byte)worker, (byte)iter, 99], "audio/mpeg");
+                    _ = cache.Get($"w{worker}", key);
+                    _ = cache.Get("keepanchor", anchorKey);
+                    if ((iter & 3) == 0)
+                        cache.Prune(["keepanchor", "w0", "w1", "w2", "w3"]);
+                }
+            }));
+            await Task.WhenAll(workers);
+
+            var after = cache.Get("keepanchor", anchorKey);
+            Assert.NotNull(after);
+            Assert.Equal(anchorBytes, after!.Value.Audio);
+            Assert.Equal("audio/mpeg", after.Value.MimeType);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    sealed class SpeechEdgeHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handle) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            handle(request, cancellationToken);
+    }
+
+    [Fact]
+    public async Task ProviderSpeechCatalogTimeoutRetryErrorBodiesUnsafeLinksAndMultipart400()
+    {
+        var clip = Encoding.ASCII.GetBytes("ID3-speech-bytes");
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://speech.example.com/v1", ApiKey = "k", Model = "m" }],
+            SoundModel = "tts-1",
+            SpeechModel = "whisper-1",
+        };
+
+        // 1. Bounded 10s /audio/models catalog timeout does not hang SpeakAsync and remains uncached for retry.
+        var catalogAttempts = 0;
+        using (var timeoutHttp = new HttpClient(new SpeechEdgeHandler(async (req, ct) =>
+        {
+            if (req.Method == HttpMethod.Get && req.RequestUri!.AbsolutePath.EndsWith("/audio/models", StringComparison.Ordinal))
+            {
+                if (Interlocked.Increment(ref catalogAttempts) == 1)
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"models\":[{\"id\":\"tts-1\",\"pricing\":{\"billing_unit\":\"per_m_chars\",\"price_per_m_chars\":100}}]}",
+                        Encoding.UTF8, "application/json"),
+                };
+            }
+            var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(clip) };
+            res.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/mpeg");
+            return res;
+        })))
+        {
+            var provider = new OpenAiCompatibleProvider(timeoutHttp, settings);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var (_, _, cost1) = await provider.SpeakAsync("Hello", TestContext.Current.CancellationToken);
+            sw.Stop();
+            Assert.Equal(0d, cost1);
+            Assert.True(sw.Elapsed >= TimeSpan.FromSeconds(8) && sw.Elapsed < TimeSpan.FromSeconds(20),
+                $"Expected bounded ~10s catalog probe timeout, elapsed {sw.Elapsed}");
+
+            var (_, _, cost2) = await provider.SpeakAsync("Hello", TestContext.Current.CancellationToken);
+            Assert.Equal(2, catalogAttempts);
+            Assert.Equal(5 / 1_000_000d * 100d, cost2, precision: 9);
+        }
+
+        // 2. application/problem+json, *+json, and '{'-prefixed payloads are parsed as errors, never played as audio.
+        foreach (var (contentType, bodyText, expectedSnippet) in new (string? ContentType, string Body, string Expected)[]
+                 {
+                     ("application/problem+json", "{\"error\":{\"message\":\"problem json failure\"}}", "problem json failure"),
+                     ("application/vnd.api+json", "{\"message\":\"vendor plus json error\"}", "vendor plus json error"),
+                     ("application/octet-stream", "\uFEFF  {\"error\":\"bom json payload\"}", "bom json payload"),
+                     (null, "  \n{\"message\":\"untyped json payload\"}", "untyped json payload"),
+                 })
+        {
+            using var errHttp = new HttpClient(new SpeechEdgeHandler((_, _) =>
+            {
+                var content = new ByteArrayContent(Encoding.UTF8.GetBytes(bodyText));
+                if (contentType is not null)
+                    content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            }));
+            var provider = new OpenAiCompatibleProvider(errHttp, settings);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                provider.SpeakAsync("Hello", TestContext.Current.CancellationToken));
+            Assert.Contains(expectedSnippet, ex.Message);
+        }
+
+        // 3. LinkGuard rejects plain HTTP and private IP audio URLs with Errors_SpeechUnsafeAudioUrl.
+        foreach (var unsafeUrl in new[]
+                 {
+                     "http://cdn.example.com/clip.mp3",
+                     "https://127.0.0.1/clip.mp3",
+                     "https://10.0.0.1/clip.mp3",
+                 })
+        {
+            using var linkHttp = new HttpClient(new SpeechEdgeHandler((_, _) =>
+            {
+                var json = "{\"audio\":{\"url\":\"" + unsafeUrl + "\"}}";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json"),
+                });
+            }));
+            var provider = new OpenAiCompatibleProvider(linkHttp, settings);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                provider.SpeakAsync("Hello", TestContext.Current.CancellationToken));
+            Assert.Equal(Loc.T("Errors_SpeechUnsafeAudioUrl"), ex.Message);
+        }
+
+        // 4. Multipart 400 error is preserved when the JSON fallback returns 404 or 415.
+        var wav = Wav.FromPcm(new byte[320], 16000, 1, 16);
+        foreach (var fallbackStatus in new[] { HttpStatusCode.NotFound, HttpStatusCode.UnsupportedMediaType })
+        {
+            using var mpHttp = new HttpClient(new SpeechEdgeHandler((req, _) =>
+            {
+                if (req.Content is MultipartFormDataContent)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("{\"error\":{\"message\":\"invalid audio encoding\"}}", Encoding.UTF8, "application/json"),
+                    });
+                }
+                return Task.FromResult(new HttpResponseMessage(fallbackStatus)
+                {
+                    Content = new StringContent("fallback rejected"),
+                });
+            }));
+            var provider = new OpenAiCompatibleProvider(mpHttp, settings);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                provider.TranscribeAsync(wav, TestContext.Current.CancellationToken));
+            Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+            Assert.Contains("invalid audio encoding", ex.Message);
+        }
+    }
+
+    [Fact]
+    public void ProviderErrorsSettingsTabForSpeechRouting()
+    {
+        var rateLimited = new HttpRequestException("429", null, HttpStatusCode.TooManyRequests);
+        Assert.Equal(ProviderErrors.SpeechTab, ProviderErrors.SettingsTabForSpeech(rateLimited, hasCustomUrl: false));
+        Assert.Equal(ProviderErrors.SpeechTab, ProviderErrors.SettingsTabForSpeech(rateLimited, hasCustomUrl: true));
+
+        var notFound = new HttpRequestException("404", null, HttpStatusCode.NotFound);
+        Assert.Equal(ProviderErrors.SpeechTab, ProviderErrors.SettingsTabForSpeech(notFound, hasCustomUrl: true));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(notFound, hasCustomUrl: false));
+
+        var badRequest = new HttpRequestException("400", null, HttpStatusCode.BadRequest);
+        Assert.Equal(ProviderErrors.SpeechTab, ProviderErrors.SettingsTabForSpeech(badRequest, hasCustomUrl: true));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(badRequest, hasCustomUrl: false));
+
+        var transport = new HttpRequestException("unreachable", new IOException("conn refused"));
+        Assert.Equal(ProviderErrors.SpeechTab, ProviderErrors.SettingsTabForSpeech(transport, hasCustomUrl: true));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(transport, hasCustomUrl: false));
+
+        var unauthorized = new HttpRequestException("401", null, HttpStatusCode.Unauthorized);
+        var forbidden = new HttpRequestException("403", null, HttpStatusCode.Forbidden);
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(unauthorized, hasCustomUrl: true));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(forbidden, hasCustomUrl: true));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(unauthorized, hasCustomUrl: false));
+        Assert.Equal(ProviderErrors.ProvidersTab, ProviderErrors.SettingsTabForSpeech(forbidden, hasCustomUrl: false));
+
+        var serverError = new HttpRequestException("502", null, HttpStatusCode.BadGateway);
+        Assert.Null(ProviderErrors.SettingsTabForSpeech(serverError, hasCustomUrl: true));
+    }
+
+    sealed class ControlledRecorder : IAudioRecorder
+    {
+        public bool IsRecording { get; private set; }
+        public int StartCalls { get; private set; }
+        public int StopCalls { get; private set; }
+        public byte[] NextAudio { get; set; } = Wav.FromPcm(new byte[3200], MicrophoneRecorder.SampleRate, 1, 16);
+        public event Action<AudioStopReason, Exception?>? RecordingStopped;
+        public int SubscriberCount => RecordingStopped?.GetInvocationList().Length ?? 0;
+
+        public void Start()
+        {
+            StartCalls++;
+            IsRecording = true;
+        }
+
+        public byte[] Stop()
+        {
+            StopCalls++;
+            IsRecording = false;
+            return NextAudio;
+        }
+
+        public void EmitStopped(AudioStopReason reason, Exception? ex = null) =>
+            RecordingStopped?.Invoke(reason, ex);
+
+        public void Dispose() => IsRecording = false;
+    }
+
+    sealed class ControlledSpeechProvider : ISpeechProvider
+    {
+        public Func<byte[], CancellationToken, Task<string>>? OnTranscribe { get; set; }
+        public Func<string, CancellationToken, Task<(byte[] Audio, string MimeType, double Cost)>>? OnSpeak { get; set; }
+        public int SpeakCalls { get; private set; }
+        public int TranscribeCalls { get; private set; }
+
+        public Task<string> TranscribeAsync(byte[] wav, CancellationToken ct, Action<double>? onCost = null)
+        {
+            TranscribeCalls++;
+            return OnTranscribe is not null
+                ? OnTranscribe(wav, ct)
+                : Task.FromResult("transcribed");
+        }
+
+        public Task<(byte[] Audio, string MimeType, double Cost)> SpeakAsync(string text, CancellationToken ct)
+        {
+            SpeakCalls++;
+            return OnSpeak is not null
+                ? OnSpeak(text, ct)
+                : Task.FromResult((new byte[] { 1, 2, 3, 4 }, "audio/mpeg", 0.01));
+        }
+    }
+
+    sealed class OutcomeSpeechPlayer : ISpeechPlayer
+    {
+        public bool IsPlaying { get; private set; }
+        public Func<byte[], string, CancellationToken, object, bool>? OnPlayOwned { get; set; }
+        public readonly System.Collections.Generic.List<object> StopOwnedOwners = [];
+        public object? ActiveOwner { get; set; }
+
+        public void Play(byte[] audio, string mimeType) { }
+        public void Stop() => IsPlaying = false;
+
+        public bool PlayOwned(byte[] audio, string mimeType, CancellationToken cancellationToken, object owner)
+        {
+            ActiveOwner = owner;
+            IsPlaying = true;
+            try
+            {
+                return OnPlayOwned is not null ? OnPlayOwned(audio, mimeType, cancellationToken, owner) : true;
+            }
+            finally
+            {
+                IsPlaying = false;
+                if (ReferenceEquals(ActiveOwner, owner))
+                    ActiveOwner = null;
+            }
+        }
+
+        public void StopOwned(object owner)
+        {
+            StopOwnedOwners.Add(owner);
+            if (ReferenceEquals(ActiveOwner, owner))
+                IsPlaying = false;
+        }
+
+        public void Dispose() => IsPlaying = false;
+    }
+
+    [Fact]
+    public async Task DictationDisposeIncompleteProviderStopReasonsAndCancelDiscardFlags()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers =
+                [
+                    new ProviderConfig { Name = "ChatOnly", BaseUrl = "https://chat.example/v1", Model = "m1" },
+                    new ProviderConfig { Name = "IncompleteSpeech", BaseUrl = "", Model = "" },
+                ],
+                SpeechProvider = "IncompleteSpeech",
+                SpeechUrl = "",
+            };
+            using var history = new History(home);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var recorder = new ControlledRecorder();
+            var speech = new ControlledSpeechProvider();
+            var statuses = new System.Collections.Generic.List<string>();
+            var lastStatus = "";
+            string? lastDetail = null;
+            var gotError = false;
+            int? gotTab = null;
+            var appended = "";
+
+            var sink = new StatusSink(
+                s => { lastStatus = s; statuses.Add(s); },
+                e => gotError = e,
+                d => lastDetail = d,
+                t => gotTab = t);
+
+            // 1. Incomplete SpeechProvider with empty BaseUrl (even when HasProvider == true) and empty SpeechUrl blocks up front.
+            using (var incompleteVm = new DictationViewModel(recorder, speech, coordinator, settings, sink,
+                       t => appended += t, _ => { }))
+            {
+                await incompleteVm.ToggleMicCommand.ExecuteAsync(null);
+                Assert.False(incompleteVm.IsRecording);
+                Assert.Equal(0, recorder.StartCalls);
+                Assert.True(gotError);
+                Assert.Equal(Loc.T("VM_Dictation_NoProvider"), lastStatus);
+                Assert.Equal(ProviderErrors.SpeechTab, gotTab);
+            }
+
+            // 2. Dispose stops active recording, clears IsRecording, unsubscribes RecordingStopped, and cancels active transcription.
+            settings.SpeechProvider = "ChatOnly";
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var observedCt = CancellationToken.None;
+            speech.OnTranscribe = async (_, ct) =>
+            {
+                observedCt = ct;
+                started.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return "never";
+            };
+
+            var disposeVm = new DictationViewModel(recorder, speech, coordinator, settings, sink,
+                t => appended += t, _ => { });
+            Assert.Equal(1, recorder.SubscriberCount);
+            await disposeVm.ToggleMicCommand.ExecuteAsync(null);
+            Assert.True(disposeVm.IsRecording);
+            disposeVm.Dispose();
+            Assert.False(disposeVm.IsRecording);
+            Assert.Equal(1, recorder.StopCalls);
+            Assert.Equal(0, recorder.SubscriberCount);
+
+            // Late RecordingStopped event after Dispose is ignored.
+            gotError = false;
+            recorder.EmitStopped(AudioStopReason.DeviceError, new IOException("late"));
+            Assert.False(gotError);
+
+            var disposeVm2 = new DictationViewModel(recorder, speech, coordinator, settings, sink,
+                t => appended += t, _ => { });
+            await disposeVm2.ToggleMicCommand.ExecuteAsync(null);
+            var inFlight = disposeVm2.ToggleMicCommand.ExecuteAsync(null);
+            await WithTimeout(started.Task, "dictation transcribe start");
+            lastStatus = "keep-status";
+            disposeVm2.Dispose();
+            await WithTimeout(inFlight, "dictation dispose cancels transcribe");
+            Assert.True(observedCt.IsCancellationRequested);
+            Assert.Equal("keep-status", lastStatus);
+
+            // 3. AudioStopReason.DeviceError and AudioStopReason.MaxDurationReached handling.
+            using var eventVm = new DictationViewModel(recorder, speech, coordinator, settings, sink,
+                t => appended += t, _ => { });
+            await eventVm.ToggleMicCommand.ExecuteAsync(null);
+            Assert.True(eventVm.IsRecording);
+            var stopsBeforeError = recorder.StopCalls;
+            recorder.EmitStopped(AudioStopReason.DeviceError, new IOException("mic unplugged"));
+            Assert.False(eventVm.IsRecording);
+            Assert.Equal(stopsBeforeError + 1, recorder.StopCalls);
+            Assert.True(gotError);
+            Assert.Equal(Loc.T("VM_Dictation_DeviceError"), lastStatus);
+            Assert.Equal("mic unplugged", lastDetail);
+
+            var maxDurGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var maxDurStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            speech.OnTranscribe = async (_, _) =>
+            {
+                maxDurStarted.TrySetResult();
+                await maxDurGate.Task;
+                return "max duration take";
+            };
+            await eventVm.ToggleMicCommand.ExecuteAsync(null);
+            Assert.True(eventVm.IsRecording);
+            statuses.Clear();
+            appended = "";
+            recorder.EmitStopped(AudioStopReason.MaxDurationReached);
+            await WithTimeout(maxDurStarted.Task, "max duration transcribe started");
+            Assert.False(eventVm.IsRecording);
+            Assert.Contains(Loc.T("VM_Dictation_MaxDurationReached"), statuses);
+            maxDurGate.TrySetResult();
+            await WithTimeout(coordinator.UntilIdleAsync(), "max duration transcribe finished");
+            Assert.Equal("max duration take", appended);
+
+            // 4. Cancel(false) clears stale silentCancel, and DiscardRecording(silent: true) preserves status & no-ops when idle.
+            var idleStops = recorder.StopCalls;
+            lastStatus = "idle-keep";
+            eventVm.DiscardRecording(silent: false);
+            eventVm.DiscardRecording(silent: true);
+            Assert.Equal(idleStops, recorder.StopCalls);
+            Assert.Equal("idle-keep", lastStatus);
+
+            await eventVm.ToggleMicCommand.ExecuteAsync(null);
+            lastStatus = "silent-keep";
+            eventVm.DiscardRecording(silent: true);
+            Assert.False(eventVm.IsRecording);
+            Assert.Equal(idleStops + 1, recorder.StopCalls);
+            Assert.Equal("silent-keep", lastStatus);
+
+            // Set silentCancel while idle, then start transcription and call Cancel(silent: false).
+            eventVm.Cancel(silent: true);
+            var cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            speech.OnTranscribe = async (_, ct) =>
+            {
+                cancelStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return "";
+            };
+            await eventVm.ToggleMicCommand.ExecuteAsync(null);
+            var cancelTask = eventVm.ToggleMicCommand.ExecuteAsync(null);
+            await WithTimeout(cancelStarted.Task, "cancel reset start");
+            eventVm.Cancel(silent: false);
+            await WithTimeout(cancelTask, "cancel reset finish");
+            Assert.Equal(Loc.T("VM_Dictation_Cancelled"), lastStatus);
+        });
+    }
+
+    [Fact]
+    public async Task SpeakViewModelSerializationExportSilenceRouteGuardCacheLimitAndOwnership()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://tts.example/v1", Model = "m" }],
+                SoundModel = "tts-1",
+                SoundVoice = "nova",
+                CacheSound = true,
+                SoundCacheEntries = 20,
+            };
+            using var history = new History(home);
+            var entry = new HistoryEntry { Source = "hi", Output = "Hallo" };
+            history.Add(entry);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var speech = new ControlledSpeechProvider();
+            var player = new OutcomeSpeechPlayer();
+            var lastStatus = "";
+            string? lastDetail = null;
+            var gotError = false;
+            int? gotTab = null;
+            var sink = new StatusSink(
+                s => lastStatus = s,
+                e => gotError = e,
+                d => lastDetail = d,
+                t => gotTab = t);
+
+            // 1. Concurrent Run() and ClipForExportAsync() serialize RenderAsync and avoid double-billing.
+            var speakStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var speakRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            speech.OnSpeak = async (_, ct) =>
+            {
+                speakStarted.TrySetResult();
+                await speakRelease.Task.WaitAsync(ct);
+                return ([9, 8, 7], "audio/mpeg", 0.02);
+            };
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => entry, () => "Hallo",
+                       sink, (e, c) => { if (e is not null && c > 0) history.AddCost(e, c); }, coordinator))
+            {
+                var playTask = vm.ToggleCommand.ExecuteAsync(null);
+                await WithTimeout(speakStarted.Task, "concurrent speak render started");
+                Assert.True(vm.IsFetching);
+
+                var exportTask = vm.ClipForExportAsync();
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+                Assert.Equal(1, speech.SpeakCalls);
+
+                speakRelease.TrySetResult();
+                await WithTimeout(exportTask, "concurrent export");
+                var exported = await exportTask;
+                await WithTimeout(playTask, "concurrent play");
+                Assert.NotNull(exported);
+                Assert.Equal([9, 8, 7], exported!.Value.Audio);
+                Assert.Equal(1, speech.SpeakCalls);
+                Assert.Equal(0.02, entry.Cost, precision: 9);
+                Assert.False(vm.IsFetching);
+                Assert.False(vm.IsExporting);
+                Assert.False(vm.IsSpeaking);
+            }
+
+            // 2. ClipForExportAsync honors silentCancel without overwriting caller status.
+            history.Clear();
+            var exportEntry = new HistoryEntry { Source = "hi2", Output = "Welt" };
+            history.Add(exportEntry);
+            var exportStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            speech.OnSpeak = async (_, ct) =>
+            {
+                exportStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return ([], "audio/mpeg", 0);
+            };
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => exportEntry, () => "Welt",
+                       sink, (_, _) => { }, coordinator))
+            {
+                var exportTask = vm.ClipForExportAsync();
+                await WithTimeout(exportStarted.Task, "export silent cancel start");
+                lastStatus = "caller-status";
+                vm.Cancel(silent: true);
+                await WithTimeout(exportTask, "export silent cancel finish");
+                var result = await exportTask;
+                Assert.Null(result);
+                Assert.Equal("caller-status", lastStatus);
+                Assert.False(vm.IsExporting);
+            }
+
+            // 3. Missing SoundUrl + empty SoundRoute.BaseUrl blocks Run() and ClipForExportAsync() up front.
+            var callsBeforeNoRoute = speech.SpeakCalls;
+            settings.Providers =
+            [
+                new ProviderConfig { Name = "ChatOnly", BaseUrl = "https://chat.example/v1", Model = "m" },
+                new ProviderConfig { Name = "EmptySound", BaseUrl = "", Model = "" },
+            ];
+            settings.SoundProvider = "EmptySound";
+            settings.SoundUrl = "";
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => exportEntry, () => "Welt",
+                       sink, (_, _) => { }, coordinator))
+            {
+                gotError = false;
+                gotTab = null;
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.True(gotError);
+                Assert.Equal(Loc.T("VM_Speak_NoProvider"), lastStatus);
+                Assert.Equal(ProviderErrors.SpeechTab, gotTab);
+
+                gotError = false;
+                gotTab = null;
+                var clip = await vm.ClipForExportAsync();
+                Assert.Null(clip);
+                Assert.True(gotError);
+                Assert.Equal(Loc.T("VM_Speak_NoProvider"), lastStatus);
+                Assert.Equal(ProviderErrors.SpeechTab, gotTab);
+                Assert.Equal(callsBeforeNoRoute, speech.SpeakCalls);
+            }
+
+            // 4. RenderAsync skips cache.Put when SoundCacheEntries == 0 && !entry.Favorite, but caches when Favorite == true.
+            settings.SoundProvider = "ChatOnly";
+            settings.SoundCacheEntries = 0;
+            settings.CacheSound = true;
+            var cacheDir = Path.Combine(home, "sound-cache");
+            var cacheTestEntry = new HistoryEntry { Source = "s", Output = "CacheRule", Favorite = false };
+            history.Add(cacheTestEntry);
+            speech.OnSpeak = (_, _) => Task.FromResult((new byte[] { 5, 6, 7 }, "audio/mpeg", 0d));
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => cacheTestEntry, () => "CacheRule",
+                       sink, (_, _) => { }, coordinator))
+            {
+                var before = speech.SpeakCalls;
+                await vm.ToggleCommand.ExecuteAsync(null);
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.Equal(before + 2, speech.SpeakCalls);
+                Assert.Equal(0, Directory.Exists(cacheDir) ? Directory.GetFiles(cacheDir, cacheTestEntry.Id + "-*.audio").Length : 0);
+
+                cacheTestEntry.Favorite = true;
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.Equal(before + 3, speech.SpeakCalls);
+                Assert.Single(Directory.GetFiles(cacheDir, cacheTestEntry.Id + "-*.audio"));
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.Equal(before + 3, speech.SpeakCalls);
+                Assert.Equal(Loc.T("VM_Speak_PlayedFromCache"), lastStatus);
+            }
+
+            // 5. PlayOwned returning false sets VM_Speak_PlaybackStopped; device exception sets VM_Speak_DeviceError.
+            settings.SoundCacheEntries = 20;
+            var outcomeEntry = new HistoryEntry { Source = "s", Output = "OutcomeTest" };
+            history.Add(outcomeEntry);
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => outcomeEntry, () => "OutcomeTest",
+                       sink, (_, _) => { }, coordinator))
+            {
+                player.OnPlayOwned = (_, _, _, _) => false;
+                gotError = false;
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.False(gotError);
+                Assert.Equal(Loc.T("VM_Speak_PlaybackStopped"), lastStatus);
+
+                // Also on cached playback when preempted/stopped.
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.False(gotError);
+                Assert.Equal(Loc.T("VM_Speak_PlaybackStopped"), lastStatus);
+
+                player.OnPlayOwned = (_, _, _, _) => throw new InvalidOperationException("audio device lost");
+                gotError = false;
+                await vm.ToggleCommand.ExecuteAsync(null);
+                Assert.True(gotError);
+                Assert.Equal(Loc.T("VM_Speak_DeviceError"), lastStatus);
+                Assert.Equal("audio device lost", lastDetail);
+            }
+
+            // 6. Dispose calls StopOwned(this) without stopping another SpeakViewModel's playback, and concurrent CTS dispose is safe.
+            var owner1Playing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var owner1Release = new ManualResetEventSlim(false);
+            player.OnPlayOwned = (_, _, ct, _) =>
+            {
+                owner1Playing.TrySetResult();
+                owner1Release.Wait(ct);
+                return true;
+            };
+            var sharedEntry = new HistoryEntry { Source = "s", Output = "Shared" };
+            history.Add(sharedEntry);
+            using var vmOwner1 = new SpeakViewModel(speech, settings, player, history, () => sharedEntry, () => "Shared",
+                sink, (_, _) => { }, coordinator);
+            var vmOwner2 = new SpeakViewModel(speech, settings, player, history, () => sharedEntry, () => "Shared",
+                sink, (_, _) => { }, coordinator);
+
+            var owner1Task = vmOwner1.ToggleCommand.ExecuteAsync(null);
+            await WithTimeout(owner1Playing.Task, "owner1 playback active");
+            Assert.Same(vmOwner1, player.ActiveOwner);
+            Assert.True(player.IsPlaying);
+
+            // Disposing vmOwner2 while idle does NOT stop vmOwner1's active playback.
+            vmOwner2.Dispose();
+            Assert.True(player.IsPlaying);
+            Assert.DoesNotContain(vmOwner1, player.StopOwnedOwners);
+
+            // Disposing vmOwner1 while speaking calls StopOwned(vmOwner1).
+            owner1Release.Set();
+            vmOwner1.Dispose();
+            await WithTimeout(owner1Task, "owner1 finished after dispose");
+            Assert.Contains(vmOwner1, player.StopOwnedOwners);
+
+            // Concurrent Dispose/Cancel/Toggle race safety.
+            var raceTasks = Enumerable.Range(0, 12).Select(async _ =>
+            {
+                var slowStart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var slowSpeech = new ControlledSpeechProvider
+                {
+                    OnSpeak = async (_, ct) =>
+                    {
+                        slowStart.TrySetResult();
+                        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                        return ([1], "audio/mpeg", 0d);
+                    },
+                };
+                var raceVm = new SpeakViewModel(slowSpeech, settings, new FakePlayer(), history, () => sharedEntry, () => "Race",
+                    sink, (_, _) => { }, coordinator);
+                var t1 = raceVm.ToggleCommand.ExecuteAsync(null);
+                var t2 = Task.Run(() => raceVm.Cancel(silent: true));
+                var t3 = Task.Run(() => raceVm.Dispose());
+                await Task.WhenAll(t1, t2, t3);
+            });
+            await WithTimeout(Task.WhenAll(raceTasks), "speak dispose race safety");
+        });
+    }
+
+    [Fact]
+    public async Task SpeakViewModelSilentCancelAndIdleCompletionIsolation()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://tts.example/v1", Model = "m" }],
+                SoundModel = "tts-1",
+                SoundVoice = "nova",
+                CacheSound = false,
+            };
+            using var history = new History(home);
+            var entry = new HistoryEntry { Source = "hi", Output = "Hallo" };
+            history.Add(entry);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var speech = new ControlledSpeechProvider();
+            var player = new OutcomeSpeechPlayer();
+            var statuses = new System.Collections.Generic.List<string>();
+            var lastStatus = "";
+            var sink = new StatusSink(s => { lastStatus = s; statuses.Add(s); }, _ => { });
+
+            // 1. ClipForExportAsync starting after Speak.Cancel(silent: true) must not clear silent cancellation for the unwinding Speak run.
+            var playStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var playRelease = new ManualResetEventSlim(false);
+            player.OnPlayOwned = (_, _, _, _) =>
+            {
+                playStarted.TrySetResult();
+                playRelease.Wait();
+                return false;
+            };
+            var exportGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var exportStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var call = 0;
+            speech.OnSpeak = async (_, ct) =>
+            {
+                if (Interlocked.Increment(ref call) == 1)
+                    return ([1, 2, 3], "audio/mpeg", 0d);
+                exportStarted.TrySetResult();
+                await exportGate.Task.WaitAsync(ct);
+                return ([4, 5, 6], "audio/mpeg", 0d);
+            };
+
+            using (var vm = new SpeakViewModel(speech, settings, player, history, () => entry, () => "Hallo",
+                       sink, (_, _) => { }, coordinator))
+            {
+                var speakTask = vm.ToggleCommand.ExecuteAsync(null);
+                await WithTimeout(playStarted.Task, "speak playback started");
+
+                vm.Cancel(silent: true);
+                statuses.Clear();
+                lastStatus = "caller-status";
+
+                var exportTask = vm.ClipForExportAsync();
+                await WithTimeout(exportStarted.Task, "export started after silent speak cancel");
+                playRelease.Set();
+                await WithTimeout(speakTask, "speak finished after silent cancel");
+
+                Assert.DoesNotContain(Loc.T("VM_Speak_PlaybackStopped"), statuses);
+
+                exportGate.TrySetResult();
+                await WithTimeout(exportTask, "export finished");
+            }
+        });
+    }
+
+    [Fact]
+    public async Task SpeakAndDictationCoordinatorIdleCoversPostProviderCallbacks()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://tts.example/v1", Model = "m" }],
+                SoundModel = "tts-1",
+                SoundVoice = "nova",
+                CacheSound = false,
+            };
+            using var history = new History(home);
+            var entry = new HistoryEntry { Source = "hi", Output = "Hallo" };
+            history.Add(entry);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var speech = new ControlledSpeechProvider();
+            var player = new OutcomeSpeechPlayer();
+            var recorder = new ControlledRecorder();
+            var sink = new StatusSink(_ => { }, _ => { });
+
+            bool? idleDuringSpeakAddCost = null;
+            using (var speakVm = new SpeakViewModel(speech, settings, player, history, () => entry, () => "Hallo",
+                       sink, (_, _) => idleDuringSpeakAddCost = coordinator.WhenIdleAsync().IsCompleted, coordinator))
+            {
+                await speakVm.ToggleCommand.ExecuteAsync(null);
+                Assert.Equal(false, idleDuringSpeakAddCost);
+                Assert.True(coordinator.WhenIdleAsync().IsCompleted);
+            }
+
+            bool? idleDuringDictationAppend = null;
+            using (var dictationVm = new DictationViewModel(recorder, speech, coordinator, settings, sink,
+                       _ => idleDuringDictationAppend = coordinator.WhenIdleAsync().IsCompleted, _ => { }))
+            {
+                await dictationVm.ToggleMicCommand.ExecuteAsync(null);
+                await dictationVm.ToggleMicCommand.ExecuteAsync(null);
+                Assert.Equal(false, idleDuringDictationAppend);
+                Assert.True(coordinator.WhenIdleAsync().IsCompleted);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task TranslateViewModelCancelSilentDictationPreservesCallerStatusWhileRecording()
+    {
+        await WithTempHomeAsync(async home =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "Cloud", BaseUrl = "https://api.example/v1", Model = "m" }],
+            };
+            using var history = new History(home);
+            using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, history);
+            var recorder = new ControlledRecorder();
+            var speech = new ControlledSpeechProvider();
+            var player = new OutcomeSpeechPlayer();
+            using var http = new HttpClient();
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, speech,
+                new OpenAiCompatibleProvider(http, settings), recorder, player);
+
+            await vm.Dictation.ToggleMicCommand.ExecuteAsync(null);
+            Assert.True(vm.Dictation.IsRecording);
+            vm.Status = "caller-status";
+
+            vm.Cancel(silentDictation: true);
+            Assert.False(vm.Dictation.IsRecording);
+            Assert.Equal("caller-status", vm.Status);
+        });
+    }
 }

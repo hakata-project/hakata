@@ -315,6 +315,9 @@
   <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
     <value>{0} に接続できませんでした - 接続状態と 設定 → プロバイダー のベース URL を確認してください</value>
   </data>
+  <data name="Errors_SpeechUnsafeAudioUrl" xml:space="preserve">
+    <value>プロバイダーが安全でない、またはブロックされた音声 URL を返しました</value>
+  </data>
   <data name="Footer_LongInput" xml:space="preserve">
     <value>長文入力 - 分割して翻訳します</value>
   </data>
@@ -3392,6 +3395,12 @@
   <data name="VM_Dictation_Cancelled" xml:space="preserve">
     <value>文字起こしをキャンセルしました</value>
   </data>
+  <data name="VM_Dictation_DeviceError" xml:space="preserve">
+    <value>マイクが予期せず停止しました。音声入力デバイスを確認してください。</value>
+  </data>
+  <data name="VM_Dictation_MaxDurationReached" xml:space="preserve">
+    <value>最大録音時間（5分）に達しました。文字起こし中…</value>
+  </data>
   <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
     <value>マイクを利用できません: {0}</value>
   </data>
@@ -3710,11 +3719,17 @@
   <data name="VM_Speak_AudioReady" xml:space="preserve">
     <value>音声を保存できます</value>
   </data>
+  <data name="VM_Speak_DeviceError" xml:space="preserve">
+    <value>音声の再生に失敗しました。音声出力デバイスを確認してください。</value>
+  </data>
   <data name="VM_Speak_ExportCancelled" xml:space="preserve">
     <value>エクスポートをキャンセルしました</value>
   </data>
   <data name="VM_Speak_Listen" xml:space="preserve">
     <value>再生</value>
+  </data>
+  <data name="VM_Speak_NoProvider" xml:space="preserve">
+    <value>音声合成プロバイダーが設定されていません。設定を開いて追加してください。</value>
   </data>
   <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
     <value>再生完了</value>

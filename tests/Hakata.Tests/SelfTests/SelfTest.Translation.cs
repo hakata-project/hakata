@@ -882,7 +882,11 @@ public partial class SelfTest
         try
         {
             Directory.CreateDirectory(dir);
-            var settings = new AppSettings { CacheSound = false };
+            var settings = new AppSettings
+            {
+                SoundUrl = "https://example.test/v1/audio/speech",
+                CacheSound = false,
+            };
             var history = new History(dir);
             var player = new FakePlayer();
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2544,7 +2548,7 @@ public partial class SelfTest
             Assert.False(vm2.Speak.IsFetching);
             Assert.False(vm2.Speak.IsSpeaking);
             Assert.False(vm2.Dictation.IsRecording);
-            Assert.NotEqual(Loc.T("VM_Speak_Stopped"), vm2.Status);
+            Assert.NotEqual(Loc.T("VM_Speak_PlaybackStopped"), vm2.Status);
             Assert.NotEqual(Loc.T("VM_Dictation_RecordingDiscarded"), vm2.Status);
 
             // 3. Masked translation honors outcome.Truncated and hides CanRetry when IsSecretBlocked.
@@ -2852,6 +2856,108 @@ public partial class SelfTest
             await Task.Delay(5, ct);
             onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
             yield return $"ok:{id}:{from}->{to}";
+        }
+    }
+
+    [Fact]
+    public async Task RestoreAndLoadFromQuickTranslateClearPartialChunkFailureAndNotifyActionStates()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-partial-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+            using var history = new History(dir);
+            var completed = new HistoryEntry { From = "en", To = "de", Source = "done", Output = "fertig" };
+            history.Add(completed);
+
+            var chunkCalls = 0;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) =>
+                {
+                    var call = Interlocked.Increment(ref chunkCalls);
+                    return StreamChunkOrFail(call, onUsage, ct);
+                },
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history)
+            {
+                ChunkThreshold = 20,
+                MaxChunkChars = 20,
+            };
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+            var notified = new List<string?>();
+            vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+
+            // 1. Trigger a partial chunked translation failure (chunk 1 succeeds, chunk 2 throws).
+            vm.InputText = "First chunk sentence.\n\nSecond chunk sentence.";
+            await vm.TranslateAsync();
+            Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+            Assert.True(vm.IsError);
+            Assert.False(vm.CanSpeak);
+            Assert.False(vm.CanExportSound);
+            Assert.False(vm.ExtrasEnabled);
+            Assert.False(vm.CanApplyInsight);
+
+            // Restoring a completed history entry clears isPartialFailure and notifies/re-enables all 4 properties.
+            notified.Clear();
+            vm.History.RestoreEntry(completed);
+            Assert.False(vm.IsError);
+            Assert.True(vm.CanSpeak);
+            Assert.True(vm.CanExportSound);
+            Assert.True(vm.ExtrasEnabled);
+            Assert.True(vm.CanApplyInsight);
+            Assert.Contains(nameof(TranslateViewModel.CanSpeak), notified);
+            Assert.Contains(nameof(TranslateViewModel.CanExportSound), notified);
+            Assert.Contains(nameof(TranslateViewModel.ExtrasEnabled), notified);
+            Assert.Contains(nameof(TranslateViewModel.CanApplyInsight), notified);
+
+            // 2. Re-trigger partial chunked translation failure, then verify LoadFromQuickTranslate clears it too.
+            chunkCalls = 0;
+            vm.InputText = "First chunk sentence.\n\nSecond chunk sentence.";
+            await vm.TranslateAsync();
+            Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+            Assert.False(vm.CanSpeak);
+            Assert.False(vm.CanExportSound);
+            Assert.False(vm.ExtrasEnabled);
+            Assert.False(vm.CanApplyInsight);
+
+            notified.Clear();
+            vm.LoadFromQuickTranslate("Quick source", "en", "de", entry: null, outputOverride: "Schnelle Ausgabe");
+            Assert.False(vm.IsError);
+            Assert.True(vm.CanSpeak);
+            Assert.True(vm.CanExportSound);
+            Assert.True(vm.ExtrasEnabled);
+            Assert.True(vm.CanApplyInsight);
+            Assert.Contains(nameof(TranslateViewModel.CanSpeak), notified);
+            Assert.Contains(nameof(TranslateViewModel.CanExportSound), notified);
+            Assert.Contains(nameof(TranslateViewModel.ExtrasEnabled), notified);
+            Assert.Contains(nameof(TranslateViewModel.CanApplyInsight), notified);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        static async IAsyncEnumerable<string> StreamChunkOrFail(int call, Action<TokenUsage>? onUsage,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            if (call == 1)
+            {
+                onUsage?.Invoke(new TokenUsage(10, 5, Estimated: false));
+                yield return "Erster Teil.";
+                yield break;
+            }
+            throw new HttpRequestException("chunk 2 failed");
         }
     }
 }

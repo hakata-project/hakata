@@ -315,6 +315,9 @@
   <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
     <value>Could not reach {0} - check the connection and the base URL in Settings → Providers</value>
   </data>
+  <data name="Errors_SpeechUnsafeAudioUrl" xml:space="preserve">
+    <value>the provider returned an unsafe or blocked audio URL</value>
+  </data>
   <data name="Footer_LongInput" xml:space="preserve">
     <value>Long input - will translate in chunks</value>
   </data>
@@ -3392,6 +3395,12 @@
   <data name="VM_Dictation_Cancelled" xml:space="preserve">
     <value>Transcription cancelled</value>
   </data>
+  <data name="VM_Dictation_DeviceError" xml:space="preserve">
+    <value>Microphone stopped unexpectedly. Check your audio input device.</value>
+  </data>
+  <data name="VM_Dictation_MaxDurationReached" xml:space="preserve">
+    <value>Maximum recording length (5 min) reached. Transcribing…</value>
+  </data>
   <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
     <value>Microphone unavailable: {0}</value>
   </data>
@@ -3710,11 +3719,17 @@
   <data name="VM_Speak_AudioReady" xml:space="preserve">
     <value>Audio ready to save</value>
   </data>
+  <data name="VM_Speak_DeviceError" xml:space="preserve">
+    <value>Audio playback failed. Check your audio output device.</value>
+  </data>
   <data name="VM_Speak_ExportCancelled" xml:space="preserve">
     <value>Export cancelled</value>
   </data>
   <data name="VM_Speak_Listen" xml:space="preserve">
     <value>Listen</value>
+  </data>
+  <data name="VM_Speak_NoProvider" xml:space="preserve">
+    <value>No sound provider configured. Open Settings to add one.</value>
   </data>
   <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
     <value>Playback finished</value>

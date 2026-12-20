@@ -208,8 +208,17 @@ public sealed partial class TranslateViewModel
         SetDetectedLang("");
         TranslitSource = "";
         TranslitTarget = "";
+        var hadPartialFailure = isPartialFailure;
         isPartialFailure = false;
         IsError = false;
+        if (hadPartialFailure)
+        {
+            OnPropertyChanged(nameof(ExtrasEnabled));
+            OnPropertyChanged(nameof(CanExportSound));
+            OnPropertyChanged(nameof(CanApplyInsight));
+            OnPropertyChanged(nameof(CanSpeak));
+            NotifyExtrasCanExecuteChanged();
+        }
     }
 
     void ClearBackTranslationState()
@@ -799,22 +808,25 @@ public sealed partial class TranslateViewModel
         if (!settings.WantsTransliteration(source)) return;
         try
         {
-            TokenUsage? usage = null;
-            var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
-            var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
-            var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
-                source, output, effectiveFrom, to, u => usage = u,
-                routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
-            if (disposed) return;
-            // the request was paid even when a newer run has superseded this one
-            AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), usedRoute);
-            var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
-            History.SaveTransliteration(entry, romanisedSource, translitTarget);
-            if (myRun != shown || !ReferenceEquals(History.Current, entry) || IsStale ||
-                !string.Equals((OutputText ?? "").Trim(), output.Trim(), StringComparison.Ordinal))
-                return; // the panes moved on, became stale, or output was edited
-            TranslitSource = romanisedSource;
-            TranslitTarget = translitTarget;
+            await coordinator.TrackAsync(async () =>
+            {
+                TokenUsage? usage = null;
+                var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
+                var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
+                var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
+                    source, output, effectiveFrom, to, u => usage = u,
+                    routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
+                if (disposed) return;
+                // the request was paid even when a newer run has superseded this one
+                AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), usedRoute);
+                var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
+                History.SaveTransliteration(entry, romanisedSource, translitTarget);
+                if (myRun != shown || !ReferenceEquals(History.Current, entry) || IsStale ||
+                    !string.Equals((OutputText ?? "").Trim(), output.Trim(), StringComparison.Ordinal))
+                    return; // the panes moved on, became stale, or output was edited
+                TranslitSource = romanisedSource;
+                TranslitTarget = translitTarget;
+            });
         }
         catch
         {
@@ -1011,7 +1023,7 @@ public sealed partial class TranslateViewModel
 
     public void Cancel(bool speak = true, bool silentDictation = false, bool silentSpeak = false)
     {
-        if (Dictation.IsRecording) Dictation.DiscardRecording();
+        if (Dictation.IsRecording) Dictation.DiscardRecording(silent: silentDictation);
         Dictation.Cancel(silent: silentDictation);
         if (speak) Speak.Cancel(silent: silentSpeak);
         coordinator.Cancel();

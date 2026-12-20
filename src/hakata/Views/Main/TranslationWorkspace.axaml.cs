@@ -1282,9 +1282,9 @@ public partial class TranslationWorkspace : UserControl
 
     void OnSpeakForcePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not TranslateViewModel vm) return;
+        if (!SpeakButton.IsEnabled || DataContext is not TranslateViewModel { CanSpeak: true } vm) return;
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!e.GetCurrentPoint(SpeakButton).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
         vm.Speak.ForceToggleCommand.Execute(null);
     }
@@ -1892,24 +1892,28 @@ public partial class TranslationWorkspace : UserControl
     {
         if (isExportingSound) return;
         if (DataContext is not TranslateViewModel vm) return;
-        if (TopLevel.GetTopLevel(this) is not { } top) return;
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is null) return;
         isExportingSound = true;
         try
         {
             var clip = await vm.Speak.ClipForExportAsync();
             if (clip is null) return;
             var (audio, mime) = clip.Value;
-            var ext = mime switch
+            var normalizedMime = (mime ?? "").Split(';')[0].Trim().ToLowerInvariant();
+            var ext = normalizedMime switch
             {
-                "audio/mpeg" => ".mp3",
-                "audio/wav" or "audio/x-wav" => ".wav",
-                "audio/ogg" => ".ogg",
+                "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
                 "audio/aiff" or "audio/x-aiff" => ".aiff",
+                "audio/ogg" or "audio/opus" => ".ogg",
                 "audio/flac" => ".flac",
                 "audio/webm" => ".webm",
-                _ => ".audio",
+                "audio/mp4" or "audio/m4a" or "audio/aac" => ".m4a",
+                "audio/mpeg" or "audio/mp3" => ".mp3",
+                _ => ".mp3",
             };
-            var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage })
+                return;
+            var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = Loc.T("Workspace_SaveAudioTitle"),
                 SuggestedFileName = "translation" + ext,
@@ -1921,10 +1925,13 @@ public partial class TranslationWorkspace : UserControl
             await stream.WriteAsync(audio);
             vm.Status = Loc.T("Workspace_AudioSaved", file.Name);
         }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
-            vm.Status = ex.Message;
-            vm.IsError = true;
+            if (TopLevel.GetTopLevel(this) is not null)
+            {
+                vm.Status = ex.Message;
+                vm.IsError = true;
+            }
         }
         finally
         {

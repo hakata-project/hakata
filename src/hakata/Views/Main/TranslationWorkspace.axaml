@@ -30,6 +30,7 @@
                             Click="OnPaste" ToolTip.Tip="{loc:Tr Workspace_PasteTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_PasteName}"/>
               <c:IconButton x:Name="MicButton" Icon="{Binding Dictation.MicIcon}" Classes="paneAction"
+                            Classes.active="{Binding Dictation.IsRecording}"
                             Command="{Binding Dictation.ToggleMicCommand}" IsEnabled="{Binding Dictation.MicEnabled}"
                             ToolTip.Tip="{Binding Dictation.MicTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_MicName}"/>
@@ -170,6 +171,7 @@
                             IsEnabled="{Binding History.HasCurrent}" ToolTip.Tip="{Binding History.CurrentFavoriteTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_FavoriteOutputName}"/>
               <c:IconButton x:Name="SpeakButton" Icon="{Binding Speak.SoundIcon}" Classes="paneAction"
+                            Classes.active="{Binding Speak.IsSpeaking}"
                             Command="{Binding Speak.ToggleCommand}" IsEnabled="{Binding CanSpeak}"
                             ToolTip.Tip="{Binding Speak.SoundTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_SpeakName}"

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Hakata.Infrastructure;
 
 namespace Hakata.Services;
@@ -22,6 +23,7 @@ public sealed class SoundCache
     readonly string folder;
     readonly Func<byte[]?>? getProfileDek;
     readonly Func<bool>? isLocked;
+    readonly Lock cacheLock = new();
 
     public SoundCache(string folder) : this(folder, null, null) { }
 
@@ -54,39 +56,42 @@ public sealed class SoundCache
     /// <summary>The clip for this entry and variant, or null when it was never rendered (or cannot be read).</summary>
     public (byte[] Audio, string MimeType)? Get(string entryId, string key)
     {
-        try
+        lock (cacheLock)
         {
-            if (isLocked?.Invoke() == true) return null;
-
-            var derived = DeriveProfileSoundKey();
-            if (derived is not null)
+            try
             {
+                if (isLocked?.Invoke() == true) return null;
+
+                var derived = DeriveProfileSoundKey();
+                if (derived is not null)
+                {
+                    try
+                    {
+                        if (TryReadClip(entryId, key, derived) is { } hit)
+                            return hit;
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(derived);
+                    }
+                }
+
+                // Graceful fallback for standalone SoundCache or pre-upgrade clips under cache.key.
+                var legacy = HistoryCrypto.LoadKey(folder, "cache.key");
+                if (legacy is null) return null;
                 try
                 {
-                    if (TryReadClip(entryId, key, derived) is { } hit)
-                        return hit;
+                    return TryReadClip(entryId, key, legacy);
                 }
                 finally
                 {
-                    CryptographicOperations.ZeroMemory(derived);
+                    CryptographicOperations.ZeroMemory(legacy);
                 }
             }
-
-            // Graceful fallback for standalone SoundCache or pre-upgrade clips under cache.key.
-            var legacy = HistoryCrypto.LoadKey(folder, "cache.key");
-            if (legacy is null) return null;
-            try
+            catch (Exception)
             {
-                return TryReadClip(entryId, key, legacy);
+                return null; // an unreadable or missing cache is a miss, never an error
             }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(legacy);
-            }
-        }
-        catch (Exception)
-        {
-            return null; // an unreadable or missing cache is a miss, never an error
         }
     }
 
@@ -117,42 +122,45 @@ public sealed class SoundCache
 
     public void Put(string entryId, string key, byte[] audio, string mimeType)
     {
-        try
+        lock (cacheLock)
         {
-            if (isLocked?.Invoke() == true) return;
-            StoreFile.EnsurePrivateDir(folder); // clips are private; an env-mode dir may exist wider (S1.8)
-            var k = DeriveProfileSoundKey() ?? (getProfileDek is null ? HistoryCrypto.LoadOrCreateKey(folder, "cache.key") : null);
-            if (k is null) return; // a locked key cannot encrypt: the write is a miss, not an error
             try
             {
-                var mimeByteCount = Encoding.UTF8.GetByteCount(mimeType);
-                var totalLen = mimeByteCount + 1 + audio.Length;
-                var plainBuf = ArrayPool<byte>.Shared.Rent(totalLen);
+                if (isLocked?.Invoke() == true) return;
+                StoreFile.EnsurePrivateDir(folder); // clips are private; an env-mode dir may exist wider (S1.8)
+                var k = DeriveProfileSoundKey() ?? (getProfileDek is null ? HistoryCrypto.LoadOrCreateKey(folder, "cache.key") : null);
+                if (k is null) return; // a locked key cannot encrypt: the write is a miss, not an error
                 try
                 {
-                    var plain = plainBuf.AsSpan(0, totalLen);
-                    Encoding.UTF8.GetBytes(mimeType, plain);
-                    plain[mimeByteCount] = (byte)'\n';
-                    audio.CopyTo(plain[(mimeByteCount + 1)..]);
-                    var path = PathOf(entryId, key, k);
-                    // a clip of the user's text is private, like the history: the mode is set on the file
-                    // handle before the first byte lands, so the clip is never briefly world-readable
-                    StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain, HistoryCrypto.SoundAad));
+                    var mimeByteCount = Encoding.UTF8.GetByteCount(mimeType);
+                    var totalLen = mimeByteCount + 1 + audio.Length;
+                    var plainBuf = ArrayPool<byte>.Shared.Rent(totalLen);
+                    try
+                    {
+                        var plain = plainBuf.AsSpan(0, totalLen);
+                        Encoding.UTF8.GetBytes(mimeType, plain);
+                        plain[mimeByteCount] = (byte)'\n';
+                        audio.CopyTo(plain[(mimeByteCount + 1)..]);
+                        var path = PathOf(entryId, key, k);
+                        // a clip of the user's text is private, like the history: the mode is set on the file
+                        // handle before the first byte lands, so the clip is never briefly world-readable
+                        StoreFile.WriteRestrictedBytes(path, HistoryCrypto.Encrypt(k, plain, HistoryCrypto.SoundAad));
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(plainBuf.AsSpan(0, totalLen));
+                        ArrayPool<byte>.Shared.Return(plainBuf);
+                    }
                 }
                 finally
                 {
-                    CryptographicOperations.ZeroMemory(plainBuf.AsSpan(0, totalLen));
-                    ArrayPool<byte>.Shared.Return(plainBuf);
+                    CryptographicOperations.ZeroMemory(k);
                 }
             }
-            finally
+            catch (Exception)
             {
-                CryptographicOperations.ZeroMemory(k);
+                // a cache that cannot write costs a request, not the feature
             }
-        }
-        catch (Exception)
-        {
-            // a cache that cannot write costs a request, not the feature
         }
     }
 
@@ -174,18 +182,21 @@ public sealed class SoundCache
     /// <summary>Deletes every clip whose entry is not in the keep list; that is the whole retention policy.</summary>
     public void Prune(IReadOnlyCollection<string> keepEntryIds)
     {
-        try
+        lock (cacheLock)
         {
-            var keep = new HashSet<string>(keepEntryIds, StringComparer.Ordinal);
-            foreach (var (path, entryId) in OwnClips(folder))
+            try
             {
-                if (keep.Contains(entryId)) continue;
-                File.Delete(path);
+                var keep = new HashSet<string>(keepEntryIds, StringComparer.Ordinal);
+                foreach (var (path, entryId) in OwnClips(folder))
+                {
+                    if (keep.Contains(entryId)) continue;
+                    File.Delete(path);
+                }
             }
-        }
-        catch (Exception)
-        {
-            // a cache that cannot prune just grows; the next press tries again
+            catch (Exception)
+            {
+                // a cache that cannot prune just grows; the next press tries again
+            }
         }
     }
 

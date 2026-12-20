@@ -97,8 +97,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string CollapseSourceTip => IsSourceCollapsed
         ? Loc.T("Quick_ExpandSourceTip")
         : Loc.T("Quick_CollapseSourceTip");
+    bool HasSoundRoute => !string.IsNullOrWhiteSpace(settings.SoundUrl) || !string.IsNullOrWhiteSpace(settings.SoundRoute.BaseUrl);
     public bool HasSpeak => Speak is not null;
-    public bool CanSpeak => Speak is not null && (Speak.IsSpeaking || (HasOutput && !IsBusy && settings.HasProvider));
+    public bool CanSpeak => Speak is not null && (Speak.IsSpeaking || (HasOutput && !IsBusy && !Speak.IsExporting && HasSoundRoute));
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
     public bool CanInsert => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero;
     public string StatusTip =>
@@ -201,11 +202,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                 },
                 coordinator,
                 isQuickTranslate: true);
-            Speak.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(SpeakViewModel.IsSpeaking))
-                    OnPropertyChanged(nameof(CanSpeak));
-            };
+            Speak.PropertyChanged += OnSpeakPropertyChanged;
         }
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
@@ -262,11 +259,24 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
     }
 
+    void OnSpeakPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SpeakViewModel.IsSpeaking)
+            or nameof(SpeakViewModel.IsFetching)
+            or nameof(SpeakViewModel.IsExporting))
+        {
+            OnPropertyChanged(nameof(CanSpeak));
+            if (e.PropertyName == nameof(SpeakViewModel.IsFetching))
+                OnPropertyChanged(nameof(ShowBusyProgress));
+        }
+    }
+
     partial void OnDetectedChanged(string value) => Notify(nameof(DetectedBadgeText), nameof(HasDetectedOrRuleBadge));
     partial void OnRuleBadgeTextChanged(string value) => Notify(nameof(HasRuleBadge), nameof(HasDetectedOrRuleBadge));
 
     partial void OnStatusChanged(string value)
     {
+        IsError = false;
         StatusDetail = null;
         StatusSettingsTab = null;
         OnPropertyChanged(nameof(StatusTip));
@@ -1127,6 +1137,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Func<TranslationOutcome, string> formatSuccessStatus)
     {
         CancelDebounce();
+        Speak?.Cancel(silent: true);
         if (!settings.HasProvider)
         {
             CancelInFlightRun();
@@ -1377,24 +1388,27 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     {
         try
         {
-            var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
-            TokenUsage? reported = null;
-            var (_, translit) = await coordinator.TransliterationAsync(
-                source, output, fromIso, toIso, u => reported = u,
-                routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
-            if (reported is not null || !string.IsNullOrWhiteSpace(translit))
+            await coordinator.TrackAsync(async () =>
             {
-                var usage = reported ?? TokenUsage.EstimatedFor(source + output, translit);
-                var cost = Pricing.Cost(usage, usedRoute) ?? 0;
-                if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
-                    coordinator.AddPendingUsage(usage, usedRoute);
-            }
-            if (myRun != run || disposed) return;
-            if (!string.IsNullOrWhiteSpace(translit))
-            {
-                TranslitTarget = translit;
-                history?.SaveTransliteration(entry, source: null, translit);
-            }
+                var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
+                TokenUsage? reported = null;
+                var (_, translit) = await coordinator.TransliterationAsync(
+                    source, output, fromIso, toIso, u => reported = u,
+                    routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
+                if (reported is not null || !string.IsNullOrWhiteSpace(translit))
+                {
+                    var usage = reported ?? TokenUsage.EstimatedFor(source + output, translit);
+                    var cost = Pricing.Cost(usage, usedRoute) ?? 0;
+                    if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
+                        coordinator.AddPendingUsage(usage, usedRoute);
+                }
+                if (myRun != run || disposed) return;
+                if (!string.IsNullOrWhiteSpace(translit))
+                {
+                    TranslitTarget = translit;
+                    history?.SaveTransliteration(entry, source: null, translit);
+                }
+            });
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -1805,6 +1819,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         CommitOutputEdit();
         disposed = true;
         CancelDebounce();
+        if (Speak is not null) Speak.PropertyChanged -= OnSpeakPropertyChanged;
         Speak?.Dispose();
         secretGuard.PropertyChanged -= OnSecretGuardPropertyChanged;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;

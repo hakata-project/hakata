@@ -36,6 +36,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         this.status = status;
         this.appendToInput = appendToInput;
         this.addCost = addCost;
+        recorder.RecordingStopped += OnRecorderStopped;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
 
@@ -49,9 +50,15 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     {
     }
 
+    sealed class CancelSlot
+    {
+        public readonly CancellationTokenSource Cts = new();
+        public volatile bool Silent;
+    }
+
     [ObservableProperty] private bool isRecording;
     [ObservableProperty] private bool isTranscribing;
-    CancellationTokenSource? cts;
+    CancelSlot? cancelSlot;
     DateTimeOffset recordingStarted;
 
     public MaterialIconKind MicIcon => IsRecording ? MaterialIconKind.Stop
@@ -76,15 +83,19 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     [RelayCommand]
     async Task ToggleMic()
     {
-        if (IsTranscribing) return;
+        if (disposed || IsTranscribing) return;
         if (IsRecording)
         {
             await TranscribeRecordingAsync();
             return;
         }
-        if (!settings.HasProvider && string.IsNullOrWhiteSpace(settings.SpeechUrl))
+        var hasRoute = !string.IsNullOrWhiteSpace(settings.SpeechUrl) || !string.IsNullOrWhiteSpace(settings.SpeechRoute.BaseUrl);
+        if (!hasRoute || RequestUrl() is null)
         {
-            status.Error(Loc.T("VM_Dictation_NoProvider"), null, ProviderErrors.SpeechTab);
+            status.Error(
+                Loc.T("VM_Dictation_NoProvider"),
+                null,
+                ProviderErrors.SpeechTab);
             return;
         }
         try
@@ -101,14 +112,50 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         }
     }
 
+    void OnRecorderStopped(AudioStopReason reason, Exception? ex)
+    {
+        if (disposed || reason == AudioStopReason.Normal) return;
+        UiThread.PostOrRun(() => HandleRecorderStopped(reason, ex));
+    }
+
+    void HandleRecorderStopped(AudioStopReason reason, Exception? ex)
+    {
+        if (disposed || !IsRecording) return;
+        if (reason == AudioStopReason.DeviceError)
+        {
+            IsRecording = false;
+            recordingStarted = default;
+            try { recorder.Stop(); } catch (Exception) { /* the device is gone either way */ }
+            status.Error(Loc.T("VM_Dictation_DeviceError"), ex?.Message);
+            return;
+        }
+        if (reason == AudioStopReason.MaxDurationReached)
+            _ = TranscribeMaxDurationAsync();
+    }
+
+    async Task TranscribeMaxDurationAsync()
+    {
+        try
+        {
+            await TranscribeRecordingAsync(maxDurationReached: true);
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+                status.Error(Loc.T("VM_Dictation_DeviceError"), ex.Message);
+        }
+    }
+
     /// <summary>The endpoint an upload goes to, or null when the settings hold an unparsable URL -
     /// naming it in an error must never throw inside the error handler.</summary>
     string? RequestUrl() => ProviderErrors.SafeUrl(() =>
         ProviderUrls.OrOverride(settings.SpeechUrl, () => ProviderUrls.AudioUrl(settings.SpeechRoute.BaseUrl)));
 
-    async Task TranscribeRecordingAsync()
+    async Task TranscribeRecordingAsync(bool maxDurationReached = false)
     {
+        if (disposed || !IsRecording || IsTranscribing) return;
         IsRecording = false;
+        recordingStarted = default;
         byte[] wav;
         try
         {
@@ -126,59 +173,82 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             return;
         }
 
-        var ct = Cts.Replace(ref cts).Token;
-        silentCancel = false;
-        try
+        var myRun = Interlocked.Increment(ref runId);
+        var mySlot = new CancelSlot();
+        var prevSlot = Interlocked.Exchange(ref cancelSlot, mySlot);
+        if (prevSlot is not null)
         {
-            IsTranscribing = true;
-            var model = settings.EffectiveSpeechModel;
-            status.Info(model.Length > 0
-                ? Loc.T("VM_Dictation_TranscribingWithModel", model)
-                : Loc.T("VM_Dictation_Transcribing"));
-            var text = await coordinator.TrackAsync(() => provider.TranscribeAsync(wav, ct, addCost));
-            if (disposed || ct.IsCancellationRequested) return;
-            if (text.Length == 0)
-            {
-                status.Info(Loc.T("VM_Dictation_NoSpeech"));
-                return;
-            }
-            // dictation extends what is already typed instead of throwing it away
-            appendToInput(text);
-            status.Info(Loc.T("VM_Dictation_Transcribed"));
+            prevSlot.Silent = true;
+            Cts.SafeCancel(prevSlot.Cts);
         }
-        catch (OperationCanceledException)
+        var ct = mySlot.Cts.Token;
+        IsTranscribing = true;
+        await coordinator.TrackAsync(async () =>
         {
-            if (!disposed && !silentCancel)
+            try
             {
-                if (ct.IsCancellationRequested)
-                    status.Info(Loc.T("VM_Dictation_Cancelled"));
+                if (maxDurationReached)
+                {
+                    status.Info(Loc.T("VM_Dictation_MaxDurationReached"));
+                }
                 else
-                    status.Error(Loc.T("VM_Dictation_TimedOut"));
+                {
+                    var model = settings.EffectiveSpeechModel;
+                    status.Info(model.Length > 0
+                        ? Loc.T("VM_Dictation_TranscribingWithModel", model)
+                        : Loc.T("VM_Dictation_Transcribing"));
+                }
+                var text = await provider.TranscribeAsync(wav, ct, addCost);
+                if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
+                if (text.Length == 0)
+                {
+                    status.Info(Loc.T("VM_Dictation_NoSpeech"));
+                    return;
+                }
+                // dictation extends what is already typed instead of throwing it away
+                appendToInput(text);
+                status.Info(Loc.T("VM_Dictation_Transcribed"));
             }
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            if (disposed || ct.IsCancellationRequested) return;
-            // the provider answered: it just has no transcription route there, so name it and point at the fix
-            var effectiveUrl = ex.Data[ProviderErrors.RequestUrlDataKey] as string is { Length: > 0 } actualUrl
-                ? actualUrl
-                : RequestUrl();
-            status.Error(
-                effectiveUrl is { Length: > 0 }
-                    ? Loc.T("VM_Dictation_NoEndpoint", effectiveUrl)
-                    : Loc.T("Errors_ProviderNotFound"),
-                ex.Message, ProviderErrors.SpeechTab);
-        }
-        catch (Exception ex)
-        {
-            if (disposed || ct.IsCancellationRequested) return;
-            // a status line that names the fix; the raw provider detail stays on the tooltip
-            status.ReportProviderError(ProviderErrors.StatusMessage(ex, Loc.T("VM_Dictation_WhatTranscription"), RequestUrl()), ex);
-        }
-        finally
-        {
-            if (!disposed) IsTranscribing = false;
-        }
+            catch (OperationCanceledException)
+            {
+                if (!disposed && !mySlot.Silent && Volatile.Read(ref runId) == myRun)
+                {
+                    if (ct.IsCancellationRequested)
+                        status.Info(Loc.T("VM_Dictation_Cancelled"));
+                    else
+                        status.Error(Loc.T("VM_Dictation_TimedOut"));
+                }
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
+                // the provider answered: it just has no transcription route there, so name it and point at the fix
+                var effectiveUrl = ex.Data[ProviderErrors.RequestUrlDataKey] as string is { Length: > 0 } actualUrl
+                    ? actualUrl
+                    : RequestUrl();
+                status.Error(
+                    effectiveUrl is { Length: > 0 }
+                        ? Loc.T("VM_Dictation_NoEndpoint", effectiveUrl)
+                        : Loc.T("Errors_ProviderNotFound"),
+                    ex.Message, ProviderErrors.SpeechTab);
+            }
+            catch (Exception ex)
+            {
+                if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
+                // a status line that names the fix; the raw provider detail stays on the tooltip
+                status.Error(
+                    ProviderErrors.StatusMessage(ex, Loc.T("VM_Dictation_WhatTranscription"), RequestUrl()),
+                    ex.Message,
+                    ProviderErrors.SettingsTabForSpeech(ex, hasCustomUrl: !string.IsNullOrWhiteSpace(settings.SpeechUrl)));
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref cancelSlot, null, mySlot);
+                mySlot.Cts.Dispose();
+                if (Volatile.Read(ref runId) == myRun && !disposed)
+                    IsTranscribing = false;
+            }
+        });
     }
 
     /// <summary>Called once a second by the window's timer so the status line shows how long the take has been rolling.</summary>
@@ -190,28 +260,40 @@ public sealed partial class DictationViewModel : Observable, IDisposable
     }
 
     /// <summary>Esc while recording drops the take: the user asked to stop, not to upload.</summary>
-    public void DiscardRecording()
+    public void DiscardRecording(bool silent = false)
     {
+        if (!IsRecording) return;
         IsRecording = false;
+        recordingStarted = default;
         try { recorder.Stop(); } catch (Exception) { /* the device is gone either way */ }
-        status.Info(Loc.T("VM_Dictation_RecordingDiscarded"));
+        if (!silent)
+            status.Info(Loc.T("VM_Dictation_RecordingDiscarded"));
     }
 
     bool disposed;
-    bool silentCancel;
+    long runId;
 
     /// <summary>Drops an upload already in flight, so its transcript cannot land after the box was cleared.</summary>
     public void Cancel(bool silent = false)
     {
-        if (silent) silentCancel = true;
-        Cts.SafeCancel(cts);
+        var slot = Volatile.Read(ref cancelSlot);
+        if (slot is null) return;
+        slot.Silent = silent;
+        Cts.SafeCancel(slot.Cts);
     }
 
     public void Dispose()
     {
+        if (disposed) return;
         disposed = true;
-        silentCancel = true;
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
-        Cts.CancelAndDispose(ref cts);
+        recorder.RecordingStopped -= OnRecorderStopped;
+        DiscardRecording(silent: true);
+        var prev = Interlocked.Exchange(ref cancelSlot, null);
+        if (prev is not null)
+        {
+            prev.Silent = true;
+            Cts.SafeCancel(prev.Cts);
+        }
     }
 }

@@ -315,6 +315,9 @@
   <data name="Errors_ProviderUnreachableHost" xml:space="preserve">
     <value>无法连接到 {0} - 请检查网络连接及 设置 → 提供商 中的基础 URL</value>
   </data>
+  <data name="Errors_SpeechUnsafeAudioUrl" xml:space="preserve">
+    <value>提供商返回了不安全或被拦截的音频 URL</value>
+  </data>
   <data name="Footer_LongInput" xml:space="preserve">
     <value>输入较长 - 将分段翻译</value>
   </data>
@@ -3392,6 +3395,12 @@
   <data name="VM_Dictation_Cancelled" xml:space="preserve">
     <value>已取消转写</value>
   </data>
+  <data name="VM_Dictation_DeviceError" xml:space="preserve">
+    <value>麦克风意外停止。请检查音频输入设备。</value>
+  </data>
+  <data name="VM_Dictation_MaxDurationReached" xml:space="preserve">
+    <value>已达到最长录音时间（5 分钟）。正在转写…</value>
+  </data>
   <data name="VM_Dictation_MicUnavailable" xml:space="preserve">
     <value>麦克风不可用：{0}</value>
   </data>
@@ -3710,11 +3719,17 @@
   <data name="VM_Speak_AudioReady" xml:space="preserve">
     <value>音频已就绪，可保存</value>
   </data>
+  <data name="VM_Speak_DeviceError" xml:space="preserve">
+    <value>音频播放失败。请检查音频输出设备。</value>
+  </data>
   <data name="VM_Speak_ExportCancelled" xml:space="preserve">
     <value>已取消导出</value>
   </data>
   <data name="VM_Speak_Listen" xml:space="preserve">
     <value>朗读</value>
+  </data>
+  <data name="VM_Speak_NoProvider" xml:space="preserve">
+    <value>未配置文本转语音提供商。请打开设置添加一个。</value>
   </data>
   <data name="VM_Speak_PlaybackFinished" xml:space="preserve">
     <value>播放完成</value>
