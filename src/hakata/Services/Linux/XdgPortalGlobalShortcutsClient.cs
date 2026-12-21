@@ -50,6 +50,7 @@ public interface IXdgGlobalShortcutsTransport : IAsyncDisposable
     Task CloseSessionAsync(ObjectPath sessionHandle, CancellationToken ct = default);
 
     event Action<ObjectPath, string, string?>? ShortcutActivated;
+    event Action<ObjectPath, string>? ShortcutDeactivated;
     event Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>>? ShortcutsChanged;
 }
 
@@ -131,6 +132,7 @@ internal interface IXdgPortalDbusChannel : IAsyncDisposable
         CancellationToken ct) => Task.CompletedTask;
     Task EnsureSignalSubscriptionsAsync(
         Action<ObjectPath, string, string?> onShortcutActivated,
+        Action<ObjectPath, string> onShortcutDeactivated,
         Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>> onShortcutsChanged);
 }
 
@@ -211,6 +213,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         ["asciitilde"] = "`",
     };
 
+    static readonly TimeSpan HeldShortcutTimeout = TimeSpan.FromSeconds(1.5);
+
     static long tokenSequence;
 
     readonly IXdgGlobalShortcutsTransport transport;
@@ -222,6 +226,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
     readonly CancellationTokenSource disposeCts = new();
 
     ObjectPath? currentSessionHandle;
+    volatile bool shortcutHeld;
+    long lastShortcutActivatedAt;
     bool sessionHasBoundShortcuts;
     string? boundCanonical;
     int disposedFlag;
@@ -258,6 +264,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         this.supportedCallback = supportedCallback ?? (supported => _ = LinuxSession.SetGlobalShortcutsSupported(supported));
         this.isDesktopIntegrationInstalled = isDesktopIntegrationInstalled;
         this.transport.ShortcutActivated += OnTransportShortcutActivated;
+        this.transport.ShortcutDeactivated += OnTransportShortcutDeactivated;
         this.transport.ShortcutsChanged += OnTransportShortcutsChanged;
     }
 
@@ -1275,15 +1282,32 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
     void OnTransportShortcutActivated(ObjectPath sessionHandle, string shortcutId, string? activationToken)
     {
-        if (disposed)
+        if (disposed || !IsQuickTranslateShortcut(sessionHandle, shortcutId))
             return;
-        if (currentSessionHandle is not { } active ||
-            !string.Equals(active.ToString(), sessionHandle.ToString(), StringComparison.Ordinal))
-            return;
-        if (!string.Equals(shortcutId, QuickTranslateShortcutId, StringComparison.Ordinal))
+
+        // GNOME keeps sending Activated while the keys are held. The timeout only matters if Deactivated got lost.
+        var isKeyRepeat = shortcutHeld && Stopwatch.GetElapsedTime(lastShortcutActivatedAt) < HeldShortcutTimeout;
+        shortcutHeld = true;
+        lastShortcutActivatedAt = Stopwatch.GetTimestamp();
+        if (isKeyRepeat)
             return;
 
         Activated?.Invoke(activationToken);
+    }
+
+    void OnTransportShortcutDeactivated(ObjectPath sessionHandle, string shortcutId)
+    {
+        if (IsQuickTranslateShortcut(sessionHandle, shortcutId))
+            shortcutHeld = false;
+    }
+
+    bool IsQuickTranslateShortcut(ObjectPath sessionHandle, string shortcutId)
+    {
+        if (currentSessionHandle is not { } active)
+            return false;
+
+        return string.Equals(active.ToString(), sessionHandle.ToString(), StringComparison.Ordinal) &&
+            string.Equals(shortcutId, QuickTranslateShortcutId, StringComparison.Ordinal);
     }
 
     void OnTransportShortcutsChanged(ObjectPath sessionHandle, IReadOnlyList<PortalShortcutInfo> shortcuts)
@@ -1359,6 +1383,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
         try { disposeCts.Cancel(); } catch (Exception) { }
         transport.ShortcutActivated -= OnTransportShortcutActivated;
+        transport.ShortcutDeactivated -= OnTransportShortcutDeactivated;
         transport.ShortcutsChanged -= OnTransportShortcutsChanged;
 
         var sessionToClose = currentSessionHandle;
@@ -1425,6 +1450,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         public bool LastBindIncludedShortcutsMetadata => Volatile.Read(ref lastBindIncludedShortcutsMetadata);
 
         public event Action<ObjectPath, string, string?>? ShortcutActivated;
+        public event Action<ObjectPath, string>? ShortcutDeactivated;
         public event Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>>? ShortcutsChanged;
 
         public async Task<bool> ProbeAvailabilityAsync(CancellationToken ct = default)
@@ -1490,6 +1516,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             await chan.EnsureSignalSubscriptionsAsync(
                 (session, id, token) => ShortcutActivated?.Invoke(session, id, token),
+                (session, id) => ShortcutDeactivated?.Invoke(session, id),
                 (session, list) => ShortcutsChanged?.Invoke(session, list)).ConfigureAwait(false);
 
             await EnsureRegistryRegisteredAsync(chan, force: false, ct).ConfigureAwait(false);
@@ -1524,6 +1551,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             await chan.EnsureSignalSubscriptionsAsync(
                 (session, id, token) => ShortcutActivated?.Invoke(session, id, token),
+                (session, id) => ShortcutDeactivated?.Invoke(session, id),
                 (session, list) => ShortcutsChanged?.Invoke(session, list)).ConfigureAwait(false);
 
             var response = await chan.ListShortcutsRequestAsync(
@@ -1562,6 +1590,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             await chan.EnsureSignalSubscriptionsAsync(
                 (session, id, token) => ShortcutActivated?.Invoke(session, id, token),
+                (session, id) => ShortcutDeactivated?.Invoke(session, id),
                 (session, list) => ShortcutsChanged?.Invoke(session, list)).ConfigureAwait(false);
 
             // Interactive portal confirmation dialog: no 5s timeout, bound only by caller CancellationToken.
@@ -1602,6 +1631,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             await chan.EnsureSignalSubscriptionsAsync(
                 (session, id, token) => ShortcutActivated?.Invoke(session, id, token),
+                (session, id) => ShortcutDeactivated?.Invoke(session, id),
                 (session, list) => ShortcutsChanged?.Invoke(session, list)).ConfigureAwait(false);
 
             try
@@ -1821,6 +1851,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         sealed class LiveDbusPortalChannel(DBusConnection connection) : IXdgPortalDbusChannel
         {
             IDisposable? activatedSub;
+            IDisposable? deactivatedSub;
             IDisposable? shortcutsChangedSub;
 
             public object ConnectionIdentity => connection;
@@ -2142,6 +2173,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             public async Task EnsureSignalSubscriptionsAsync(
                 Action<ObjectPath, string, string?> onShortcutActivated,
+                Action<ObjectPath, string> onShortcutDeactivated,
                 Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>> onShortcutsChanged)
             {
                 if (activatedSub is null)
@@ -2174,6 +2206,38 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                                 {
                                     var (session, id, token) = notification.Value;
                                     onShortcutActivated(session, id, token);
+                                }
+                            }
+                            catch (Exception)
+                            {
+                            }
+                        },
+                        ObserverFlags.None,
+                        emitOnCapturedContext: false).ConfigureAwait(false);
+                }
+
+                if (deactivatedSub is null)
+                {
+                    deactivatedSub = await connection.WatchSignalAsync(
+                        sender: PortalBusName,
+                        path: PortalObjectPath,
+                        @interface: PortalGlobalShortcutsInterface,
+                        signal: "Deactivated",
+                        static (Message msg, object? _) =>
+                        {
+                            var reader = msg.GetBodyReader();
+                            var session = reader.ReadObjectPath();
+                            var id = reader.ReadString();
+                            return (session, id);
+                        },
+                        notification =>
+                        {
+                            try
+                            {
+                                if (notification.HasValue)
+                                {
+                                    var (session, id) = notification.Value;
+                                    onShortcutDeactivated(session, id);
                                 }
                             }
                             catch (Exception)
@@ -2235,6 +2299,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
             {
                 activatedSub?.Dispose();
                 activatedSub = null;
+                deactivatedSub?.Dispose();
+                deactivatedSub = null;
                 shortcutsChangedSub?.Dispose();
                 shortcutsChangedSub = null;
                 connection.Dispose();

@@ -30,12 +30,16 @@ public partial class QuickStatusToastWindow : Window
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
     static extern int SetWindowLong32(nint hWnd, int nIndex, int dwNewLong);
 
+    /// <summary>The GNOME Shell extension recognises the toast by this title and keeps focus away from it.</summary>
+    internal const string WindowTitle = "Hakata status";
+
     bool isClosed;
     PixelPoint? lastCursor;
 
     public QuickStatusToastWindow()
     {
         InitializeComponent();
+        Title = WindowTitle;
         Opened += (_, _) => ApplyClickThroughStyle();
         SizeChanged += (_, _) =>
         {

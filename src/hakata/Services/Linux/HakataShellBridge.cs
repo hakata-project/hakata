@@ -33,6 +33,17 @@ internal interface IHakataShellBridge
     /// <summary>Synthesizes Ctrl+V in the focused window. False if not done (absent, rate limited, failed).</summary>
     Task<bool> SendPasteAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// The window the user is working in. Null when the desktop integration cannot tell
+    /// (no extension, extension older than version 3, KWin).
+    /// </summary>
+    Task<ShellWindow?> GetActiveWindowAsync(CancellationToken ct = default) =>
+        Task.FromResult<ShellWindow?>(null);
+
+    /// <summary>Puts the text on the clipboard and presses Ctrl+V in exactly the requested window.</summary>
+    Task<ShellPasteResult> PasteTextAsync(ShellPasteRequest request, CancellationToken ct = default) =>
+        Task.FromResult(ShellPasteResult.Unsupported);
+
     /// <summary>True when the extension currently owns its bus name (re-probed lazily after a failure).</summary>
     Task<bool> IsAvailableAsync(CancellationToken ct = default);
 
@@ -55,6 +66,10 @@ internal interface IHakataShellTransport : IDisposable
     Task<bool> PlaceNearPointerAsync(string title, int dx, int dy, CancellationToken ct);
     Task<string> GetSelectionTextAsync(string selection, CancellationToken ct);
     Task<bool> SendPasteAsync(CancellationToken ct);
+
+    Task<uint> GetVersionAsync(CancellationToken ct);
+    Task<ShellWindow> GetActiveWindowAsync(CancellationToken ct);
+    Task<bool> PasteTextAsync(ShellPasteRequest request, CancellationToken ct);
 
     /// <summary>Subscribes to SelectionChanged; disposing the result removes the match.</summary>
     Task<IDisposable> SubscribeSelectionChangedAsync(Action<string> onChanged, CancellationToken ct);
@@ -93,9 +108,13 @@ internal sealed class HakataShellBridgeClient(
     // The extension waits up to 1.5 s for the window to be mapped before answering.
     internal static readonly TimeSpan PlaceCallTimeout = TimeSpan.FromSeconds(3);
 
+    // First extension version with GetActiveWindow and PasteText.
+    const uint TargetedPasteVersion = 3;
+
     readonly Func<DateTime> now = utcNow ?? (static () => DateTime.UtcNow);
     readonly SemaphoreSlim gate = new(1, 1);
     IHakataShellTransport? transport;
+    uint? extensionVersion;
     DateTime unavailableUntil = DateTime.MinValue;
     int transportGeneration;
 
@@ -118,6 +137,46 @@ internal sealed class HakataShellBridgeClient(
 
     public Task<bool> SendPasteAsync(CancellationToken ct = default) =>
         CallAsync((t, c) => t.SendPasteAsync(c), false, ct);
+
+    public Task<ShellWindow?> GetActiveWindowAsync(CancellationToken ct = default) =>
+        CallAsync(GetActiveWindowCoreAsync, null, ct);
+
+    async Task<ShellWindow?> GetActiveWindowCoreAsync(IHakataShellTransport shell, CancellationToken ct)
+    {
+        if (!await SupportsTargetedPasteAsync(shell, ct).ConfigureAwait(false))
+            return null;
+
+        return await shell.GetActiveWindowAsync(ct).ConfigureAwait(false);
+    }
+
+    public Task<ShellPasteResult> PasteTextAsync(ShellPasteRequest request, CancellationToken ct = default) =>
+        CallAsync((t, c) => PasteTextCoreAsync(t, request, c), ShellPasteResult.Unsupported, ct, PlaceCallTimeout);
+
+    async Task<ShellPasteResult> PasteTextCoreAsync(
+        IHakataShellTransport shell,
+        ShellPasteRequest request,
+        CancellationToken ct)
+    {
+        if (!await SupportsTargetedPasteAsync(shell, ct).ConfigureAwait(false))
+            return ShellPasteResult.Unsupported;
+
+        try
+        {
+            var pasted = await shell.PasteTextAsync(request, ct).ConfigureAwait(false);
+            return pasted ? ShellPasteResult.Pasted : ShellPasteResult.NotPasted;
+        }
+        catch (Exception)
+        {
+            // The reply may have been lost after the paste. "Unsupported" would make the caller paste a second time.
+            return ShellPasteResult.NotPasted;
+        }
+    }
+
+    async Task<bool> SupportsTargetedPasteAsync(IHakataShellTransport shell, CancellationToken ct)
+    {
+        extensionVersion ??= await shell.GetVersionAsync(ct).ConfigureAwait(false);
+        return extensionVersion >= TargetedPasteVersion;
+    }
 
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) =>
         CallAsync(static (_, _) => Task.FromResult(true), false, ct);
@@ -159,6 +218,7 @@ internal sealed class HakataShellBridgeClient(
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(callTimeout ?? CallTimeout);
+            var extensionFound = false;
             try
             {
                 transport ??= transportFactory();
@@ -167,7 +227,14 @@ internal sealed class HakataShellBridgeClient(
                     MarkUnavailable();
                     return fallback;
                 }
+                extensionFound = true;
                 return await call(transport, timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (extensionFound || ct.IsCancellationRequested)
+            {
+                // The caller gave up, or one answer was slow (e.g. the app that owns the clipboard is busy).
+                // Neither means that the extension is gone.
+                return fallback;
             }
             catch (Exception)
             {
@@ -186,6 +253,7 @@ internal sealed class HakataShellBridgeClient(
     {
         unavailableUntil = now() + UnavailableCacheDuration;
         Interlocked.Increment(ref transportGeneration);
+        extensionVersion = null;
         var old = transport;
         transport = null;
         try { old?.Dispose(); }
@@ -439,6 +507,56 @@ sealed class LiveHakataShellTransport : IHakataShellTransport
         using (var writer = conn.GetMessageWriter())
         {
             writer.WriteMethodCallHeader(BusName, ObjectPath, Interface, "SendPaste", null, MessageFlags.None);
+            msg = writer.CreateMessage();
+        }
+        return await conn.CallMethodAsync(msg, static (m, _) => m.GetBodyReader().ReadBool(), null)
+            .WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<uint> GetVersionAsync(CancellationToken ct)
+    {
+        var conn = await ConnectAsync(ct).ConfigureAwait(false);
+        MessageBuffer msg;
+        using (var writer = conn.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader(BusName, ObjectPath, "org.freedesktop.DBus.Properties", "Get", "ss", MessageFlags.None);
+            writer.WriteString(Interface);
+            writer.WriteString("Version");
+            msg = writer.CreateMessage();
+        }
+        return await conn.CallMethodAsync(msg, static (m, _) => m.GetBodyReader().ReadVariantValue().GetUInt32(), null)
+            .WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<ShellWindow> GetActiveWindowAsync(CancellationToken ct)
+    {
+        var conn = await ConnectAsync(ct).ConfigureAwait(false);
+        MessageBuffer msg;
+        using (var writer = conn.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader(BusName, ObjectPath, Interface, "GetActiveWindow", null, MessageFlags.None);
+            msg = writer.CreateMessage();
+        }
+        return await conn.CallMethodAsync(msg, static (m, _) =>
+        {
+            var reader = m.GetBodyReader();
+            var id = reader.ReadUInt64();
+            var isHakata = reader.ReadBool();
+            return new ShellWindow(id, isHakata);
+        }, null).WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> PasteTextAsync(ShellPasteRequest request, CancellationToken ct)
+    {
+        var conn = await ConnectAsync(ct).ConfigureAwait(false);
+        MessageBuffer msg;
+        using (var writer = conn.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader(BusName, ObjectPath, Interface, "PasteText", "stbb", MessageFlags.None);
+            writer.WriteString(request.Text);
+            writer.WriteUInt64(request.WindowId);
+            writer.WriteBool(request.ActivateWindow);
+            writer.WriteBool(request.IsSensitive);
             msg = writer.CreateMessage();
         }
         return await conn.CallMethodAsync(msg, static (m, _) => m.GetBodyReader().ReadBool(), null)

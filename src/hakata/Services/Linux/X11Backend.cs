@@ -139,6 +139,9 @@ internal sealed class X11Backend : IX11Backend
     const int MaxSelectionBytes = 512 * 1024;
     static readonly TimeSpan SelectionTimeout = TimeSpan.FromMilliseconds(1500);
 
+    // Holding Ctrl+C makes the app copy again on every key repeat, which looks like a double copy.
+    static readonly TimeSpan SameCopyWindow = TimeSpan.FromMilliseconds(200);
+
     // The Xlib error handler is process-global: install it only around our own calls and chain foreign errors.
     static readonly object ErrorScopeLock = new();
     static readonly X11Native.XErrorHandler ErrorHandler = OnXError;
@@ -167,9 +170,6 @@ internal sealed class X11Backend : IX11Backend
     nuint hotkeyTime;
     nuint clipboardTime;
     bool hotkeyDown;
-
-    // Holding Ctrl+C makes the app copy again on every key repeat, which looks like a double copy.
-    static readonly TimeSpan SameCopyWindow = TimeSpan.FromMilliseconds(200);
     readonly byte[] keymap = new byte[32];
     bool copyKeyHeld; // C has been down ever since the last reported clipboard change
     long lastClipboardRaise;
@@ -188,10 +188,17 @@ internal sealed class X11Backend : IX11Backend
     public event Action<DateTimeOffset>? ClipboardChanged;
 
     public bool HasClipboardMonitoring => hasXfixes;
+    public bool CanSynthesizeInput => hasXtest;
 
     /// <summary>Time the next PRIMARY read will request; CurrentTime (0) unless a hotkey press is waiting for its read.</summary>
-    internal nuint PrimaryRequestTime { get { lock (gate) return hotkeyTime; } }
-    public bool CanSynthesizeInput => hasXtest;
+    internal nuint PrimaryRequestTime
+    {
+        get
+        {
+            lock (gate)
+                return hotkeyTime;
+        }
+    }
 
     X11Backend()
     {

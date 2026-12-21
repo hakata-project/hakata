@@ -357,6 +357,11 @@ public sealed class LinuxWaylandTests : SelfTestBase
         public string? LastPreferredTrigger { get; private set; }
 
         public event Action<ObjectPath, string, string?>? ShortcutActivated;
+        public event Action<ObjectPath, string>? ShortcutDeactivated;
+
+        public void RaiseDeactivated(ObjectPath sessionHandle, string shortcutId) =>
+            ShortcutDeactivated?.Invoke(sessionHandle, shortcutId);
+
         public event Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>>? ShortcutsChanged;
 
         public Task<bool> ProbeAvailabilityAsync(CancellationToken ct = default)
@@ -1491,6 +1496,14 @@ public sealed class LinuxWaylandTests : SelfTestBase
 
             transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, "own-tok");
             Assert.Equal(["own-tok"], activatedTokens);
+
+            // Keys still held: GNOME repeats Activated until Deactivated.
+            for (var i = 0; i < 5; i++)
+                transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, "repeat");
+            Assert.Equal(["own-tok"], activatedTokens);
+            transport.RaiseDeactivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId);
+            transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, "second-press");
+            Assert.Equal(["own-tok", "second-press"], activatedTokens);
         }
 
         // 2. DisposeAsync() while BindShortcutsAsync is pending unwinds cleanly without ObjectDisposedException or RegistrationError

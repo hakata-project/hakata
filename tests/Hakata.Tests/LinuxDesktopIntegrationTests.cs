@@ -138,6 +138,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
 
         public Task EnsureSignalSubscriptionsAsync(
             Action<ObjectPath, string, string?> onShortcutActivated,
+            Action<ObjectPath, string> onShortcutDeactivated,
             Action<ObjectPath, IReadOnlyList<PortalShortcutInfo>> onShortcutsChanged) =>
             Task.CompletedTask;
 
@@ -681,6 +682,12 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
         public int BindShortcutsCount { get; private set; }
         public int ConfigureShortcutsCount { get; private set; }
         public bool SawDuplicateBindOnSameSession { get; private set; }
+
+        public event Action<ObjectPath, string>? ShortcutDeactivated
+        {
+            add { }
+            remove { }
+        }
 
         public event Action<ObjectPath, string, string?>? ShortcutActivated
         {

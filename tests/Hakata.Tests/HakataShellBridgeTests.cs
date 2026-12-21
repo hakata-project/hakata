@@ -15,6 +15,7 @@ public sealed class HakataShellBridgeTests
         public bool Throw;
         public bool SetAboveResult = true;
         public int NameChecks;
+        public Action? OnNameCheck;
         public int Disposed;
         public readonly List<(string Title, bool Above)> SetAboveCalls = [];
         public readonly List<(string Title, int X, int Y)> MoveCalls = [];
@@ -22,6 +23,7 @@ public sealed class HakataShellBridgeTests
         public Task<bool> NameHasOwnerAsync(CancellationToken ct)
         {
             NameChecks++;
+            OnNameCheck?.Invoke();
             if (Throw) throw new InvalidOperationException("bus");
             return Task.FromResult(NameOwned);
         }
@@ -50,6 +52,26 @@ public sealed class HakataShellBridgeTests
         }
 
         public string SelectionText = "";
+        public bool SelectionHangs;
+        public uint Version = 2;
+        public bool ThrowOnPaste;
+        public readonly List<ShellPasteRequest> PasteTextCalls = [];
+
+        public Task<uint> GetVersionAsync(CancellationToken ct) => Task.FromResult(Version);
+
+        public Task<ShellWindow> GetActiveWindowAsync(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new ShellWindow(7, IsHakata: false));
+        }
+
+        public Task<bool> PasteTextAsync(ShellPasteRequest request, CancellationToken ct)
+        {
+            PasteTextCalls.Add(request);
+            if (ThrowOnPaste) throw new TimeoutException();
+            return Task.FromResult(PasteResult);
+        }
+
         public bool PasteResult = true;
         public int PasteCalls;
         public int SubscribeCalls;
@@ -60,7 +82,13 @@ public sealed class HakataShellBridgeTests
         public Task<string> GetSelectionTextAsync(string selection, CancellationToken ct)
         {
             SelectionRequests.Add(selection);
-            return Task.FromResult(SelectionText);
+            return SelectionHangs ? HangAsync(ct) : Task.FromResult(SelectionText);
+        }
+
+        static async Task<string> HangAsync(CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return "";
         }
 
         public Task<bool> SendPasteAsync(CancellationToken ct)
@@ -143,6 +171,54 @@ public sealed class HakataShellBridgeTests
         Assert.Equal(0, created[0]);
         Assert.Equal(0, transport.NameChecks);
         Assert.Empty(transport.SetAboveCalls);
+    }
+
+    [Fact]
+    public async Task TargetedPaste_NeedsExtensionVersion3_AndNeverLooksUnsupportedAfterAnAttempt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var request = new ShellPasteRequest("x", 7, ActivateWindow: true, IsSensitive: true);
+        var (old, oldTransport, _, _) = Make(wayland: true);
+        Assert.Null(await old.GetActiveWindowAsync(ct));
+        Assert.Equal(ShellPasteResult.Unsupported, await old.PasteTextAsync(request, ct));
+        Assert.Empty(oldTransport.PasteTextCalls);
+        Assert.True(await old.IsAvailableAsync(ct)); // everything version 2 offers keeps working
+
+        var (client, transport, _, _) = Make(wayland: true);
+        transport.Version = 3;
+        Assert.Equal(new ShellWindow(7, IsHakata: false), await client.GetActiveWindowAsync(ct));
+        Assert.Equal(ShellPasteResult.Pasted, await client.PasteTextAsync(request, ct));
+        Assert.Equal(request, Assert.Single(transport.PasteTextCalls));
+
+        // Reply lost: it may have been pasted, so callers must not try another way.
+        transport.ThrowOnPaste = true;
+        Assert.Equal(ShellPasteResult.NotPasted, await client.PasteTextAsync(request, ct));
+    }
+
+    [Fact]
+    public async Task SlowClipboardOwner_DoesNotDisableTheExtension()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (client, transport, _, _) = Make(wayland: true);
+        transport.SelectionHangs = true;
+        Assert.Null(await client.GetSelectionTextAsync("clipboard", ct));
+
+        Assert.True(await client.SendPasteAsync(ct));
+        Assert.Equal(0, transport.Disposed);
+    }
+
+    [Fact]
+    public async Task CancelledCall_DoesNotMarkExtensionUnavailable()
+    {
+        var (client, transport, _, _) = Make(wayland: true);
+        transport.Version = 3;
+        using var cts = new CancellationTokenSource();
+        transport.OnNameCheck = cts.Cancel;
+        Assert.Null(await client.GetActiveWindowAsync(cts.Token));
+        transport.OnNameCheck = null;
+
+        Assert.True(await client.IsAvailableAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0, transport.Disposed);
     }
 
     [Fact]

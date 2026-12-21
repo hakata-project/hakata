@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,13 +17,15 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
+/// <param name="ShellWindowId">GNOME Wayland: window to paste into. 0 when there is none, null when unknown.</param>
 public sealed record QuickTranslateTrigger(
     string Text,
     IntPtr TargetWindow,
     PixelPoint CursorPosition,
     bool FromDoubleCopy,
     uint TargetPid = 0,
-    string? ActivationToken = null);
+    string? ActivationToken = null,
+    ulong? ShellWindowId = null);
 
 /// <summary>
 /// Registers the configured global hotkey and double-copy listener on Windows, macOS, native
@@ -34,6 +37,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
     internal static readonly DataFormat<byte[]> SecretHintFormat =
         DataFormat.CreateBytesPlatformFormat(WaylandDataControlClient.SecretHintMimeType);
+
+    // Holding Ctrl+C makes the app copy again on every key repeat, which looks like one double copy after another.
+    static readonly TimeSpan HeldCopyConfirmDelay = TimeSpan.FromMilliseconds(200);
+    static readonly TimeSpan HeldCopyQuietTime = TimeSpan.FromMilliseconds(500);
 
     readonly SettingsService settingsService;
     readonly DoubleCopyDetector doubleCopy = new(minInterval: OperatingSystem.IsMacOS() ? TimeSpan.FromMilliseconds(40) : null);
@@ -65,6 +72,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
     bool hasObservedClipboardSeq;
     int hotkeyCaptureGen;
     int waylandCaptureGen;
+    long lastDoubleCopyCandidateAt;
+    int doubleCopyCandidateGen;
     Task? activeCaptureTask;
     WaylandDataControlClient? waylandDataControl;
     XdgPortalGlobalShortcutsClient? portalShortcuts;
@@ -2078,6 +2087,20 @@ public sealed partial class GlobalHotkeyService : IDisposable
             OnWaylandDoubleCopyTriggered(text.Trim());
     }
 
+    /// <summary>Reads the selected text through the Shell extension or, without it, through data-control.</summary>
+    async Task<string> ReadWaylandPrimarySelectionAsync(CancellationToken ct)
+    {
+        var shellText = await TryReadShellPrimarySelectionAsync(ct).ConfigureAwait(false);
+        if (shellText is not null)
+            return shellText;
+
+        if (waylandDataControl is not { HasDataControl: true } dataControl)
+            return "";
+
+        var text = await dataControl.TryReadPrimarySelectionTextAsync(ct).ConfigureAwait(false);
+        return text?.Trim() ?? "";
+    }
+
     /// <summary>Reads the primary selection through the Shell extension; null when unavailable.</summary>
     async Task<string?> TryReadShellPrimarySelectionAsync(CancellationToken ct)
     {
@@ -2144,6 +2167,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (shellBridgeOverride is not null)
                 return false;
 
+            // This extension reports truthfully, so false means "do not paste now", not "cannot paste".
+            if (await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false) is not null)
+                return false;
+
             return await XdgPortalRemoteDesktopClient.Default.SendPasteAsync(ct: ct).ConfigureAwait(false);
         }
         catch (Exception)
@@ -2152,14 +2179,74 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Pastes into one specific window through the GNOME Shell extension. The extension also writes the clipboard,
+    /// because a Wayland app without focus cannot.
+    /// </summary>
+    internal async Task<ShellPasteResult> TryPasteIntoShellWindowAsync(
+        string text,
+        ulong? windowId,
+        bool activateWindow,
+        bool sensitive)
+    {
+        if (disposed || !IsNativeWayland || string.IsNullOrEmpty(text))
+            return ShellPasteResult.Unsupported;
+        if (windowId is null or 0)
+            return ShellPasteResult.Unsupported;
+
+        var isSensitive = sensitive || ContainsDetectedSecret(text);
+        var request = new ShellPasteRequest(text, windowId.Value, activateWindow, isSensitive);
+
+        SuppressClipboardMonitoring();
+        var result = await ShellBridge.PasteTextAsync(request);
+        SuppressClipboardMonitoring();
+        return result;
+    }
+
+    /// <summary>Best effort: Wayland apps cannot position their own windows.</summary>
+    internal void PlaceNearPointerViaShell(string title)
+    {
+        if (!disposed && IsNativeWayland)
+            _ = RunTrackedWaylandTask(ct => ShellBridge.PlaceNearPointerAsync(title, 12, 18, ct));
+    }
+
     void OnWaylandDoubleCopyTriggered(string text)
+    {
+        var previousCandidateAt = Interlocked.Exchange(ref lastDoubleCopyCandidateAt, Stopwatch.GetTimestamp());
+        var candidateGen = Interlocked.Increment(ref doubleCopyCandidateGen);
+
+        var stillRepeating = previousCandidateAt != 0 &&
+            Stopwatch.GetElapsedTime(previousCandidateAt) < HeldCopyQuietTime;
+        if (stillRepeating)
+            return;
+
+        _ = RunTrackedWaylandTask(ct => ConfirmDoubleCopyAsync(text, candidateGen, ct));
+    }
+
+    /// <summary>Raises the double copy unless another one follows at once, which means Ctrl+C is being held.</summary>
+    async Task ConfirmDoubleCopyAsync(string text, int candidateGen, CancellationToken ct)
+    {
+        await Task.Delay(HeldCopyConfirmDelay, ct).ConfigureAwait(false);
+        if (Volatile.Read(ref doubleCopyCandidateGen) != candidateGen)
+            return;
+
+        var activeWindow = await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false);
+        RaiseWaylandDoubleCopy(text, activeWindow?.PasteTargetId);
+    }
+
+    void RaiseWaylandDoubleCopy(string text, ulong? shellWindowId)
     {
         if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled || string.IsNullOrWhiteSpace(text))
             return;
         if (IsOwnWindowActive())
             return;
 
-        var trigger = new QuickTranslateTrigger(text.Trim(), IntPtr.Zero, default, FromDoubleCopy: true);
+        var trigger = new QuickTranslateTrigger(
+            text.Trim(),
+            IntPtr.Zero,
+            default,
+            FromDoubleCopy: true,
+            ShellWindowId: shellWindowId);
         if (Dispatcher.UIThread.CheckAccess())
         {
             if (!disposed && hostWindow is not null && settingsService.Settings.DoubleCopyEnabled && !IsOwnWindowActive())
@@ -2221,6 +2308,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (disposed || ct.IsCancellationRequested || hostWindow is null)
             return;
 
+        // Asked first: the user may move on while the selection is being read.
+        var activeWindow = await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false);
+        var pressedInsideHakata = activeWindow?.IsHakata ?? IsOwnWindowActive();
+
         var connectTask = waylandConnectTask;
         if (connectTask is not null && !connectTask.IsCompleted)
         {
@@ -2245,17 +2336,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (Volatile.Read(ref waylandCaptureGen) != gen)
             return;
 
-        var captured = "";
-        var dataControl = waylandDataControl;
-        if (await TryReadShellPrimarySelectionAsync(ct).ConfigureAwait(false) is { } shellPrimary)
-        {
-            captured = shellPrimary;
-        }
-        else if (dataControl is { HasDataControl: true })
-        {
-            var primary = await dataControl.TryReadPrimarySelectionTextAsync(ct).ConfigureAwait(false);
-            captured = primary?.Trim() ?? "";
-        }
+        // Same as on Windows and X11: pressed inside Hakata, a selection made elsewhere is not what the user means.
+        var captured = pressedInsideHakata
+            ? ""
+            : await ReadWaylandPrimarySelectionAsync(ct).ConfigureAwait(false);
 
         if (disposed || ct.IsCancellationRequested || hostWindow is null || Volatile.Read(ref waylandCaptureGen) != gen)
             return;
@@ -2266,7 +2350,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
             default,
             FromDoubleCopy: false,
             TargetPid: 0,
-            ActivationToken: activationToken);
+            ActivationToken: activationToken,
+            ShellWindowId: activeWindow?.PasteTargetId);
 
         if (Dispatcher.UIThread.CheckAccess())
         {

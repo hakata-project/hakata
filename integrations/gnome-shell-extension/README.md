@@ -20,10 +20,15 @@ changed to install it; wiring Hakata to the service is a separate step.
 | `GetPointerPosition()` | `() -> ii` | Global pointer position (logical px). |
 | `MoveWindow(title, x, y)` | `(sii) -> b` | `move_frame` to x, y (clamped into the work area of the pointer's monitor). |
 | `PlaceNearPointer(title, dx, dy)` | `(sii) -> b` | Waits (max 1.5 s) until the window has produced its first frame, then `move_frame` to pointer+(dx,dy), clamped. False if ambiguous/timeout. |
-| `GetSelectionText(selection)` | `(s) -> s` | `selection` is `"clipboard"` or `"primary"`; text only (`""` if empty/non-text). |
-| `SendPaste()` | `() -> b` | Ctrl+V to the focused window via a virtual keyboard. Rate-limited to one per 250 ms (returns `false` if limited). |
-| `SelectionChanged(selection)` | signal `s` | `"clipboard"` or `"primary"` owner changed. Carries no text. |
-| `Version` | property `u` | Currently `2`. |
+| `GetSelectionText(selection)` | `(s) -> s` | `selection` is `"clipboard"` or `"primary"`; text only (`""` if empty/non-text, or marked secret by a password manager via `x-kde-passwordManagerHint`). |
+| `GetActiveWindow()` | `() -> tb` | Id of the window the user works in (0 = none) and whether it belongs to Hakata. The status toast never counts. Since version 3. |
+| `PasteText(text, windowId, activate, sensitive)` | `(stbb) -> b` | Sets the clipboard and presses Ctrl+V in exactly that window. If the user moved on: brings it back when `activate`, else returns `false` and leaves the clipboard alone. `sensitive` text is cleared from the clipboard after 1 s. Since version 3. |
+| `SendPaste()` | `() -> b` | Ctrl+V to the focused window via a virtual keyboard, never to Hakata itself. Rate-limited to one per 250 ms (returns `false` if limited). |
+| `SelectionChanged(selection)` | signal `s` | `"clipboard"` or `"primary"` owner changed. Carries no text. Not sent for text the Shell re-owns itself (e.g. after the source app quit). |
+| `Version` | property `u` | Currently `3`. Hakata still works with version 2, without the two methods above. |
+
+Both paste methods first wait (max 1.2 s) until Ctrl/Alt/Shift/Super are released, and press the physical V key when
+the current layout has no Latin "v". Hakata's status toast (title `Hakata status`) never keeps the keyboard focus.
 
 ### Which window is targeted
 
@@ -91,9 +96,9 @@ your user can call this service**. Mitigations are limited to keeping the
 surface small:
 
 - Window methods can only touch Hakata's own windows.
-- `SendPaste` only sends a fixed Ctrl+V (no arbitrary keys) and is
-  rate-limited, but a malicious local process could still make the focused
-  window paste your clipboard content.
+- `SendPaste` and `PasteText` only send a fixed Ctrl+V (no arbitrary keys)
+  and are rate-limited, but a malicious local process could still make a
+  window paste your clipboard content or text of its choice.
 - `GetSelectionText` lets any local process read the clipboard / primary
   selection. This is inherent to the feature; on GNOME, ordinary Wayland
   clients cannot otherwise do it silently in the background. Clipboard

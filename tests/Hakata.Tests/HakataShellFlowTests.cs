@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -40,6 +42,18 @@ public sealed class HakataShellFlowTests : SelfTestBase
                 return Task.FromResult(false);
             PasteCalls++;
             return Task.FromResult(PasteResult);
+        }
+
+        public ShellWindow? Active; // null = extension without targeted paste
+        public ShellPasteResult PasteTextResult;
+        public readonly List<ShellPasteRequest> PasteTextCalls = [];
+
+        public Task<ShellWindow?> GetActiveWindowAsync(CancellationToken ct = default) => Task.FromResult(Active);
+
+        public Task<ShellPasteResult> PasteTextAsync(ShellPasteRequest request, CancellationToken ct = default)
+        {
+            PasteTextCalls.Add(request);
+            return Task.FromResult(PasteTextResult);
         }
 
         public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(Available);
@@ -148,6 +162,102 @@ public sealed class HakataShellFlowTests : SelfTestBase
         var trigger = Assert.Single(rig.Triggers);
         Assert.Equal("hello world", trigger.Text);
         Assert.True(trigger.FromDoubleCopy);
+    }
+
+    [AvaloniaFact]
+    public async Task DoubleCopy_HeldCtrlC_DoesNotTrigger_AndNextRealOneDoes()
+    {
+        using var rig = CreateRig(doubleCopy: true);
+        rig.Bridge.Active = new ShellWindow(42, IsHakata: false);
+        rig.Bridge.Clipboard = "held";
+        rig.Bridge.Changed!("clipboard");
+        await Task.Delay(400, TestContext.Current.CancellationToken); // keyboard repeat delay
+        for (var i = 0; i < 40; i++)
+        {
+            rig.Bridge.Changed!("clipboard");
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+        }
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Pump(2);
+        Assert.Empty(rig.Triggers);
+
+        await CopyTwiceAsync(rig, "again");
+        Assert.True(await WaitUntilAsync(() => rig.Triggers.Count > 0), "double copy was not detected");
+        Assert.Equal(42ul, Assert.Single(rig.Triggers).ShellWindowId);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(42ul, false, "selected", 42ul)]
+    [InlineData(43ul, true, "", 0ul)] // pressed inside Hakata: what is selected elsewhere is not meant
+    [InlineData(0ul, false, "selected", 0ul)]
+    public async Task HotkeyCapture_RemembersActiveWindow(ulong id, bool isHakata, string expectedText, ulong expectedTarget)
+    {
+        using var rig = CreateRig(doubleCopy: false);
+        rig.Bridge.Primary = "selected";
+        rig.Bridge.Active = new ShellWindow(id, isHakata);
+
+        SingleInstanceBridge.RequestQuickTranslate("tok");
+
+        Assert.True(await WaitUntilAsync(() => rig.Triggers.Count > 0), "trigger not raised");
+        Assert.Equal(expectedText, rig.Triggers[0].Text);
+        Assert.Equal(expectedTarget, rig.Triggers[0].ShellWindowId);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)] // the user moved to another window while the model was working
+    public async Task PasteResult_GoesOnlyIntoTheOriginalWindow(bool stillThere)
+    {
+        var bridge = new FakeShellBridge
+        {
+            PasteTextResult = stillThere ? ShellPasteResult.Pasted : ShellPasteResult.NotPasted,
+        };
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            QuickTranslateAction = QuickTranslateAction.PasteResult,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "sk-provider", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "de",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        using var translationCoord = new TranslationCoordinator(new EchoProviderStub(), settings, history);
+        using var hotkeyService = new GlobalHotkeyService(settingsService, macOsPermissions: null, isNativeWaylandOverride: () => true,
+            createWaylandDataControl: null, createPortalClient: null, desktopIntegration: null, shellBridge: bridge);
+        var clipHost = new Window();
+        clipHost.Show();
+        var clipboard = clipHost.Clipboard!;
+        await clipboard.SetTextAsync("untouched");
+        var coord = new QuickTranslateCoordinator(
+            settingsService,
+            hotkeyService,
+            () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)) { ShellBridge = bridge },
+            () => clipboard,
+            isClosed: () => false,
+            openInMain: (_, _, _, _, _, _, _, _) => { },
+            openSettings: _ => { },
+            isNativeWaylandOverride: () => true);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(
+                new QuickTranslateTrigger("hello world", IntPtr.Zero, default, FromDoubleCopy: false, ShellWindowId: 42));
+            await coord.WhenIdleAsync();
+
+            var call = Assert.Single(bridge.PasteTextCalls);
+            Assert.Equal(42ul, call.WindowId);
+            Assert.False(call.ActivateWindow);
+            Assert.Contains("hello world", call.Text);
+            Assert.Equal(0, bridge.PasteCalls); // never a blind Ctrl+V as well
+            Assert.Equal("untouched", await clipboard.TryGetTextAsync());
+            Assert.Equal(stillThere, coord.QuickPopup is null); // otherwise the result is shown instead
+        }
+        finally
+        {
+            coord.CloseAll();
+            clipHost.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -321,6 +431,26 @@ public sealed class HakataShellFlowTests : SelfTestBase
         finally
         {
             LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    sealed class EchoProviderStub : StubTranslationProvider
+    {
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("en");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(
+            string text,
+            string from,
+            string to,
+            TranslationOptions options,
+            QualityTier tier,
+            [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null,
+            Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return $"[{from}->{to}] {text}";
         }
     }
 

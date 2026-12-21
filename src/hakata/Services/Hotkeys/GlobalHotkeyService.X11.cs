@@ -12,10 +12,11 @@ namespace Hakata.Services;
 /// <summary>X11 (Linux Mint Cinnamon, i3, XFCE, ...) support: XGrabKey hotkey, XFixes clipboard watching, PRIMARY capture, XTest paste.</summary>
 public sealed partial class GlobalHotkeyService
 {
+    static readonly TimeSpan X11KeyReleaseTimeout = TimeSpan.FromMilliseconds(1500);
+
     readonly Func<IX11Backend?>? createX11Backend;
     readonly Func<bool>? isX11Override;
     IX11Backend? x11;
-    static readonly TimeSpan X11KeyReleaseTimeout = TimeSpan.FromMilliseconds(1500);
 
     bool IsX11 => !IsNativeWayland && (isX11Override?.Invoke() ?? (isNativeWaylandOverride is null && LinuxSession.IsX11));
 

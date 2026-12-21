@@ -11,6 +11,7 @@ import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 
 const BUS_NAME = 'io.github.regularentropy.Hakata.Shell';
 const OBJECT_PATH = '/io/github/regularentropy/Hakata/Shell';
@@ -20,6 +21,34 @@ const HAKATA_APP_ID = 'hakata';
 
 // Minimum interval between two SendPaste calls (microseconds).
 const PASTE_MIN_INTERVAL_US = 250 * 1000;
+// How long a paste waits for the target to have focus and for
+// Ctrl/Alt/Shift/Super to be released.
+const PASTE_WAIT_MS = 1200;
+// A sensitive translation leaves the clipboard this long after the paste.
+const SENSITIVE_CLEAR_MS = 1000;
+
+// Must equal QuickStatusToastWindow.WindowTitle in Hakata. Mutter focuses
+// every new window; this one never wants it.
+const TOAST_TITLE = 'Hakata status';
+
+const TEXT_MIME = 'text/plain;charset=utf-8';
+const SECRET_HINT_MIME = 'x-kde-passwordManagerHint';
+
+const HELD_MODIFIERS =
+    Clutter.ModifierType.SHIFT_MASK |
+    Clutter.ModifierType.CONTROL_MASK |
+    Clutter.ModifierType.MOD1_MASK |
+    Clutter.ModifierType.MOD4_MASK |
+    Clutter.ModifierType.SUPER_MASK;
+
+// Mutter resolves a keyval in the current layout only, so layouts without a
+// Latin "v" need the physical key.
+const EVDEV_KEY_V = 47;
+const NON_LATIN_LAYOUTS = new Set([
+    'af', 'am', 'ara', 'bd', 'bg', 'bt', 'by', 'dz', 'et', 'ge', 'gr', 'il',
+    'in', 'iq', 'ir', 'kg', 'kh', 'kz', 'la', 'lk', 'ma', 'me', 'mk', 'mm',
+    'mn', 'mv', 'np', 'pk', 'rs', 'ru', 'sy', 'th', 'tj', 'ua',
+]);
 
 // PlaceNearPointer: give up waiting for the window to be mapped after this long.
 // Must stay below the client's D-Bus call timeout (2 s in Hakata).
@@ -60,6 +89,17 @@ const IFACE_XML = `
     <method name="SendPaste">
       <arg type="b" direction="out" name="ok"/>
     </method>
+    <method name="GetActiveWindow">
+      <arg type="t" direction="out" name="id"/>
+      <arg type="b" direction="out" name="isHakata"/>
+    </method>
+    <method name="PasteText">
+      <arg type="s" direction="in" name="text"/>
+      <arg type="t" direction="in" name="windowId"/>
+      <arg type="b" direction="in" name="activate"/>
+      <arg type="b" direction="in" name="sensitive"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
     <signal name="SelectionChanged">
       <arg type="s" name="selection"/>
     </signal>
@@ -73,8 +113,12 @@ class HakataBridge {
         this._ownerId = 0;
         this._selection = null;
         this._selectionHandlerId = 0;
+        this._clipboardSource = null;
         this._virtualDevice = null;
         this._lastPaste = 0;
+        this._focusHandlerId = 0;
+        this._lastFocus = null; // last focused window except the toast
+        this._waits = new Set();
         // Windows that already produced their first frame (i.e. Mutter has
         // done its initial placement). Windows that existed at enable() count.
         this._framed = new WeakSet();
@@ -96,6 +140,10 @@ class HakataBridge {
         }
         this._windowCreatedId = global.display.connect(
             'window-created', this._onWindowCreated.bind(this));
+
+        this._lastFocus = global.display.focus_window;
+        this._focusHandlerId = global.display.connect(
+            'notify::focus-window', this._onFocusChanged.bind(this));
 
         this._selection = global.display.get_selection();
         this._selectionHandlerId = this._selection.connect(
@@ -119,6 +167,13 @@ class HakataBridge {
             global.display.disconnect(this._windowCreatedId);
             this._windowCreatedId = 0;
         }
+        if (this._focusHandlerId) {
+            global.display.disconnect(this._focusHandlerId);
+            this._focusHandlerId = 0;
+        }
+        this._lastFocus = null;
+        for (const cancel of [...this._waits])
+            cancel();
         for (const [actor, id] of this._frameHandlers) {
             try { actor.disconnect(id); } catch (_e) { /* actor already gone */ }
         }
@@ -167,6 +222,41 @@ class HakataBridge {
             return false;
         const ids = [win.get_gtk_application_id(), win.get_wm_class(), win.get_sandboxed_app_id()];
         return ids.some(id => id && id.toLowerCase() === HAKATA_APP_ID);
+    }
+
+    _isToast(win) {
+        return win.get_title() === TOAST_TITLE && this._isHakataWindow(win);
+    }
+
+    _isAlive(win) {
+        return !!win && global.get_window_actors()
+            .some(actor => actor.meta_window === win);
+    }
+
+    // The window the user is working in; the status toast never counts.
+    _activeWindow() {
+        const win = global.display.focus_window;
+        if (win && !this._isToast(win))
+            return win;
+        return win && this._isAlive(this._lastFocus) ? this._lastFocus : null;
+    }
+
+    _onFocusChanged() {
+        const win = global.display.focus_window;
+        if (!win)
+            return;
+        if (!this._isToast(win)) {
+            this._lastFocus = win;
+            return;
+        }
+        // Hand the keyboard straight back, outside of the focus change that
+        // is still in progress.
+        this._addTimeout(0, () => {
+            const focus = global.display.focus_window;
+            if (focus && this._isToast(focus) && this._isAlive(this._lastFocus))
+                this._lastFocus.activate(global.get_current_time());
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _describe(win) {
@@ -401,12 +491,137 @@ class HakataBridge {
                 'selection must be "clipboard" or "primary"');
             return;
         }
+        // Marked by a password manager: never hand it out.
+        const metaType = selection === 'clipboard'
+            ? Meta.SelectionType.SELECTION_CLIPBOARD
+            : Meta.SelectionType.SELECTION_PRIMARY;
+        const mimeTypes = global.display.get_selection().get_mimetypes(metaType);
+        if (mimeTypes.includes(SECRET_HINT_MIME)) {
+            invocation.return_value(GLib.Variant.new('(s)', ['']));
+            return;
+        }
         St.Clipboard.get_default().get_text(type, (_clipboard, text) => {
             invocation.return_value(GLib.Variant.new('(s)', [text ?? '']));
         });
     }
 
-    SendPaste() {
+    // Id of the window the user is working in (0 = none) and whether it is
+    // one of Hakata's.
+    GetActiveWindow() {
+        const win = this._activeWindow();
+        return win ? [win.get_id(), this._isHakataWindow(win)] : [0, false];
+    }
+
+    // Ctrl+V into whatever window has focus, unless that is Hakata itself.
+    SendPasteAsync(_params, invocation) {
+        this._reply(invocation, this._sendPaste());
+    }
+
+    async _sendPaste() {
+        const ready = await this._waitUntil(() => {
+            const win = global.display.focus_window;
+            return !!win && !this._isHakataWindow(win) &&
+                !this._modifiersHeld();
+        });
+        return ready && this._pressPaste();
+    }
+
+    // Puts `text` on the clipboard and presses Ctrl+V, but only in window
+    // `windowId`. When the user has moved to another window: brings the target
+    // back if `activate`, otherwise returns false and leaves the clipboard alone.
+    PasteTextAsync([text, windowId, activate, sensitive], invocation) {
+        this._reply(invocation,
+            this._pasteText(text, windowId, activate, sensitive));
+    }
+
+    async _pasteText(text, windowId, activate, sensitive) {
+        const target = global.get_window_actors()
+            .map(actor => actor.meta_window)
+            .find(win => win && win.get_id() === windowId);
+        if (!text || !target || this._isHakataWindow(target))
+            return false;
+        if (this._activeWindow() !== target) {
+            if (!activate)
+                return false;
+            target.activate(global.get_current_time());
+        }
+        const ready = await this._waitUntil(() =>
+            global.display.focus_window === target && !this._modifiersHeld());
+        if (!ready)
+            return false;
+
+        const source = this._setClipboard(text);
+        const ok = this._pressPaste();
+        if (sensitive) {
+            this._addTimeout(SENSITIVE_CLEAR_MS, () => {
+                // Not unset_owner(): Mutter's clipboard manager would bring the
+                // text back.
+                if (this._clipboardSource === source)
+                    this._setClipboard('');
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        return ok;
+    }
+
+    _setClipboard(text) {
+        const bytes = new GLib.Bytes(new TextEncoder().encode(text));
+        const source = Meta.SelectionSourceMemory.new(TEXT_MIME, bytes);
+        global.display.get_selection().set_owner(
+            Meta.SelectionType.SELECTION_CLIPBOARD, source);
+        return source;
+    }
+
+    _reply(invocation, promise) {
+        const send = ok => {
+            try {
+                invocation.return_value(GLib.Variant.new('(b)', [ok]));
+            } catch (_e) { /* caller gone */ }
+        };
+        promise.then(send, e => {
+            console.warn(`${BUS_NAME}: paste failed: ${e.message}`);
+            send(false);
+        });
+    }
+
+    _modifiersHeld() {
+        return (global.get_pointer()[2] & HELD_MODIFIERS) !== 0;
+    }
+
+    // Resolves true once `condition` holds, false after PASTE_WAIT_MS or when
+    // the extension is disabled.
+    _waitUntil(condition) {
+        if (condition())
+            return Promise.resolve(true);
+        return new Promise(resolve => {
+            let left = Math.ceil(PASTE_WAIT_MS / 15);
+            let id = 0;
+            const finish = ok => {
+                this._waits.delete(cancel);
+                resolve(ok);
+            };
+            const cancel = () => {
+                this._removeTimeout(id);
+                finish(false);
+            };
+            id = this._addTimeout(15, () => {
+                const ok = condition();
+                if (!ok && --left > 0)
+                    return GLib.SOURCE_CONTINUE;
+                finish(ok);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._waits.add(cancel);
+        });
+    }
+
+    _layoutLacksLatinV() {
+        const xkbId = getInputSourceManager().currentSource?.xkbId ?? '';
+        const [layout, variant] = xkbId.split('+');
+        return NON_LATIN_LAYOUTS.has(layout) && !variant?.startsWith('latin');
+    }
+
+    _pressPaste() {
         const now = GLib.get_monotonic_time();
         if (now - this._lastPaste < PASTE_MIN_INTERVAL_US)
             return false;
@@ -419,20 +634,30 @@ class HakataBridge {
         }
         const dev = this._virtualDevice;
         const t = () => GLib.get_monotonic_time();
+        const pressV = this._layoutLacksLatinV()
+            ? state => dev.notify_key(t(), EVDEV_KEY_V, state)
+            : state => dev.notify_keyval(t(), Clutter.KEY_v, state);
         dev.notify_keyval(t(), Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-        dev.notify_keyval(t(), Clutter.KEY_v, Clutter.KeyState.PRESSED);
-        dev.notify_keyval(t(), Clutter.KEY_v, Clutter.KeyState.RELEASED);
+        pressV(Clutter.KeyState.PRESSED);
+        pressV(Clutter.KeyState.RELEASED);
         dev.notify_keyval(t(), Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
         return true;
     }
 
     get Version() {
-        return 2;
+        return 3;
     }
 
     // ---- signal ----------------------------------------------------------
 
-    _onOwnerChanged(_selection, selectionType, _source) {
+    _onOwnerChanged(_selection, selectionType, source) {
+        if (selectionType === Meta.SelectionType.SELECTION_CLIPBOARD)
+            this._clipboardSource = source;
+        // Text held by the Shell itself was not copied by the user: Mutter keeps
+        // the clipboard alive this way after the source app quits, clipboard
+        // managers re-own it, and _setClipboard() does it too.
+        if (!source || source instanceof Meta.SelectionSourceMemory)
+            return;
         let name;
         if (selectionType === Meta.SelectionType.SELECTION_CLIPBOARD)
             name = 'clipboard';
