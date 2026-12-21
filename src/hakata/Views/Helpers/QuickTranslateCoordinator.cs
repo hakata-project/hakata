@@ -636,7 +636,11 @@ internal sealed class QuickTranslateCoordinator
         IClipboard? cb,
         bool sensitive)
     {
-        var wrote = await hotkeyService!.PasteToWindowAsync(IntPtr.Zero, text, cb, sensitive: sensitive);
+        // First use of the RemoteDesktop portal shows a permission dialog: do it before the popup goes away.
+        if (!await hotkeyService!.PreparePasteViaShellAsync())
+            return false;
+
+        var wrote = await hotkeyService.PasteToWindowAsync(IntPtr.Zero, text, cb, sensitive: sensitive);
         if (!wrote)
             return false;
 

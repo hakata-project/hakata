@@ -341,13 +341,18 @@ class Program
 
         if (LinuxSession.ShouldUseWayland())
         {
+#pragma warning disable AVALONIA_WAYLAND_FORCE_CSD // experimental Avalonia option; the only switch that stops KWin adding SSD
             builder = builder
                 .UseWayland()
                 .With(new WaylandPlatformOptions
                 {
                     AppId = LinuxDesktopMetadata.AppId,
                     UseDmabufSwapchain = null,
+                    // KWin (and other xdg-decoration compositors) otherwise add their own title bar on top of
+                    // the frameless Quick Translate popup; Hakata draws its own window chrome (WindowDecorations.axaml).
+                    ForceDrawnDecorations = true,
                 });
+#pragma warning restore AVALONIA_WAYLAND_FORCE_CSD
         }
         else if (LinuxSession.Detect() == LinuxDisplayServer.X11)
         {

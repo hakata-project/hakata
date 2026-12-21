@@ -49,6 +49,25 @@ public sealed class LinuxWaylandTests : SelfTestBase
         }
     }
 
+    sealed class NullHakataShellBridge : IHakataShellBridge
+    {
+        public static readonly NullHakataShellBridge Instance = new();
+        public Task<bool> SetAboveAsync(string title, bool above, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<(int X, int Y)?> GetPointerPositionAsync(CancellationToken ct = default) => Task.FromResult<(int X, int Y)?>(null);
+        public Task<bool> MoveWindowAsync(string title, int x, int y, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> PlaceNearPointerAsync(string title, int dx, int dy, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<string?> GetSelectionTextAsync(string selection, CancellationToken ct = default) => Task.FromResult<string?>(null);
+        public Task<bool> SendPasteAsync(CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(false);
+        public IDisposable MonitorSelectionChanges(Action<string> onChanged, Action<bool>? onAvailabilityChanged = null) => EmptyDisposable.Instance;
+
+        sealed class EmptyDisposable : IDisposable
+        {
+            public static readonly EmptyDisposable Instance = new();
+            public void Dispose() { }
+        }
+    }
+
     internal sealed class FakeWaylandTransport : IWaylandTransport
     {
         readonly Channel<(byte[] Bytes, int[] Fds)> incoming = Channel.CreateUnbounded<(byte[] Bytes, int[] Fds)>();
@@ -1010,7 +1029,14 @@ public sealed class LinuxWaylandTests : SelfTestBase
         var history = new History();
         var provider = new EchoProviderStub();
         using var translationCoord = new TranslationCoordinator(provider, settings, history);
-        using var hotkeyService = new GlobalHotkeyService(settingsService, isNativeWaylandOverride: () => true);
+        using var hotkeyService = new GlobalHotkeyService(
+            settingsService,
+            macOsPermissions: null,
+            isNativeWaylandOverride: () => true,
+            createWaylandDataControl: null,
+            createPortalClient: null,
+            desktopIntegration: null,
+            shellBridge: NullHakataShellBridge.Instance);
 
         var clipHost = new Window();
         clipHost.Show();

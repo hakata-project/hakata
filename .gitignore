@@ -14,6 +14,14 @@ TestResults/
 /plan.md
 dist/
 
+# Velopack / AppImage packaging output
+Releases/
+*.AppImage
+*.nupkg
+releases*.json
+assets.linux.json
+RELEASES*
+
 # agent and tooling state, never shipped
 .pi/
 .codegraph/

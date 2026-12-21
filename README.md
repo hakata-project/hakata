@@ -73,7 +73,26 @@
 1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
 2. Make it executable and run it (`chmod +x Hakata-linux.AppImage && ./Hakata-linux.AppImage`). Self-contained and self-updating.
 
-On native Wayland sessions, global hotkeys use the XDG Global Shortcuts portal and background double Ctrl+C / selection capture use clipboard data-control when your compositor supports them; otherwise bind a desktop shortcut to `hakata --quick-translate`. Wayland isolates windows, so auto-paste actions copy the translation to the clipboard instead of typing into other apps. On GNOME Wayland, the pinned popup can be kept on top via the optional GNOME Shell extension in `integrations/gnome-shell-extension`, or via the window menu's Always on Top.
+#### Wayland (KDE Plasma, GNOME)
+
+Hakata runs natively on Wayland. Global hotkeys, double Ctrl+C and paste into other apps work out of the box on KDE Plasma; on other desktops you can bind a shortcut to `hakata --quick-translate`.
+
+To also keep the pinned popup on top and open it next to your cursor, install the small helper for your desktop (from the `integrations` folder of this repo):
+
+**KDE Plasma**
+
+```bash
+mkdir -p ~/.local/share/kwin/scripts
+ln -s "$PWD/integrations/kwin-script" ~/.local/share/kwin/scripts/hakata-kwin-bridge
+```
+
+**GNOME** (also enables double Ctrl+C and paste into other apps). Log out and back in after the first command.
+
+```bash
+mkdir -p ~/.local/share/gnome-shell/extensions
+ln -s "$PWD/integrations/gnome-shell-extension" ~/.local/share/gnome-shell/extensions/hakata-shell-bridge@regularentropy.github.io
+gnome-extensions enable hakata-shell-bridge@regularentropy.github.io
+```
 
 ### macOS
 

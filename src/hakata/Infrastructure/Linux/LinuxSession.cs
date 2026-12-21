@@ -38,6 +38,7 @@ public sealed record LinuxDesktopCapabilities(
 {
     /// <summary>Optional GNOME Shell extension (integrations/gnome-shell-extension) currently answers on the session bus.</summary>
     public bool ShellExtensionAvailable { get; init; }
+    public bool RemoteDesktopPortalAvailable { get; init; }
 
     public static LinuxDesktopCapabilities Current => LinuxSession.CurrentCapabilities;
 }
@@ -275,7 +276,24 @@ public static class LinuxSession
                 ShellExtensionAvailable = available,
                 CanCaptureSelection = canUseDataControl || available,
                 CanMonitorDoubleCopy = canUseDataControl || available,
-                CanSynthesizeInput = available,
+                CanSynthesizeInput = available || previous.RemoteDesktopPortalAvailable,
+            };
+        });
+
+    /// <summary>
+    /// Native Wayland only: <c>org.freedesktop.portal.RemoteDesktop</c> is present, so Ctrl+V can be synthesized
+    /// after a one-time permission prompt (KDE Plasma, wlroots, GNOME without the Shell extension).
+    /// </summary>
+    public static LinuxDesktopCapabilities SetRemoteDesktopPortalAvailable(bool available) =>
+        UpdateCapabilities(previous =>
+        {
+            if (!previous.IsNativeWayland)
+                return previous;
+
+            return previous with
+            {
+                RemoteDesktopPortalAvailable = available,
+                CanSynthesizeInput = available || previous.ShellExtensionAvailable,
             };
         });
 
@@ -311,7 +329,7 @@ public static class LinuxSession
                     or WaylandClipboardCapability.AvailableWlrDataControl,
                 CanMonitorDoubleCopy = previous.ShellExtensionAvailable || previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
                     or WaylandClipboardCapability.AvailableWlrDataControl,
-                CanSynthesizeInput = previous.ShellExtensionAvailable,
+                CanSynthesizeInput = previous.ShellExtensionAvailable || previous.RemoteDesktopPortalAvailable,
             },
             LinuxDisplayServer.X11 => previous with
             {
@@ -323,6 +341,7 @@ public static class LinuxSession
                 CanMonitorDoubleCopy = false,
                 CanSynthesizeInput = false,
                 ShellExtensionAvailable = false,
+                RemoteDesktopPortalAvailable = false,
             },
             LinuxDisplayServer.Headless => previous with
             {
@@ -334,6 +353,7 @@ public static class LinuxSession
                 CanMonitorDoubleCopy = false,
                 CanSynthesizeInput = false,
                 ShellExtensionAvailable = false,
+                RemoteDesktopPortalAvailable = false,
                 TrayWatcherAvailable = false,
             },
             _ => previous,

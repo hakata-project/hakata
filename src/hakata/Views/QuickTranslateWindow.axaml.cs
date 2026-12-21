@@ -790,22 +790,57 @@ public partial class QuickTranslateWindow : Window
             Position = new PixelPoint(x, y);
     }
 
-    /// <summary>Asks to be moved next to the pointer via the Shell bridge once the window is shown (native Wayland only).</summary>
-    internal void RequestShellPlacementNearPointer() => shellPlacementPending = true;
+    /// <summary>
+    /// Asks to be moved next to the pointer via the desktop bridge once the window is shown (native Wayland only).
+    /// The window stays fully transparent until it is placed (or a short deadline passes), so the user never sees
+    /// it appear centered and then jump.
+    /// </summary>
+    internal void RequestShellPlacementNearPointer()
+    {
+        shellPlacementPending = true;
+        Opacity = 0;
+    }
+
+    static readonly TimeSpan ShellPlacementDeadline = TimeSpan.FromMilliseconds(1500);
+    static readonly TimeSpan ShellPlacementRetryDelay = TimeSpan.FromMilliseconds(120);
 
     async Task PlaceNearPointerViaShellAsync()
     {
+        // Safety net: whatever happens below, the popup becomes visible again.
+        _ = Task.Delay(ShellPlacementDeadline + TimeSpan.FromMilliseconds(500)).ContinueWith(
+            _ => Avalonia.Threading.Dispatcher.UIThread.Post(RestoreOpacityAfterShellPlacement),
+            TaskScheduler.Default);
         try
         {
-            // One race-free call: the extension waits for the window to be mapped, reads the pointer at that
-            // moment, applies the same offset as CursorPopupPositioner and clamps into the work area.
-            // False (absent / ambiguous / timeout) means: stay centered.
-            await ShellBridge.PlaceNearPointerAsync(Title ?? "", 12, 18);
+            if (!await ShellBridge.IsAvailableAsync())
+                return;
+
+            // The bridge answers false while the compositor does not know the window yet (not mapped,
+            // title not set) - retry briefly; it is invisible meanwhile.
+            var deadline = DateTime.UtcNow + ShellPlacementDeadline;
+            while (!isClosed)
+            {
+                if (await ShellBridge.PlaceNearPointerAsync(Title ?? "", 12, 18))
+                    return;
+                if (DateTime.UtcNow >= deadline)
+                    return;
+                await Task.Delay(ShellPlacementRetryDelay);
+            }
         }
         catch (Exception)
         {
             // Optional integration; the window stays where the compositor put it (centered).
         }
+        finally
+        {
+            RestoreOpacityAfterShellPlacement();
+        }
+    }
+
+    void RestoreOpacityAfterShellPlacement()
+    {
+        if (!isClosed && Opacity < 1)
+            Opacity = 1;
     }
 
     public void PositionNearCursor(PixelPoint cursor)

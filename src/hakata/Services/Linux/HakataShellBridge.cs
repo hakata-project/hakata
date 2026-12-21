@@ -64,12 +64,17 @@ internal static class HakataShellBridge
 {
     static IHakataShellBridge? instance;
 
-    /// <summary>Process-wide bridge. Lazily created; tests may replace it.</summary>
+    /// <summary>Process-wide bridge. Selects KWin scripting on KDE Plasma Wayland, otherwise the GNOME Shell extension client. Tests may replace it.</summary>
     internal static IHakataShellBridge Default
     {
-        get => instance ??= new HakataShellBridgeClient(static () => new LiveHakataShellTransport(), static () => LinuxSession.IsNativeWayland);
+        get => instance ??= CreateDefault();
         set => instance = value;
     }
+
+    static IHakataShellBridge CreateDefault() =>
+        KWinScriptBridge.IsKdeDesktop()
+            ? new KWinScriptBridge(static () => new LiveKWinScriptingTransport(), static () => LinuxSession.IsNativeWayland)
+            : new HakataShellBridgeClient(static () => new LiveHakataShellTransport(), static () => LinuxSession.IsNativeWayland);
 }
 
 /// <summary>

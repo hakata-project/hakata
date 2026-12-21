@@ -1461,6 +1461,15 @@ public sealed class GlobalHotkeyService : IDisposable
         waylandDataControl = dataControl;
         waylandConnectTask = RunTrackedWaylandTask(ct => ConnectWaylandDataControlAsync(dataControl, ct));
 
+        // org.freedesktop.portal.RemoteDesktop (auto-paste on KDE, wlroots, GNOME without the extension): a plain
+        // availability probe, never a permission dialog. Skipped when tests inject their own fakes.
+        if (shellBridgeOverride is null && createWaylandDataControl is null)
+        {
+            _ = RunTrackedWaylandTask(async ct =>
+                LinuxSession.SetRemoteDesktopPortalAvailable(
+                    await XdgPortalRemoteDesktopClient.Default.ProbeAvailabilityAsync(ct).ConfigureAwait(false)));
+        }
+
         // Optional GNOME Shell extension: lazily detected (it may be enabled after startup); silent when absent.
         shellMonitor = ShellBridge.MonitorSelectionChanges(
             OnShellSelectionChanged,
@@ -2054,8 +2063,31 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     /// <summary>
-    /// After the clipboard was set on native Wayland, asks the Shell extension to press Ctrl+V.
-    /// False (clipboard-only behaviour) when not on native Wayland or the extension is absent.
+    /// Makes sure Ctrl+V synthesis is ready (GNOME extension present, or the RemoteDesktop portal session granted).
+    /// The portal's one-time permission dialog appears here, while the popup is still on screen.
+    /// </summary>
+    public async Task<bool> PreparePasteViaShellAsync(CancellationToken ct = default)
+    {
+        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+            return false;
+        try
+        {
+            if (await ShellBridge.IsAvailableAsync(ct).ConfigureAwait(false))
+                return true;
+            if (shellBridgeOverride is not null)
+                return false;
+            return await XdgPortalRemoteDesktopClient.Default.EnsureSessionAsync(ct: ct).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// After the clipboard was set on native Wayland, asks the active desktop integration to press Ctrl+V:
+    /// prefers the GNOME Shell extension (no prompt), falling back to <c>org.freedesktop.portal.RemoteDesktop</c>.
+    /// False (clipboard-only behaviour) when not on native Wayland or neither is available.
     /// </summary>
     public async Task<bool> TrySendPasteViaShellAsync(CancellationToken ct = default)
     {
@@ -2063,7 +2095,14 @@ public sealed class GlobalHotkeyService : IDisposable
             return false;
         try
         {
-            return await ShellBridge.SendPasteAsync(ct).ConfigureAwait(false);
+            if (await ShellBridge.SendPasteAsync(ct).ConfigureAwait(false))
+                return true;
+
+            // Never hit the host's live RemoteDesktop portal when a test injected a fake shell bridge.
+            if (shellBridgeOverride is not null)
+                return false;
+
+            return await XdgPortalRemoteDesktopClient.Default.SendPasteAsync(ct: ct).ConfigureAwait(false);
         }
         catch (Exception)
         {
