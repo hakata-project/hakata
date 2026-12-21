@@ -1526,6 +1526,9 @@ public partial class SelfTest
     [AvaloniaFact]
     public async Task QuickTranslateWindowShortcutsWorkForCopyTierAndEnterFallback()
     {
+        // Process-wide Wayland capabilities leak between tests; with input synthesis available Enter would paste.
+        LinuxSession.SetShellExtensionAvailable(false);
+        LinuxSession.SetRemoteDesktopPortalAvailable(false);
         var settings = new AppSettings
         {
             Providers = [new ProviderConfig { Name = "stub", BaseUrl = "https://example.com/v1", Model = "m" }],

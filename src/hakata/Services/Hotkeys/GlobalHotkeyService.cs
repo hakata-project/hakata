@@ -1463,7 +1463,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         // org.freedesktop.portal.RemoteDesktop (auto-paste on KDE, wlroots, GNOME without the extension): a plain
         // availability probe, never a permission dialog. Skipped when tests inject their own fakes.
-        if (shellBridgeOverride is null && createWaylandDataControl is null)
+        if (shellBridgeOverride is null && createWaylandDataControl is null && isNativeWaylandOverride is null)
         {
             _ = RunTrackedWaylandTask(async ct =>
                 LinuxSession.SetRemoteDesktopPortalAvailable(

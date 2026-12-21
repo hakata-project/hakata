@@ -32,7 +32,7 @@
     <!-- a CheckBox is a ToggleButton: the button surface above drew a grey pill around every
          unchecked checkbox. Only the label size is wanted here. The padding is the gap between
          the box and its label (the template binds it to the label margin), so it stays 8. -->
-    <Style Selector="CheckBox">
+    <Style Selector="CheckBox:not(.caption)">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="8,0,0,0"/>
@@ -41,8 +41,10 @@
     <Style Selector="CheckBox /template/ ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
-    <!-- ToggleSwitch inherits from ToggleButton/Button in Avalonia, so reset :is(Button)'s box -->
-    <Style Selector="ToggleSwitch">
+    <!-- ToggleSwitch inherits from ToggleButton/Button in Avalonia, so reset :is(Button)'s box. The :not(.caption)
+         matches the specificity of the generic button style above; a bare "ToggleSwitch" selector lost to it and left
+         the whole switch on a grey button background. -->
+    <Style Selector="ToggleSwitch:not(.caption)">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="0"/>

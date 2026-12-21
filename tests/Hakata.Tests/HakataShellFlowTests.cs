@@ -278,6 +278,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
             LinuxSession.RefreshFromEnvironment(
                 isLinuxOverride: () => true,
                 getEnv: k => k == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+            LinuxSession.SetRemoteDesktopPortalAvailable(false);
             var before = LinuxSession.CurrentCapabilities;
             Assert.True(before.IsNativeWayland);
             Assert.False(before.CanCaptureSelection);
