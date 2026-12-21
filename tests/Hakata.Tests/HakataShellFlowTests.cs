@@ -270,7 +270,8 @@ public sealed class HakataShellFlowTests : SelfTestBase
         Assert.Equal("", Assert.Single(rig.Triggers).Text);
     }
 
-    [Fact]
+    // On the UI thread: session changes notify any settings view model an earlier UI test left alive.
+    [AvaloniaFact]
     public void Capabilities_FollowExtensionAvailability_OnNativeWaylandOnly()
     {
         try

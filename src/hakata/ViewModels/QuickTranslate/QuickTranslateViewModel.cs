@@ -121,7 +121,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
 
     bool HasInsertTarget =>
         TargetWindow != IntPtr.Zero ||
-        (LinuxSession.IsNativeWayland && LinuxSession.CurrentCapabilities.CanSynthesizeInput);
+        ((LinuxSession.IsNativeWayland || LinuxSession.IsX11) && LinuxSession.CurrentCapabilities.CanSynthesizeInput);
 
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
     public bool CanInsert => HasOutput && !IsBusy && !IsInserting && HasInsertTarget && IsInsertSupportedOnPlatform;

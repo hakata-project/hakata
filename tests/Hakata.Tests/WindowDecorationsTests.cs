@@ -70,7 +70,8 @@ public sealed class WindowDecorationsTests : SelfTestBase
     // R1: Configuration & Automatic SSD/CSD Negotiation Invariants
     // -------------------------------------------------------------------------
 
-    [Fact]
+    // On the UI thread: session changes notify any settings view model an earlier UI test left alive.
+    [AvaloniaFact]
     public void Configuration_PreservesWaylandAndAutomaticSsdCsdNegotiation()
     {
         var root = FindRepoRoot();

@@ -5178,7 +5178,7 @@
     <value>Global hotkeys and double Cmd+C are active. Grant Accessibility permission in macOS System Settings to enable automatic selection capture and auto-paste into other apps.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Global hotkeys and double Ctrl+C on Linux require a native Wayland session. You can bind a desktop shortcut to "hakata --quick-translate" instead.</value>
+    <value>Global hotkeys and double Ctrl+C on Linux need an X11 session with the standard X libraries, or a native Wayland session. You can bind a desktop shortcut to "hakata --quick-translate" instead.</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>No system tray host (StatusNotifierWatcher) was detected in this Linux session. Closing the main window will exit the app instead of hiding to the tray.</value>

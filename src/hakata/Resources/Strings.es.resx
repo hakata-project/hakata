@@ -5178,7 +5178,7 @@
     <value>Los atajos globales y doble Cmd+C están activos. Concede el permiso de Accesibilidad en Ajustes del Sistema de macOS para habilitar la captura automática de texto y el pegado automático en otras apps.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Los atajos globales y el doble Ctrl+C en Linux requieren una sesión nativa de Wayland. Puedes asignar un atajo de escritorio a «hakata --quick-translate» en su lugar.</value>
+    <value>Los atajos globales y el doble Ctrl+C en Linux requieren una sesión X11 con las bibliotecas X estándar o una sesión nativa de Wayland. Puedes asignar un atajo de escritorio a «hakata --quick-translate» en su lugar.</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>No se detectó ningún anfitrión de bandeja del sistema (StatusNotifierWatcher) en esta sesión de Linux. Al cerrar la ventana principal se saldrá de la aplicación en lugar de ocultarla en la bandeja.</value>

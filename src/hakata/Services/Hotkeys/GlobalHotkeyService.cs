@@ -25,10 +25,10 @@ public sealed record QuickTranslateTrigger(
     string? ActivationToken = null);
 
 /// <summary>
-/// Registers the configured global hotkey and double-copy listener on Windows and native
-/// Linux Wayland sessions, and captures selected text. No-ops gracefully on unsupported platforms.
+/// Registers the configured global hotkey and double-copy listener on Windows, macOS, native
+/// Linux Wayland sessions and Linux X11 sessions, and captures selected text. No-ops gracefully on unsupported platforms.
 /// </summary>
-public sealed class GlobalHotkeyService : IDisposable
+public sealed partial class GlobalHotkeyService : IDisposable
 {
     const int HotkeyId = 0x484B; // "HK"
 
@@ -114,8 +114,12 @@ public sealed class GlobalHotkeyService : IDisposable
         Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl,
         Func<XdgPortalGlobalShortcutsClient>? createPortalClient,
         ILinuxDesktopIntegration? desktopIntegration = null,
-        IHakataShellBridge? shellBridge = null)
+        IHakataShellBridge? shellBridge = null,
+        Func<IX11Backend?>? createX11Backend = null,
+        Func<bool>? isX11Override = null)
     {
+        this.createX11Backend = createX11Backend;
+        this.isX11Override = isX11Override;
         this.shellBridgeOverride = shellBridge;
         this.settingsService = settingsService;
         this.macOsPermissions = macOsPermissions;
@@ -184,6 +188,11 @@ public sealed class GlobalHotkeyService : IDisposable
             AttachMacOs();
             ApplySettings();
         }
+        else if (IsX11)
+        {
+            AttachX11();
+            ApplySettings();
+        }
 
         SingleInstanceBridge.DrainPendingQuickTranslate();
     }
@@ -221,6 +230,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
         DetachMacOs();
         DetachWayland();
+        DetachX11();
         hostWindow = null;
         hostHandle = IntPtr.Zero;
     }
@@ -233,6 +243,12 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             if (hostWindow is null) return;
             _ = RunTrackedWaylandTask(ApplyWaylandSettingsAsync);
+            return;
+        }
+
+        if (IsX11)
+        {
+            ApplyX11Settings();
             return;
         }
 
@@ -314,6 +330,13 @@ public sealed class GlobalHotkeyService : IDisposable
             return;
         }
 
+        if (IsX11)
+        {
+            hotkeySuspended = true;
+            x11?.UngrabHotkey();
+            return;
+        }
+
         if (!OperatingSystem.IsWindows()) return;
         hotkeySuspended = true;
         UnregisterCurrentHotkey();
@@ -326,7 +349,7 @@ public sealed class GlobalHotkeyService : IDisposable
         hotkeySuspended = false;
         if (disposed) return;
 
-        if (IsNativeWayland || OperatingSystem.IsMacOS())
+        if (IsNativeWayland || OperatingSystem.IsMacOS() || IsX11)
         {
             if (hostWindow is not null)
                 ApplySettings();
@@ -385,7 +408,7 @@ public sealed class GlobalHotkeyService : IDisposable
         }
 
         if (clipboard is not null &&
-            await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: IsNativeWayland))
+            await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: IsNativeWayland || IsX11))
         {
             SuppressClipboardMonitoring();
             return true;
@@ -416,7 +439,15 @@ public sealed class GlobalHotkeyService : IDisposable
         if (isMacOs)
             return await PasteToMacOsWindowAsync(targetWindow, text, clipboard, expectedPid, sensitive, requireForeground, ct);
 
-        if (targetWindow != IntPtr.Zero)
+        var isX11 = !isNativeWayland && IsX11;
+        var x11Backend = isX11 ? x11 : null;
+        var x11OwnTarget = false;
+        if (targetWindow != IntPtr.Zero && x11Backend is not null)
+        {
+            if (!TryValidateX11PasteTarget(x11Backend, targetWindow, expectedPid, requireForeground, out x11OwnTarget))
+                return false;
+        }
+        else if (targetWindow != IntPtr.Zero)
         {
             if (!OperatingSystem.IsWindows() || isNativeWayland)
                 return false;
@@ -444,7 +475,7 @@ public sealed class GlobalHotkeyService : IDisposable
         }
 
         if (!wroteClipboard && clipboard is not null)
-            wroteClipboard = await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: isNativeWayland, ct: ct);
+            wroteClipboard = await TrySetClipboardTextAsync(clipboard, text, isSensitive, hostHandle, attachWaylandSecretHint: isNativeWayland || isX11, ct: ct);
 
         if (!wroteClipboard && isNativeWayland && dataControl is { HasDataControl: true })
         {
@@ -458,7 +489,7 @@ public sealed class GlobalHotkeyService : IDisposable
         var seqAfterSet = OperatingSystem.IsWindows() && !isNativeWayland ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
 
-        if (targetWindow == IntPtr.Zero || (OperatingSystem.IsWindows() && !isNativeWayland && IsOwnProcessWindow(targetWindow)))
+        if (targetWindow == IntPtr.Zero || x11OwnTarget || (OperatingSystem.IsWindows() && !isNativeWayland && IsOwnProcessWindow(targetWindow)))
         {
             if (disposed || ct.IsCancellationRequested)
             {
@@ -470,6 +501,9 @@ public sealed class GlobalHotkeyService : IDisposable
             }
             return true;
         }
+
+        if (x11Backend is not null)
+            return await SendPasteToX11WindowAsync(x11Backend, targetWindow, expectedPid, requireForeground, isSensitive, clipboard, text, ct);
 
         var sent = false;
         try
@@ -996,7 +1030,7 @@ public sealed class GlobalHotkeyService : IDisposable
         bool sensitive = false, IntPtr ownerHwnd = default, Func<IntPtr, string, bool>? setSensitive = null,
         bool? attachWaylandSecretHint = null, CancellationToken ct = default)
     {
-        var useWaylandSecretHint = attachWaylandSecretHint ?? LinuxSession.IsNativeWayland;
+        var useWaylandSecretHint = attachWaylandSecretHint ?? (LinuxSession.IsNativeWayland || LinuxSession.IsX11);
         for (var attempt = 0; attempt < 3; attempt++)
         {
             if (ct.IsCancellationRequested)
@@ -2068,7 +2102,11 @@ public sealed class GlobalHotkeyService : IDisposable
     /// </summary>
     public async Task<bool> PreparePasteViaShellAsync(CancellationToken ct = default)
     {
-        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+        if (disposed || ct.IsCancellationRequested)
+            return false;
+        if (IsX11)
+            return x11 is { CanSynthesizeInput: true };
+        if (!IsNativeWayland)
             return false;
         try
         {
@@ -2091,7 +2129,11 @@ public sealed class GlobalHotkeyService : IDisposable
     /// </summary>
     public async Task<bool> TrySendPasteViaShellAsync(CancellationToken ct = default)
     {
-        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+        if (disposed || ct.IsCancellationRequested)
+            return false;
+        if (IsX11)
+            return await SendPasteToFocusedX11WindowAsync(ct);
+        if (!IsNativeWayland)
             return false;
         try
         {
@@ -2150,6 +2192,12 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             var gen = Interlocked.Increment(ref waylandCaptureGen);
             _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: false, ct));
+            return;
+        }
+
+        if (IsX11 && x11 is { } x11Backend)
+        {
+            CaptureX11QuickTranslate(x11Backend, activationToken);
             return;
         }
 

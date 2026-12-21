@@ -181,7 +181,8 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
     [Fact]
     public void MacOsInstanceIpc_ResolveSocketPath_EnforcesExact100Vs101ByteSunPathBoundaryAndUnicodeAndTmpAliasing()
     {
-        var tempRoot = Path.Combine(Path.GetTempPath(), "hk-ipc-bnd");
+        // Canonical up front: /tmp resolves to /private/tmp, which would add 8 bytes to the measured path.
+        var tempRoot = MacOsInstanceIpc.CanonicalizeMacOsPath(Path.Combine(Path.GetTempPath(), "hk-ipc-bnd"));
         var suffixLen = Path.DirectorySeparatorChar.ToString().Length + "ipc.sock".Length; // 9 UTF-8 bytes
 
         // Build canonical profile path whose direct "<profile>/ipc.sock" is exactly 100 vs 101 UTF-8 bytes.

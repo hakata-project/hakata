@@ -5178,7 +5178,7 @@
     <value>Глобальные горячие клавиши и двойное Cmd+C активны. Разрешите доступ к «Универсальному доступу» в Системных настройках macOS, чтобы включить автозахват выделения и автовставку в другие приложения.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Глобальные клавиши и двойное Ctrl+C в Linux требуют нативной сессии Wayland. Вместо этого можно назначить системную клавишу на «hakata --quick-translate».</value>
+    <value>Глобальные клавиши и двойное Ctrl+C в Linux работают в сессии X11 со стандартными библиотеками X или в нативной сессии Wayland. Вместо этого можно назначить системную клавишу на «hakata --quick-translate».</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>В этой сессии Linux не обнаружен хост системного трея (StatusNotifierWatcher). Закрытие главного окна завершит приложение вместо сворачивания в трей.</value>

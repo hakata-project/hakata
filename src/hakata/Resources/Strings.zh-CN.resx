@@ -5178,7 +5178,7 @@
     <value>全局快捷键和双击 Cmd+C 已启用。请在 macOS 系统设置中授予“辅助功能”权限，以启用自动获取选中文本和自动粘贴到其他应用。</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>在 Linux 上使用全局快捷键和双击 Ctrl+C 需要原生 Wayland 会话。您可以在桌面环境中将快捷键绑定到“hakata --quick-translate”。</value>
+    <value>在 Linux 上使用全局快捷键和双击 Ctrl+C 需要带有标准 X 库的 X11 会话或原生 Wayland 会话。您可以在桌面环境中将快捷键绑定到“hakata --quick-translate”。</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>当前 Linux 会话未检测到系统托盘宿主 (StatusNotifierWatcher)。关闭主窗口将直接退出应用，而不会隐藏到托盘。</value>

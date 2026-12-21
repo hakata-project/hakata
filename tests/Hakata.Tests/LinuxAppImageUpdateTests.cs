@@ -454,8 +454,10 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
             // mirroring Linux ETXTBSY on a running Type 2 AppImage.
             using (var lockHandle = new FileStream(appImageFile, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                Assert.Throws<IOException>(() =>
-                    new FileStream(appImageFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite));
+                // Only Windows enforces the share mode; on Unix both handles take a shared advisory lock and coexist.
+                if (OperatingSystem.IsWindows())
+                    Assert.Throws<IOException>(() =>
+                        new FileStream(appImageFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite));
 
                 var writeability = LinuxAppImageUpdatePolicy.AssessWriteability(
                     appImagePath: appImageFile,

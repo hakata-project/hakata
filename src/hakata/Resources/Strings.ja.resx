@@ -5178,7 +5178,7 @@
     <value>グローバルホットキーと Cmd+C 2回押しは有効です。他のアプリからの自動選択テキスト取得と自動貼り付けを有効にするには、macOS のシステム設定で「アクセシビリティ」権限を許可してください。</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Linux でグローバルホットキーと Ctrl+C 2回押しを使うにはネイティブ Wayland セッションが必要です。代わりにデスクトップショートカットに「hakata --quick-translate」を割り当てられます。</value>
+    <value>Linux でグローバルホットキーと Ctrl+C 2回押しを使うには、標準の X ライブラリが入った X11 セッション、またはネイティブ Wayland セッションが必要です。代わりにデスクトップショートカットに「hakata --quick-translate」を割り当てられます。</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>この Linux セッションではシステムトレイホスト (StatusNotifierWatcher) が検出されませんでした。メインウィンドウを閉じると、トレイに格納されずにアプリが終了します。</value>

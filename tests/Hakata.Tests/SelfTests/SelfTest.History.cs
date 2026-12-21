@@ -799,7 +799,7 @@ public partial class SelfTest
                     hs.Load();
                     hs.Add(new HistoryEntry { From = "en", To = "de", Source = "canary-plain-0061", Output = "x" });
                 }
-                var plain = HistoryCrypto.Decrypt(HistoryCrypto.LoadKey(scratch)!, File.ReadAllBytes(Path.Combine(scratch, "history.db")));
+                var plain = HistoryCrypto.Decrypt(HistoryCrypto.LoadKey(scratch)!, File.ReadAllBytes(Path.Combine(scratch, "history.db")), HistoryCrypto.HistoryAad);
                 Directory.Delete(scratch, true);
 
                 foreach (var wideMode in new[] { true, false })
@@ -1560,7 +1560,9 @@ public partial class SelfTest
                 writer.Write(bytes, 0, bytes.Length);
                 writer.Flush();
 
-                Assert.Throws<IOException>(() => StoreFile.OpenReadCapped(sharedPath, 1024));
+                // On Unix .NET takes the same shared advisory lock for every mode but FileShare.None, so these never conflict.
+                if (OperatingSystem.IsWindows())
+                    Assert.Throws<IOException>(() => StoreFile.OpenReadCapped(sharedPath, 1024));
 
                 var dropShared = await DropFileLoader.LoadDroppedFileAsync(FakeDropFile("open-in-editor.txt", localPath: sharedPath));
                 Assert.NotNull(dropShared);

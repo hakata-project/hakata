@@ -5178,7 +5178,7 @@
     <value>Globale Tastenkürzel und doppeltes Cmd+C sind aktiv. Erteilen Sie in den macOS-Systemeinstellungen die Bedienungshilfen-Berechtigung, um automatische Textübernahme und automatisches Einfügen in andere Apps zu aktivieren.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Globale Tastenkürzel und doppeltes Strg+C unter Linux erfordern eine native Wayland-Sitzung. Sie können stattdessen ein Desktop-Kürzel an „hakata --quick-translate“ binden.</value>
+    <value>Globale Tastenkürzel und doppeltes Strg+C unter Linux funktionieren in einer X11-Sitzung mit den Standard-X-Bibliotheken oder in einer nativen Wayland-Sitzung. Sie können stattdessen ein Desktop-Kürzel an „hakata --quick-translate“ binden.</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>In dieser Linux-Sitzung wurde kein System-Tray-Host (StatusNotifierWatcher) erkannt. Beim Schließen des Hauptfensters wird die App beendet, statt in das Tray minimiert zu werden.</value>

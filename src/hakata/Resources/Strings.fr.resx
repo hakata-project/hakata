@@ -5178,7 +5178,7 @@
     <value>Les raccourcis globaux et le double Cmd+C sont actifs. Accordez l'autorisation Accessibilité dans les Réglages Système de macOS pour activer la capture automatique de la sélection et le collage automatique dans d'autres applications.</value>
   </data>
   <data name="Settings_Quick_LinuxNonWaylandNotice" xml:space="preserve">
-    <value>Les raccourcis globaux et le double Ctrl+C sous Linux nécessitent une session Wayland native. Vous pouvez lier un raccourci de bureau à « hakata --quick-translate ».</value>
+    <value>Les raccourcis globaux et le double Ctrl+C sous Linux nécessitent une session X11 avec les bibliothèques X standard ou une session Wayland native. Vous pouvez lier un raccourci de bureau à « hakata --quick-translate ».</value>
   </data>
   <data name="Settings_Display_TrayHostMissingNotice" xml:space="preserve">
     <value>Aucun hôte de zone de notification (StatusNotifierWatcher) n'a été détecté dans cette session Linux. La fermeture de la fenêtre principale quittera l'application au lieu de la masquer.</value>

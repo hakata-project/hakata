@@ -38,7 +38,7 @@
 
 ## Features
 
-- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection, its own provider, model and effort routing in a dedicated settings tab, and a system tray icon. On Linux, native Wayland sessions are supported via the Global Shortcuts portal and clipboard data-control (or bind a compositor shortcut to `hakata --quick-translate`).
+- **Quick Translate & tray** - a lightweight overlay triggered by a global hotkey or double-copy, with instant local language detection, its own provider, model and effort routing in a dedicated settings tab, and a system tray icon. On Linux, X11 sessions (for example Linux Mint Cinnamon) and native Wayland sessions are supported: the global hotkey and double Ctrl+C work on X11, while Wayland uses the Global Shortcuts portal and clipboard data-control (or bind a compositor shortcut to `hakata --quick-translate`).
 - **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
 - **Model routing** - a model and reasoning effort per tier, a cross-provider session model switcher in the header, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
 - **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
@@ -58,7 +58,7 @@
 ## Requirements
 
 - **An OpenAI-compatible endpoint** - Opper or OpenRouter, the two this build is tested against, or any other `/chat/completions` server you point it at.
-- **Windows 10 or newer**, **Linux** (AppImage, with native Wayland support), or **macOS 12 or newer** (Apple Silicon and Intel) for prebuilt downloads.
+- **Windows 10 or newer**, **Linux** (AppImage, X11 and native Wayland), or **macOS 12 or newer** (Apple Silicon and Intel) for prebuilt downloads.
 - **Windows, Linux, or macOS for speech.** On Linux the app reaches PulseAudio and PipeWire through ALSA and needs `libasound2` and `libsndfile1` installed; macOS uses CoreAudio natively.
 
 ## Installation

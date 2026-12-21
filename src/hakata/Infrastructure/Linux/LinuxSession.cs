@@ -53,6 +53,8 @@ public static class LinuxSession
 
     public static bool IsNativeWayland => CurrentCapabilities.IsNativeWayland;
 
+    public static bool IsX11 => CurrentCapabilities.DisplayServer == LinuxDisplayServer.X11;
+
     public static event Action<LinuxDesktopCapabilities>? CapabilitiesChanged;
 
     public static LinuxDisplayServer Detect(
@@ -294,6 +296,26 @@ public static class LinuxSession
             {
                 RemoteDesktopPortalAvailable = available,
                 CanSynthesizeInput = available || previous.ShellExtensionAvailable,
+            };
+        });
+
+    /// <summary>
+    /// X11 only: the X libraries/extensions were found and the global hotkey grab, selection reads and XTest input
+    /// are usable. Probed lazily by <see cref="Hakata.Services.GlobalHotkeyService"/>; stays all-false when unavailable.
+    /// </summary>
+    public static LinuxDesktopCapabilities SetX11InputCapabilities(
+        bool globalShortcuts, bool selectionCapture, bool doubleCopy, bool synthesizeInput) =>
+        UpdateCapabilities(previous =>
+        {
+            if (previous.DisplayServer != LinuxDisplayServer.X11 || previous.IsNativeWayland)
+                return previous;
+
+            return previous with
+            {
+                GlobalShortcutsSupported = globalShortcuts,
+                CanCaptureSelection = selectionCapture,
+                CanMonitorDoubleCopy = doubleCopy,
+                CanSynthesizeInput = synthesizeInput,
             };
         });
 

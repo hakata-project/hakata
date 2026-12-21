@@ -64,19 +64,21 @@ internal sealed class QuickTranslateCoordinator
 
     bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
 
+    bool IsX11 => !IsNativeWayland && LinuxSession.IsX11;
+
     bool IsMacOsAccessibilityGranted() =>
         isMacOsAccessibilityGrantedOverride?.Invoke() ??
         (macOsPermissions is not null
             ? macOsPermissions.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted
             : MacOsInterop.IsAccessibilityTrustedSafe());
 
-    static PixelPoint GetCursorPosition(Window? referenceWindow = null)
+    PixelPoint GetCursorPosition(Window? referenceWindow = null)
     {
         if (OperatingSystem.IsWindows())
             return Win32Input.GetCursorPosition();
         if (OperatingSystem.IsMacOS())
             return MacOsInput.GetCursorPosition(referenceWindow);
-        return default;
+        return hotkeyService?.GetX11PointerPosition() ?? default;
     }
 
     internal static string ResolveMacOsAccessibilityCopiedToast()
@@ -580,7 +582,7 @@ internal sealed class QuickTranslateCoordinator
             if (hotkeyService is not null)
                 _ = SafeUi.Guard(() => hotkeyService.TryCopyTextAsync(text, cb, sensitive));
             else if (cb is not null)
-                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive, attachWaylandSecretHint: IsNativeWayland));
+                _ = SafeUi.Guard(() => GlobalHotkeyService.TrySetClipboardTextAsync(cb, text, sensitive, attachWaylandSecretHint: IsNativeWayland || IsX11));
         };
         vm.InsertAsync = (hwnd, text) =>
         {
@@ -588,7 +590,9 @@ internal sealed class QuickTranslateCoordinator
                 return Task.FromResult(false);
             var sensitive = IsSensitiveText(vm, text);
             var cb = getClipboard() ?? popup.Clipboard;
-            if (hwnd == IntPtr.Zero && IsNativeWayland && LinuxSession.CurrentCapabilities.CanSynthesizeInput)
+            // No known target window: write the clipboard, let the popup go away, then press Ctrl+V in whatever
+            // regains focus (Wayland shell/portal, or XTest on X11).
+            if (hwnd == IntPtr.Zero && (IsNativeWayland || IsX11) && LinuxSession.CurrentCapabilities.CanSynthesizeInput)
             {
                 var shellPasteTask = InsertViaWaylandShellAsync(popup, vm, text, cb, sensitive);
                 TrackIdleTask(shellPasteTask);

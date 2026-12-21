@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Services;
 using Tmds.DBus.Protocol;
+using Avalonia.Headless.XUnit;
 using Xunit;
 
 namespace Hakata;
@@ -268,7 +269,8 @@ public sealed class LinuxKdeAndRemoteDesktopTests
         Assert.False(await absent.ProbeAvailabilityAsync());
     }
 
-    [Fact]
+    // On the UI thread: session changes notify any settings view model an earlier UI test left alive.
+    [AvaloniaFact]
     public void RemoteDesktopPortal_MakesPasteSupportedOnWaylandWithoutShellExtension()
     {
         var before = Hakata.Infrastructure.LinuxSession.CurrentCapabilities;

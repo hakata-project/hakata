@@ -173,7 +173,7 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
         Assert.Equal(5555u, external.TargetPid);
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(MacOsPermissionState.Denied, false)]
     [InlineData(MacOsPermissionState.Restricted, false)]
     [InlineData(MacOsPermissionState.NotDetermined, false)]
@@ -183,36 +183,45 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
         MacOsPermissionState state,
         bool expectedCanInsert)
     {
-        WithTempHome(_ =>
+        // A Linux session that can synthesize Ctrl+V needs no target window: keep the developer's real one out of this.
+        LinuxSession.RefreshFromEnvironment(isLinuxOverride: () => false);
+        try
         {
-            var settings = SettingsService.Load();
-            var settingsService = new SettingsService(settings);
-            using var history = new History(null);
-            using var coordinator = new TranslationCoordinator(new FixedTranslationProvider(), settings, history);
-            var probe = new StubMacOsPermissionService { AccessibilityState = state };
-            using var vm = new QuickTranslateViewModel(settingsService, coordinator, history, macOsPermissions: probe)
+            WithTempHome(_ =>
             {
-                MacOsAccessibilityOverride = () => probe.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted,
-            };
+                var settings = SettingsService.Load();
+                var settingsService = new SettingsService(settings);
+                using var history = new History(null);
+                using var coordinator = new TranslationCoordinator(new FixedTranslationProvider(), settings, history);
+                var probe = new StubMacOsPermissionService { AccessibilityState = state };
+                using var vm = new QuickTranslateViewModel(settingsService, coordinator, history, macOsPermissions: probe)
+                {
+                    MacOsAccessibilityOverride = () => probe.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted,
+                };
 
-            vm.OutputText = "Translated text";
-            vm.TargetWindow = (IntPtr)4242;
+                vm.OutputText = "Translated text";
+                vm.TargetWindow = (IntPtr)4242;
 
-            Assert.Equal(expectedCanInsert, vm.CanInsert);
-            if (!expectedCanInsert)
-            {
-                Assert.False(string.IsNullOrWhiteSpace(vm.PasteTip));
-                Assert.Contains("Accessibility", vm.PasteTip, StringComparison.OrdinalIgnoreCase);
-            }
-            else
-            {
-                Assert.NotEqual(Loc.Manager.GetString("VM_Quick_PasteNeedsAccessibility"), vm.PasteTip);
-            }
+                Assert.Equal(expectedCanInsert, vm.CanInsert);
+                if (!expectedCanInsert)
+                {
+                    Assert.False(string.IsNullOrWhiteSpace(vm.PasteTip));
+                    Assert.Contains("Accessibility", vm.PasteTip, StringComparison.OrdinalIgnoreCase);
+                }
+                else
+                {
+                    Assert.NotEqual(Loc.Manager.GetString("VM_Quick_PasteNeedsAccessibility"), vm.PasteTip);
+                }
 
-            // Own window (IntPtr.Zero) disables insertion cleanly even when Accessibility is granted.
-            vm.TargetWindow = IntPtr.Zero;
-            Assert.False(vm.CanInsert);
-        });
+                // Own window (IntPtr.Zero) disables insertion cleanly even when Accessibility is granted.
+                vm.TargetWindow = IntPtr.Zero;
+                Assert.False(vm.CanInsert);
+            });
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+        }
     }
 
     [AvaloniaFact]
