@@ -587,7 +587,14 @@ internal sealed class QuickTranslateCoordinator
             if (hotkeyService is null)
                 return Task.FromResult(false);
             var sensitive = IsSensitiveText(vm, text);
-            var pasteTask = hotkeyService.PasteToWindowAsync(hwnd, text, getClipboard() ?? popup.Clipboard,
+            var cb = getClipboard() ?? popup.Clipboard;
+            if (hwnd == IntPtr.Zero && IsNativeWayland && LinuxSession.CurrentCapabilities.CanSynthesizeInput)
+            {
+                var shellPasteTask = InsertViaWaylandShellAsync(popup, vm, text, cb, sensitive);
+                TrackIdleTask(shellPasteTask);
+                return shellPasteTask;
+            }
+            var pasteTask = hotkeyService.PasteToWindowAsync(hwnd, text, cb,
                 expectedPid: quickTargetPid, sensitive: sensitive);
             TrackIdleTask(pasteTask);
             return pasteTask;
@@ -620,6 +627,38 @@ internal sealed class QuickTranslateCoordinator
         if (startTranslation)
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
         ActivatePopup(popup, trigger.ActivationToken);
+    }
+
+    async Task<bool> InsertViaWaylandShellAsync(
+        QuickTranslateWindow popup,
+        QuickTranslateViewModel vm,
+        string text,
+        IClipboard? cb,
+        bool sensitive)
+    {
+        var wrote = await hotkeyService!.PasteToWindowAsync(IntPtr.Zero, text, cb, sensitive: sensitive);
+        if (!wrote)
+            return false;
+
+        if (!vm.IsPinned)
+        {
+            popup.Close();
+            await Task.Delay(120);
+            return await hotkeyService.TrySendPasteViaShellAsync();
+        }
+
+        // Return focus to the underlying app while keeping a pinned popup available.
+        popup.Hide();
+        await Task.Delay(120);
+        try
+        {
+            return await hotkeyService.TrySendPasteViaShellAsync();
+        }
+        finally
+        {
+            popup.Show();
+            popup.Activate();
+        }
     }
 
     bool IsSensitiveText(QuickTranslateViewModel vm, string text) =>

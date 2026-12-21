@@ -119,9 +119,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
              ? macOsPermissions.Check(MacOsPermissionKind.Accessibility).State == MacOsPermissionState.Granted
              : MacOsInterop.IsAccessibilityTrustedSafe()));
 
+    bool HasInsertTarget =>
+        TargetWindow != IntPtr.Zero ||
+        (LinuxSession.IsNativeWayland && LinuxSession.CurrentCapabilities.CanSynthesizeInput);
+
     public bool CanOpenInMain => !string.IsNullOrWhiteSpace(SourceText) || HasOutput;
-    public bool CanInsert => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero && IsInsertSupportedOnPlatform;
-    public bool ShowPasteButton => HasOutput && !IsBusy && !IsInserting && TargetWindow != IntPtr.Zero &&
+    public bool CanInsert => HasOutput && !IsBusy && !IsInserting && HasInsertTarget && IsInsertSupportedOnPlatform;
+    public bool ShowPasteButton => HasInsertTarget &&
         (IsInsertSupportedOnPlatform || OperatingSystem.IsMacOS() || MacOsAccessibilityOverride is not null);
     public string StatusTip =>
         !string.IsNullOrEmpty(StatusDetail) && !string.Equals(StatusDetail, Status, StringComparison.Ordinal)
