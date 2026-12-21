@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>Global shortcut setup was cancelled.</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>Your desktop environment kept the existing global shortcut ({0}) instead of {1}. Change it in your desktop shortcut settings.</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Translated &amp; copied to clipboard</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>You can grant these now or later in Settings. Hakata works without them using clipboard copy.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Wayland desktop integration</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>Install a user desktop entry and icon so the Wayland Global Shortcuts portal can register Hakata.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Wayland global shortcuts require desktop integration (hakata.desktop) for portal registration. You can install it below, or bind a compositor shortcut to "hakata --quick-translate".</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>Desktop integration is active. Wayland Global Shortcuts portal requests will use your installed hakata.desktop entry.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>External</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>Install integration</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>Could not install desktop integration: {0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>Could not remove desktop integration: {0}</value>
   </data>
 </root>

@@ -43,7 +43,7 @@ public partial class QuickTranslatePage : UserControl
         }, RoutingStrategies.Tunnel);
         RecordHotkeyButton.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (isRecordingHotkey && e.Key == Key.Escape)
+            if (isRecordingHotkey && (e.Key == Key.Escape || e.PhysicalKey == PhysicalKey.Escape))
             {
                 e.Handled = true;
                 StopRecording(restorePrevious: true);
@@ -174,16 +174,16 @@ public partial class QuickTranslatePage : UserControl
         if (!isRecordingHotkey) return;
 
         e.Handled = true;
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape || e.PhysicalKey == PhysicalKey.Escape)
         {
             StopRecording(restorePrevious: true);
             return;
         }
 
-        if (IsModifierKey(e.Key))
+        if (IsModifierKey(e.Key, e.PhysicalKey))
             return;
 
-        if (!TryFormatAvaloniaHotkey(e.Key, e.KeyModifiers, out var canonical))
+        if (!TryFormatAvaloniaHotkey(e.Key, e.KeyModifiers, out var canonical, e.PhysicalKey))
             return;
 
         savedHotkeyText = null;
@@ -194,13 +194,23 @@ public partial class QuickTranslatePage : UserControl
         StopRecording(restorePrevious: false);
     }
 
-    static bool IsModifierKey(Key key) => key is
-        Key.LeftCtrl or Key.RightCtrl or
-        Key.LeftAlt or Key.RightAlt or
-        Key.LeftShift or Key.RightShift or
-        Key.LWin or Key.RWin;
+    static bool IsModifierKey(Key key, PhysicalKey physicalKey = PhysicalKey.None) =>
+        key is
+            Key.LeftCtrl or Key.RightCtrl or
+            Key.LeftAlt or Key.RightAlt or
+            Key.LeftShift or Key.RightShift or
+            Key.LWin or Key.RWin ||
+        physicalKey is
+            PhysicalKey.ControlLeft or PhysicalKey.ControlRight or
+            PhysicalKey.AltLeft or PhysicalKey.AltRight or
+            PhysicalKey.ShiftLeft or PhysicalKey.ShiftRight or
+            PhysicalKey.MetaLeft or PhysicalKey.MetaRight;
 
-    internal static bool TryFormatAvaloniaHotkey(Key key, KeyModifiers modifiers, out string canonical)
+    internal static bool TryFormatAvaloniaHotkey(
+        Key key,
+        KeyModifiers modifiers,
+        out string canonical,
+        PhysicalKey physicalKey = PhysicalKey.None)
     {
         canonical = "";
         var mods = HotkeyModifiers.None;
@@ -210,7 +220,7 @@ public partial class QuickTranslatePage : UserControl
         if (modifiers.HasFlag(KeyModifiers.Meta)) mods |= HotkeyModifiers.Win;
         if (mods == HotkeyModifiers.None) return false;
 
-        var keyName = MapKeyName(key);
+        var keyName = MapKeyName(key) ?? MapPhysicalKeyName(physicalKey);
         if (keyName is null) return false;
 
         var candidate = GlobalHotkeyParser.Format(mods, keyName);
@@ -246,6 +256,34 @@ public partial class QuickTranslatePage : UserControl
         Key.OemPeriod => ".",
         Key.OemQuestion => "/",
         Key.OemTilde => "`",
+        _ => null,
+    };
+
+    static string? MapPhysicalKeyName(PhysicalKey key) => key switch
+    {
+        >= PhysicalKey.A and <= PhysicalKey.Z => ((char)('A' + (key - PhysicalKey.A))).ToString(),
+        >= PhysicalKey.Digit0 and <= PhysicalKey.Digit9 => ((char)('0' + (key - PhysicalKey.Digit0))).ToString(),
+        >= PhysicalKey.F1 and <= PhysicalKey.F24 => $"F{1 + (key - PhysicalKey.F1)}",
+        PhysicalKey.Space => "Space",
+        PhysicalKey.Enter => "Enter",
+        PhysicalKey.Tab => "Tab",
+        PhysicalKey.Insert => "Insert",
+        PhysicalKey.Delete => "Delete",
+        PhysicalKey.Home => "Home",
+        PhysicalKey.End => "End",
+        PhysicalKey.PageUp => "PageUp",
+        PhysicalKey.PageDown => "PageDown",
+        PhysicalKey.ArrowUp => "Up",
+        PhysicalKey.ArrowDown => "Down",
+        PhysicalKey.ArrowLeft => "Left",
+        PhysicalKey.ArrowRight => "Right",
+        PhysicalKey.Semicolon => ";",
+        PhysicalKey.Equal => "=",
+        PhysicalKey.Comma => ",",
+        PhysicalKey.Minus => "-",
+        PhysicalKey.Period => ".",
+        PhysicalKey.Slash => "/",
+        PhysicalKey.Backquote => "`",
         _ => null,
     };
 }

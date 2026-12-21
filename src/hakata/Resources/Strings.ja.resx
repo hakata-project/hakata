@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>グローバルショートカットの設定がキャンセルされました。</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>デスクトップ環境は {1} ではなく既存のグローバルショートカット ({0}) を保持しました。システムのショートカット設定から変更してください。</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>翻訳してクリップボードにコピーしました</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>今すぐ許可するか、後から設定で変更できます。権限なしでもクリップボード経由で利用できます。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Wayland デスクトップ統合</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>Wayland の Global Shortcuts ポータルが Hakata を登録できるよう、デスクトップ項目とアイコンをインストールします。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Wayland のグローバルショートカットにはポータル登録用のデスクトップ統合（hakata.desktop）が必要です。下からインストールするか、コンポジターのショートカットに「hakata --quick-translate」を割り当ててください。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>デスクトップ統合は有効です。Wayland の Global Shortcuts ポータル要求はインストール済みの hakata.desktop を使用します。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>未インストール</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>インストール済み</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>外部管理</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>統合をインストール</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>デスクトップ統合をインストールできませんでした: {0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>デスクトップ統合を削除できませんでした: {0}</value>
   </data>
 </root>

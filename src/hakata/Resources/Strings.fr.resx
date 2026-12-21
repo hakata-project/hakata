@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>La configuration du raccourci global a été annulée.</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>Votre environnement de bureau a conservé le raccourci global existant ({0}) au lieu de {1}. Modifiez-le dans les paramètres de raccourcis du système.</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Traduit et copié dans le presse-papiers</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>Vous pouvez les accorder maintenant ou plus tard dans Réglages. Hakata fonctionne sans elles via le presse-papiers.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Intégration au bureau Wayland</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>Installe une entrée de bureau et une icône afin que le portail Global Shortcuts de Wayland puisse enregistrer Hakata.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Les raccourcis globaux Wayland nécessitent l'intégration au bureau (hakata.desktop) pour le portail. Vous pouvez l'installer ci-dessous ou lier un raccourci du compositeur à « hakata --quick-translate ».</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>L'intégration au bureau est active. Le portail Global Shortcuts de Wayland utilisera votre entrée hakata.desktop installée.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>Non installée</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>Installée</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>Externe</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>Installer l'intégration</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>Impossible d'installer l'intégration au bureau : {0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>Impossible de supprimer l'intégration au bureau : {0}</value>
   </data>
 </root>

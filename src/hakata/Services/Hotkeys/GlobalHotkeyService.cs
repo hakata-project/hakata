@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -41,6 +42,7 @@ public sealed class GlobalHotkeyService : IDisposable
     readonly SemaphoreSlim clipboardUpdateGate = new(1, 1);
     readonly SemaphoreSlim waylandPortalGate = new(1, 1);
     readonly IMacOsPermissionService? macOsPermissions;
+    readonly ILinuxDesktopIntegration? desktopIntegration;
     readonly Func<bool>? isNativeWaylandOverride;
     readonly Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl;
     readonly Func<XdgPortalGlobalShortcutsClient>? createPortalClient;
@@ -72,6 +74,10 @@ public sealed class GlobalHotkeyService : IDisposable
     bool wasNeedsOnboarding;
     bool portalProbedOnce;
     string? appliedWaylandHotkey;
+    string? lastObservedWaylandSettingHotkey;
+    bool? lastObservedWaylandSettingEnabled;
+    int pendingWaylandRebind;
+    bool syncingExternalWaylandHotkey;
     bool disposed;
 
     sealed class WaylandLifecycleScope
@@ -81,8 +87,11 @@ public sealed class GlobalHotkeyService : IDisposable
         public bool Detached;
     }
 
-    public GlobalHotkeyService(SettingsService settingsService, IMacOsPermissionService? macOsPermissions = null)
-        : this(settingsService, macOsPermissions, isNativeWaylandOverride: null, createWaylandDataControl: null, createPortalClient: null)
+    public GlobalHotkeyService(
+        SettingsService settingsService,
+        IMacOsPermissionService? macOsPermissions = null,
+        ILinuxDesktopIntegration? desktopIntegration = null)
+        : this(settingsService, macOsPermissions, isNativeWaylandOverride: null, createWaylandDataControl: null, createPortalClient: null, desktopIntegration)
     {
     }
 
@@ -90,8 +99,9 @@ public sealed class GlobalHotkeyService : IDisposable
         SettingsService settingsService,
         Func<bool>? isNativeWaylandOverride,
         Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl = null,
-        Func<XdgPortalGlobalShortcutsClient>? createPortalClient = null)
-        : this(settingsService, macOsPermissions: null, isNativeWaylandOverride, createWaylandDataControl, createPortalClient)
+        Func<XdgPortalGlobalShortcutsClient>? createPortalClient = null,
+        ILinuxDesktopIntegration? desktopIntegration = null)
+        : this(settingsService, macOsPermissions: null, isNativeWaylandOverride, createWaylandDataControl, createPortalClient, desktopIntegration)
     {
     }
 
@@ -100,10 +110,12 @@ public sealed class GlobalHotkeyService : IDisposable
         IMacOsPermissionService? macOsPermissions,
         Func<bool>? isNativeWaylandOverride,
         Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl,
-        Func<XdgPortalGlobalShortcutsClient>? createPortalClient)
+        Func<XdgPortalGlobalShortcutsClient>? createPortalClient,
+        ILinuxDesktopIntegration? desktopIntegration = null)
     {
         this.settingsService = settingsService;
         this.macOsPermissions = macOsPermissions;
+        this.desktopIntegration = desktopIntegration;
         this.isNativeWaylandOverride = isNativeWaylandOverride;
         this.createWaylandDataControl = createWaylandDataControl;
         this.createPortalClient = createPortalClient;
@@ -113,6 +125,17 @@ public sealed class GlobalHotkeyService : IDisposable
     bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
 
     public string? RegistrationError { get; private set; }
+    public string? ActiveWaylandHotkey => portalShortcuts?.ActiveTriggerCanonical ?? appliedWaylandHotkey;
+    public bool IsWaylandHotkeyBound => portalShortcuts?.IsBound == true && ActiveWaylandHotkey is not null;
+    public PortalRegistrationFailureKind WaylandPortalFailureKind { get; private set; }
+    public bool IsWaylandDesktopIntegrationMissing =>
+        IsNativeWayland && WaylandPortalFailureKind == PortalRegistrationFailureKind.MissingDesktopIntegration;
+
+    internal void RequestWaylandRebind()
+    {
+        if (disposed || !IsNativeWayland) return;
+        Volatile.Write(ref pendingWaylandRebind, 1);
+    }
 
     public event Action<QuickTranslateTrigger>? QuickTranslateRequested;
     public event Action<string?>? RegistrationStatusChanged;
@@ -500,9 +523,24 @@ public sealed class GlobalHotkeyService : IDisposable
 
     void OnSettingsSaved()
     {
-        if (hostWindow is null) return;
+        if (hostWindow is null || syncingExternalWaylandHotkey) return;
+        if (IsNativeWayland)
+        {
+            var settings = settingsService.Settings;
+            var currentCanonical = NormalizeSettingHotkey(settings.GlobalHotkey);
+            var hotkeySettingChanged = lastObservedWaylandSettingHotkey is not null &&
+                !string.Equals(lastObservedWaylandSettingHotkey, currentCanonical, StringComparison.Ordinal);
+            var enabledTurnedOn = lastObservedWaylandSettingEnabled == false && settings.GlobalHotkeyEnabled;
+            if (hotkeySettingChanged || enabledTurnedOn)
+                Volatile.Write(ref pendingWaylandRebind, 1);
+        }
         Dispatcher.UIThread.Post(ApplySettings);
     }
+
+    static string? NormalizeSettingHotkey(string? hotkeyText) =>
+        GlobalHotkeyParser.TryParse(hotkeyText, out var parsed, out _) && parsed is not null
+            ? parsed.Canonical
+            : hotkeyText?.Trim();
 
     void UnregisterCurrentHotkey()
     {
@@ -1401,6 +1439,11 @@ public sealed class GlobalHotkeyService : IDisposable
         wasNeedsOnboarding = settingsService.Settings.NeedsOnboarding;
         portalProbedOnce = false;
         appliedWaylandHotkey = null;
+        lastObservedWaylandSettingHotkey = null;
+        lastObservedWaylandSettingEnabled = null;
+        Volatile.Write(ref pendingWaylandRebind, 0);
+        WaylandPortalFailureKind = PortalRegistrationFailureKind.None;
+        desktopIntegration?.RefreshManagedExecIfOutdated();
         UpdateOwnWindowActiveState();
         isActiveSubscription = WindowBase.IsActiveProperty.Changed.Subscribe(
             new ActionObserver<AvaloniaPropertyChangedEventArgs<bool>>(_ => UpdateOwnWindowActiveState()));
@@ -1412,8 +1455,10 @@ public sealed class GlobalHotkeyService : IDisposable
         waylandDataControl = dataControl;
         waylandConnectTask = RunTrackedWaylandTask(ct => ConnectWaylandDataControlAsync(dataControl, ct));
 
-        var portal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient();
+        var portal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient(
+            isDesktopIntegrationInstalled: desktopIntegration is null ? null : () => desktopIntegration.GetStatus().IsInstalled);
         portal.Activated += OnPortalShortcutActivated;
+        portal.ShortcutsChanged += OnPortalShortcutsChanged;
         portal.RegistrationStatusChanged += OnPortalRegistrationStatusChanged;
         portalShortcuts = portal;
     }
@@ -1458,13 +1503,18 @@ public sealed class GlobalHotkeyService : IDisposable
         if (portal is not null)
         {
             portal.Activated -= OnPortalShortcutActivated;
+            portal.ShortcutsChanged -= OnPortalShortcutsChanged;
             portal.RegistrationStatusChanged -= OnPortalRegistrationStatusChanged;
             try { portal.Dispose(); } catch (Exception) { }
         }
 
         appliedWaylandHotkey = null;
+        lastObservedWaylandSettingHotkey = null;
+        lastObservedWaylandSettingEnabled = null;
+        Volatile.Write(ref pendingWaylandRebind, 0);
         portalProbedOnce = false;
         wasNeedsOnboarding = false;
+        WaylandPortalFailureKind = PortalRegistrationFailureKind.None;
     }
 
     Task RunTrackedWaylandTask(Func<CancellationToken, Task> work)
@@ -1549,8 +1599,10 @@ public sealed class GlobalHotkeyService : IDisposable
             {
                 wasNeedsOnboarding = true;
                 portalProbedOnce = true;
-                _ = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
-                DispatchRegistrationError(null);
+                var supported = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
+                DispatchRegistrationState(
+                    supported ? PortalRegistrationFailureKind.None : PortalRegistrationFailureKind.PortalUnavailable,
+                    null);
                 return;
             }
 
@@ -1559,28 +1611,48 @@ public sealed class GlobalHotkeyService : IDisposable
 
             if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
             {
+                if (!settings.GlobalHotkeyEnabled)
+                {
+                    lastObservedWaylandSettingEnabled = false;
+                    lastObservedWaylandSettingHotkey = NormalizeSettingHotkey(settings.GlobalHotkey);
+                    Volatile.Write(ref pendingWaylandRebind, 0);
+                }
                 if (!portalProbedOnce)
                 {
                     portalProbedOnce = true;
                     _ = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
                 }
                 await portal.CloseSessionAsync(ct).ConfigureAwait(false);
-                DispatchRegistrationError(null);
+                appliedWaylandHotkey = null;
+                DispatchRegistrationState(
+                    portal.IsSupported ? PortalRegistrationFailureKind.None : PortalRegistrationFailureKind.PortalUnavailable,
+                    null);
                 return;
             }
 
             if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
             {
+                lastObservedWaylandSettingEnabled = true;
+                lastObservedWaylandSettingHotkey = settings.GlobalHotkey?.Trim();
+                Volatile.Write(ref pendingWaylandRebind, 0);
                 portalProbedOnce = true;
                 var supported = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
                 await portal.CloseSessionAsync(ct).ConfigureAwait(false);
                 appliedWaylandHotkey = null;
-                DispatchRegistrationError(supported ? parseError : null);
+                DispatchRegistrationState(
+                    supported ? PortalRegistrationFailureKind.ShortcutConflictOrFailed : PortalRegistrationFailureKind.PortalUnavailable,
+                    supported ? parseError : null);
                 return;
             }
 
-            var hotkeyChanged = appliedWaylandHotkey is not null &&
-                !string.Equals(appliedWaylandHotkey, binding.Canonical, StringComparison.Ordinal);
+            var rebindRequested = Interlocked.Exchange(ref pendingWaylandRebind, 0) != 0;
+            var hotkeyChanged = rebindRequested ||
+                (lastObservedWaylandSettingHotkey is not null &&
+                 !string.Equals(lastObservedWaylandSettingHotkey, binding.Canonical, StringComparison.Ordinal)) ||
+                lastObservedWaylandSettingEnabled == false;
+
+            lastObservedWaylandSettingEnabled = true;
+            lastObservedWaylandSettingHotkey = binding.Canonical;
 
             if (portal.IsBound && !hotkeyChanged && !onboardingCompletedNow)
                 return;
@@ -1596,9 +1668,27 @@ public sealed class GlobalHotkeyService : IDisposable
                 return;
 
             if (bound)
-                appliedWaylandHotkey = binding.Canonical;
+            {
+                appliedWaylandHotkey = portal.ActiveTriggerCanonical
+                    ?? (portal.ActiveTriggerDescription is null &&
+                        XdgPortalGlobalShortcutsClient.HasShortcutBound(portal.ActiveShortcuts)
+                        ? binding.Canonical
+                        : null);
 
-            DispatchRegistrationError(portal.IsSupported ? portal.RegistrationError : null);
+                if (!hotkeyChanged &&
+                    !string.IsNullOrEmpty(portal.ActiveTriggerCanonical) &&
+                    !string.Equals(portal.ActiveTriggerCanonical, binding.Canonical, StringComparison.Ordinal))
+                {
+                    SyncExternalWaylandHotkeyToSettings(portal.ActiveTriggerCanonical);
+                }
+            }
+            else
+            {
+                appliedWaylandHotkey = null;
+            }
+
+            var (failureKind, effectiveError) = ClassifyPortalResult(portal, bound);
+            DispatchRegistrationState(failureKind, effectiveError);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1616,32 +1706,285 @@ public sealed class GlobalHotkeyService : IDisposable
         }
     }
 
+    public async Task<bool> TriggerWaylandPortalRegistrationAsync(string? hotkeySpec = null, CancellationToken ct = default)
+    {
+        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+            return false;
+
+        try
+        {
+            await waylandPortalGate.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+
+        XdgPortalGlobalShortcutsClient? temporaryPortal = null;
+        try
+        {
+            if (disposed || ct.IsCancellationRequested)
+                return false;
+
+            var portal = portalShortcuts;
+            if (portal is null)
+            {
+                temporaryPortal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient(
+                    isDesktopIntegrationInstalled: desktopIntegration is null ? null : () => desktopIntegration.GetStatus().IsInstalled);
+                portal = temporaryPortal;
+            }
+
+            portalProbedOnce = true;
+            var supported = await portal.ProbeAvailabilityAsync(ct).ConfigureAwait(false);
+            if (!supported)
+            {
+                DispatchRegistrationState(PortalRegistrationFailureKind.PortalUnavailable, null);
+                return false;
+            }
+
+            var settings = settingsService.Settings;
+            var effectiveSpec = !string.IsNullOrWhiteSpace(hotkeySpec)
+                ? hotkeySpec
+                : (!string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? settings.GlobalHotkey : AppSettings.DefaultGlobalHotkey);
+
+            if (!GlobalHotkeyParser.TryParse(effectiveSpec, out var binding, out var parseError) || binding is null)
+            {
+                DispatchRegistrationState(PortalRegistrationFailureKind.ShortcutConflictOrFailed, parseError);
+                return false;
+            }
+
+            var registered = await portal.RegisterPortalAppIdAsync(force: true, ct).ConfigureAwait(false);
+            if (disposed || ct.IsCancellationRequested)
+                return false;
+
+            if (!registered)
+            {
+                var (regFailureKind, regError) = ClassifyPortalResult(portal, bound: false);
+                DispatchRegistrationState(regFailureKind, regError);
+                return false;
+            }
+
+            var bound = await portal.EnsureRegisteredAsync(
+                binding,
+                forceRebind: true,
+                description: Loc.T("Tray_QuickTranslate"),
+                ct: ct).ConfigureAwait(false);
+
+            if (disposed || ct.IsCancellationRequested)
+                return false;
+
+            if (bound && ReferenceEquals(portalShortcuts, portal))
+            {
+                appliedWaylandHotkey = portal.ActiveTriggerCanonical
+                    ?? (portal.ActiveTriggerDescription is null &&
+                        XdgPortalGlobalShortcutsClient.HasShortcutBound(portal.ActiveShortcuts)
+                        ? binding.Canonical
+                        : null);
+                lastObservedWaylandSettingEnabled = settings.GlobalHotkeyEnabled;
+                lastObservedWaylandSettingHotkey = appliedWaylandHotkey ?? binding.Canonical;
+            }
+
+            var (failureKind, effectiveError) = ClassifyPortalResult(portal, bound);
+            DispatchRegistrationState(failureKind, effectiveError);
+            return bound;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash(ex);
+            return false;
+        }
+        finally
+        {
+            if (temporaryPortal is not null)
+            {
+                try { await temporaryPortal.DisposeAsync().ConfigureAwait(false); } catch (Exception) { }
+            }
+            waylandPortalGate.Release();
+        }
+    }
+
+    public async Task CloseWaylandPortalSessionAsync(CancellationToken ct = default)
+    {
+        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+            return;
+
+        try
+        {
+            await waylandPortalGate.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (disposed || ct.IsCancellationRequested)
+                return;
+
+            if (portalShortcuts is { } portal)
+                await portal.CloseSessionAsync(ct).ConfigureAwait(false);
+
+            appliedWaylandHotkey = null;
+            var failureKind = desktopIntegration is not null && !desktopIntegration.GetStatus().IsInstalled
+                ? PortalRegistrationFailureKind.MissingDesktopIntegration
+                : PortalRegistrationFailureKind.None;
+            DispatchRegistrationState(failureKind, null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        finally
+        {
+            waylandPortalGate.Release();
+        }
+    }
+
+    (PortalRegistrationFailureKind Kind, string? Error) ClassifyPortalResult(XdgPortalGlobalShortcutsClient portal, bool bound)
+    {
+        if (bound)
+        {
+            if (portal.FailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut)
+                return (PortalRegistrationFailureKind.DesktopKeptExistingShortcut, portal.RegistrationError);
+            return (PortalRegistrationFailureKind.None, null);
+        }
+
+        if (!portal.IsSupported || portal.FailureKind == PortalRegistrationFailureKind.PortalUnavailable)
+            return (PortalRegistrationFailureKind.PortalUnavailable, null);
+
+        if (portal.FailureKind == PortalRegistrationFailureKind.MissingDesktopIntegration)
+            return (PortalRegistrationFailureKind.MissingDesktopIntegration, null);
+
+        if (portal.FailureKind == PortalRegistrationFailureKind.CancelledByUser)
+            return (PortalRegistrationFailureKind.CancelledByUser, portal.RegistrationError);
+
+        if (desktopIntegration is not null && !desktopIntegration.GetStatus().IsInstalled)
+            return (PortalRegistrationFailureKind.MissingDesktopIntegration, null);
+
+        return (
+            portal.FailureKind == PortalRegistrationFailureKind.None
+                ? PortalRegistrationFailureKind.ShortcutConflictOrFailed
+                : portal.FailureKind,
+            portal.RegistrationError);
+    }
+
+    void OnPortalShortcutsChanged(IReadOnlyList<PortalShortcutInfo> shortcuts)
+    {
+        if (disposed) return;
+
+        string? canonical = null;
+        foreach (var item in shortcuts)
+        {
+            if (!string.Equals(item.Id, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, StringComparison.Ordinal))
+                continue;
+            if (XdgPortalGlobalShortcutsClient.TryParseTriggerDescription(item.TriggerDescription, out var parsed) &&
+                parsed is not null)
+            {
+                canonical = parsed.Canonical;
+            }
+            break;
+        }
+
+        if (string.IsNullOrEmpty(canonical))
+        {
+            appliedWaylandHotkey = null;
+            return;
+        }
+
+        appliedWaylandHotkey = canonical;
+        SyncExternalWaylandHotkeyToSettings(canonical);
+    }
+
+    void SyncExternalWaylandHotkeyToSettings(string canonical)
+    {
+        if (disposed || string.IsNullOrEmpty(canonical))
+            return;
+
+        lastObservedWaylandSettingHotkey = canonical;
+
+        void SyncSettings()
+        {
+            if (disposed) return;
+            if (string.Equals(settingsService.Settings.GlobalHotkey, canonical, StringComparison.Ordinal))
+                return;
+
+            syncingExternalWaylandHotkey = true;
+            try
+            {
+                settingsService.Settings.GlobalHotkey = canonical;
+                settingsService.Save();
+            }
+            catch (Exception)
+            {
+                // Best-effort persistence when syncing a desktop-assigned shortcut.
+            }
+            finally
+            {
+                syncingExternalWaylandHotkey = false;
+            }
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+            SyncSettings();
+        else
+            Dispatcher.UIThread.Post(SyncSettings);
+    }
+
     void OnPortalRegistrationStatusChanged(string? error)
     {
         if (disposed) return;
         var portal = portalShortcuts;
-        var effectiveError = portal is { IsSupported: true } ? error : null;
-        DispatchRegistrationError(effectiveError);
+        if (portal is null)
+            return;
+        var (failureKind, effectiveError) = ClassifyPortalResult(portal, portal.IsBound);
+        DispatchRegistrationState(failureKind, effectiveError);
     }
 
-    void DispatchRegistrationError(string? error)
+    void DispatchRegistrationState(PortalRegistrationFailureKind failureKind, string? error)
     {
         if (disposed) return;
         if (Dispatcher.UIThread.CheckAccess())
         {
-            ApplyRegistrationError(error);
+            ApplyRegistrationState(failureKind, error);
             return;
         }
-        Dispatcher.UIThread.Post(() => ApplyRegistrationError(error));
+        Dispatcher.UIThread.Post(() => ApplyRegistrationState(failureKind, error));
     }
 
-    void ApplyRegistrationError(string? error)
+    void ApplyRegistrationState(PortalRegistrationFailureKind failureKind, string? error)
     {
         if (disposed) return;
-        if (string.Equals(RegistrationError, error, StringComparison.Ordinal))
+        var effectiveError = failureKind is PortalRegistrationFailureKind.MissingDesktopIntegration
+            or PortalRegistrationFailureKind.PortalUnavailable
+            ? null
+            : error;
+        var kindChanged = WaylandPortalFailureKind != failureKind;
+        var errorChanged = !string.Equals(RegistrationError, effectiveError, StringComparison.Ordinal);
+        if (!kindChanged && !errorChanged)
             return;
-        RegistrationError = error;
-        RegistrationStatusChanged?.Invoke(error);
+
+        WaylandPortalFailureKind = failureKind;
+        RegistrationError = effectiveError;
+        RegistrationStatusChanged?.Invoke(effectiveError);
     }
 
     void OnWaylandDoubleCopyTriggered(string text)

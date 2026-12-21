@@ -40,9 +40,9 @@ namespace Hakata.Tests
 
     internal static class TestSupport
     {
-        /// <summary>Points HAKATA_HOME at a fresh temp dir before anything else runs, so the real
-        /// settings/history load never touches a developer's home, and HAKATA_NO_PICKER keeps the
-        /// headless App init from ever blocking on the profile picker (App.axaml.cs:45-65).</summary>
+        /// <summary>Points HAKATA_HOME and XDG_DATA_HOME at fresh temp dirs before anything else runs,
+        /// so the real settings/history/desktop integration load never touches a developer's home, and
+        /// HAKATA_NO_PICKER keeps the headless App init from ever blocking on the profile picker (App.axaml.cs:45-65).</summary>
         [ModuleInitializer]
         public static void Init()
         {
@@ -50,8 +50,11 @@ namespace Hakata.Tests
             CultureInfo.DefaultThreadCurrentUICulture = en;
             CultureInfo.CurrentUICulture = en;
             var home = Path.Combine(Path.GetTempPath(), "hakata-tests-" + Guid.NewGuid().ToString("n"));
+            var xdgDataHome = Path.Combine(Path.GetTempPath(), "hakata-xdg-data-" + Guid.NewGuid().ToString("n"));
             Directory.CreateDirectory(home);
+            Directory.CreateDirectory(xdgDataHome);
             Environment.SetEnvironmentVariable("HAKATA_HOME", home);
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", xdgDataHome);
             Environment.SetEnvironmentVariable("HAKATA_NO_PICKER", "1");
         }
     }

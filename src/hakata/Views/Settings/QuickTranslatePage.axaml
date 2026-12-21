@@ -105,9 +105,47 @@
                          Text="{Binding HotkeyRegistrationError}"/>
             </Border>
 
+            <StackPanel x:Name="WaylandDesktopIntegrationPanel"
+                        Spacing="10"
+                        IsVisible="{Binding ShowWaylandDesktopIntegration}">
+              <Border Classes="infoCallout">
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="{Binding DesktopIntegrationNoticeText}"/>
+              </Border>
+
+              <c:SettingsRow x:Name="WaylandDesktopIntegrationRow"
+                             Title="{loc:Tr Settings_Quick_DesktopIntegration_Title}"
+                             Description="{loc:Tr Settings_Quick_DesktopIntegration_Desc}">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource Line}"
+                          BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Classes="chip" Foreground="{DynamicResource TextMain}"
+                               Text="{Binding DesktopIntegrationStatusText}"/>
+                  </Border>
+                  <c:IconButton x:Name="InstallDesktopIntegrationButton"
+                                Classes="settings fieldRow"
+                                Icon="Download"
+                                Label="{loc:Tr Settings_Quick_DesktopIntegration_Install}"
+                                IsEnabled="{Binding CanInstallDesktopIntegration}"
+                                Command="{Binding InstallDesktopIntegrationCommand}"/>
+                  <c:IconButton x:Name="RemoveDesktopIntegrationButton"
+                                Classes="settings fieldRow"
+                                Icon="Delete"
+                                Label="{loc:Tr Settings_Quick_DesktopIntegration_Remove}"
+                                IsEnabled="{Binding CanRemoveDesktopIntegration}"
+                                Command="{Binding RemoveDesktopIntegrationCommand}"/>
+                </StackPanel>
+              </c:SettingsRow>
+
+              <TextBlock Classes="hint error" TextWrapping="Wrap"
+                         IsVisible="{Binding HasDesktopIntegrationError}"
+                         Text="{Binding DesktopIntegrationError}"/>
+            </StackPanel>
+
             <c:SettingsRow Title="{loc:Tr Settings_Display_GlobalHotkey_Title}"
                            Description="{loc:Tr Settings_Display_GlobalHotkey_Desc}"
-                           IsEnabled="{Binding IsGlobalHotkeySupported}">
+                           IsEnabled="{Binding IsGlobalHotkeySupported}"
+                           ShowDivider="{Binding ShowWaylandDesktopIntegration}">
               <ToggleSwitch x:Name="GlobalHotkeyToggle" IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
                             AutomationProperties.Name="{loc:Tr Settings_Display_GlobalHotkey_AutoName}"
                             ToolTip.Tip="{loc:Tr Settings_Display_GlobalHotkey_Tip}"/>

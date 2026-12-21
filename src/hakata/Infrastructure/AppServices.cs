@@ -61,6 +61,7 @@ public static class AppServices
         services.AddSingleton<MacOsSession>();
         services.AddSingleton<IMacOsPermissionProbe, MacOsPermissionProbe>();
         services.AddSingleton<IMacOsPermissionService, MacOsPermissionService>();
+        services.AddSingleton<ILinuxDesktopIntegration, LinuxDesktopIntegration>();
         services.AddSingleton(sp => new TranslationCoordinator(
             sp.GetRequiredService<ITranslationProvider>(),
             settings,
@@ -68,7 +69,8 @@ public static class AppServices
             sp.GetRequiredService<PendingUsageLedger>()));
         services.AddSingleton(sp => new GlobalHotkeyService(
             sp.GetRequiredService<SettingsService>(),
-            sp.GetService<IMacOsPermissionService>()));
+            sp.GetService<IMacOsPermissionService>(),
+            sp.GetService<ILinuxDesktopIntegration>()));
 
         services.AddTransient(sp => new TranslateViewModel(
             sp.GetRequiredService<SettingsService>(),
@@ -90,14 +92,17 @@ public static class AppServices
             sp.GetRequiredService<ILanguageApplier>(),
             sp.GetService<GlobalHotkeyService>(),
             getCapabilities: null,
-            macOsPermissions: sp.GetService<IMacOsPermissionService>());
+            macOsPermissions: sp.GetService<IMacOsPermissionService>(),
+            desktopIntegration: sp.GetService<ILinuxDesktopIntegration>());
         static OnboardingViewModel CreateOnboardingViewModel(IServiceProvider sp) => new(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IThemeApplier>(),
             sp.GetRequiredService<ILanguageApplier>(),
             getCapabilities: null,
-            macOsPermissions: sp.GetService<IMacOsPermissionService>());
+            macOsPermissions: sp.GetService<IMacOsPermissionService>(),
+            hotkeyService: sp.GetService<GlobalHotkeyService>(),
+            desktopIntegration: sp.GetService<ILinuxDesktopIntegration>());
 
         services.AddTransient(CreateSettingsViewModel);
         services.AddTransient(CreateOnboardingViewModel);

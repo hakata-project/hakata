@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/*.png" />
+    <EmbeddedResource Include="Assets/app.png" LogicalName="hakata.Assets.app.png" />
   </ItemGroup>
 
   <ItemGroup>

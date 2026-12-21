@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>已取消全局快捷键设置。</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>您的桌面环境保留了现有的全局快捷键（{0}）而不是 {1}。请在系统的快捷键设置中进行更改。</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>已翻译并复制到剪贴板</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>您可以现在授予或稍后在“设置”中开启。即使不授予，Hakata 仍可通过剪贴板正常使用。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Wayland 桌面集成</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>安装用户桌面入口和图标，使 Wayland Global Shortcuts 门户能够注册 Hakata。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Wayland 全局快捷键需要桌面集成（hakata.desktop）以完成门户注册。您可以在下方安装，或在合成器中将快捷键绑定到“hakata --quick-translate”。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>桌面集成已启用。Wayland Global Shortcuts 门户请求将使用已安装的 hakata.desktop 入口。</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>外部提供</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>安装桌面集成</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>无法安装桌面集成：{0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>无法移除桌面集成：{0}</value>
   </data>
 </root>

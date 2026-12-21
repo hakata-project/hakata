@@ -32,10 +32,13 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     readonly ILanguageApplier? languageApplier;
     readonly Func<LinuxDesktopCapabilities>? getCapabilities;
     readonly IMacOsPermissionService? macOsPermissions;
+    readonly GlobalHotkeyService? hotkeyService;
+    readonly ILinuxDesktopIntegration desktopIntegration;
     readonly bool? isMacOsOverride;
     readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
     readonly Action<MacOsPermissionSnapshot>? macOsSnapshotHandler;
     MacOsPermissionSnapshot macOsPermissionsSnapshot;
+    LinuxDesktopIntegrationStatus desktopIntegrationStatus;
     CancellationTokenSource? probeCts;
     CancellationTokenSource? localDetectCts;
     CancellationTokenSource? sampleCts;
@@ -127,6 +130,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     [ObservableProperty] private string sampleErrorDetail = "";
     [ObservableProperty] private bool sampleRunning;
     [ObservableProperty] private bool isAdvancing;
+    [ObservableProperty] private string desktopIntegrationError = "";
+    [ObservableProperty] private bool isDesktopIntegrationBusy;
 
     /// <summary>True when the user completed the wizard (as opposed to skipping or cancelling).</summary>
     public bool Completed { get; private set; }
@@ -250,6 +255,19 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     public bool ShowWindowsOnlyHotkeyNotice => ShowPlatformHotkeyNotice;
     public string PlatformHotkeyNoticeText => SettingsViewModel.ResolvePlatformHotkeyNoticeText(CurrentCapabilities);
 
+    public bool IsDesktopIntegrationInstalled => desktopIntegrationStatus.IsInstalled;
+    public bool ShowWaylandDesktopIntegration =>
+        CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland && !IsDesktopIntegrationInstalled;
+    public bool CanInstallDesktopIntegration => ShowWaylandDesktopIntegration && !IsDesktopIntegrationBusy;
+    public string DesktopIntegrationNoticeText => Loc.T("Settings_Quick_DesktopIntegration_NoticeMissing");
+    public bool HasDesktopIntegrationError => !string.IsNullOrEmpty(DesktopIntegrationError);
+
+    partial void OnDesktopIntegrationErrorChanged(string value) =>
+        OnPropertyChanged(nameof(HasDesktopIntegrationError));
+
+    partial void OnIsDesktopIntegrationBusyChanged(bool value) =>
+        OnPropertyChanged(nameof(CanInstallDesktopIntegration));
+
     public string GlobalHotkeyTitle => Loc.T("Onboarding_Prefs_HotkeyTitle",
         GlobalHotkeyParser.FormatDisplay(
             string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
@@ -303,7 +321,9 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         ILanguageApplier? languageApplier = null,
         Func<LinuxDesktopCapabilities>? getCapabilities = null,
         IMacOsPermissionService? macOsPermissions = null,
-        bool? isMacOsOverride = null)
+        bool? isMacOsOverride = null,
+        GlobalHotkeyService? hotkeyService = null,
+        ILinuxDesktopIntegration? desktopIntegration = null)
     {
         this.settingsService = settingsService;
         ownsHttp = http is null;
@@ -312,7 +332,10 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         this.languageApplier = languageApplier;
         this.getCapabilities = getCapabilities;
         this.macOsPermissions = macOsPermissions;
+        this.hotkeyService = hotkeyService;
+        this.desktopIntegration = desktopIntegration ?? new LinuxDesktopIntegration();
         this.isMacOsOverride = isMacOsOverride;
+        desktopIntegrationStatus = this.desktopIntegration.GetStatus();
         macOsPermissionsSnapshot = macOsPermissions is not null
             ? macOsPermissions.GetSnapshot()
             : CreateDefaultMacOsSnapshot();
@@ -414,8 +437,65 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
                 nameof(IsQuickTriggerSupported),
                 nameof(ShowPlatformHotkeyNotice),
                 nameof(ShowWindowsOnlyHotkeyNotice),
-                nameof(PlatformHotkeyNoticeText));
+                nameof(PlatformHotkeyNoticeText),
+                nameof(ShowWaylandDesktopIntegration),
+                nameof(CanInstallDesktopIntegration));
         });
+    }
+
+    public void RefreshDesktopIntegrationStatus()
+    {
+        if (disposed) return;
+        desktopIntegrationStatus = desktopIntegration.GetStatus();
+        Notify(
+            nameof(IsDesktopIntegrationInstalled),
+            nameof(ShowWaylandDesktopIntegration),
+            nameof(CanInstallDesktopIntegration));
+    }
+
+    [RelayCommand]
+    async Task InstallDesktopIntegrationAsync()
+    {
+        if (disposed || IsDesktopIntegrationBusy) return;
+        IsDesktopIntegrationBusy = true;
+        DesktopIntegrationError = "";
+        try
+        {
+            var result = desktopIntegration.Install();
+            desktopIntegrationStatus = result.Status;
+            RefreshDesktopIntegrationStatus();
+            if (!result.Success)
+            {
+                DesktopIntegrationError = Loc.T(
+                    "Settings_Quick_DesktopIntegration_InstallFailed",
+                    result.ErrorMessage ?? "");
+                return;
+            }
+
+            if (hotkeyService is not null)
+            {
+                var effectiveHotkey = string.IsNullOrWhiteSpace(settingsService.Settings.GlobalHotkey)
+                    ? AppSettings.DefaultGlobalHotkey
+                    : settingsService.Settings.GlobalHotkey;
+                _ = await hotkeyService.TriggerWaylandPortalRegistrationAsync(effectiveHotkey);
+            }
+
+            if (!disposed)
+                RefreshDesktopIntegrationStatus();
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                RefreshDesktopIntegrationStatus();
+                DesktopIntegrationError = Loc.T("Settings_Quick_DesktopIntegration_InstallFailed", ex.Message);
+            }
+        }
+        finally
+        {
+            if (!disposed)
+                IsDesktopIntegrationBusy = false;
+        }
     }
 
     void RefreshLocalized()
@@ -432,6 +512,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(DoubleCopyTitle),
             nameof(DoubleCopyDesc),
             nameof(PlatformHotkeyNoticeText),
+            nameof(DesktopIntegrationNoticeText),
             nameof(AccessibilityStateLabel),
             nameof(InputMonitoringStateLabel),
             nameof(MicrophoneStateLabel),

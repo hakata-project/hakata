@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>Se canceló la configuración del atajo global.</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>Tu entorno de escritorio mantuvo el atajo global existente ({0}) en lugar de {1}. Cámbialo en la configuración de atajos del sistema.</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Traducido y copiado al portapapeles</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>Puedes concederlos ahora o más tarde en Ajustes. Hakata funciona sin ellos mediante copia al portapapeles.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Integración de escritorio en Wayland</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>Instala una entrada de escritorio e icono para que el portal Global Shortcuts de Wayland pueda registrar Hakata.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Los atajos globales en Wayland requieren integración de escritorio (hakata.desktop) para el portal. Puedes instalarla abajo o asignar un atajo del compositor a «hakata --quick-translate».</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>La integración de escritorio está activa. Las solicitudes del portal Global Shortcuts en Wayland usarán tu entrada hakata.desktop instalada.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>No instalada</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>Instalada</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>Externa</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>Instalar integración</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>No se pudo instalar la integración de escritorio: {0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>No se pudo quitar la integración de escritorio: {0}</value>
   </data>
 </root>

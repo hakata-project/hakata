@@ -433,6 +433,27 @@
                 <TextBlock Classes="hint" TextWrapping="Wrap"
                            Text="{Binding PlatformHotkeyNoticeText}"/>
               </Border>
+              <Border x:Name="WaylandDesktopIntegrationCallout"
+                      Background="{DynamicResource ControlBg}"
+                      BorderBrush="{DynamicResource LineSoft}"
+                      BorderThickness="1" CornerRadius="6" Padding="10,7"
+                      IsVisible="{Binding ShowWaylandDesktopIntegration}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="hint" TextWrapping="Wrap"
+                             Text="{Binding DesktopIntegrationNoticeText}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <c:IconButton x:Name="OnboardingInstallDesktopIntegrationButton"
+                                  Classes="settings fieldRow"
+                                  Icon="Download"
+                                  Label="{loc:Tr Settings_Quick_DesktopIntegration_Install}"
+                                  IsEnabled="{Binding CanInstallDesktopIntegration}"
+                                  Command="{Binding InstallDesktopIntegrationCommand}"/>
+                  </StackPanel>
+                  <TextBlock Classes="hint error" TextWrapping="Wrap"
+                             IsVisible="{Binding HasDesktopIntegrationError}"
+                             Text="{Binding DesktopIntegrationError}"/>
+                </StackPanel>
+              </Border>
               <c:SettingsRow Title="{Binding GlobalHotkeyTitle}"
                              Description="{loc:Tr Onboarding_Prefs_HotkeyDesc}"
                              IsEnabled="{Binding IsGlobalHotkeySupported}">

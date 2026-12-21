@@ -26,11 +26,13 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     readonly GlobalHotkeyService? hotkeyService;
     readonly Func<LinuxDesktopCapabilities>? getCapabilities;
     readonly IMacOsPermissionService? macOsPermissions;
+    readonly ILinuxDesktopIntegration desktopIntegration;
     readonly bool? isMacOsOverride;
     readonly Action<string?>? hotkeyStatusHandler;
     readonly Action<LinuxDesktopCapabilities>? capabilitiesChangedHandler;
     readonly Action<MacOsPermissionSnapshot>? macOsSnapshotHandler;
     MacOsPermissionSnapshot macOsPermissionsSnapshot;
+    LinuxDesktopIntegrationStatus desktopIntegrationStatus;
     internal SettingsService Service => settingsService;
 
     [ObservableProperty] private string? speechUrl;
@@ -83,6 +85,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private string error = "";
     [ObservableProperty] private bool isError = true;
     [ObservableProperty] private bool isDirty;
+    [ObservableProperty] private string desktopIntegrationError = "";
+    [ObservableProperty] private bool isDesktopIntegrationBusy;
 
     /// <summary>The Save button says there is something to lose: any persisted field was edited
     /// since the dialog opened or the last successful Save.</summary>
@@ -706,8 +710,40 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         !CurrentCapabilities.TrayWatcherAvailable;
     public string TrayHostNoticeText => Loc.T("Settings_Display_TrayHostMissingNotice");
     public bool CanEditGlobalHotkey => IsGlobalHotkeySupported && GlobalHotkeyEnabled;
-    public string? HotkeyRegistrationError => hotkeyService?.RegistrationError;
+    public string? HotkeyRegistrationError =>
+        hotkeyService is { IsWaylandDesktopIntegrationMissing: true } ? null : hotkeyService?.RegistrationError;
     public bool HasHotkeyRegistrationError => !string.IsNullOrEmpty(HotkeyRegistrationError);
+
+    public bool ShowWaylandDesktopIntegration => CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland;
+    public bool IsDesktopIntegrationInstalled => desktopIntegrationStatus.IsInstalled;
+    public bool IsDesktopIntegrationManaged => desktopIntegrationStatus.IsManagedByHakata;
+    public bool CanInstallDesktopIntegration =>
+        ShowWaylandDesktopIntegration &&
+        !IsDesktopIntegrationBusy &&
+        (!IsDesktopIntegrationInstalled || (IsDesktopIntegrationManaged && desktopIntegrationStatus.NeedsExecRefresh));
+    public bool CanRemoveDesktopIntegration =>
+        ShowWaylandDesktopIntegration &&
+        !IsDesktopIntegrationBusy &&
+        IsDesktopIntegrationInstalled &&
+        IsDesktopIntegrationManaged;
+    public string DesktopIntegrationStatusText => !IsDesktopIntegrationInstalled
+        ? Loc.T("Settings_Quick_DesktopIntegration_StatusMissing")
+        : IsDesktopIntegrationManaged
+            ? Loc.T("Settings_Quick_DesktopIntegration_StatusInstalled")
+            : Loc.T("Settings_Quick_DesktopIntegration_StatusExternal");
+    public string DesktopIntegrationNoticeText => IsDesktopIntegrationInstalled
+        ? Loc.T("Settings_Quick_DesktopIntegration_NoticeInstalled")
+        : Loc.T("Settings_Quick_DesktopIntegration_NoticeMissing");
+    public bool HasDesktopIntegrationError => !string.IsNullOrEmpty(DesktopIntegrationError);
+
+    partial void OnDesktopIntegrationErrorChanged(string value) =>
+        OnPropertyChanged(nameof(HasDesktopIntegrationError));
+
+    partial void OnIsDesktopIntegrationBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInstallDesktopIntegration));
+        OnPropertyChanged(nameof(CanRemoveDesktopIntegration));
+    }
 
     partial void OnGlobalHotkeyEnabledChanged(bool value) => OnPropertyChanged(nameof(CanEditGlobalHotkey));
     partial void OnSelectedQuickTierChanged(QualityTierChoice value) => Slots?.OnQuickTranslateFallbackChanged();
@@ -740,21 +776,23 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public SettingsViewModel(SettingsService settingsService)
         : this(settingsService, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ownsHttp: true,
             themeApplier: null, profileSwitcher: null, languageApplier: null, hotkeyService: null,
-            getCapabilities: null, macOsPermissions: null, isMacOsOverride: null) { }
+            getCapabilities: null, macOsPermissions: null, isMacOsOverride: null, desktopIntegration: null) { }
 
     public SettingsViewModel(SettingsService settingsService, HttpClient http,
         IThemeApplier? themeApplier = null, IProfileSwitcher? profileSwitcher = null,
         ILanguageApplier? languageApplier = null, GlobalHotkeyService? hotkeyService = null,
         Func<LinuxDesktopCapabilities>? getCapabilities = null,
         IMacOsPermissionService? macOsPermissions = null,
-        bool? isMacOsOverride = null)
+        bool? isMacOsOverride = null,
+        ILinuxDesktopIntegration? desktopIntegration = null)
         : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier,
-            hotkeyService, getCapabilities, macOsPermissions, isMacOsOverride) { }
+            hotkeyService, getCapabilities, macOsPermissions, isMacOsOverride, desktopIntegration) { }
 
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
         IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier,
         GlobalHotkeyService? hotkeyService, Func<LinuxDesktopCapabilities>? getCapabilities,
-        IMacOsPermissionService? macOsPermissions, bool? isMacOsOverride)
+        IMacOsPermissionService? macOsPermissions, bool? isMacOsOverride,
+        ILinuxDesktopIntegration? desktopIntegration)
     {
         loading = true;
         this.settingsService = settingsService;
@@ -765,7 +803,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         this.hotkeyService = hotkeyService;
         this.getCapabilities = getCapabilities;
         this.macOsPermissions = macOsPermissions;
+        this.desktopIntegration = desktopIntegration ?? new LinuxDesktopIntegration();
         this.isMacOsOverride = isMacOsOverride;
+        desktopIntegrationStatus = this.desktopIntegration.GetStatus();
         macOsPermissionsSnapshot = macOsPermissions is not null
             ? macOsPermissions.GetSnapshot()
             : CreateDefaultMacOsSnapshot();
@@ -987,6 +1027,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Notify(nameof(WindowTitle), nameof(CancelText), nameof(SaveText),
             nameof(SpeechUrlHint), nameof(SoundUrlHint),
             nameof(PlatformHotkeyNoticeText), nameof(TrayHostNoticeText),
+            nameof(DesktopIntegrationStatusText), nameof(DesktopIntegrationNoticeText),
             nameof(ShortcutDescription), nameof(ShortcutPlaceholder),
             nameof(DoubleCopyTitle), nameof(DoubleCopyDesc), nameof(DoubleCopyTip),
             nameof(TraySectionHeader), nameof(ShowTrayTitle), nameof(ShowTrayDesc), nameof(ShowTrayTip),
@@ -1135,8 +1176,110 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 nameof(ShowPlatformHotkeyNotice),
                 nameof(ShowWindowsOnlyHotkeyNotice),
                 nameof(PlatformHotkeyNoticeText),
-                nameof(ShowTrayHostNotice));
+                nameof(ShowTrayHostNotice),
+                nameof(ShowWaylandDesktopIntegration),
+                nameof(CanInstallDesktopIntegration),
+                nameof(CanRemoveDesktopIntegration));
         });
+    }
+
+    public void RefreshDesktopIntegrationStatus()
+    {
+        if (disposed) return;
+        desktopIntegrationStatus = desktopIntegration.GetStatus();
+        Notify(
+            nameof(IsDesktopIntegrationInstalled),
+            nameof(IsDesktopIntegrationManaged),
+            nameof(CanInstallDesktopIntegration),
+            nameof(CanRemoveDesktopIntegration),
+            nameof(DesktopIntegrationStatusText),
+            nameof(DesktopIntegrationNoticeText));
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task InstallDesktopIntegrationAsync()
+    {
+        if (disposed || IsDesktopIntegrationBusy) return;
+        IsDesktopIntegrationBusy = true;
+        DesktopIntegrationError = "";
+        try
+        {
+            var result = desktopIntegration.Install();
+            desktopIntegrationStatus = result.Status;
+            RefreshDesktopIntegrationStatus();
+            if (!result.Success)
+            {
+                DesktopIntegrationError = Loc.T(
+                    "Settings_Quick_DesktopIntegration_InstallFailed",
+                    result.ErrorMessage ?? "");
+                return;
+            }
+
+            if (hotkeyService is not null)
+                _ = await hotkeyService.TriggerWaylandPortalRegistrationAsync(GlobalHotkey);
+
+            if (!disposed)
+            {
+                RefreshDesktopIntegrationStatus();
+                OnHotkeyRegistrationStatusChanged(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                RefreshDesktopIntegrationStatus();
+                DesktopIntegrationError = Loc.T("Settings_Quick_DesktopIntegration_InstallFailed", ex.Message);
+            }
+        }
+        finally
+        {
+            if (!disposed)
+                IsDesktopIntegrationBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task RemoveDesktopIntegrationAsync()
+    {
+        if (disposed || IsDesktopIntegrationBusy) return;
+        IsDesktopIntegrationBusy = true;
+        DesktopIntegrationError = "";
+        try
+        {
+            var result = desktopIntegration.Remove();
+            desktopIntegrationStatus = result.Status;
+            RefreshDesktopIntegrationStatus();
+            if (!result.Success)
+            {
+                DesktopIntegrationError = Loc.T(
+                    "Settings_Quick_DesktopIntegration_RemoveFailed",
+                    result.ErrorMessage ?? "");
+                return;
+            }
+
+            if (hotkeyService is not null)
+                await hotkeyService.CloseWaylandPortalSessionAsync();
+
+            if (!disposed)
+            {
+                RefreshDesktopIntegrationStatus();
+                OnHotkeyRegistrationStatusChanged(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed)
+            {
+                RefreshDesktopIntegrationStatus();
+                DesktopIntegrationError = Loc.T("Settings_Quick_DesktopIntegration_RemoveFailed", ex.Message);
+            }
+        }
+        finally
+        {
+            if (!disposed)
+                IsDesktopIntegrationBusy = false;
+        }
     }
 
     void RefreshQuickPresetChoices()
@@ -1183,12 +1326,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 ? live.InsightsApplyMode
                 : InsightApplyMode.SmartAi;
 
+            var liveHotkey = string.IsNullOrWhiteSpace(live.GlobalHotkey)
+                ? AppSettings.DefaultGlobalHotkey
+                : live.GlobalHotkey;
+
             var currentTargetIso = SelectedQuickTargetLang?.Iso ?? "";
             var syncTarget = string.Equals(currentTargetIso, baseline.QuickTargetLangIso, StringComparison.OrdinalIgnoreCase) &&
                              !string.Equals(currentTargetIso, liveTargetMatch.Iso, StringComparison.OrdinalIgnoreCase);
             var syncApplyMode = InsightsApplyMode == baseline.InsightsApplyMode &&
                                 InsightsApplyMode != liveApplyMode;
-            if (!syncTarget && !syncApplyMode) return;
+            var syncGlobalHotkey = !hotkeySuspendedByDialog &&
+                                   string.Equals(GlobalHotkey, baseline.GlobalHotkey, StringComparison.Ordinal) &&
+                                   !string.Equals(GlobalHotkey, liveHotkey, StringComparison.Ordinal);
+            if (!syncTarget && !syncApplyMode && !syncGlobalHotkey) return;
 
             loading = true;
             try
@@ -1202,6 +1352,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 {
                     baseline = baseline with { InsightsApplyMode = liveApplyMode };
                     InsightsApplyMode = liveApplyMode;
+                }
+                if (syncGlobalHotkey)
+                {
+                    baseline = baseline with { GlobalHotkey = liveHotkey };
+                    GlobalHotkey = liveHotkey;
                 }
             }
             finally

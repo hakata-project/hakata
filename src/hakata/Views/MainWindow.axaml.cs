@@ -650,7 +650,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         hotkeyService.QuickTranslateRequested += OnQuickTranslateRequested;
         hotkeyService.RegistrationStatusChanged += OnHotkeyRegistrationStatusChanged;
         hotkeyService.Attach(this);
-        if (hotkeyService.RegistrationError is { Length: > 0 } regError)
+        if (!hotkeyService.IsWaylandDesktopIntegrationMissing &&
+            hotkeyService.RegistrationError is { Length: > 0 } regError)
         {
             activeHotkeyError = regError;
             ViewModel.Status = regError;
@@ -741,7 +742,9 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     void OnHotkeyRegistrationStatusChanged(string? error)
     {
         if (closed) return;
-        if (string.IsNullOrEmpty(error))
+        if (string.IsNullOrEmpty(error) ||
+            (hotkeyService?.IsWaylandDesktopIntegrationMissing == true &&
+             string.Equals(error, hotkeyService.RegistrationError, StringComparison.Ordinal)))
         {
             if (activeHotkeyError is not null &&
                 string.Equals(ViewModel.Status, activeHotkeyError, StringComparison.Ordinal))

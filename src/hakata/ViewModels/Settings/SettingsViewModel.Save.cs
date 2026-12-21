@@ -158,6 +158,15 @@ public sealed partial class SettingsViewModel
         {
             Slots.ApplyPublishedPrices(reportStatus: false);
             if (Slots.HasPublishedPrices) settingsService.SetPrices(settings.Route(settings.Tier), Slots.PublishedInput, Slots.PublishedOutput, onlyIfUntouched: true, save: false);
+            if (hotkeyService is not null &&
+                settings.GlobalHotkeyEnabled &&
+                CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland &&
+                (!string.Equals(hotkeyService.ActiveWaylandHotkey, settings.GlobalHotkey, StringComparison.Ordinal) ||
+                 !hotkeyService.IsWaylandHotkeyBound ||
+                 hotkeyService.WaylandPortalFailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut))
+            {
+                hotkeyService.RequestWaylandRebind();
+            }
             isSaving = true;
             try
             {

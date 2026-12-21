@@ -5192,6 +5192,9 @@
   <data name="Services_Hotkey_WaylandBindCancelled" xml:space="preserve">
     <value>Настройка глобальной горячей клавиши отменена.</value>
   </data>
+  <data name="Services_Hotkey_WaylandDesktopKeptShortcut" xml:space="preserve">
+    <value>Окружение рабочего стола сохранило прежнюю глобальную горячую клавишу ({0}) вместо {1}. Измените её в системных настройках сочетаний клавиш.</value>
+  </data>
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Переведено и скопировано в буфер обмена</value>
   </data>
@@ -5341,5 +5344,38 @@
   </data>
   <data name="Onboarding_MacOs_Permissions_Subtitle" xml:space="preserve">
     <value>Их можно выдать сейчас или позже в Настройках. Без них Hakata работает через буфер обмена.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Title" xml:space="preserve">
+    <value>Интеграция с рабочим столом Wayland</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Desc" xml:space="preserve">
+    <value>Устанавливает файл рабочего стола и значок, чтобы портал Global Shortcuts в Wayland мог зарегистрировать Hakata.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeMissing" xml:space="preserve">
+    <value>Для глобальных горячих клавиш Wayland требуется интеграция с рабочим столом (hakata.desktop). Установите её ниже или назначьте в композиторе клавишу для «hakata --quick-translate».</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
+    <value>Интеграция с рабочим столом активна. Портал Global Shortcuts в Wayland будет использовать установленный файл hakata.desktop.</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
+    <value>Не установлена</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusInstalled" xml:space="preserve">
+    <value>Установлена</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_StatusExternal" xml:space="preserve">
+    <value>Внешняя</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Install" xml:space="preserve">
+    <value>Установить интеграцию</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_Remove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_InstallFailed" xml:space="preserve">
+    <value>Не удалось установить интеграцию с рабочим столом: {0}</value>
+  </data>
+  <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
+    <value>Не удалось удалить интеграцию с рабочим столом: {0}</value>
   </data>
 </root>
