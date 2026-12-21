@@ -36,6 +36,9 @@ public sealed record LinuxDesktopCapabilities(
     bool CanSynthesizeInput,
     bool TrayWatcherAvailable)
 {
+    /// <summary>Optional GNOME Shell extension (integrations/gnome-shell-extension) currently answers on the session bus.</summary>
+    public bool ShellExtensionAvailable { get; init; }
+
     public static LinuxDesktopCapabilities Current => LinuxSession.CurrentCapabilities;
 }
 
@@ -249,8 +252,30 @@ public static class LinuxSession
             return previous with
             {
                 BackgroundClipboard = capability,
-                CanCaptureSelection = canUseDataControl,
-                CanMonitorDoubleCopy = canUseDataControl,
+                CanCaptureSelection = canUseDataControl || previous.ShellExtensionAvailable,
+                CanMonitorDoubleCopy = canUseDataControl || previous.ShellExtensionAvailable,
+            };
+        });
+
+    /// <summary>
+    /// Native Wayland only: the GNOME Shell extension (selection text, SelectionChanged, synthesized paste)
+    /// appeared or vanished. Data-control based capabilities are preserved.
+    /// </summary>
+    public static LinuxDesktopCapabilities SetShellExtensionAvailable(bool available) =>
+        UpdateCapabilities(previous =>
+        {
+            if (!previous.IsNativeWayland)
+                return previous;
+
+            var canUseDataControl = previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
+                or WaylandClipboardCapability.AvailableWlrDataControl;
+
+            return previous with
+            {
+                ShellExtensionAvailable = available,
+                CanCaptureSelection = canUseDataControl || available,
+                CanMonitorDoubleCopy = canUseDataControl || available,
+                CanSynthesizeInput = available,
             };
         });
 
@@ -282,11 +307,11 @@ public static class LinuxSession
                 BackgroundClipboard = previous.BackgroundClipboard == WaylandClipboardCapability.NotApplicable
                     ? WaylandClipboardCapability.Disconnected
                     : previous.BackgroundClipboard,
-                CanCaptureSelection = previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
+                CanCaptureSelection = previous.ShellExtensionAvailable || previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
                     or WaylandClipboardCapability.AvailableWlrDataControl,
-                CanMonitorDoubleCopy = previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
+                CanMonitorDoubleCopy = previous.ShellExtensionAvailable || previous.BackgroundClipboard is WaylandClipboardCapability.AvailableExtDataControl
                     or WaylandClipboardCapability.AvailableWlrDataControl,
-                CanSynthesizeInput = false,
+                CanSynthesizeInput = previous.ShellExtensionAvailable,
             },
             LinuxDisplayServer.X11 => previous with
             {
@@ -297,6 +322,7 @@ public static class LinuxSession
                 CanCaptureSelection = false,
                 CanMonitorDoubleCopy = false,
                 CanSynthesizeInput = false,
+                ShellExtensionAvailable = false,
             },
             LinuxDisplayServer.Headless => previous with
             {
@@ -307,6 +333,7 @@ public static class LinuxSession
                 CanCaptureSelection = false,
                 CanMonitorDoubleCopy = false,
                 CanSynthesizeInput = false,
+                ShellExtensionAvailable = false,
                 TrayWatcherAvailable = false,
             },
             _ => previous,

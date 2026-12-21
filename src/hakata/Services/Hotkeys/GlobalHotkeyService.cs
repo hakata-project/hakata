@@ -46,6 +46,8 @@ public sealed class GlobalHotkeyService : IDisposable
     readonly Func<bool>? isNativeWaylandOverride;
     readonly Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl;
     readonly Func<XdgPortalGlobalShortcutsClient>? createPortalClient;
+    readonly IHakataShellBridge? shellBridgeOverride;
+    IDisposable? shellMonitor;
     Window? hostWindow;
     IntPtr hostHandle;
     MacOsGlobalHotkeyBackend? macOsHotkeyBackend;
@@ -111,8 +113,10 @@ public sealed class GlobalHotkeyService : IDisposable
         Func<bool>? isNativeWaylandOverride,
         Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl,
         Func<XdgPortalGlobalShortcutsClient>? createPortalClient,
-        ILinuxDesktopIntegration? desktopIntegration = null)
+        ILinuxDesktopIntegration? desktopIntegration = null,
+        IHakataShellBridge? shellBridge = null)
     {
+        this.shellBridgeOverride = shellBridge;
         this.settingsService = settingsService;
         this.macOsPermissions = macOsPermissions;
         this.desktopIntegration = desktopIntegration;
@@ -123,6 +127,8 @@ public sealed class GlobalHotkeyService : IDisposable
     }
 
     bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
+
+    IHakataShellBridge ShellBridge => shellBridgeOverride ?? HakataShellBridge.Default;
 
     public string? RegistrationError { get; private set; }
     public string? ActiveWaylandHotkey => portalShortcuts?.ActiveTriggerCanonical ?? appliedWaylandHotkey;
@@ -1455,6 +1461,11 @@ public sealed class GlobalHotkeyService : IDisposable
         waylandDataControl = dataControl;
         waylandConnectTask = RunTrackedWaylandTask(ct => ConnectWaylandDataControlAsync(dataControl, ct));
 
+        // Optional GNOME Shell extension: lazily detected (it may be enabled after startup); silent when absent.
+        shellMonitor = ShellBridge.MonitorSelectionChanges(
+            OnShellSelectionChanged,
+            available => LinuxSession.SetShellExtensionAvailable(available));
+
         var portal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient(
             isDesktopIntegrationInstalled: desktopIntegration is null ? null : () => desktopIntegration.GetStatus().IsInstalled);
         portal.Activated += OnPortalShortcutActivated;
@@ -1482,6 +1493,10 @@ public sealed class GlobalHotkeyService : IDisposable
             }
         }
         waylandConnectTask = null;
+
+        var monitor = shellMonitor;
+        shellMonitor = null;
+        try { monitor?.Dispose(); } catch (Exception) { }
 
         if (scope is not null)
         {
@@ -1987,6 +2002,75 @@ public sealed class GlobalHotkeyService : IDisposable
         RegistrationStatusChanged?.Invoke(effectiveError);
     }
 
+    /// <summary>GNOME Shell extension reported a selection owner change (any thread).</summary>
+    internal void OnShellSelectionChanged(string selection)
+    {
+        var signalTime = DateTimeOffset.UtcNow;
+        if (disposed || !string.Equals(selection, "clipboard", StringComparison.Ordinal))
+            return;
+        if (!IsNativeWayland || !settingsService.Settings.DoubleCopyEnabled)
+            return;
+        // With data-control the detector is already fed from the compositor; never feed it twice.
+        if (waylandDataControl is { HasDataControl: true })
+            return;
+        if (IsOwnWindowActive())
+            return;
+
+        _ = RunTrackedWaylandTask(ct => HandleShellClipboardChangedAsync(signalTime, ct));
+    }
+
+    async Task HandleShellClipboardChangedAsync(DateTimeOffset signalTime, CancellationToken ct)
+    {
+        var text = await ShellBridge.GetSelectionTextAsync("clipboard", ct).ConfigureAwait(false);
+        if (disposed || ct.IsCancellationRequested || string.IsNullOrWhiteSpace(text))
+            return;
+        if (text.Length > WaylandDataControlClient.MaxClipboardReadBytes / 4 || ContainsDetectedSecret(text))
+            return; // the extension cannot see the password-manager hint, so be conservative
+        if (!settingsService.Settings.DoubleCopyEnabled || IsOwnWindowActive())
+            return;
+
+        // Signal-arrival time (not read-completion time) feeds the detector so self-write suppression
+        // set by SuppressClipboardMonitoring() lines up exactly like on the data-control path.
+        if (doubleCopy.OnClipboardText(text, signalTime))
+            OnWaylandDoubleCopyTriggered(text.Trim());
+    }
+
+    /// <summary>Reads the primary selection through the Shell extension; null when unavailable.</summary>
+    async Task<string?> TryReadShellPrimarySelectionAsync(CancellationToken ct)
+    {
+        try
+        {
+            var text = await ShellBridge.GetSelectionTextAsync("primary", ct).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// After the clipboard was set on native Wayland, asks the Shell extension to press Ctrl+V.
+    /// False (clipboard-only behaviour) when not on native Wayland or the extension is absent.
+    /// </summary>
+    public async Task<bool> TrySendPasteViaShellAsync(CancellationToken ct = default)
+    {
+        if (disposed || !IsNativeWayland || ct.IsCancellationRequested)
+            return false;
+        try
+        {
+            return await ShellBridge.SendPasteAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     void OnWaylandDoubleCopyTriggered(string text)
     {
         if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled || string.IsNullOrWhiteSpace(text))
@@ -2076,7 +2160,11 @@ public sealed class GlobalHotkeyService : IDisposable
 
         var captured = "";
         var dataControl = waylandDataControl;
-        if (dataControl is { HasDataControl: true })
+        if (await TryReadShellPrimarySelectionAsync(ct).ConfigureAwait(false) is { } shellPrimary)
+        {
+            captured = shellPrimary;
+        }
+        else if (dataControl is { HasDataControl: true })
         {
             var primary = await dataControl.TryReadPrimarySelectionTextAsync(ct).ConfigureAwait(false);
             captured = primary?.Trim() ?? "";

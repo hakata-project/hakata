@@ -49,7 +49,7 @@ public sealed class LinuxWaylandTests : SelfTestBase
         }
     }
 
-    sealed class FakeWaylandTransport : IWaylandTransport
+    internal sealed class FakeWaylandTransport : IWaylandTransport
     {
         readonly Channel<(byte[] Bytes, int[] Fds)> incoming = Channel.CreateUnbounded<(byte[] Bytes, int[] Fds)>();
         readonly List<(WaylandMessageHeader Header, byte[] Payload)> sentMessages = [];
@@ -315,7 +315,7 @@ public sealed class LinuxWaylandTests : SelfTestBase
         }
     }
 
-    sealed class FakeXdgShortcutsTransport : IXdgGlobalShortcutsTransport
+    internal sealed class FakeXdgShortcutsTransport : IXdgGlobalShortcutsTransport
     {
         public bool Available { get; set; } = true;
         public ObjectPath SessionToReturn { get; set; } = new("/org/freedesktop/portal/desktop/session/_1_42/hakata_sess_1");

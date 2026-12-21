@@ -38,12 +38,18 @@ public partial class QuickTranslateWindow : Window
     readonly List<WordInsight> subscribedQuickInsights = [];
     WordInsight? hoveredQuickUnderlineInsight;
     bool quickUnderlinesPending;
+    readonly ShellPinSynchronizer shellPin;
+    bool shellPlacementPending;
+
+    /// <summary>Optional GNOME Shell bridge; replaceable for tests.</summary>
+    internal IHakataShellBridge ShellBridge { get; set; } = HakataShellBridge.Default;
 
     public QuickTranslateWindow() : this(null!) { }
 
     public QuickTranslateWindow(QuickTranslateViewModel viewModel)
     {
         InitializeComponent();
+        shellPin = new ShellPinSynchronizer(() => ShellBridge, () => Title ?? "");
         var nuanceGesture = new KeyGesture(Key.I, ShortcutPlatform.PrimaryModifier);
         QuickSourceNuancesItem.InputGesture = nuanceGesture;
         QuickOutputNuancesItem.InputGesture = nuanceGesture;
@@ -103,6 +109,10 @@ public partial class QuickTranslateWindow : Window
             else if (e.PropertyName == nameof(QuickTranslateViewModel.IsInserting))
             {
                 deactivationGen++;
+            }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.IsPinned))
+            {
+                _ = shellPin.OnPinChangedAsync(viewModel.IsPinned);
             }
             else if (e.PropertyName is nameof(QuickTranslateViewModel.ModelLabel) or
                      nameof(QuickTranslateViewModel.HasQuickModelOverride) or
@@ -182,6 +192,7 @@ public partial class QuickTranslateWindow : Window
         viewModel.TriggerLoaded += OnTriggerLoaded;
         viewModel.SourceFocusRequested += OnSourceFocusRequested;
         viewModel.PropertyChanged += OnVmPropertyChanged;
+        Closing += (_, _) => _ = shellPin.OnClosingAsync(viewModel.IsPinned);
         Closed += (_, _) =>
         {
             isClosed = true;
@@ -276,6 +287,12 @@ public partial class QuickTranslateWindow : Window
             if (OperatingSystem.IsMacOS())
                 MacOsInput.ConfigureQuickTranslatePopupWindow(this);
             ScheduleInitialFocus();
+            _ = shellPin.OnShownAsync(viewModel.IsPinned);
+            if (shellPlacementPending)
+            {
+                shellPlacementPending = false;
+                _ = PlaceNearPointerViaShellAsync();
+            }
         };
         Activated += (_, _) =>
         {
@@ -771,6 +788,24 @@ public partial class QuickTranslateWindow : Window
 
         if (x != Position.X || y != Position.Y)
             Position = new PixelPoint(x, y);
+    }
+
+    /// <summary>Asks to be moved next to the pointer via the Shell bridge once the window is shown (native Wayland only).</summary>
+    internal void RequestShellPlacementNearPointer() => shellPlacementPending = true;
+
+    async Task PlaceNearPointerViaShellAsync()
+    {
+        try
+        {
+            // One race-free call: the extension waits for the window to be mapped, reads the pointer at that
+            // moment, applies the same offset as CursorPopupPositioner and clamps into the work area.
+            // False (absent / ambiguous / timeout) means: stay centered.
+            await ShellBridge.PlaceNearPointerAsync(Title ?? "", 12, 18);
+        }
+        catch (Exception)
+        {
+            // Optional integration; the window stays where the compositor put it (centered).
+        }
     }
 
     public void PositionNearCursor(PixelPoint cursor)

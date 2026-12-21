@@ -1,0 +1,105 @@
+# Hakata Shell Bridge (GNOME Shell extension)
+
+Optional companion for Hakata on **native Wayland + GNOME**. Mutter ignores
+`Topmost`, and implements neither wlr-layer-shell nor data-control, so an
+app cannot do these things itself. The extension runs inside the Shell and
+exposes a small D-Bus service on the session bus:
+
+- bus name `io.github.regularentropy.Hakata.Shell`
+- object path `/io/github/regularentropy/Hakata/Shell`
+- interface `io.github.regularentropy.Hakata.Shell`
+
+Supported GNOME Shell: 49, 50 (`metadata.json`). Hakata does not need to be
+changed to install it; wiring Hakata to the service is a separate step.
+
+## Interface
+
+| Member | Signature | Notes |
+| --- | --- | --- |
+| `SetAbove(title, above)` | `(sb) -> b` | `make_above()` / `unmake_above()`. Returns `false` if no unique window matched. |
+| `GetPointerPosition()` | `() -> ii` | Global pointer position (logical px). |
+| `MoveWindow(title, x, y)` | `(sii) -> b` | `move_frame` to x, y (clamped into the work area of the pointer's monitor). |
+| `PlaceNearPointer(title, dx, dy)` | `(sii) -> b` | Waits (max 1.5 s) until the window has produced its first frame, then `move_frame` to pointer+(dx,dy), clamped. False if ambiguous/timeout. |
+| `GetSelectionText(selection)` | `(s) -> s` | `selection` is `"clipboard"` or `"primary"`; text only (`""` if empty/non-text). |
+| `SendPaste()` | `() -> b` | Ctrl+V to the focused window via a virtual keyboard. Rate-limited to one per 250 ms (returns `false` if limited). |
+| `SelectionChanged(selection)` | signal `s` | `"clipboard"` or `"primary"` owner changed. Carries no text. |
+| `Version` | property `u` | Currently `2`. |
+
+### Which window is targeted
+
+Only windows of Hakata can ever be affected. A window matches when its
+Wayland `app_id` (GTK application id) / `WM_CLASS` / sandboxed app id equals
+`hakata` (case-insensitive, = `LinuxDesktopMetadata.AppId`) **and** it is a
+normal/dialog/utility toplevel. The Quick Translate window title is
+localised (`Quick_Title` resource), so the title cannot be hard-coded here:
+the caller passes the window's current title (its own `Window.Title`).
+
+- `title != ""`: exact title match among Hakata windows.
+- `title == ""`: matches only if Hakata has exactly one such window.
+- 0 or more than 1 match: nothing happens, the method returns `false`.
+
+## Install for development
+
+```sh
+ln -s "$PWD" ~/.local/share/gnome-shell/extensions/hakata-shell-bridge@regularentropy.github.io
+# or copy the directory there instead of symlinking
+```
+
+The Shell only scans for new extensions at startup. On Wayland you cannot
+restart it, so **log out and back in**, then:
+
+```sh
+gnome-extensions enable hakata-shell-bridge@regularentropy.github.io
+gnome-extensions info hakata-shell-bridge@regularentropy.github.io
+journalctl --user -f -g 'Hakata|hakata-shell' # or: journalctl -f /usr/bin/gnome-shell
+```
+
+For code changes, test in a nested session instead of logging out. Recent
+GNOME (49+) uses the devkit: `dbus-run-session -- gnome-shell --devkit --wayland`
+(needs `mutter-devkit`; older releases: `gnome-shell --nested --wayland`,
+removed in 49). Check `gnome-shell --help` on your version.
+Note the nested shell has its own session bus, so use `dbus-run-session`'s
+bus address when calling it with `gdbus`.
+
+Package: `gnome-extensions pack .` produces a zip for extensions.gnome.org.
+
+## Manual testing
+
+```sh
+S=io.github.regularentropy.Hakata.Shell; P=/io/github/regularentropy/Hakata/Shell
+
+gdbus call -e -d $S -o $P -m $S.GetPointerPosition
+gdbus call -e -d $S -o $P -m $S.SetAbove "" true          # sole Hakata window
+gdbus call -e -d $S -o $P -m $S.SetAbove "Quick Translate" false
+gdbus call -e -d $S -o $P -m $S.MoveWindow "" 400 300
+gdbus call -e -d $S -o $P -m $S.GetSelectionText clipboard
+gdbus call -e -d $S -o $P -m $S.SendPaste
+gdbus monitor -e -d $S -o $P                              # watch SelectionChanged
+
+busctl --user call $S $P $S GetPointerPosition
+busctl --user call $S $P $S SetAbove sb "" true
+busctl --user call $S $P $S MoveWindow sii "" 400 300
+busctl --user call $S $P $S GetSelectionText s clipboard
+busctl --user call $S $P $S SendPaste
+busctl --user monitor $S
+```
+
+## Security trade-off
+
+The session bus has no per-method access control: **any process running as
+your user can call this service**. Mitigations are limited to keeping the
+surface small:
+
+- Window methods can only touch Hakata's own windows.
+- `SendPaste` only sends a fixed Ctrl+V (no arbitrary keys) and is
+  rate-limited, but a malicious local process could still make the focused
+  window paste your clipboard content.
+- `GetSelectionText` lets any local process read the clipboard / primary
+  selection. This is inherent to the feature; on GNOME, ordinary Wayland
+  clients cannot otherwise do it silently in the background. Clipboard
+  contents are never put in the `SelectionChanged` signal, only the fact
+  that it changed, but signal observers learn *when* you copy.
+- Sandboxed (Flatpak/Snap) apps cannot reach the name unless granted talk
+  access, which is the intended boundary.
+
+If you do not use Hakata's Wayland features, leave the extension disabled.

@@ -73,7 +73,7 @@
 1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
 2. Make it executable and run it (`chmod +x Hakata-linux.AppImage && ./Hakata-linux.AppImage`). Self-contained and self-updating.
 
-On native Wayland sessions, global hotkeys use the XDG Global Shortcuts portal and background double Ctrl+C / selection capture use clipboard data-control when your compositor supports them; otherwise bind a desktop shortcut to `hakata --quick-translate`. Wayland isolates windows, so auto-paste actions copy the translation to the clipboard instead of typing into other apps.
+On native Wayland sessions, global hotkeys use the XDG Global Shortcuts portal and background double Ctrl+C / selection capture use clipboard data-control when your compositor supports them; otherwise bind a desktop shortcut to `hakata --quick-translate`. Wayland isolates windows, so auto-paste actions copy the translation to the clipboard instead of typing into other apps. On GNOME Wayland, the pinned popup can be kept on top via the optional GNOME Shell extension in `integrations/gnome-shell-extension`, or via the window menu's Always on Top.
 
 ### macOS
 

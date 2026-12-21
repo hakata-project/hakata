@@ -423,10 +423,17 @@ internal sealed class QuickTranslateCoordinator
                             return;
                         if (copied)
                         {
+                            // Native Wayland + optional Shell extension: the translation is on the clipboard,
+                            // so let the extension press Ctrl+V. Without it the result stays copy-only.
+                            var pastedViaShell = isNativeWayland && await hotkeyService!.TrySendPasteViaShellAsync();
+                            if (gen != quickTriggerGen || !CanOpen)
+                                return;
                             keepToast = true;
-                            var toastText = isMacOsClipboardCopyMode
-                                ? ResolveMacOsAccessibilityCopiedToast()
-                                : Loc.T("Quick_ToastCopiedWayland");
+                            var toastText = pastedViaShell
+                                ? Loc.T("Quick_ToastPasted")
+                                : isMacOsClipboardCopyMode
+                                    ? ResolveMacOsAccessibilityCopiedToast()
+                                    : Loc.T("Quick_ToastCopiedWayland");
                             _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(toastText));
                             return;
                         }
@@ -601,7 +608,13 @@ internal sealed class QuickTranslateCoordinator
 
         quickPopup = popup;
         if (centerWhenNoCursor)
+        {
             popup.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            // Native Wayland: centered stays the fallback; if the optional Shell extension answers,
+            // the window is moved next to the pointer once it is shown.
+            if (IsNativeWayland)
+                popup.RequestShellPlacementNearPointer();
+        }
         else
             popup.PositionNearCursor(trigger.CursorPosition);
         if (startTranslation)
