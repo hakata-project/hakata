@@ -72,6 +72,7 @@ internal static class SettingsNormalizer
         settings.StandardEffort ??= "";
         settings.BestEffort ??= "";
         settings.IgnoredUpdateTag ??= "";
+        settings.LastNotesVersion ??= "";
         if (string.IsNullOrWhiteSpace(settings.SourceLang) ||
             string.Equals(settings.SourceLang, "url", StringComparison.OrdinalIgnoreCase))
             settings.SourceLang = "auto";
@@ -209,12 +210,16 @@ internal static class SettingsNormalizer
         settings.OutputPricePerMTok = 0;
     }
 
+    /// <summary>Default settings that count the running version's release notes as seen.</summary>
+    internal static AppSettings WithoutOldNotes() => new() { LastNotesVersion = new AppMetadata().Version.ToString() };
+
     /// <summary>A first start seeds four deletable presets so the picker is not empty; they are ordinary
     /// presets and land in settings.json on the first save like anything else. A file that exists - even
     /// without presets - is never seeded.</summary>
     internal static AppSettings FreshInstall()
     {
-        var settings = new AppSettings();
+        // a new user has not updated from anything, so there is no "what's new" to show
+        var settings = WithoutOldNotes();
         settings.Options.Presets.AddRange(
         [
             new TranslationPreset

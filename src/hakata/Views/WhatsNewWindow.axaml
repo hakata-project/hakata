@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Hakata.Controls"
+        xmlns:loc="using:Hakata.Infrastructure"
+        x:Class="Hakata.Views.WhatsNewWindow"
+        Title="{loc:Tr Updater_WhatsNew}"
+        Icon="/Assets/app.png"
+        Width="580" Height="540"
+        MinWidth="440" MinHeight="360"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PageBg}">
+
+  <Grid Margin="24" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="16">
+
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+      <Image Source="/Assets/app.png" Width="44" Height="44" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+        <TextBlock x:Name="Heading" Classes="pageTitle" TextWrapping="Wrap"/>
+        <TextBlock Classes="hint" Text="{loc:Tr WhatsNew_Updated}"/>
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Classes="card" Padding="0">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="True"
+                    AutomationProperties.Name="{loc:Tr Updater_WhatsNew}">
+        <c:ReleaseNotesView x:Name="Notes" Margin="16,14"/>
+      </ScrollViewer>
+    </Border>
+
+    <TextBlock x:Name="LinkError" Grid.Row="2" Classes="small error" TextWrapping="Wrap" IsVisible="False"
+               Text="{loc:Tr VM_Update_OpenLinkFailed}"/>
+
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto">
+      <c:IconButton Classes="dialogAction" Icon="OpenInNew" Label="{loc:Tr Updater_ReleasePage}"
+                    Click="ReleasePage_OnClick"
+                    AutomationProperties.Name="{loc:Tr Updater_OpenReleasePageName}"/>
+      <Button Grid.Column="2" Classes="dialogPrimary" Content="{loc:Tr Common_Close}" IsDefault="True" IsCancel="True"
+              Click="Close_OnClick" AutomationProperties.Name="{loc:Tr Updater_CloseWindowName}"/>
+    </Grid>
+  </Grid>
+</Window>

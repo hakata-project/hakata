@@ -1377,6 +1377,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>Ouvrir la page du projet dans votre navigateur</value>
   </data>
+  <data name="Settings_About_ShowNotes_Desc" xml:space="preserve">
+    <value>Ouvrir les notes de version une fois, au premier lancement d'une nouvelle version. Nécessite la vérification au lancement</value>
+  </data>
+  <data name="Settings_About_ShowNotes_Title" xml:space="preserve">
+    <value>Afficher les nouveautés après une mise à jour</value>
+  </data>
   <data name="Settings_About_Star_Text" xml:space="preserve">
     <value>Mettre une étoile sur GitHub</value>
   </data>
@@ -5131,6 +5137,12 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
     <value>Nuances clés · {0}</value>
+  </data>
+  <data name="WhatsNew_Heading" xml:space="preserve">
+    <value>Nouveautés de Hakata {0}</value>
+  </data>
+  <data name="WhatsNew_Updated" xml:space="preserve">
+    <value>Hakata a été mis à jour.</value>
   </data>
   <data name="Workspace_AllNuancesCount" xml:space="preserve">
     <value>Toutes les nuances ({0})</value>

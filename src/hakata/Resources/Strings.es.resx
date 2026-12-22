@@ -1377,6 +1377,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>Abrir la página del proyecto en el navegador</value>
   </data>
+  <data name="Settings_About_ShowNotes_Desc" xml:space="preserve">
+    <value>Abrir las notas de la versión una vez, al iniciar por primera vez una versión nueva. Requiere la búsqueda al iniciar</value>
+  </data>
+  <data name="Settings_About_ShowNotes_Title" xml:space="preserve">
+    <value>Mostrar las novedades tras una actualización</value>
+  </data>
   <data name="Settings_About_Star_Text" xml:space="preserve">
     <value>Dar una estrella en GitHub</value>
   </data>
@@ -5131,6 +5137,12 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
     <value>Matices clave · {0}</value>
+  </data>
+  <data name="WhatsNew_Heading" xml:space="preserve">
+    <value>Novedades de Hakata {0}</value>
+  </data>
+  <data name="WhatsNew_Updated" xml:space="preserve">
+    <value>Hakata se ha actualizado.</value>
   </data>
   <data name="Workspace_AllNuancesCount" xml:space="preserve">
     <value>Todos los matices ({0})</value>

@@ -68,6 +68,25 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
     bool hasOpened;
     bool settingsOpen;
     internal bool IsClosed => closed;
+
+    /// <summary>Runs <paramref name="action"/> now, or once the window first appears after a start in the tray.</summary>
+    internal void RunWhenVisible(Action action)
+    {
+        if (IsVisible)
+        {
+            action();
+            return;
+        }
+
+        void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property != IsVisibleProperty || !IsVisible) return;
+            PropertyChanged -= OnPropertyChanged;
+            // the window is still opening here; a dialog needs it fully shown
+            Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+        }
+        PropertyChanged += OnPropertyChanged;
+    }
     internal bool IsSettingsOpen => settingsOpen;
     internal Func<bool>? CanMinimizeToTrayHost { get; set; }
     internal event Action? TrayStateChanged;

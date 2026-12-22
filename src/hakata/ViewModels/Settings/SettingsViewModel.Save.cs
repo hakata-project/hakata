@@ -139,6 +139,7 @@ public sealed partial class SettingsViewModel
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
+        settings.ShowNotesAfterUpdate = About.ShowNotesAfterUpdate;
         settings.Theme = SelectedTheme.Value;
         themeApplier?.Apply(settings.Theme);
         settings.UiLanguage = SelectedUiLanguage.Code;

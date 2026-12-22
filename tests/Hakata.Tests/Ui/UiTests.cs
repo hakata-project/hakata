@@ -315,11 +315,9 @@ public partial class UiTests : SelfTestBase
         var window = new UpdaterWindow(vm);
         window.Show();
         Pump(20);
-        var notes = VisualExtensions.GetVisualDescendants(window)
-            .OfType<SelectableTextBlock>()
-            .FirstOrDefault(t => t.Name == "Notes");
-        Assert.True(notes is not null, "no notes text block in the visual tree");
-        Assert.True(notes?.Inlines is { Count: > 0 }, "the notes block was not filled");
+        var notes = VisualExtensions.GetVisualDescendants(window).OfType<ReleaseNotesView>().FirstOrDefault();
+        Assert.True(notes is not null, "no notes view in the visual tree");
+        Assert.True(notes?.Children.Count > 0, "the notes view was not filled");
         window.Close();
     }
 
@@ -1371,7 +1369,8 @@ public partial class UiTests : SelfTestBase
                 .OfType<ProgressBar>()
                 .First();
             var stateBlock = window.FindControl<TextBlock>("StateTextBlock")!;
-            var notesBlock = window.FindControl<SelectableTextBlock>("Notes")!;
+            var notesView = window.FindControl<ReleaseNotesView>("Notes")!;
+            var notesBlock = Assert.IsType<SelectableTextBlock>(Assert.Single(notesView.Children));
 
             // 1. Initial Ready state.
             Assert.Equal(UpdateViewState.Ready, vm.State);
@@ -1380,7 +1379,7 @@ public partial class UiTests : SelfTestBase
             Assert.Equal(Loc.T("Updater_DownloadUpdate"), downloadBtn.Label);
             Assert.Equal(Loc.T("VM_Update_Ignore"), ignoreBtn.Content);
 
-            // 2. DrawNotes renders HyperlinkButton only for safe fetchable links with matching FontSize and ToolTip.
+            // 2. The notes view renders HyperlinkButton only for safe fetchable links with matching FontSize and ToolTip.
             Assert.NotNull(notesBlock.Inlines);
             var links = notesBlock.Inlines!
                 .OfType<Avalonia.Controls.Documents.InlineUIContainer>()
@@ -1399,13 +1398,13 @@ public partial class UiTests : SelfTestBase
             Assert.Contains("https://127.0.0.1/y", plainRunsText);
 
             // 3. OpenLinkAsync surfaces VM_Update_OpenLinkFailed on rejected links without throwing or opening ConfirmWindow.
-            var openLinkAsync = typeof(UpdaterWindow).GetMethod("OpenLinkAsync",
+            var openLinkAsync = typeof(ReleaseNotesView).GetMethod("OpenLinkAsync",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             Assert.NotNull(openLinkAsync);
             foreach (var badLink in new[] { "http://127.0.0.1/evil", "javascript:alert(1)", "https://user@example.com/x" })
             {
                 vm.Status = "";
-                await (System.Threading.Tasks.Task)openLinkAsync!.Invoke(window, [badLink])!;
+                await (System.Threading.Tasks.Task)openLinkAsync!.Invoke(notesView, [badLink])!;
                 Pump(4);
                 Assert.True(vm.HasStatus);
                 Assert.Equal(Loc.T("VM_Update_OpenLinkFailed"), vm.Status);

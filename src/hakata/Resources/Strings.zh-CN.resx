@@ -1377,6 +1377,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>在浏览器中打开项目主页</value>
   </data>
+  <data name="Settings_About_ShowNotes_Desc" xml:space="preserve">
+    <value>首次启动新版本时打开一次发布说明。需要开启启动时检查更新</value>
+  </data>
+  <data name="Settings_About_ShowNotes_Title" xml:space="preserve">
+    <value>更新后显示新功能</value>
+  </data>
   <data name="Settings_About_Star_Text" xml:space="preserve">
     <value>在 GitHub 上加星标</value>
   </data>
@@ -5131,6 +5137,12 @@
   </data>
   <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
     <value>关键细微差别 · {0}</value>
+  </data>
+  <data name="WhatsNew_Heading" xml:space="preserve">
+    <value>Hakata {0} 的新功能</value>
+  </data>
+  <data name="WhatsNew_Updated" xml:space="preserve">
+    <value>Hakata 已更新。</value>
   </data>
   <data name="Workspace_AllNuancesCount" xml:space="preserve">
     <value>全部细微差别 ({0})</value>

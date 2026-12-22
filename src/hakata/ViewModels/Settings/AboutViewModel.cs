@@ -47,6 +47,9 @@ public sealed partial class AboutViewModel : Observable, IDisposable
     /// <summary>Persisted at Save: quiet check at launch, only a newer release shows itself.</summary>
     [ObservableProperty] private bool autoCheck;
 
+    /// <summary>Persisted at Save: open the release notes once after an update.</summary>
+    [ObservableProperty] private bool showNotesAfterUpdate;
+
     /// <summary>Whether betas are offered. Unlike the rest of the dialog it is saved right away, because
     /// the update check that follows reads it.</summary>
     [ObservableProperty] private bool receiveBetas;
@@ -64,6 +67,7 @@ public sealed partial class AboutViewModel : Observable, IDisposable
         this.onUpdateChanged = onUpdateChanged;
         this.saveChannel = saveChannel;
         autoCheck = settings.CheckUpdatesOnLaunch;
+        showNotesAfterUpdate = settings.ShowNotesAfterUpdate;
         receiveBetas = metadata.WantsBetas(settings);
         if (initialUpdate is not null && metadata.APILink.Length > 0 &&
             !IsSameTag(initialUpdate.Tag, settings.IgnoredUpdateTag))

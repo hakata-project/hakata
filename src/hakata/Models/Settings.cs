@@ -302,6 +302,12 @@ public sealed class AppSettings
     // the release the user chose to ignore: the launch check stays quiet until a different one appears
     public string IgnoredUpdateTag { get; set; } = "";
 
+    // open the release notes once after an update; needs CheckUpdatesOnLaunch, as both ask GitHub
+    public bool ShowNotesAfterUpdate { get; set; } = true;
+
+    // the version whose release notes this profile has already been offered; empty in settings from 1.4.2 and older
+    public string LastNotesVersion { get; set; } = "";
+
     // global hotkeys and quick-translate popup (Windows, Linux Wayland, and macOS)
     public const string DefaultGlobalHotkey = "Ctrl+Alt+T";
     public bool GlobalHotkeyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();

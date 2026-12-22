@@ -104,6 +104,13 @@
                             ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
             </c:SettingsRow>
 
+            <c:SettingsRow Title="{loc:Tr Settings_About_ShowNotes_Title}"
+                           Description="{loc:Tr Settings_About_ShowNotes_Desc}">
+              <ToggleSwitch IsChecked="{Binding ShowNotesAfterUpdate, Mode=TwoWay}"
+                            IsEnabled="{Binding AutoCheck}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_ShowNotes_Title}"/>
+            </c:SettingsRow>
+
             <c:SettingsRow Title="{loc:Tr Settings_About_Beta_Title}"
                            Description="{loc:Tr Settings_About_Beta_Desc}">
               <ToggleSwitch IsChecked="{Binding ReceiveBetas, Mode=TwoWay}"

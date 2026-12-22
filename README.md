@@ -117,7 +117,7 @@ On the first run a three-step onboarding wizard walks you through adding a provi
 
 ## Your data stays yours
 
-- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows and `~/.config/hakata/profiles/default/` on Linux and macOS; `HAKATA_HOME` moves them. Besides your provider, the only request is the GitHub update check, on by default and one toggle away in Settings → About.
+- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows and `~/.config/hakata/profiles/default/` on Linux and macOS; `HAKATA_HOME` moves them. Besides your provider, Hakata only contacts GitHub: it checks for updates at launch and loads the release notes once after an update. Both are on by default. In Settings → About you can turn off only the notes, or the check and the notes together.
 - **History is encrypted at rest.** On Windows a key bound to your account (DPAPI) unlocks it, and on macOS the key is sealed in Keychain with AES-256-GCM (falling back to owner-only `0600` file permissions if Keychain is locked or unavailable); on Linux the key is a file only your user can read. Settings → Security can wrap it in a password, which is also how you move the folder to another machine.
 - **Keys and cached audio are encrypted the same way.** An audio file is named after a keyed hash of its text, so it reveals nothing about what was said.
 - **What it does not protect against:** something already running as you, on an unlocked machine. Full-disk encryption is the tool for that.

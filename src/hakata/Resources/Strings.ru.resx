@@ -1377,6 +1377,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>Открыть страницу проекта в браузере</value>
   </data>
+  <data name="Settings_About_ShowNotes_Desc" xml:space="preserve">
+    <value>Один раз открывать примечания к выпуску при первом запуске новой версии. Нужна проверка при запуске</value>
+  </data>
+  <data name="Settings_About_ShowNotes_Title" xml:space="preserve">
+    <value>Показывать, что нового, после обновления</value>
+  </data>
   <data name="Settings_About_Star_Text" xml:space="preserve">
     <value>Поставить звезду на GitHub</value>
   </data>
@@ -5131,6 +5137,12 @@
   </data>
   <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
     <value>Ключевые нюансы · {0}</value>
+  </data>
+  <data name="WhatsNew_Heading" xml:space="preserve">
+    <value>Что нового в Hakata {0}</value>
+  </data>
+  <data name="WhatsNew_Updated" xml:space="preserve">
+    <value>Hakata обновилась.</value>
   </data>
   <data name="Workspace_AllNuancesCount" xml:space="preserve">
     <value>Все нюансы ({0})</value>

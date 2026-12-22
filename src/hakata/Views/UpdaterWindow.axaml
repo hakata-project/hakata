@@ -41,8 +41,9 @@
     <Grid Grid.Row="2" RowDefinitions="Auto,*">
       <TextBlock Classes="field" Text="{loc:Tr Updater_WhatsNew}" Margin="0,0,0,8"/>
       <Border Grid.Row="1" Classes="card" Padding="0">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-          <SelectableTextBlock x:Name="Notes" Padding="14,10" TextWrapping="Wrap"/>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="True"
+                      AutomationProperties.Name="{loc:Tr Updater_WhatsNew}">
+          <c:ReleaseNotesView x:Name="Notes" Margin="16,14"/>
         </ScrollViewer>
       </Border>
     </Grid>

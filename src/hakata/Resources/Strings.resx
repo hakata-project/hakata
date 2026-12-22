@@ -1377,6 +1377,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>Open the project page in your browser</value>
   </data>
+  <data name="Settings_About_ShowNotes_Desc" xml:space="preserve">
+    <value>Open the release notes once, at the first launch of a new version. Needs the check at launch</value>
+  </data>
+  <data name="Settings_About_ShowNotes_Title" xml:space="preserve">
+    <value>Show what's new after an update</value>
+  </data>
   <data name="Settings_About_Star_Text" xml:space="preserve">
     <value>Star on GitHub</value>
   </data>
@@ -5131,6 +5137,12 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Workspace_InsightsOverviewTitleCount" xml:space="preserve">
     <value>Key nuances · {0}</value>
+  </data>
+  <data name="WhatsNew_Heading" xml:space="preserve">
+    <value>What's new in Hakata {0}</value>
+  </data>
+  <data name="WhatsNew_Updated" xml:space="preserve">
+    <value>Hakata has been updated.</value>
   </data>
   <data name="Workspace_AllNuancesCount" xml:space="preserve">
     <value>All nuances ({0})</value>

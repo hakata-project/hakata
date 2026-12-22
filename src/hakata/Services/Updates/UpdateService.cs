@@ -118,6 +118,20 @@ internal sealed class UpdateService : IUpdateService
         return release is not null && release.Version < metadata.Version ? release.Response : null;
     }
 
+    /// <summary>True on the first run after an update. Going back to an older version is not an update.</summary>
+    internal static bool IsNewVersion(AppSettings settings, AppMetadata metadata) =>
+        !SemanticVersion.TryParse(settings.LastNotesVersion, out var last) || metadata.Version > last;
+
+    /// <summary>The release of the running version with its notes, or null when it is not published.</summary>
+    public async Task<UpdateResponse?> FetchRunningRelease()
+    {
+        if (metadata.APILink.Length == 0) return null;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var json = await SendGitHubGetAsync(metadata.ReleaseApiLink($"v{metadata.Version}"), throwOnErrorStatus: false, cts.Token)
+            .ConfigureAwait(false);
+        return json is not null && Jsons.TryParse(json) is { } root ? ReadRelease(root)?.Response : null;
+    }
+
     public bool DiscardDownloadedBeta()
     {
         return !AppMetadata.IsBetaTag(installer.PendingVersion ?? "")

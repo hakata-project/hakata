@@ -241,7 +241,7 @@ public sealed class SettingsService : IDisposable
 
     static AppSettings Corrupt()
     {
-        var settings = new AppSettings();
+        var settings = SettingsNormalizer.WithoutOldNotes();
         settings.RecoveryNotice = StoreFile.MoveAside(AppSettings.FilePath, ".bad") is { } name
             ? Loc.T("Services_Settings_CorruptKept", name)
             : Loc.T("Services_Settings_CorruptLost");

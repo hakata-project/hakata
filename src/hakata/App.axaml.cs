@@ -110,7 +110,7 @@ public partial class App : Application, IProfileSwitcher
                     services?.Dispose();
                 };
                 SingleInstanceBridge.ListenForSecondInstance(desktop);
-                CheckForUpdatesInBackground(mainWindow, services);
+                RunUpdateTasksInBackground(mainWindow, services);
             }
         }
         catch (Exception ex)
@@ -123,12 +123,67 @@ public partial class App : Application, IProfileSwitcher
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>The notes come first: while they are open, a found update only lights the settings button.</summary>
+    static async void RunUpdateTasksInBackground(MainWindow window, ServiceProvider services)
+    {
+        await ShowWhatsNewAfterUpdateAsync(window, services);
+        await CheckForUpdatesAsync(window, services);
+    }
+
+    /// <summary>
+    /// Opens the release notes once after an update. Without a network they are tried again on the next
+    /// launch; with the notes or the launch check turned off nothing is requested.
+    /// </summary>
+    internal static async Task ShowWhatsNewAfterUpdateAsync(MainWindow window, ServiceProvider services)
+    {
+        try
+        {
+            var settingsService = services.GetRequiredService<SettingsService>();
+            var settings = settingsService.Settings;
+            var metadata = new AppMetadata();
+            var version = metadata.Version.ToString();
+            if (settings.PersistenceDisabled || settings.NeedsOnboarding || settings.LastNotesVersion == version) return;
+
+            void MarkShown() => settingsService.TryMutate(s => s.LastNotesVersion = version, "", report: null);
+
+            if (!settings.CheckUpdatesOnLaunch || !settings.ShowNotesAfterUpdate || !UpdateService.IsNewVersion(settings, metadata))
+            {
+                MarkShown();
+                return;
+            }
+            var release = await new UpdateService(metadata, services.GetRequiredService<HttpClient>(), settings: settings)
+                .FetchRunningRelease();
+            if (release is null) return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (string.IsNullOrWhiteSpace(release.ReleaseNotes))
+                {
+                    MarkShown();
+                    return;
+                }
+                window.RunWhenVisible(() =>
+                {
+                    if (window.IsClosed || window.IsSettingsOpen || Current is App { IsTransitioning: true } ||
+                        window.OwnedWindows.Any(w => w.IsVisible))
+                        return;
+                    MarkShown();
+                    _ = SafeUi.Guard(() => new WhatsNewWindow(release).ShowDialog(window));
+                });
+            });
+        }
+        catch (Exception)
+        {
+            // release notes must never interrupt startup
+        }
+    }
+
     /// <summary>
     /// The opt-in startup check. Silent by design: a missing feed, a network failure and "you are up to
     /// date" never touch the window - a found release lights the settings button in the header and opens
     /// the update window.
     /// </summary>
-    static async void CheckForUpdatesInBackground(MainWindow window, ServiceProvider services)
+    static async Task CheckForUpdatesAsync(MainWindow window, ServiceProvider services)
     {
         try
         {
