@@ -64,6 +64,8 @@ public partial class SettingsWindow : Window
 
         // a release found on the About page opens the update window, owned by this dialog
         viewModel.About.UpdateFound += OnUpdateFound;
+        viewModel.About.StableReleaseFound += OnStableReleaseFound;
+        viewModel.About.ConfirmBetas = ConfirmBetasAsync;
         viewModel.DiscoveredUpdateChanged += OnDiscoveredUpdateChanged;
         // first run is "Set up your provider": what the build is can wait until a provider is on file
         AboutTab.IsVisible = !viewModel.IsFirstRun;
@@ -116,6 +118,8 @@ public partial class SettingsWindow : Window
         {
             vm.CloseRequested -= OnCloseRequested;
             vm.About.UpdateFound -= OnUpdateFound;
+            vm.About.StableReleaseFound -= OnStableReleaseFound;
+            vm.About.ConfirmBetas = null;
             vm.DiscoveredUpdateChanged -= OnDiscoveredUpdateChanged;
         }
         ProvidersPageView.SetupWizardRequested -= OnSetupWizardRequested;
@@ -159,6 +163,24 @@ public partial class SettingsWindow : Window
             currentVm.About.ClearIgnoredUpdate(tag);
             if (Owner is MainWindow mainWin) mainWin.ViewModel.Chrome.ShowUpdate("");
         }, (settingsService ?? vm.Service).Settings);
+    }
+
+    Task<bool> ConfirmBetasAsync() => ConfirmWindow.AskAsync(this,
+        Loc.T("Settings_Beta_ConfirmTitle"),
+        Loc.T("Settings_Beta_ConfirmMessage", AppSettings.DefaultBaseDir),
+        Loc.T("Settings_Beta_ConfirmOk"));
+
+    void OnStableReleaseFound(UpdateResponse stable) => _ = SafeUi.Guard(() => GoBackAsync(stable));
+
+    async Task GoBackAsync(UpdateResponse stable)
+    {
+        var confirmed = await ConfirmWindow.AskAsync(this,
+            Loc.T("Settings_GoBack_ConfirmTitle", stable.Tag),
+            Loc.T("Settings_GoBack_ConfirmMessage", stable.Tag, AppSettings.DefaultBaseDir),
+            Loc.T("Settings_GoBack_ConfirmOk"),
+            isDanger: true);
+        if (!confirmed || viewModel is not { } vm) return;
+        UpdaterWindow.ShowFor(this, stable, new AppMetadata(), settings: (settingsService ?? vm.Service).Settings, rollback: true);
     }
 
     /// <summary>Loads profiles off the UI thread and hydrates uncached provider catalogs after open.</summary>

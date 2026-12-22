@@ -7,7 +7,7 @@
         x:Class="Hakata.Views.UpdaterWindow"
         x:DataType="vm:UpdateViewModel"
         x:CompileBindings="True"
-        Title="{loc:Tr Updater_Title}"
+        Title="{Binding WindowTitle}"
         Icon="/Assets/app.png"
         Width="580" Height="540"
         MinWidth="540" MinHeight="420"
@@ -64,7 +64,7 @@
         <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                    ItemSpacing="8" LineSpacing="8">
           <Button Content="{Binding IgnoreText}" Classes="dialogAction" Command="{Binding IgnoreOrDiscardCommand}"
-                  IsEnabled="{Binding CanIgnoreOrDiscard}"
+                  IsVisible="{Binding ShowIgnoreOrDiscard}" IsEnabled="{Binding CanIgnoreOrDiscard}"
                   AutomationProperties.Name="{loc:Tr Updater_IgnoreOrDiscardName}"/>
           <Button Content="{Binding CloseButtonText}" Classes="dialogAction" IsCancel="True" Click="CloseButton_OnClick"
                   AutomationProperties.Name="{loc:Tr Updater_CloseWindowName}"/>

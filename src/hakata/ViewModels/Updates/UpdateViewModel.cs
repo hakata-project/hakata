@@ -33,6 +33,7 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
     readonly AppMetadata metadata;
     readonly IUpdateInstaller installer;
     readonly Action<string>? ignore;
+    readonly bool rollback;
     readonly CancellationTokenSource cancellation = new();
     string? stagedVersion;
     bool disposed;
@@ -54,12 +55,14 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
     /// <summary>Optional confirmation gate run before arming Update.exe (e.g. unsaved Settings discard).</summary>
     internal Func<Task<bool>>? ConfirmBeforeRestart { get; set; }
 
+    /// <param name="rollback">True when <paramref name="resp"/> is an older stable release to go back to.</param>
     internal UpdateViewModel(UpdateResponse resp, AppMetadata metadata, IUpdateInstaller? installer = null,
-        Action<string>? ignore = null, AppSettings? settings = null)
+        Action<string>? ignore = null, AppSettings? settings = null, bool rollback = false)
     {
+        this.rollback = rollback;
         this.resp = resp;
         this.metadata = metadata;
-        this.installer = installer ?? new VelopackInstaller(metadata, settings);
+        this.installer = installer ?? new VelopackInstaller(metadata, settings, rollback);
         this.ignore = ignore;
         // a package staged before this window opened already names its version (including when elevated)
         if (this.installer.HasPendingUpdate) stagedVersion = this.installer.PendingVersion;
@@ -71,12 +74,13 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
             _ => UpdateViewState.InfoPortable,
         });
 
-        Loc.BindProperties(this, nameof(Heading), nameof(VersionSummary), nameof(StateText),
+        Loc.BindProperties(this, nameof(Heading), nameof(WindowTitle), nameof(VersionSummary), nameof(StateText),
             nameof(IgnoreText), nameof(CloseButtonText), nameof(DownloadButtonLabel),
             nameof(ReleaseNotes), nameof(Notes));
     }
 
-    public string Heading => Loc.T("VM_Update_Heading");
+    public string Heading => rollback ? Loc.T("VM_Update_RollbackHeading") : Loc.T("VM_Update_Heading");
+    public string WindowTitle => rollback ? Loc.T("VM_Update_RollbackHeading") : Loc.T("Updater_Title");
     public string NewVersion => $"v{resp.Tag.TrimStart('v', 'V')}";
     public string CurrentVersion => $"v{metadata.Version}";
     public string VersionSummary => Loc.T("VM_Update_VersionSummary", CurrentVersion);
@@ -93,6 +97,7 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
     // what the current state says, apart from Status (a refused link)
     public string StateText => State switch
     {
+        UpdateViewState.InfoPortable when rollback => Loc.T("VM_Update_StateRollbackPortable"),
         UpdateViewState.InfoPortable => Loc.T("VM_Update_StateInfoPortable"),
         UpdateViewState.InfoElevated => stagedVersion is { Length: > 0 }
             ? Loc.T("VM_Update_StateInfoElevatedStaged", stagedVersion)
@@ -102,6 +107,8 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
             ? Loc.T("VM_Update_StateDownloadingPercent", (int)Math.Round(Progress))
             : Loc.T("VM_Update_StateDownloading"),
         UpdateViewState.DownloadFailed => Loc.T("VM_Update_StateDownloadFailed"),
+        // an older package is never picked up on its own: only Restart now installs it
+        UpdateViewState.Staged when rollback => Loc.T("VM_Update_StateRollbackStaged", stagedVersion, Loc.T("Updater_RestartNow")),
         UpdateViewState.Staged => Loc.T("VM_Update_StateStaged", stagedVersion),
         UpdateViewState.RestartFailed => Loc.T("VM_Update_StateRestartFailed"),
         UpdateViewState.DiscardFailed => Loc.T("VM_Update_StateDiscardFailed"),
@@ -117,12 +124,13 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
     public bool ShowRestart => IsStagedState;
     public bool ShowProgress => State is UpdateViewState.Downloading or UpdateViewState.Staged;
     public bool IsProgressIndeterminate => State == UpdateViewState.Downloading && Progress <= 0;
+    public bool ShowIgnoreOrDiscard => !rollback || IsStagedState;
     public bool CanIgnoreOrDiscard => State != UpdateViewState.Downloading;
     public string CloseButtonText => State == UpdateViewState.Downloading ? Loc.T("Common_Cancel") : Loc.T("Common_Close");
     public string IgnoreText => IsStagedState ? Loc.T("VM_Update_DiscardDownload") : Loc.T("VM_Update_Ignore");
     public string DownloadButtonLabel => State == UpdateViewState.DownloadFailed
         ? Loc.T("Updater_RetryDownload")
-        : Loc.T("Updater_DownloadUpdate");
+        : rollback ? Loc.T("VM_Update_RollbackDownload") : Loc.T("Updater_DownloadUpdate");
 
     public bool IsOpenLinkEnabled => UpdateService.IsTrustedReleaseUrl(resp.Url, metadata);
 
@@ -138,7 +146,7 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
     partial void OnStateChanged(UpdateViewState value) =>
         Notify(nameof(StateText), nameof(HasStateText), nameof(ShowDownload), nameof(CanDownload),
             nameof(ShowRestart), nameof(ShowProgress), nameof(IsProgressIndeterminate),
-            nameof(CanIgnoreOrDiscard), nameof(CloseButtonText), nameof(IgnoreText),
+            nameof(ShowIgnoreOrDiscard), nameof(CanIgnoreOrDiscard), nameof(CloseButtonText), nameof(IgnoreText),
             nameof(DownloadButtonLabel));
 
     /// <summary>The window closed: an in-flight download has no UI left to report to.</summary>

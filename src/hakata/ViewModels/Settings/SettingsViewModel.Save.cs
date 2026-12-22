@@ -58,6 +58,22 @@ public sealed partial class SettingsViewModel
             Say(msg);
         });
 
+    /// <summary>Saves the beta toggle on its own, without the rest of the dialog; false when it could not be saved.</summary>
+    bool SaveUpdateChannel(UpdateChannel channel)
+    {
+        var settings = settingsService.Settings;
+        var previous = settings.UpdateChannel;
+        var saved = true;
+        settingsService.TryMutate(s => s.UpdateChannel = channel, Loc.T("Settings_UpdateChannelFailed"), msg =>
+        {
+            saved = false;
+            settings.UpdateChannel = previous;
+            About.StatusIsError = true;
+            About.Status = msg;
+        });
+        return saved;
+    }
+
     [RelayCommand]
     void Save()
     {

@@ -1,5 +1,7 @@
 using System;
 using System.Reflection;
+using Hakata.Models;
+using Velopack;
 
 namespace Hakata.Services;
 
@@ -24,8 +26,11 @@ internal sealed class AppMetadata
     /// <summary>Copyright holder: the assembly company, so the project file is the one place it lives.</summary>
     public string Author { get; init; }
 
-    /// <summary>Version of the program, always three components so it prints as one line.</summary>
-    public Version Version { get; init; }
+    /// <summary>Version of the program with its pre-release suffix, if any: "1.5.0" or "1.5.0-beta.1".</summary>
+    public SemanticVersion Version { get; init; }
+
+    /// <summary>True for a Hakata Midnight (beta) build.</summary>
+    public bool IsBeta => Version.IsPrerelease;
 
     /// <summary>Repository home page; empty disables the link on the About page.</summary>
     public string RepositoryLink { get; init; }
@@ -45,21 +50,49 @@ internal sealed class AppMetadata
             ? product
             : RepositoryName;
         Author = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? "regularentropy";
-        var version = assembly.GetName().Version ?? new Version(1, 0, 0);
-        Version = new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
+        Version = ReadVersion(assembly);
         RepositoryLink = $"https://github.com/{Owner}/{RepositoryName}";
         APILink = $"{APIHost}/repos/{Owner}/{RepositoryName}/releases/latest";
     }
 
-    /// <summary>GitHub API endpoint for a specific release tag, derived from <see cref="APILink"/>.</summary>
-    public string ReleaseApiLink(string tag)
+    /// <summary>The assembly version has no pre-release suffix; the informational one has it, followed by "+commit".</summary>
+    static SemanticVersion ReadVersion(Assembly assembly)
     {
-        const string latest = "/latest";
-        var releases = APILink.EndsWith(latest, StringComparison.OrdinalIgnoreCase)
-            ? APILink[..^latest.Length]
-            : APILink.TrimEnd('/');
-        return $"{releases}/tags/{tag}";
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (informational is not null && SemanticVersion.TryParse(informational.Split('+')[0], out var version))
+            return version;
+        return new SemanticVersion(assembly.GetName().Version ?? new Version(1, 0, 0));
     }
+
+    /// <summary>True for the tag of a beta release, "v1.6.0-beta.1".</summary>
+    public static bool IsBetaTag(string tag) =>
+        SemanticVersion.TryParse(tag.TrimStart('v', 'V'), out var version) && version.IsPrerelease;
+
+    /// <summary>Whether this build should be offered betas under the user's update setting.</summary>
+    public bool WantsBetas(AppSettings? settings) => (settings?.UpdateChannel ?? UpdateChannel.Default) switch
+    {
+        UpdateChannel.Beta => true,
+        UpdateChannel.Stable => false,
+        _ => IsBeta,
+    };
+
+    /// <summary>GitHub releases API, derived from <see cref="APILink"/>.</summary>
+    string ReleasesApiLink
+    {
+        get
+        {
+            const string latest = "/latest";
+            return APILink.EndsWith(latest, StringComparison.OrdinalIgnoreCase)
+                ? APILink[..^latest.Length]
+                : APILink.TrimEnd('/');
+        }
+    }
+
+    /// <summary>GitHub API endpoint for a specific release tag.</summary>
+    public string ReleaseApiLink(string tag) => $"{ReleasesApiLink}/tags/{tag}";
+
+    /// <summary>GitHub API endpoint for the newest releases, betas included.</summary>
+    public string RecentReleasesApiLink => $"{ReleasesApiLink}?per_page=10";
 
     public string RepoUrl => $"https://github.com/{Owner}/{RepositoryName}";
 

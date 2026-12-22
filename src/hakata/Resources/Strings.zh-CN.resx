@@ -1332,6 +1332,12 @@
   <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
     <value>启动时检查更新</value>
   </data>
+  <data name="Settings_About_Beta_Desc" xml:space="preserve">
+    <value>更早获得新功能，但问题也会更多</value>
+  </data>
+  <data name="Settings_About_Beta_Title" xml:space="preserve">
+    <value>接收 Hakata Midnight（测试版）</value>
+  </data>
   <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
     <value>检查更新</value>
   </data>
@@ -1340,6 +1346,9 @@
   </data>
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>获取最新发布版本并与当前构建对比</value>
+  </data>
+  <data name="Settings_About_GoBack" xml:space="preserve">
+    <value>返回稳定版</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
     <value>版本号为当前构建编译时的版本。点击“检查更新”将查看最新发布版本：已安装构建（Windows、macOS 及可写的 Linux AppImage）可直接下载并就地更新；便携版或只读构建将打开版本发布页面。</value>
@@ -1374,6 +1383,9 @@
   <data name="Settings_About_Star_Tip" xml:space="preserve">
     <value>加星标能帮助更多人发现 Hakata</value>
   </data>
+  <data name="Settings_About_StayOnBeta" xml:space="preserve">
+    <value>在下一个稳定版发布之前，您将继续使用此版本。</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>构建信息、许可证与版本更新。</value>
   </data>
@@ -1394,6 +1406,18 @@
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>打开包含发行说明的更新窗口</value>
+  </data>
+  <data name="Settings_Beta_ConfirmMessage" xml:space="preserve">
+    <value>Hakata Midnight 是测试版：发布更早，但可能存在问题。它与稳定版共用设置和历史记录。
+
+以后可以返回稳定版，但部分设置可能会丢失。如果这些设置很重要，请先复制数据文件夹：
+{0}</value>
+  </data>
+  <data name="Settings_Beta_ConfirmOk" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Settings_Beta_ConfirmTitle" xml:space="preserve">
+    <value>启用 Hakata Midnight？</value>
   </data>
   <data name="Settings_Cancel" xml:space="preserve">
     <value>取消  Esc</value>
@@ -1850,6 +1874,21 @@
   </data>
   <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
     <value>保存对所选规则的修改</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmMessage" xml:space="preserve">
+    <value>Hakata {0} 将替换此测试版，仅 Midnight 提供的功能将不再可用。
+
+如果版本 {0} 无法读取当前设置，它将以默认设置启动，您需要重新输入设置和 API 密钥。如果这些设置很重要，请先复制数据文件夹：
+{1}</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmOk" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmTitle" xml:space="preserve">
+    <value>返回 Hakata {0}？</value>
+  </data>
+  <data name="Settings_UpdateChannelFailed" xml:space="preserve">
+    <value>无法保存更新设置：</value>
   </data>
   <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
     <value>未能保存已忽略的更新：</value>
@@ -2942,6 +2981,9 @@
   </data>
   <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
     <value>此构建未配置发布源，因此无法检查更新。</value>
+  </data>
+  <data name="SettingsVM_About_NoStableRelease" xml:space="preserve">
+    <value>没有适用于此系统的更早稳定版。下一个稳定版会作为常规更新推送。</value>
   </data>
   <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
     <value>无法打开浏览器：{0}</value>
@@ -4064,6 +4106,12 @@
   <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
     <value>无法打开发布页面：链接不安全或无法打开。</value>
   </data>
+  <data name="VM_Update_RollbackDownload" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="VM_Update_RollbackHeading" xml:space="preserve">
+    <value>返回稳定版</value>
+  </data>
   <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
     <value>未能移除已下载的更新。</value>
   </data>
@@ -4087,6 +4135,12 @@
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>未能启动重启流程。</value>
+  </data>
+  <data name="VM_Update_StateRollbackPortable" xml:space="preserve">
+    <value>便携版：请对照发布页面上的 SHA256SUMS.txt 校验压缩包，然后解压覆盖此文件夹。</value>
+  </data>
+  <data name="VM_Update_StateRollbackStaged" xml:space="preserve">
+    <value>v{0} 已下载 - 点击“{1}”即可安装。</value>
   </data>
   <data name="VM_Update_StateStaged" xml:space="preserve">
     <value>v{0} 已下载 - 将在下次重启时应用。</value>

@@ -1332,6 +1332,12 @@
   <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
     <value>Проверять обновления при запуске</value>
   </data>
+  <data name="Settings_About_Beta_Desc" xml:space="preserve">
+    <value>Новые функции раньше, но и ошибок больше</value>
+  </data>
+  <data name="Settings_About_Beta_Title" xml:space="preserve">
+    <value>Получать Hakata Midnight (бета-версии)</value>
+  </data>
   <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
     <value>Проверить обновления</value>
   </data>
@@ -1340,6 +1346,9 @@
   </data>
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Проверить последний опубликованный выпуск и сравнить с текущей сборкой</value>
+  </data>
+  <data name="Settings_About_GoBack" xml:space="preserve">
+    <value>Вернуться на стабильную версию</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
     <value>Версия — номер, с которым собрано приложение. «Проверить обновления» сверяется с последним выпуском: установленные сборки (Windows, macOS и доступный для записи Linux AppImage) могут скачать и применить обновление автоматически; портативные и доступные только для чтения сборки открывают страницу выпуска.</value>
@@ -1374,6 +1383,9 @@
   <data name="Settings_About_Star_Tip" xml:space="preserve">
     <value>Звезда помогает другим найти Hakata</value>
   </data>
+  <data name="Settings_About_StayOnBeta" xml:space="preserve">
+    <value>Вы останетесь на этой версии до следующего стабильного выпуска.</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>Сведения о сборке, лицензия и обновления.</value>
   </data>
@@ -1394,6 +1406,18 @@
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>Открыть окно обновления с примечаниями к выпуску</value>
+  </data>
+  <data name="Settings_Beta_ConfirmMessage" xml:space="preserve">
+    <value>Hakata Midnight — это бета: она выходит раньше и может содержать ошибки. Настройки и история у неё общие со стабильной версией.
+
+Позже можно вернуться на стабильную версию, но часть настроек может пропасть. Если они важны, сначала скопируйте папку данных:
+{0}</value>
+  </data>
+  <data name="Settings_Beta_ConfirmOk" xml:space="preserve">
+    <value>Включить</value>
+  </data>
+  <data name="Settings_Beta_ConfirmTitle" xml:space="preserve">
+    <value>Включить Hakata Midnight?</value>
   </data>
   <data name="Settings_Cancel" xml:space="preserve">
     <value>Отмена  Esc</value>
@@ -1850,6 +1874,21 @@
   </data>
   <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
     <value>Сохранить изменения выбранного правила</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmMessage" xml:space="preserve">
+    <value>Hakata {0} заменит эту бету, и функции, которые есть только в Midnight, пропадут.
+
+Если версия {0} не сможет прочитать текущие настройки, она запустится со стандартными, и настройки с API-ключами придётся ввести заново. Если они важны, сначала скопируйте папку данных:
+{1}</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmOk" xml:space="preserve">
+    <value>Продолжить</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmTitle" xml:space="preserve">
+    <value>Вернуться на Hakata {0}?</value>
+  </data>
+  <data name="Settings_UpdateChannelFailed" xml:space="preserve">
+    <value>Не удалось сохранить настройку обновлений: </value>
   </data>
   <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
     <value>Не удалось сохранить пропущенное обновление: </value>
@@ -2942,6 +2981,9 @@
   </data>
   <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
     <value>В этой сборке не настроен источник обновлений, поэтому проверять нечего.</value>
+  </data>
+  <data name="SettingsVM_About_NoStableRelease" xml:space="preserve">
+    <value>Для этой системы нет более старой стабильной версии. Следующий стабильный выпуск придёт обычным обновлением.</value>
   </data>
   <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
     <value>Не удалось открыть браузер: {0}</value>
@@ -4064,6 +4106,12 @@
   <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
     <value>Не удалось открыть страницу выпуска: небезопасная или нерабочая ссылка.</value>
   </data>
+  <data name="VM_Update_RollbackDownload" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="VM_Update_RollbackHeading" xml:space="preserve">
+    <value>Возврат на стабильную версию</value>
+  </data>
   <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
     <value>Не удалось удалить загруженное обновление.</value>
   </data>
@@ -4087,6 +4135,12 @@
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>Не удалось выполнить перезапуск.</value>
+  </data>
+  <data name="VM_Update_StateRollbackPortable" xml:space="preserve">
+    <value>Портативная версия: сверьте zip с SHA256SUMS.txt на странице выпуска и распакуйте поверх этой папки.</value>
+  </data>
+  <data name="VM_Update_StateRollbackStaged" xml:space="preserve">
+    <value>Версия v{0} загружена — нажмите «{1}», чтобы установить её.</value>
   </data>
   <data name="VM_Update_StateStaged" xml:space="preserve">
     <value>Версия v{0} загружена — установится при следующем перезапуске.</value>

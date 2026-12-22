@@ -21,15 +21,23 @@ public sealed partial class AboutViewModel : Observable, IDisposable
     readonly AppMetadata metadata;
     readonly IUpdateService updates;
     readonly Action<UpdateResponse?>? onUpdateChanged;
+    readonly Func<UpdateChannel, bool>? saveChannel;
 
     CancellationTokenSource? checkCts;
     bool disposed;
+    bool revertingBetaToggle;
 
     /// <summary>The release the last check found; null means this build is current.</summary>
     UpdateResponse? update;
 
     /// <summary>Raised when a check finds a release; the update window opens from it.</summary>
     internal event Action<UpdateResponse>? UpdateFound;
+
+    /// <summary>Raised with the stable release a beta build can go back to.</summary>
+    internal event Action<UpdateResponse>? StableReleaseFound;
+
+    /// <summary>Warns about the beta before it is turned on; false leaves it off.</summary>
+    internal Func<Task<bool>>? ConfirmBetas { get; set; }
 
     /// <summary>Result of the last check, success or failure. Empty before the first one.</summary>
     [ObservableProperty] private string status = "";
@@ -39,17 +47,24 @@ public sealed partial class AboutViewModel : Observable, IDisposable
     /// <summary>Persisted at Save: quiet check at launch, only a newer release shows itself.</summary>
     [ObservableProperty] private bool autoCheck;
 
+    /// <summary>Whether betas are offered. Unlike the rest of the dialog it is saved right away, because
+    /// the update check that follows reads it.</summary>
+    [ObservableProperty] private bool receiveBetas;
+
     internal AboutViewModel(
         AppMetadata metadata,
         IUpdateService updates,
         AppSettings settings,
         UpdateResponse? initialUpdate = null,
-        Action<UpdateResponse?>? onUpdateChanged = null)
+        Action<UpdateResponse?>? onUpdateChanged = null,
+        Func<UpdateChannel, bool>? saveChannel = null)
     {
         this.metadata = metadata;
         this.updates = updates;
         this.onUpdateChanged = onUpdateChanged;
+        this.saveChannel = saveChannel;
         autoCheck = settings.CheckUpdatesOnLaunch;
+        receiveBetas = metadata.WantsBetas(settings);
         if (initialUpdate is not null && metadata.APILink.Length > 0 &&
             !IsSameTag(initialUpdate.Tag, settings.IgnoredUpdateTag))
         {
@@ -61,6 +76,12 @@ public sealed partial class AboutViewModel : Observable, IDisposable
 
     public string SoftwareName => metadata.Title;
     public string VersionLabel => "v" + metadata.Version;
+
+    /// <summary>True for a Hakata Midnight build: the badge and the night card.</summary>
+    public bool IsBeta => metadata.IsBeta;
+
+    /// <summary>A beta build that no longer receives betas: it can wait for the next stable release or go back now.</summary>
+    public bool CanGoBack => IsBeta && !ReceiveBetas;
 
     /// <summary>Stated on the page, as AGPLv3 asks of a program that shows its own about box.</summary>
     public string LicenseLabel => "AGPL-3.0-or-later";
@@ -90,6 +111,13 @@ public sealed partial class AboutViewModel : Observable, IDisposable
     {
         Notify(nameof(CanCheck));
         CheckCommand.NotifyCanExecuteChanged();
+        GoBackCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnReceiveBetasChanged(bool value)
+    {
+        Notify(nameof(CanGoBack));
+        if (!revertingBetaToggle) ChangeChannelCommand.Execute(value);
     }
 
     internal static bool IsSameTag(string? left, string? right)
@@ -133,12 +161,7 @@ public sealed partial class AboutViewModel : Observable, IDisposable
             return;
         }
 
-        var cts = Cts.Replace(ref checkCts, cancelPrevious: true);
-        var token = cts.Token;
-        IsChecking = true;
-        StatusIsError = false;
-        Status = Loc.T("SettingsVM_About_Checking");
-        try
+        await RunCheck(async token =>
         {
             var found = await updates.CheckForUpdates(token);
             if (disposed || token.IsCancellationRequested) return;
@@ -150,6 +173,84 @@ public sealed partial class AboutViewModel : Observable, IDisposable
             // a found release explains itself in the card below the button
             StatusIsError = false;
             Status = update is null ? Loc.T("SettingsVM_About_LatestVersion") : "";
+        });
+    }
+
+    /// <summary>Applies the beta toggle: turning it on asks first and then looks for a beta, turning it off
+    /// keeps this version and drops a beta that is waiting to be installed.</summary>
+    [RelayCommand]
+    async Task ChangeChannel(bool betas)
+    {
+        // let the click finish first: the switch ignores a value put back while it is still changing
+        await Task.Yield();
+        if (disposed) return;
+        if (betas && ConfirmBetas is not null && !await ConfirmBetas())
+        {
+            RevertBetaToggle();
+            return;
+        }
+        if (disposed) return;
+        StatusIsError = false;
+        Status = "";
+        if (!betas && !updates.DiscardDownloadedBeta())
+        {
+            RevertBetaToggle();
+            StatusIsError = true;
+            Status = Loc.T("VM_Update_StateDiscardFailed");
+            return;
+        }
+        // a failed save has already reported itself
+        if (saveChannel is not null && !saveChannel(betas ? UpdateChannel.Beta : UpdateChannel.Stable))
+        {
+            RevertBetaToggle();
+            return;
+        }
+        if (betas) await Check();
+        else if (update is not null && AppMetadata.IsBetaTag(update.Tag)) SetUpdate(null);
+    }
+
+    void RevertBetaToggle()
+    {
+        revertingBetaToggle = true;
+        ReceiveBetas = !ReceiveBetas;
+        revertingBetaToggle = false;
+    }
+
+    /// <summary>Looks up the stable release to go back to; the window confirms and installs it.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheck))]
+    async Task GoBack()
+    {
+        if (disposed || IsChecking) return;
+        await RunCheck(async token =>
+        {
+            var stable = await updates.FindStableRelease(token);
+            if (disposed || token.IsCancellationRequested) return;
+            if (stable is not null)
+            {
+                Status = "";
+                StableReleaseFound?.Invoke(stable);
+                return;
+            }
+            // nothing older to go back to: a stable release newer than this beta may already be out
+            var newer = await updates.CheckForUpdates(token);
+            if (disposed || token.IsCancellationRequested) return;
+            SetUpdate(newer);
+            Status = newer is null ? Loc.T("SettingsVM_About_NoStableRelease") : "";
+            if (newer is not null) UpdateFound?.Invoke(newer);
+        });
+    }
+
+    /// <summary>Runs a request to the release feed, showing its progress and errors beside the button.</summary>
+    async Task RunCheck(Func<CancellationToken, Task> request)
+    {
+        var cts = Cts.Replace(ref checkCts, cancelPrevious: true);
+        var token = cts.Token;
+        IsChecking = true;
+        StatusIsError = false;
+        Status = Loc.T("SettingsVM_About_Checking");
+        try
+        {
+            await request(token);
         }
         catch (Exception) when (disposed || token.IsCancellationRequested)
         {

@@ -52,10 +52,10 @@ internal interface IUpdateInstaller
 
     string? PendingVersion { get; }
 
-    /// <summary>Downloads the newest release (progress 0–1) and returns its version, or null when nothing was staged.</summary>
     /// <summary>Asks the Velopack feed for a newer release; its version, or null when this build is current.</summary>
     Task<string?> CheckAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Downloads the newest release (progress 0–1) and returns its version, or null when nothing was staged.</summary>
     Task<string?> DownloadAsync(IProgress<double> progress, CancellationToken cancellationToken = default);
 
     /// <summary>Hands the staged package to Update.exe, which applies it once this process has exited.
@@ -94,6 +94,8 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     // shared by production instances, so the window downloads what the check announced;
     // synchronized because startup check and UI actions run on different threads
     static readonly InstallerState ProductionState = new();
+    // going back to the stable release keeps its own state, so neither window can download the other's package
+    static readonly InstallerState RollbackState = new();
     static volatile AppSettings? configuredSettings;
 
     readonly AppMetadata metadata;
@@ -103,12 +105,16 @@ internal sealed class VelopackInstaller : IUpdateInstaller
     readonly string? packagesDirOverride;
     readonly Func<string?, UpdateStageBlockReason?> stageBlockProbe;
 
-    public VelopackInstaller(AppMetadata metadata, AppSettings? settings = null)
+    /// <param name="rollback">True to install the latest stable release over a newer beta build.</param>
+    public VelopackInstaller(AppMetadata metadata, AppSettings? settings = null, bool rollback = false)
     {
         this.metadata = metadata;
-        state = ProductionState;
-        managerFactory = () => new RealVelopackManager(
-            new UpdateManager(new GithubSource(metadata.RepoUrl, null, false, new GuardedFileDownloader(metadata.Title))));
+        state = rollback ? RollbackState : ProductionState;
+        managerFactory = rollback
+            ? () => new RealVelopackManager(new UpdateManager(
+                new GithubSource(metadata.RepoUrl, null, prerelease: false, new GuardedFileDownloader(metadata.Title)),
+                new UpdateOptions { AllowVersionDowngrade = true }), rollback: true)
+            : () => new RealVelopackManager(new UpdateManager(new ChannelGithubSource(metadata)), rollback: false);
         isElevated = IsProcessElevated;
         packagesDirOverride = null;
         stageBlockProbe = AssessLinuxStageBlock;
@@ -337,8 +343,29 @@ internal sealed class VelopackInstaller : IUpdateInstaller
                 .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
         || LinuxAppImageUpdatePolicy.IsRootUser();
 
-    sealed class RealVelopackManager(UpdateManager manager) : IVelopackManager
+    /// <summary>Follows the update channel setting live, so switching it needs no new update manager.</summary>
+    sealed class ChannelGithubSource(AppMetadata metadata)
+        : GithubSource(metadata.RepoUrl, null, prerelease: false, new GuardedFileDownloader(metadata.Title))
     {
+        public override bool Prerelease => metadata.WantsBetas(configuredSettings);
+    }
+
+    internal sealed class RealVelopackManager(UpdateManager manager, bool rollback, IVelopackLocator? locator = null) : IVelopackManager
+    {
+        VelopackAsset? downloadedRollback;
+
+        // Velopack only calls a newer package pending, so an older one is tracked here
+        VelopackAsset? Pending
+        {
+            get
+            {
+                if (!rollback) return manager.UpdatePendingRestart;
+                return downloadedRollback is { } asset && PackagesDir is { } dir && File.Exists(Path.Combine(dir, asset.FileName))
+                    ? asset
+                    : null;
+            }
+        }
+
         public bool IsInstalled
         {
             get
@@ -352,7 +379,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         {
             get
             {
-                try { return manager.UpdatePendingRestart is not null; }
+                try { return Pending is not null; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
             }
         }
@@ -361,7 +388,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         {
             get
             {
-                try { return manager.UpdatePendingRestart?.Version.ToString(); }
+                try { return Pending?.Version.ToString(); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
             }
         }
@@ -370,7 +397,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         {
             get
             {
-                try { return manager.UpdatePendingRestart?.FileName; }
+                try { return Pending?.FileName; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
             }
         }
@@ -379,7 +406,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         {
             get
             {
-                try { return VelopackLocator.Current.PackagesDir; }
+                try { return (locator ?? VelopackLocator.Current).PackagesDir; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
             }
         }
@@ -387,19 +414,22 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         public async Task<VelopackRelease?> CheckForUpdatesAsync()
         {
             var info = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
+            // a stable release newer than this beta is an ordinary update, not a way back
+            if (rollback && info?.IsDowngrade != true) return null;
             return info is null ? null : new VelopackRelease(info.TargetFullRelease.Version.ToString(), info);
         }
 
-        public Task DownloadUpdatesAsync(VelopackRelease release, Action<int> progress, CancellationToken cancellationToken)
+        public async Task DownloadUpdatesAsync(VelopackRelease release, Action<int> progress, CancellationToken cancellationToken)
         {
             if (release.Payload is not UpdateInfo info)
                 throw new InvalidOperationException("Invalid Velopack release handle.");
-            return manager.DownloadUpdatesAsync(info, progress, cancellationToken);
+            await manager.DownloadUpdatesAsync(info, progress, cancellationToken).ConfigureAwait(false);
+            if (rollback) downloadedRollback = info.TargetFullRelease;
         }
 
         public void WaitExitThenApplyPending(bool silent, bool restart)
         {
-            if (manager.UpdatePendingRestart is not { } pending)
+            if (Pending is not { } pending)
                 throw new InvalidOperationException("No pending update to apply.");
             manager.WaitExitThenApplyUpdates(pending, silent: silent, restart: restart);
         }

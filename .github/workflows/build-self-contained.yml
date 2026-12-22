@@ -242,8 +242,9 @@ jobs:
           sips -z 256 256   src/hakata/Assets/app.png --out "$iconset/icon_256x256.png"
           iconutil -c icns "$iconset" -o "$RUNNER_TEMP/app.icns"
           cp src/hakata/Packaging/macos/Info.plist "$RUNNER_TEMP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $ver" "$RUNNER_TEMP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $ver" "$RUNNER_TEMP/Info.plist"
+          # macOS takes only numbers here: 1.6.0-beta.1 becomes 1.6.0
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${ver%%-*}" "$RUNNER_TEMP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${ver%%-*}" "$RUNNER_TEMP/Info.plist"
           codesign --force --sign - --entitlements src/hakata/Packaging/macos/hakata.entitlements "./publish/${{ matrix.rid }}/hakata"
       # vpk packs the publish dir into .pkg, -Portable.zip, full + delta nupkg, and channel-scoped releases.<rid>.json.
       # Pinned to the library's version.
@@ -307,6 +308,8 @@ jobs:
             !./publish/${{ matrix.rid }}/**/*.dSYM/**
 
   # Draft, not latest: notes are written by hand before publishing. Re-runs reuse the draft.
+  # A version with a suffix (1.6.0-beta.1) is Hakata Midnight: a pre-release, which stable builds never see.
+  # Velopack reads only the 10 newest releases: keep fewer than 10 betas after the last stable one, delete older ones.
   release:
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
@@ -386,9 +389,17 @@ jobs:
         run: |
           ver="${{ needs.build-windows.outputs.version }}"
           tag="v$ver"
+          title="$tag"
+          prerelease=false
+          notes=""
+          if [[ "$ver" == *-* ]]; then
+            title="Hakata Midnight $ver"
+            prerelease=true
+            notes="Hakata Midnight is the beta: it comes out earlier and can have bugs. It uses the same settings and history as the stable version. You can return to the stable version in Settings → About, but some settings may be lost, so copy your data folder first if they matter to you."
+          fi
           existing=$(gh api "/repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id")
           if [ -z "$existing" ]; then
-            gh api -X POST "/repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f name="$tag" -f target_commitish="$GITHUB_SHA" -F draft=true -f make_latest=false
+            gh api -X POST "/repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f name="$title" -f body="$notes" -f target_commitish="$GITHUB_SHA" -F draft=true -F prerelease="$prerelease" -f make_latest=false
           fi
           gh release upload "$tag" ./release-files/* --clobber --repo "$GITHUB_REPOSITORY"
 # NOTE: touched to force GitHub to re-register this workflow; drop this line once it shows in the Actions tab.

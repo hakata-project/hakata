@@ -1332,6 +1332,12 @@
   <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
     <value>起動時にアップデートを確認</value>
   </data>
+  <data name="Settings_About_Beta_Desc" xml:space="preserve">
+    <value>新機能を早く試せますが、不具合も増えます</value>
+  </data>
+  <data name="Settings_About_Beta_Title" xml:space="preserve">
+    <value>Hakata Midnight（ベータ版）を受け取る</value>
+  </data>
   <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
     <value>アップデートを確認</value>
   </data>
@@ -1340,6 +1346,9 @@
   </data>
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>公開済みの最新リリースを取得し、現在のビルドと比較します</value>
+  </data>
+  <data name="Settings_About_GoBack" xml:space="preserve">
+    <value>安定版に戻す</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
     <value>バージョンはこのビルドのコンパイル時の番号です。「アップデートを確認」で最新の公開リリースを確認します。インストール版ビルド（Windows、macOS、書き込み可能な Linux AppImage）ではその場でダウンロードと適用が可能で、ポータブル版や読み取り専用のビルドではリリースページを開きます。</value>
@@ -1374,6 +1383,9 @@
   <data name="Settings_About_Star_Tip" xml:space="preserve">
     <value>スターを付けると、ほかの人が Hakata を見つけやすくなります</value>
   </data>
+  <data name="Settings_About_StayOnBeta" xml:space="preserve">
+    <value>次の安定版が出るまで、このバージョンのままです。</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>ビルド情報、ライセンス、およびリリース更新。</value>
   </data>
@@ -1394,6 +1406,18 @@
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>リリースノートを含むアップデートウィンドウを開きます</value>
+  </data>
+  <data name="Settings_Beta_ConfirmMessage" xml:space="preserve">
+    <value>Hakata Midnight はベータ版です。早く公開される分、不具合が含まれることがあります。設定と履歴は安定版と共通です。
+
+後で安定版に戻せますが、一部の設定が失われる可能性があります。大切な設定がある場合は、先にデータフォルダーをコピーしてください：
+{0}</value>
+  </data>
+  <data name="Settings_Beta_ConfirmOk" xml:space="preserve">
+    <value>有効にする</value>
+  </data>
+  <data name="Settings_Beta_ConfirmTitle" xml:space="preserve">
+    <value>Hakata Midnight を有効にしますか？</value>
   </data>
   <data name="Settings_Cancel" xml:space="preserve">
     <value>キャンセル  Esc</value>
@@ -1850,6 +1874,21 @@
   </data>
   <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
     <value>選択したルールへの編集を保存</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmMessage" xml:space="preserve">
+    <value>このベータ版は Hakata {0} に置き換わり、Midnight だけの機能は使えなくなります。
+
+バージョン {0} が現在の設定を読み込めない場合は初期設定で起動し、設定と API キーを入力し直す必要があります。大切な設定がある場合は、先にデータフォルダーをコピーしてください：
+{1}</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmOk" xml:space="preserve">
+    <value>続ける</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmTitle" xml:space="preserve">
+    <value>Hakata {0} に戻しますか？</value>
+  </data>
+  <data name="Settings_UpdateChannelFailed" xml:space="preserve">
+    <value>更新設定を保存できませんでした: </value>
   </data>
   <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
     <value>無視するアップデート設定を保存できませんでした: </value>
@@ -2942,6 +2981,9 @@
   </data>
   <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
     <value>このビルドにはリリースフィードが設定されていないため、確認できません。</value>
+  </data>
+  <data name="SettingsVM_About_NoStableRelease" xml:space="preserve">
+    <value>このシステム用の古い安定版はありません。次の安定版は通常の更新として届きます。</value>
   </data>
   <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
     <value>ブラウザーを開けませんでした: {0}</value>
@@ -4064,6 +4106,12 @@
   <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
     <value>リリースページを開けませんでした: 安全でないか開けないリンクです。</value>
   </data>
+  <data name="VM_Update_RollbackDownload" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="VM_Update_RollbackHeading" xml:space="preserve">
+    <value>安定版に戻す</value>
+  </data>
   <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
     <value>ダウンロード済みのアップデートを削除できませんでした。</value>
   </data>
@@ -4087,6 +4135,12 @@
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>再起動を開始できませんでした。</value>
+  </data>
+  <data name="VM_Update_StateRollbackPortable" xml:space="preserve">
+    <value>ポータブル版: リリースページの SHA256SUMS.txt で zip を検証し、このフォルダーに上書き展開してください。</value>
+  </data>
+  <data name="VM_Update_StateRollbackStaged" xml:space="preserve">
+    <value>v{0} をダウンロードしました。「{1}」を押すとインストールされます。</value>
   </data>
   <data name="VM_Update_StateStaged" xml:space="preserve">
     <value>v{0} をダウンロード済み - 次回再起動時に適用されます。</value>

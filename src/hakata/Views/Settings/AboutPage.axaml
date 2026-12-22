@@ -4,9 +4,15 @@
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:vm="using:Hakata.ViewModels"
+             xmlns:s="using:Hakata.Views.Settings"
              x:Class="Hakata.Views.Settings.AboutPage"
              x:DataType="vm:AboutViewModel"
              x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="ThemeVariantScope.midnight">
+      <Setter Property="RequestedThemeVariant" Value="Dark"/>
+    </Style>
+  </UserControl.Styles>
   <Grid RowDefinitions="Auto,*">
     <c:SettingsPageHeader Grid.Row="0"
                           Title="{loc:Tr Settings_About_Title}"
@@ -15,58 +21,68 @@
 
     <ScrollViewer Grid.Row="1" Classes="page">
       <StackPanel Spacing="12">
-        <!-- App hero card -->
-        <Border Classes="card page" Padding="18,16">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-            <Border Grid.Column="0" Width="64" Height="64" CornerRadius="14"
-                    Background="{DynamicResource AccentSoft}"
-                    BorderBrush="{DynamicResource Accent}" BorderThickness="1"
-                    VerticalAlignment="Center" Padding="8">
-              <Image Source="/Assets/app.png" Stretch="Uniform"
-                     RenderOptions.BitmapInterpolationMode="HighQuality"
-                     AutomationProperties.Name="{loc:Tr Settings_About_Icon_AutoName}"/>
-            </Border>
+        <!-- App hero card: a Hakata Midnight build is night in both themes, so its text uses the dark theme -->
+        <ThemeVariantScope Classes.midnight="{Binding IsBeta}">
+          <Border Classes="card page" Padding="0" ClipToBounds="True">
+            <Panel>
+              <s:AboutCardSky/>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="18,16">
+                <Border Grid.Column="0" Width="64" Height="64" CornerRadius="14"
+                        Background="{DynamicResource AccentSoft}"
+                        BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                        VerticalAlignment="Center" Padding="8">
+                  <Image Source="/Assets/app.png" Stretch="Uniform"
+                         RenderOptions.BitmapInterpolationMode="HighQuality"
+                         AutomationProperties.Name="{loc:Tr Settings_About_Icon_AutoName}"/>
+                </Border>
 
-            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding SoftwareName}" FontSize="17" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
-                <c:ChipBadge Classes="accent" Text="{Binding VersionLabel}" Padding="8,2"/>
-              </StackPanel>
-              <TextBlock Classes="hint" Text="{loc:Tr Settings_About_Tagline}"/>
-              <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,2,0,0">
-                <Button Classes="linkButton"
-                        IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
-                        ToolTip.Tip="{loc:Tr Settings_About_ProjectPage_Tip}"
-                        AutomationProperties.Name="{loc:Tr Settings_About_ProjectPage_AutoName}">
-                  <StackPanel Orientation="Horizontal" Spacing="4">
-                    <mi:MaterialIcon Kind="OpenInNew" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
-                    <TextBlock Classes="link" Text="{loc:Tr Settings_About_ProjectPage_Text}"/>
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding SoftwareName}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                    <c:ChipBadge Classes="accent" Text="{Binding VersionLabel}" Padding="8,2"/>
+                      <c:ChipBadge Icon="WhiteBalanceSunny" Text="STABLE" Padding="8,2"
+                                   IsVisible="{Binding !IsBeta}"/>
+                      <c:ChipBadge Icon="MoonWaningCrescent" Text="MIDNIGHT BETA" Padding="8,2"
+                                   Background="#334C7BD9" Foreground="#A9C8FF"
+                                   IsVisible="{Binding IsBeta}"/>
                   </StackPanel>
-                </Button>
-                <TextBlock Classes="field" Text="·" IsVisible="{Binding HasRepository}" VerticalAlignment="Center"/>
-                <TextBlock Classes="field" Text="{Binding Copyright}" VerticalAlignment="Center"/>
-                <TextBlock Classes="field" Text="·" VerticalAlignment="Center"/>
-                <TextBlock Classes="field" Text="{Binding LicenseLabel}" VerticalAlignment="Center"/>
-                <Button Classes="linkButton"
-                        Command="{Binding OpenLicenseCommand}"
-                        ToolTip.Tip="{loc:Tr Settings_About_License_Tip}"
-                        AutomationProperties.Name="{loc:Tr Settings_About_License_AutoName}">
-                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_License_Text}"/>
-                </Button>
-              </WrapPanel>
-              <Button Classes="linkButton" HorizontalAlignment="Left"
-                      IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
-                      ToolTip.Tip="{loc:Tr Settings_About_Star_Tip}"
-                      AutomationProperties.Name="{loc:Tr Settings_About_Star_Text}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <mi:MaterialIcon Kind="StarOutline" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
-                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_Star_Text}"/>
+                  <TextBlock Classes="hint" Text="{loc:Tr Settings_About_Tagline}"/>
+                  <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,2,0,0">
+                    <Button Classes="linkButton"
+                            IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
+                            ToolTip.Tip="{loc:Tr Settings_About_ProjectPage_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_ProjectPage_AutoName}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <mi:MaterialIcon Kind="OpenInNew" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
+                        <TextBlock Classes="link" Text="{loc:Tr Settings_About_ProjectPage_Text}"/>
+                      </StackPanel>
+                    </Button>
+                    <TextBlock Classes="field" Text="·" IsVisible="{Binding HasRepository}" VerticalAlignment="Center"/>
+                    <TextBlock Classes="field" Text="{Binding Copyright}" VerticalAlignment="Center"/>
+                    <TextBlock Classes="field" Text="·" VerticalAlignment="Center"/>
+                    <TextBlock Classes="field" Text="{Binding LicenseLabel}" VerticalAlignment="Center"/>
+                    <Button Classes="linkButton"
+                            Command="{Binding OpenLicenseCommand}"
+                            ToolTip.Tip="{loc:Tr Settings_About_License_Tip}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_License_AutoName}">
+                      <TextBlock Classes="link" Text="{loc:Tr Settings_About_License_Text}"/>
+                    </Button>
+                  </WrapPanel>
+                  <Button Classes="linkButton" HorizontalAlignment="Left"
+                          IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
+                          ToolTip.Tip="{loc:Tr Settings_About_Star_Tip}"
+                          AutomationProperties.Name="{loc:Tr Settings_About_Star_Text}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <mi:MaterialIcon Kind="StarOutline" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
+                      <TextBlock Classes="link" Text="{loc:Tr Settings_About_Star_Text}"/>
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
-              </Button>
-            </StackPanel>
-          </Grid>
-        </Border>
+              </Grid>
+            </Panel>
+          </Border>
+        </ThemeVariantScope>
 
         <!-- Updates section -->
         <c:SettingsSection Icon="Update"
@@ -87,6 +103,21 @@
                             AutomationProperties.Name="{loc:Tr Settings_About_AutoCheck_AutoName}"
                             ToolTip.Tip="{loc:Tr Settings_About_AutoCheck_Tip}"/>
             </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_About_Beta_Title}"
+                           Description="{loc:Tr Settings_About_Beta_Desc}">
+              <ToggleSwitch IsChecked="{Binding ReceiveBetas, Mode=TwoWay}"
+                            IsEnabled="{Binding CanCheck}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_Beta_Title}"/>
+            </c:SettingsRow>
+
+            <StackPanel Spacing="8" IsVisible="{Binding CanGoBack}">
+              <TextBlock Classes="hint" TextWrapping="Wrap" Text="{loc:Tr Settings_About_StayOnBeta}"/>
+              <c:IconButton Classes="settings" Icon="History" Label="{loc:Tr Settings_About_GoBack}"
+                            HorizontalAlignment="Left"
+                            Command="{Binding GoBackCommand}"
+                            AutomationProperties.Name="{loc:Tr Settings_About_GoBack}"/>
+            </StackPanel>
 
             <ProgressBar IsIndeterminate="True" Height="3"
                          IsVisible="{Binding IsChecking}"

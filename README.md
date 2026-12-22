@@ -86,6 +86,10 @@ On **GNOME 49 and 50**, open Settings → Quick Translate, press **Install integ
 1. Download `Hakata-osx-arm64-Setup.pkg` (Apple Silicon) or `Hakata-osx-x64-Setup.pkg` (Intel) from the latest [release](https://github.com/regularentropy/hakata/releases/latest) — or the matching `-Portable.zip` archive.
 2. Install and run `Hakata`. Self-contained: no .NET installation required. Builds are ad-hoc signed, so you may need to allow the app in System Settings → Privacy & Security on first launch.
 
+### Beta versions (Hakata Midnight)
+
+New features come out first as Hakata Midnight. Turn on **Receive Hakata Midnight** in Settings → About to get it. It can have bugs, and it uses the same settings and history as the stable version. To go back, turn the switch off and press **Return to the stable version**, or just wait for the next stable release. Going back can lose some settings, so copy your data folder first if they matter to you.
+
 ### From source
 
 ```bash

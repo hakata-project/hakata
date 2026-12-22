@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hakata.ViewModels"
+             x:Class="Hakata.Views.Settings.AboutCardSky"
+             x:DataType="vm:AboutViewModel"
+             x:CompileBindings="True"
+             IsHitTestVisible="False">
+  <!-- The sky behind the About card: day for a stable build, night for Hakata Midnight (beta).
+       Everything but faint stars hangs from the right edge, clear of the text. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <!-- morning -->
+        <ResourceDictionary x:Key="Light">
+          <LinearGradientBrush x:Key="DaySky" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0.25" Color="#00FFE9B8"/>
+            <GradientStop Offset="0.7" Color="#80FFE2A6"/>
+            <GradientStop Offset="1" Color="#90FFC79A"/>
+          </LinearGradientBrush>
+          <RadialGradientBrush x:Key="SunGlow">
+            <GradientStop Offset="0" Color="#A0FFD45C"/>
+            <GradientStop Offset="1" Color="#00FFD45C"/>
+          </RadialGradientBrush>
+          <SolidColorBrush x:Key="SunDisc" Color="#FFC83A"/>
+          <SolidColorBrush x:Key="SunRays" Color="#80F2AE2E"/>
+          <SolidColorBrush x:Key="Cloud" Color="#D8FFFFFF"/>
+          <SolidColorBrush x:Key="Birds" Color="#A08A6A3C"/>
+          <SolidColorBrush x:Key="FarHills" Color="#50F0B070"/>
+          <SolidColorBrush x:Key="NearHills" Color="#60E89A62"/>
+        </ResourceDictionary>
+        <!-- sunset -->
+        <ResourceDictionary x:Key="Dark">
+          <LinearGradientBrush x:Key="DaySky" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0.2" Color="#006B3A5C"/>
+            <GradientStop Offset="0.65" Color="#606B3A5C"/>
+            <GradientStop Offset="1" Color="#90B85A30"/>
+          </LinearGradientBrush>
+          <RadialGradientBrush x:Key="SunGlow">
+            <GradientStop Offset="0" Color="#80F59E42"/>
+            <GradientStop Offset="1" Color="#00F59E42"/>
+          </RadialGradientBrush>
+          <SolidColorBrush x:Key="SunDisc" Color="#F7AE52"/>
+          <SolidColorBrush x:Key="SunRays" Color="#70F7AE52"/>
+          <SolidColorBrush x:Key="Cloud" Color="#48F2B8A0"/>
+          <SolidColorBrush x:Key="Birds" Color="#B0F5D0B0"/>
+          <SolidColorBrush x:Key="FarHills" Color="#605A2C48"/>
+          <SolidColorBrush x:Key="NearHills" Color="#90381C34"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Panel>
+    <Panel IsVisible="{Binding !IsBeta}" Background="{DynamicResource DaySky}">
+      <Canvas Width="420" HorizontalAlignment="Right">
+        <!-- sun -->
+        <Ellipse Canvas.Left="299" Canvas.Top="-36" Width="120" Height="120" Fill="{DynamicResource SunGlow}"/>
+        <Path Stroke="{DynamicResource SunRays}" StrokeThickness="1.5" StrokeLineCap="Round"
+              Data="M 359,3 V 6 M 359,42 V 45 M 338,24 H 341 M 377,24 H 380 M 344,9 L 346,11 M 372,37 L 374,39 M 374,9 L 372,11 M 346,37 L 344,39"/>
+        <Ellipse Canvas.Left="348" Canvas.Top="13" Width="22" Height="22" Fill="{DynamicResource SunDisc}"/>
+        <!-- clouds -->
+        <Path Fill="{DynamicResource Cloud}"
+              Data="M 372,38 A 5,5 0 0 1 373,28 A 8,8 0 0 1 388,25 A 6,6 0 0 1 398,29 A 4.5,4.5 0 0 1 398,38 Z"/>
+        <Path Fill="{DynamicResource Cloud}"
+              Data="M 276,22 A 3.5,3.5 0 0 1 277,15 A 5.5,5.5 0 0 1 287,13 A 4,4 0 0 1 294,16 A 3,3 0 0 1 294,22 Z"/>
+        <!-- birds -->
+        <Path Stroke="{DynamicResource Birds}" StrokeThickness="1.2" StrokeLineCap="Round"
+              Data="M 312,14 Q 315,11 317,14 Q 319,11 322,14 M 324,22 Q 326,20 328,22 Q 330,20 332,22 M 376,92 Q 379,89 381,92 Q 383,89 386,92"/>
+      </Canvas>
+      <!-- hills on the horizon -->
+      <Path Width="260" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource FarHills}"
+            Data="M 0,30 C 50,28 80,12 120,13 C 160,14 175,22 205,14 C 230,7 245,4 260,5 V 30 Z"/>
+      <Path Width="260" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource NearHills}"
+            Data="M 60,30 C 110,29 130,20 165,21 C 205,22 225,14 260,17 V 30 Z"/>
+    </Panel>
+
+    <Panel IsVisible="{Binding IsBeta}">
+      <Panel.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#0D1326"/>
+          <GradientStop Offset="1" Color="#1B2A4E"/>
+        </LinearGradientBrush>
+      </Panel.Background>
+      <Canvas Width="420" HorizontalAlignment="Right">
+        <!-- aurora -->
+        <Ellipse Canvas.Left="40" Canvas.Top="-70" Width="300" Height="150">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Offset="0" Color="#383FBFA8"/>
+              <GradientStop Offset="1" Color="#003FBFA8"/>
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+        <!-- moon -->
+        <Path Canvas.Left="348" Canvas.Top="12" Width="22" Height="22" Stretch="Uniform" Fill="#DCE6F8"
+              Data="M 17,1 A 12,12 0 1 1 1,17 A 13,13 0 0 0 17,1 Z"/>
+        <!-- constellations: the lines, then their stars -->
+        <Path Stroke="#50A9BEE8" StrokeThickness="1"
+              Data="M 384,8 L 396,26 L 410,34 M 350,114 L 368,105 L 386,113 L 406,101 M 386,113 L 392,123"/>
+        <Path Fill="#B0C6D8FA">
+          <Path.Data>
+            <GeometryGroup>
+              <EllipseGeometry Center="384,8" RadiusX="1.5" RadiusY="1.5"/>
+              <EllipseGeometry Center="396,26" RadiusX="1.8" RadiusY="1.8"/>
+              <EllipseGeometry Center="410,34" RadiusX="1.5" RadiusY="1.5"/>
+              <EllipseGeometry Center="350,114" RadiusX="1.5" RadiusY="1.5"/>
+              <EllipseGeometry Center="368,105" RadiusX="1.8" RadiusY="1.8"/>
+              <EllipseGeometry Center="386,113" RadiusX="1.8" RadiusY="1.8"/>
+              <EllipseGeometry Center="406,101" RadiusX="1.5" RadiusY="1.5"/>
+              <EllipseGeometry Center="392,123" RadiusX="1.5" RadiusY="1.5"/>
+            </GeometryGroup>
+          </Path.Data>
+        </Path>
+        <!-- faint stars; these may pass under the text -->
+        <Path Fill="#60C6D8FA">
+          <Path.Data>
+            <GeometryGroup>
+              <EllipseGeometry Center="18,14" RadiusX="1" RadiusY="1"/>
+              <EllipseGeometry Center="96,10" RadiusX="0.8" RadiusY="0.8"/>
+              <EllipseGeometry Center="230,14" RadiusX="1" RadiusY="1"/>
+              <EllipseGeometry Center="272,30" RadiusX="0.8" RadiusY="0.8"/>
+              <EllipseGeometry Center="312,12" RadiusX="1.2" RadiusY="1.2"/>
+              <EllipseGeometry Center="60,118" RadiusX="1" RadiusY="1"/>
+              <EllipseGeometry Center="190,124" RadiusX="1" RadiusY="1"/>
+              <EllipseGeometry Center="276,104" RadiusX="1.2" RadiusY="1.2"/>
+              <EllipseGeometry Center="408,72" RadiusX="1" RadiusY="1"/>
+            </GeometryGroup>
+          </Path.Data>
+        </Path>
+      </Canvas>
+    </Panel>
+  </Panel>
+</UserControl>

@@ -18,6 +18,7 @@ using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
 using Material.Icons;
+using Velopack;
 using Xunit;
 
 namespace Hakata;
@@ -55,7 +56,7 @@ public partial class SelfTest : SelfTestBase
         }, "updates: mock server start: ");
         if (listener is null) return;
 
-        var metadata = new AppMetadata { APILink = prefix, Version = new Version(1, 0, 0) };
+        var metadata = new AppMetadata { APILink = prefix, Version = SemanticVersion.Parse("1.0.0") };
         using var http = new HttpClient();
         var service = new UpdateService(metadata, http);
         try
@@ -69,7 +70,7 @@ public partial class SelfTest : SelfTestBase
             var preRelease = await service.CheckForUpdates(TestContext.Current.CancellationToken);
             Assert.True(preRelease?.Tag == "1.2.0-rc1", "updates: a pre-release suffix compares by its numbers");
             await Assert.ThrowsAsync<HttpRequestException>(async () => await service.CheckForUpdates(TestContext.Current.CancellationToken));
-            var noFeed = new UpdateService(new AppMetadata { APILink = "", Version = new Version(1, 0, 0) }, http);
+            var noFeed = new UpdateService(new AppMetadata { APILink = "", Version = SemanticVersion.Parse("1.0.0") }, http);
             Assert.True(await noFeed.CheckForUpdates(TestContext.Current.CancellationToken) is null, "updates: a build without a feed never calls out");
         }
         finally
@@ -86,7 +87,7 @@ public partial class SelfTest : SelfTestBase
             "{\"tag_name\":\"v2.0.0\",\"html_url\":123,\"body\":{\"notes\":\"object\"}}",
             "{\"tag_name\":\"v2.1.0\",\"html_url\":null,\"body\":[\"array\"]}",
         ]);
-        var metadata = new AppMetadata { APILink = "https://example.invalid/releases/latest", Version = new Version(1, 0, 0) };
+        var metadata = new AppMetadata { APILink = "https://example.invalid/releases/latest", Version = SemanticVersion.Parse("1.0.0") };
         using var http = new HttpClient(new StubMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(payloads.Dequeue(), Encoding.UTF8, "application/json"),
@@ -113,8 +114,8 @@ public partial class SelfTest : SelfTestBase
         {
             Owner = "hakata-project",
             RepositoryName = "hakata",
-            APILink = "https://api.github.com/repos/hakata-project/hakata/releases/latest",
-            Version = new Version(1, 0, 0),
+            APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
+            Version = SemanticVersion.Parse("1.0.0"),
         };
 
         // 1. Installed & up to date: Velopack returns null -> no GitHub API call
@@ -651,14 +652,14 @@ public partial class SelfTest : SelfTestBase
             };
         }));
 
-        var threePart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 4, 2) };
+        var threePart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = SemanticVersion.Parse("1.4.2") };
         var svcThree = new UpdateService(threePart, http);
         Assert.Null(await svcThree.CheckForUpdates(TestContext.Current.CancellationToken));
         var patchUpdate = await svcThree.CheckForUpdates(TestContext.Current.CancellationToken);
         Assert.NotNull(patchUpdate);
         Assert.Equal("1.4.2.1", patchUpdate!.Tag);
 
-        var twoPart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 4) };
+        var twoPart = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = SemanticVersion.Parse("1.4") };
         var svcTwo = new UpdateService(twoPart, http);
         Assert.Null(await svcTwo.CheckForUpdates(TestContext.Current.CancellationToken));
         var twoPartUpdate = await svcTwo.CheckForUpdates(TestContext.Current.CancellationToken);

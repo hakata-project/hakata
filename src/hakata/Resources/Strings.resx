@@ -1332,6 +1332,12 @@
   <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
     <value>Check for updates at launch</value>
   </data>
+  <data name="Settings_About_Beta_Desc" xml:space="preserve">
+    <value>New features come earlier, and so do bugs</value>
+  </data>
+  <data name="Settings_About_Beta_Title" xml:space="preserve">
+    <value>Receive Hakata Midnight (beta versions)</value>
+  </data>
   <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
     <value>Check for updates</value>
   </data>
@@ -1340,6 +1346,9 @@
   </data>
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Read the latest published release and compare it with this build</value>
+  </data>
+  <data name="Settings_About_GoBack" xml:space="preserve">
+    <value>Return to the stable version</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
     <value>The version is the number this build was compiled with. Check for updates checks the latest published release: installed builds (Windows, macOS, and writable Linux AppImage) can download and apply updates in place; portable or read-only builds open the release page.</value>
@@ -1374,6 +1383,9 @@
   <data name="Settings_About_Star_Tip" xml:space="preserve">
     <value>A star helps other people find Hakata</value>
   </data>
+  <data name="Settings_About_StayOnBeta" xml:space="preserve">
+    <value>You stay on this version until the next stable release.</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>Build information, license, and release updates.</value>
   </data>
@@ -1394,6 +1406,18 @@
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>Open the update window with the release notes</value>
+  </data>
+  <data name="Settings_Beta_ConfirmMessage" xml:space="preserve">
+    <value>Hakata Midnight is the beta: it comes out earlier and can have bugs. It uses the same settings and history as the stable version.
+
+You can return to the stable version later, but some settings may be lost. If they matter to you, copy the data folder first:
+{0}</value>
+  </data>
+  <data name="Settings_Beta_ConfirmOk" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="Settings_Beta_ConfirmTitle" xml:space="preserve">
+    <value>Turn on Hakata Midnight?</value>
   </data>
   <data name="Settings_Cancel" xml:space="preserve">
     <value>Cancel  Esc</value>
@@ -1850,6 +1874,21 @@
   </data>
   <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
     <value>Save edits to the selected rule</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmMessage" xml:space="preserve">
+    <value>Hakata {0} will replace this beta, and features that exist only in Midnight will be gone.
+
+If version {0} cannot read the current settings, it starts with the defaults and you will have to enter them and the API keys again. If they matter to you, copy the data folder first:
+{1}</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmOk" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmTitle" xml:space="preserve">
+    <value>Return to Hakata {0}?</value>
+  </data>
+  <data name="Settings_UpdateChannelFailed" xml:space="preserve">
+    <value>Could not save the update setting: </value>
   </data>
   <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
     <value>Could not save the ignored update: </value>
@@ -2942,6 +2981,9 @@
   </data>
   <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
     <value>This build has no release feed configured, so there is nothing to check.</value>
+  </data>
+  <data name="SettingsVM_About_NoStableRelease" xml:space="preserve">
+    <value>There is no older stable version for this system. The next stable release will arrive as a regular update.</value>
   </data>
   <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
     <value>Could not open the browser: {0}</value>
@@ -4064,6 +4106,12 @@
   <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
     <value>Could not open the release page: unsafe or unopenable link.</value>
   </data>
+  <data name="VM_Update_RollbackDownload" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="VM_Update_RollbackHeading" xml:space="preserve">
+    <value>Return to the stable version</value>
+  </data>
   <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
     <value>The downloaded update could not be removed.</value>
   </data>
@@ -4087,6 +4135,12 @@
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>The restart could not be started.</value>
+  </data>
+  <data name="VM_Update_StateRollbackPortable" xml:space="preserve">
+    <value>Portable: verify the zip against SHA256SUMS.txt on the release page, then unpack it over this folder.</value>
+  </data>
+  <data name="VM_Update_StateRollbackStaged" xml:space="preserve">
+    <value>v{0} downloaded - press “{1}” to install it.</value>
   </data>
   <data name="VM_Update_StateStaged" xml:space="preserve">
     <value>v{0} downloaded - applies on next restart.</value>

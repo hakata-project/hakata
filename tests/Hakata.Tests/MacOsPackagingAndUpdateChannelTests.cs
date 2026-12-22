@@ -85,7 +85,7 @@ public sealed class MacOsPackagingAndUpdateChannelTests : SelfTestBase
                 Author = "regularentropy",
                 RepositoryName = "hakata",
                 APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
-                Version = new Version(1, 4, 2),
+                Version = SemanticVersion.Parse("1.4.2"),
             };
 
             using var http = new HttpClient(new StubMessageHandler(req =>

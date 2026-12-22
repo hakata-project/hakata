@@ -124,6 +124,15 @@ public enum QuickTranslateAction
     PasteResult,
 }
 
+/// <summary>Which releases the update check offers.</summary>
+public enum UpdateChannel
+{
+    /// <summary>Never chosen: a beta build follows betas, a stable build follows stable releases.</summary>
+    Default,
+    Stable,
+    Beta,
+}
+
 /// <summary>Language used for Word Insights categories, contextual notes, and nuance explanations.</summary>
 public enum InsightExplanationLanguage
 {
@@ -287,6 +296,8 @@ public sealed class AppSettings
 
     // read the release feed quietly at launch; only a newer release shows itself (header button)
     public bool CheckUpdatesOnLaunch { get; set; } = true;
+
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Default;
 
     // the release the user chose to ignore: the launch check stays quiet until a different one appears
     public string IgnoredUpdateTag { get; set; } = "";

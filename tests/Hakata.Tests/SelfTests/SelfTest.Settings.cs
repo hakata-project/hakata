@@ -19,6 +19,7 @@ using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
 using Material.Icons;
+using Velopack;
 using Xunit;
 
 namespace Hakata;
@@ -2327,7 +2328,7 @@ public partial class SelfTest
             // 1. IsChecking / CanCheck transitions, real timeout -> SettingsVM_About_TimedOut + Footer_Retry + Loc refresh.
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var release = new TaskCompletionSource<UpdateResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var meta = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = new Version(1, 0, 0) };
+            var meta = new AppMetadata { APILink = "https://api.example.invalid/releases/latest", Version = SemanticVersion.Parse("1.0.0") };
             using var about = new AboutViewModel(
                 meta,
                 new ControllableUpdateService(async ct =>

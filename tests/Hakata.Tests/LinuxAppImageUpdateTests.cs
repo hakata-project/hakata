@@ -1200,7 +1200,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
         Author = "regularentropy",
         RepositoryName = "hakata",
         APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
-        Version = Version.Parse(version),
+        Version = SemanticVersion.Parse(version),
     };
 
     static string CreateTempDir(string prefix)

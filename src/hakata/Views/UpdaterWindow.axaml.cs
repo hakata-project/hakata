@@ -170,9 +170,10 @@ public partial class UpdaterWindow : Window
     void CloseButton_OnClick(object? sender, RoutedEventArgs e) => Close();
 
     /// <summary>Opens the window for a found release; modal when there is an owner, otherwise standalone.
-    /// <paramref name="ignore"/> records the release the user chose to ignore.</summary>
+    /// <paramref name="ignore"/> records the release the user chose to ignore; <paramref name="rollback"/> opens it
+    /// for going back to an older stable release.</summary>
     internal static void ShowFor(Window? owner, UpdateResponse update, AppMetadata metadata, Action<string>? ignore = null,
-        AppSettings? settings = null)
+        AppSettings? settings = null, bool rollback = false)
     {
         if (owner is not null)
         {
@@ -184,7 +185,7 @@ public partial class UpdaterWindow : Window
                 return;
             }
         }
-        var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings));
+        var window = new UpdaterWindow(new UpdateViewModel(update, metadata, ignore: ignore, settings: settings, rollback: rollback));
         if (owner is null)
         {
             window.WindowStartupLocation = WindowStartupLocation.CenterScreen;

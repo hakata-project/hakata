@@ -955,7 +955,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             new UpdateService(metadata, http, settings: settings),
             settings,
             initialUpdate,
-            SyncDiscoveredUpdate);
+            SyncDiscoveredUpdate,
+            SaveUpdateChannel);
         IsFirstRun = !settings.HasProvider;
         // first run is provider setup and the About tab is hidden then, so it always opens on Providers
         settingsTab = IsFirstRun ? 0 : Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);

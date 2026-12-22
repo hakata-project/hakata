@@ -1332,6 +1332,12 @@
   <data name="Settings_About_AutoCheck_Title" xml:space="preserve">
     <value>Vérifier les mises à jour au lancement</value>
   </data>
+  <data name="Settings_About_Beta_Desc" xml:space="preserve">
+    <value>Des nouveautés plus tôt, mais aussi plus de bugs</value>
+  </data>
+  <data name="Settings_About_Beta_Title" xml:space="preserve">
+    <value>Recevoir Hakata Midnight (versions bêta)</value>
+  </data>
   <data name="Settings_About_CheckUpdates_AutoName" xml:space="preserve">
     <value>Vérifier les mises à jour</value>
   </data>
@@ -1340,6 +1346,9 @@
   </data>
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Consulter la dernière version publiée et la comparer à cette compilation</value>
+  </data>
+  <data name="Settings_About_GoBack" xml:space="preserve">
+    <value>Revenir à la version stable</value>
   </data>
   <data name="Settings_About_Help" xml:space="preserve">
     <value>La version correspond au numéro avec lequel cette compilation a été générée. Vérifier les mises à jour consulte la dernière version publiée : les builds installés (Windows, macOS et AppImage Linux accessible en écriture) peuvent télécharger et appliquer les mises à jour sur place ; les versions portables ou en lecture seule ouvrent la page des versions.</value>
@@ -1374,6 +1383,9 @@
   <data name="Settings_About_Star_Tip" xml:space="preserve">
     <value>Une étoile aide d’autres personnes à découvrir Hakata</value>
   </data>
+  <data name="Settings_About_StayOnBeta" xml:space="preserve">
+    <value>Vous gardez cette version jusqu’à la prochaine version stable.</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>Informations de compilation, licence et mises à jour.</value>
   </data>
@@ -1394,6 +1406,18 @@
   </data>
   <data name="Settings_About_WhatsNew_Tip" xml:space="preserve">
     <value>Ouvrir la fenêtre de mise à jour avec les notes de version</value>
+  </data>
+  <data name="Settings_Beta_ConfirmMessage" xml:space="preserve">
+    <value>Hakata Midnight est la bêta : elle sort plus tôt et peut contenir des bugs. Elle partage ses paramètres et son historique avec la version stable.
+
+Vous pourrez revenir à la version stable plus tard, mais certains paramètres risquent d’être perdus. S’ils sont importants, copiez d’abord le dossier de données :
+{0}</value>
+  </data>
+  <data name="Settings_Beta_ConfirmOk" xml:space="preserve">
+    <value>Activer</value>
+  </data>
+  <data name="Settings_Beta_ConfirmTitle" xml:space="preserve">
+    <value>Activer Hakata Midnight ?</value>
   </data>
   <data name="Settings_Cancel" xml:space="preserve">
     <value>Annuler  Esc</value>
@@ -1850,6 +1874,21 @@
   </data>
   <data name="Settings_Glossary_UpdateRule_Tip" xml:space="preserve">
     <value>Enregistrer les modifications de la règle sélectionnée</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmMessage" xml:space="preserve">
+    <value>Hakata {0} remplacera cette bêta et les fonctions propres à Midnight disparaîtront.
+
+Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec les valeurs par défaut et vous devrez saisir à nouveau les paramètres et les clés API. S’ils sont importants, copiez d’abord le dossier de données :
+{1}</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmOk" xml:space="preserve">
+    <value>Continuer</value>
+  </data>
+  <data name="Settings_GoBack_ConfirmTitle" xml:space="preserve">
+    <value>Revenir à Hakata {0} ?</value>
+  </data>
+  <data name="Settings_UpdateChannelFailed" xml:space="preserve">
+    <value>Impossible d’enregistrer le réglage des mises à jour : </value>
   </data>
   <data name="Settings_IgnoreUpdateFailed" xml:space="preserve">
     <value>Impossible d'enregistrer la mise à jour ignorée : </value>
@@ -2942,6 +2981,9 @@
   </data>
   <data name="SettingsVM_About_NoReleaseFeed" xml:space="preserve">
     <value>Cette compilation n'a aucun fil de versions configuré, rien à vérifier.</value>
+  </data>
+  <data name="SettingsVM_About_NoStableRelease" xml:space="preserve">
+    <value>Il n’existe pas de version stable plus ancienne pour ce système. La prochaine version stable arrivera comme une mise à jour normale.</value>
   </data>
   <data name="SettingsVM_About_OpenBrowserFailed" xml:space="preserve">
     <value>Impossible d'ouvrir le navigateur : {0}</value>
@@ -4064,6 +4106,12 @@
   <data name="VM_Update_OpenLinkFailed" xml:space="preserve">
     <value>Impossible d'ouvrir la page des versions : lien non sûr ou impossible à ouvrir.</value>
   </data>
+  <data name="VM_Update_RollbackDownload" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="VM_Update_RollbackHeading" xml:space="preserve">
+    <value>Revenir à la version stable</value>
+  </data>
   <data name="VM_Update_StateDiscardFailed" xml:space="preserve">
     <value>La mise à jour téléchargée n'a pas pu être supprimée.</value>
   </data>
@@ -4087,6 +4135,12 @@
   </data>
   <data name="VM_Update_StateRestartFailed" xml:space="preserve">
     <value>Le redémarrage n'a pas pu être lancé.</value>
+  </data>
+  <data name="VM_Update_StateRollbackPortable" xml:space="preserve">
+    <value>Version portable : vérifiez le zip avec SHA256SUMS.txt sur la page des versions, puis décompressez-le dans ce dossier.</value>
+  </data>
+  <data name="VM_Update_StateRollbackStaged" xml:space="preserve">
+    <value>v{0} téléchargée : cliquez sur « {1} » pour l’installer.</value>
   </data>
   <data name="VM_Update_StateStaged" xml:space="preserve">
     <value>v{0} téléchargée — s'appliquera au prochain redémarrage.</value>
