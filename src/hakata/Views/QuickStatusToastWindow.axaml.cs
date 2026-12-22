@@ -30,11 +30,18 @@ public partial class QuickStatusToastWindow : Window
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
     static extern int SetWindowLong32(nint hWnd, int nIndex, int dwNewLong);
 
-    /// <summary>The GNOME Shell extension recognises the toast by this title and keeps focus away from it.</summary>
+    /// <summary>
+    /// The GNOME Shell extension and the KWin script recognise the toast by this title and keep the focus away from it.
+    /// </summary>
     internal const string WindowTitle = "Hakata status";
 
     bool isClosed;
     PixelPoint? lastCursor;
+
+    internal bool IsClosed => isClosed;
+
+    /// <summary>What the toast says while work is going on; null once that is done or the toast is closed.</summary>
+    internal string? BusyText { get; private set; }
 
     public QuickStatusToastWindow()
     {
@@ -46,7 +53,11 @@ public partial class QuickStatusToastWindow : Window
             if (!isClosed && IsVisible && lastCursor is { } c)
                 PositionNearCursor(c);
         };
-        Closed += (_, _) => isClosed = true;
+        Closed += (_, _) =>
+        {
+            isClosed = true;
+            BusyText = null;
+        };
     }
 
     public void ShowBusy(string text, PixelPoint cursor)
@@ -55,6 +66,7 @@ public partial class QuickStatusToastWindow : Window
         lastCursor = cursor;
         StatusIcon.Kind = MaterialIconKind.Translate;
         StatusLabel.Text = text;
+        BusyText = text;
         BusyBar.IsVisible = true;
         PositionNearCursor(cursor);
         if (!IsVisible)
@@ -66,6 +78,7 @@ public partial class QuickStatusToastWindow : Window
         if (isClosed) return;
         StatusIcon.Kind = MaterialIconKind.Check;
         StatusLabel.Text = text;
+        BusyText = null;
         BusyBar.IsVisible = false;
         if (lastCursor is { } c)
             PositionNearCursor(c);

@@ -2,7 +2,7 @@
     "KPlugin": {
         "Id": "hakata-kwin-bridge",
         "Name": "Hakata KWin Bridge",
-        "Description": "Optional companion for Hakata on KDE Plasma 6 (Wayland): pins the Quick Translate popup above other windows and places it near the cursor.",
+        "Description": "Companion for Hakata on KDE Plasma 6 (Wayland): pins the Quick Translate popup above other windows, places it near the cursor and returns the focus to the window a translation is pasted into.",
         "Icon": "preferences-system-windows",
         "Authors": [
             {

@@ -77,16 +77,9 @@
 
 Hakata runs natively on Wayland. Global hotkeys, double Ctrl+C and paste into other apps work out of the box on KDE Plasma; on other desktops you can bind a shortcut to `hakata --quick-translate`.
 
-To also keep the pinned popup on top and open it next to your cursor, install the small helper for your desktop (from the `integrations` folder of this repo):
+On KDE Plasma 6, pinning the popup and opening it next to your cursor need no setup either. Pinning adds a window rule to your Plasma settings that keeps the popup above fullscreen windows.
 
-**KDE Plasma**
-
-```bash
-mkdir -p ~/.local/share/kwin/scripts
-ln -s "$PWD/integrations/kwin-script" ~/.local/share/kwin/scripts/hakata-kwin-bridge
-```
-
-**GNOME** (also enables double Ctrl+C and paste into other apps). Log out and back in after the first command.
+On **GNOME**, install the small helper from the `integrations` folder of this repo. It keeps the pinned popup on top, opens it next to your cursor, and enables double Ctrl+C and paste into other apps. Log out and back in after the first command.
 
 ```bash
 mkdir -p ~/.local/share/gnome-shell/extensions

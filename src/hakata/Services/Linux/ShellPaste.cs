@@ -1,12 +1,18 @@
+using Hakata.Infrastructure;
+
 namespace Hakata.Services;
 
 /// <summary>A desktop window as the GNOME Shell extension reports it.</summary>
 /// <param name="Id">Window id; 0 when no window has focus.</param>
 /// <param name="IsHakata">True for Hakata's own windows.</param>
-internal readonly record struct ShellWindow(ulong Id, bool IsHakata)
+/// <param name="AppId">Usually the name of the app's desktop file; empty when unknown.</param>
+internal readonly record struct ShellWindow(ulong Id, bool IsHakata, string AppId = "")
 {
     /// <summary>Window a translation may be pasted into; 0 when there is none. Hakata never pastes into itself.</summary>
     public ulong PasteTargetId => IsHakata ? 0 : Id;
+
+    /// <summary>Name of the app a translation may be pasted into, or null.</summary>
+    public string? PasteTargetName => PasteTargetId == 0 ? null : LinuxAppNames.Resolve(AppId);
 }
 
 /// <param name="Text">Text to paste.</param>

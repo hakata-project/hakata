@@ -17,7 +17,8 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
-/// <param name="ShellWindowId">GNOME Wayland: window to paste into. 0 when there is none, null when unknown.</param>
+/// <param name="ShellWindowId">Wayland: window to paste into. 0 when there is none, null when unknown.</param>
+/// <param name="ShellAppName">KDE Wayland: name of the app that window belongs to, null when unknown.</param>
 public sealed record QuickTranslateTrigger(
     string Text,
     IntPtr TargetWindow,
@@ -25,7 +26,8 @@ public sealed record QuickTranslateTrigger(
     bool FromDoubleCopy,
     uint TargetPid = 0,
     string? ActivationToken = null,
-    ulong? ShellWindowId = null);
+    ulong? ShellWindowId = null,
+    string? ShellAppName = null);
 
 /// <summary>
 /// Registers the configured global hotkey and double-copy listener on Windows, macOS, native
@@ -38,6 +40,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
     internal static readonly DataFormat<byte[]> SecretHintFormat =
         DataFormat.CreateBytesPlatformFormat(WaylandDataControlClient.SecretHintMimeType);
 
+    static readonly TimeSpan PastedSecretLifetime = TimeSpan.FromSeconds(1); // same as in the GNOME Shell extension
+    static readonly TimeSpan OverFullScreenRepeatInterval = TimeSpan.FromMilliseconds(1400); // Plasma hides it after 1.8 s
     // Holding Ctrl+C makes the app copy again on every key repeat, which looks like one double copy after another.
     static readonly TimeSpan HeldCopyConfirmDelay = TimeSpan.FromMilliseconds(200);
     static readonly TimeSpan HeldCopyQuietTime = TimeSpan.FromMilliseconds(500);
@@ -54,6 +58,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
     readonly Func<DoubleCopyDetector, Func<bool>, WaylandDataControlClient>? createWaylandDataControl;
     readonly Func<XdgPortalGlobalShortcutsClient>? createPortalClient;
     readonly IHakataShellBridge? shellBridgeOverride;
+    readonly XdgPortalRemoteDesktopClient? remoteDesktopOverride;
     IDisposable? shellMonitor;
     Window? hostWindow;
     IntPtr hostHandle;
@@ -125,11 +130,13 @@ public sealed partial class GlobalHotkeyService : IDisposable
         ILinuxDesktopIntegration? desktopIntegration = null,
         IHakataShellBridge? shellBridge = null,
         Func<IX11Backend?>? createX11Backend = null,
-        Func<bool>? isX11Override = null)
+        Func<bool>? isX11Override = null,
+        XdgPortalRemoteDesktopClient? remoteDesktop = null)
     {
         this.createX11Backend = createX11Backend;
         this.isX11Override = isX11Override;
         this.shellBridgeOverride = shellBridge;
+        this.remoteDesktopOverride = remoteDesktop;
         this.settingsService = settingsService;
         this.macOsPermissions = macOsPermissions;
         this.desktopIntegration = desktopIntegration;
@@ -142,6 +149,23 @@ public sealed partial class GlobalHotkeyService : IDisposable
     bool IsNativeWayland => isNativeWaylandOverride?.Invoke() ?? LinuxSession.IsNativeWayland;
 
     IHakataShellBridge ShellBridge => shellBridgeOverride ?? HakataShellBridge.Default;
+
+    /// <summary>Null when a test injected a fake shell bridge only: the host's live portal must not be used then.</summary>
+    XdgPortalRemoteDesktopClient? RemoteDesktop
+    {
+        get
+        {
+            if (remoteDesktopOverride is not null || shellBridgeOverride is not null)
+                return remoteDesktopOverride;
+            return XdgPortalRemoteDesktopClient.Default;
+        }
+    }
+
+    /// <summary>
+    /// KDE: nothing checks which window receives Ctrl+V except <see cref="TryPasteIntoShellWindowAsync"/>, so
+    /// <see cref="TrySendPasteViaShellAsync"/> is only for a paste the user has just asked for.
+    /// </summary>
+    internal bool PastesThroughPortal => ShellBridge.PastesThroughPortal;
 
     public string? RegistrationError { get; private set; }
     public string? ActiveWaylandHotkey => portalShortcuts?.ActiveTriggerCanonical ?? appliedWaylandHotkey;
@@ -2133,11 +2157,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return false;
         try
         {
-            if (await ShellBridge.IsAvailableAsync(ct).ConfigureAwait(false))
+            var shell = ShellBridge;
+            if (!shell.PastesThroughPortal && await shell.IsAvailableAsync(ct).ConfigureAwait(false))
                 return true;
-            if (shellBridgeOverride is not null)
+
+            var remoteDesktop = RemoteDesktop;
+            if (remoteDesktop is null)
                 return false;
-            return await XdgPortalRemoteDesktopClient.Default.EnsureSessionAsync(ct: ct).ConfigureAwait(false);
+            return await remoteDesktop.EnsureSessionAsync(ct: ct).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -2160,18 +2187,28 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return false;
         try
         {
-            if (await ShellBridge.SendPasteAsync(ct).ConfigureAwait(false))
+            var shell = ShellBridge;
+            if (await shell.SendPasteAsync(ct).ConfigureAwait(false))
                 return true;
 
-            // Never hit the host's live RemoteDesktop portal when a test injected a fake shell bridge.
-            if (shellBridgeOverride is not null)
+            var remoteDesktop = RemoteDesktop;
+            if (remoteDesktop is null)
                 return false;
 
-            // This extension reports truthfully, so false means "do not paste now", not "cannot paste".
-            if (await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false) is not null)
+            var activeWindow = await shell.GetActiveWindowAsync(ct).ConfigureAwait(false);
+            if (shell.PastesThroughPortal)
+            {
+                // Hakata never pastes into itself.
+                if (activeWindow is { IsHakata: true })
+                    return false;
+            }
+            else if (activeWindow is not null)
+            {
+                // This extension reports truthfully, so false means "do not paste now", not "cannot paste".
                 return false;
+            }
 
-            return await XdgPortalRemoteDesktopClient.Default.SendPasteAsync(ct: ct).ConfigureAwait(false);
+            return await remoteDesktop.SendPasteAsync(ct: ct).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -2180,22 +2217,29 @@ public sealed partial class GlobalHotkeyService : IDisposable
     }
 
     /// <summary>
-    /// Pastes into one specific window through the GNOME Shell extension. The extension also writes the clipboard,
-    /// because a Wayland app without focus cannot.
+    /// Pastes into one specific window: through the GNOME Shell extension, which also writes the clipboard because a
+    /// Wayland app without focus cannot, or on KDE through the KWin script and the RemoteDesktop portal. The KDE way may
+    /// have to wait for the user's permission; <paramref name="ct"/> stops it before anything is pasted.
     /// </summary>
     internal async Task<ShellPasteResult> TryPasteIntoShellWindowAsync(
         string text,
         ulong? windowId,
         bool activateWindow,
-        bool sensitive)
+        bool sensitive,
+        CancellationToken ct = default)
     {
         if (disposed || !IsNativeWayland || string.IsNullOrEmpty(text))
             return ShellPasteResult.Unsupported;
+        if (ct.IsCancellationRequested)
+            return ShellPasteResult.NotPasted;
         if (windowId is null or 0)
             return ShellPasteResult.Unsupported;
 
         var isSensitive = sensitive || ContainsDetectedSecret(text);
         var request = new ShellPasteRequest(text, windowId.Value, activateWindow, isSensitive);
+
+        if (ShellBridge.PastesThroughPortal)
+            return await PasteThroughPortalAsync(request, ct);
 
         SuppressClipboardMonitoring();
         var result = await ShellBridge.PasteTextAsync(request);
@@ -2203,11 +2247,144 @@ public sealed partial class GlobalHotkeyService : IDisposable
         return result;
     }
 
-    /// <summary>Best effort: Wayland apps cannot position their own windows.</summary>
-    internal void PlaceNearPointerViaShell(string title)
+    async Task<ShellPasteResult> PasteThroughPortalAsync(ShellPasteRequest request, CancellationToken ct)
     {
-        if (!disposed && IsNativeWayland)
-            _ = RunTrackedWaylandTask(ct => ShellBridge.PlaceNearPointerAsync(title, 12, 18, ct));
+        var remoteDesktop = RemoteDesktop;
+        if (remoteDesktop is null)
+            return ShellPasteResult.Unsupported;
+
+        try
+        {
+            // First of all: this may show the permission dialog, which takes the focus.
+            var canPressKeys = await remoteDesktop.EnsureSessionAsync(ct: ct);
+            ct.ThrowIfCancellationRequested();
+            if (!canPressKeys)
+                return ShellPasteResult.Unsupported;
+
+            var isFocused = await ShellBridge.FocusWindowAsync(request.WindowId, request.ActivateWindow, ct);
+            ct.ThrowIfCancellationRequested();
+            if (!isFocused)
+                return ShellPasteResult.NotPasted;
+
+            var copied = await CopyWithoutFocusAsync(request.Text, request.IsSensitive);
+            ct.ThrowIfCancellationRequested();
+            if (!copied)
+                return ShellPasteResult.Unsupported;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return ShellPasteResult.NotPasted;
+        }
+
+        var pasted = await remoteDesktop.SendPasteAsync(ct: ct);
+        if (!pasted)
+            return ShellPasteResult.NotPasted;
+
+        ForgetPastedSecret(request.Text, request.IsSensitive);
+        return ShellPasteResult.Pasted;
+    }
+
+    /// <summary>
+    /// Wipes a pasted secret from the clipboard once the target app has had time to read it. Call it only after a
+    /// successful paste: otherwise the user still needs the text. Does nothing for other texts.
+    /// </summary>
+    internal void ForgetPastedSecret(string text, bool sensitive)
+    {
+        if (sensitive || ContainsDetectedSecret(text))
+            _ = ClearPastedSecretAsync(text, waylandDataControl, hostWindow?.Clipboard);
+    }
+
+    async Task ClearPastedSecretAsync(string text, WaylandDataControlClient? dataControl, IClipboard? clipboard)
+    {
+        await Task.Delay(PastedSecretLifetime);
+        if (dataControl is not { HasDataControl: true })
+        {
+            await TryClearClipboardAsync(clipboard, text);
+            return;
+        }
+
+        try
+        {
+            await dataControl.TryClearOwnTextAsync(text);
+        }
+        catch (Exception)
+        {
+            // Best effort: the secret hint already kept it out of clipboard managers.
+        }
+    }
+
+    /// <summary>
+    /// Prefers data-control, which needs no focus. <see cref="TryCopyTextAsync"/> goes by Avalonia's window state, which
+    /// can still say "active" just after the focus was given to another window.
+    /// </summary>
+    internal async Task<bool> CopyWithoutFocusAsync(string text, bool sensitive, IClipboard? fallbackClipboard = null)
+    {
+        if (waylandDataControl is { HasDataControl: true } dataControl)
+        {
+            SuppressClipboardMonitoring();
+            var copied = await dataControl.TrySetSelectionTextAsync(text, sensitive || ContainsDetectedSecret(text));
+            SuppressClipboardMonitoring();
+            if (copied)
+                return true;
+        }
+
+        return await TryCopyTextAsync(text, fallbackClipboard, sensitive);
+    }
+
+    /// <summary>Best effort: Wayland apps cannot position their own windows.</summary>
+    /// <param name="userWindowId">Window the user is working in; it gets the focus back if the toast took it.</param>
+    /// <returns>Completes when the toast is placed or that has failed; never faults.</returns>
+    internal Task PlaceToastViaShell(string title, string text, ulong? userWindowId, Func<bool> isToastClosed)
+    {
+        if (disposed || !IsNativeWayland)
+            return Task.CompletedTask;
+        return RunTrackedWaylandTask(ct => PlaceToastAsync(title, text, userWindowId, isToastClosed, ct));
+    }
+
+    async Task PlaceToastAsync(
+        string title, string text, ulong? userWindowId, Func<bool> isToastClosed, CancellationToken ct)
+    {
+        await ShellPlacement.PlaceNearPointerAsync(ShellBridge, () => title, isToastClosed, ct).ConfigureAwait(false);
+
+        // KWin gives the focus to every new window, so what the user types would go to the toast.
+        // On GNOME the extension keeps the focus away from it.
+        if (!ShellBridge.PastesThroughPortal || userWindowId is null or 0 || isToastClosed())
+            return;
+
+        await ShellBridge.FocusWindowAsync(userWindowId.Value, activateWindow: false, ct).ConfigureAwait(false);
+        // Also when the user has moved on to another window: that one may be fullscreen too.
+        if (!isToastClosed())
+            await ShellBridge.ShowOverFullScreenAsync(text, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>KDE: repeats the toast's text above a fullscreen window, which may cover the toast.</summary>
+    internal void ShowOverFullScreenViaShell(string text)
+    {
+        if (disposed || !IsNativeWayland || !ShellBridge.PastesThroughPortal)
+            return;
+        _ = RunTrackedWaylandTask(ct => ShellBridge.ShowOverFullScreenAsync(text, ct));
+    }
+
+    /// <summary>KDE: keeps the toast's text above a fullscreen window for as long as the toast is busy.</summary>
+    /// <param name="getBusyText">Current text of the toast, or null once it is done. Called on any thread.</param>
+    internal void KeepOverFullScreenViaShell(Task toastPlacement, Func<string?> getBusyText)
+    {
+        if (disposed || !IsNativeWayland || !ShellBridge.PastesThroughPortal)
+            return;
+        _ = RunTrackedWaylandTask(ct => RepeatOverFullScreenAsync(toastPlacement, getBusyText, ct));
+    }
+
+    async Task RepeatOverFullScreenAsync(Task toastPlacement, Func<string?> getBusyText, CancellationToken ct)
+    {
+        await toastPlacement.ConfigureAwait(false); // it shows the text for the first time
+        while (true)
+        {
+            await Task.Delay(OverFullScreenRepeatInterval, ct).ConfigureAwait(false);
+            if (getBusyText() is not { } text)
+                return;
+            // Also after a "no": the user may switch to a fullscreen window at any time.
+            await ShellBridge.ShowOverFullScreenAsync(text, ct).ConfigureAwait(false);
+        }
     }
 
     void OnWaylandDoubleCopyTriggered(string text)
@@ -2231,10 +2408,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return;
 
         var activeWindow = await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false);
-        RaiseWaylandDoubleCopy(text, activeWindow?.PasteTargetId);
+        RaiseWaylandDoubleCopy(text, activeWindow?.PasteTargetId, activeWindow?.PasteTargetName);
     }
 
-    void RaiseWaylandDoubleCopy(string text, ulong? shellWindowId)
+    void RaiseWaylandDoubleCopy(string text, ulong? shellWindowId, string? shellAppName)
     {
         if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled || string.IsNullOrWhiteSpace(text))
             return;
@@ -2246,7 +2423,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
             IntPtr.Zero,
             default,
             FromDoubleCopy: true,
-            ShellWindowId: shellWindowId);
+            ShellWindowId: shellWindowId,
+            ShellAppName: shellAppName);
         if (Dispatcher.UIThread.CheckAccess())
         {
             if (!disposed && hostWindow is not null && settingsService.Settings.DoubleCopyEnabled && !IsOwnWindowActive())
@@ -2351,7 +2529,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
             FromDoubleCopy: false,
             TargetPid: 0,
             ActivationToken: activationToken,
-            ShellWindowId: activeWindow?.PasteTargetId);
+            ShellWindowId: activeWindow?.PasteTargetId,
+            ShellAppName: activeWindow?.PasteTargetName);
 
         if (Dispatcher.UIThread.CheckAccess())
         {

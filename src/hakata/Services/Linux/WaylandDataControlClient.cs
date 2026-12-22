@@ -456,7 +456,14 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
         }
     }
 
-    public async Task<bool> TryClearSelectionAsync(CancellationToken ct = default)
+    public Task<bool> TryClearSelectionAsync(CancellationToken ct = default) =>
+        ClearSelectionAsync(onlyIfText: null, ct);
+
+    /// <summary>Clears the clipboard only while it still holds this text, written by this client.</summary>
+    public Task<bool> TryClearOwnTextAsync(string text, CancellationToken ct = default) =>
+        ClearSelectionAsync(onlyIfText: text, ct);
+
+    async Task<bool> ClearSelectionAsync(string? onlyIfText, CancellationToken ct)
     {
         if (disposed || !IsConnected || !HasDataControl)
             return false;
@@ -478,6 +485,8 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
                 lock (stateGate)
                 {
                     if (disposed || deviceId == 0)
+                        return false;
+                    if (onlyIfText is not null && !OwnsSelectionLocked(onlyIfText))
                         return false;
                     currentDeviceId = deviceId;
                     previousSource = activeSource;
@@ -525,6 +534,11 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
             linked?.Dispose();
         }
     }
+
+    /// <summary>False as well when another app has taken the clipboard over: the compositor cancels the source then.</summary>
+    bool OwnsSelectionLocked(string text) =>
+        activeSource is { Cancelled: false, Destroyed: false } source &&
+        source.TextBytes.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(text));
 
     internal async Task ProcessMessageAsync(
         WaylandMessageHeader header,

@@ -33,7 +33,7 @@ internal sealed class QuickTranslateCoordinator
     QuickTranslateWindow? quickPopup;
     QuickStatusToastWindow? quickToast;
     QuickTranslateViewModel? activeHeadlessVm;
-    CancellationTokenSource? activePasteCts;
+    CancellationTokenSource pastesCts = new(); // for all running pastes
     ulong? quickTargetShellWindowId;
     readonly HashSet<Task> activeIdleTasks = [];
     int quickTriggerGen;
@@ -157,7 +157,7 @@ internal sealed class QuickTranslateCoordinator
     internal void CloseAll()
     {
         quickTriggerGen++;
-        Cts.SafeCancel(activePasteCts);
+        CancelActivePastes();
         if (activeHeadlessVm is { } headless)
         {
             headless.CancelCommand.Execute(null);
@@ -223,7 +223,7 @@ internal sealed class QuickTranslateCoordinator
             TrackIdleTask(supersededHeadless.WhenIdleAsync());
             activeHeadlessVm = null;
         }
-        Cts.SafeCancel(activePasteCts);
+        CancelActivePastes();
         quickToast?.Close();
         quickToast = null;
         var text = "";
@@ -319,7 +319,7 @@ internal sealed class QuickTranslateCoordinator
                 TrackIdleTask(supersededHeadless.WhenIdleAsync());
                 activeHeadlessVm = null;
             }
-            Cts.SafeCancel(activePasteCts);
+            CancelActivePastes();
             quickToast?.Close();
             quickToast = null;
             if (!string.IsNullOrWhiteSpace(trigger.ActivationToken))
@@ -336,7 +336,7 @@ internal sealed class QuickTranslateCoordinator
             TrackIdleTask(prevHeadless.WhenIdleAsync());
             activeHeadlessVm = null;
         }
-        Cts.SafeCancel(activePasteCts);
+        CancelActivePastes();
         quickToast?.Close();
         quickToast = null;
 
@@ -382,15 +382,10 @@ internal sealed class QuickTranslateCoordinator
         {
             if (usePasteResult)
             {
-                toast = new QuickStatusToastWindow();
-                quickToast = toast;
-                toast.Closed += (_, _) =>
-                {
-                    if (ReferenceEquals(quickToast, toast))
-                        quickToast = null;
-                };
-                toast.ShowBusy(Loc.T("Quick_ToastTranslating"), trigger.CursorPosition);
-                hotkeyService!.PlaceNearPointerViaShell(QuickStatusToastWindow.WindowTitle);
+                toast = OpenToast(
+                    Loc.T("Quick_ToastTranslating"), trigger.CursorPosition, trigger.ShellWindowId, out var toastPlacement);
+                var busyToast = toast;
+                hotkeyService!.KeepOverFullScreenViaShell(toastPlacement, () => busyToast.BusyText);
 
                 chunkProgressHandler = (current, total) =>
                 {
@@ -415,9 +410,18 @@ internal sealed class QuickTranslateCoordinator
                     var sensitive = IsSensitiveText(vm, vm.OutputText);
                     if (gen != quickTriggerGen || !CanOpen)
                         return;
-                    // GNOME extension: only pastes if the user is still in the window they triggered from.
-                    var shellPaste = hotkeyService!.TryPasteIntoShellWindowAsync(
-                        vm.OutputText, trigger.ShellWindowId, activateWindow: false, sensitive);
+                    if (hotkeyService.PastesThroughPortal)
+                    {
+                        // KDE: a toast that shows up only now would take the focus right before Ctrl+V.
+                        await toastPlacement;
+                        if (gen != quickTriggerGen || !CanOpen)
+                            return;
+                        // This can take long: the first paste waits for the user's permission.
+                        toast.ShowBusy(Loc.T("VM_Quick_Pasting"), trigger.CursorPosition);
+                    }
+                    // GNOME extension and KDE: only pastes if the user is still in the window they triggered from.
+                    var shellPaste = hotkeyService.TryPasteIntoShellWindowAsync(
+                        vm.OutputText, trigger.ShellWindowId, activateWindow: false, sensitive, pastesCts.Token);
                     TrackIdleTask(shellPaste);
                     var shellPasteResult = await shellPaste;
                     if (gen != quickTriggerGen || !CanOpen)
@@ -425,7 +429,7 @@ internal sealed class QuickTranslateCoordinator
                     if (shellPasteResult == ShellPasteResult.Pasted)
                     {
                         keepToast = true;
-                        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
+                        FinishToast(toast, Loc.T("Quick_ToastPasted"));
                         return;
                     }
                     if (shellPasteResult == ShellPasteResult.NotPasted)
@@ -447,7 +451,17 @@ internal sealed class QuickTranslateCoordinator
                         {
                             // Native Wayland + optional Shell extension: the translation is on the clipboard,
                             // so let the extension press Ctrl+V. Without it the result stays copy-only.
-                            var pastedViaShell = isNativeWayland && await hotkeyService!.TrySendPasteViaShellAsync();
+                            // KDE: the paste into the known window was already tried above, and Ctrl+V must not go
+                            // to a window nobody checked.
+                            var pastedViaShell = false;
+                            if (isNativeWayland && !hotkeyService.PastesThroughPortal)
+                            {
+                                var sendPaste = hotkeyService.TrySendPasteViaShellAsync(pastesCts.Token);
+                                TrackIdleTask(sendPaste);
+                                pastedViaShell = await sendPaste;
+                                if (pastedViaShell)
+                                    hotkeyService.ForgetPastedSecret(vm.OutputText, sensitive);
+                            }
                             if (gen != quickTriggerGen || !CanOpen)
                                 return;
                             keepToast = true;
@@ -456,7 +470,7 @@ internal sealed class QuickTranslateCoordinator
                                 : isMacOsClipboardCopyMode
                                     ? ResolveMacOsAccessibilityCopiedToast()
                                     : Loc.T("Quick_ToastCopiedWayland");
-                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(toastText));
+                            FinishToast(toast, toastText);
                             return;
                         }
                         vm.Status = Loc.T("Main_QuickPasteFailed");
@@ -464,36 +478,24 @@ internal sealed class QuickTranslateCoordinator
                     }
                     else
                     {
-                        var pasteCts = new CancellationTokenSource();
-                        activePasteCts = pasteCts;
-                        bool pasted;
-                        try
-                        {
-                            // Only auto-paste if the user is still in the window they triggered from; never
-                            // steal focus back to a window they already left while waiting on the model.
-                            var pasteTask = hotkeyService!.PasteToWindowAsync(
-                                trigger.TargetWindow,
-                                vm.OutputText,
-                                getClipboard() ?? popup.Clipboard,
-                                expectedPid: trigger.TargetPid,
-                                sensitive: sensitive,
-                                requireForeground: true,
-                                ct: pasteCts.Token);
-                            TrackIdleTask(pasteTask);
-                            pasted = await pasteTask;
-                        }
-                        finally
-                        {
-                            if (ReferenceEquals(activePasteCts, pasteCts))
-                                activePasteCts = null;
-                            pasteCts.Dispose();
-                        }
+                        // Only auto-paste if the user is still in the window they triggered from; never
+                        // steal focus back to a window they already left while waiting on the model.
+                        var pasteTask = hotkeyService.PasteToWindowAsync(
+                            trigger.TargetWindow,
+                            vm.OutputText,
+                            getClipboard() ?? popup.Clipboard,
+                            expectedPid: trigger.TargetPid,
+                            sensitive: sensitive,
+                            requireForeground: true,
+                            ct: pastesCts.Token);
+                        TrackIdleTask(pasteTask);
+                        var pasted = await pasteTask;
                         if (gen != quickTriggerGen || !CanOpen)
                             return;
                         if (pasted)
                         {
                             keepToast = true;
-                            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(Loc.T("Quick_ToastPasted")));
+                            FinishToast(toast, Loc.T("Quick_ToastPasted"));
                             return;
                         }
                         vm.Status = Loc.T("Main_QuickPasteFailed");
@@ -512,8 +514,7 @@ internal sealed class QuickTranslateCoordinator
                 toast = null;
                 if (TryGetPinnedPopup(out var pinnedFallback, out var pinnedFallbackVm))
                 {
-                    quickTargetPid = trigger.TargetPid;
-                    quickTargetShellWindowId = trigger.ShellWindowId;
+                    RememberTarget(pinnedFallbackVm, trigger);
                     pinnedFallbackVm.ApplyFallbackFrom(vm, trigger.TargetWindow);
                     ActivatePopup(pinnedFallback, trigger.ActivationToken);
                     return;
@@ -552,11 +553,17 @@ internal sealed class QuickTranslateCoordinator
     {
         if (!preserveExisting)
         {
-            quickTargetPid = trigger.TargetPid;
-            quickTargetShellWindowId = trigger.ShellWindowId;
+            RememberTarget(vm, trigger);
             vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
         }
         ActivatePopup(popup, trigger.ActivationToken);
+    }
+
+    void RememberTarget(QuickTranslateViewModel vm, QuickTranslateTrigger trigger)
+    {
+        quickTargetPid = trigger.TargetPid;
+        quickTargetShellWindowId = trigger.ShellWindowId;
+        vm.ShellTargetAppName = trigger.ShellAppName;
     }
 
     static void ActivatePopup(QuickTranslateWindow popup, string? activationToken)
@@ -596,8 +603,7 @@ internal sealed class QuickTranslateCoordinator
             quickPopup.Close();
         }
 
-        quickTargetPid = trigger.TargetPid;
-        quickTargetShellWindowId = trigger.ShellWindowId;
+        RememberTarget(vm, trigger);
         vm.CopyRequested += text =>
         {
             var cb = getClipboard() ?? popup.Clipboard;
@@ -617,7 +623,7 @@ internal sealed class QuickTranslateCoordinator
             // regains focus (Wayland shell/portal, or XTest on X11).
             if (hwnd == IntPtr.Zero && (IsNativeWayland || IsX11) && LinuxSession.CurrentCapabilities.CanSynthesizeInput)
             {
-                var shellPasteTask = InsertViaWaylandShellAsync(popup, vm, text, cb, sensitive);
+                var shellPasteTask = InsertViaWaylandShellAsync(popup, vm, text, cb, sensitive, pastesCts.Token);
                 TrackIdleTask(shellPasteTask);
                 return shellPasteTask;
             }
@@ -656,51 +662,109 @@ internal sealed class QuickTranslateCoordinator
         ActivatePopup(popup, trigger.ActivationToken);
     }
 
+    QuickStatusToastWindow OpenToast(string text, PixelPoint cursor, ulong? userWindowId, out Task placement)
+    {
+        var toast = new QuickStatusToastWindow();
+        quickToast = toast;
+        toast.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(quickToast, toast))
+                quickToast = null;
+        };
+        toast.ShowBusy(text, cursor);
+        placement = hotkeyService!.PlaceToastViaShell(
+            QuickStatusToastWindow.WindowTitle, text, userWindowId, () => toast.IsClosed);
+        return toast;
+    }
+
+    void FinishToast(QuickStatusToastWindow toast, string text)
+    {
+        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(text));
+        hotkeyService!.ShowOverFullScreenViaShell(text);
+    }
+
+    /// <summary>Lets the next trigger, or <see cref="CloseAll"/>, stop a paste that is still waiting for something.</summary>
+    void CancelActivePastes()
+    {
+        var cancelled = pastesCts;
+        pastesCts = new CancellationTokenSource();
+        cancelled.Cancel();
+    }
+
+    /// <exception cref="OperationCanceledException">Stopped before anything was pasted.</exception>
     async Task<bool> InsertViaWaylandShellAsync(
         QuickTranslateWindow popup,
         QuickTranslateViewModel vm,
         string text,
         IClipboard? cb,
-        bool sensitive)
+        bool sensitive,
+        CancellationToken ct)
     {
         var targetWindowId = quickTargetShellWindowId;
 
         // First use of the RemoteDesktop portal shows a permission dialog: do it before the popup goes away.
-        if (!await hotkeyService!.PreparePasteViaShellAsync())
+        var canPaste = await hotkeyService!.PreparePasteViaShellAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        if (!canPaste)
             return false;
 
-        var wrote = await hotkeyService.PasteToWindowAsync(IntPtr.Zero, text, cb, sensitive: sensitive);
+        // Not through the popup's own clipboard access: a secret could not be wiped again once the popup is gone.
+        var wrote = await hotkeyService.CopyWithoutFocusAsync(text, sensitive, cb);
+        ct.ThrowIfCancellationRequested();
         if (!wrote)
             return false;
 
         if (!vm.IsPinned)
         {
+            var popupPosition = popup.Position;
             popup.Close();
-            await Task.Delay(120);
-            return await PasteAsync();
+            await Task.Delay(120, ct);
+            if (await PasteAsync())
+                return true;
+
+            // The popup is gone and cannot show an error, but the translation is in the clipboard.
+            var copiedText = Loc.T("Quick_ToastCopiedWayland");
+            var toast = OpenToast(copiedText, popupPosition, targetWindowId, out _);
+            _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(copiedText));
+            return false;
         }
+
+        // On KDE a known window gets the focus directly, so a pinned popup can stay where it is.
+        if (hotkeyService.PastesThroughPortal && targetWindowId is not (null or 0))
+            return await PasteAsync();
 
         // Return focus to the underlying app while keeping a pinned popup available.
         popup.Hide();
-        await Task.Delay(120);
         try
         {
+            await Task.Delay(120, ct);
             return await PasteAsync();
         }
         finally
         {
-            popup.Show();
-            popup.Activate();
+            // It may have been closed meanwhile (profile switch, shutdown), and a closed window cannot be shown again.
+            if (ReferenceEquals(quickPopup, popup))
+            {
+                popup.Show();
+                popup.Activate();
+            }
         }
 
         async Task<bool> PasteAsync()
         {
             var result = await hotkeyService.TryPasteIntoShellWindowAsync(
-                text, targetWindowId, activateWindow: true, sensitive);
+                text, targetWindowId, activateWindow: true, sensitive, ct);
+            var pasted = result == ShellPasteResult.Pasted;
             if (result == ShellPasteResult.Unsupported)
-                return await hotkeyService.TrySendPasteViaShellAsync();
+            {
+                pasted = await hotkeyService.TrySendPasteViaShellAsync(ct);
+                if (pasted)
+                    hotkeyService.ForgetPastedSecret(text, sensitive);
+            }
 
-            return result == ShellPasteResult.Pasted;
+            if (!pasted)
+                ct.ThrowIfCancellationRequested();
+            return pasted;
         }
     }
 

@@ -28,6 +28,13 @@
     <EmbeddedResource Include="Assets/app.png" LogicalName="hakata.Assets.app.png" />
   </ItemGroup>
 
+  <!-- KDE Plasma helper that KWinScriptBridge loads from next to the executable. Not for macOS releases:
+       a loose script inside the bundle would get in the way of code signing. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('linux'))">
+    <None Include="../../integrations/kwin-script/contents/**" LinkBase="integrations/kwin-script/contents"
+          CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />

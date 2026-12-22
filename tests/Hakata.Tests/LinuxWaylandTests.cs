@@ -1289,6 +1289,45 @@ public sealed class LinuxWaylandTests : SelfTestBase
     }
 
     [Fact]
+    public async Task WaylandDataControlClient_ClearOwnText_LeavesEverythingElseAlone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var transport = new FakeWaylandTransport();
+        transport.AddGlobal(1, WaylandDataControlClient.WlSeatInterface, 5);
+        transport.AddGlobal(2, WaylandDataControlClient.ExtDataControlManagerInterface, 1);
+        await using var client = new WaylandDataControlClient(transport: transport, capabilityCallback: _ => { });
+        await client.ConnectAsync("/run/user/1000/wayland-0", ct);
+
+        Assert.True(await client.TrySetSelectionTextAsync("secret", sensitive: true, ct));
+        Assert.True(await client.TryClearOwnTextAsync("secret", ct));
+        Assert.Equal(0u, SelectionSourceIds().Last()); // 0 = empty clipboard
+
+        // Hakata has copied something newer.
+        Assert.True(await client.TrySetSelectionTextAsync("secret", sensitive: true, ct));
+        Assert.True(await client.TrySetSelectionTextAsync("newer", ct: ct));
+        Assert.False(await client.TryClearOwnTextAsync("secret", ct));
+
+        // Another app has taken the clipboard over.
+        Assert.True(await client.TrySetSelectionTextAsync("secret", sensitive: true, ct));
+        var sourceId = SelectionSourceIds().Last();
+        transport.EnqueueServerMessage(
+            WaylandWireProtocol.BuildMessage(sourceId, WaylandDataControlClient.SourceCancelledEventOpcode));
+        for (var i = 0; i < 200 && !IsDestroyed(sourceId); i++)
+            await Task.Delay(10, ct);
+        Assert.False(await client.TryClearOwnTextAsync("secret", ct));
+        Assert.Equal(sourceId, SelectionSourceIds().Last());
+
+        List<uint> SelectionSourceIds() => transport.SentMessages
+            .Where(m => m.Header.ObjectId == transport.ObservedDeviceId &&
+                        m.Header.Opcode == WaylandDataControlClient.DeviceSetSelectionOpcode)
+            .Select(m => WaylandWireProtocol.ReadUInt32Host(m.Payload))
+            .ToList();
+
+        bool IsDestroyed(uint id) => transport.SentMessages
+            .Any(m => m.Header.ObjectId == id && m.Header.Opcode == WaylandDataControlClient.SourceDestroyOpcode);
+    }
+
+    [Fact]
     public async Task WaylandDataControlClient_ConcurrentSelectionOpsRollbackAndDisposeRace_StaySerializedAndSafe()
     {
         var ct = TestContext.Current.CancellationToken;

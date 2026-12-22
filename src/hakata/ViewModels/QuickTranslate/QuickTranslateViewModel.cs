@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,9 +47,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     CancellationTokenSource? debounceCts;
     HistoryEntry? lastEntry;
     string? targetAppName;
+    long lastInsertedAt;
     readonly SecretGuardViewModel secretGuard;
 
     internal int AutoRetranslateDelayMs { get; set; } = 550;
+
+    static readonly TimeSpan DoubleClickTime = TimeSpan.FromMilliseconds(500);
 
     AppSettings settings => settingsService.Settings;
 
@@ -139,6 +143,18 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     public string PinWindowTip => IsPinned
         ? Loc.T("VM_Quick_UnpinWindowTip")
         : Loc.T("VM_Quick_PinWindowTip");
+
+    /// <summary>Wayland: app that gets the translation. There is no <see cref="TargetWindow"/> to read it from.</summary>
+    internal string? ShellTargetAppName
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(PasteTip));
+        }
+    }
+
     public string PasteTip
     {
         get
@@ -150,8 +166,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
                     ? "Copied to clipboard only — grant Accessibility permission in System Settings to paste into apps"
                     : missingAcc;
             }
-            return !string.IsNullOrWhiteSpace(targetAppName)
-                ? Loc.T("VM_Quick_PasteIntoApp", targetAppName)
+            var appName = targetAppName ?? ShellTargetAppName;
+            return !string.IsNullOrWhiteSpace(appName)
+                ? Loc.T("VM_Quick_PasteIntoApp", appName)
                 : Loc.T("VM_Quick_PasteIntoActive");
         }
     }
@@ -1814,6 +1831,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     async Task Insert()
     {
         if (!CanInsert || disposed) return;
+        // A pinned popup stays open after the paste, so the second click of a double click would paste again.
+        if (IsPinned && Stopwatch.GetElapsedTime(lastInsertedAt) < DoubleClickTime) return;
         CommitOutputEdit();
         var hwnd = TargetWindow;
         var text = OutputText;
@@ -1828,6 +1847,13 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             {
                 ok = await insertAsync(hwnd, text);
             }
+            catch (OperationCanceledException)
+            {
+                // A new trigger took over. It may already show its own status here, so only the paste status goes.
+                if (Status == Loc.T("VM_Quick_Pasting"))
+                    Status = "";
+                return;
+            }
             catch (Exception ex)
             {
                 Program.LogCrash(ex);
@@ -1841,6 +1867,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             if (disposed) return;
             if (ok)
             {
+                lastInsertedAt = Stopwatch.GetTimestamp();
                 if (IsPinned)
                 {
                     Status = Loc.T("Quick_ToastPasted");

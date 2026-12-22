@@ -17,6 +17,7 @@ internal interface IRemoteDesktopPortalTransport : IDisposable
     Task<uint> SelectKeyboardDeviceAsync(ObjectPath sessionHandle, string handleToken, string? restoreToken, CancellationToken ct);
     Task<(uint Response, string? RestoreToken)> StartSessionAsync(ObjectPath sessionHandle, string parentWindow, string handleToken, CancellationToken ct);
     Task NotifyKeyboardKeysymAsync(ObjectPath sessionHandle, int keysym, uint state, CancellationToken ct);
+    Task NotifyKeyboardKeycodeAsync(ObjectPath sessionHandle, int keycode, uint state, CancellationToken ct);
     Task CloseSessionAsync(ObjectPath sessionHandle, CancellationToken ct);
 }
 
@@ -89,10 +90,12 @@ internal sealed class XdgPortalRemoteDesktopClient(
     Func<IRemoteDesktopPortalTransport> transportFactory,
     Func<bool> isNativeWayland,
     IRemoteDesktopTokenStore? tokenStore = null,
-    Func<DateTime>? utcNow = null) : IDisposable
+    Func<DateTime>? utcNow = null,
+    bool sendVAsKeycode = false) : IDisposable
 {
     public const int KeysymControlL = 0xffe3;
     public const int KeysymLowerV = 0x0076;
+    public const int KeycodeV = 47; // KEY_V in linux/input-event-codes.h
     public const uint KeyStateReleased = 0;
     public const uint KeyStatePressed = 1;
 
@@ -117,7 +120,8 @@ internal sealed class XdgPortalRemoteDesktopClient(
     {
         get => defaultInstance ??= new XdgPortalRemoteDesktopClient(
             static () => new DbusRemoteDesktopPortalTransport(),
-            static () => LinuxSession.IsNativeWayland);
+            static () => LinuxSession.IsNativeWayland,
+            sendVAsKeycode: KWinScriptBridge.IsKdeDesktop());
         set => defaultInstance = value;
     }
 
@@ -225,10 +229,12 @@ internal sealed class XdgPortalRemoteDesktopClient(
                     return false;
             }
 
+            ct.ThrowIfCancellationRequested();
             var session = sessionHandle!.Value;
             try
             {
-                await SendCtrlVAsync(transport, session, ct).ConfigureAwait(false);
+                // Not cancellable: stopping between key press and release would leave Ctrl pressed.
+                await SendCtrlVAsync(transport, session, CancellationToken.None).ConfigureAwait(false);
                 lastPasteUtc = now();
                 return true;
             }
@@ -274,9 +280,23 @@ internal sealed class XdgPortalRemoteDesktopClient(
         }
 
         var session = created.Value;
+        try
+        {
+            return await StartKeyboardSessionLockedAsync(session, parentWindow, ct).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            await SafeCloseAsync(session).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    async Task<bool> StartKeyboardSessionLockedAsync(ObjectPath session, string parentWindow, CancellationToken ct)
+    {
+        var pid = Environment.ProcessId;
         var savedToken = store.Read();
         var c2 = Interlocked.Increment(ref tokenCounter);
-        var selectResp = await transport.SelectKeyboardDeviceAsync(session, $"hkt_rd_{pid}_{c2}", savedToken, ct).ConfigureAwait(false);
+        var selectResp = await transport!.SelectKeyboardDeviceAsync(session, $"hkt_rd_{pid}_{c2}", savedToken, ct).ConfigureAwait(false);
         if (selectResp != 0)
         {
             await SafeCloseAsync(session).ConfigureAwait(false);
@@ -310,13 +330,24 @@ internal sealed class XdgPortalRemoteDesktopClient(
         return true;
     }
 
-    static async Task SendCtrlVAsync(IRemoteDesktopPortalTransport t, ObjectPath session, CancellationToken ct)
+    async Task SendCtrlVAsync(IRemoteDesktopPortalTransport t, ObjectPath session, CancellationToken ct)
     {
         await t.NotifyKeyboardKeysymAsync(session, KeysymControlL, KeyStatePressed, ct).ConfigureAwait(false);
-        await t.NotifyKeyboardKeysymAsync(session, KeysymLowerV, KeyStatePressed, ct).ConfigureAwait(false);
-        await t.NotifyKeyboardKeysymAsync(session, KeysymLowerV, KeyStateReleased, ct).ConfigureAwait(false);
+        await NotifyVAsync(t, session, KeyStatePressed, ct).ConfigureAwait(false);
+        await NotifyVAsync(t, session, KeyStateReleased, ct).ConfigureAwait(false);
         await t.NotifyKeyboardKeysymAsync(session, KeysymControlL, KeyStateReleased, ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// KDE looks a keysym up in a single keyboard layout and silently drops it when that layout has no "v" (Russian, for
+    /// example). A keycode is the physical key, so it works with any layout that has V in its usual place.
+    /// Ctrl stays a keysym: it does not depend on the layout, and the user may have moved it to another key (Caps Lock, for
+    /// example).
+    /// </summary>
+    Task NotifyVAsync(IRemoteDesktopPortalTransport t, ObjectPath session, uint state, CancellationToken ct) =>
+        sendVAsKeycode
+            ? t.NotifyKeyboardKeycodeAsync(session, KeycodeV, state, ct)
+            : t.NotifyKeyboardKeysymAsync(session, KeysymLowerV, state, ct);
 
     async Task SafeCloseAsync(ObjectPath session)
     {
@@ -443,7 +474,7 @@ internal sealed class DbusRemoteDesktopPortalTransport : IRemoteDesktopPortalTra
             {
                 var v = m.GetBodyReader().ReadVariantValue();
                 return v.Type == VariantValueType.UInt32 ? v.GetUInt32() : 0u;
-            }, null).WaitAsync(ShortTimeout, ct).ConfigureAwait(false);
+            }, null).WaitAsync(ShortTimeout).ConfigureAwait(false); // giving up would look like a missing portal
             return version >= 1;
         }
         catch (Exception)
@@ -540,16 +571,22 @@ internal sealed class DbusRemoteDesktopPortalTransport : IRemoteDesktopPortalTra
         return (resp, newToken);
     }
 
-    public async Task NotifyKeyboardKeysymAsync(ObjectPath sessionHandle, int keysym, uint state, CancellationToken ct)
+    public Task NotifyKeyboardKeysymAsync(ObjectPath sessionHandle, int keysym, uint state, CancellationToken ct) =>
+        NotifyKeyboardAsync("NotifyKeyboardKeysym", sessionHandle, keysym, state, ct);
+
+    public Task NotifyKeyboardKeycodeAsync(ObjectPath sessionHandle, int keycode, uint state, CancellationToken ct) =>
+        NotifyKeyboardAsync("NotifyKeyboardKeycode", sessionHandle, keycode, state, ct);
+
+    async Task NotifyKeyboardAsync(string method, ObjectPath sessionHandle, int key, uint state, CancellationToken ct)
     {
         var conn = await ConnectAsync(ct).ConfigureAwait(false);
         MessageBuffer msg;
         using (var writer = conn.GetMessageWriter())
         {
-            writer.WriteMethodCallHeader(PortalBusName, PortalObjectPath, PortalRemoteDesktopInterface, "NotifyKeyboardKeysym", "oa{sv}iu", MessageFlags.None);
+            writer.WriteMethodCallHeader(PortalBusName, PortalObjectPath, PortalRemoteDesktopInterface, method, "oa{sv}iu", MessageFlags.None);
             writer.WriteObjectPath(sessionHandle);
             writer.WriteDictionary(new Dictionary<string, VariantValue>());
-            writer.WriteInt32(keysym);
+            writer.WriteInt32(key);
             writer.WriteUInt32(state);
             msg = writer.CreateMessage();
         }
@@ -627,10 +664,6 @@ internal sealed class DbusRemoteDesktopPortalTransport : IRemoteDesktopPortalTra
             null).WaitAsync(ShortTimeout, ct).ConfigureAwait(false);
 
         Volatile.Write(ref returnedPath, reqPath);
-
-        using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
-        if (responseTimeout == Timeout.InfiniteTimeSpan)
-            return await tcs.Task.ConfigureAwait(false);
 
         return await tcs.Task.WaitAsync(responseTimeout, ct).ConfigureAwait(false);
     }

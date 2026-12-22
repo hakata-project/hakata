@@ -316,13 +316,13 @@ public sealed partial class GlobalHotkeyService
             {
                 if (sent)
                     await Task.Delay(150);
-                await TryClearX11ClipboardAsync(clipboard, text);
+                await TryClearClipboardAsync(clipboard, text);
             }
         }
     }
 
     /// <summary>Wipes a just-pasted secret, but only when the clipboard still holds exactly that text.</summary>
-    async Task TryClearX11ClipboardAsync(IClipboard? clipboard, string text)
+    async Task TryClearClipboardAsync(IClipboard? clipboard, string text)
     {
         if (clipboard is null)
             return;

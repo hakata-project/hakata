@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Hakata.Infrastructure;
 using Hakata.Models;
@@ -15,7 +19,10 @@ using Xunit;
 
 namespace Hakata;
 
-/// <summary>Gating and flow logic for the optional GNOME Shell extension (selection capture, double copy, paste).</summary>
+/// <summary>
+/// Gating and flow logic for the desktop integrations: the optional GNOME Shell extension (selection capture, double
+/// copy, paste) and KDE, where a KWin script moves the focus and the RemoteDesktop portal presses Ctrl+V.
+/// </summary>
 public sealed class HakataShellFlowTests : SelfTestBase
 {
     sealed class FakeShellBridge : IHakataShellBridge
@@ -38,10 +45,35 @@ public sealed class HakataShellFlowTests : SelfTestBase
 
         public Task<bool> SendPasteAsync(CancellationToken ct = default)
         {
-            if (!Available)
+            if (!Available || PastesThroughPortal)
                 return Task.FromResult(false);
             PasteCalls++;
             return Task.FromResult(PasteResult);
+        }
+
+        public bool PastesThroughPortal { get; init; } // true = KDE
+        public bool FocusResult = true;
+        public Action? Focusing;
+        public readonly List<(ulong WindowId, bool ActivateWindow)> FocusCalls = [];
+
+        public TaskCompletionSource? FocusAnswer; // set = the compositor takes its time, answers on a background thread
+
+        public async Task<bool> FocusWindowAsync(ulong windowId, bool activateWindow, CancellationToken ct = default)
+        {
+            Focusing?.Invoke();
+            FocusCalls.Add((windowId, activateWindow));
+            if (FocusAnswer is not null)
+                await FocusAnswer.Task.WaitAsync(ct).ConfigureAwait(false);
+            return FocusResult;
+        }
+
+        public readonly List<string> FullScreenMessages = [];
+        public bool FullScreenAnswer = true;
+
+        public Task<bool> ShowOverFullScreenAsync(string text, CancellationToken ct = default)
+        {
+            FullScreenMessages.Add(text);
+            return Task.FromResult(FullScreenAnswer);
         }
 
         public ShellWindow? Active; // null = extension without targeted paste
@@ -61,11 +93,16 @@ public sealed class HakataShellFlowTests : SelfTestBase
         public Task<bool> MoveWindowAsync(string title, int x, int y, CancellationToken ct = default) => Task.FromResult(false);
 
         public readonly List<(string Title, int Dx, int Dy)> PlaceCalls = [];
+        public int PlaceFailuresLeft; // the compositor does not know the window yet
 
         public Task<bool> PlaceNearPointerAsync(string title, int dx, int dy, CancellationToken ct = default)
         {
             PlaceCalls.Add((title, dx, dy));
-            return Task.FromResult(true);
+            if (PlaceFailuresLeft == 0)
+                return Task.FromResult(true);
+
+            PlaceFailuresLeft--;
+            return Task.FromResult(false);
         }
 
         public Task<(int X, int Y)?> GetPointerPositionAsync(CancellationToken ct = default) =>
@@ -101,7 +138,9 @@ public sealed class HakataShellFlowTests : SelfTestBase
         }
     }
 
-    Rig CreateRig(bool doubleCopy, bool nativeWayland = true, bool attach = true)
+    Rig CreateRig(bool doubleCopy, bool nativeWayland = true, bool attach = true,
+        FakeShellBridge? shellBridge = null, XdgPortalRemoteDesktopClient? remoteDesktop = null,
+        LinuxWaylandTests.FakeWaylandTransport? wayland = null)
     {
         var settings = new AppSettings
         {
@@ -109,7 +148,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
             OnboardingCompleted = true,
             DoubleCopyEnabled = doubleCopy,
         };
-        var bridge = new FakeShellBridge();
+        var bridge = shellBridge ?? new FakeShellBridge();
         var host = new Window { Width = 200, Height = 120, ShowActivated = false };
         host.Show();
         Pump(4);
@@ -118,10 +157,11 @@ public sealed class HakataShellFlowTests : SelfTestBase
             new SettingsService(settings),
             macOsPermissions: null,
             isNativeWaylandOverride: () => nativeWayland,
-            createWaylandDataControl: (dc, own) => new WaylandDataControlClient(dc, own, new LinuxWaylandTests.FakeWaylandTransport(), _ => { }),
+            createWaylandDataControl: (dc, own) => new WaylandDataControlClient(dc, own, wayland ?? new LinuxWaylandTests.FakeWaylandTransport(), _ => { }),
             createPortalClient: () => new XdgPortalGlobalShortcutsClient(new LinuxWaylandTests.FakeXdgShortcutsTransport { Available = false }, _ => { }),
             desktopIntegration: null,
-            shellBridge: bridge);
+            shellBridge: bridge,
+            remoteDesktop: remoteDesktop);
         var rig = new Rig { Service = service, Host = host, Bridge = bridge };
         service.QuickTranslateRequested += rig.Triggers.Add;
         if (attach)
@@ -168,7 +208,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
     public async Task DoubleCopy_HeldCtrlC_DoesNotTrigger_AndNextRealOneDoes()
     {
         using var rig = CreateRig(doubleCopy: true);
-        rig.Bridge.Active = new ShellWindow(42, IsHakata: false);
+        rig.Bridge.Active = new ShellWindow(42, IsHakata: false, AppId: "test-app");
         rig.Bridge.Clipboard = "held";
         rig.Bridge.Changed!("clipboard");
         await Task.Delay(400, TestContext.Current.CancellationToken); // keyboard repeat delay
@@ -183,7 +223,9 @@ public sealed class HakataShellFlowTests : SelfTestBase
 
         await CopyTwiceAsync(rig, "again");
         Assert.True(await WaitUntilAsync(() => rig.Triggers.Count > 0), "double copy was not detected");
-        Assert.Equal(42ul, Assert.Single(rig.Triggers).ShellWindowId);
+        var trigger = Assert.Single(rig.Triggers);
+        Assert.Equal(42ul, trigger.ShellWindowId);
+        Assert.Equal("test-app", trigger.ShellAppName);
     }
 
     [AvaloniaTheory]
@@ -194,13 +236,14 @@ public sealed class HakataShellFlowTests : SelfTestBase
     {
         using var rig = CreateRig(doubleCopy: false);
         rig.Bridge.Primary = "selected";
-        rig.Bridge.Active = new ShellWindow(id, isHakata);
+        rig.Bridge.Active = new ShellWindow(id, isHakata, "test-app");
 
         SingleInstanceBridge.RequestQuickTranslate("tok");
 
         Assert.True(await WaitUntilAsync(() => rig.Triggers.Count > 0), "trigger not raised");
         Assert.Equal(expectedText, rig.Triggers[0].Text);
         Assert.Equal(expectedTarget, rig.Triggers[0].ShellWindowId);
+        Assert.Equal(expectedTarget == 0 ? null : "test-app", rig.Triggers[0].ShellAppName);
     }
 
     [AvaloniaTheory]
@@ -258,6 +301,539 @@ public sealed class HakataShellFlowTests : SelfTestBase
             coord.CloseAll();
             clipHost.Close();
         }
+    }
+
+    const string FakeSecret = "sk-proj-" + "abcdefghijklmnopqrstuvwxyz0123456789ABCD"; // split, or GitHub blocks the push as a leaked key
+
+    static XdgPortalRemoteDesktopClient CreateKdePortal(LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport transport) =>
+        new(() => transport, () => true, new LinuxKdeAndRemoteDesktopTests.InMemoryTokenStore(), sendVAsKeycode: true);
+
+    static QuickTranslateTrigger TriggerFrom(ulong? windowId, string text = "hello world") =>
+        new(text, IntPtr.Zero, default, FromDoubleCopy: false, ShellWindowId: windowId);
+
+    /// <summary>Quick translate set to "paste the result".</summary>
+    static QuickTranslateCoordinator CreatePasteResultCoordinator(Rig rig) =>
+        CreateCoordinator(rig, QuickTranslateAction.PasteResult);
+
+    static QuickTranslateCoordinator CreateCoordinator(
+        Rig rig, QuickTranslateAction action, TimeSpan translationTime = default)
+    {
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            QuickTranslateAction = action,
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "sk-provider", Model = "m" }],
+            SourceLang = "en",
+            TargetLang = "de",
+        };
+        var settingsService = new SettingsService(settings);
+        var history = new History();
+        var translationCoord = new TranslationCoordinator(
+            new EchoProviderStub { TranslationTime = translationTime }, settings, history);
+        return new QuickTranslateCoordinator(
+            settingsService,
+            rig.Service,
+            () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translationCoord, history)) { ShellBridge = rig.Bridge },
+            () => rig.Host.Clipboard,
+            isClosed: () => false,
+            openInMain: (_, _, _, _, _, _, _, _) => { },
+            openSettings: _ => { },
+            isNativeWaylandOverride: () => true);
+    }
+
+    /// <summary>Translates and pastes on a simulated KDE desktop. True when the popup was shown instead.</summary>
+    static async Task<bool> TranslateAndPasteOnKdeAsync(Rig rig, ulong? windowId)
+    {
+        var coord = CreatePasteResultCoordinator(rig);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(windowId));
+            await coord.WhenIdleAsync();
+            return coord.QuickPopup is not null;
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteResult_PastesOnceIntoTheOriginalWindow()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+
+        var popupShown = await TranslateAndPasteOnKdeAsync(rig, windowId: 42);
+
+        Assert.False(popupShown);
+        Assert.Equal(4, transport.KeyEvents.Count);
+        Assert.NotEmpty(rig.Bridge.FocusCalls);
+        Assert.All(rig.Bridge.FocusCalls, call => Assert.Equal((42ul, false), call));
+        Assert.Contains("hello world", await rig.Host.Clipboard!.TryGetTextAsync());
+        // A fullscreen window covers the toast, so KWin gets both of its texts too.
+        Assert.Equal([Loc.T("Quick_ToastTranslating"), Loc.T("Quick_ToastPasted")], rig.Bridge.FullScreenMessages);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)] // no fullscreen window yet: the user may still switch to one
+    public async Task Kde_BusyToast_StaysOverAFullScreenWindow_WithItsCurrentText(bool isCoveredAtFirst)
+    {
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, FullScreenAnswer = isCoveredAtFirst };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge);
+        string? busyText = "Translating";
+
+        rig.Service.KeepOverFullScreenViaShell(Task.CompletedTask, () => busyText);
+        await WaitUntilAsync(() => bridge.FullScreenMessages.Count > 0, ms: 3000);
+        busyText = "Translating 2/3";
+        await Task.Delay(1700, TestContext.Current.CancellationToken);
+        Assert.Equal(["Translating", "Translating 2/3"], bridge.FullScreenMessages);
+
+        busyText = null; // done
+        await Task.Delay(1700, TestContext.Current.CancellationToken);
+        Assert.Equal(2, bridge.FullScreenMessages.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_SlowTranslation_KeepsItsMessageOverAFullScreenWindow()
+    {
+        using var portal = CreateKdePortal(new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport());
+        var bridge = new FakeShellBridge { PastesThroughPortal = true };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.PasteResult, translationTime: TimeSpan.FromSeconds(2.2));
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            await Task.Delay(1600, TestContext.Current.CancellationToken); // nothing may follow "Pasted"
+
+            var translating = Loc.T("Quick_ToastTranslating");
+            Assert.Equal([translating, translating, Loc.T("Quick_ToastPasted")], bridge.FullScreenMessages);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_WaitingForPermission_DoesNotSayTranslating()
+    {
+        using var portal = CreateKdePortal(new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport
+        {
+            OpenDialog = new TaskCompletionSource(),
+        });
+        var bridge = new FakeShellBridge { PastesThroughPortal = true };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.PasteResult);
+        try
+        {
+            var handling = coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            var pasting = Loc.T("VM_Quick_Pasting");
+            Assert.True(await WaitUntilAsync(() => bridge.FullScreenMessages.Contains(pasting)), "still says that it translates");
+
+            Assert.Equal([Loc.T("Quick_ToastTranslating"), pasting], bridge.FullScreenMessages.Distinct());
+            coord.CloseAll();
+            await handling;
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteTip_NamesTheTargetApp_AndForgetsItForAnUnknownWindow()
+    {
+        using var rig = CreateRig(doubleCopy: false);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42) with { ShellAppName = "Kate" });
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            Assert.Equal(Loc.T("VM_Quick_PasteIntoApp", "Kate"), vm.PasteTip);
+
+            vm.IsPinned = true; // the popup is reused for the next window
+            await coord.HandleQuickTranslateAsync(TriggerFrom(null));
+            Assert.Equal(Loc.T("VM_Quick_PasteIntoActive"), vm.PasteTip);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteResult_ShowsTheResultInstead_WhenTheUserMovedOn()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, FocusResult = false };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        await rig.Host.Clipboard!.SetTextAsync("untouched");
+
+        var popupShown = await TranslateAndPasteOnKdeAsync(rig, windowId: 42);
+
+        Assert.True(popupShown);
+        Assert.Empty(transport.KeyEvents);
+        Assert.Equal("untouched", await rig.Host.Clipboard!.TryGetTextAsync());
+        // The window the user has moved on to may be fullscreen and cover the toast.
+        Assert.Contains(Loc.T("Quick_ToastTranslating"), bridge.FullScreenMessages);
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteResult_WaitsUntilTheToastIsPlaced()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, PlaceFailuresLeft = 3 };
+        var focusedTooEarly = false;
+        bridge.Focusing = () => focusedTooEarly |= bridge.PlaceFailuresLeft > 0;
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+
+        await TranslateAndPasteOnKdeAsync(rig, windowId: 42);
+
+        Assert.Equal(4, transport.KeyEvents.Count);
+        Assert.False(focusedTooEarly);
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_NewTrigger_StopsThePasteThatWaitsForPermission()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport { OpenDialog = new TaskCompletionSource() };
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+        var coord = CreatePasteResultCoordinator(rig);
+        try
+        {
+            var first = coord.HandleQuickTranslateAsync(TriggerFrom(42, "first text"));
+            Assert.True(await WaitUntilAsync(() => transport.Calls.Contains("Start")), "the dialog was not opened");
+
+            transport.OpenDialog = null; // the user allows the second request
+            await WithTimeout(coord.HandleQuickTranslateAsync(TriggerFrom(42, "second text")), "second trigger");
+            await WithTimeout(first, "first trigger");
+            await WithTimeout(coord.WhenIdleAsync(), "idle");
+
+            Assert.Equal(4, transport.KeyEvents.Count);
+            Assert.Contains("second text", await rig.Host.Clipboard!.TryGetTextAsync());
+            Assert.Null(coord.QuickPopup);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CloseAll_StopsEveryPasteThatWaitsForPermission(bool isKde)
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport { OpenDialog = new TaskCompletionSource() };
+        using var portal = CreateKdePortal(transport);
+        // Not KDE = GNOME without the extension, or wlroots.
+        var bridge = new FakeShellBridge { PastesThroughPortal = isKde, Available = isKde };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        var coord = CreatePasteResultCoordinator(rig);
+
+        var translation = coord.HandleQuickTranslateAsync(TriggerFrom(isKde ? 42 : null));
+        Assert.True(await WaitUntilAsync(() => transport.Calls.Contains("Start")), "the dialog was not opened");
+        await rig.Host.Clipboard!.SetTextAsync("untouched");
+        coord.CloseAll();
+        var idle = coord.WhenIdleAsync();
+
+        Assert.True(await WaitUntilAsync(() => idle.IsCompleted && translation.IsCompleted), "still waiting for the dialog");
+        Assert.Empty(transport.KeyEvents);
+        Assert.Contains("Close", transport.Calls);
+        Assert.Equal("untouched", await rig.Host.Clipboard!.TryGetTextAsync());
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_FailedPasteFromTheClosedPopup_SaysThatTheTextWasCopied()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, FocusResult = false };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetRemoteDesktopPortalAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+
+            Assert.False(await vm.InsertAsync!(IntPtr.Zero, "translation"));
+
+            Assert.True(await WaitUntilAsync(
+                () => bridge.PlaceCalls.Any(call => call.Title == QuickStatusToastWindow.WindowTitle)), "no toast");
+            Assert.Equal("translation", await rig.Host.Clipboard!.TryGetTextAsync());
+            Assert.Empty(transport.KeyEvents);
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(42ul, FakeSecret, true, "")]
+    [InlineData(null, FakeSecret, true, "")] // unknown window: Ctrl+V goes to whatever has the focus
+    [InlineData(42ul, "translation", true, "translation")]
+    [InlineData(42ul, FakeSecret, false, FakeSecret)] // not pasted, so the user still needs it
+    public async Task Kde_PastedSecret_LeavesTheClipboard(ulong? windowId, string text, bool pasted, string expected)
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, FocusResult = pasted };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetRemoteDesktopPortalAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(windowId));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+
+            Assert.Equal(pasted, await vm.InsertAsync!(IntPtr.Zero, text));
+            Assert.Equal(text, await rig.Host.Clipboard!.TryGetTextAsync()); // the target app may still be reading it
+
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+            Assert.Equal(expected, await rig.Host.Clipboard!.TryGetTextAsync() ?? "");
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    /// <summary>A compositor with data-control, as KWin and wlroots have it.</summary>
+    static LinuxWaylandTests.FakeWaylandTransport CreateDataControlTransport()
+    {
+        var wayland = new LinuxWaylandTests.FakeWaylandTransport();
+        wayland.AddGlobal(1, WaylandDataControlClient.WlSeatInterface, 5);
+        wayland.AddGlobal(2, WaylandDataControlClient.ExtDataControlManagerInterface, 1);
+        return wayland;
+    }
+
+    /// <summary>Clipboard owners set through data-control, oldest first; 0 means that the clipboard was emptied.</summary>
+    static List<uint> SelectionSourceIds(LinuxWaylandTests.FakeWaylandTransport wayland) => wayland.SentMessages
+        .Where(m => m.Header.ObjectId == wayland.ObservedDeviceId &&
+                    m.Header.Opcode == WaylandDataControlClient.DeviceSetSelectionOpcode)
+        .Select(m => WaylandWireProtocol.ReadUInt32Host(m.Payload))
+        .ToList();
+
+    [AvaloniaTheory]
+    [InlineData(42ul)]
+    [InlineData(null)] // for example a popup opened from the tray
+    public async Task Kde_SecretPastedFromTheActivePopup_LeavesTheClipboard(ulong? windowId)
+    {
+        using var wayland = CreateDataControlTransport();
+        using var portal = CreateKdePortal(new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport());
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, FocusResult = true };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal, wayland: wayland);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetRemoteDesktopPortalAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            Assert.True(await WaitUntilAsync(() => wayland.ObservedDeviceId != 0), "data-control is not connected");
+            await coord.HandleQuickTranslateAsync(TriggerFrom(windowId));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+
+            // Stands for the popup: the service sees other Hakata windows only through the desktop lifetime.
+            rig.Host.Activate();
+            Pump(2);
+            Assert.True(rig.Host.IsActive);
+
+            Assert.True(await vm.InsertAsync!(IntPtr.Zero, FakeSecret));
+            Assert.NotEqual(0u, SelectionSourceIds(wayland).LastOrDefault());
+
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+            Assert.Equal(0u, SelectionSourceIds(wayland).Last());
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task Kde_CloseAll_StopsAPasteFromThePopup(bool pinned, bool waitsForPermission)
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true };
+        if (waitsForPermission)
+            transport.OpenDialog = new TaskCompletionSource();
+        else
+            bridge.FocusAnswer = new TaskCompletionSource();
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetRemoteDesktopPortalAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            vm.IsPinned = pinned;
+
+            var paste = vm.InsertAsync!(IntPtr.Zero, "translation");
+            Assert.True(await WaitUntilAsync(() => waitsForPermission
+                ? transport.Calls.Contains("Start")
+                : bridge.FocusCalls.Count > 0), "the paste does not wait");
+            if (pinned)
+                Assert.True(coord.QuickPopup!.IsVisible, "KWin would show it again in another place");
+            coord.CloseAll();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WithTimeout(paste, "cancelled paste"));
+            Assert.Empty(transport.KeyEvents);
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DoubleClickOnPaste_InAPinnedPopup_PastesOnce()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetRemoteDesktopPortalAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            var vm = Assert.IsType<QuickTranslateViewModel>(coord.QuickPopup!.DataContext);
+            vm.IsPinned = true;
+            Assert.True(await WaitUntilAsync(() => vm.CanInsert), "nothing to paste");
+            const int EventsPerPaste = 4; // Ctrl and V, down and up
+
+            await vm.InsertCommand.ExecuteAsync(null);
+            await Task.Delay(300, TestContext.Current.CancellationToken); // a slow double click
+            await vm.InsertCommand.ExecuteAsync(null);
+            Assert.Equal(EventsPerPaste, transport.KeyEvents.Count);
+            Assert.Equal(Loc.T("Quick_ToastPasted"), vm.Status);
+
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+            await vm.InsertCommand.ExecuteAsync(null); // on purpose
+            Assert.Equal(2 * EventsPerPaste, transport.KeyEvents.Count);
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteIntoWindow_AsksForPermissionFirst_ThenActivatesTheWindow()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true };
+        var stateWhenFocused = "";
+        bridge.Focusing = () => stateWhenFocused = $"started: {transport.Calls.Contains("Start")}, keys: {transport.KeyEvents.Count}";
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+
+        var result = await rig.Service.TryPasteIntoShellWindowAsync("new", 42, activateWindow: true, sensitive: false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ShellPasteResult.Pasted, result);
+        Assert.Equal((42ul, true), Assert.Single(bridge.FocusCalls));
+        Assert.Equal("started: True, keys: 0", stateWhenFocused);
+        Assert.Equal(4, transport.KeyEvents.Count);
+        Assert.Equal("new", await rig.Host.Clipboard!.TryGetTextAsync());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, 0u)] // the KWin script did not answer, so the window is unknown
+    [InlineData(42ul, 1u)] // the user refused the portal's permission dialog
+    public async Task Kde_PasteResult_OnlyCopies_WhenItCannotPasteSafely(ulong? windowId, uint portalResponse)
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport { StartResponse = portalResponse };
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+
+        var popupShown = await TranslateAndPasteOnKdeAsync(rig, windowId);
+
+        Assert.False(popupShown);
+        Assert.Empty(transport.KeyEvents);
+        Assert.Contains("hello world", await rig.Host.Clipboard!.TryGetTextAsync());
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PreparePaste_OpensThePortalSession_EvenThoughTheBridgeIsAvailable()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+
+        Assert.True(await rig.Service.PreparePasteViaShellAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains("Start", transport.Calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, true)]
+    [InlineData(true, false)] // Hakata never pastes into itself
+    public async Task Kde_SendPaste_GoesToTheFocusedWindow_ButNeverToHakata(bool hakataIsActive, bool expected)
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, Active = new ShellWindow(42, hakataIsActive) };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal);
+
+        Assert.Equal(expected, await rig.Service.TrySendPasteViaShellAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(expected ? 4 : 0, transport.KeyEvents.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task Toast_PlacementIsRetried_AndTheFocusGoesBackToTheUsersWindow()
+    {
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, PlaceFailuresLeft = 2 };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge);
+
+        rig.Service.PlaceToastViaShell("Hakata status", "Translating", userWindowId: 42, isToastClosed: () => false);
+
+        Assert.True(await WaitUntilAsync(() => bridge.FocusCalls.Count > 0), "focus was not given back");
+        Assert.Equal(3, bridge.PlaceCalls.Count);
+        Assert.Equal((42ul, false), Assert.Single(bridge.FocusCalls));
+    }
+
+    [AvaloniaFact]
+    public async Task Toast_PlacementStops_WhenTheToastIsClosed()
+    {
+        var bridge = new FakeShellBridge { PastesThroughPortal = true, PlaceFailuresLeft = 100 };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge);
+
+        rig.Service.PlaceToastViaShell("Hakata status", "Translating", userWindowId: 42, isToastClosed: () => bridge.PlaceCalls.Count >= 2);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, bridge.PlaceCalls.Count);
+        Assert.Empty(bridge.FocusCalls);
     }
 
     [AvaloniaFact]
@@ -436,6 +1012,8 @@ public sealed class HakataShellFlowTests : SelfTestBase
 
     sealed class EchoProviderStub : StubTranslationProvider
     {
+        public TimeSpan TranslationTime;
+
         public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult("en");
 
@@ -450,6 +1028,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
             Action<bool>? onCut = null)
         {
             await Task.Yield();
+            await Task.Delay(TranslationTime, ct);
             yield return $"[{from}->{to}] {text}";
         }
     }

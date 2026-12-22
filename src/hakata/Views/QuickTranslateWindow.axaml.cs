@@ -750,7 +750,7 @@ public partial class QuickTranslateWindow : Window
     {
         if (e.WidthChanged)
             UpdatePresetBarLayout();
-        if (LinuxSession.IsNativeWayland) return;
+        if (LinuxSession.IsNativeWayland) return; // on KDE the KWin script does this
         if (!IsVisible || userResized || !e.HeightChanged) return;
         if (!placedAboveCursor && e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
@@ -801,31 +801,14 @@ public partial class QuickTranslateWindow : Window
         Opacity = 0;
     }
 
-    static readonly TimeSpan ShellPlacementDeadline = TimeSpan.FromMilliseconds(1500);
-    static readonly TimeSpan ShellPlacementRetryDelay = TimeSpan.FromMilliseconds(120);
-
     async Task PlaceNearPointerViaShellAsync()
     {
         // Safety net: whatever happens below, the popup becomes visible again.
-        _ = Task.Delay(ShellPlacementDeadline + TimeSpan.FromMilliseconds(500)).ContinueWith(
-            _ => Avalonia.Threading.Dispatcher.UIThread.Post(RestoreOpacityAfterShellPlacement),
-            TaskScheduler.Default);
+        DispatcherTimer.RunOnce(
+            RestoreOpacityAfterShellPlacement, ShellPlacement.Deadline + TimeSpan.FromMilliseconds(500));
         try
         {
-            if (!await ShellBridge.IsAvailableAsync())
-                return;
-
-            // The bridge answers false while the compositor does not know the window yet (not mapped,
-            // title not set) - retry briefly; it is invisible meanwhile.
-            var deadline = DateTime.UtcNow + ShellPlacementDeadline;
-            while (!isClosed)
-            {
-                if (await ShellBridge.PlaceNearPointerAsync(Title ?? "", 12, 18))
-                    return;
-                if (DateTime.UtcNow >= deadline)
-                    return;
-                await Task.Delay(ShellPlacementRetryDelay);
-            }
+            await ShellPlacement.PlaceNearPointerAsync(ShellBridge, () => Title ?? "", () => isClosed);
         }
         catch (Exception)
         {

@@ -35,7 +35,7 @@ internal interface IHakataShellBridge
 
     /// <summary>
     /// The window the user is working in. Null when the desktop integration cannot tell
-    /// (no extension, extension older than version 3, KWin).
+    /// (no extension, extension older than version 3, KWin script not found).
     /// </summary>
     Task<ShellWindow?> GetActiveWindowAsync(CancellationToken ct = default) =>
         Task.FromResult<ShellWindow?>(null);
@@ -43,6 +43,25 @@ internal interface IHakataShellBridge
     /// <summary>Puts the text on the clipboard and presses Ctrl+V in exactly the requested window.</summary>
     Task<ShellPasteResult> PasteTextAsync(ShellPasteRequest request, CancellationToken ct = default) =>
         Task.FromResult(ShellPasteResult.Unsupported);
+
+    /// <summary>
+    /// True when the integration manages windows but cannot press keys itself (KWin): Ctrl+V then has to go through
+    /// the RemoteDesktop portal, after <see cref="FocusWindowAsync"/> has confirmed the window that receives it.
+    /// </summary>
+    bool PastesThroughPortal => false;
+
+    /// <summary>Gives the focus back to a window. True when that window has it afterwards.</summary>
+    /// <param name="activateWindow">Bring the window back even if the user has moved on; otherwise the focus is only
+    /// taken from Hakata's own status toast.</param>
+    Task<bool> FocusWindowAsync(ulong windowId, bool activateWindow, CancellationToken ct = default) =>
+        Task.FromResult(false);
+
+    /// <summary>
+    /// Shows a status text above the user's fullscreen window, where the status toast is hidden (KWin).
+    /// False when it was not needed or not possible.
+    /// </summary>
+    Task<bool> ShowOverFullScreenAsync(string text, CancellationToken ct = default) =>
+        Task.FromResult(false);
 
     /// <summary>True when the extension currently owns its bus name (re-probed lazily after a failure).</summary>
     Task<bool> IsAvailableAsync(CancellationToken ct = default);
@@ -88,7 +107,10 @@ internal static class HakataShellBridge
 
     static IHakataShellBridge CreateDefault() =>
         KWinScriptBridge.IsKdeDesktop()
-            ? new KWinScriptBridge(static () => new LiveKWinScriptingTransport(), static () => LinuxSession.IsNativeWayland)
+            ? new KWinScriptBridge(
+                static () => new LiveKWinScriptingTransport(),
+                static () => LinuxSession.IsNativeWayland,
+                popupRule: new KWinPopupRule())
             : new HakataShellBridgeClient(static () => new LiveHakataShellTransport(), static () => LinuxSession.IsNativeWayland);
 }
 
@@ -597,6 +619,37 @@ sealed class LiveHakataShellTransport : IHakataShellTransport
     {
         connection?.Dispose();
         connection = null;
+    }
+}
+
+/// <summary>Moves a Hakata window that was just shown next to the pointer.</summary>
+internal static class ShellPlacement
+{
+    internal static readonly TimeSpan Deadline = TimeSpan.FromMilliseconds(1500);
+    static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(120);
+
+    /// <summary>
+    /// The bridge answers false while the compositor does not know the window yet (not mapped, title not set),
+    /// so this retries briefly.
+    /// </summary>
+    internal static async Task PlaceNearPointerAsync(
+        IHakataShellBridge bridge,
+        Func<string> getTitle,
+        Func<bool> isClosed,
+        CancellationToken ct = default)
+    {
+        if (!await bridge.IsAvailableAsync(ct))
+            return;
+
+        var deadline = DateTime.UtcNow + Deadline;
+        while (!isClosed())
+        {
+            if (await bridge.PlaceNearPointerAsync(getTitle(), 12, 18, ct))
+                return;
+            if (DateTime.UtcNow >= deadline)
+                return;
+            await Task.Delay(RetryDelay, ct);
+        }
     }
 }
 

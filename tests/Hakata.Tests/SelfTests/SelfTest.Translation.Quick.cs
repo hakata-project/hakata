@@ -1862,6 +1862,18 @@ public partial class SelfTest
 
         pasteTcs.SetResult(false);
         await WithTimeout(insertTask, "BareEnter IsInserting done");
+        Assert.True(vm.IsError);
+
+        // A paste stopped by a new trigger is not a failed paste.
+        var activated = false;
+        vm.ActivateRequested += (_, _) => activated = true;
+        vm.InsertAsync = (_, _) => Task.FromCanceled<bool>(new CancellationToken(canceled: true));
+        await WithTimeout(vm.InsertCommand.ExecuteAsync(null), "cancelled insert");
+        Assert.False(vm.IsInserting);
+        Assert.False(vm.IsError);
+        Assert.Equal("", vm.Status);
+        Assert.False(activated);
+        Assert.False(closedInsert);
     });
 
     sealed class LateTranslitQuickStub : StubTranslationProvider
