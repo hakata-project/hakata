@@ -70,8 +70,8 @@
 
 ### Linux (AppImage)
 
-1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
-2. Make it executable and run it (`chmod +x Hakata-linux.AppImage && ./Hakata-linux.AppImage`). Self-contained and self-updating.
+1. Download `Hakata.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
+2. Make it executable and run it (`chmod +x Hakata.AppImage && ./Hakata.AppImage`). Self-contained and self-updating.
 
 #### Wayland (KDE Plasma, GNOME)
 
