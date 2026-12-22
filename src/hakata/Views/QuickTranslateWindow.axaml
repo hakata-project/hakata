@@ -4,6 +4,7 @@
         xmlns:mi="using:Material.Icons.Avalonia"
         xmlns:c="using:Hakata.Controls"
         xmlns:models="using:Hakata.Models"
+        xmlns:v="using:Hakata.Views"
         xmlns:vm="using:Hakata.ViewModels"
         x:Name="QuickRoot"
         x:Class="Hakata.Views.QuickTranslateWindow"
@@ -340,8 +341,20 @@
       </Border>
 
       <!-- Translation output (editable when idle, auto-scrolls while streaming) -->
-      <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
-        <ScrollViewer x:Name="OutputScroll" Grid.Column="0" MaxHeight="360" Padding="12,10,8,10" HorizontalScrollBarVisibility="Disabled">
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" RowDefinitions="Auto,*">
+        <!-- The translation has several identical words: the user clicks the one to replace -->
+        <Border x:Name="QuickInsightPickBanner" Grid.ColumnSpan="2"
+                IsVisible="{Binding InsightPick, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
+                BorderThickness="0,0,0,1" Padding="12,6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="field" Text="{Binding InsightPickHint}" VerticalAlignment="Center"
+                       TextWrapping="Wrap" Foreground="{DynamicResource AccentForeground}"/>
+            <Button Grid.Column="1" Content="{loc:Tr Common_Cancel}" Command="{Binding CancelInsightPickCommand}"
+                    Padding="8,2" FontSize="11" MinHeight="0"/>
+          </Grid>
+        </Border>
+        <ScrollViewer x:Name="OutputScroll" Grid.Row="1" Grid.Column="0" MaxHeight="360" Padding="12,10,8,10" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes.stale="{Binding IsOutputStale}" Spacing="6">
             <Grid>
               <c:InsightUnderlineLayer x:Name="QuickOutputUnderlines"/>
@@ -352,6 +365,7 @@
                        TextWrapping="Wrap"
                        IsReadOnly="{Binding ShowBusyProgress}"
                        ToolTip.ServiceEnabled="False"
+                       ClearSelectionOnLostFocus="False"
                        FontSize="14"
                        Foreground="{DynamicResource TextMain}"
                        MinHeight="44"
@@ -448,11 +462,20 @@
                           <c:IconButton Icon="Restore" IconSize="13" Classes="quiet" Padding="3,1" MinHeight="0"
                                         VerticalAlignment="Center"
                                         IsVisible="{Binding CanRevertWord}"
-                                        IsEnabled="{Binding #QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight}"
                                         Click="OnQuickRevertInsightWord"
                                         ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
-                                        AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}"/>
+                                        AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}">
+                            <c:IconButton.IsEnabled>
+                              <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                                <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight"/>
+                                <Binding Path="IsMissing"/>
+                                <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                              </MultiBinding>
+                            </c:IconButton.IsEnabled>
+                          </c:IconButton>
                         </WrapPanel>
+                        <TextBlock Classes="hint" Text="{loc:Tr VM_Translate_InsightWordMissing}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Warn}" IsVisible="{Binding IsMissing}"/>
                         <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
                                    IsVisible="{Binding HasNote}"/>
                         <ItemsControl ItemsSource="{Binding Alternatives}">
@@ -466,9 +489,15 @@
                               <Button Classes="quickVariantChip"
                                       Classes.active="{Binding IsActive}"
                                       Classes.applying="{Binding IsApplying}"
-                                      IsEnabled="{Binding #QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight}"
                                       Click="OnQuickInsightVariantClick"
                                       ToolTip.Tip="{Binding ExplanationTip}">
+                                <Button.IsEnabled>
+                                  <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                                    <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight"/>
+                                    <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
+                                    <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                                  </MultiBinding>
+                                </Button.IsEnabled>
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                               </Button>
                             </DataTemplate>
@@ -483,7 +512,7 @@
           </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2"
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="2"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0">
           <Grid IsVisible="{Binding HasOutput}">
             <c:IconButton x:Name="InsightsButton"

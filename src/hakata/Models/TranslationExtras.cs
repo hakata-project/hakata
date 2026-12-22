@@ -83,6 +83,9 @@ public sealed class WordInsight : INotifyPropertyChanged
     string current = "";
     string original = "";
     string activeVariant = "";
+    int? outputStart;
+    bool hadIdenticalWords;
+    bool isMissing;
     string kind = "";
     string note = "";
     List<Alternative> alternatives = [];
@@ -119,6 +122,18 @@ public sealed class WordInsight : INotifyPropertyChanged
     /// <summary>The exact variant text most recently applied to this word (preserved even when Smart AI inflects <see cref="Current"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string ActiveVariant { get => activeVariant; set => Set(ref activeVariant, value ?? ""); }
+
+    /// <summary>Where the word stands in the translation, once the user has pointed at it. Null after any change of the text.</summary>
+    [JsonIgnore]
+    public int? OutputStart { get => outputStart; set => Set(ref outputStart, value); }
+
+    /// <summary>True when the translation has had identical words since this one was replaced, so the only one left may be another word.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HadIdenticalWords { get => hadIdenticalWords; set => Set(ref hadIdenticalWords, value); }
+
+    /// <summary>True when the translation has no such word (deleted or rewritten), so there is nothing to replace locally.</summary>
+    [JsonIgnore]
+    public bool IsMissing { get => isMissing; set => Set(ref isMissing, value); }
 
     /// <summary>True when this insight originated from (or was merged into) a full-translation scan.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -251,6 +266,9 @@ public sealed class WordInsight : INotifyPropertyChanged
             Current = current,
             Original = original,
             ActiveVariant = activeVariant,
+            OutputStart = outputStart,
+            HadIdenticalWords = hadIdenticalWords,
+            IsMissing = isMissing,
             Kind = kind,
             Note = note,
             FromFullScan = fromFullScan,

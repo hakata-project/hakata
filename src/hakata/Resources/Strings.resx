@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>Could not register global hotkey {0} (it may already be in use).</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>Replaced selection</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>Replaced variant</value>
   </data>
@@ -4042,6 +4039,12 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>Select the phrase to replace, then click Apply</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>Matches for “{0}” in the translation: {1}. Click the one to replace.</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>This word is not in the translation</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>Source set to {0}</value>

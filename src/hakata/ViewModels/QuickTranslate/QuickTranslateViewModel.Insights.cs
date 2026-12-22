@@ -37,6 +37,8 @@ public sealed partial class QuickTranslateViewModel
     [ObservableProperty] private bool applyInsightBusy;
     [ObservableProperty] private string insightsStatus = "";
     [ObservableProperty] private bool insightsFailed;
+    /// <summary>Set while the user has to click which of several identical words to replace.</summary>
+    [ObservableProperty] private InsightPick? insightPick;
 
     public bool HasInsightsStatus => !string.IsNullOrEmpty(InsightsStatus);
     public bool HasInsightsStatusNonError => HasInsightsStatus && !InsightsFailed;
@@ -64,9 +66,12 @@ public sealed partial class QuickTranslateViewModel
             {
                 if (!string.IsNullOrEmpty(m)) { Status = m; IsError = true; }
             });
-            Notify(nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
+            Notify(nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(AppliesInsightsWithAi), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
         }
     }
+
+    /// <summary>Whether a click on a variant really goes to the AI, which can also place a word the user has rewritten.</summary>
+    public bool AppliesInsightsWithAi => UseSmartInsightApply && settings.HasProvider;
 
     public string InsightApplyModeLabel => UseSmartInsightApply
         ? Loc.T("Workspace_InsightApplyMode_Smart")
@@ -104,7 +109,13 @@ public sealed partial class QuickTranslateViewModel
         Notify(nameof(HasInsightsStatus), nameof(HasInsightsStatusNonError), nameof(HasInsightsError));
     partial void OnInsightsFailedChanged(bool value) =>
         Notify(nameof(HasInsightsStatusNonError), nameof(HasInsightsError));
-    partial void OnInsightsChanged(List<WordInsight> value) => NotifyQuickInsightIndicatorsChanged();
+    partial void OnInsightsChanged(List<WordInsight> value)
+    {
+        InsightPick = null;
+        foreach (var insight in value)
+            if (insight is not null) InsightTracker.Refresh(insight, OutputText ?? "");
+        NotifyQuickInsightIndicatorsChanged();
+    }
     partial void OnInsightsVisibleChanged(bool value) => Notify(nameof(HasCachedQuickInsightsIndicator), nameof(QuickInsightsTip));
 
     partial void OnInsightsBusyChanged(bool value) => NotifyQuickInsightsCanExecute();
@@ -214,28 +225,14 @@ public sealed partial class QuickTranslateViewModel
         return false;
     }
 
-    static WordInsight? FindQuickCachedInsight(IReadOnlyList<WordInsight> pool, string phrase, bool fromOutput)
+    WordInsight? FindQuickCachedInsight(IReadOnlyList<WordInsight> pool, string phrase, bool fromOutput, int outputStart)
     {
         var trimmed = InsightMatcher.NormalizePhraseEdgePunctuation(phrase);
         if (trimmed.Length == 0) return null;
-        foreach (var insight in pool)
-        {
-            if (insight is null) continue;
-            if (!fromOutput)
-            {
-                if (string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Word), trimmed, StringComparison.OrdinalIgnoreCase))
-                    return insight;
-            }
-            else
-            {
-                if (string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Original), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.ActiveVariant), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    insight.Alternatives.Any(a => a is not null && string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(a.Text), trimmed, StringComparison.OrdinalIgnoreCase)))
-                    return insight;
-            }
-        }
-        return null;
+        if (fromOutput)
+            return InsightMatcher.FindByOutputPhrase(pool, OutputText ?? "", trimmed, outputStart);
+        return pool.FirstOrDefault(i => i is not null &&
+            string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(i.Word), trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
     internal void PromoteInsightToTop(WordInsight? target)
@@ -269,14 +266,14 @@ public sealed partial class QuickTranslateViewModel
         }
     }
 
-    public bool CanOpenPhraseInsights(string? phrase, bool fromOutput)
+    public bool CanOpenPhraseInsights(string? phrase, bool fromOutput, int outputStart = -1)
     {
         var trimmed = phrase?.Trim() ?? "";
         if (trimmed.Length == 0 || !HasOutput || IsBusy || InsightsBusy || ApplyInsightBusy || IsOutputStale)
             return false;
         if (CanAskInsights) return true;
         var pool = Insights.Count > 0 ? Insights : (lastEntry?.Insights ?? []);
-        return FindQuickCachedInsight(pool, trimmed, fromOutput) is not null;
+        return FindQuickCachedInsight(pool, trimmed, fromOutput, outputStart) is not null;
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenOrToggleInsights))]
@@ -285,7 +282,7 @@ public sealed partial class QuickTranslateViewModel
     [RelayCommand(CanExecute = nameof(CanAskInsights))]
     public Task RefreshInsightsAsync() => InsightsCoreAsync(focusPhrase: null, focusIsFromOutput: false, forceRefresh: true);
 
-    public Task InsightsForPhraseAsync(string phrase, bool fromOutput)
+    public Task InsightsForPhraseAsync(string phrase, bool fromOutput, int outputStart = -1)
     {
         var trimmed = phrase?.Trim() ?? "";
         if (trimmed.Length == 0) return Task.CompletedTask;
@@ -295,10 +292,10 @@ public sealed partial class QuickTranslateViewModel
             IsError = false;
             return Task.CompletedTask;
         }
-        return InsightsCoreAsync(focusPhrase: trimmed, focusIsFromOutput: fromOutput, forceRefresh: false);
+        return InsightsCoreAsync(focusPhrase: trimmed, focusIsFromOutput: fromOutput, forceRefresh: false, outputStart);
     }
 
-    async Task InsightsCoreAsync(string? focusPhrase, bool focusIsFromOutput, bool forceRefresh)
+    async Task InsightsCoreAsync(string? focusPhrase, bool focusIsFromOutput, bool forceRefresh, int outputStart = -1)
     {
         if (disposed || !HasOutput || IsBusy || InsightsBusy || ApplyInsightBusy || IsOutputStale) return;
         var source = SourceText?.Trim() ?? "";
@@ -339,8 +336,10 @@ public sealed partial class QuickTranslateViewModel
             return;
         }
 
-        if (!forceRefresh && focusPhrase is not null && FindQuickCachedInsight(Insights, focusPhrase, focusIsFromOutput) is { } matchedCached)
+        if (!forceRefresh && focusPhrase is not null && FindQuickCachedInsight(Insights, focusPhrase, focusIsFromOutput, outputStart) is { } matchedCached)
         {
+            if (focusIsFromOutput && outputStart >= 0)
+                InsightTracker.PointAt(matchedCached, OutputText ?? "", outputStart, focusPhrase.Length);
             PromoteInsightToTop(matchedCached);
             SyncQuickInsightsGlossaryState();
             InsightsFailed = false;
@@ -407,6 +406,8 @@ public sealed partial class QuickTranslateViewModel
             List<WordInsight> next;
             if (focusPhrase is not null)
             {
+                if (focusIsFromOutput && outputStart >= 0 && fetched.Count > 0) // an edit would have cancelled the lookup
+                    InsightTracker.BindToSelection(fetched[0], OutputText ?? "", focusPhrase, outputStart);
                 next = fetched.Count > 0
                     ? TranslateViewModel.MergeFocusedInsights(Insights, fetched)
                     : Insights;
@@ -487,6 +488,7 @@ public sealed partial class QuickTranslateViewModel
         if (!useAi || !settings.HasProvider)
             return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
 
+        InsightPick = null;
         var source = SourceText?.Trim() ?? "";
         var existing = OutputText;
         var route = ActiveRoute;
@@ -523,16 +525,20 @@ public sealed partial class QuickTranslateViewModel
                 coordinator.AddPendingUsage(usage, route);
 
             if (disposed || myGen != applyInsightGen) return false;
+            if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
+            {
+                Status = Loc.T("VM_Translate_VariantApplyCancelled");
+                return false;
+            }
             var trimmedUpdated = updated?.Trim() ?? "";
             if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
                 return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
 
-            var isReverting = insight is not null && !string.IsNullOrWhiteSpace(insight.Original) &&
-                string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
+            var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
             var rendered = isReverting
                 ? text
                 : InsightMatcher.ExtractSmartAppliedPhrase(existing, trimmedUpdated, text);
-            ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
+            ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text, start: null);
             Status = Loc.T("VM_Translate_AppliedVariant");
             IsError = false;
             return true;
@@ -566,11 +572,12 @@ public sealed partial class QuickTranslateViewModel
         }
     }
 
-    public async Task<bool> RevertInsightWordAsync(WordInsight? insight, bool? useAiOverride = null)
+    public async Task<bool> RevertInsightWordAsync(
+        WordInsight? insight, bool? useAiOverride = null, int selectionStart = 0, int selectionEnd = 0)
     {
         if (insight is null || !insight.CanRevertWord) return false;
         var original = insight.Original;
-        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride);
+        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, selectionStart, selectionEnd);
         if (applied)
         {
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
@@ -579,67 +586,68 @@ public sealed partial class QuickTranslateViewModel
         return applied;
     }
 
-    bool ApplyInsightVariantLocal(WordInsight? insight, string text, int selectionStart = 0, int selectionEnd = 0)
+    bool ApplyInsightVariantLocal(WordInsight? insight, string text, int selectionStart, int selectionEnd)
     {
+        InsightPick = null;
+        if (insight is null) return false;
         var output = OutputText ?? "";
-        var matched = false;
-        ReplacementResult result = default;
-
-        if (selectionStart != selectionEnd && SelectionMatchesQuickInsight(output, selectionStart, selectionEnd, insight))
-            matched = InsightMatcher.TryApplyVariant(output, insight, text, selectionStart, selectionEnd, out result);
-        if (!matched)
-            matched = InsightMatcher.TryApplyVariant(output, insight, text, 0, 0, out result);
-        if (!matched && selectionStart != selectionEnd)
-            matched = InsightMatcher.TryApplyVariant(output, insight, text, selectionStart, selectionEnd, out result);
-
-        if (!matched)
+        if (!InsightMatcher.TryApplyVariant(output, insight, text, selectionStart, selectionEnd, out var result))
         {
-            Status = Loc.T("VM_Translate_SelectPhraseToReplace");
+            var places = InsightTracker.FindPlaces(output, insight);
+            if (places.Count > 0)
+            {
+                InsightPick = new InsightPick(insight, text, places);
+                Status = "";
+            }
+            else
+            {
+                Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
+            }
             IsError = false;
             return false;
         }
-        var isReverting = insight is not null && !string.IsNullOrWhiteSpace(insight.Original) &&
-            string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
-        ApplyQuickOutputMutation(lastEntry, insight, result.AppliedText, result.UpdatedText, activeVariant: isReverting ? "" : text);
-        Status = result.StatusMessage;
+        var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
+        ApplyQuickOutputMutation(lastEntry, insight, result.AppliedText, result.UpdatedText, activeVariant: isReverting ? "" : text,
+            start: result.NewCaret - result.AppliedText.Length);
+        Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight.Word) : result.StatusMessage;
         IsError = false;
         return true;
     }
 
-    static bool SelectionMatchesQuickInsight(string output, int selStart, int selEnd, WordInsight? insight)
+    public string InsightPickHint => InsightPick is { } pick
+        ? Loc.T("VM_Translate_PickInsightWord", pick.Insight.Current.Trim(), pick.Places.Count)
+        : "";
+
+    partial void OnInsightPickChanged(InsightPick? value) => OnPropertyChanged(nameof(InsightPickHint));
+
+    /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.</summary>
+    public bool PickInsightPlace(int start)
     {
-        if (string.IsNullOrEmpty(output) || insight is null) return false;
-        var start = Math.Clamp(Math.Min(selStart, selEnd), 0, output.Length);
-        var end = Math.Clamp(Math.Max(selStart, selEnd), 0, output.Length);
-        if (end <= start) return false;
-        var selected = InsightMatcher.NormalizePhraseEdgePunctuation(output[start..end]);
-        if (selected.Length == 0) return false;
-        if (string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.Original), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.ActiveVariant), StringComparison.OrdinalIgnoreCase))
-            return true;
-        foreach (var alt in insight.Alternatives)
-            if (alt is not null && string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(alt.Text), StringComparison.OrdinalIgnoreCase))
-                return true;
-        return false;
+        if (InsightPick is not { } pick || !CanApplyQuickInsight) return false;
+        pick.Insight.OutputStart = start;
+        return ApplyInsightVariantLocal(pick.Insight, pick.Text, 0, 0);
     }
 
-    void ApplyQuickOutputMutation(HistoryEntry? entry, WordInsight? insight, string renderedCurrent, string updatedOutput, string activeVariant = "")
+    [RelayCommand]
+    public void CancelInsightPick()
     {
-        if (insight is not null)
-        {
-            if (string.IsNullOrWhiteSpace(insight.Original) && !string.IsNullOrWhiteSpace(insight.Current))
-                insight.Original = insight.Current;
-            insight.Current = renderedCurrent;
-            insight.ActiveVariant = activeVariant;
-            insight.SyncActiveState();
-        }
-        NotifyQuickInsightIndicatorsChanged();
+        if (InsightPick is null) return;
+        InsightPick = null;
+        Status = Loc.T("VM_Translate_VariantApplyCancelled");
+        IsError = false;
+    }
+
+    void ApplyQuickOutputMutation(HistoryEntry? entry, WordInsight? insight, string rendered, string updatedOutput, string activeVariant,
+        int? start)
+    {
         outputDirty = false;
         Cts.CancelAndDispose(ref outputSaveCts);
         suppressQuickOutputEdit = true;
         try { OutputText = updatedOutput; }
         finally { suppressQuickOutputEdit = false; }
+        if (insight is not null)
+            InsightTracker.SetApplied(insight, updatedOutput, rendered, activeVariant, start);
+        NotifyQuickInsightIndicatorsChanged();
         if (entry is not null && history is not null)
         {
             history.SaveOutput(entry, updatedOutput);
@@ -648,39 +656,11 @@ public sealed partial class QuickTranslateViewModel
         }
     }
 
-    void SyncQuickInsightsWithManualOutputEdit(string output)
+    void FollowManualQuickInsightEdits(string before, string after)
     {
-        if (Insights.Count == 0) return;
         var changed = false;
         foreach (var insight in Insights)
-        {
-            if (insight is null) continue;
-            var cur = insight.Current.Trim();
-            if (cur.Length > 0 && InsightMatcher.TryFindBounded(output, cur, StringComparison.OrdinalIgnoreCase, out _))
-                continue;
-            var orig = insight.Original.Trim();
-            if (orig.Length > 0 && InsightMatcher.TryFindBounded(output, orig, StringComparison.OrdinalIgnoreCase, out _))
-            {
-                insight.Current = insight.Original;
-                insight.ActiveVariant = "";
-                insight.SyncActiveState();
-                changed = true;
-                continue;
-            }
-            foreach (var alt in insight.Alternatives)
-            {
-                if (alt is null || string.IsNullOrWhiteSpace(alt.Text)) continue;
-                var altText = alt.Text.Trim();
-                if (InsightMatcher.TryFindBounded(output, altText, StringComparison.OrdinalIgnoreCase, out _))
-                {
-                    insight.Current = altText;
-                    insight.ActiveVariant = altText;
-                    insight.SyncActiveState();
-                    changed = true;
-                    break;
-                }
-            }
-        }
+            if (insight is not null && InsightTracker.FollowManualEdit(insight, before, after)) changed = true;
         if (changed)
             NotifyQuickInsightIndicatorsChanged();
     }

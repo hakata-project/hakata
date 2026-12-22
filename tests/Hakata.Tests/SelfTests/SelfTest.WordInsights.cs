@@ -760,7 +760,7 @@ public partial class SelfTest
                 host.UpdateLayout();
 
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
-                // Simulate a multi-word selection while InsightsVisible is true (sets hasFreshOutputSelection = true)
+                // Simulate a multi-word selection while InsightsVisible is true
                 outputBox.Focus();
                 outputBox.SelectionStart = 0;
                 outputBox.SelectionEnd = outputBox.Text!.Length;
@@ -1036,7 +1036,7 @@ public partial class SelfTest
     public void WordInsights_InsightMatcher_SelectionWhitespaceAndDefensiveChecks()
     {
         // Double-click selection often includes a trailing space: preserve it and capitalize cleanly
-        Assert.True(InsightMatcher.TryApplyVariant("Hello world", null, "greetings", 0, 6, out var selRes));
+        Assert.True(InsightMatcher.TryApplyVariant("Hello world", new WordInsight { Current = "Hello" }, "greetings", 0, 6, out var selRes));
         Assert.Equal("Greetings world", selRes.UpdatedText);
 
         // Defensive checks: empty candidate or text never matches

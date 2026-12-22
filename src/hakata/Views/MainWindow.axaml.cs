@@ -180,6 +180,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
         WindowGeometryHelper.RestoreGeometry(this, settingsService.Settings);
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.Source is Visual source && !WorkspaceView.IsVisualAncestorOf(source)) // clicks inside it are its own
+                WorkspaceView.TryCancelInsightPick();
+        }, RoutingStrategies.Tunnel);
 
         agoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         agoTimer.Tick += (_, _) => ViewModel.History.RefreshAgo();
@@ -336,7 +341,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             if (shortcut == ShortcutKey.None) return;
             // Never intercept AltGr (Ctrl+Alt on Windows) or non-primary OS modifiers.
             if (ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers)) return;
-            if (shortcut == ShortcutKey.Escape && !ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) && !shift && WorkspaceView.TryCloseWordInsightPopover())
+            if (shortcut == ShortcutKey.Escape && !ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) && !shift &&
+                (WorkspaceView.TryCloseWordInsightPopover() || WorkspaceView.TryCancelInsightPick()))
             {
                 e.Handled = true;
                 return;

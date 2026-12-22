@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>Impossible d'enregistrer le raccourci global {0} (il est peut-être déjà utilisé).</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>Sélection remplacée</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>Variante remplacée</value>
   </data>
@@ -4042,6 +4039,12 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>Sélectionnez l'expression à remplacer, puis cliquez sur Appliquer</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>Occurrences de « {0} » dans la traduction : {1}. Cliquez sur celle à remplacer.</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>Ce mot ne figure pas dans la traduction</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>Source définie sur {0}</value>

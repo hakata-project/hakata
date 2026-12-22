@@ -84,7 +84,14 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     [NotMapped, JsonIgnore]
     public List<WordInsight> Insights
     {
-        get => ReadList<WordInsight>(InsightsJson);
+        get
+        {
+            var insights = ReadList<WordInsight>(InsightsJson);
+            // Versions before focused lookups saved only full scans, and never wrote Original.
+            foreach (var insight in insights)
+                if (insight.Original.Length == 0 && insight.HasCurrent) insight.FromFullScan = true;
+            return insights;
+        }
         set => InsightsJson = JsonSerializer.Serialize(value);
     }
 

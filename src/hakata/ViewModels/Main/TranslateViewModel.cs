@@ -96,6 +96,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool alternativesFailed;
     [ObservableProperty] private bool insightsVisible;
     [ObservableProperty] private bool insightsFailed;
+    /// <summary>Set while the user has to click which of several identical words to replace.</summary>
+    [ObservableProperty] private InsightPick? insightPick;
     [ObservableProperty] private WordInsight? popoverInsight;
     [ObservableProperty] private bool popoverBusy;
     [ObservableProperty] private string popoverStatus = "";
@@ -239,6 +241,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         {
             if (disposed) return;
             OnPropertyChanged(nameof(UseSmartInsightApply));
+            OnPropertyChanged(nameof(AppliesInsightsWithAi));
             OnPropertyChanged(nameof(InsightApplyModeLabel));
             OnPropertyChanged(nameof(InsightApplyModeTip));
             OnPropertyChanged(nameof(CanSpeak));
@@ -391,6 +394,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(AlternativesTip));
         OnPropertyChanged(nameof(InsightsTip));
         OnPropertyChanged(nameof(UseSmartInsightApply));
+        OnPropertyChanged(nameof(AppliesInsightsWithAi));
         OnPropertyChanged(nameof(InsightApplyModeLabel));
         OnPropertyChanged(nameof(InsightApplyModeTip));
         SyncInsightsGlossaryState();
@@ -674,10 +678,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             if (settings.InsightsApplyMode == next) return;
             settingsService.TryMutate(s => s.InsightsApplyMode = next, Loc.T("VM_Translate_SettingsSaveFailed"), m => Status = m);
             OnPropertyChanged(nameof(UseSmartInsightApply));
+            OnPropertyChanged(nameof(AppliesInsightsWithAi));
             OnPropertyChanged(nameof(InsightApplyModeLabel));
             OnPropertyChanged(nameof(InsightApplyModeTip));
         }
     }
+
+    /// <summary>Whether a click on a variant really goes to the AI, which can also place a word the user has rewritten.</summary>
+    public bool AppliesInsightsWithAi => UseSmartInsightApply && settings.HasProvider;
 
     public string InsightApplyModeLabel => UseSmartInsightApply
         ? Loc.T("Workspace_InsightApplyMode_Smart")
@@ -763,7 +771,13 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(PopoverStepLabel));
     }
 
-    partial void OnInsightsChanged(List<WordInsight> value) => NotifyInsightIndicatorsChanged();
+    partial void OnInsightsChanged(List<WordInsight> value)
+    {
+        InsightPick = null;
+        foreach (var insight in value)
+            if (insight is not null) InsightTracker.Refresh(insight, OutputText);
+        NotifyInsightIndicatorsChanged();
+    }
 
     partial void OnInsightsVisibleChanged(bool value)
     {
@@ -829,6 +843,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     partial void OnIsStaleChanged(bool value)
     {
         if (!value) showingStaleStatus = false;
+        InsightPick = null;
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
         OnPropertyChanged(nameof(CanExportSound));
@@ -861,6 +876,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     partial void OnOutputTextChanged(string? oldValue, string newValue)
     {
+        InsightPick = null;
+        foreach (var insight in LoadedInsights())
+            InsightTracker.OnOutputChanged(insight, newValue ?? "");
         if (string.IsNullOrEmpty(oldValue) != string.IsNullOrEmpty(newValue))
         {
             OnPropertyChanged(nameof(OutputHintVisible));
@@ -881,7 +899,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         {
             CancelQuietAutoInsights();
             ClearBackTranslationState();
-            SyncInsightsWithManualOutputEdit(newValue);
+            FollowManualInsightEdits(oldValue ?? "", newValue ?? "");
             if (string.IsNullOrEmpty(newValue))
                 IsStale = false;
             if (isPartialFailure)
@@ -961,20 +979,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         else
         {
             foreach (var insight in insightsToReset)
-            {
-                if (insight is null) continue;
-                if (!string.IsNullOrWhiteSpace(insight.Original))
-                    insight.Current = insight.Original;
-                insight.ActiveVariant = "";
-                insight.SyncActiveState();
-            }
+                if (insight is not null) InsightTracker.Reset(insight, OutputText);
             if (PopoverInsight is { } pop && !insightsToReset.Contains(pop))
-            {
-                if (!string.IsNullOrWhiteSpace(pop.Original))
-                    pop.Current = pop.Original;
-                pop.ActiveVariant = "";
-                pop.SyncActiveState();
-            }
+                InsightTracker.Reset(pop, OutputText);
             if ((settings.SaveExtras || current.InsightsJson.Length > 0) && insightsToReset.Count > 0)
                 History.SaveInsights(current, insightsToReset);
         }
@@ -1060,6 +1067,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     partial void OnIsBusyChanged(bool value)
     {
+        InsightPick = null;
         OnPropertyChanged(nameof(NotBusy));
         OnPropertyChanged(nameof(IsStreamingToShown));
         TranslateCommand.NotifyCanExecuteChanged();

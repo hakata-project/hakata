@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>Globales Tastenkürzel {0} konnte nicht registriert werden (möglicherweise bereits belegt).</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>Auswahl ersetzt</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>Variante ersetzt</value>
   </data>
@@ -4042,6 +4039,12 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>Wählen Sie die zu ersetzende Phrase aus und klicken Sie auf „Anwenden“</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>Treffer für „{0}“ in der Übersetzung: {1}. Klicken Sie auf den richtigen.</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>Dieses Wort kommt in der Übersetzung nicht vor</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>Quelle auf {0} gesetzt</value>

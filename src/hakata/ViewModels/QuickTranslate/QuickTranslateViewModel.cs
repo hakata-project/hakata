@@ -367,6 +367,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     partial void OnTranslitTargetChanged(string value) => OnPropertyChanged(nameof(HasTranslitTarget));
     partial void OnIsBusyChanged(bool value)
     {
+        InsightPick = null;
         Notify(nameof(IsOutputStale), nameof(CanSpeak), nameof(CanInsert), nameof(ShowPasteButton));
         InsertCommand.NotifyCanExecuteChanged();
         NotifyQuickInsightsCanExecute();
@@ -381,16 +382,19 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
     static LangItem? FindByIso(List<LangItem> items, string iso) =>
         items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
 
-    partial void OnOutputTextChanged(string value)
+    partial void OnOutputTextChanged(string? oldValue, string newValue)
     {
+        InsightPick = null;
+        foreach (var insight in Insights)
+            if (insight is not null) InsightTracker.OnOutputChanged(insight, newValue ?? "");
         if (!IsBusy && !suppressQuickOutputEdit)
         {
             isPartialFailure = false;
             if (InsightsBusy)
                 CancelInsightsInFlight();
-            if (string.IsNullOrWhiteSpace(value) && InsightsVisible)
+            if (string.IsNullOrWhiteSpace(newValue) && InsightsVisible)
                 InsightsVisible = false;
-            SyncQuickInsightsWithManualOutputEdit(value ?? "");
+            FollowManualQuickInsightEdits(oldValue ?? "", newValue ?? "");
             if (lastEntry is not null && history is not null)
             {
                 outputDirty = true;
@@ -1085,7 +1089,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         RefreshSecretDetection(resetAllowed: secretConfigChanged);
         NotifyTierProperties();
         Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip),
-            nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
+            nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(AppliesInsightsWithAi), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
         OnPropertyChanged(nameof(CanSpeak));
         SyncQuickInsightsGlossaryState();
         NotifyQuickInsightsCanExecute();

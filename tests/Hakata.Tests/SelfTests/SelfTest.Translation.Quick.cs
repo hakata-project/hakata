@@ -345,7 +345,8 @@ public partial class SelfTest
             var caret1 = vm.ApplyInsightVariant(insight, "rascher", 12, 21);
             Assert.Equal(19, caret1);
             Assert.Equal("Das ist ein rascher Weg", vm.OutputText);
-            Assert.Equal("Replaced selection", vm.Status);
+            Assert.Equal("Replaced variant", vm.Status);
+            Assert.Equal("schneller", insight.Original); // the insight did not name its word, the selection did
 
             // 2. No selection: replace sibling variant ("rascher" -> "flink")
             var caret2 = vm.ApplyInsightVariant(insight, "flink", 0, 0);

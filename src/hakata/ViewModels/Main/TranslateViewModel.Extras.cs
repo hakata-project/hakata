@@ -15,8 +15,14 @@ public partial class TranslateViewModel
 {
     public const int MaxFocusPhraseChars = 160;
 
-    void UpdateExtraBusy() =>
+    /// <summary>The rewrite in flight replaces the whole translation, so the output box is read-only until it lands.</summary>
+    public bool IsApplyingInsight => applyInsightBusy;
+
+    void UpdateExtraBusy()
+    {
         IsExtraBusy = alternativesBusy || insightsBusy || backTranslationBusy || applyInsightBusy;
+        OnPropertyChanged(nameof(IsApplyingInsight));
+    }
 
     async Task RunExtraAsync(HistoryEntry? entry, Action<bool> setBusy, Func<bool> isCurrent,
         Func<Task> body, Action onCancel, Action<Exception> onError)
@@ -78,11 +84,11 @@ public partial class TranslateViewModel
 
     /// <summary>True when opening the inline word popover for <paramref name="phrase"/> can either
     /// show an already-cached insight immediately or start a fresh provider lookup.</summary>
-    public bool CanOpenPopoverForPhrase(string? phrase, bool fromOutput)
+    public bool CanOpenPopoverForPhrase(string? phrase, bool fromOutput, int outputStart = -1)
     {
         var trimmed = phrase?.Trim() ?? "";
         if (trimmed.Length == 0) return false;
-        if (FindCachedInsightForPhrase(trimmed, fromOutput) is not null) return true;
+        if (FindCachedInsightForPhrase(trimmed, fromOutput, outputStart) is not null) return true;
         return ExtrasEnabled;
     }
 
@@ -116,8 +122,9 @@ public partial class TranslateViewModel
     }
 
     /// <summary>Finds an already-loaded (or history-cached) <see cref="WordInsight"/> matching
-    /// <paramref name="phrase"/> so the inline word popover can open instantaneously at 0 tokens.</summary>
-    public WordInsight? FindCachedInsightForPhrase(string? phrase, bool fromOutput)
+    /// <paramref name="phrase"/> so the inline word popover can open instantaneously at 0 tokens.
+    /// <paramref name="outputStart"/> tells identical words of the translation apart; -1 when it is unknown.</summary>
+    public WordInsight? FindCachedInsightForPhrase(string? phrase, bool fromOutput, int outputStart = -1)
     {
         var trimmed = InsightMatcher.NormalizePhraseEdgePunctuation(phrase);
         if (trimmed.Length == 0 || IsStale) return null;
@@ -126,24 +133,10 @@ public partial class TranslateViewModel
             ? Insights
             : (History.Current?.Insights ?? []);
 
-        foreach (var insight in pool)
-        {
-            if (insight is null) continue;
-            if (!fromOutput)
-            {
-                if (string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Word), trimmed, StringComparison.OrdinalIgnoreCase))
-                    return insight;
-            }
-            else
-            {
-                if (string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Original), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.ActiveVariant), trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    insight.Alternatives.Any(a => a is not null && string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(a.Text), trimmed, StringComparison.OrdinalIgnoreCase)))
-                    return insight;
-            }
-        }
-        return null;
+        if (fromOutput)
+            return InsightMatcher.FindByOutputPhrase(pool, OutputText, trimmed, outputStart);
+        return pool.FirstOrDefault(i => i is not null &&
+            string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(i.Word), trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
     void CancelQuietAutoInsights()
@@ -329,7 +322,7 @@ public partial class TranslateViewModel
     /// <summary>Requests nuance variants specifically for a user-selected word or short phrase from
     /// either the source or translation box, merging the result into <see cref="Insights"/> without
     /// discarding previously loaded words. Returns the resulting insight (or a cached match immediately).</summary>
-    public async Task<WordInsight?> InsightsForPhraseAsync(string phrase, bool fromOutput, bool openCard = true, bool forceRefresh = false)
+    public async Task<WordInsight?> InsightsForPhraseAsync(string phrase, bool fromOutput, bool openCard = true, bool forceRefresh = false, int outputStart = -1)
     {
         var trimmed = phrase?.Trim() ?? "";
         if (trimmed.Length == 0) return null;
@@ -353,10 +346,12 @@ public partial class TranslateViewModel
             SyncInsightsGlossaryState();
         }
 
-        if (!forceRefresh && FindCachedInsightForPhrase(trimmed, fromOutput) is { } cached)
+        if (!forceRefresh && FindCachedInsightForPhrase(trimmed, fromOutput, outputStart) is { } cached)
         {
             cached.SyncActiveState();
             cached.SyncGlossaryState(settings.Options.Glossary, EffectiveFrom(ResolveSource("auto")), ResolveTarget(settings.TargetLang));
+            if (fromOutput && outputStart >= 0)
+                InsightTracker.PointAt(cached, OutputText, outputStart, trimmed.Length);
             PopoverInsight = cached;
             PopoverBusy = false;
             PopoverFailed = false;
@@ -395,6 +390,7 @@ public partial class TranslateViewModel
         var liveRoute = ActiveRoute;
         var routeOverride = HasSessionModelOverride ? liveRoute : null;
         var options = BuildInsightOptions(effectiveFrom, to, focusPhrase: trimmed, focusIsFromOutput: fromOutput);
+        var askedOutput = OutputText;
         WordInsight? resultInsight = null;
 
         await RunExtraAsync(entry, b => { insightsBusy = b; PopoverBusy = b; }, () => myGen == insightsGen, async () =>
@@ -404,6 +400,8 @@ public partial class TranslateViewModel
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
             var sameEntry = ReferenceEquals(entry, History.Current);
+            if (fromOutput && outputStart >= 0 && sameEntry && OutputText == askedOutput && fetched.Count > 0)
+                InsightTracker.BindToSelection(fetched[0], askedOutput, trimmed, outputStart);
             var existingPool = sameEntry && Insights.Count > 0 ? Insights : (entry?.Insights ?? []);
             var merged = MergeFocusedInsights(existingPool, fetched);
             if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
@@ -558,30 +556,41 @@ public partial class TranslateViewModel
     internal static List<WordInsight> MergeFocusedInsights(IReadOnlyList<WordInsight> existing, IReadOnlyList<WordInsight> focused)
     {
         if (focused.Count == 0) return existing.ToList();
-        var existingByWord = new Dictionary<string, WordInsight>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in existing)
-        {
-            if (item is null || string.IsNullOrWhiteSpace(item.Word)) continue;
-            existingByWord.TryAdd(item.Word.Trim(), item);
-        }
-
-        var result = new List<WordInsight>(focused.Count + existing.Count);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var incoming = new List<WordInsight>(focused.Count);
         foreach (var item in focused)
         {
             if (item is null || string.IsNullOrWhiteSpace(item.Word)) continue;
-            var key = item.Word.Trim();
-            if (!seen.Add(key)) continue;
-            if (existingByWord.TryGetValue(key, out var prev))
-                PreservePriorInsightState(prev, item);
-            result.Add(item);
+            if (incoming.Exists(i => IsSameWord(i, item))) continue;
+            foreach (var prev in existing)
+            {
+                if (prev is null || !IsSameWord(prev, item)) continue;
+                if (prev.FromFullScan) item.FromFullScan = true;
+                if (IsSameRendering(item, prev)) PreservePriorInsightState(prev, item);
+            }
+            incoming.Add(item);
         }
+
+        var result = new List<WordInsight>(incoming);
         foreach (var item in existing)
         {
             if (item is null || string.IsNullOrWhiteSpace(item.Word)) continue;
-            if (seen.Add(item.Word.Trim())) result.Add(item);
+            // An edited word stays next to a result for a different fragment: only it can revert the edit.
+            var isReplaced = incoming.Exists(i => IsSameWord(i, item) && (!item.CanRevertWord || IsSameRendering(i, item)));
+            var isDuplicate = result.Exists(i => IsSameWord(i, item) && IsSameRendering(i, item));
+            if (!isReplaced && !isDuplicate) result.Add(item);
         }
         return result;
+    }
+
+    static bool IsSameWord(WordInsight a, WordInsight b) =>
+        string.Equals(a.Word.Trim(), b.Word.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when both insights stand for the same word of the translation, not for two identical ones.</summary>
+    static bool IsSameRendering(WordInsight incoming, WordInsight prev)
+    {
+        if (!string.Equals(incoming.Current.Trim(), prev.Current.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+        if (incoming.OutputStart is null || incoming.OutputStart == prev.OutputStart) return true;
+        return prev.OutputStart is null && !InsightTracker.MayBelongToAnotherWord(prev);
     }
 
     static void PreservePriorInsightState(WordInsight prev, WordInsight incoming)
@@ -592,8 +601,8 @@ public partial class TranslateViewModel
             incoming.Original = prev.Original;
         if (prev.CanRevertWord && !string.IsNullOrWhiteSpace(prev.ActiveVariant))
             incoming.ActiveVariant = prev.ActiveVariant;
-        if (prev.FromFullScan)
-            incoming.FromFullScan = true;
+        incoming.OutputStart ??= prev.OutputStart;
+        incoming.HadIdenticalWords = prev.HadIdenticalWords;
 
         var altSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mergedAlts = new List<Alternative>(incoming.Alternatives.Count + prev.Alternatives.Count);
@@ -611,44 +620,18 @@ public partial class TranslateViewModel
         incoming.SyncActiveState();
     }
 
-    void SyncInsightsWithManualOutputEdit(string output)
+    IEnumerable<WordInsight> LoadedInsights()
     {
-        if (Insights.Count == 0 && PopoverInsight is null) return;
-        var changed = false;
-
-        bool TrySync(WordInsight? insight)
-        {
-            if (insight is null) return false;
-            var cur = insight.Current.Trim();
-            if (cur.Length > 0 && InsightMatcher.TryFindBounded(output, cur, StringComparison.OrdinalIgnoreCase, out _))
-                return false;
-            var orig = insight.Original.Trim();
-            if (orig.Length > 0 && InsightMatcher.TryFindBounded(output, orig, StringComparison.OrdinalIgnoreCase, out _))
-            {
-                insight.Current = insight.Original;
-                insight.ActiveVariant = "";
-                insight.SyncActiveState();
-                return true;
-            }
-            foreach (var alt in insight.Alternatives)
-            {
-                if (alt is null || string.IsNullOrWhiteSpace(alt.Text)) continue;
-                var altText = alt.Text.Trim();
-                if (InsightMatcher.TryFindBounded(output, altText, StringComparison.OrdinalIgnoreCase, out _))
-                {
-                    insight.Current = altText;
-                    insight.ActiveVariant = altText;
-                    insight.SyncActiveState();
-                    return true;
-                }
-            }
-            return false;
-        }
-
         foreach (var insight in Insights)
-            if (TrySync(insight)) changed = true;
-        if (PopoverInsight is { } pop && !Insights.Contains(pop) && TrySync(pop))
-            changed = true;
+            if (insight is not null) yield return insight;
+        if (PopoverInsight is { } pop && !Insights.Contains(pop)) yield return pop;
+    }
+
+    void FollowManualInsightEdits(string before, string after)
+    {
+        var changed = false;
+        foreach (var insight in LoadedInsights())
+            if (InsightTracker.FollowManualEdit(insight, before, after)) changed = true;
         if (changed) NotifyInsightIndicatorsChanged();
     }
 
@@ -759,8 +742,8 @@ public partial class TranslateViewModel
         return false;
     }
 
-    /// <summary>Substitutes a word-insight variant locally when a selection or matching phrase exists.
-    /// Does not append to the end of the text when no match is found.</summary>
+    /// <summary>Substitutes a word-insight variant locally. Of several identical words the selected one is replaced;
+    /// without a selection <see cref="InsightPick"/> asks the user to click the right one. Returns the new caret, or -1.</summary>
     public int ApplyInsightVariant(WordInsight? insight, string text, int selectionStart, int selectionEnd, bool fromPopover = false)
     {
         if (!CanApplyInsight || string.IsNullOrEmpty(text) || IsAlreadyActiveVariant(insight, text)) return -1;
@@ -769,41 +752,78 @@ public partial class TranslateViewModel
 
     int ApplyInsightVariantCore(WordInsight? insight, string text, int selectionStart, int selectionEnd, bool fromPopover = false)
     {
-        if (!InsightMatcher.TryApplyVariant(OutputText ?? "", insight, text, selectionStart, selectionEnd, out var result))
+        InsightPick = null;
+        if (insight is null) return -1;
+        if (!InsightMatcher.TryApplyVariant(OutputText, insight, text, selectionStart, selectionEnd, out var result))
         {
-            var msg = Loc.T("VM_Translate_SelectPhraseToReplace");
-            Status = msg;
+            var places = InsightTracker.FindPlaces(OutputText, insight);
+            if (places.Count > 0)
+            {
+                InsightPick = new InsightPick(insight, text, places);
+                Status = "";
+                return -1;
+            }
+            Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
             if (fromPopover)
             {
                 PopoverFailed = false;
-                PopoverStatus = msg;
+                PopoverStatus = Status;
             }
             return -1;
         }
 
-        var isReverting = insight is not null && !string.IsNullOrWhiteSpace(insight.Original) &&
-            string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
-        RecordAppliedVariant(insight, result.AppliedText, activeVariant: isReverting ? "" : text);
+        var isReverting = IsOriginalPhrase(insight, text);
         ApplyOutputChange(History.Current, result.UpdatedText);
+        InsightTracker.SetApplied(insight, OutputText, result.AppliedText, activeVariant: isReverting ? "" : text,
+            start: result.NewCaret - result.AppliedText.Length);
         if (settings.SaveExtras && Insights.Count > 0)
             History.SaveInsights(History.Current, Insights);
         NotifyInsightIndicatorsChanged();
-        Status = result.StatusMessage;
+        Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight.Word) : result.StatusMessage;
         if (fromPopover) PopoverStatus = "";
         return result.NewCaret;
+    }
+
+    internal static bool IsOriginalPhrase(WordInsight? insight, string text) =>
+        insight is not null && !string.IsNullOrWhiteSpace(insight.Original) &&
+        string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    public string InsightPickHint => InsightPick is { } pick
+        ? Loc.T("VM_Translate_PickInsightWord", pick.Insight.Current.Trim(), pick.Places.Count)
+        : "";
+
+    partial void OnInsightPickChanged(InsightPick? value) => OnPropertyChanged(nameof(InsightPickHint));
+
+    /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.
+    /// Returns the new caret, or -1.</summary>
+    public int PickInsightPlace(int start)
+    {
+        if (InsightPick is not { } pick || !CanApplyInsight) return -1;
+        pick.Insight.OutputStart = start;
+        return ApplyInsightVariantCore(pick.Insight, pick.Text, 0, 0);
+    }
+
+    [RelayCommand]
+    public void CancelInsightPick()
+    {
+        if (InsightPick is null) return;
+        InsightPick = null;
+        Status = Loc.T("VM_Translate_VariantApplyCancelled");
     }
 
     /// <summary>Applies a word-insight variant using either the configured <see cref="AppSettings.InsightsApplyMode"/>
     /// or a per-click <paramref name="useAiOverride"/> (e.g. Shift+Click flips Smart AI ↔ Instant Local).</summary>
     public async Task<bool> ApplyInsightVariantAsync(
-        WordInsight? insight, string text, bool? useAiOverride = null, bool fromPopover = false)
+        WordInsight? insight, string text, bool? useAiOverride = null, bool fromPopover = false,
+        int selectionStart = 0, int selectionEnd = 0)
     {
         if (IsBusy || IsExtraBusy || IsStale || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
         if (IsAlreadyActiveVariant(insight, text)) return false;
         var useAi = useAiOverride ?? (settings.InsightsApplyMode == InsightApplyMode.SmartAi);
         if (!useAi || !settings.HasProvider)
-            return ApplyInsightVariant(insight, text, 0, 0, fromPopover) >= 0;
+            return ApplyInsightVariant(insight, text, selectionStart, selectionEnd, fromPopover) >= 0;
 
+        InsightPick = null;
         var source = InputText?.Trim() ?? "";
         var existing = OutputText;
         var whatApplyVariant = Loc.T("VM_Translate_WhatApplyVariant");
@@ -838,21 +858,27 @@ public partial class TranslateViewModel
                     u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride));
                 if (disposed || myGen != applyInsightGen) return;
                 if (!ReferenceEquals(entry, History.Current)) return;
+                if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
+                {
+                    if (fromPopover) PopoverStatus = "";
+                    Status = Loc.T("VM_Translate_VariantApplyCancelled");
+                    return;
+                }
                 var trimmedUpdated = updated?.Trim() ?? "";
                 if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
                 {
-                    applied = ApplyInsightVariantCore(insight, text, 0, 0, fromPopover) >= 0;
+                    applied = ApplyInsightVariantCore(insight, text, selectionStart, selectionEnd, fromPopover) >= 0;
                     if (applied && fromPopover) PopoverStatus = "";
                     return;
                 }
 
-                var isReverting = insight is not null && !string.IsNullOrWhiteSpace(insight.Original) &&
-                    string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
+                var isReverting = IsOriginalPhrase(insight, text);
                 var rendered = isReverting
                     ? text
                     : InsightMatcher.ExtractSmartAppliedPhrase(existing, trimmedUpdated, text);
-                RecordAppliedVariant(insight, rendered, activeVariant: isReverting ? "" : text);
                 ApplyOutputChange(entry, trimmedUpdated);
+                if (insight is not null)
+                    InsightTracker.SetApplied(insight, OutputText, rendered, activeVariant: isReverting ? "" : text, start: null);
                 if (settings.SaveExtras && Insights.Count > 0)
                     History.SaveInsights(entry, Insights);
                 NotifyInsightIndicatorsChanged();
@@ -886,11 +912,11 @@ public partial class TranslateViewModel
 
     /// <summary>Reverts a single word back to its <see cref="WordInsight.Original"/> rendering.</summary>
     public async Task<bool> RevertInsightWordAsync(
-        WordInsight? insight, bool? useAiOverride = null, bool fromPopover = false)
+        WordInsight? insight, bool? useAiOverride = null, bool fromPopover = false, int selectionStart = 0, int selectionEnd = 0)
     {
         if (insight is null || !insight.CanRevertWord) return false;
         var original = insight.Original;
-        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, fromPopover);
+        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, fromPopover, selectionStart, selectionEnd);
         if (applied)
         {
             insight.Current = original;
@@ -900,16 +926,6 @@ public partial class TranslateViewModel
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
         }
         return applied;
-    }
-
-    static void RecordAppliedVariant(WordInsight? insight, string renderedCurrent, string activeVariant = "")
-    {
-        if (insight is null) return;
-        if (string.IsNullOrWhiteSpace(insight.Original) && !string.IsNullOrWhiteSpace(insight.Current))
-            insight.Original = insight.Current;
-        insight.Current = renderedCurrent;
-        insight.ActiveVariant = activeVariant;
-        insight.SyncActiveState();
     }
 
     /// <summary>Toggles a <c>Word → Variant</c> rule in the active profile's Glossary for the current language pair

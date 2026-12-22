@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>グローバルホットキー {0} を登録できませんでした（すでに使用されている可能性があります）。</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>選択範囲を置換しました</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>候補を適用しました</value>
   </data>
@@ -4042,6 +4039,12 @@
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>置き換える語句を選択してから「適用」をクリックしてください</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>訳文内の「{0}」: {1} 件。置き換える箇所をクリックしてください。</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>この語句は訳文にありません</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>元の言語を {0} に設定しました</value>

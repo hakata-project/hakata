@@ -22,21 +22,21 @@ public sealed class ArchitectureTests : SelfTestBase
     public void InsightMatcher_TryApplyVariant_ReplacesSelection()
     {
         var applied = InsightMatcher.TryApplyVariant(
-            "hello world",
-            insight: null,
+            "hello world, small world",
+            new WordInsight { Current = "world" },
             "planet",
             selectionStart: 6,
             selectionEnd: 11,
             out var result);
 
         Assert.True(applied);
-        Assert.Equal("hello planet", result.UpdatedText);
+        Assert.Equal("hello planet, small world", result.UpdatedText);
         Assert.Equal(12, result.NewCaret);
-        Assert.Equal("Replaced selection", result.StatusMessage);
+        Assert.Equal("Replaced variant", result.StatusMessage);
     }
 
     [Fact]
-    public void InsightMatcher_TryApplyVariant_ReplacesBoundedWordOrAlternative()
+    public void InsightMatcher_TryApplyVariant_ReplacesOnlyTheInsightsOwnWord()
     {
         var wordInsight = new WordInsight
         {
@@ -71,10 +71,9 @@ public sealed class ArchitectureTests : SelfTestBase
             selectionEnd: 0,
             out var altResult);
 
-        Assert.True(altApplied);
-        Assert.Equal("bright evening sky", altResult.UpdatedText);
-        Assert.Equal(14, altResult.NewCaret);
-        Assert.Equal("Replaced variant", altResult.StatusMessage);
+        // The insight's word is gone; a variant found elsewhere is another word.
+        Assert.False(altApplied);
+        Assert.Equal(default(ReplacementResult), altResult);
     }
 
     [Fact]

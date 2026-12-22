@@ -542,6 +542,28 @@ public partial class UiTests
                 Pump(4);
                 Assert.False(insightPopup.IsOpen);
                 Assert.True(main.ViewModel.Speak.IsSpeaking);
+
+                // 6. While the user chooses one of identical words -> Esc cancels only the choice.
+                main.ViewModel.OutputText = "hallo, hallo";
+                main.ViewModel.IsStale = false;
+                main.ViewModel.UseSmartInsightApply = false;
+                main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0);
+                Assert.NotNull(main.ViewModel.InsightPick);
+                Pump(4);
+                main.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Pump(4);
+                Assert.Null(main.ViewModel.InsightPick);
+                Assert.True(main.ViewModel.Speak.IsSpeaking);
+
+                // 7. So does a click outside the workspace.
+                main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0);
+                Assert.NotNull(main.ViewModel.InsightPick);
+                Pump(4);
+                var footer = main.FindControl<MainFooter>("FooterView")!;
+                main.MouseDown(footer.TranslatePoint(new Point(3, 3), main)!.Value, MouseButton.Left);
+                Pump(4);
+                Assert.Null(main.ViewModel.InsightPick);
+                Assert.Equal("hallo, hallo", main.ViewModel.OutputText);
                 main.ViewModel.Speak.IsSpeaking = false;
             }
             finally

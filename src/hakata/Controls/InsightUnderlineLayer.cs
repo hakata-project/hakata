@@ -20,8 +20,9 @@ public enum InsightMarkKind
     Active,
 }
 
-/// <summary>One resolved phrase span (possibly split across multiple wrapped lines) to render in <see cref="InsightUnderlineLayer"/>.</summary>
-public sealed record InsightMark(IReadOnlyList<Rect> LineRects, InsightMarkKind Kind, WordInsight Insight);
+/// <summary>One resolved phrase span (possibly split across multiple wrapped lines) to render in <see cref="InsightUnderlineLayer"/>.
+/// <paramref name="Start"/> is its position in the text, which tells identical words apart.</summary>
+public sealed record InsightMark(IReadOnlyList<Rect> LineRects, InsightMarkKind Kind, WordInsight Insight, int Start = 0);
 
 /// <summary>
 /// Lightweight, hit-test-transparent adorner rendered directly behind an editable <see cref="TextBox"/>
@@ -59,9 +60,13 @@ public sealed class InsightUnderlineLayer : Control
     /// preferring <see cref="InsightMarkKind.Active"/> then <see cref="InsightMarkKind.Applied"/>.</summary>
     public bool TryHitTest(Point localPoint, out WordInsight? insight)
     {
-        insight = null;
-        if (marks.Count == 0) return false;
+        insight = HitTestMark(localPoint)?.Insight;
+        return insight is not null;
+    }
 
+    /// <summary>Same as <see cref="TryHitTest"/>, but also tells which of several identical words was hit.</summary>
+    public InsightMark? HitTestMark(Point localPoint)
+    {
         InsightMark? best = null;
         foreach (var mark in marks)
         {
@@ -77,9 +82,7 @@ public sealed class InsightUnderlineLayer : Control
             }
         }
 
-        if (best is null) return false;
-        insight = best.Insight;
-        return true;
+        return best;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>No se pudo registrar el atajo global {0} (puede que ya esté en uso).</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>Selección reemplazada</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>Variante reemplazada</value>
   </data>
@@ -4042,6 +4039,12 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>Selecciona la frase que quieres reemplazar y haz clic en Aplicar</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>Coincidencias con «{0}» en la traducción: {1}. Haz clic en la que quieras reemplazar.</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>Esta palabra no está en la traducción</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>Origen establecido en {0}</value>

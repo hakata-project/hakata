@@ -37,6 +37,7 @@ public partial class QuickTranslateWindow : Window
     bool isCtrlPressed;
     readonly List<WordInsight> subscribedQuickInsights = [];
     WordInsight? hoveredQuickUnderlineInsight;
+    InsightPick? pickAtPointerPress;
     bool quickUnderlinesPending;
     readonly ShellPinSynchronizer shellPin;
     bool shellPlacementPending;
@@ -128,8 +129,16 @@ public partial class QuickTranslateWindow : Window
                 if (viewModel.IsBusy) outputScrollPin.Reset();
                 ScheduleQuickUnderlinesRefresh();
             }
+            else if (e.PropertyName == nameof(QuickTranslateViewModel.InsightPick))
+            {
+                if (viewModel.InsightPick is { } pick) ShowQuickInsightPick(pick);
+                UpdateQuickUnderlineCursor();
+                ScheduleQuickUnderlinesRefresh();
+            }
             else if (e.PropertyName == nameof(QuickTranslateViewModel.OutputText))
             {
+                // The text was replaced from outside: the old selection would cover other words.
+                if (!OutputBox.IsFocused) OutputBox.ClearSelection();
                 if (viewModel.IsBusy) outputScrollPin.ScrollToEndIfPinned();
                 ScheduleQuickUnderlinesRefresh();
             }
@@ -229,6 +238,8 @@ public partial class QuickTranslateWindow : Window
             }
         }, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, (_, e) => lastPointerShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnInsightPickPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnInsightPickPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         SourceBox.AddHandler(PointerPressedEvent, (_, _) =>
         {
             userInteractedWithSource = true;
@@ -261,13 +272,14 @@ public partial class QuickTranslateWindow : Window
         {
             if (ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
                 e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed &&
-                QuickOutputUnderlines.TryHitTest(e.GetPosition(QuickOutputUnderlines), out var hit) &&
-                hit is not null &&
+                QuickOutputUnderlines.HitTestMark(e.GetPosition(QuickOutputUnderlines)) is { } hit &&
                 DataContext is QuickTranslateViewModel qvm)
             {
                 e.Handled = true;
                 ClearQuickUnderlineHover();
-                qvm.PromoteInsightToTop(hit);
+                hit.Insight.OutputStart = hit.Start;
+                OutputBox.ClearSelection(); // the clicked word is meant now, not the selected one
+                qvm.PromoteInsightToTop(hit.Insight);
                 qvm.InsightsVisible = true;
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -333,6 +345,56 @@ public partial class QuickTranslateWindow : Window
             vm.PickModel(choice);
     }
 
+    void ShowQuickInsightPick(InsightPick pick)
+    {
+        OutputBox.Focus();
+        // After the layout, which the banner above the text changes.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (isClosed || !ReferenceEquals((DataContext as QuickTranslateViewModel)?.InsightPick, pick)) return;
+            var length = pick.Insight.Current.Trim().Length;
+            Rect? first = null;
+            foreach (var place in pick.Places)
+            {
+                if (!InsightUnderlineLayer.TryGetLineRects(OutputBox, place, length, OutputBox, out var rects)) continue;
+                if (OutputBox.TranslatePoint(rects[0].TopLeft, OutputScroll) is { } top &&
+                    top.Y >= 0 && top.Y + rects[0].Height <= OutputScroll.Viewport.Height)
+                    return;
+                first ??= rects[0];
+            }
+            if (first is { } rect) OutputBox.BringIntoView(rect);
+        }, DispatcherPriority.Loaded);
+    }
+
+    void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        pickAtPointerPress = null;
+        if (DataContext is not QuickTranslateViewModel { InsightPick: { } pick } vm || e.Source is not Visual source) return;
+        if (source.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null) return;
+
+        var isOnText = source.FindAncestorOfType<TextBox>(includeSelf: true) == OutputBox;
+        if (isOnText && e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed &&
+            QuickOutputUnderlines.HitTestMark(e.GetPosition(QuickOutputUnderlines)) is { } mark)
+        {
+            e.Handled = true;
+            if (vm.PickInsightPlace(mark.Start))
+                OutputBox.CaretIndex = mark.Start + pick.Insight.Current.Trim().Length;
+            return;
+        }
+        pickAtPointerPress = pick;
+    }
+
+    /// <summary>A click anywhere else cancels the choice. Only on release, because hiding the banner moves the button
+    /// under the pointer; and not when that click has started another choice.</summary>
+    void OnInsightPickPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (DataContext is QuickTranslateViewModel vm && pickAtPointerPress is { } pick && ReferenceEquals(vm.InsightPick, pick))
+            vm.CancelInsightPick();
+        pickAtPointerPress = null;
+    }
+
+    static int SelectionStart(TextBox box) => Math.Min(box.SelectionStart, box.SelectionEnd);
+
     static string? GetValidQuickSelection(TextBox box)
     {
         var text = box.Text;
@@ -369,7 +431,7 @@ public partial class QuickTranslateWindow : Window
         var phrase = GetValidQuickSelection(OutputBox);
         QuickOutputNuancesItem.IsEnabled = phrase is not null &&
                                            DataContext is QuickTranslateViewModel vm &&
-                                           vm.CanOpenPhraseInsights(phrase, fromOutput: true);
+                                           vm.CanOpenPhraseInsights(phrase, fromOutput: true, SelectionStart(OutputBox));
     }
 
     void OnQuickSourceCut(object? sender, RoutedEventArgs e) => SourceBox.Cut();
@@ -393,7 +455,7 @@ public partial class QuickTranslateWindow : Window
     {
         if (DataContext is not QuickTranslateViewModel vm) return;
         if (GetValidQuickSelection(OutputBox) is not { } phrase) return;
-        await SafeUi.Guard(() => vm.InsightsForPhraseAsync(phrase, fromOutput: true));
+        await SafeUi.Guard(() => vm.InsightsForPhraseAsync(phrase, fromOutput: true, SelectionStart(OutputBox)));
     }
 
     (string Phrase, bool FromOutput)? GetFocusedQuickSelection()
@@ -433,7 +495,7 @@ public partial class QuickTranslateWindow : Window
         var shiftFlip = lastPointerShift;
         lastPointerShift = false;
         bool? useAiOverride = shiftFlip ? !vm.UsesSmartInsightApply : null;
-        await SafeUi.Guard(() => vm.RevertInsightWordAsync(insight, useAiOverride));
+        await SafeUi.Guard(() => vm.RevertInsightWordAsync(insight, useAiOverride, OutputBox.SelectionStart, OutputBox.SelectionEnd));
     }
 
     void SyncQuickInsightItemSubscriptions(QuickTranslateViewModel vm)
@@ -477,6 +539,11 @@ public partial class QuickTranslateWindow : Window
         if (e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed || IsAnyDropDownOpen)
         {
             ClearQuickUnderlineHover();
+            return;
+        }
+        if (DataContext is QuickTranslateViewModel { InsightPick: not null })
+        {
+            OutputBox.Cursor = QuickOutputUnderlines.HitTestMark(e.GetPosition(QuickOutputUnderlines)) is not null ? HandCursor : null;
             return;
         }
         if (QuickOutputUnderlines.TryHitTest(e.GetPosition(QuickOutputUnderlines), out var hit) && hit is not null)
@@ -528,21 +595,30 @@ public partial class QuickTranslateWindow : Window
             return;
         }
         var outputText = OutputBox.Text ?? "";
+        var pick = vm.InsightPick;
         var marks = new List<InsightMark>(vm.Insights.Count);
         var used = new List<(int Start, int End)>(vm.Insights.Count);
 
         void TryAdd(WordInsight insight, InsightMarkKind kind)
         {
-            if (!InsightMatcher.TryFindSpan(outputText, insight, out var start, out var length)) return;
-            var end = start + length;
-            foreach (var (s, e) in used)
-                if (start < e && end > s) return;
-            if (!InsightUnderlineLayer.TryGetLineRects(OutputBox, start, length, QuickOutputUnderlines, out var rects))
-                return;
-            used.Add((start, end));
-            marks.Add(new InsightMark(rects, kind, insight));
+            var length = insight.Current.Trim().Length;
+            foreach (var start in pick?.Places ?? InsightTracker.FindShownPlaces(outputText, insight))
+            {
+                var end = start + length;
+                if (used.Exists(span => start < span.End && end > span.Start)) continue;
+                if (!InsightUnderlineLayer.TryGetLineRects(OutputBox, start, length, QuickOutputUnderlines, out var rects))
+                    continue;
+                used.Add((start, end));
+                marks.Add(new InsightMark(rects, kind, insight, start));
+            }
         }
 
+        if (pick is not null)
+        {
+            TryAdd(pick.Insight, InsightMarkKind.Active);
+            QuickOutputUnderlines.SetMarks(marks);
+            return;
+        }
         if (hoveredQuickUnderlineInsight is not null)
             TryAdd(hoveredQuickUnderlineInsight, InsightMarkKind.Active);
         foreach (var item in vm.Insights)
@@ -887,6 +963,13 @@ public partial class QuickTranslateWindow : Window
             // Let open dropdowns or flyouts handle Escape / Enter natively.
             if (IsAnyDropDownOpen) return;
 
+            if (e.Key == Key.Escape && vm.InsightPick is not null)
+            {
+                e.Handled = true;
+                vm.CancelInsightPick(); // the first Escape must not close the window
+                return;
+            }
+
             var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             var meta = e.KeyModifiers.HasFlag(KeyModifiers.Meta);
             var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
@@ -914,7 +997,7 @@ public partial class QuickTranslateWindow : Window
                 e.Handled = true;
                 if (GetFocusedQuickSelection() is { } sel)
                 {
-                    await vm.InsightsForPhraseAsync(sel.Phrase, sel.FromOutput);
+                    await vm.InsightsForPhraseAsync(sel.Phrase, sel.FromOutput, SelectionStart(sel.FromOutput ? OutputBox : SourceBox));
                     return;
                 }
                 await vm.InsightsAsync();

@@ -29,7 +29,6 @@ public partial class TranslationWorkspace : UserControl
     readonly DispatcherTimer underlineTipTimer;
     TranslateViewModel? attachedVm;
     bool isExportingSound;
-    bool hasFreshOutputSelection;
     bool bringCardIntoViewOnOpen;
     bool lastPointerShift;
     bool isPointerSelecting;
@@ -56,6 +55,7 @@ public partial class TranslationWorkspace : UserControl
     WordInsight? hoveredOverviewInsight;
     WordInsight? hoveredOutputUnderlineInsight;
     int popoverKbIndex = -1;
+    InsightPick? pickAtPointerPress;
     bool underlineRefreshPending;
 
     internal TextBox InputTextBox => InputBox;
@@ -69,6 +69,8 @@ public partial class TranslationWorkspace : UserControl
         OutputNuancesItem.InputGesture = nuanceGesture;
         SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWorkspacePointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnInsightPickPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnInsightPickPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, OnWorkspaceKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnWorkspaceKeyUp, RoutingStrategies.Tunnel);
         WordInsightPopoverRoot.AddHandler(PointerPressedEvent, OnWorkspacePointerPressed, RoutingStrategies.Tunnel);
@@ -119,7 +121,8 @@ public partial class TranslationWorkspace : UserControl
         {
             if (e.Property == TextBox.TextProperty)
             {
-                hasFreshOutputSelection = false;
+                // The text was replaced from outside: the old selection would cover other words.
+                if (!OutputBox.IsFocused) OutputBox.ClearSelection();
                 if (activeSelectionFromOutput) activeSelectedPhrase = "";
                 UpdateSelectionNuancePill(fromOutput: true);
                 ScheduleInsightUnderlinesRefresh();
@@ -128,8 +131,6 @@ public partial class TranslationWorkspace : UserControl
             }
             else if (e.Property == TextBox.SelectionStartProperty || e.Property == TextBox.SelectionEndProperty)
             {
-                if (OutputBox.IsFocused && DataContext is TranslateViewModel { InsightsVisible: true })
-                    hasFreshOutputSelection = OutputBox.SelectionStart != OutputBox.SelectionEnd;
                 UpdateSelectionNuancePill(fromOutput: true);
             }
         };
@@ -179,6 +180,9 @@ public partial class TranslationWorkspace : UserControl
             if (attachedVm is not null)
             {
                 attachedVm.IsPopoverOpen = false;
+                // The word was pointed at for this popover only; a later click in the overview card means no particular word.
+                if (attachedVm.PopoverInsight is { CanRevertWord: false } untouched)
+                    untouched.OutputStart = null;
                 if (attachedVm.PopoverBusy)
                     attachedVm.CancelPopoverInsights();
             }
@@ -260,11 +264,11 @@ public partial class TranslationWorkspace : UserControl
             if (ReferenceEquals(box, OutputBox) &&
                 ShortcutPlatform.HasPrimaryModifier(e.KeyModifiers) &&
                 e.GetCurrentPoint(box).Properties.IsLeftButtonPressed &&
-                OutputInsightUnderlines.TryHitTest(e.GetPosition(OutputInsightUnderlines), out var hitInsight) &&
-                hitInsight is not null)
+                OutputInsightUnderlines.HitTestMark(e.GetPosition(OutputInsightUnderlines)) is { } hitMark)
             {
                 e.Handled = true;
-                InspectInsightInPopover(hitInsight);
+                OutputBox.ClearSelection(); // the clicked word is meant now, not the selected one
+                InspectInsightInPopover(hitMark.Insight, hitMark.Start);
                 return;
             }
             if (e.GetCurrentPoint(box).Properties.IsLeftButtonPressed)
@@ -311,6 +315,13 @@ public partial class TranslationWorkspace : UserControl
                  or nameof(TranslateViewModel.IsStale))
         {
             ScheduleInsightUnderlinesRefresh();
+        }
+        else if (e.PropertyName == nameof(TranslateViewModel.InsightPick))
+        {
+            if (attachedVm?.InsightPick is { } pick) ShowInsightPick(pick);
+            UpdateOutputUnderlineCursor();
+            ScheduleInsightUnderlinesRefresh();
+            RefreshSelectionPillVisibility();
         }
 
         if (WordInsightPopup.IsOpen && attachedVm is { } vm)
@@ -436,7 +447,7 @@ public partial class TranslationWorkspace : UserControl
             _ = SafeUi.Guard(async () =>
             {
                 EnsurePopoverKeyboardFocus();
-                if (await vm.RevertInsightWordAsync(insight, useAi, fromPopover: true))
+                if (await vm.RevertInsightWordAsync(insight, useAi, fromPopover: true, OutputBox.SelectionStart, OutputBox.SelectionEnd))
                     UpdatePopoverAnchorAfterRevert(insight);
                 RepositionWordInsightPopup();
                 EnsurePopoverKeyboardFocus();
@@ -615,6 +626,72 @@ public partial class TranslationWorkspace : UserControl
     void OnWorkspacePointerPressed(object? sender, PointerPressedEventArgs e) =>
         lastPointerShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
+    // ---- choosing one of several identical words --------------------------
+
+    void ShowInsightPick(InsightPick pick)
+    {
+        CloseWordInsightPopover(); // it would cover the words to choose from
+        OutputBox.Focus();
+        // After the layout, which the banner above the text changes.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(attachedVm?.InsightPick, pick)) return;
+            var length = pick.Insight.Current.Trim().Length;
+            foreach (var place in pick.Places)
+                if (IsSpanVisible(place, length)) return;
+            ScrollSpanIntoView(OutputBox, OutputScroll, pick.Places[0], length);
+        }, DispatcherPriority.Loaded);
+    }
+
+    bool IsSpanVisible(int start, int length) =>
+        TryGetSelectionRect(OutputBox, start, start + length, out var presenter, out var rect) &&
+        presenter.TranslatePoint(rect.TopLeft, OutputScroll) is { } top &&
+        presenter.TranslatePoint(rect.BottomLeft, OutputScroll) is { } bottom &&
+        top.Y >= 0 && bottom.Y <= OutputScroll.Viewport.Height;
+
+    void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        pickAtPointerPress = null;
+        if (attachedVm is not { InsightPick: { } pick } vm || e.Source is not Visual source) return;
+        if (source.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null) return;
+
+        var isOnText = source.FindAncestorOfType<TextBox>(includeSelf: true) == OutputBox;
+        if (isOnText && e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed &&
+            OutputInsightUnderlines.HitTestMark(e.GetPosition(OutputInsightUnderlines)) is { } mark)
+        {
+            e.Handled = true;
+            var caret = vm.PickInsightPlace(mark.Start);
+            if (caret >= 0) SetOutputCaret(caret);
+            return;
+        }
+        pickAtPointerPress = pick;
+    }
+
+    /// <summary>A click anywhere else cancels the choice. Only on release, because hiding the banner moves the button
+    /// under the pointer; and not when that click has started another choice.</summary>
+    void OnInsightPickPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (pickAtPointerPress is { } pick && ReferenceEquals(attachedVm?.InsightPick, pick))
+            attachedVm?.CancelInsightPick();
+        pickAtPointerPress = null;
+    }
+
+    internal bool TryCancelInsightPick()
+    {
+        if (attachedVm?.InsightPick is null) return false;
+        attachedVm.CancelInsightPick();
+        return true;
+    }
+
+    void SetOutputCaret(int caret)
+    {
+        OutputBox.SelectionStart = caret;
+        OutputBox.SelectionEnd = caret;
+        OutputBox.CaretIndex = caret;
+    }
+
+    static int SelectionStart(TextBox box) => Math.Min(box.SelectionStart, box.SelectionEnd);
+
     static string? GetValidSelection(TextBox box, int maxLen = MaxPillSelectionChars)
     {
         var text = box.Text;
@@ -660,8 +737,9 @@ public partial class TranslationWorkspace : UserControl
     void RefreshSelectionPillVisibility()
     {
         if (isPointerSelecting || suppressSelectionPill || activeSelectedPhrase.Length == 0 ||
+            attachedVm?.InsightPick is not null ||
             DataContext is not TranslateViewModel vm ||
-            !vm.CanOpenPopoverForPhrase(activeSelectedPhrase, activeSelectionFromOutput))
+            !vm.CanOpenPopoverForPhrase(activeSelectedPhrase, activeSelectionFromOutput, SelectionStart(OutputBox)))
         {
             HideSelectionPills();
             return;
@@ -690,7 +768,7 @@ public partial class TranslationWorkspace : UserControl
         var pillLabel = activeSelectionFromOutput ? OutputSelectionNuanceLabel : InputSelectionNuanceLabel;
         var otherPill = activeSelectionFromOutput ? InputSelectionNuancePill : OutputSelectionNuancePill;
 
-        var cached = vm.FindCachedInsightForPhrase(activeSelectedPhrase, activeSelectionFromOutput);
+        var cached = vm.FindCachedInsightForPhrase(activeSelectedPhrase, activeSelectionFromOutput, SelectionStart(OutputBox));
         pillLabel.Text = cached is { Alternatives.Count: > 0 }
             ? Loc.T("Workspace_SelectionNuancePillCachedText", cached.Alternatives.Count)
             : Loc.T("Workspace_SelectionNuancePillText");
@@ -798,13 +876,13 @@ public partial class TranslationWorkspace : UserControl
         if (DataContext is not TranslateViewModel vm || vm.IsBusy || vm.IsStale) return false;
         if (GetActiveSelectionForInsights() is { } sel)
         {
-            if (!vm.CanOpenPopoverForPhrase(sel.Phrase, sel.FromOutput)) return false;
+            if (!vm.CanOpenPopoverForPhrase(sel.Phrase, sel.FromOutput, SelectionStart(OutputBox))) return false;
             await OpenWordInsightPopoverAsync(sel.Phrase, sel.FromOutput);
             return true;
         }
-        if (TryFindInsightAtCaret(vm) is { } caretInsight)
+        if (TryFindInsightAtCaret(vm, out var outputStart) is { } caretInsight)
         {
-            InspectInsightInPopover(caretInsight);
+            InspectInsightInPopover(caretInsight, outputStart);
             return true;
         }
         if (vm.ExtrasEnabled && vm.InsightsCommand.CanExecute(null))
@@ -816,8 +894,9 @@ public partial class TranslationWorkspace : UserControl
         return false;
     }
 
-    WordInsight? TryFindInsightAtCaret(TranslateViewModel vm)
+    WordInsight? TryFindInsightAtCaret(TranslateViewModel vm, out int? outputStart)
     {
+        outputStart = null;
         if (vm.IsStale || vm.Insights.Count == 0) return null;
 
         if (OutputBox.IsFocused)
@@ -827,9 +906,13 @@ public partial class TranslationWorkspace : UserControl
             foreach (var insight in vm.Insights)
             {
                 if (insight is null) continue;
-                if (InsightMatcher.TryFindSpan(text, insight, out var start, out var len) &&
-                    caret >= start && caret <= start + len)
+                var length = insight.Current.Trim().Length;
+                foreach (var place in InsightTracker.FindShownPlaces(text, insight))
+                {
+                    if (caret < place || caret > place + length) continue;
+                    outputStart = place;
                     return insight;
+                }
             }
         }
         else if (InputBox.IsFocused)
@@ -850,9 +933,9 @@ public partial class TranslationWorkspace : UserControl
     async Task OpenWordInsightPopoverAsync(string phrase, bool fromOutput, (int Start, int End)? explicitSpan = null)
     {
         if (DataContext is not TranslateViewModel vm) return;
-        if (!vm.CanOpenPopoverForPhrase(phrase, fromOutput)) return;
         var box = fromOutput ? OutputBox : InputBox;
-        var spanStart = explicitSpan?.Start ?? Math.Min(box.SelectionStart, box.SelectionEnd);
+        var spanStart = explicitSpan?.Start ?? SelectionStart(box);
+        if (!vm.CanOpenPopoverForPhrase(phrase, fromOutput, spanStart)) return;
         var spanEnd = explicitSpan?.End ?? Math.Max(box.SelectionStart, box.SelectionEnd);
         lastPopoverPhrase = phrase;
         lastPopoverFromOutput = fromOutput;
@@ -863,7 +946,7 @@ public partial class TranslationWorkspace : UserControl
 
         // Start lookup first so synchronous cache hit / busy state / rejection settles BEFORE opening,
         // eliminating a 1-frame flash of a previous word and preventing empty popovers on secret blocks.
-        var lookupTask = vm.InsightsForPhraseAsync(phrase, fromOutput, openCard: false);
+        var lookupTask = vm.InsightsForPhraseAsync(phrase, fromOutput, openCard: false, outputStart: spanStart);
         if (vm.HasPopoverInsight || vm.PopoverBusy || vm.HasPopoverStatus)
             ShowWordInsightPopoverForSpan(fromOutput, spanStart, spanEnd);
         await lookupTask;
@@ -885,14 +968,7 @@ public partial class TranslationWorkspace : UserControl
         if (trimmed.Length == 0) return false;
         if (!fromOutput)
             return string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Word), trimmed, StringComparison.OrdinalIgnoreCase);
-        if (string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), trimmed, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Original), trimmed, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.ActiveVariant), trimmed, StringComparison.OrdinalIgnoreCase))
-            return true;
-        foreach (var alt in insight.Alternatives)
-            if (alt is not null && string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(alt.Text), trimmed, StringComparison.OrdinalIgnoreCase))
-                return true;
-        return false;
+        return string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), trimmed, StringComparison.OrdinalIgnoreCase);
     }
 
     void UpdatePopoverMaxWidth()
@@ -948,6 +1024,7 @@ public partial class TranslationWorkspace : UserControl
             OutputScroll.UpdateLayout();
         }
 
+        attachedVm?.CancelInsightPick();
         popoverAnchorFromOutput = fromOutput;
         popoverAnchorStart = Math.Min(spanStart, spanEnd);
         popoverAnchorEnd = Math.Max(spanStart, spanEnd);
@@ -1130,12 +1207,14 @@ public partial class TranslationWorkspace : UserControl
     }
 
     /// <summary>Opens the rich inline popover for an overview row directly under its matching phrase
-    /// in the translation (or source fallback) at 0 extra tokens.</summary>
-    internal void InspectInsightInPopover(WordInsight insight)
+    /// in the translation (or source fallback) at 0 extra tokens. <paramref name="outputStart"/> is the word the user
+    /// pointed at, if any.</summary>
+    internal void InspectInsightInPopover(WordInsight insight, int? outputStart = null)
     {
         if (DataContext is not TranslateViewModel vm || vm.IsBusy || vm.IsStale || !vm.HasOutput) return;
         HideSelectionPills();
         CloseWordInsightPopover();
+        if (outputStart is not null) insight.OutputStart = outputStart;
 
         vm.PopoverInsight = insight;
         vm.PopoverBusy = false;
@@ -1164,18 +1243,22 @@ public partial class TranslationWorkspace : UserControl
     static bool AnchorSpanMatchesInsight(string text, int start, int end, WordInsight? insight, bool fromOutput)
     {
         if (insight is null || end <= start || start < 0 || end > text.Length) return false;
-        return fromOutput
-            ? SelectionMatchesInsight(text, start, end, insight)
-            : string.Equals(
-                InsightMatcher.NormalizePhraseEdgePunctuation(text[start..end]),
-                InsightMatcher.NormalizePhraseEdgePunctuation(insight.Word),
-                StringComparison.OrdinalIgnoreCase);
+        return string.Equals(
+            InsightMatcher.NormalizePhraseEdgePunctuation(text[start..end]),
+            InsightMatcher.NormalizePhraseEdgePunctuation(fromOutput ? insight.Current : insight.Word),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     void ResolveEffectivePopoverSpan(string text, out int start, out int end)
     {
         start = popoverAnchorStart;
         end = popoverAnchorEnd;
+        if (popoverAnchorFromOutput && DataContext is TranslateViewModel { PopoverInsight: { OutputStart: { } known } inspected })
+        {
+            start = known;
+            end = known + inspected.Current.Trim().Length;
+            return;
+        }
         // Preserve the exact occurrence the user selected (important when the same word appears twice)
         // and only fall back to searching the whole text if the span no longer matches after an edit.
         if (DataContext is TranslateViewModel { PopoverInsight: { } activeInsight } &&
@@ -1264,10 +1347,7 @@ public partial class TranslationWorkspace : UserControl
             if (e.Property != IsVisibleProperty) return;
             if (ReferenceEquals(card, InsightsPanel))
             {
-                if (!card.IsVisible)
-                    hasFreshOutputSelection = false;
-                else
-                    CloseWordInsightPopover();
+                if (card.IsVisible) CloseWordInsightPopover();
             }
             if (!card.IsVisible) return;
             var vm = DataContext as TranslateViewModel;
@@ -1325,7 +1405,7 @@ public partial class TranslationWorkspace : UserControl
         var validPhrase = GetValidSelection(OutputBox, TranslateViewModel.MaxFocusPhraseChars);
         OutputNuancesItem.IsEnabled = validPhrase is not null &&
                                       DataContext is TranslateViewModel vm &&
-                                      vm.CanOpenPopoverForPhrase(validPhrase, fromOutput: true);
+                                      vm.CanOpenPopoverForPhrase(validPhrase, fromOutput: true, SelectionStart(OutputBox));
     }
 
     void OnContextFlyoutClosed(object? sender, EventArgs e) => RefreshSelectionPillVisibility();
@@ -1474,18 +1554,23 @@ public partial class TranslationWorkspace : UserControl
         var insight = FindInsightContext(control) ?? vm?.PopoverInsight;
         if (insight is null) return;
         var text = OutputBox.Text ?? "";
-        if (!InsightMatcher.TryFindSpan(text, insight, out var start, out var length))
+        var places = InsightTracker.FindPlaces(text, insight);
+        if (places.Count == 0)
         {
             if (vm is not null) vm.Status = Loc.T("VM_Translate_PhraseNotFoundInText", insight.Current);
             return;
         }
+        var length = insight.Current.Trim().Length;
+        var isKnown = InsightTracker.TryFindTarget(text, insight, 0, 0, out var start);
+        if (!isKnown) start = places[0];
         CloseWordInsightPopover();
         suppressSelectionPill = true;
         HideSelectionPills();
         ScrollSpanIntoView(OutputBox, OutputScroll, start, length);
         OutputBox.Focus();
         OutputBox.CaretIndex = start + length;
-        OutputBox.SelectionStart = start;
+        // Selecting one of several identical words would make it the one to replace.
+        OutputBox.SelectionStart = isKnown ? start : start + length;
         OutputBox.SelectionEnd = start + length;
     }
 
@@ -1507,14 +1592,12 @@ public partial class TranslationWorkspace : UserControl
     async Task ApplyVariantDirectAsync(WordInsight? insight, Alternative alt, bool fromPopover, bool shiftFlip)
     {
         if (DataContext is not TranslateViewModel vm) return;
-        var hadFreshSelection = hasFreshOutputSelection;
-        hasFreshOutputSelection = false;
-
         var preferAi = shiftFlip ? !vm.UseSmartInsightApply : vm.UseSmartInsightApply;
         if (preferAi && vm.HasProvider)
         {
             if (fromPopover) EnsurePopoverKeyboardFocus();
-            await vm.ApplyInsightVariantAsync(insight, alt.Text, useAiOverride: true, fromPopover: fromPopover);
+            await vm.ApplyInsightVariantAsync(insight, alt.Text, useAiOverride: true, fromPopover: fromPopover,
+                OutputBox.SelectionStart, OutputBox.SelectionEnd);
             if (fromPopover)
             {
                 RepositionWordInsightPopup();
@@ -1523,49 +1606,14 @@ public partial class TranslationWorkspace : UserControl
             return;
         }
 
-        var selStart = OutputBox.SelectionStart;
-        var selEnd = OutputBox.SelectionEnd;
-        var localCaret = -1;
-
-        // In Instant Local mode, if the user selected the exact matching word (e.g. a specific occurrence of a
-        // repeated word), replace that selection; otherwise match the insight's own Current/Original phrase first
-        // so a wider multi-word selection never gets overwritten by a single-word variant.
-        var usedSelectionStart = -1;
-        if (selStart != selEnd && SelectionMatchesInsight(OutputBox.Text, selStart, selEnd, insight))
+        var caret = vm.ApplyInsightVariant(insight, alt.Text, OutputBox.SelectionStart, OutputBox.SelectionEnd, fromPopover);
+        if (caret < 0) return;
+        if (fromPopover && popoverAnchorFromOutput && insight?.OutputStart is { } start)
         {
-            localCaret = vm.ApplyInsightVariant(insight, alt.Text, selStart, selEnd, fromPopover: fromPopover);
-            if (localCaret >= 0) usedSelectionStart = Math.Min(selStart, selEnd);
+            popoverAnchorStart = start;
+            popoverAnchorEnd = caret;
         }
-
-        if (localCaret < 0 && fromPopover && popoverAnchorFromOutput &&
-            AnchorSpanMatchesInsight(OutputBox.Text ?? "", popoverAnchorStart, popoverAnchorEnd, insight!, fromOutput: true))
-        {
-            localCaret = vm.ApplyInsightVariant(insight, alt.Text, popoverAnchorStart, popoverAnchorEnd, fromPopover: fromPopover);
-            if (localCaret >= 0) usedSelectionStart = popoverAnchorStart;
-        }
-
-        if (localCaret < 0)
-            localCaret = vm.ApplyInsightVariant(insight, alt.Text, 0, 0, fromPopover: fromPopover);
-
-        if (localCaret < 0 && selStart != selEnd && hadFreshSelection)
-        {
-            localCaret = vm.ApplyInsightVariant(insight, alt.Text, selStart, selEnd, fromPopover: fromPopover);
-            if (localCaret >= 0) usedSelectionStart = Math.Min(selStart, selEnd);
-        }
-
-        if (localCaret < 0) return;
-        if (fromPopover && popoverAnchorFromOutput && usedSelectionStart >= 0)
-        {
-            var text = OutputBox.Text ?? "";
-            var start = Math.Clamp(usedSelectionStart, 0, localCaret);
-            while (start < localCaret && start < text.Length && InsightMatcher.IsTrimPunctuation(text[start]))
-                start++;
-            popoverAnchorStart = start < localCaret ? start : usedSelectionStart;
-            popoverAnchorEnd = localCaret;
-        }
-        OutputBox.SelectionStart = localCaret;
-        OutputBox.SelectionEnd = localCaret;
-        OutputBox.CaretIndex = localCaret;
+        SetOutputCaret(caret);
         if (fromPopover)
             RepositionWordInsightPopup();
         else
@@ -1585,7 +1633,7 @@ public partial class TranslationWorkspace : UserControl
         await SafeUi.Guard(async () =>
         {
             if (fromPopover) EnsurePopoverKeyboardFocus();
-            var reverted = await vm.RevertInsightWordAsync(insight, useAi, fromPopover);
+            var reverted = await vm.RevertInsightWordAsync(insight, useAi, fromPopover, OutputBox.SelectionStart, OutputBox.SelectionEnd);
             if (fromPopover)
             {
                 if (reverted) UpdatePopoverAnchorAfterRevert(insight);
@@ -1674,6 +1722,11 @@ public partial class TranslationWorkspace : UserControl
             OutputBox.ContextFlyout?.IsOpen == true)
         {
             ClearOutputUnderlineHover();
+            return;
+        }
+        if (attachedVm?.InsightPick is not null)
+        {
+            OutputBox.Cursor = OutputInsightUnderlines.HitTestMark(e.GetPosition(OutputInsightUnderlines)) is not null ? HandCursor : null;
             return;
         }
         if (OutputInsightUnderlines.TryHitTest(e.GetPosition(OutputInsightUnderlines), out var hit) && hit is not null)
@@ -1767,7 +1820,9 @@ public partial class TranslationWorkspace : UserControl
             return;
         }
 
-        var activeInsight = (WordInsightPopup.IsOpen ? vm.PopoverInsight : null)
+        var pick = vm.InsightPick;
+        var activeInsight = pick?.Insight
+                            ?? (WordInsightPopup.IsOpen ? vm.PopoverInsight : null)
                             ?? hoveredOverviewInsight
                             ?? hoveredOutputUnderlineInsight;
         var outputText = OutputBox.Text ?? "";
@@ -1776,28 +1831,32 @@ public partial class TranslationWorkspace : UserControl
 
         void TryAddOutputMark(WordInsight insight, InsightMarkKind kind)
         {
-            if (!InsightMatcher.TryFindSpan(outputText, insight, out var start, out var length)) return;
-            var end = start + length;
-            foreach (var (s, e) in usedSpans)
-                if (start < e && end > s) return;
-            if (!InsightUnderlineLayer.TryGetLineRects(OutputBox, start, length, OutputInsightUnderlines, out var rects))
-                return;
-            usedSpans.Add((start, end));
-            outputMarks.Add(new InsightMark(rects, kind, insight));
+            var length = insight.Current.Trim().Length;
+            foreach (var start in pick?.Places ?? InsightTracker.FindShownPlaces(outputText, insight))
+            {
+                var end = start + length;
+                if (usedSpans.Exists(span => start < span.End && end > span.Start)) continue;
+                if (!InsightUnderlineLayer.TryGetLineRects(OutputBox, start, length, OutputInsightUnderlines, out var rects))
+                    continue;
+                usedSpans.Add((start, end));
+                outputMarks.Add(new InsightMark(rects, kind, insight, start));
+            }
         }
 
         // Priority order: Active > Applied > Available so overlapping phrases keep the strongest indicator.
         if (activeInsight is not null)
             TryAddOutputMark(activeInsight, InsightMarkKind.Active);
 
-        foreach (var insight in vm.Insights)
+        // While the user chooses a word, only the words to choose from are marked.
+        var others = pick is null ? vm.Insights : [];
+        foreach (var insight in others)
         {
             if (insight is null || ReferenceEquals(insight, activeInsight)) continue;
             if (insight.CanRevertWord)
                 TryAddOutputMark(insight, InsightMarkKind.Applied);
         }
 
-        foreach (var insight in vm.Insights)
+        foreach (var insight in others)
         {
             if (insight is null || ReferenceEquals(insight, activeInsight) || insight.CanRevertWord) continue;
             TryAddOutputMark(insight, InsightMarkKind.Available);
@@ -1860,28 +1919,6 @@ public partial class TranslationWorkspace : UserControl
         "Shorter" => InsightSteering.Shorter,
         _ => InsightSteering.None,
     };
-
-    static bool SelectionMatchesInsight(string? output, int selStart, int selEnd, WordInsight? insight)
-    {
-        if (string.IsNullOrEmpty(output) || insight is null) return false;
-        var start = Math.Clamp(Math.Min(selStart, selEnd), 0, output.Length);
-        var end = Math.Clamp(Math.Max(selStart, selEnd), 0, output.Length);
-        if (end <= start) return false;
-        var selected = InsightMatcher.NormalizePhraseEdgePunctuation(output[start..end]);
-        if (selected.Length == 0) return false;
-        if (string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.Current), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.Original), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.ActiveVariant), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(insight.Word), StringComparison.OrdinalIgnoreCase))
-            return true;
-        foreach (var a in insight.Alternatives)
-        {
-            if (a is not null && !string.IsNullOrWhiteSpace(a.Text) &&
-                string.Equals(selected, InsightMatcher.NormalizePhraseEdgePunctuation(a.Text), StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
 
     static WordInsight? FindInsightContext(Control control)
     {

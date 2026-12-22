@@ -4,6 +4,7 @@
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
              xmlns:models="using:Hakata.Models"
+             xmlns:v="using:Hakata.Views"
              xmlns:vm="using:Hakata.ViewModels"
              x:Name="WorkspaceRoot"
              x:Class="Hakata.Views.Main.TranslationWorkspace"
@@ -216,18 +217,37 @@
                     AutomationProperties.Name="{loc:Tr Workspace_StaleUpdateName}"/>
           </Grid>
         </Border>
+        <!-- The translation has several identical words: the user clicks the one to replace -->
+        <Border x:Name="InsightPickBanner" Grid.Row="1"
+                IsVisible="{Binding InsightPick, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
+                BorderThickness="0,0,0,1" Padding="14,6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="field" Text="{Binding InsightPickHint}" VerticalAlignment="Center"
+                       TextWrapping="Wrap" Foreground="{DynamicResource AccentForeground}"/>
+            <Button Grid.Column="1" Content="{loc:Tr Common_Cancel}" Command="{Binding CancelInsightPickCommand}"
+                    Padding="8,2" FontSize="11" MinHeight="0"/>
+          </Grid>
+        </Border>
         <Grid Grid.Row="2">
         <ScrollViewer x:Name="OutputScroll" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes.stale="{Binding IsStale}" Margin="14,12,14,14" Spacing="12">
             <Grid>
               <c:InsightUnderlineLayer x:Name="OutputInsightUnderlines"/>
               <TextBox x:Name="OutputBox" Classes="bare body" Text="{Binding OutputText, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" IsReadOnly="{Binding IsStreamingToShown}"
+                       TextWrapping="Wrap"
                        Background="Transparent"
                        VerticalContentAlignment="Top"
                        ToolTip.ServiceEnabled="False"
+                       ClearSelectionOnLostFocus="False"
                        LostFocus="OnOutputLostFocus"
                        AutomationProperties.Name="{loc:Tr Workspace_OutputBoxName}">
+                <TextBox.IsReadOnly>
+                  <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                    <Binding Path="IsStreamingToShown"/>
+                    <Binding Path="IsApplyingInsight"/>
+                  </MultiBinding>
+                </TextBox.IsReadOnly>
                 <TextBox.ContextFlyout>
                   <MenuFlyout Opening="OnOutputContextFlyoutOpening" Closed="OnContextFlyoutClosed">
                     <MenuItem x:Name="OutputCutItem" Header="{loc:Tr Workspace_ContextCut}" Click="OnOutputCut"/>
@@ -414,12 +434,21 @@
                                           AutomationProperties.Name="{loc:Tr Workspace_InspectInsightName}"/>
                             <c:IconButton Icon="Restore" Classes="quiet" Padding="4,2"
                                           IsVisible="{Binding CanRevertWord}"
-                                          IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
                                           Click="OnRevertInsightWord"
                                           ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
-                                          AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}"/>
+                                          AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}">
+                              <c:IconButton.IsEnabled>
+                                <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                                  <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
+                                  <Binding Path="IsMissing"/>
+                                  <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                                </MultiBinding>
+                              </c:IconButton.IsEnabled>
+                            </c:IconButton>
                           </StackPanel>
                         </Grid>
+                        <TextBlock Classes="hint" Text="{loc:Tr VM_Translate_InsightWordMissing}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Warn}" IsVisible="{Binding IsMissing}"/>
                         <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
                                    IsVisible="{Binding HasNote}"/>
                         <ItemsControl ItemsSource="{Binding Alternatives}">
@@ -433,9 +462,15 @@
                               <Button Classes="quickVariantChip"
                                       Classes.active="{Binding IsActive}"
                                       Classes.applying="{Binding IsApplying}"
-                                      IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
                                       Click="OnApplyInsightVariant"
                                       ToolTip.Tip="{Binding ExplanationTip}">
+                                <Button.IsEnabled>
+                                  <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
+                                    <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
+                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                                  </MultiBinding>
+                                </Button.IsEnabled>
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                               </Button>
                             </DataTemplate>
@@ -562,16 +597,25 @@
                                     AutomationProperties.Name="{loc:Tr Workspace_KeepUntranslatedName}"/>
                       <c:IconButton Icon="Restore" Classes="quiet" Padding="4,2"
                                     IsVisible="{Binding CanRevertWord}"
-                                    IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
                                     Click="OnRevertInsightWord"
                                     ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
-                                    AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}"/>
+                                    AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}">
+                        <c:IconButton.IsEnabled>
+                          <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                            <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
+                            <Binding Path="IsMissing"/>
+                            <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                          </MultiBinding>
+                        </c:IconButton.IsEnabled>
+                      </c:IconButton>
                       <c:IconButton x:Name="ClosePopoverButton" Icon="Close" Classes="quiet" Padding="4,2"
                                     Click="OnCloseWordInsightPopover"
                                     ToolTip.Tip="{loc:Tr Workspace_CloseInsightsName}"
                                     AutomationProperties.Name="{loc:Tr Workspace_CloseInsightsName}"/>
                     </StackPanel>
                   </Grid>
+                  <TextBlock Classes="hint" Text="{loc:Tr VM_Translate_InsightWordMissing}" TextWrapping="Wrap"
+                             Foreground="{DynamicResource Warn}" IsVisible="{Binding IsMissing}"/>
                   <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
                              IsVisible="{Binding HasNote}"/>
                   <ScrollViewer MaxHeight="250" HorizontalScrollBarVisibility="Disabled">
@@ -587,9 +631,15 @@
                               <Button Classes="insightVariantApply"
                                       Click="OnApplyPopoverVariant"
                                       GotFocus="OnPopoverVariantGotFocus"
-                                      IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight}"
                                       ToolTip.Tip="{loc:Tr Workspace_UseVariantTip}"
                                       AutomationProperties.Name="{loc:Tr Workspace_UseVariantName}">
+                                <Button.IsEnabled>
+                                  <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
+                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
+                                    <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
+                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                                  </MultiBinding>
+                                </Button.IsEnabled>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="2">
                                   <Border Grid.Column="0" Classes="insightKeycap" IsVisible="{Binding HasShortcutLabel}">
                                     <TextBlock Text="{Binding ShortcutLabel}"/>

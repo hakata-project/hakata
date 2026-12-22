@@ -897,9 +897,6 @@
   <data name="Services_Hotkey_RegisterFailed" xml:space="preserve">
     <value>Не удалось зарегистрировать глобальную клавишу {0} (возможно, она уже занята).</value>
   </data>
-  <data name="Services_Insight_ReplacedSelection" xml:space="preserve">
-    <value>Выделение заменено</value>
-  </data>
   <data name="Services_Insight_ReplacedVariant" xml:space="preserve">
     <value>Вариант применён</value>
   </data>
@@ -4042,6 +4039,12 @@
   </data>
   <data name="VM_Translate_SelectPhraseToReplace" xml:space="preserve">
     <value>Выделите фразу для замены и нажмите «Применить»</value>
+  </data>
+  <data name="VM_Translate_PickInsightWord" xml:space="preserve">
+    <value>Совпадений с «{0}» в переводе: {1}. Нажмите на нужное.</value>
+  </data>
+  <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
+    <value>Этого слова нет в переводе</value>
   </data>
   <data name="VM_Translate_SourceSetTo" xml:space="preserve">
     <value>Исходный язык: {0}</value>
