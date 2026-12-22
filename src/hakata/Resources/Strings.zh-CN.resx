@@ -1368,6 +1368,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>在浏览器中打开项目主页</value>
   </data>
+  <data name="Settings_About_Star_Text" xml:space="preserve">
+    <value>在 GitHub 上加星标</value>
+  </data>
+  <data name="Settings_About_Star_Tip" xml:space="preserve">
+    <value>加星标能帮助更多人发现 Hakata</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>构建信息、许可证与版本更新。</value>
   </data>

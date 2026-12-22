@@ -55,6 +55,15 @@
                   <TextBlock Classes="link" Text="{loc:Tr Settings_About_License_Text}"/>
                 </Button>
               </WrapPanel>
+              <Button Classes="linkButton" HorizontalAlignment="Left"
+                      IsVisible="{Binding HasRepository}" Command="{Binding OpenRepositoryCommand}"
+                      ToolTip.Tip="{loc:Tr Settings_About_Star_Tip}"
+                      AutomationProperties.Name="{loc:Tr Settings_About_Star_Text}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <mi:MaterialIcon Kind="StarOutline" IconSize="12" Foreground="{DynamicResource TextMuted}"/>
+                  <TextBlock Classes="link" Text="{loc:Tr Settings_About_Star_Text}"/>
+                </StackPanel>
+              </Button>
             </StackPanel>
           </Grid>
         </Border>

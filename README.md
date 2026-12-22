@@ -140,6 +140,8 @@ Hakata runs one instance per profile; a second launch brings the running window 
 
 ## Contributing
 
+If Hakata is useful to you, a star on GitHub helps other people find it.
+
 Issues and pull requests are welcome on [GitHub](https://github.com/hakata-project/hakata). For a translation that went wrong, include the provider, model, language pair and text. Before sending a pull request, run the tests: `dotnet test tests/Hakata.Tests`.
 
 Pull requests require agreeing to the short [Contributor License Agreement](CLA.md): you keep full copyright to your code and public source releases stay under an OSI-approved open-source license, while giving the project flexibility for future refactoring, app store builds, and dual licensing.

@@ -1368,6 +1368,12 @@
   <data name="Settings_About_ProjectPage_Tip" xml:space="preserve">
     <value>Projektseite im Browser öffnen</value>
   </data>
+  <data name="Settings_About_Star_Text" xml:space="preserve">
+    <value>Stern auf GitHub geben</value>
+  </data>
+  <data name="Settings_About_Star_Tip" xml:space="preserve">
+    <value>Ein Stern hilft anderen, Hakata zu finden</value>
+  </data>
   <data name="Settings_About_Subtitle" xml:space="preserve">
     <value>Build-Informationen, Lizenz und Versions-Updates.</value>
   </data>
