@@ -8,15 +8,11 @@ using Hakata.Infrastructure;
 namespace Hakata.Services;
 
 /// <summary>
-/// macOS global hotkey backend:
-/// - Primary: TCC-free Carbon <c>RegisterEventHotKey</c> + <c>InstallEventHandler</c>.
-/// - Optional: <c>CGEventTapCreate</c> strictly for modifier-only chords when Input Monitoring is granted.
+/// macOS global hotkey backend: Carbon <c>RegisterEventHotKey</c> + <c>InstallEventHandler</c>, which need no privacy permission.
 /// </summary>
 internal sealed class MacOsGlobalHotkeyBackend : IDisposable
 {
     const string CarbonPath = "/System/Library/Frameworks/Carbon.framework/Carbon";
-    const string CoreFoundationPath = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
-    const string CoreGraphicsPath = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
     const uint EventClassKeyboard = 0x6B657962; // 'keyb'
     const uint EventHotKeyPressed = 5;
@@ -32,30 +28,10 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
     const uint CarbonOptionKey = 1 << 11;
     const uint CarbonControlKey = 1 << 12;
 
-    const uint CGSessionEventTap = 1;
-    const uint CGHeadInsertEventTap = 0;
-    const uint CGEventTapOptionListenOnly = 1;
-    internal const uint CGEventKeyDown = 10;
-    internal const uint CGEventFlagsChanged = 12;
-    const ulong CGEventMaskKeyDown = 1UL << 10;
-    const ulong CGEventMaskFlagsChanged = 1UL << 12;
-    const uint CGEventTapDisabledByTimeout = 0xFFFFFFFEu;
-    const uint CGEventTapDisabledByUserInput = 0xFFFFFFFFu;
-
-    const ulong CGEventFlagMaskShift = 0x00020000UL;
-    const ulong CGEventFlagMaskControl = 0x00040000UL;
-    const ulong CGEventFlagMaskAlternate = 0x00080000UL;
-    const ulong CGEventFlagMaskCommand = 0x00100000UL;
-    const ulong RelevantModifierMask = CGEventFlagMaskShift | CGEventFlagMaskControl | CGEventFlagMaskAlternate | CGEventFlagMaskCommand;
-
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate int CarbonEventHandlerDelegate(IntPtr nextHandler, IntPtr theEvent, IntPtr userData);
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    delegate IntPtr CGEventTapCallbackDelegate(IntPtr proxy, uint type, IntPtr @event, IntPtr userInfo);
-
     static readonly CarbonEventHandlerDelegate CarbonCallback = OnCarbonEvent;
-    static readonly CGEventTapCallbackDelegate EventTapCallback = OnEventTap;
 
     static readonly Lock RegistryLock = new();
     static readonly Dictionary<nint, MacOsGlobalHotkeyBackend> ActiveRegistrations = new();
@@ -66,15 +42,6 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
     IntPtr eventHandlerRef;
     GCHandle carbonSelfHandle;
     nint carbonToken;
-
-    IntPtr eventTapPort;
-    IntPtr runLoopSource;
-    IntPtr commonModesRef;
-    GCHandle eventTapSelfHandle;
-    nint eventTapToken;
-    ulong targetModifierFlags;
-    bool modifierChordArmed;
-    bool modifierChordCancelled;
 
     int disposedFlag;
 
@@ -87,7 +54,7 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
         get
         {
             lock (lifecycleLock)
-                return hotKeyRef != IntPtr.Zero || eventTapPort != IntPtr.Zero;
+                return hotKeyRef != IntPtr.Zero;
         }
     }
 
@@ -109,7 +76,7 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
             if (IsDisposed)
                 return false;
 
-            UnregisterCore();
+            CleanupCarbonCore();
 
             var target = Native.GetApplicationEventTarget();
             if (target == IntPtr.Zero)
@@ -148,82 +115,10 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
         }
     }
 
-    public bool RegisterModifierOnly(HotkeyModifiers modifiers, IMacOsPermissionService? permissions = null)
-    {
-        if (!OperatingSystem.IsMacOS() || modifiers == HotkeyModifiers.None)
-            return false;
-
-        var granted = permissions is not null
-            ? permissions.Check(MacOsPermissionKind.InputMonitoring).State == MacOsPermissionState.Granted
-            : MacOsInterop.IsInputMonitoringGrantedSafe();
-        if (!granted)
-            return false;
-
-        var mask = MapModifiersToCGFlags(modifiers);
-        if (mask == 0)
-            return false;
-
-        lock (lifecycleLock)
-        {
-            if (IsDisposed)
-                return false;
-
-            UnregisterCore();
-
-            commonModesRef = MacOsInterop.ReadExportedCFTypeRef(MacOsInterop.CoreFoundationHandle, "kCFRunLoopCommonModes");
-            if (commonModesRef == IntPtr.Zero)
-                return false;
-
-            targetModifierFlags = mask;
-            modifierChordArmed = false;
-            modifierChordCancelled = false;
-            eventTapSelfHandle = GCHandle.Alloc(this, GCHandleType.Normal);
-            eventTapToken = RegisterToken(this);
-
-            eventTapPort = Native.CGEventTapCreate(
-                CGSessionEventTap,
-                CGHeadInsertEventTap,
-                CGEventTapOptionListenOnly,
-                CGEventMaskFlagsChanged | CGEventMaskKeyDown,
-                Marshal.GetFunctionPointerForDelegate(EventTapCallback),
-                eventTapToken);
-
-            if (eventTapPort == IntPtr.Zero)
-            {
-                CleanupEventTapCore();
-                return false;
-            }
-
-            runLoopSource = Native.CFMachPortCreateRunLoopSource(IntPtr.Zero, eventTapPort, 0);
-            if (runLoopSource == IntPtr.Zero)
-            {
-                CleanupEventTapCore();
-                return false;
-            }
-
-            var mainLoop = Native.CFRunLoopGetMain();
-            if (mainLoop == IntPtr.Zero)
-            {
-                CleanupEventTapCore();
-                return false;
-            }
-
-            Native.CFRunLoopAddSource(mainLoop, runLoopSource, commonModesRef);
-            Native.CGEventTapEnable(eventTapPort, true);
-            return true;
-        }
-    }
-
     public void Unregister()
     {
         lock (lifecycleLock)
-            UnregisterCore();
-    }
-
-    void UnregisterCore()
-    {
-        CleanupCarbonCore();
-        CleanupEventTapCore();
+            CleanupCarbonCore();
     }
 
     void CleanupCarbonCore()
@@ -246,49 +141,6 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
 
         if (carbonSelfHandle.IsAllocated)
             carbonSelfHandle.Free();
-    }
-
-    void CleanupEventTapCore()
-    {
-        UnregisterToken(ref eventTapToken);
-
-        if (OperatingSystem.IsMacOS())
-        {
-            if (eventTapPort != IntPtr.Zero)
-            {
-                try { Native.CGEventTapEnable(eventTapPort, false); } catch (Exception) { }
-            }
-            if (runLoopSource != IntPtr.Zero)
-            {
-                try
-                {
-                    var mainLoop = Native.CFRunLoopGetMain();
-                    if (mainLoop != IntPtr.Zero && commonModesRef != IntPtr.Zero)
-                        Native.CFRunLoopRemoveSource(mainLoop, runLoopSource, commonModesRef);
-                }
-                catch (Exception) { }
-            }
-            if (eventTapPort != IntPtr.Zero)
-            {
-                try { Native.CFMachPortInvalidate(eventTapPort); } catch (Exception) { }
-            }
-            if (runLoopSource != IntPtr.Zero)
-            {
-                MacOsInterop.CFRelease(runLoopSource);
-                runLoopSource = IntPtr.Zero;
-            }
-            if (eventTapPort != IntPtr.Zero)
-            {
-                MacOsInterop.CFRelease(eventTapPort);
-                eventTapPort = IntPtr.Zero;
-            }
-        }
-
-        targetModifierFlags = 0;
-        modifierChordArmed = false;
-        modifierChordCancelled = false;
-        if (eventTapSelfHandle.IsAllocated)
-            eventTapSelfHandle.Free();
     }
 
     static nint RegisterToken(MacOsGlobalHotkeyBackend backend)
@@ -360,93 +212,6 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
         }
     }
 
-    static IntPtr OnEventTap(IntPtr proxy, uint type, IntPtr @event, IntPtr userInfo)
-    {
-        try
-        {
-            var backend = TryLookupBackend(userInfo);
-            if (backend is null || backend.IsDisposed)
-                return @event;
-
-            var shouldRaise = false;
-            lock (backend.lifecycleLock)
-            {
-                if (backend.IsDisposed || backend.eventTapToken != userInfo)
-                    return @event;
-
-                if (type == CGEventTapDisabledByTimeout || type == CGEventTapDisabledByUserInput)
-                {
-                    if (backend.eventTapPort != IntPtr.Zero)
-                        Native.CGEventTapEnable(backend.eventTapPort, true);
-                    return @event;
-                }
-
-                if (@event != IntPtr.Zero && (type == CGEventKeyDown || type == CGEventFlagsChanged))
-                {
-                    var flags = Native.CGEventGetFlags(@event);
-                    shouldRaise = backend.ProcessModifierEvent(type, flags);
-                }
-            }
-
-            if (shouldRaise)
-                Dispatcher.UIThread.Post(backend.RaiseHotkeyPressed);
-        }
-        catch (Exception)
-        {
-            // Never let managed exceptions escape a native CGEventTap callback.
-        }
-
-        return @event;
-    }
-
-    internal void SetTargetModifierFlagsForTest(HotkeyModifiers modifiers)
-    {
-        targetModifierFlags = MapModifiersToCGFlags(modifiers);
-        modifierChordArmed = false;
-        modifierChordCancelled = false;
-    }
-
-    internal bool ProcessModifierEvent(uint eventType, ulong rawFlags)
-    {
-        if (targetModifierFlags == 0)
-            return false;
-
-        var flags = rawFlags & RelevantModifierMask;
-        if (eventType == CGEventKeyDown)
-        {
-            modifierChordArmed = false;
-            if (flags != 0)
-                modifierChordCancelled = true;
-            return false;
-        }
-
-        if (eventType != CGEventFlagsChanged)
-            return false;
-
-        if (flags == targetModifierFlags)
-        {
-            if (!modifierChordCancelled)
-                modifierChordArmed = true;
-            return false;
-        }
-
-        if (flags == 0)
-        {
-            var shouldRaise = modifierChordArmed && !modifierChordCancelled;
-            modifierChordArmed = false;
-            modifierChordCancelled = false;
-            return shouldRaise;
-        }
-
-        if ((flags & ~targetModifierFlags) != 0)
-        {
-            modifierChordArmed = false;
-            modifierChordCancelled = true;
-        }
-
-        return false;
-    }
-
     void RaiseHotkeyPressed()
     {
         if (!IsDisposed)
@@ -460,16 +225,6 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
         if (modifiers.HasFlag(HotkeyModifiers.Alt)) flags |= CarbonOptionKey;
         if (modifiers.HasFlag(HotkeyModifiers.Shift)) flags |= CarbonShiftKey;
         if (modifiers.HasFlag(HotkeyModifiers.Win)) flags |= CarbonCmdKey;
-        return flags;
-    }
-
-    internal static ulong MapModifiersToCGFlags(HotkeyModifiers modifiers)
-    {
-        ulong flags = 0;
-        if (modifiers.HasFlag(HotkeyModifiers.Control)) flags |= CGEventFlagMaskControl;
-        if (modifiers.HasFlag(HotkeyModifiers.Alt)) flags |= CGEventFlagMaskAlternate;
-        if (modifiers.HasFlag(HotkeyModifiers.Shift)) flags |= CGEventFlagMaskShift;
-        if (modifiers.HasFlag(HotkeyModifiers.Win)) flags |= CGEventFlagMaskCommand;
         return flags;
     }
 
@@ -570,7 +325,7 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
             return;
 
         lock (lifecycleLock)
-            UnregisterCore();
+            CleanupCarbonCore();
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -625,35 +380,5 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
             nuint inBufferSize,
             IntPtr outActualSize,
             out EventHotKeyID outData);
-
-        [DllImport(CoreGraphicsPath)]
-        public static extern IntPtr CGEventTapCreate(
-            uint tap,
-            uint place,
-            uint options,
-            ulong eventsOfInterest,
-            IntPtr callback,
-            IntPtr userInfo);
-
-        [DllImport(CoreGraphicsPath)]
-        public static extern void CGEventTapEnable(IntPtr tap, [MarshalAs(UnmanagedType.I1)] bool enable);
-
-        [DllImport(CoreGraphicsPath)]
-        public static extern ulong CGEventGetFlags(IntPtr @event);
-
-        [DllImport(CoreFoundationPath)]
-        public static extern IntPtr CFMachPortCreateRunLoopSource(IntPtr allocator, IntPtr port, nint order);
-
-        [DllImport(CoreFoundationPath)]
-        public static extern void CFMachPortInvalidate(IntPtr port);
-
-        [DllImport(CoreFoundationPath)]
-        public static extern IntPtr CFRunLoopGetMain();
-
-        [DllImport(CoreFoundationPath)]
-        public static extern void CFRunLoopAddSource(IntPtr rl, IntPtr source, IntPtr mode);
-
-        [DllImport(CoreFoundationPath)]
-        public static extern void CFRunLoopRemoveSource(IntPtr rl, IntPtr source, IntPtr mode);
     }
 }

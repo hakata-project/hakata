@@ -20,6 +20,7 @@ public sealed partial class ProviderRow : Observable
     readonly ProvidersViewModel owner;
     readonly Dictionary<string, ModelPrice> modelPrices;
     readonly HashSet<string> initialExplicitPriceKeys;
+    readonly ProviderConfig original;
     string lastNonEmptyName;
 
     public ProviderRow(ProvidersViewModel owner, ProviderConfig config)
@@ -29,6 +30,7 @@ public sealed partial class ProviderRow : Observable
         lastNonEmptyName = config.Name?.Trim() ?? "";
         baseUrl = config.BaseUrl;
         apiKey = config.ApiKey;
+        original = config;
         model = config.Model;
         modelPrices = ClonePrices(config.ModelPrices);
         initialExplicitPriceKeys = new HashSet<string>(modelPrices.Keys, StringComparer.OrdinalIgnoreCase);
@@ -256,6 +258,7 @@ public sealed partial class ProviderRow : Observable
         Name = Name?.Trim() ?? "",
         BaseUrl = BaseUrl?.Trim() ?? "",
         ApiKey = ApiKey?.Trim() ?? "",
+        UnreadableKey = original.UnreadableKeyFor(BaseUrl ?? ""),
         Model = Model?.Trim() ?? "",
         ExtraModels = ParseIds(ExtraModels.Select(r => r.Id)),
         ModelPrices = ClonePrices(modelPrices),

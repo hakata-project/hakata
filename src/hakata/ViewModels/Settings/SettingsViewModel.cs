@@ -561,21 +561,16 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     public MacOsPermissionSnapshot MacOsPermissions => macOsPermissionsSnapshot;
     public MacOsPermissionStatus AccessibilityPermission => macOsPermissionsSnapshot.Accessibility;
-    public MacOsPermissionStatus InputMonitoringPermission => macOsPermissionsSnapshot.InputMonitoring;
     public MacOsPermissionStatus MicrophonePermission => macOsPermissionsSnapshot.Microphone;
     public MacOsPermissionStatus KeychainPermission => macOsPermissionsSnapshot.Keychain;
 
     public string AccessibilityStateLabel => FormatPermissionState(AccessibilityPermission);
-    public string InputMonitoringStateLabel => FormatPermissionState(InputMonitoringPermission);
     public string MicrophoneStateLabel => FormatPermissionState(MicrophonePermission);
     public string KeychainStateLabel => FormatPermissionState(KeychainPermission);
 
     public bool IsAccessibilityGranted => AccessibilityPermission.State == MacOsPermissionState.Granted;
     public bool CanRequestAccessibility => AccessibilityPermission.CanRequestInline;
     public bool CanOpenAccessibilitySettings => AccessibilityPermission.CanOpenSettings;
-    public bool IsInputMonitoringGranted => InputMonitoringPermission.State == MacOsPermissionState.Granted;
-    public bool CanRequestInputMonitoring => InputMonitoringPermission.CanRequestInline;
-    public bool CanOpenInputMonitoringSettings => InputMonitoringPermission.CanOpenSettings;
     public bool IsMicrophoneGranted => MicrophonePermission.State == MacOsPermissionState.Granted;
     public bool CanRequestMicrophone => MicrophonePermission.CanRequestInline;
     public bool CanOpenMicrophoneSettings => MicrophonePermission.CanOpenSettings;
@@ -1048,8 +1043,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             nameof(TraySectionHeader), nameof(ShowTrayTitle), nameof(ShowTrayDesc), nameof(ShowTrayTip),
             nameof(MinimizeToTrayTitle), nameof(MinimizeToTrayDesc), nameof(MinimizeToTrayTip),
             nameof(StartInTrayTitle), nameof(StartInTrayDesc), nameof(StartInTrayTip),
-            nameof(AccessibilityStateLabel), nameof(InputMonitoringStateLabel),
-            nameof(MicrophoneStateLabel), nameof(KeychainStateLabel),
+            nameof(AccessibilityStateLabel), nameof(MicrophoneStateLabel), nameof(KeychainStateLabel),
             nameof(MicrophonePermissionDetail), nameof(KeychainStatusDetail));
         RefreshQuickPresetChoices();
         foreach (var row in LanguageRouteRules)
@@ -1058,7 +1052,6 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     static MacOsPermissionSnapshot CreateDefaultMacOsSnapshot() => new(
         new MacOsPermissionStatus(MacOsPermissionKind.Accessibility, MacOsPermissionState.Unavailable, false, false, "not-macos"),
-        new MacOsPermissionStatus(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         new MacOsPermissionStatus(MacOsPermissionKind.Microphone, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         new MacOsPermissionStatus(MacOsPermissionKind.Keychain, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         IsPackagedBundle: false,
@@ -1107,19 +1100,14 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Notify(
             nameof(MacOsPermissions),
             nameof(AccessibilityPermission),
-            nameof(InputMonitoringPermission),
             nameof(MicrophonePermission),
             nameof(KeychainPermission),
             nameof(AccessibilityStateLabel),
-            nameof(InputMonitoringStateLabel),
             nameof(MicrophoneStateLabel),
             nameof(KeychainStateLabel),
             nameof(IsAccessibilityGranted),
             nameof(CanRequestAccessibility),
             nameof(CanOpenAccessibilitySettings),
-            nameof(IsInputMonitoringGranted),
-            nameof(CanRequestInputMonitoring),
-            nameof(CanOpenInputMonitoringSettings),
             nameof(IsMicrophoneGranted),
             nameof(CanRequestMicrophone),
             nameof(CanOpenMicrophoneSettings),
@@ -1148,15 +1136,6 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     {
         if (disposed || macOsPermissions is null) return;
         _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Accessibility);
-        if (!disposed)
-            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
-    }
-
-    [RelayCommand]
-    async System.Threading.Tasks.Task RequestInputMonitoringAsync()
-    {
-        if (disposed || macOsPermissions is null) return;
-        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.InputMonitoring);
         if (!disposed)
             UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
     }

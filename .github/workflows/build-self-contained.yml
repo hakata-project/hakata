@@ -19,6 +19,9 @@ jobs:
         run: dotnet restore hakata.sln --runtime win-x64
       - name: Build
         run: dotnet build hakata.sln --configuration Release --no-restore
+      - name: Test
+        timeout-minutes: 30
+        run: dotnet test tests/Hakata.Tests --configuration Release --no-build
       - name: Publish
         run: dotnet publish src/hakata/hakata.csproj --configuration Release --output ./publish/win-x64 --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
       - name: Read package version
@@ -124,6 +127,9 @@ jobs:
         run: dotnet restore hakata.sln --runtime linux-x64
       - name: Build
         run: dotnet build hakata.sln --configuration Release --no-restore
+      - name: Test
+        timeout-minutes: 30
+        run: dotnet test tests/Hakata.Tests --configuration Release --no-build
       - name: Publish
         run: dotnet publish src/hakata/hakata.csproj --configuration Release --output ./publish/linux-x64 --runtime linux-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
       - name: Read package version
@@ -218,6 +224,11 @@ jobs:
         run: dotnet restore hakata.sln --runtime ${{ matrix.rid }}
       - name: Build
         run: dotnet build hakata.sln --configuration Release --no-restore
+      # The tests are the same for both runtimes, so one of them is enough.
+      - name: Test
+        if: matrix.rid == 'osx-arm64'
+        timeout-minutes: 30
+        run: dotnet test tests/Hakata.Tests --configuration Release --no-build
       - name: Publish
         run: dotnet publish src/hakata/hakata.csproj --configuration Release --output ./publish/${{ matrix.rid }} --runtime ${{ matrix.rid }} --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
       - name: Read package version

@@ -10,6 +10,7 @@ using Avalonia.Headless.XUnit;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
+using Hakata.ViewModels;
 using Xunit;
 
 namespace Hakata;
@@ -22,7 +23,6 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         public bool IsPackagedAppBundle { get; set; } = true;
         public bool HasMicrophoneUsageDescription { get; set; } = true;
         public bool AccessibilityTrusted { get; set; }
-        public bool InputMonitoringGranted { get; set; }
         public int MicrophoneAuthStatus { get; set; } // 0=NotDetermined, 1=Restricted, 2=Denied, 3=Authorized
         public int KeychainStatus { get; set; }
         public bool MicrophoneRequestResult { get; set; }
@@ -30,21 +30,12 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         public bool OpenPrivacyResult { get; set; } = true;
 
         public int RequestAccessibilityPromptCalls { get; private set; }
-        public int RequestInputMonitoringAccessCalls { get; private set; }
         public int RequestMicrophoneAccessCalls { get; private set; }
         public List<MacOsPermissionKind> OpenedPrivacyPanes { get; } = [];
 
         public bool IsAccessibilityTrusted() => AccessibilityTrusted;
 
         public void RequestAccessibilityPrompt() => RequestAccessibilityPromptCalls++;
-
-        public bool IsInputMonitoringGranted() => InputMonitoringGranted;
-
-        public bool RequestInputMonitoringAccess()
-        {
-            RequestInputMonitoringAccessCalls++;
-            return InputMonitoringGranted;
-        }
 
         public int GetMicrophoneAuthorizationStatus() => MicrophoneAuthStatus;
 
@@ -71,11 +62,13 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         public bool IsAvailable { get; set; } = true;
         public int StatusCode { get; set; }
         public int GetOrCreateCalls { get; private set; }
+        /// <summary>Reads that still succeed; after them the user "denies" every next one.</summary>
+        public int ReadsLeft { get; set; } = int.MaxValue;
 
         public int ProbeStatus() => StatusCode;
 
         public byte[]? TryGetMasterKey() =>
-            IsAvailable && masterKey is not null ? (byte[])masterKey.Clone() : null;
+            IsAvailable && masterKey is not null && ReadsLeft-- > 0 ? (byte[])masterKey.Clone() : null;
 
         public byte[]? GetOrCreateMasterKey()
         {
@@ -88,7 +81,7 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
     }
 
     [Fact]
-    public async Task MacOsPermissionService_AccessibilityAndInputMonitoring_CoverAllStatesAndPromptTransitions()
+    public async Task MacOsPermissionService_Accessibility_CoversAllStatesAndPromptTransitions()
     {
         var ct = TestContext.Current.CancellationToken;
         await WithTempHomeAsync(async _ =>
@@ -104,9 +97,6 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
             Assert.Equal(MacOsPermissionState.NotDetermined, initial.Accessibility.State);
             Assert.True(initial.Accessibility.CanRequestInline);
             Assert.True(initial.Accessibility.CanOpenSettings);
-            Assert.Equal(MacOsPermissionState.NotDetermined, initial.InputMonitoring.State);
-            Assert.True(initial.InputMonitoring.CanRequestInline);
-            Assert.True(initial.InputMonitoring.CanOpenSettings);
             Assert.False(lastAccTrusted);
 
             // Request while still untrusted transitions NotDetermined -> Denied via persisted prompt markers
@@ -117,19 +107,10 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
             Assert.False(accAfterPrompt.CanRequestInline);
             Assert.True(accAfterPrompt.CanOpenSettings);
 
-            var inputAfterPrompt = await service.RequestAsync(MacOsPermissionKind.InputMonitoring, ct);
-            Assert.Equal(1, probe.RequestInputMonitoringAccessCalls);
-            Assert.True(settings.InputMonitoringPrompted);
-            Assert.Equal(MacOsPermissionState.Denied, inputAfterPrompt.State);
-            Assert.False(inputAfterPrompt.CanRequestInline);
-            Assert.True(inputAfterPrompt.CanOpenSettings);
-
             // Trust granted -> Granted, and callback notifies Accessibility transition
             probe.AccessibilityTrusted = true;
-            probe.InputMonitoringGranted = true;
             var granted = service.GetSnapshot();
             Assert.Equal(MacOsPermissionState.Granted, granted.Accessibility.State);
-            Assert.Equal(MacOsPermissionState.Granted, granted.InputMonitoring.State);
             Assert.True(lastAccTrusted);
 
             // Non-macOS host -> Unavailable with no inline/settings actions
@@ -139,7 +120,6 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
             Assert.Equal("not-macos", nonMac.Accessibility.DetailCode);
             Assert.False(nonMac.Accessibility.CanRequestInline);
             Assert.False(nonMac.Accessibility.CanOpenSettings);
-            Assert.Equal(MacOsPermissionState.Unavailable, nonMac.InputMonitoring.State);
             Assert.False(service.OpenSystemSettings(MacOsPermissionKind.Accessibility));
         });
     }
@@ -226,14 +206,11 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
     }
 
     [Fact]
-    public void MacOsSession_PrivacySettingsUrls_AllowlistsOnlyThreePrivacyPanes()
+    public void MacOsSession_PrivacySettingsUrls_AllowlistsOnlyTwoPrivacyPanes()
     {
         Assert.Equal(
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
             MacOsSession.GetPrivacySettingsUrl(MacOsPermissionKind.Accessibility));
-        Assert.Equal(
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
-            MacOsSession.GetPrivacySettingsUrl(MacOsPermissionKind.InputMonitoring));
         Assert.Equal(
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
             MacOsSession.GetPrivacySettingsUrl(MacOsPermissionKind.Microphone));
@@ -257,11 +234,10 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         Assert.True(session.HasMicrophoneUsageDescription);
         Assert.Equal("Hakata", session.CurrentProcessAppName);
         Assert.True(session.OpenPrivacySettings(MacOsPermissionKind.Accessibility));
-        Assert.True(session.OpenPrivacySettings(MacOsPermissionKind.InputMonitoring));
         Assert.True(session.OpenPrivacySettings(MacOsPermissionKind.Microphone));
         Assert.False(session.OpenPrivacySettings(MacOsPermissionKind.Keychain));
         Assert.Equal(
-            [MacOsPermissionKind.Accessibility, MacOsPermissionKind.InputMonitoring, MacOsPermissionKind.Microphone],
+            [MacOsPermissionKind.Accessibility, MacOsPermissionKind.Microphone],
             opened);
 
         if (!OperatingSystem.IsMacOS())
@@ -351,6 +327,167 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         Assert.Equal(secret, roundTripped.ApiKey);
     }
 
+    [Theory]
+    [InlineData("password-profile")]
+    [InlineData("denied-after-first-read")]
+    [InlineData("raw-history-key")]
+    public void SavingWhileKeychainDeniesTheKey_KeepsTheStoredApiKey(string profile)
+    {
+        var backend = new MemoryKeychainBackend();
+        using var scope = KeyProtector.UseTestBackend(backend);
+        WithTempHome(dir =>
+        {
+            Directory.CreateDirectory(dir);
+            var dek = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllBytes(HistoryCrypto.KeyPath(dir), profile switch
+            {
+                "password-profile" => Encoding.UTF8.GetBytes(HistoryCrypto.WrapPassword(dek, "pw")),
+                "raw-history-key" => dek,
+                _ => HistoryCrypto.MachineKeyFileBytes(dek),
+            });
+            var original = new AppSettings();
+            original.Providers.Add(SampleProvider("sk-secret"));
+            new SettingsService(original, dek).Save();
+
+            // the launch that cannot read the Keychain: load, then save as closing the window does
+            backend.ReadsLeft = profile == "denied-after-first-read" ? 1 : 0;
+            var profileDek = profile == "password-profile" ? dek : HistoryCrypto.LoadKey(dir);
+            var denied = SettingsService.Load(profileDek);
+            Assert.Equal("", Assert.Single(denied.Providers).ApiKey);
+            new SettingsService(denied, profileDek).Save();
+
+            backend.ReadsLeft = int.MaxValue;
+            Assert.Equal("sk-secret", Assert.Single(SettingsService.Load(dek).Providers).ApiKey);
+        });
+    }
+
+    [AvaloniaFact]
+    public void SettingsDialogSave_WhileKeychainIsLocked_KeepsTheStoredApiKey()
+    {
+        var backend = new MemoryKeychainBackend();
+        using var scope = KeyProtector.UseTestBackend(backend);
+        var settings = SettingsWithLockedKey(backend, "sk-secret");
+
+        using (var vm = new SettingsViewModel(new SettingsService(settings)))
+        {
+            vm.Providers.Rows[0].Model = "other-model";
+            vm.SaveCommand.Execute(null);
+        }
+
+        Assert.Equal("other-model", settings.Providers[0].Model);
+        Assert.Equal("sk-secret", ReadBackAfterUnlock(backend, settings).ApiKey);
+    }
+
+    [AvaloniaFact]
+    public void OnboardingRerun_WhileKeychainIsLocked_KeepsTheStoredApiKey()
+    {
+        var backend = new MemoryKeychainBackend();
+        using var scope = KeyProtector.UseTestBackend(backend);
+        var settings = SettingsWithLockedKey(backend, "sk-secret");
+
+        using (var vm = new OnboardingViewModel(new SettingsService(settings)))
+        {
+            // edited and added back, so the provider is rebuilt from the form
+            vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+            vm.Model = "other-model";
+            vm.AddAnotherProviderCommand.Execute(null);
+            Assert.Single(vm.AddedProviders);
+            vm.NextCommand.Execute(null);
+            vm.NextCommand.Execute(null);
+            vm.NextCommand.Execute(null);
+            Assert.True(vm.Completed);
+        }
+
+        Assert.Equal("other-model", settings.Providers[0].Model);
+        Assert.Equal("sk-secret", ReadBackAfterUnlock(backend, settings).ApiKey);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("https://other.example.org/v1", "")]
+    [InlineData("https://api.example.com/v2", "sk-secret")]
+    public void LockedKey_StaysWithItsServer_WhenTheAddressIsEdited(string newUrl, string expectedKey)
+    {
+        var backend = new MemoryKeychainBackend();
+        using var scope = KeyProtector.UseTestBackend(backend);
+
+        var fromDialog = SettingsWithLockedKey(backend, "sk-secret");
+        using (var vm = new SettingsViewModel(new SettingsService(fromDialog)))
+        {
+            vm.Providers.Rows[0].BaseUrl = newUrl;
+            vm.SaveCommand.Execute(null);
+        }
+        Assert.Equal(newUrl, fromDialog.Providers[0].BaseUrl);
+        Assert.Equal(expectedKey, ReadBackAfterUnlock(backend, fromDialog).ApiKey);
+
+        var fromOnboarding = SettingsWithLockedKey(backend, "sk-secret");
+        using (var vm = new OnboardingViewModel(new SettingsService(fromOnboarding)))
+        {
+            vm.EditAddedProviderCommand.Execute(vm.AddedProviders[0]);
+            vm.BaseUrl = newUrl;
+            vm.AddAnotherProviderCommand.Execute(null);
+            vm.NextCommand.Execute(null);
+            vm.NextCommand.Execute(null);
+            vm.NextCommand.Execute(null);
+            Assert.True(vm.Completed);
+        }
+        Assert.Equal(newUrl, fromOnboarding.Providers[0].BaseUrl);
+        Assert.Equal(expectedKey, ReadBackAfterUnlock(backend, fromOnboarding).ApiKey);
+    }
+
+    [AvaloniaFact]
+    public void KeyTypedWhileKeychainIsLocked_ReplacesTheStoredOneForGood()
+    {
+        var backend = new MemoryKeychainBackend();
+        using var scope = KeyProtector.UseTestBackend(backend);
+        var settings = SettingsWithLockedKey(backend, "sk-old");
+
+        using (var vm = new SettingsViewModel(new SettingsService(settings)))
+        {
+            vm.Providers.Rows[0].ApiKey = "sk-new";
+            vm.SaveCommand.Execute(null);
+        }
+        Assert.Equal("sk-new", ReadBackAfterUnlock(backend, settings).ApiKey);
+
+        // clearing the new key must not bring the old one back
+        using (var vm = new SettingsViewModel(new SettingsService(settings)))
+        {
+            vm.Providers.Rows[0].ApiKey = "";
+            vm.SaveCommand.Execute(null);
+        }
+        Assert.Equal("", ReadBackAfterUnlock(backend, settings).ApiKey);
+    }
+
+    static ProviderConfig SampleProvider(string apiKey) =>
+        new() { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = apiKey, Model = "m" };
+
+    /// <summary>Settings as loaded from disk while the Keychain refuses to open <paramref name="apiKey"/>.</summary>
+    static AppSettings SettingsWithLockedKey(MemoryKeychainBackend backend, string apiKey)
+    {
+        var json = JsonSerializer.Serialize(SampleProvider(apiKey), AppJson.Options);
+        backend.IsAvailable = false;
+        var locked = JsonSerializer.Deserialize<ProviderConfig>(json, AppJson.Options)!;
+        Assert.Equal("", locked.ApiKey);
+        return new AppSettings { PersistenceDisabled = true, Providers = [locked] };
+    }
+
+    static ProviderConfig ReadBackAfterUnlock(MemoryKeychainBackend backend, AppSettings settings)
+    {
+        var json = JsonSerializer.Serialize(settings.Providers[0], AppJson.Options);
+        backend.IsAvailable = true;
+        return JsonSerializer.Deserialize<ProviderConfig>(json, AppJson.Options)!;
+    }
+
+    [Fact]
+    public void SettingsWithTheRemovedInputMonitoringFlag_StillLoad()
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>(
+            """{ "InputMonitoringPrompted": true, "AccessibilityPrompted": true, "GlobalHotkey": "Ctrl+Alt+Y" }""",
+            AppJson.Options)!;
+
+        Assert.True(settings.AccessibilityPrompted);
+        Assert.Equal("Ctrl+Alt+Y", settings.GlobalHotkey);
+    }
+
     [AvaloniaFact]
     public void AppSettingsAndLinuxSession_PreserveDefaultsAndWaylandCapabilities()
     {
@@ -359,7 +496,6 @@ public sealed class MacOsPermissionsAndKeychainTests : SelfTestBase
         Assert.Equal(expectedHotkeysDefault, defaults.GlobalHotkeyEnabled);
         Assert.Equal(expectedHotkeysDefault, defaults.DoubleCopyEnabled);
         Assert.False(defaults.AccessibilityPrompted);
-        Assert.False(defaults.InputMonitoringPrompted);
 
         // Explicit Linux override must stay isolated from macOS capability logic
         var waylandCaps = LinuxSession.CreateCapabilities(

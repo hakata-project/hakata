@@ -211,7 +211,6 @@ public static class SettingsSearchIndex
         "MacOsMicrophoneSection" or
         "MacOsKeychainSection" or
         "MacOsAccessibilityRow" or
-        "MacOsInputMonitoringRow" or
         "MacOsMicrophoneRow" or
         "MacOsKeychainRow";
 

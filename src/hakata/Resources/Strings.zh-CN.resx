@@ -5349,7 +5349,7 @@
     <value>macOS 权限</value>
   </data>
   <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
-    <value>用于获取选中文本、自动粘贴和高级快捷键的系统隐私权限</value>
+    <value>用于获取选中文本和自动粘贴的系统隐私权限</value>
   </data>
   <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
     <value>刷新</value>
@@ -5365,12 +5365,6 @@
   </data>
   <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
     <value>启用自动获取选中文本和自动粘贴到其他应用</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
-    <value>输入监控</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
-    <value>仅修饰键全局快捷键的可选权限；常规快捷键无需此权限即可使用</value>
   </data>
   <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
     <value>macOS 麦克风权限</value>

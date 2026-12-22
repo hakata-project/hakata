@@ -10,7 +10,6 @@ namespace Hakata.Infrastructure;
 public sealed class MacOsSession
 {
     public const string AccessibilityPrivacyUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
-    public const string InputMonitoringPrivacyUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent";
     public const string MicrophonePrivacyUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 
     readonly Func<bool>? isPackagedOverride;
@@ -101,7 +100,6 @@ public sealed class MacOsSession
     public static string? GetPrivacySettingsUrl(MacOsPermissionKind kind) => kind switch
     {
         MacOsPermissionKind.Accessibility => AccessibilityPrivacyUrl,
-        MacOsPermissionKind.InputMonitoring => InputMonitoringPrivacyUrl,
         MacOsPermissionKind.Microphone => MicrophonePrivacyUrl,
         _ => null,
     };

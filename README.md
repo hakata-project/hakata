@@ -58,7 +58,7 @@
 ## Requirements
 
 - **An OpenAI-compatible endpoint** - Opper or OpenRouter, the two this build is tested against, or any other `/chat/completions` server you point it at.
-- **Windows 10 or newer**, **Linux** (AppImage, X11 and native Wayland), or **macOS 12 or newer** (Apple Silicon and Intel) for prebuilt downloads.
+- **Windows 10 or newer**, **Linux** (AppImage, X11 and native Wayland), or **macOS 15 or newer** (Apple Silicon and Intel) for prebuilt downloads.
 - **Windows, Linux, or macOS for speech.** On Linux the app reaches PulseAudio and PipeWire through ALSA and needs `libasound2` and `libsndfile1` installed; macOS uses CoreAudio natively.
 
 ## Installation
@@ -111,13 +111,13 @@ Anything that speaks `/chat/completions` works. These two are the ones Hakata is
 
 On the first run a three-step onboarding wizard walks you through adding a provider, picking models and setting preferences. Afterwards:
 
-1. Open **Settings** with <kbd>Ctrl</kbd>+<kbd>,</kbd> and fill in a base URL, an API key and a model - or point it at a local server and leave the key empty.
+1. Open **Settings** with <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>Cmd</kbd>+<kbd>,</kbd> on macOS) and fill in a base URL, an API key and a model - or point it at a local server and leave the key empty.
 2. Choose the language pair, or leave the source on *Detect Language*.
 3. Type, paste or drop a text and press **Translate**.
 
 ## Your data stays yours
 
-- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows and `~/.config/hakata/profiles/default/` on Linux and macOS; `HAKATA_HOME` moves them. Besides your provider, Hakata only contacts GitHub: it checks for updates at launch and loads the release notes once after an update. Both are on by default. In Settings → About you can turn off only the notes, or the check and the notes together.
+- **Local by default.** Settings, history and cached audio live in `%AppData%\hakata\profiles\default\` on Windows, `~/.config/hakata/profiles/default/` on Linux and `~/Library/Application Support/hakata/profiles/default/` on macOS; `HAKATA_HOME` moves them. Besides your provider, Hakata only contacts GitHub: it checks for updates at launch and loads the release notes once after an update. Both are on by default. In Settings → About you can turn off only the notes, or the check and the notes together.
 - **History is encrypted at rest.** On Windows a key bound to your account (DPAPI) unlocks it, and on macOS the key is sealed in Keychain with AES-256-GCM (falling back to owner-only `0600` file permissions if Keychain is locked or unavailable); on Linux the key is a file only your user can read. Settings → Security can wrap it in a password, which is also how you move the folder to another machine.
 - **Keys and cached audio are encrypted the same way.** An audio file is named after a keyed hash of its text, so it reveals nothing about what was said.
 - **What it does not protect against:** something already running as you, on an unlocked machine. Full-disk encryption is the tool for that.
@@ -141,6 +141,8 @@ Hakata runs one instance per profile; a second launch brings the running window 
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Jump to preset 1–9 (numpad works too) |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Next preset |
 | <kbd>Esc</kbd> | Cancel the run, or drop a recording |
+
+On macOS, press <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>. The one exception is the global hotkey: it is <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>T</kbd>.
 
 ## Contributing
 

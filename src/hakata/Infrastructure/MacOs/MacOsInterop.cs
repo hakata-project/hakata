@@ -306,7 +306,7 @@ internal static class MacOsInterop
             Native.CFRetain(cf);
     }
 
-    // ---- Accessibility, Input Monitoring, Cursor & Process Helpers ----
+    // ---- Accessibility, Cursor & Process Helpers ----
 
     public static bool IsAccessibilityTrustedSafe()
     {
@@ -349,38 +349,6 @@ internal static class MacOsInterop
             {
                 CFRelease(dict);
             }
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    public static bool IsInputMonitoringGrantedSafe()
-    {
-        if (!OperatingSystem.IsMacOS())
-            return false;
-
-        try
-        {
-            EnsureFrameworksLoaded();
-            return Native.CGPreflightListenEventAccess() != 0;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    public static bool RequestInputMonitoringAccessSafe()
-    {
-        if (!OperatingSystem.IsMacOS())
-            return false;
-
-        try
-        {
-            EnsureFrameworksLoaded();
-            return Native.CGRequestListenEventAccess() != 0;
         }
         catch (Exception)
         {
@@ -965,12 +933,6 @@ internal static class MacOsInterop
 
         [DllImport(ApplicationServicesPath)]
         public static extern byte AXIsProcessTrustedWithOptions(IntPtr options);
-
-        [DllImport(CoreGraphicsPath)]
-        public static extern byte CGPreflightListenEventAccess();
-
-        [DllImport(CoreGraphicsPath)]
-        public static extern byte CGRequestListenEventAccess();
 
         [DllImport(CoreGraphicsPath)]
         public static extern IntPtr CGEventCreate(IntPtr source);

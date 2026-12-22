@@ -8,7 +8,6 @@ namespace Hakata.Infrastructure;
 public enum MacOsPermissionKind
 {
     Accessibility,
-    InputMonitoring,
     Microphone,
     Keychain,
 }
@@ -31,7 +30,6 @@ public sealed record MacOsPermissionStatus(
 
 public sealed record MacOsPermissionSnapshot(
     MacOsPermissionStatus Accessibility,
-    MacOsPermissionStatus InputMonitoring,
     MacOsPermissionStatus Microphone,
     MacOsPermissionStatus Keychain,
     bool IsPackagedBundle,
@@ -44,8 +42,6 @@ public interface IMacOsPermissionProbe
     bool HasMicrophoneUsageDescription { get; }
     bool IsAccessibilityTrusted();
     void RequestAccessibilityPrompt();
-    bool IsInputMonitoringGranted();
-    bool RequestInputMonitoringAccess();
     int GetMicrophoneAuthorizationStatus();
     Task<bool> RequestMicrophoneAccessAsync(CancellationToken ct = default);
     int ProbeKeychainAccessStatus();
@@ -68,8 +64,6 @@ internal sealed class MacOsPermissionProbe(MacOsSession session) : IMacOsPermiss
     public bool HasMicrophoneUsageDescription => session.HasMicrophoneUsageDescription;
     public bool IsAccessibilityTrusted() => MacOsInterop.IsAccessibilityTrustedSafe();
     public void RequestAccessibilityPrompt() => MacOsInterop.PromptAccessibilityTrustSafe();
-    public bool IsInputMonitoringGranted() => MacOsInterop.IsInputMonitoringGrantedSafe();
-    public bool RequestInputMonitoringAccess() => MacOsInterop.RequestInputMonitoringAccessSafe();
     public int GetMicrophoneAuthorizationStatus() => MacOsInterop.GetMicrophoneAuthorizationStatus();
     public Task<bool> RequestMicrophoneAccessAsync(CancellationToken ct = default) =>
         MacOsInterop.RequestMicrophoneAccessAsync(ct);
@@ -122,13 +116,11 @@ public sealed class MacOsPermissionService : IMacOsPermissionService
     public MacOsPermissionSnapshot GetSnapshot()
     {
         var accessibility = EvaluateAccessibility();
-        var inputMonitoring = EvaluateInputMonitoring();
         var microphone = EvaluateMicrophone();
         var keychain = EvaluateKeychain();
 
         var snapshot = new MacOsPermissionSnapshot(
             Accessibility: accessibility,
-            InputMonitoring: inputMonitoring,
             Microphone: microphone,
             Keychain: keychain,
             IsPackagedBundle: probe.IsMacOs && probe.IsPackagedAppBundle,
@@ -143,7 +135,6 @@ public sealed class MacOsPermissionService : IMacOsPermissionService
         var status = kind switch
         {
             MacOsPermissionKind.Accessibility => EvaluateAccessibility(),
-            MacOsPermissionKind.InputMonitoring => EvaluateInputMonitoring(),
             MacOsPermissionKind.Microphone => EvaluateMicrophone(),
             MacOsPermissionKind.Keychain => EvaluateKeychain(),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -167,14 +158,6 @@ public sealed class MacOsPermissionService : IMacOsPermissionService
                     MarkPromptedQuietly(s => s.AccessibilityPrompted = true);
                 }
                 return Check(MacOsPermissionKind.Accessibility);
-
-            case MacOsPermissionKind.InputMonitoring:
-                if (!probe.IsInputMonitoringGranted())
-                {
-                    probe.RequestInputMonitoringAccess();
-                    MarkPromptedQuietly(s => s.InputMonitoringPrompted = true);
-                }
-                return Check(MacOsPermissionKind.InputMonitoring);
 
             case MacOsPermissionKind.Microphone:
                 var currentMic = Check(MacOsPermissionKind.Microphone);
@@ -216,20 +199,6 @@ public sealed class MacOsPermissionService : IMacOsPermissionService
             return new(MacOsPermissionKind.Accessibility, MacOsPermissionState.Denied, false, true, "accessibility-denied");
 
         return new(MacOsPermissionKind.Accessibility, MacOsPermissionState.NotDetermined, true, true, "accessibility-not-determined");
-    }
-
-    MacOsPermissionStatus EvaluateInputMonitoring()
-    {
-        if (!probe.IsMacOs)
-            return new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Unavailable, false, false, "not-macos");
-
-        if (probe.IsInputMonitoringGranted())
-            return new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Granted, false, true);
-
-        if (settingsService.Settings.InputMonitoringPrompted)
-            return new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Denied, false, true, "input-monitoring-denied");
-
-        return new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.NotDetermined, true, true, "input-monitoring-not-determined");
     }
 
     MacOsPermissionStatus EvaluateMicrophone()
@@ -289,7 +258,6 @@ public sealed class MacOsPermissionService : IMacOsPermissionService
                 var candidate = status.Kind switch
                 {
                     MacOsPermissionKind.Accessibility => lastSnapshot with { Accessibility = status },
-                    MacOsPermissionKind.InputMonitoring => lastSnapshot with { InputMonitoring = status },
                     MacOsPermissionKind.Microphone => lastSnapshot with { Microphone = status },
                     MacOsPermissionKind.Keychain => lastSnapshot with { Keychain = status },
                     _ => lastSnapshot,

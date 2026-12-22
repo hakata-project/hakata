@@ -410,7 +410,6 @@ public sealed class MacOsAudioAndIpcTests : SelfTestBase
 
         public MacOsPermissionSnapshot GetSnapshot() => new(
             Check(MacOsPermissionKind.Accessibility),
-            Check(MacOsPermissionKind.InputMonitoring),
             Check(MacOsPermissionKind.Microphone),
             Check(MacOsPermissionKind.Keychain),
             IsPackagedBundle: initial.DetailCode != "missing-mic-usage-description",

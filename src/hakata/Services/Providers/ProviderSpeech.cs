@@ -28,7 +28,7 @@ public sealed partial class OpenAiCompatibleProvider
     static readonly TimeSpan CatalogProbeTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>True when two absolute URLs share scheme, host, and port so credentials and custom headers stay on the same origin.</summary>
-    static bool SameOrigin(string urlA, string urlB) =>
+    internal static bool SameOrigin(string urlA, string urlB) =>
         Uri.TryCreate(urlA, UriKind.Absolute, out var a) &&
         Uri.TryCreate(urlB, UriKind.Absolute, out var b) &&
         string.Equals(a.Scheme, b.Scheme, StringComparison.OrdinalIgnoreCase) &&

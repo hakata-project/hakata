@@ -5349,7 +5349,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>macOS-Berechtigungen</value>
   </data>
   <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
-    <value>Datenschutzberechtigungen des Systems für Texterfassung, Einfügen und erweiterte Kürzel</value>
+    <value>Datenschutzberechtigungen des Systems für Texterfassung und Einfügen</value>
   </data>
   <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
     <value>Aktualisieren</value>
@@ -5365,12 +5365,6 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   </data>
   <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
     <value>Ermöglicht automatische Textübernahme und automatisches Einfügen in andere Apps</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
-    <value>Eingabeüberwachung</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
-    <value>Optionale Berechtigung für reine Zusatztasten-Kürzel; Standardkürzel funktionieren auch ohne</value>
   </data>
   <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
     <value>macOS-Mikrofonberechtigung</value>

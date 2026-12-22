@@ -226,17 +226,12 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     public bool IsMacOs => isMacOsOverride ?? OperatingSystem.IsMacOS();
     public MacOsPermissionSnapshot MacOsPermissions => macOsPermissionsSnapshot;
     public MacOsPermissionStatus AccessibilityPermission => macOsPermissionsSnapshot.Accessibility;
-    public MacOsPermissionStatus InputMonitoringPermission => macOsPermissionsSnapshot.InputMonitoring;
     public MacOsPermissionStatus MicrophonePermission => macOsPermissionsSnapshot.Microphone;
     public string AccessibilityStateLabel => SettingsViewModel.FormatPermissionState(AccessibilityPermission);
-    public string InputMonitoringStateLabel => SettingsViewModel.FormatPermissionState(InputMonitoringPermission);
     public string MicrophoneStateLabel => SettingsViewModel.FormatPermissionState(MicrophonePermission);
     public bool IsAccessibilityGranted => AccessibilityPermission.State == MacOsPermissionState.Granted;
     public bool CanRequestAccessibility => AccessibilityPermission.CanRequestInline;
     public bool CanOpenAccessibilitySettings => AccessibilityPermission.CanOpenSettings;
-    public bool IsInputMonitoringGranted => InputMonitoringPermission.State == MacOsPermissionState.Granted;
-    public bool CanRequestInputMonitoring => InputMonitoringPermission.CanRequestInline;
-    public bool CanOpenInputMonitoringSettings => InputMonitoringPermission.CanOpenSettings;
     public bool IsMicrophoneGranted => MicrophonePermission.State == MacOsPermissionState.Granted;
     public bool CanRequestMicrophone => MicrophonePermission.CanRequestInline;
     public bool CanOpenMicrophoneSettings => MicrophonePermission.CanOpenSettings;
@@ -522,7 +517,6 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             nameof(PlatformHotkeyNoticeText),
             nameof(DesktopIntegrationNoticeText),
             nameof(AccessibilityStateLabel),
-            nameof(InputMonitoringStateLabel),
             nameof(MicrophoneStateLabel),
             nameof(ReadySummaryText),
             nameof(ExtraModelsHeader),
@@ -531,7 +525,6 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
 
     static MacOsPermissionSnapshot CreateDefaultMacOsSnapshot() => new(
         new MacOsPermissionStatus(MacOsPermissionKind.Accessibility, MacOsPermissionState.Unavailable, false, false, "not-macos"),
-        new MacOsPermissionStatus(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         new MacOsPermissionStatus(MacOsPermissionKind.Microphone, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         new MacOsPermissionStatus(MacOsPermissionKind.Keychain, MacOsPermissionState.Unavailable, false, false, "not-macos"),
         IsPackagedBundle: false,
@@ -553,17 +546,12 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         Notify(
             nameof(MacOsPermissions),
             nameof(AccessibilityPermission),
-            nameof(InputMonitoringPermission),
             nameof(MicrophonePermission),
             nameof(AccessibilityStateLabel),
-            nameof(InputMonitoringStateLabel),
             nameof(MicrophoneStateLabel),
             nameof(IsAccessibilityGranted),
             nameof(CanRequestAccessibility),
             nameof(CanOpenAccessibilitySettings),
-            nameof(IsInputMonitoringGranted),
-            nameof(CanRequestInputMonitoring),
-            nameof(CanOpenInputMonitoringSettings),
             nameof(IsMicrophoneGranted),
             nameof(CanRequestMicrophone),
             nameof(CanOpenMicrophoneSettings),
@@ -587,15 +575,6 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
     {
         if (disposed || macOsPermissions is null) return;
         _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.Accessibility);
-        if (!disposed)
-            UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
-    }
-
-    [RelayCommand]
-    async Task RequestInputMonitoringAsync()
-    {
-        if (disposed || macOsPermissions is null) return;
-        _ = await macOsPermissions.RequestAsync(MacOsPermissionKind.InputMonitoring);
         if (!disposed)
             UiThread.PostOrRun(() => { if (!disposed) RefreshPermissions(); });
     }
@@ -1383,6 +1362,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         Name = src.Name ?? "",
         BaseUrl = src.BaseUrl ?? "",
         ApiKey = src.ApiKey ?? "",
+        UnreadableKey = src.UnreadableKey,
         Model = src.Model ?? "",
         ExtraModels = [.. src.ExtraModels ?? []],
         ModelPrices = ClonePrices(src.ModelPrices),
@@ -1393,6 +1373,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         Name = ProviderName.Trim() is { Length: > 0 } name ? name : "Provider 1",
         BaseUrl = BaseUrl.Trim(),
         ApiKey = ApiKey.Trim(),
+        UnreadableKey = editingOriginal?.UnreadableKeyFor(BaseUrl) ?? "",
         Model = Model.Trim(),
         ExtraModels = ProviderRow.ParseIds(ExtraModels.Select(r => r.Id)),
         ModelPrices = ClonePrices(draftModelPrices),

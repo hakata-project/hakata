@@ -5349,7 +5349,7 @@ If version {0} cannot read the current settings, it starts with the defaults and
     <value>macOS permissions</value>
   </data>
   <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
-    <value>System privacy permissions for text capture, pasting, and advanced shortcuts</value>
+    <value>System privacy permissions for text capture and pasting</value>
   </data>
   <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
     <value>Refresh</value>
@@ -5365,12 +5365,6 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
     <value>Enables automatic selection capture and auto-paste into other apps</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
-    <value>Input Monitoring</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
-    <value>Optional permission for modifier-only global shortcuts; standard shortcuts work without it</value>
   </data>
   <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
     <value>macOS microphone permission</value>

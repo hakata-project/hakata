@@ -5349,7 +5349,7 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
     <value>Permisos de macOS</value>
   </data>
   <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
-    <value>Permisos de privacidad del sistema para capturar texto, pegar y atajos avanzados</value>
+    <value>Permisos de privacidad del sistema para capturar texto y pegar</value>
   </data>
   <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
     <value>Actualizar</value>
@@ -5365,12 +5365,6 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
     <value>Habilita la captura automática de selección y el pegado automático en otras apps</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
-    <value>Monitorización de entrada</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
-    <value>Permiso opcional para atajos globales solo con modificadores; los atajos estándar funcionan sin él</value>
   </data>
   <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
     <value>Permiso de micrófono en macOS</value>

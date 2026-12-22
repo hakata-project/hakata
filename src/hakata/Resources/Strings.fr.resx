@@ -5349,7 +5349,7 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
     <value>Autorisations macOS</value>
   </data>
   <data name="Settings_MacOs_Permissions_Desc" xml:space="preserve">
-    <value>Autorisations de confidentialité système pour la capture de texte, le collage et les raccourcis avancés</value>
+    <value>Autorisations de confidentialité système pour la capture de texte et le collage</value>
   </data>
   <data name="Settings_MacOs_RefreshPermissions" xml:space="preserve">
     <value>Actualiser</value>
@@ -5365,12 +5365,6 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="Settings_MacOs_Accessibility_Desc" xml:space="preserve">
     <value>Active la capture automatique de la sélection et le collage automatique dans d'autres apps</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Title" xml:space="preserve">
-    <value>Surveillance de l'entrée</value>
-  </data>
-  <data name="Settings_MacOs_InputMonitoring_Desc" xml:space="preserve">
-    <value>Autorisation facultative pour les raccourcis à modificateurs seuls ; les raccourcis standard fonctionnent sans</value>
   </data>
   <data name="Settings_MacOs_Microphone_Header" xml:space="preserve">
     <value>Autorisation micro macOS</value>

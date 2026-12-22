@@ -54,8 +54,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
         "Settings_MacOs_OpenSystemSettings",
         "Settings_MacOs_Accessibility_Title",
         "Settings_MacOs_Accessibility_Desc",
-        "Settings_MacOs_InputMonitoring_Title",
-        "Settings_MacOs_InputMonitoring_Desc",
         "Settings_MacOs_Microphone_Header",
         "Settings_MacOs_Microphone_Title",
         "Settings_MacOs_Microphone_Desc",
@@ -97,7 +95,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             var probe = new MutableMacOsPermissionService
             {
                 Accessibility = new(MacOsPermissionKind.Accessibility, state, CanRequestInline: state == MacOsPermissionState.NotDetermined, CanOpenSettings: canOpen),
-                InputMonitoring = new(MacOsPermissionKind.InputMonitoring, state, CanRequestInline: state == MacOsPermissionState.NotDetermined, CanOpenSettings: canOpen),
                 Microphone = new(MacOsPermissionKind.Microphone, state, CanRequestInline: state == MacOsPermissionState.NotDetermined, CanOpenSettings: true, DetailCode: micDetail),
                 Keychain = new(MacOsPermissionKind.Keychain, state, CanRequestInline: false, CanOpenSettings: canOpen),
             };
@@ -113,16 +110,12 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             Assert.Equal(expectedGranted, vm.IsAccessibilityGranted);
             Assert.Equal(expectedCanRequest, vm.CanRequestAccessibility);
             Assert.Equal(expectedCanOpenSettings, vm.CanOpenAccessibilitySettings);
-            Assert.Equal(expectedGranted, vm.IsInputMonitoringGranted);
-            Assert.Equal(expectedCanRequest, vm.CanRequestInputMonitoring);
-            Assert.Equal(expectedCanOpenSettings, vm.CanOpenInputMonitoringSettings);
             Assert.Equal(expectedGranted, vm.IsMicrophoneGranted);
             Assert.Equal(expectedCanRequest, vm.CanRequestMicrophone);
             Assert.Equal(expectedCanOpenSettings || state == MacOsPermissionState.Unavailable, vm.CanOpenMicrophoneSettings);
             Assert.Equal(expectedGranted, vm.IsKeychainGranted);
 
             Assert.False(string.IsNullOrWhiteSpace(vm.AccessibilityStateLabel));
-            Assert.False(string.IsNullOrWhiteSpace(vm.InputMonitoringStateLabel));
             Assert.False(string.IsNullOrWhiteSpace(vm.MicrophoneStateLabel));
             Assert.False(string.IsNullOrWhiteSpace(vm.KeychainStateLabel));
             Assert.False(string.IsNullOrWhiteSpace(vm.KeychainStatusDetail));
@@ -151,13 +144,11 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             var probe = new MutableMacOsPermissionService
             {
                 Accessibility = new(MacOsPermissionKind.Accessibility, MacOsPermissionState.NotDetermined, true, true),
-                InputMonitoring = new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.NotDetermined, true, true),
                 Microphone = new(MacOsPermissionKind.Microphone, MacOsPermissionState.NotDetermined, true, true),
                 Keychain = new(MacOsPermissionKind.Keychain, MacOsPermissionState.Granted, false, true),
                 RequestResults =
                 {
                     [MacOsPermissionKind.Accessibility] = new(MacOsPermissionKind.Accessibility, MacOsPermissionState.Denied, false, true),
-                    [MacOsPermissionKind.InputMonitoring] = new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Denied, false, true),
                     [MacOsPermissionKind.Microphone] = new(MacOsPermissionKind.Microphone, MacOsPermissionState.Granted, false, true),
                 },
             };
@@ -175,17 +166,13 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             Assert.Equal(MacOsPermissionState.Denied, vm.AccessibilityPermission.State);
             Assert.False(vm.IsDirty);
 
-            await vm.RequestInputMonitoringCommand.ExecuteAsync(null);
-            Assert.Equal(MacOsPermissionState.Denied, vm.InputMonitoringPermission.State);
-            Assert.False(vm.IsDirty);
-
             await vm.RequestMicrophoneCommand.ExecuteAsync(null);
             Assert.Equal(MacOsPermissionState.Granted, vm.MicrophonePermission.State);
             Assert.False(vm.IsDirty);
 
             vm.OpenPrivacyPaneCommand.Execute(MacOsPermissionKind.Accessibility);
-            vm.OpenPrivacyPaneCommand.Execute(MacOsPermissionKind.InputMonitoring);
-            Assert.Equal([MacOsPermissionKind.Accessibility, MacOsPermissionKind.InputMonitoring], probe.OpenedKinds);
+            vm.OpenPrivacyPaneCommand.Execute(MacOsPermissionKind.Microphone);
+            Assert.Equal([MacOsPermissionKind.Accessibility, MacOsPermissionKind.Microphone], probe.OpenedKinds);
         });
     }
 
@@ -200,7 +187,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
                 "MacOsMicrophoneSection",
                 "MacOsKeychainSection",
                 "MacOsAccessibilityRow",
-                "MacOsInputMonitoringRow",
                 "MacOsMicrophoneRow",
                 "MacOsKeychainRow",
             };
@@ -224,7 +210,7 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
                 {
                     Assert.DoesNotContain(macOnlyNames, n => allNames.Contains(n));
 
-                    foreach (var term in new[] { "Accessibility", "Input Monitoring", "Keychain" })
+                    foreach (var term in new[] { "Accessibility", "Keychain" })
                     {
                         var termHits = SettingsSearchIndex.Search(entries, term)
                             .Select(h => h.Target.Name)
@@ -249,12 +235,10 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             var probe = new MutableMacOsPermissionService
             {
                 Accessibility = new(MacOsPermissionKind.Accessibility, MacOsPermissionState.Denied, false, true),
-                InputMonitoring = new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.NotDetermined, true, true),
                 Microphone = new(MacOsPermissionKind.Microphone, MacOsPermissionState.NotDetermined, true, true),
                 Keychain = new(MacOsPermissionKind.Keychain, MacOsPermissionState.Granted, false, true),
                 RequestResults =
                 {
-                    [MacOsPermissionKind.InputMonitoring] = new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.Granted, false, true),
                     [MacOsPermissionKind.Microphone] = new(MacOsPermissionKind.Microphone, MacOsPermissionState.Granted, false, true),
                 },
             };
@@ -271,12 +255,9 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
             Assert.True(vm.ShowPlatformHotkeyNotice);
             Assert.False(vm.IsAccessibilityGranted);
             Assert.True(vm.CanOpenAccessibilitySettings);
-            Assert.True(vm.CanRequestInputMonitoring);
             Assert.True(vm.CanRequestMicrophone);
 
-            await vm.RequestInputMonitoringCommand.ExecuteAsync(null);
             await vm.RequestMicrophoneCommand.ExecuteAsync(null);
-            Assert.True(vm.IsInputMonitoringGranted);
             Assert.True(vm.IsMicrophoneGranted);
 
             vm.OpenPrivacyPaneCommand.Execute(MacOsPermissionKind.Microphone);
@@ -298,7 +279,7 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
     public void LocalizationResx_AllSevenFilesHaveValidXmlParity_UpdatedNotice_AndAllNewMacOsKeys()
     {
         var resourcesDir = FindResourcesDir();
-        Assert.Equal(48, NewMacOsResxKeys.Length);
+        Assert.Equal(46, NewMacOsResxKeys.Length);
 
         var maps = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var code in LocaleCodes)
@@ -356,7 +337,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
     sealed class MutableMacOsPermissionService : IMacOsPermissionService
     {
         public MacOsPermissionStatus Accessibility { get; set; } = new(MacOsPermissionKind.Accessibility, MacOsPermissionState.NotDetermined, true, true);
-        public MacOsPermissionStatus InputMonitoring { get; set; } = new(MacOsPermissionKind.InputMonitoring, MacOsPermissionState.NotDetermined, true, true);
         public MacOsPermissionStatus Microphone { get; set; } = new(MacOsPermissionKind.Microphone, MacOsPermissionState.NotDetermined, true, true);
         public MacOsPermissionStatus Keychain { get; set; } = new(MacOsPermissionKind.Keychain, MacOsPermissionState.Granted, false, true);
 
@@ -367,7 +347,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
 
         public MacOsPermissionSnapshot GetSnapshot() => new(
             Accessibility,
-            InputMonitoring,
             Microphone,
             Keychain,
             IsPackagedBundle: Microphone.DetailCode != "missing-mic-usage-description",
@@ -376,7 +355,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
         public MacOsPermissionStatus Check(MacOsPermissionKind kind) => kind switch
         {
             MacOsPermissionKind.Accessibility => Accessibility,
-            MacOsPermissionKind.InputMonitoring => InputMonitoring,
             MacOsPermissionKind.Microphone => Microphone,
             MacOsPermissionKind.Keychain => Keychain,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -389,7 +367,6 @@ public sealed class MacOsUiAndOnboardingTests : SelfTestBase
                 switch (kind)
                 {
                     case MacOsPermissionKind.Accessibility: Accessibility = next; break;
-                    case MacOsPermissionKind.InputMonitoring: InputMonitoring = next; break;
                     case MacOsPermissionKind.Microphone: Microphone = next; break;
                     case MacOsPermissionKind.Keychain: Keychain = next; break;
                 }

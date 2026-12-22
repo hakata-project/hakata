@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -25,6 +26,8 @@ internal static class MacOsInput
     const ushort VirtualKeyCommand = 0x37;
     const ulong CGEventFlagMaskCommand = 0x00100000UL;
 
+    const long MaxSnapshotTotalBytes = 16L * 1024 * 1024;
+
     const nint NSStatusWindowLevel = 25;
     const nuint NSWindowCollectionBehaviorCanJoinAllSpaces = 1 << 0;
     const nuint NSWindowCollectionBehaviorFullScreenAuxiliary = 1 << 8;
@@ -37,6 +40,16 @@ internal static class MacOsInput
         "com.agilebits.onepassword",
         "de.petermaurer.TransientPasteboardType",
     ];
+
+    /// <summary>Tell clipboard managers to leave our synthetic writes out of their history.</summary>
+    static readonly string[] SensitivePasteboardMarkers =
+    [
+        "org.nspasteboard.TransientType",
+        "org.nspasteboard.ConcealedType",
+    ];
+
+    /// <summary>The pasteboard's items at one moment, each with its types and their data.</summary>
+    internal sealed record PasteboardSnapshot(List<List<(string Type, byte[] Data)>> Items);
 
     internal static bool IsExcludedPasteboardType(string? uti)
     {
@@ -319,6 +332,170 @@ internal static class MacOsInput
         }
     }
 
+    /// <summary>Copies everything on the pasteboard (the general one by default): images, files, formatted text.
+    /// Null when there is nothing to keep. Data that does not fit the size limit is left out.</summary>
+    internal static PasteboardSnapshot? TrySnapshotPasteboard(IntPtr pasteboard = default)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return null;
+
+        try
+        {
+            // The NSData pointers collected below stay valid until this pool is released.
+            using var pool = MacOsInterop.AutoreleasePool();
+            var pb = pasteboard != IntPtr.Zero ? pasteboard : GetGeneralPasteboard();
+            var pasteboardItems = MacOsInterop.MsgSendIntPtr(pb, MacOsInterop.RegisterSelector("pasteboardItems"));
+
+            var entries = new List<(int Item, string Type, IntPtr Data, long Size)>();
+            var itemCount = GetArrayCount(pasteboardItems);
+            for (var itemIndex = 0; itemIndex < itemCount; itemIndex++)
+            {
+                var item = GetArrayItem(pasteboardItems, itemIndex);
+                var types = MacOsInterop.MsgSendIntPtr(item, MacOsInterop.RegisterSelector("types"));
+                var typeCount = GetArrayCount(types);
+                for (var typeIndex = 0; typeIndex < typeCount; typeIndex++)
+                {
+                    var typePtr = GetArrayItem(types, typeIndex);
+                    var type = MacOsInterop.CFStringToManaged(typePtr);
+                    if (string.IsNullOrEmpty(type) || IsFilePromiseType(type))
+                        continue;
+
+                    var data = MacOsInterop.MsgSendIntPtr(item, MacOsInterop.RegisterSelector("dataForType:"), typePtr);
+                    if (data == IntPtr.Zero)
+                        continue;
+
+                    var size = MacOsInterop.MsgSendNInt(data, MacOsInterop.RegisterSelector("length"));
+                    entries.Add((itemIndex, type, data, size));
+                }
+            }
+
+            var items = new SortedDictionary<int, List<(string Type, byte[] Data)>>();
+            foreach (var index in SelectWithinLimit(entries.Select(e => e.Size).ToList(), MaxSnapshotTotalBytes))
+            {
+                var entry = entries[index];
+                if (MacOsInterop.CFDataToArray(entry.Data) is not { } bytes)
+                    continue;
+
+                if (!items.TryGetValue(entry.Item, out var itemData))
+                    items[entry.Item] = itemData = [];
+                itemData.Add((entry.Type, bytes));
+            }
+
+            return items.Count > 0 ? new PasteboardSnapshot(items.Values.ToList()) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Indexes of the entries that fit the limit, in their original order. The smallest go first, so a
+    /// large image cannot push out text or the links to copied files.</summary>
+    internal static IReadOnlyCollection<int> SelectWithinLimit(IReadOnlyList<long> sizes, long limit)
+    {
+        var selected = new SortedSet<int>();
+        long total = 0;
+        foreach (var index in Enumerable.Range(0, sizes.Count).OrderBy(i => sizes[i]))
+        {
+            total += sizes[index];
+            if (total > limit)
+                break;
+            selected.Add(index);
+        }
+        return selected;
+    }
+
+    /// <summary>True for a file another app has only promised to create: reading it can make that app write the file.</summary>
+    internal static bool IsFilePromiseType(string type) =>
+        type.StartsWith("com.apple.pasteboard.promised-", StringComparison.OrdinalIgnoreCase) ||
+        type.StartsWith("com.apple.NSFilePromise", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Puts the snapshot back unless something else has written to the pasteboard since.
+    /// <paramref name="newChangeCount"/> is the count after our own writes, also when they failed.</summary>
+    internal static bool TryRestorePasteboardSnapshot(
+        PasteboardSnapshot snapshot, nint expectedChangeCount, out nint newChangeCount, IntPtr pasteboard = default)
+    {
+        newChangeCount = expectedChangeCount;
+        if (!OperatingSystem.IsMacOS())
+            return false;
+
+        try
+        {
+            using var pool = MacOsInterop.AutoreleasePool();
+            var pb = pasteboard != IntPtr.Zero ? pasteboard : GetGeneralPasteboard();
+            var newItems = CreatePasteboardItems(snapshot);
+            if (pb == IntPtr.Zero || newItems == IntPtr.Zero)
+                return false;
+
+            var changeCountSel = MacOsInterop.RegisterSelector("changeCount");
+            if (MacOsInterop.MsgSendNInt(pb, changeCountSel) != expectedChangeCount)
+                return false;
+
+            newChangeCount = MacOsInterop.MsgSendNInt(pb, MacOsInterop.RegisterSelector("clearContents"));
+            if (!MacOsInterop.MsgSendBool(pb, MacOsInterop.RegisterSelector("writeObjects:"), newItems))
+                return false;
+
+            newChangeCount = MacOsInterop.MsgSendNInt(pb, changeCountSel);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Builds an autoreleased NSArray of new items: writing an item that already belongs to a pasteboard
+    /// raises an Objective-C exception, which would end the process.</summary>
+    static IntPtr CreatePasteboardItems(PasteboardSnapshot snapshot)
+    {
+        var itemClass = MacOsInterop.GetClass("NSPasteboardItem");
+        var array = MacOsInterop.MsgSendIntPtr(MacOsInterop.GetClass("NSMutableArray"), MacOsInterop.RegisterSelector("array"));
+        if (array == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        foreach (var itemData in snapshot.Items)
+        {
+            var item = MacOsInterop.MsgSendIntPtr(itemClass, MacOsInterop.RegisterSelector("new"));
+            if (item == IntPtr.Zero)
+                return IntPtr.Zero;
+
+            // The array keeps the item alive from here on.
+            MacOsInterop.MsgSendVoid(array, MacOsInterop.RegisterSelector("addObject:"), item);
+            MacOsInterop.MsgSendVoid(item, MacOsInterop.RegisterSelector("release"));
+
+            foreach (var (type, data) in itemData)
+                SetPasteboardItemData(item, type, data);
+        }
+
+        var firstItem = GetArrayItem(array, 0);
+        foreach (var marker in SensitivePasteboardMarkers)
+            SetPasteboardItemData(firstItem, marker, []);
+
+        return array;
+    }
+
+    static void SetPasteboardItemData(IntPtr item, string type, byte[] data)
+    {
+        var cfType = MacOsInterop.CreateCFString(type);
+        var cfData = MacOsInterop.CreateCFData(data);
+        try
+        {
+            if (cfType != IntPtr.Zero && cfData != IntPtr.Zero)
+                _ = Native.objc_msgSend_byte_2(item, MacOsInterop.RegisterSelector("setData:forType:"), cfData, cfType);
+        }
+        finally
+        {
+            if (cfType != IntPtr.Zero) MacOsInterop.CFRelease(cfType);
+            if (cfData != IntPtr.Zero) MacOsInterop.CFRelease(cfData);
+        }
+    }
+
+    static nint GetArrayCount(IntPtr array) =>
+        MacOsInterop.MsgSendNInt(array, MacOsInterop.RegisterSelector("count"));
+
+    static IntPtr GetArrayItem(IntPtr array, int index) =>
+        MacOsInterop.MsgSendIntPtr(array, MacOsInterop.RegisterSelector("objectAtIndex:"), (nuint)index);
+
     internal static bool SendCopyShortcut() => SendCommandShortcut(VirtualKeyAnsiC);
 
     internal static bool SendPasteShortcut() => SendCommandShortcut(VirtualKeyAnsiV);
@@ -432,7 +609,7 @@ internal static class MacOsInput
         var addTypesSel = MacOsInterop.RegisterSelector("addTypes:owner:");
         var setDataSel = MacOsInterop.RegisterSelector("setData:forType:");
 
-        foreach (var marker in new[] { "org.nspasteboard.TransientType", "org.nspasteboard.ConcealedType" })
+        foreach (var marker in SensitivePasteboardMarkers)
         {
             var markerType = MacOsInterop.CreateCFString(marker);
             if (markerType == IntPtr.Zero)

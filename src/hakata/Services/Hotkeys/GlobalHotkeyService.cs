@@ -1265,9 +1265,22 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (!OperatingSystem.IsMacOS() || disposed || hotkeyCaptureGen != gen || hostWindow is null)
             return "";
 
-        var changeBefore = MacOsInput.GetPasteboardChangeCount();
-        var wasEmpty = MacOsInput.IsPasteboardEmpty();
-        var previousText = wasEmpty ? null : MacOsInput.TryGetPasteboardString();
+        nint changeBefore;
+        bool wasEmpty;
+        string? previousText;
+        MacOsInput.PasteboardSnapshot? previousSnapshot;
+        var reads = 0;
+        do
+        {
+            changeBefore = MacOsInput.GetPasteboardChangeCount();
+            wasEmpty = MacOsInput.IsPasteboardEmpty();
+            previousText = wasEmpty ? null : MacOsInput.TryGetPasteboardString();
+            // Taken even when there is text: copied files and formatted text also carry a plain-text version.
+            previousSnapshot = wasEmpty ? null : MacOsInput.TrySnapshotPasteboard();
+            reads++;
+        }
+        // The user's own copy can land during a slow read; read once more, or restoring would overwrite it.
+        while (reads < 2 && MacOsInput.GetPasteboardChangeCount() != changeBefore);
         if (disposed || hotkeyCaptureGen != gen || hostWindow is null)
             return "";
 
@@ -1296,7 +1309,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 if (changeCurrent != changeBefore)
                 {
                     SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
-                    RestoreMacOsClipboard(previousText, wasEmpty, copied: "", changeCurrent);
+                    RestoreMacOsClipboard(previousText, previousSnapshot, wasEmpty, copied: "", changeCurrent);
                     SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
                 }
             }
@@ -1313,22 +1326,39 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (!disposed)
             {
                 SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
-                RestoreMacOsClipboard(previousText, wasEmpty, copied, changeAfterCopy);
+                RestoreMacOsClipboard(previousText, previousSnapshot, wasEmpty, copied, changeAfterCopy);
                 SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
             }
             return "";
         }
 
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
-        RestoreMacOsClipboard(previousText, wasEmpty, copied, changeAfterCopy);
+        RestoreMacOsClipboard(previousText, previousSnapshot, wasEmpty, copied, changeAfterCopy);
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(600));
         return copied;
     }
 
-    void RestoreMacOsClipboard(string? previousText, bool wasEmpty, string copied, nint changeCountAfterCopy)
+    void RestoreMacOsClipboard(
+        string? previousText,
+        MacOsInput.PasteboardSnapshot? previousSnapshot,
+        bool wasEmpty,
+        string copied,
+        nint changeCountAfterCopy)
     {
         if (!OperatingSystem.IsMacOS())
             return;
+
+        if (previousSnapshot is not null)
+        {
+            var restored = MacOsInput.TryRestorePasteboardSnapshot(previousSnapshot, changeCountAfterCopy, out var newChangeCount);
+            if (restored)
+            {
+                macOsPasteboardTracker.AdvanceObservedChangeCount(newChangeCount);
+                return;
+            }
+            // Fall back to the plain text below; the count still tells whether another app has written meanwhile.
+            changeCountAfterCopy = newChangeCount;
+        }
 
         if (!string.IsNullOrEmpty(previousText))
         {

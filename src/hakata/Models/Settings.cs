@@ -37,12 +37,33 @@ public sealed class ProviderConfig
     [JsonIgnore]
     public string ApiKey { get; set; } = "";
 
-    /// <summary>The same key as the file carries it: DPAPI ciphertext, or the plain value of an older file.</summary>
+    string unreadableKey = "";
+
+    /// <summary>The ciphertext of a stored key that could not be decrypted, e.g. while the macOS Keychain
+    /// denies access. Saving writes it back unchanged, so the key works again once it can be read.
+    /// Empty when there is a usable key: a newly typed one replaces it.</summary>
+    internal string UnreadableKey
+    {
+        get => ApiKey.Length == 0 ? unreadableKey : "";
+        init => unreadableKey = value;
+    }
+
+    /// <summary><see cref="UnreadableKey"/> for a copy of this provider with <paramref name="newBaseUrl"/>:
+    /// empty for another server, which must never receive this key.</summary>
+    internal string UnreadableKeyFor(string newBaseUrl) =>
+        OpenAiCompatibleProvider.SameOrigin(BaseUrl, newBaseUrl) ? UnreadableKey : "";
+
+    /// <summary>The same key as the file carries it: ciphertext, or the plain value of an older file.</summary>
     [JsonPropertyName("ApiKey")]
     public string StoredKey
     {
-        get => KeyProtector.Protect(ApiKey);
-        set => ApiKey = KeyProtector.Unprotect(value ?? "");
+        get => ApiKey.Length == 0 ? unreadableKey : KeyProtector.Protect(ApiKey);
+        set
+        {
+            var stored = value ?? "";
+            ApiKey = KeyProtector.Unprotect(stored);
+            unreadableKey = ApiKey.Length == 0 ? stored : "";
+        }
     }
 
     // the model a slot that names this provider and no model sends
@@ -314,7 +335,6 @@ public sealed class AppSettings
     public string GlobalHotkey { get; set; } = DefaultGlobalHotkey;
     public bool DoubleCopyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
     public bool AccessibilityPrompted { get; set; }
-    public bool InputMonitoringPrompted { get; set; }
     public bool QuickTranslateProtectSecrets { get; set; } = true;
     public bool ProtectSecretsInMainWindow { get; set; } = true;
     public SecretProtectionLevel SecretProtectionLevel { get; set; } = SecretProtectionLevel.Standard;

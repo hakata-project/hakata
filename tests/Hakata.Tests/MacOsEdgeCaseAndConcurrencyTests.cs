@@ -41,7 +41,6 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
             var probe = new CountingMacOsPermissionProbe
             {
                 AccessibilityTrusted = false,
-                InputMonitoringGranted = true,
                 MicrophoneAuthStatus = 3,
                 KeychainStatus = 0,
             };
@@ -49,31 +48,21 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
 
             // Constructor must not eagerly touch any native probe.
             Assert.Equal(0, probe.AccessibilityChecks);
-            Assert.Equal(0, probe.InputMonitoringChecks);
             Assert.Equal(0, probe.MicrophoneChecks);
             Assert.Equal(0, probe.KeychainChecks);
 
             service.Check(MacOsPermissionKind.Accessibility);
             Assert.Equal(1, probe.AccessibilityChecks);
-            Assert.Equal(0, probe.InputMonitoringChecks);
             Assert.Equal(0, probe.MicrophoneChecks);
             Assert.Equal(0, probe.KeychainChecks);
 
             service.Check(MacOsPermissionKind.Microphone);
             Assert.Equal(1, probe.AccessibilityChecks);
-            Assert.Equal(0, probe.InputMonitoringChecks);
-            Assert.Equal(1, probe.MicrophoneChecks);
-            Assert.Equal(0, probe.KeychainChecks);
-
-            service.Check(MacOsPermissionKind.InputMonitoring);
-            Assert.Equal(1, probe.AccessibilityChecks);
-            Assert.Equal(1, probe.InputMonitoringChecks);
             Assert.Equal(1, probe.MicrophoneChecks);
             Assert.Equal(0, probe.KeychainChecks);
 
             service.Check(MacOsPermissionKind.Keychain);
             Assert.Equal(1, probe.AccessibilityChecks);
-            Assert.Equal(1, probe.InputMonitoringChecks);
             Assert.Equal(1, probe.MicrophoneChecks);
             Assert.Equal(1, probe.KeychainChecks);
         });
@@ -359,46 +348,6 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
 
         Assert.False(MacOsGlobalHotkeyBackend.TryMapVirtualKeyToMacKeyCode(0u, out _));
         Assert.False(MacOsGlobalHotkeyBackend.TryMapVirtualKeyToMacKeyCode(0xFFFFu, out _));
-    }
-
-    [Fact]
-    public void MacOsGlobalHotkeyBackend_ProcessModifierEvent_HandlesPlainKeyDownChordsAndExtraModifiers()
-    {
-        const ulong shiftFlag = 0x00020000UL;
-        const ulong optionFlag = 0x00080000UL;
-        const ulong commandFlag = 0x00100000UL;
-
-        using var backend = new MacOsGlobalHotkeyBackend();
-        backend.SetTargetModifierFlagsForTest(HotkeyModifiers.Win);
-
-        // 1. Plain unmodified CGEventKeyDown followed by Cmd down -> Cmd up fires cleanly.
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventKeyDown, 0UL));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.True(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
-
-        // 2. Cmd down -> Cmd+A KeyDown -> Cmd up cancels, and subsequent standalone Cmd down -> up fires.
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventKeyDown, commandFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.True(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
-
-        // 3. Multi-modifier chord build-up and staggered release (Cmd+Shift: Cmd -> Cmd+Shift -> Shift up -> Cmd up).
-        backend.SetTargetModifierFlagsForTest(HotkeyModifiers.Win | HotkeyModifiers.Shift);
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag | shiftFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.True(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
-
-        // Extra Option modifier cancels the chord, and state resets cleanly after full release.
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag | shiftFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag | shiftFlag | optionFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag | shiftFlag));
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
-
-        Assert.False(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, commandFlag | shiftFlag));
-        Assert.True(backend.ProcessModifierEvent(MacOsGlobalHotkeyBackend.CGEventFlagsChanged, 0UL));
     }
 
     [Fact]
@@ -730,12 +679,10 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
         public bool IsPackagedAppBundle => true;
         public bool HasMicrophoneUsageDescription => true;
         public bool AccessibilityTrusted { get; set; }
-        public bool InputMonitoringGranted { get; set; }
         public int MicrophoneAuthStatus { get; set; }
         public int KeychainStatus { get; set; }
 
         public int AccessibilityChecks { get; private set; }
-        public int InputMonitoringChecks { get; private set; }
         public int MicrophoneChecks { get; private set; }
         public int KeychainChecks { get; private set; }
 
@@ -746,14 +693,6 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
         }
 
         public void RequestAccessibilityPrompt() { }
-
-        public bool IsInputMonitoringGranted()
-        {
-            InputMonitoringChecks++;
-            return InputMonitoringGranted;
-        }
-
-        public bool RequestInputMonitoringAccess() => InputMonitoringGranted;
 
         public int GetMicrophoneAuthorizationStatus()
         {
@@ -898,7 +837,6 @@ public sealed class MacOsEdgeCaseAndConcurrencyTests : SelfTestBase
         public event Action<MacOsPermissionSnapshot>? SnapshotChanged { add { } remove { } }
         public MacOsPermissionSnapshot GetSnapshot() => new(
             Check(MacOsPermissionKind.Accessibility),
-            Check(MacOsPermissionKind.InputMonitoring),
             micStatus,
             Check(MacOsPermissionKind.Keychain),
             IsPackagedBundle: true,

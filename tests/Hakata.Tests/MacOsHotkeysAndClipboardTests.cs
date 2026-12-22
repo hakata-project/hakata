@@ -100,6 +100,85 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
         Assert.False(MacOsInput.IsOwnProcess(Environment.ProcessId + 99999));
     }
 
+    [Theory]
+    [InlineData(new long[] { 60, 3, 2 }, 100, new[] { 0, 1, 2 })] // everything fits
+    [InlineData(new long[] { 90, 3, 40, 2 }, 50, new[] { 1, 2, 3 })] // the big image goes, text and links stay
+    [InlineData(new long[] { 30, 5, 30, 5 }, 45, new[] { 0, 1, 3 })] // links of later files outrank a second icon
+    [InlineData(new long[] { 101 }, 100, new int[0])]
+    [InlineData(new long[0], 100, new int[0])]
+    public void PasteboardSnapshot_OverTheLimit_DropsTheLargestDataFirst(long[] sizes, long limit, int[] expected)
+    {
+        Assert.Equal(expected, MacOsInput.SelectWithinLimit(sizes, limit));
+    }
+
+    [Fact]
+    public void PasteboardSnapshot_SkipsOnlyFilePromises()
+    {
+        Assert.True(MacOsInput.IsFilePromiseType("com.apple.pasteboard.promised-file-url"));
+        Assert.True(MacOsInput.IsFilePromiseType("com.apple.pasteboard.promised-file-content-type"));
+        Assert.True(MacOsInput.IsFilePromiseType("com.apple.NSFilePromiseItemMetaData"));
+
+        Assert.False(MacOsInput.IsFilePromiseType("public.file-url"));
+        Assert.False(MacOsInput.IsFilePromiseType("public.png"));
+        Assert.False(MacOsInput.IsFilePromiseType("public.utf8-plain-text"));
+    }
+
+    [Fact]
+    public void PasteboardSnapshot_BringsBackFilesImagesAndFormattedText_AfterAnotherCopy()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "NSPasteboard is macOS-only");
+
+        // Reading the handle loads the system frameworks: without AppKit there is no NSPasteboard class.
+        Assert.NotEqual(IntPtr.Zero, MacOsInterop.CoreFoundationHandle);
+
+        // A pasteboard of its own, so the test leaves the user's clipboard alone.
+        var pasteboard = MacOsInterop.MsgSendIntPtr(
+            MacOsInterop.GetClass("NSPasteboard"), MacOsInterop.RegisterSelector("pasteboardWithUniqueName"));
+        try
+        {
+            var original = new MacOsInput.PasteboardSnapshot(
+            [
+                [("public.file-url", "file:///tmp/one.txt"u8.ToArray()), ("public.utf8-plain-text", "one.txt"u8.ToArray())],
+                [("public.file-url", "file:///tmp/two.txt"u8.ToArray())],
+                [("public.png", [0x89, 0x50, 0x4E, 0x47]), ("public.html", "<b>bold</b>"u8.ToArray())],
+            ]);
+            var copiedText = new MacOsInput.PasteboardSnapshot([[("public.utf8-plain-text", "selected"u8.ToArray())]]);
+
+            Assert.True(MacOsInput.TryRestorePasteboardSnapshot(original, ChangeCount(), out _, pasteboard));
+            var saved = MacOsInput.TrySnapshotPasteboard(pasteboard);
+            Assert.NotNull(saved);
+
+            Assert.True(MacOsInput.TryRestorePasteboardSnapshot(copiedText, ChangeCount(), out var afterCopy, pasteboard));
+            Assert.Single(MacOsInput.TrySnapshotPasteboard(pasteboard)!.Items);
+
+            // Something else has written since: the newer content wins.
+            Assert.False(MacOsInput.TryRestorePasteboardSnapshot(saved, afterCopy - 1, out _, pasteboard));
+            Assert.Single(MacOsInput.TrySnapshotPasteboard(pasteboard)!.Items);
+
+            Assert.True(MacOsInput.TryRestorePasteboardSnapshot(saved, afterCopy, out var afterRestore, pasteboard));
+            Assert.Equal(ChangeCount(), afterRestore);
+            var restored = MacOsInput.TrySnapshotPasteboard(pasteboard)!;
+            Assert.Equal(original.Items.Count, restored.Items.Count);
+            for (var i = 0; i < original.Items.Count; i++)
+            {
+                foreach (var (type, data) in original.Items[i])
+                    Assert.Equal(data, restored.Items[i].Single(entry => entry.Type == type).Data);
+            }
+
+            // Clipboard managers must be able to see that this was not a copy made by the user.
+            var types = MacOsInterop.MsgSendIntPtr(pasteboard, MacOsInterop.RegisterSelector("types"));
+            var marker = MacOsInterop.CreateCFString("org.nspasteboard.TransientType");
+            Assert.True(MacOsInterop.MsgSendBool(types, MacOsInterop.RegisterSelector("containsObject:"), marker));
+            MacOsInterop.CFRelease(marker);
+        }
+        finally
+        {
+            MacOsInterop.MsgSendVoid(pasteboard, MacOsInterop.RegisterSelector("releaseGlobally"));
+        }
+
+        nint ChangeCount() => MacOsInterop.MsgSendNInt(pasteboard, MacOsInterop.RegisterSelector("changeCount"));
+    }
+
     [Fact]
     public void PasteboardPollTracker_AndDoubleCopyDetector_HandleChangeCountSuppressionAndTiming()
     {
@@ -514,7 +593,6 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
     sealed class StubMacOsPermissionService : IMacOsPermissionService
     {
         public MacOsPermissionState AccessibilityState { get; set; }
-        public MacOsPermissionState InputMonitoringState { get; set; } = MacOsPermissionState.Granted;
         public MacOsPermissionState MicrophoneState { get; set; } = MacOsPermissionState.Granted;
         public MacOsPermissionState KeychainState { get; set; } = MacOsPermissionState.Granted;
 
@@ -522,7 +600,6 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
 
         public MacOsPermissionSnapshot GetSnapshot() => new(
             Check(MacOsPermissionKind.Accessibility),
-            Check(MacOsPermissionKind.InputMonitoring),
             Check(MacOsPermissionKind.Microphone),
             Check(MacOsPermissionKind.Keychain),
             IsPackagedBundle: true,
@@ -531,7 +608,6 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
         public MacOsPermissionStatus Check(MacOsPermissionKind kind) => kind switch
         {
             MacOsPermissionKind.Accessibility => new(kind, AccessibilityState, false, true),
-            MacOsPermissionKind.InputMonitoring => new(kind, InputMonitoringState, false, true),
             MacOsPermissionKind.Microphone => new(kind, MicrophoneState, false, true),
             MacOsPermissionKind.Keychain => new(kind, KeychainState, false, true),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
