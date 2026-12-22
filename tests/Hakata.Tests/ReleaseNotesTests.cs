@@ -68,6 +68,7 @@ public sealed class ReleaseNotesTests
         Assert.Equal(new NoteRun("x", Bold: true, Italic: true), Single("***x***"));
         Assert.Equal(new NoteRun("x", Strike: true), Single("~~x~~"));
         Assert.Equal(new NoteRun("a_b", Code: true), Single("`a_b`"));
+        Assert.Equal(new NoteRun("npm i", Code: true), Single("```npm i```"));
         Assert.Equal(new NoteRun("docs", Bold: true, Url: "https://example.com/d"), Single("**[docs](https://example.com/d)**"));
         Assert.Equal(new NoteRun("docs", Url: "https://example.com/d"), Single("[`docs`](https://example.com/d)"));
         Assert.Equal(new NoteRun("settings_backup_file and 2 * 3 * 4"), Single("settings_backup_file and 2 * 3 * 4"));
@@ -96,6 +97,8 @@ public sealed class ReleaseNotesTests
 
     [Theory]
     [InlineData("**")]
+    [InlineData("`")]
+    [InlineData("```a")]
     [InlineData("**a")]
     [InlineData("*a ")]
     [InlineData("_a ")]

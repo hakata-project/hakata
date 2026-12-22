@@ -274,7 +274,7 @@ internal static partial class ReleaseNotesFormatter
         + @"|(?<bare>\bhttps?://(?:[^\s<>()\[\]`|]|\([^\s<>()]*\))+)"
         + @"|(?<br><br\s*/?>)"
         + @"|(?<tag></?[a-zA-Z][^>\n]*>)"
-        + @"|`(?<code>[^`\n]+)`"
+        + @"|(?<ticks>`{1,3})(?<code>[^`\n]+)\k<ticks>"
         + @"|\*\*(?<bold>.+?)\*\*(?!\*)"
         + @"|(?<!\w)__(?<bold>[^_\n]+)__(?!\w)"
         + @"|~~(?<strike>[^~\n]+)~~"
