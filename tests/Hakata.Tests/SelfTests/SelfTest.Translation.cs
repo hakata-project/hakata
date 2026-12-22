@@ -694,7 +694,8 @@ public partial class SelfTest
             var task = vm.TranslateAsync();
             // generous budget: the first chunk must survive server delay + coalescer flush on a loaded machine
             for (var i = 0; i < 300 && vm.OutputText.Length == 0; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
-            Assert.True(vm.OutputText == "Hallo Welt", $"restore: the run streams its first chunks in ('{vm.OutputText}')");
+            // the second chunk is painted only with the next one when both arrive within the coalescing window
+            Assert.True(vm.OutputText is "Hallo" or "Hallo Welt", $"restore: the run streams its first chunks in ('{vm.OutputText}')");
 
             vm.History.SelectedEntry = pre; // the restore takes the panes, but must not cancel the run
             Assert.True(vm.OutputText == "Good day", "restore: the panes switch to the restored entry");

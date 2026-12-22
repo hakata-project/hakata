@@ -4043,6 +4043,9 @@
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>訳文内の「{0}」: {1} 件。置き換える箇所をクリックしてください。</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>AI が別の語句を変更したため、訳文は元のままです</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>この語句は訳文にありません</value>
   </data>

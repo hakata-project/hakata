@@ -74,6 +74,12 @@ public sealed class Alternative : INotifyPropertyChanged
         ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
 }
 
+/// <summary>What a <see cref="WordInsight"/> was like while the translation was exactly <paramref name="Output"/>.
+/// <paramref name="TextBefore"/> is the translation before the word was replaced, or null when something else has changed
+/// since then.</summary>
+internal sealed record InsightState(
+    string Output, string Current, string ActiveVariant, int? OutputStart, bool HadIdenticalWords, string? TextBefore);
+
 /// <summary>Word-level insight: a word worth offering variants for.</summary>
 public sealed class WordInsight : INotifyPropertyChanged
 {
@@ -86,6 +92,7 @@ public sealed class WordInsight : INotifyPropertyChanged
     int? outputStart;
     bool hadIdenticalWords;
     bool isMissing;
+    bool needsAiToRevert;
     string kind = "";
     string note = "";
     List<Alternative> alternatives = [];
@@ -127,13 +134,24 @@ public sealed class WordInsight : INotifyPropertyChanged
     [JsonIgnore]
     public int? OutputStart { get => outputStart; set => Set(ref outputStart, value); }
 
-    /// <summary>True when the translation has had identical words since this one was replaced, so the only one left may be another word.</summary>
+    /// <summary>True when the translation has had identical words since this one was replaced, or the place of the
+    /// replacement is unknown. Then the only one left may be another word.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadIdenticalWords { get => hadIdenticalWords; set => Set(ref hadIdenticalWords, value); }
 
     /// <summary>True when the translation has no such word (deleted or rewritten), so there is nothing to replace locally.</summary>
     [JsonIgnore]
     public bool IsMissing { get => isMissing; set => Set(ref isMissing, value); }
+
+    /// <summary>True when the word is missing and the exact text before its replacement is not known either.</summary>
+    [JsonIgnore]
+    public bool NeedsAiToRevert { get => needsAiToRevert; set => Set(ref needsAiToRevert, value); }
+
+    /// <summary>True when the model did not name the word, so <see cref="Current"/> came from the user's selection.</summary>
+    internal bool IsCurrentSelected { get; set; }
+
+    /// <summary>States before and after each replacement, so that undo and redo bring back the matching one.</summary>
+    internal List<InsightState> States { get; set; } = [];
 
     /// <summary>True when this insight originated from (or was merged into) a full-translation scan.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -181,7 +199,7 @@ public sealed class WordInsight : INotifyPropertyChanged
 
     [JsonIgnore]
     public bool CanRevertWord =>
-        !string.IsNullOrWhiteSpace(original) &&
+        HasCurrent && !string.IsNullOrWhiteSpace(original) &&
         !string.Equals(original.Trim(), current.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when an enabled Glossary rule currently governs <see cref="Word"/> for this language pair.</summary>
@@ -269,9 +287,12 @@ public sealed class WordInsight : INotifyPropertyChanged
             OutputStart = outputStart,
             HadIdenticalWords = hadIdenticalWords,
             IsMissing = isMissing,
+            NeedsAiToRevert = needsAiToRevert,
+            IsCurrentSelected = IsCurrentSelected,
             Kind = kind,
             Note = note,
             FromFullScan = fromFullScan,
+            States = [.. States],
             Alternatives = alternatives
                 .Where(a => a is not null)
                 .Select(a => new Alternative { Text = a.Text, Explanation = a.Explanation })

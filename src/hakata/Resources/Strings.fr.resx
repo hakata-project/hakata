@@ -4043,6 +4043,9 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>Occurrences de « {0} » dans la traduction : {1}. Cliquez sur celle à remplacer.</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>L'IA a modifié un autre mot, la traduction est donc restée inchangée</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>Ce mot ne figure pas dans la traduction</value>
   </data>

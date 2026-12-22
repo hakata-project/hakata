@@ -226,6 +226,7 @@ public partial class QuickTranslateWindow : Window
             viewModel.TriggerLoaded -= OnTriggerLoaded;
             viewModel.SourceFocusRequested -= OnSourceFocusRequested;
             viewModel.PropertyChanged -= OnVmPropertyChanged;
+            viewModel.ReplaceOutputInBox = null;
             viewModel.Dispose();
         };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
@@ -291,6 +292,7 @@ public partial class QuickTranslateWindow : Window
             if (e.GetCurrentPoint(OutputBox).Properties.IsLeftButtonPressed)
                 ClearQuickUnderlineHover();
         }, RoutingStrategies.Tunnel);
+        viewModel.ReplaceOutputInBox = text => TextBoxUndo.ReplaceText(OutputBox, text);
         SyncQuickInsightItemSubscriptions(viewModel);
         ScheduleQuickUnderlinesRefresh();
 
@@ -366,7 +368,7 @@ public partial class QuickTranslateWindow : Window
         }, DispatcherPriority.Loaded);
     }
 
-    void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
+    async void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         pickAtPointerPress = null;
         if (DataContext is not QuickTranslateViewModel { InsightPick: { } pick } vm || e.Source is not Visual source) return;
@@ -377,8 +379,11 @@ public partial class QuickTranslateWindow : Window
             QuickOutputUnderlines.HitTestMark(e.GetPosition(QuickOutputUnderlines)) is { } mark)
         {
             e.Handled = true;
-            if (vm.PickInsightPlace(mark.Start))
-                OutputBox.CaretIndex = mark.Start + pick.Insight.Current.Trim().Length;
+            await SafeUi.Guard(async () =>
+            {
+                if (await vm.PickInsightPlaceAsync(mark.Start) && pick.Insight.OutputStart is { } start)
+                    OutputBox.CaretIndex = start + pick.Insight.Current.Trim().Length;
+            });
             return;
         }
         pickAtPointerPress = pick;
@@ -962,6 +967,12 @@ public partial class QuickTranslateWindow : Window
 
             // Let open dropdowns or flyouts handle Escape / Enter natively.
             if (IsAnyDropDownOpen) return;
+
+            if (TextBoxUndo.TryHandleKey(OutputBox, e))
+            {
+                e.Handled = true;
+                return;
+            }
 
             if (e.Key == Key.Escape && vm.InsightPick is not null)
             {

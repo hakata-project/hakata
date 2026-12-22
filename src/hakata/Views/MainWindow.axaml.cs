@@ -338,6 +338,11 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
                 return;
             }
 
+            if (!HasOpenLightDismissPopupOrFlyout() && WorkspaceView.TryUndoOutput(e))
+            {
+                e.Handled = true;
+                return;
+            }
             if (shortcut == ShortcutKey.None) return;
             // Never intercept AltGr (Ctrl+Alt on Windows) or non-primary OS modifiers.
             if (ShortcutPlatform.HasDisallowedExtraModifiers(e.KeyModifiers)) return;

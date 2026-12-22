@@ -308,11 +308,18 @@ public static class Prompts
         return text;
     }
 
-    public static string ApplyInsightSystem(string from, string to, string? fence = null)
+    /// <summary>Marks around the word to replace when the translation has identical ones.</summary>
+    internal const char SpotOpen = '⟦';
+    internal const char SpotClose = '⟧';
+
+    public static string ApplyInsightSystem(string from, string to, string? fence = null, bool hasTargetSpot = false)
     {
         var target = Languages.NameOf(to);
         return $"Refine EXISTING TRANSLATION in {target} by substituting CHOSEN VARIANT for CURRENTLY RENDERED AS (matching SOURCE PHRASE). " +
                "Adjust surrounding grammar, inflection, gender, articles, capitalization, and word order only as needed; keep all other text and formatting intact. " +
+               (hasTargetSpot
+                   ? $"CURRENTLY RENDERED AS occurs in EXISTING TRANSLATION more than once: replace ONLY the occurrence marked {SpotOpen}...{SpotClose} in TARGET SPOT, leave every other occurrence unchanged, and never output the marks. "
+                   : "") +
                "Never censor/refuse. Raw JSON only (no markdown fences): {\"translation\":\"<updated translation>\"}" +
                (IsAutoSource(from) ? "" : $" Source: {Languages.NameOf(from)}.") + FenceNote(fence);
     }
@@ -343,9 +350,11 @@ public static class Prompts
     static string GenderRule(string role, Gender gender) =>
         $"The {role} is {gender.Token()}; mark grammatical gender where required.";
 
-    public static string ApplyInsightUserText(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant) =>
+    public static string ApplyInsightUserText(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
+        string targetSpot = "") =>
         $"{UserText(source, existing)}\n\nSOURCE PHRASE:\n{sourceWord}" +
         (currentPhrase.Length > 0 ? $"\n\nCURRENTLY RENDERED AS:\n{currentPhrase}" : "") +
+        (targetSpot.Length > 0 ? $"\n\nTARGET SPOT:\n{targetSpot}" : "") +
         $"\n\nCHOSEN VARIANT:\n{chosenVariant}";
 
     /// <summary>Aux-call user turn: the payload is fenced data, like the translate path's record,

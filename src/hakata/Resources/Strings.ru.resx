@@ -4043,6 +4043,9 @@
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>Совпадений с «{0}» в переводе: {1}. Нажмите на нужное.</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>ИИ изменил не то слово, поэтому перевод оставлен как был</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>Этого слова нет в переводе</value>
   </data>

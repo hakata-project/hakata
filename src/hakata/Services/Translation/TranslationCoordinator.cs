@@ -341,10 +341,12 @@ public sealed class TranslationCoordinator(
                 : provider.InsightsAsync(source, output, from, to, ct, onUsage));
 
     public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
-        string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
-        RunExtraAsync(applyInsightSlot, ct => routeOverride is not null
-            ? provider.ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
-            : provider.ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage));
+        string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, string targetSpot = "") =>
+        RunExtraAsync(applyInsightSlot, ct => targetSpot.Length > 0
+            ? provider.ApplyInsightAtSpotAsync(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot, from, to, routeOverride, ct, onUsage)
+            : routeOverride is not null
+                ? provider.ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
+                : provider.ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage));
 
     public Task<string> BackTranslateAsync(string source, string translation, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
         RunExtraAsync(backTranslateSlot, ct => routeOverride is not null

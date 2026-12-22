@@ -212,7 +212,10 @@ public partial class TranslationWorkspace : UserControl
         DetachVmSubscription();
         attachedVm = next;
         if (attachedVm is not null)
+        {
             attachedVm.PropertyChanged += OnVmPropertyChanged;
+            attachedVm.ReplaceOutputInBox = text => TextBoxUndo.ReplaceText(OutputBox, text);
+        }
         SyncInsightItemSubscriptions();
         RefreshSelectionPillVisibility();
         ScheduleInsightUnderlinesRefresh();
@@ -223,6 +226,7 @@ public partial class TranslationWorkspace : UserControl
         if (attachedVm is null) return;
         attachedVm.IsPopoverOpen = false;
         attachedVm.PropertyChanged -= OnVmPropertyChanged;
+        attachedVm.ReplaceOutputInBox = null;
         attachedVm = null;
         ClearInsightItemSubscriptions();
         hoveredOverviewInsight = null;
@@ -376,9 +380,11 @@ public partial class TranslationWorkspace : UserControl
     void OnPopoverKeyDown(object? sender, KeyEventArgs e)
     {
         lastPointerShift = false;
-        if (HandlePopoverKeyDown(e.Key, e.KeyModifiers, fromPopoverFocus: true, e.Source))
+        if (HandlePopoverKeyDown(e.Key, e.KeyModifiers, fromPopoverFocus: true, e.Source) || TryUndoOutput(e))
             e.Handled = true;
     }
+
+    internal bool TryUndoOutput(KeyEventArgs e) => TextBoxUndo.TryHandleKey(OutputBox, e);
 
     internal bool HandlePopoverKeyDown(Key key, KeyModifiers modifiers, bool fromPopoverFocus, object? source = null)
     {
@@ -649,7 +655,7 @@ public partial class TranslationWorkspace : UserControl
         presenter.TranslatePoint(rect.BottomLeft, OutputScroll) is { } bottom &&
         top.Y >= 0 && bottom.Y <= OutputScroll.Viewport.Height;
 
-    void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
+    async void OnInsightPickPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         pickAtPointerPress = null;
         if (attachedVm is not { InsightPick: { } pick } vm || e.Source is not Visual source) return;
@@ -660,8 +666,11 @@ public partial class TranslationWorkspace : UserControl
             OutputInsightUnderlines.HitTestMark(e.GetPosition(OutputInsightUnderlines)) is { } mark)
         {
             e.Handled = true;
-            var caret = vm.PickInsightPlace(mark.Start);
-            if (caret >= 0) SetOutputCaret(caret);
+            await SafeUi.Guard(async () =>
+            {
+                if (await vm.PickInsightPlaceAsync(mark.Start) && pick.Insight.OutputStart is { } start)
+                    SetOutputCaret(start + pick.Insight.Current.Trim().Length);
+            });
             return;
         }
         pickAtPointerPress = pick;

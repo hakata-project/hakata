@@ -440,7 +440,7 @@
                               <c:IconButton.IsEnabled>
                                 <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
                                   <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
-                                  <Binding Path="IsMissing"/>
+                                  <Binding Path="NeedsAiToRevert"/>
                                   <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
                                 </MultiBinding>
                               </c:IconButton.IsEnabled>
@@ -603,7 +603,7 @@
                         <c:IconButton.IsEnabled>
                           <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
                             <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
-                            <Binding Path="IsMissing"/>
+                            <Binding Path="NeedsAiToRevert"/>
                             <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
                           </MultiBinding>
                         </c:IconButton.IsEnabled>

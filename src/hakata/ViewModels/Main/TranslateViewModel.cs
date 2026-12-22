@@ -1013,9 +1013,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         }
     }
 
-    void ApplyOutputChange(HistoryEntry? entry, string text)
+    void ApplyOutputChange(HistoryEntry? entry, string text, bool isUndoable = false)
     {
-        SetOutputSystem(text);
+        if (isUndoable) SetOutputUndoable(text);
+        else SetOutputSystem(text);
         outputDirty = false;
         ClearBackTranslationState();
         History.SaveOutput(entry, text);
@@ -1029,6 +1030,20 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         if (includeOriginal) OnPropertyChanged(nameof(OriginalOutputText));
         RevertOutputCommand.NotifyCanExecuteChanged();
         ToggleVersionDiffCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Set by the view: changes the text through its text box, so that Ctrl+Z can undo the change.</summary>
+    internal Action<string>? ReplaceOutputInBox { get; set; }
+
+    void SetOutputUndoable(string value)
+    {
+        suppressOutputEdit = true;
+        try
+        {
+            ReplaceOutputInBox?.Invoke(value);
+            OutputText = value; // already there after the box, unless there is no view
+        }
+        finally { suppressOutputEdit = false; }
     }
 
     void SetOutputSystem(string value)

@@ -4043,6 +4043,9 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>Treffer für „{0}“ in der Übersetzung: {1}. Klicken Sie auf den richtigen.</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>Die KI hat ein anderes Wort geändert, daher bleibt die Übersetzung unverändert</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>Dieses Wort kommt in der Übersetzung nicht vor</value>
   </data>

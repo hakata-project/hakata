@@ -603,6 +603,8 @@ public partial class TranslateViewModel
             incoming.ActiveVariant = prev.ActiveVariant;
         incoming.OutputStart ??= prev.OutputStart;
         incoming.HadIdenticalWords = prev.HadIdenticalWords;
+        incoming.IsCurrentSelected = prev.IsCurrentSelected;
+        incoming.States = [.. prev.States]; // the popover may still show prev, which then goes on separately
 
         var altSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mergedAlts = new List<Alternative>(incoming.Alternatives.Count + prev.Alternatives.Count);
@@ -756,13 +758,7 @@ public partial class TranslateViewModel
         if (insight is null) return -1;
         if (!InsightMatcher.TryApplyVariant(OutputText, insight, text, selectionStart, selectionEnd, out var result))
         {
-            var places = InsightTracker.FindPlaces(OutputText, insight);
-            if (places.Count > 0)
-            {
-                InsightPick = new InsightPick(insight, text, places);
-                Status = "";
-                return -1;
-            }
+            if (AskWhichWord(insight, text, useAi: false)) return -1;
             Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
             if (fromPopover)
             {
@@ -773,15 +769,47 @@ public partial class TranslateViewModel
         }
 
         var isReverting = IsOriginalPhrase(insight, text);
-        ApplyOutputChange(History.Current, result.UpdatedText);
-        InsightTracker.SetApplied(insight, OutputText, result.AppliedText, activeVariant: isReverting ? "" : text,
-            start: result.NewCaret - result.AppliedText.Length);
-        if (settings.SaveExtras && Insights.Count > 0)
-            History.SaveInsights(History.Current, Insights);
-        NotifyInsightIndicatorsChanged();
+        var rendered = new RenderedVariant(result.AppliedText, result.NewCaret - result.AppliedText.Length);
+        ReplaceInsightWord(History.Current, insight, rendered, result.UpdatedText, activeVariant: isReverting ? "" : text);
         Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight.Word) : result.StatusMessage;
         if (fromPopover) PopoverStatus = "";
         return result.NewCaret;
+    }
+
+    bool AskWhichWord(WordInsight insight, string text, bool useAi)
+    {
+        var places = InsightTracker.FindPlaces(OutputText, insight);
+        if (places.Count == 0) return false;
+        InsightPick = new InsightPick(insight, text, useAi, places);
+        Status = "";
+        return true;
+    }
+
+    void ReplaceInsightWord(HistoryEntry? entry, WordInsight? insight, RenderedVariant rendered, string updatedOutput, string activeVariant)
+    {
+        var before = OutputText;
+        InsightTracker.OnReplacing(LoadedInsights(), before);
+        ApplyOutputChange(entry, updatedOutput, isUndoable: true);
+        InsightTracker.OnReplaced(LoadedInsights(), insight, before, updatedOutput, rendered, activeVariant);
+        SaveChangedInsights(entry);
+    }
+
+    /// <summary>Reverts the word by putting the previous translation back, when nothing else has changed since.</summary>
+    bool TryRestoreTextBefore(WordInsight insight)
+    {
+        if (InsightTracker.FindTextBefore(insight, OutputText) is not { } textBefore) return false;
+        ApplyOutputChange(History.Current, textBefore, isUndoable: true);
+        InsightTracker.OnTextBeforeRestored(LoadedInsights(), insight, textBefore);
+        SaveChangedInsights(History.Current);
+        Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
+        return true;
+    }
+
+    void SaveChangedInsights(HistoryEntry? entry)
+    {
+        if (settings.SaveExtras && Insights.Count > 0)
+            History.SaveInsights(entry, Insights);
+        NotifyInsightIndicatorsChanged();
     }
 
     internal static bool IsOriginalPhrase(WordInsight? insight, string text) =>
@@ -794,13 +822,14 @@ public partial class TranslateViewModel
 
     partial void OnInsightPickChanged(InsightPick? value) => OnPropertyChanged(nameof(InsightPickHint));
 
-    /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.
-    /// Returns the new caret, or -1.</summary>
-    public int PickInsightPlace(int start)
+    /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.</summary>
+    public async Task<bool> PickInsightPlaceAsync(int start)
     {
-        if (InsightPick is not { } pick || !CanApplyInsight) return -1;
+        if (InsightPick is not { } pick || !CanApplyInsight) return false;
         pick.Insight.OutputStart = start;
-        return ApplyInsightVariantCore(pick.Insight, pick.Text, 0, 0);
+        var applied = await ApplyInsightVariantAsync(pick.Insight, pick.Text, pick.UseAi);
+        if (!applied) pick.Insight.OutputStart = null; // the click was meant for this attempt only
+        return applied;
     }
 
     [RelayCommand]
@@ -819,6 +848,11 @@ public partial class TranslateViewModel
     {
         if (IsBusy || IsExtraBusy || IsStale || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
         if (IsAlreadyActiveVariant(insight, text)) return false;
+        if (insight is not null && IsOriginalPhrase(insight, text) && TryRestoreTextBefore(insight))
+        {
+            if (fromPopover) PopoverStatus = "";
+            return true;
+        }
         var useAi = useAiOverride ?? (settings.InsightsApplyMode == InsightApplyMode.SmartAi);
         if (!useAi || !settings.HasProvider)
             return ApplyInsightVariant(insight, text, selectionStart, selectionEnd, fromPopover) >= 0;
@@ -828,6 +862,13 @@ public partial class TranslateViewModel
         var existing = OutputText;
         var whatApplyVariant = Loc.T("VM_Translate_WhatApplyVariant");
         if (CheckExtrasSecretBlocked(whatApplyVariant, source, existing)) return false;
+        var start = -1;
+        if (insight is not null) InsightTracker.TakeCurrentFromSelection(insight, existing, selectionStart, selectionEnd);
+        if (insight is not null && !InsightTracker.TryFindTarget(existing, insight, selectionStart, selectionEnd, out start) &&
+            AskWhichWord(insight, text, useAi: true))
+            return false;
+        if (start >= 0) (selectionStart, selectionEnd) = (start, start + insight!.Current.Trim().Length);
+        var target = InsightAiTarget.For(existing, insight, start);
 
         var entry = History.Current;
         var myGen = ++applyInsightGen;
@@ -855,7 +896,7 @@ public partial class TranslateViewModel
             await RunExtraAsync(entry, b => { applyInsightBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == applyInsightGen, async () =>
             {
                 var updated = await BilledAsync(entry, source, existing, liveRoute,
-                    u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride));
+                    u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride, target.Spot));
                 if (disposed || myGen != applyInsightGen) return;
                 if (!ReferenceEquals(entry, History.Current)) return;
                 if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
@@ -871,18 +912,19 @@ public partial class TranslateViewModel
                     if (applied && fromPopover) PopoverStatus = "";
                     return;
                 }
+                if (!target.IsChangedIn(trimmedUpdated))
+                {
+                    Status = Loc.T("VM_Translate_AiChangedOtherWord");
+                    if (fromPopover) PopoverStatus = Status;
+                    return;
+                }
 
                 var isReverting = IsOriginalPhrase(insight, text);
-                var rendered = isReverting
-                    ? text
-                    : InsightMatcher.ExtractSmartAppliedPhrase(existing, trimmedUpdated, text);
-                ApplyOutputChange(entry, trimmedUpdated);
-                if (insight is not null)
-                    InsightTracker.SetApplied(insight, OutputText, rendered, activeVariant: isReverting ? "" : text, start: null);
-                if (settings.SaveExtras && Insights.Count > 0)
-                    History.SaveInsights(entry, Insights);
-                NotifyInsightIndicatorsChanged();
-                Status = Loc.T("VM_Translate_AppliedVariant");
+                var rendered = target.FindRendered(trimmedUpdated, text);
+                if (isReverting) rendered = rendered with { Text = text };
+                if (start >= 0) insight!.OutputStart = start; // a revert brings the known place back too
+                ReplaceInsightWord(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
+                Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight!.Word) : Loc.T("VM_Translate_AppliedVariant");
                 if (fromPopover) PopoverStatus = "";
                 applied = true;
             },
@@ -906,6 +948,7 @@ public partial class TranslateViewModel
         {
             if (myGen == applyInsightGen && ReferenceEquals(activeApplyingAlt, targetAlt))
                 ClearActiveApplyingAlt();
+            if (insight is not null) InsightTracker.ForgetSelectedWord(insight);
         }
         return applied;
     }
@@ -919,10 +962,6 @@ public partial class TranslateViewModel
         var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, fromPopover, selectionStart, selectionEnd);
         if (applied)
         {
-            insight.Current = original;
-            insight.ActiveVariant = "";
-            insight.SyncActiveState();
-            NotifyInsightIndicatorsChanged();
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
         }
         return applied;

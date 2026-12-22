@@ -127,6 +127,8 @@ public sealed partial class TranslateViewModel
                 Insights = carried;
                 SyncInsightsGlossaryState();
             }
+            else if (insightsOverride is not null)
+                InsightTracker.TakeStates(Insights.Where(i => i is not null), insightsOverride.Where(i => i is not null), OutputText);
             return;
         }
 

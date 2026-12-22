@@ -4043,6 +4043,9 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>Coincidencias con «{0}» en la traducción: {1}. Haz clic en la que quieras reemplazar.</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>La IA cambió otra palabra, así que la traducción se ha dejado como estaba</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>Esta palabra no está en la traducción</value>
   </data>

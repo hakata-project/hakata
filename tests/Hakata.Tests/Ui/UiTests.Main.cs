@@ -564,6 +564,38 @@ public partial class UiTests
                 Pump(4);
                 Assert.Null(main.ViewModel.InsightPick);
                 Assert.Equal("hallo, hallo", main.ViewModel.OutputText);
+
+                // 8. Ctrl+Z undoes a replacement wherever the focus is, except in another text box.
+                var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+                main.ViewModel.OutputText = "sag hallo";
+                main.ViewModel.IsStale = false;
+                Assert.True(main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0) >= 0);
+                Assert.Equal("sag servus", main.ViewModel.OutputText);
+                inputBox.Focus();
+                main.KeyPressQwerty(PhysicalKey.Z, modifier);
+                Pump(4);
+                Assert.Equal("sag servus", main.ViewModel.OutputText);
+                modelButton.Focus();
+                main.KeyPressQwerty(PhysicalKey.Z, modifier);
+                Pump(4);
+                Assert.Equal("sag hallo", main.ViewModel.OutputText);
+                Assert.False(main.ViewModel.Insights[0].CanRevertWord);
+
+                Assert.True(main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0) >= 0);
+                workspace.InspectInsightInPopover(main.ViewModel.Insights[0]);
+                Pump(4);
+                Assert.True(insightPopup.IsOpen);
+                var popoverRoot = workspace.FindControl<StackPanel>("WordInsightPopoverRoot")!;
+                Assert.True(popoverRoot.IsKeyboardFocusWithin);
+                popoverRoot.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Z,
+                    KeyModifiers = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control,
+                    Source = popoverRoot,
+                });
+                Pump(4);
+                Assert.Equal("sag hallo", main.ViewModel.OutputText);
                 main.ViewModel.Speak.IsSpeaking = false;
             }
             finally

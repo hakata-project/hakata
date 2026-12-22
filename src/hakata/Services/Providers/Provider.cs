@@ -49,6 +49,11 @@ public interface ITranslationProvider
     Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<string> ApplyInsightWithRouteAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage);
+    /// <summary>Same, but <paramref name="targetSpot"/> marks which of several identical words to replace.</summary>
+    Task<string> ApplyInsightAtSpotAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string targetSpot, string from, string to, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        routeOverride is not null
+            ? ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
+            : ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage);
 
     /// <summary>Latin-letter spellings of both sides; empty side means it needs none.</summary>
     Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -331,13 +336,18 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, settings.Route(settings.Tier), ct, onUsage);
 
-    public async Task<string> ApplyInsightWithRouteAsync(
+    public Task<string> ApplyInsightWithRouteAsync(
         string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
-        string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        ApplyInsightAtSpotAsync(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot: "", from, to, routeOverride, ct, onUsage);
+
+    public async Task<string> ApplyInsightAtSpotAsync(
+        string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string targetSpot,
+        string from, string to, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedWithRouteAsync(routeOverride,
-            fence => Prompts.ApplyInsightSystem(from, to, fence),
-            Prompts.ApplyInsightUserText(source, existing, sourceWord, currentPhrase, chosenVariant),
+        var raw = await CompleteFencedWithRouteAsync(routeOverride ?? settings.Route(settings.Tier),
+            fence => Prompts.ApplyInsightSystem(from, to, fence, hasTargetSpot: targetSpot.Length > 0),
+            Prompts.ApplyInsightUserText(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot),
             ConfiguredTemperature, ct, onUsage);
         return Jsons.TryGet(raw, "translation") ?? "";
     }

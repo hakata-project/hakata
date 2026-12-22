@@ -1217,7 +1217,7 @@ public partial class SelfTest
                 Assert.Equal("рекомендация", vm.PopoverInsight.Current);
                 Assert.True(vm.PopoverInsight.CanRevertWord);
 
-                // Smart AI revert from inside popover drives PopoverBusy (and hides footer progress bar)
+                // Smart AI apply from inside popover drives PopoverBusy (and hides footer progress bar)
                 var ct = TestContext.Current.CancellationToken;
                 var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1227,15 +1227,19 @@ public partial class SelfTest
                     token.Register(() => gate.TrySetCanceled(token));
                     return gate.Task;
                 };
-                var revertTask = vm.RevertInsightWordAsync(vm.PopoverInsight, useAiOverride: true, fromPopover: true);
+                var applyTask = vm.ApplyInsightVariantAsync(vm.PopoverInsight, "подсказка", useAiOverride: true, fromPopover: true);
                 await entered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
                 Assert.True(vm.PopoverBusy);
                 Assert.False(vm.ShowFooterProgress);
-                gate.TrySetResult("Важный совет");
-                Assert.True(await revertTask.WaitAsync(TimeSpan.FromSeconds(2), ct));
+                gate.TrySetResult("Важная подсказка");
+                Assert.True(await applyTask.WaitAsync(TimeSpan.FromSeconds(2), ct));
                 Assert.False(vm.PopoverBusy);
-                Assert.False(vm.PopoverInsight.CanRevertWord);
                 stub.ApplyGate = null;
+
+                Assert.True(await vm.RevertInsightWordAsync(vm.PopoverInsight, useAiOverride: true, fromPopover: true));
+                Assert.Equal("Важный совет", vm.OutputText);
+                Assert.Equal("", vm.PopoverStatus);
+                Assert.False(vm.PopoverInsight.CanRevertWord);
 
                 // Opening the bottom card automatically closes the popover
                 vm.InsightsVisible = true;
@@ -1605,12 +1609,12 @@ public partial class SelfTest
     public async Task WordInsights_UxAuditFixes_QuietAutoInsights_ActiveVariantNoOp_SmartDiff_AndFullScanRestore()
     {
         // 1. Smart AI diff extracts inflected phrases while keeping exact matches clean
-        Assert.Equal("рекомендация", InsightMatcher.ExtractSmartAppliedPhrase(
-            "Это важный совет.", "Это важная рекомендация.", "рекомендация"));
-        Assert.Equal("рекомендаций", InsightMatcher.ExtractSmartAppliedPhrase(
-            "У меня нет ценных советов.", "У меня нет ценных рекомендаций.", "рекомендация"));
-        Assert.Equal("Рекомендация", InsightMatcher.ExtractSmartAppliedPhrase(
-            "Совет хороший.", "Рекомендация хорошая.", "рекомендация"));
+        Assert.Equal("рекомендация", RenderedIn(
+            "Это важный совет.", "Это важная рекомендация.", "рекомендация").Text);
+        Assert.Equal("рекомендаций", RenderedIn(
+            "У меня нет ценных советов.", "У меня нет ценных рекомендаций.", "рекомендация").Text);
+        Assert.Equal("Рекомендация", RenderedIn(
+            "Совет хороший.", "Рекомендация хорошая.", "рекомендация").Text);
 
         // 2. CanRevertWord ignores case-only differences
         var caseInsight = new WordInsight { Word = "Important", Original = "Важный", Current = "важный" };
@@ -2169,7 +2173,7 @@ public partial class SelfTest
 
         var clauseBefore = "Этой идеи нам не хватало, она была хороша.";
         var clauseAfter = "Этого замысла нам не хватало, он был хорош.";
-        Assert.Equal("замысла", InsightMatcher.ExtractSmartAppliedPhrase(clauseBefore, clauseAfter, "замысел"));
+        Assert.Equal("замысла", RenderedIn(clauseBefore, clauseAfter, "замысел").Text);
 
         // Edge punctuation preserved when replacing a selection matched via NormalizePhraseEdgePunctuation
         var punctInsight = new WordInsight { Word = "schnell", Current = "fast", Original = "fast", Alternatives = [new Alternative { Text = "quick" }] };

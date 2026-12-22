@@ -468,7 +468,7 @@
                             <c:IconButton.IsEnabled>
                               <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
                                 <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight"/>
-                                <Binding Path="IsMissing"/>
+                                <Binding Path="NeedsAiToRevert"/>
                                 <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).AppliesInsightsWithAi"/>
                               </MultiBinding>
                             </c:IconButton.IsEnabled>

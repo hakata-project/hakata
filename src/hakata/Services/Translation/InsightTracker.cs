@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Hakata.Models;
 
 namespace Hakata.Services;
 
 /// <summary>A replacement that waits for the user to click one of several identical words.</summary>
-public sealed record InsightPick(WordInsight Insight, string Text, IReadOnlyList<int> Places);
+public sealed record InsightPick(WordInsight Insight, string Text, bool UseAi, IReadOnlyList<int> Places);
 
 /// <summary>Tells which word of the translation an insight belongs to. Identical words cannot be told apart by the text
 /// alone, so the place is known only while the user has pointed at it and the text has not changed since.</summary>
 internal static class InsightTracker
 {
+    const int MaxStates = 20;
+
     /// <summary>Every place where the insight's word stands now.</summary>
     internal static List<int> FindPlaces(string output, WordInsight insight) =>
         // After "very important" → "important", the word inside another "very important" is not the replaced one.
@@ -52,10 +55,11 @@ internal static class InsightTracker
     }
 
     /// <summary>Binds a looked up insight to the phrase the user had selected. The model may name it in another form
-    /// ("совет" for "совета"), which is not in the translation.</summary>
+    /// ("совет" for "совета"), which is not there or is another word.</summary>
     internal static void BindToSelection(WordInsight insight, string output, string phrase, int start)
     {
-        if (FindPlaces(output, insight).Count == 0)
+        var isSelected = FindPlaces(output, insight).Exists(p => Overlaps(p, insight, start, phrase.Length));
+        if (!isSelected)
         {
             insight.Current = phrase;
             insight.Original = phrase;
@@ -67,7 +71,8 @@ internal static class InsightTracker
     internal static bool MayBelongToAnotherWord(WordInsight insight) =>
         insight.CanRevertWord && insight.HadIdenticalWords && insight.OutputStart is null;
 
-    /// <summary>Records that <paramref name="rendered"/> now stands in the translation instead of the insight's word.</summary>
+    /// <summary>Records that <paramref name="rendered"/> now stands in the translation instead of the insight's word, at
+    /// <paramref name="start"/> or at an unknown place.</summary>
     internal static void SetApplied(WordInsight insight, string output, string rendered, string activeVariant, int? start)
     {
         if (string.IsNullOrWhiteSpace(insight.Original) && insight.HasCurrent)
@@ -75,7 +80,8 @@ internal static class InsightTracker
         insight.Current = rendered;
         insight.ActiveVariant = activeVariant;
         insight.OutputStart = start;
-        insight.HadIdenticalWords = false;
+        insight.HadIdenticalWords = start is null; // the same word found later may not be the one written now
+        ForgetSelectedWord(insight);
         insight.SyncActiveState();
         Refresh(insight, output);
     }
@@ -87,11 +93,13 @@ internal static class InsightTracker
         SetApplied(insight, output, original, activeVariant: "", start: null);
     }
 
-    /// <summary>Updates what depends on the text: whether the word is there and whether it has identical ones.</summary>
+    /// <summary>Updates what depends on the text: whether the word is there, whether it has identical ones, and whether
+    /// it can be reverted without the AI.</summary>
     internal static void Refresh(WordInsight insight, string output)
     {
         var count = FindPlaces(output, insight).Count;
         insight.IsMissing = count == 0 && insight.HasCurrent;
+        insight.NeedsAiToRevert = insight.IsMissing && FindTextBefore(insight, output) is null;
         if (count > 1) insight.HadIdenticalWords = true;
     }
 
@@ -102,10 +110,92 @@ internal static class InsightTracker
         Refresh(insight, output);
     }
 
-    /// <summary>Recognises that the user has put the original phrase back by hand. Only when no replaced word is left:
-    /// otherwise it could have been another word that was edited. Returns true when the insight is unedited again.</summary>
+    /// <summary>Must run before a replacement changes the translation, for all loaded insights.</summary>
+    internal static void OnReplacing(IEnumerable<WordInsight> loaded, string output)
+    {
+        foreach (var insight in loaded) SaveState(insight, output, textBefore: null);
+    }
+
+    /// <summary>Records in all loaded insights that a variant of <paramref name="replaced"/> has turned the translation
+    /// <paramref name="before"/> into <paramref name="after"/>.</summary>
+    internal static void OnReplaced(IEnumerable<WordInsight> loaded, WordInsight? replaced, string before, string after,
+        RenderedVariant rendered, string activeVariant)
+    {
+        string? textBefore = null;
+        if (replaced is not null)
+        {
+            textBefore = replaced.CanRevertWord ? FindTextBefore(replaced, before) : before;
+            SetApplied(replaced, after, rendered.Text, activeVariant, rendered.Start);
+        }
+        foreach (var insight in loaded)
+        {
+            var isReplaced = ReferenceEquals(insight, replaced);
+            // The replacement has written a word that another edited insight looks for.
+            if (!isReplaced && insight.CanRevertWord && FindAll(rendered.Text, insight.Current.Trim()).Count > 0)
+                insight.HadIdenticalWords = true;
+            SaveState(insight, after, isReplaced ? textBefore : null);
+            Refresh(insight, after);
+        }
+    }
+
+    /// <summary>The translation before the word of <paramref name="insight"/> was replaced. Null when anything else has
+    /// changed since then: it would be lost.</summary>
+    internal static string? FindTextBefore(WordInsight insight, string output) =>
+        insight.CanRevertWord ? FindState(insight, output)?.TextBefore : null;
+
+    /// <summary>Must run after the text from <see cref="FindTextBefore"/> was put back.</summary>
+    internal static void OnTextBeforeRestored(IEnumerable<WordInsight> loaded, WordInsight reverted, string output)
+    {
+        foreach (var insight in loaded) TryRestoreState(insight, output);
+        if (reverted.CanRevertWord) Reset(reverted, output); // its state was too old to be kept
+    }
+
+    /// <summary>Gives the insights read from the history the states that only the other window remembers.</summary>
+    internal static void TakeStates(IEnumerable<WordInsight> insights, IEnumerable<WordInsight> others, string output)
+    {
+        var rest = others.ToList();
+        foreach (var insight in insights)
+        {
+            var same = rest.Find(o => o.Word == insight.Word && o.Current == insight.Current && o.ActiveVariant == insight.ActiveVariant);
+            if (same is null) continue;
+            rest.Remove(same); // an equal insight further on has its own states
+            insight.States = [.. same.States];
+            insight.IsCurrentSelected = same.IsCurrentSelected;
+            TryRestoreState(insight, output);
+        }
+    }
+
+    static InsightState? FindState(WordInsight insight, string output) => insight.States.Find(s => s.Output == output);
+
+    /// <summary>Remembers the insight as it is now for this exact text.</summary>
+    static void SaveState(WordInsight insight, string output, string? textBefore)
+    {
+        textBefore ??= FindState(insight, output)?.TextBefore;
+        insight.States.RemoveAll(s => s.Output == output);
+        insight.States.Add(new InsightState(
+            output, insight.Current, insight.ActiveVariant, insight.OutputStart, insight.HadIdenticalWords, textBefore));
+        if (insight.States.Count > MaxStates) insight.States.RemoveAt(0);
+    }
+
+    static bool TryRestoreState(WordInsight insight, string output)
+    {
+        if (FindState(insight, output) is not { } state) return false;
+        insight.Current = state.Current;
+        insight.ActiveVariant = state.ActiveVariant;
+        insight.HadIdenticalWords = state.HadIdenticalWords;
+        insight.OutputStart = state.OutputStart;
+        ForgetSelectedWord(insight);
+        insight.SyncActiveState();
+        Refresh(insight, output);
+        return true;
+    }
+
+    /// <summary>Follows undo, redo and typing: the text of a remembered state brings that state back. Otherwise recognises
+    /// that the user has put the original phrase back by hand, but only when no replaced word is left: it could have been
+    /// another word that was edited. Returns true when the insight has changed.</summary>
     internal static bool FollowManualEdit(WordInsight insight, string before, string after)
     {
+        if (TryRestoreState(insight, after)) return true;
         if (!insight.CanRevertWord || FindPlaces(after, insight).Count > 0) return false;
         var isRestored = FindOutside(after, insight.Original, insight.Current).Count >
             FindOutside(before, insight.Original, insight.Current).Count;
@@ -120,7 +210,19 @@ internal static class InsightTracker
         var (start, end) = NormalizeSelection(output, selectionStart, selectionEnd);
         var selected = InsightMatcher.NormalizePhraseEdgePunctuation(output[start..end]);
         var isWholeWord = FindAll(output, selected).Exists(p => p >= start && p + selected.Length <= end);
-        if (isWholeWord) insight.Current = selected;
+        if (!isWholeWord) return;
+        insight.Current = selected;
+        insight.Original = selected;
+        insight.IsCurrentSelected = true;
+    }
+
+    /// <summary>A word taken from the selection is remembered only while it is replaced: the user may have selected a wrong
+    /// one.</summary>
+    internal static void ForgetSelectedWord(WordInsight insight)
+    {
+        if (!insight.IsCurrentSelected || insight.CanRevertWord) return;
+        insight.Current = "";
+        insight.OutputStart = null;
     }
 
     static (int Start, int End) NormalizeSelection(string output, int selectionStart, int selectionEnd) =>

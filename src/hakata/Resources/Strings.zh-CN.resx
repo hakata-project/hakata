@@ -4043,6 +4043,9 @@
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>译文中的“{0}”：{1} 处。请点击要替换的那一处。</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>AI 改动了别的词，因此译文保持不变</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>译文中没有这个词</value>
   </data>

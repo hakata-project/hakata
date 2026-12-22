@@ -30,6 +30,7 @@ internal static class InsightMatcher
         InsightTracker.TakeCurrentFromSelection(insight, current, selectionStart, selectionEnd);
         if (!InsightTracker.TryFindTarget(current, insight, selectionStart, selectionEnd, out var start)) return false;
 
+        insight.OutputStart = start; // a revert brings the known place back too
         var end = start + insight.Current.Trim().Length;
         var adapted = MatchLeadingCapitalization(current, start, text);
         var updated = string.Concat(current.AsSpan(0, start), adapted, current.AsSpan(end));
@@ -178,59 +179,6 @@ internal static class InsightMatcher
             or '«' or '»' or '„' or '“' or '”' or '‘' or '’' or '(' or ')' or '[' or ']' or '{' or '}'
             or '—' or '–' or '…' or '。' or '、' or '，' or '！' or '？' or '「' or '」' or '『' or '』';
 
-    /// <summary>Determines the actual rendered phrase written into <paramref name="after"/> by Smart AI
-    /// so inline underlines and popover anchoring survive grammatical inflection (e.g. "рекомендация" → "рекомендаций").</summary>
-    internal static string ExtractSmartAppliedPhrase(string before, string after, string chosenVariant)
-    {
-        var trimmedChoice = chosenVariant?.Trim() ?? "";
-        if (string.IsNullOrEmpty(after) || trimmedChoice.Length == 0) return trimmedChoice;
-
-        // Fast path: chosen variant was written verbatim (preserving exact casing as written in `after`). An occurrence
-        // that was there before is another word: the chosen one may be inflected.
-        var isWritten = InsightTracker.FindAll(after, trimmedChoice).Count >
-            InsightTracker.FindAll(before ?? "", trimmedChoice).Count;
-        if (isWritten &&
-            (TryFindBounded(after, trimmedChoice, StringComparison.Ordinal, out var exactIdx) ||
-             TryFindBounded(after, trimmedChoice, StringComparison.OrdinalIgnoreCase, out exactIdx)))
-            return after.Substring(exactIdx, trimmedChoice.Length);
-
-        if (string.IsNullOrEmpty(before)) return trimmedChoice;
-
-        // Inflected path: isolate the single changed span between `before` and `after`, snapped to word boundaries.
-        var maxPrefix = Math.Min(before.Length, after.Length);
-        var prefix = 0;
-        while (prefix < maxPrefix && before[prefix] == after[prefix]) prefix++;
-        while (prefix > 0 && IsWordChar(after[prefix - 1]) &&
-               ((prefix < after.Length && IsWordChar(after[prefix])) || (prefix < before.Length && IsWordChar(before[prefix]))))
-            prefix--;
-
-        var suffix = 0;
-        var maxSuffix = Math.Min(before.Length - prefix, after.Length - prefix);
-        while (suffix < maxSuffix && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix]) suffix++;
-        while (suffix > 0 && IsWordChar(after[after.Length - suffix]) &&
-               ((after.Length - suffix > prefix && IsWordChar(after[after.Length - suffix - 1])) ||
-                (before.Length - suffix > prefix && IsWordChar(before[before.Length - suffix - 1]))))
-            suffix--;
-
-        var changedLen = after.Length - prefix - suffix;
-        if (changedLen > 0)
-        {
-            var changed = after.Substring(prefix, changedLen).Trim();
-            var choiceWords = CountWords(trimmedChoice);
-            var changedWords = CountWords(changed);
-            // "важное мнение" → "важной рекомендации": the adjective only agrees with the word and must not be reverted
-            // with it. When the word is not recognised there, no phrase is better than one with somebody else's words.
-            if (changedWords > choiceWords)
-                return TryFindInflectedPhrase(changed, trimmedChoice, out var inflected) ? inflected : trimmedChoice;
-            if (changed.Length > 0 && TryFindBounded(after, changed, StringComparison.Ordinal, out _))
-                return changed;
-        }
-
-        return trimmedChoice;
-    }
-
-    static int CountWords(string s) => Math.Max(1, FindWords(s).Count);
-
     static List<(int Start, int End)> FindWords(string s)
     {
         var words = new List<(int Start, int End)>();
@@ -245,38 +193,34 @@ internal static class InsightMatcher
         return words;
     }
 
-    /// <summary>Finds the words of <paramref name="span"/> that are <paramref name="choice"/> in another grammatical form:
-    /// each shares the beginning with its counterpart, and the longest match wins.</summary>
-    static bool TryFindInflectedPhrase(string span, string choice, out string best)
+    /// <summary>Finds the phrases of <paramref name="text"/> that are <paramref name="choice"/> in another grammatical form
+    /// ("рекомендацию" for "рекомендация"): each word begins like its counterpart.</summary>
+    internal static List<(int Start, int End)> FindInflected(string text, string choice)
     {
-        best = "";
-        var bestScore = 0;
-        var spanWords = FindWords(span);
+        var found = new List<(int Start, int End)>();
+        var words = FindWords(text);
         var choiceWords = FindWords(choice);
-        for (var first = 0; choiceWords.Count > 0 && first + choiceWords.Count <= spanWords.Count; first++)
+        if (choiceWords.Count == 0) return found;
+        for (var first = 0; first + choiceWords.Count <= words.Count; first++)
         {
-            var score = 0;
-            for (var i = 0; i < choiceWords.Count; i++)
-            {
-                var stem = SharedStem(span.AsSpan(spanWords[first + i].Start..spanWords[first + i].End),
-                    choice.AsSpan(choiceWords[i].Start..choiceWords[i].End));
-                if (stem == 0) { score = 0; break; }
-                score += stem;
-            }
-            if (score <= bestScore) continue;
-            bestScore = score;
-            best = span[spanWords[first].Start..spanWords[first + choiceWords.Count - 1].End];
+            var matched = 0;
+            while (matched < choiceWords.Count &&
+                   HasSameStem(text[words[first + matched].Start..words[first + matched].End],
+                       choice[choiceWords[matched].Start..choiceWords[matched].End]))
+                matched++;
+            if (matched == choiceWords.Count) found.Add((words[first].Start, words[first + matched - 1].End));
         }
-        return best.Length > 0;
+        return found;
     }
 
-    /// <summary>Length of the common beginning of two words, or 0 when it is too short to be the same word.</summary>
-    static int SharedStem(ReadOnlySpan<char> word, ReadOnlySpan<char> choice)
+    /// <summary>True when the common beginning is long enough for two forms of one word: "совет" and "совета", but not
+    /// "совет" and "совершенно".</summary>
+    static bool HasSameStem(string word, string choice)
     {
         var shared = 0;
         while (shared < word.Length && shared < choice.Length &&
                char.ToLowerInvariant(word[shared]) == char.ToLowerInvariant(choice[shared])) shared++;
-        return shared >= Math.Min(3, choice.Length) ? shared : 0;
+        return shared >= Math.Min(3, choice.Length) && shared * 2 >= Math.Max(word.Length, choice.Length);
     }
 
     static bool IsWordPartChar(char c) =>

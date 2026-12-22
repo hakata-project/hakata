@@ -484,6 +484,7 @@ public sealed partial class QuickTranslateViewModel
     {
         if (disposed || !CanApplyQuickInsight || string.IsNullOrEmpty(text)) return false;
         if (IsQuickAlreadyActiveVariant(insight, text)) return false;
+        if (insight is not null && TranslateViewModel.IsOriginalPhrase(insight, text) && TryRestoreTextBefore(insight)) return true;
         var useAi = useAiOverride ?? (settings.InsightsApplyMode == InsightApplyMode.SmartAi);
         if (!useAi || !settings.HasProvider)
             return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
@@ -494,6 +495,13 @@ public sealed partial class QuickTranslateViewModel
         var route = ActiveRoute;
         if (CheckQuickExtrasSecretBlocked(Loc.T("VM_Translate_WhatApplyVariant"), source, existing, route))
             return false;
+        var start = -1;
+        if (insight is not null) InsightTracker.TakeCurrentFromSelection(insight, existing, selectionStart, selectionEnd);
+        if (insight is not null && !InsightTracker.TryFindTarget(existing, insight, selectionStart, selectionEnd, out start) &&
+            AskWhichWord(insight, text, useAi: true))
+            return false;
+        if (start >= 0) (selectionStart, selectionEnd) = (start, start + insight!.Current.Trim().Length);
+        var target = InsightAiTarget.For(existing, insight, start);
         var entry = lastEntry;
         var myGen = ++applyInsightGen;
         var fromIso = SourceSelected?.Iso is { Length: > 0 } s && s != "auto"
@@ -517,7 +525,7 @@ public sealed partial class QuickTranslateViewModel
             TokenUsage? reported = null;
             var updated = await coordinator.ApplyInsightAsync(
                 source, existing, insight?.Word ?? "", insight?.Current ?? "", text,
-                fromIso, toIso, u => reported = u, routeOverride: route);
+                fromIso, toIso, u => reported = u, routeOverride: route, targetSpot: target.Spot);
 
             var usage = reported ?? TokenUsage.EstimatedFor(source + existing, updated);
             var cost = Pricing.Cost(usage, route) ?? 0;
@@ -533,13 +541,18 @@ public sealed partial class QuickTranslateViewModel
             var trimmedUpdated = updated?.Trim() ?? "";
             if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
                 return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
+            if (!target.IsChangedIn(trimmedUpdated))
+            {
+                Status = Loc.T("VM_Translate_AiChangedOtherWord");
+                return false;
+            }
 
             var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
-            var rendered = isReverting
-                ? text
-                : InsightMatcher.ExtractSmartAppliedPhrase(existing, trimmedUpdated, text);
-            ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text, start: null);
-            Status = Loc.T("VM_Translate_AppliedVariant");
+            var rendered = target.FindRendered(trimmedUpdated, text);
+            if (isReverting) rendered = rendered with { Text = text };
+            if (start >= 0) insight!.OutputStart = start; // a revert brings the known place back too
+            ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
+            Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight!.Word) : Loc.T("VM_Translate_AppliedVariant");
             IsError = false;
             return true;
         }
@@ -569,6 +582,7 @@ public sealed partial class QuickTranslateViewModel
                     ClearActiveQuickApplyingAlt();
                 ApplyInsightBusy = false;
             }
+            if (insight is not null) InsightTracker.ForgetSelectedWord(insight);
         }
     }
 
@@ -593,23 +607,25 @@ public sealed partial class QuickTranslateViewModel
         var output = OutputText ?? "";
         if (!InsightMatcher.TryApplyVariant(output, insight, text, selectionStart, selectionEnd, out var result))
         {
-            var places = InsightTracker.FindPlaces(output, insight);
-            if (places.Count > 0)
-            {
-                InsightPick = new InsightPick(insight, text, places);
-                Status = "";
-            }
-            else
-            {
-                Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
-            }
+            if (AskWhichWord(insight, text, useAi: false)) return false;
+            Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
             IsError = false;
             return false;
         }
         var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
-        ApplyQuickOutputMutation(lastEntry, insight, result.AppliedText, result.UpdatedText, activeVariant: isReverting ? "" : text,
-            start: result.NewCaret - result.AppliedText.Length);
+        var rendered = new RenderedVariant(result.AppliedText, result.NewCaret - result.AppliedText.Length);
+        ApplyQuickOutputMutation(lastEntry, insight, rendered, result.UpdatedText, activeVariant: isReverting ? "" : text);
         Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight.Word) : result.StatusMessage;
+        IsError = false;
+        return true;
+    }
+
+    bool AskWhichWord(WordInsight insight, string text, bool useAi)
+    {
+        var places = InsightTracker.FindPlaces(OutputText ?? "", insight);
+        if (places.Count == 0) return false;
+        InsightPick = new InsightPick(insight, text, useAi, places);
+        Status = "";
         IsError = false;
         return true;
     }
@@ -621,12 +637,17 @@ public sealed partial class QuickTranslateViewModel
     partial void OnInsightPickChanged(InsightPick? value) => OnPropertyChanged(nameof(InsightPickHint));
 
     /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.</summary>
-    public bool PickInsightPlace(int start)
+    public async Task<bool> PickInsightPlaceAsync(int start)
     {
         if (InsightPick is not { } pick || !CanApplyQuickInsight) return false;
         pick.Insight.OutputStart = start;
-        return ApplyInsightVariantLocal(pick.Insight, pick.Text, 0, 0);
+        var applied = await ApplyInsightVariantAsync(pick.Insight, pick.Text, pick.UseAi);
+        if (!applied) pick.Insight.OutputStart = null; // the click was meant for this attempt only
+        return applied;
     }
+
+    /// <summary>Set by the view: changes the text through its text box, so that Ctrl+Z can undo the change.</summary>
+    internal Action<string>? ReplaceOutputInBox { get; set; }
 
     [RelayCommand]
     public void CancelInsightPick()
@@ -637,23 +658,49 @@ public sealed partial class QuickTranslateViewModel
         IsError = false;
     }
 
-    void ApplyQuickOutputMutation(HistoryEntry? entry, WordInsight? insight, string rendered, string updatedOutput, string activeVariant,
-        int? start)
+    void ApplyQuickOutputMutation(HistoryEntry? entry, WordInsight? insight, RenderedVariant rendered, string updatedOutput, string activeVariant)
+    {
+        var before = OutputText ?? "";
+        InsightTracker.OnReplacing(LoadedQuickInsights(), before);
+        SetQuickOutputUndoable(updatedOutput);
+        InsightTracker.OnReplaced(LoadedQuickInsights(), insight, before, updatedOutput, rendered, activeVariant);
+        SaveQuickOutputMutation(entry, updatedOutput);
+    }
+
+    /// <summary>Reverts the word by putting the previous translation back, when nothing else has changed since.</summary>
+    bool TryRestoreTextBefore(WordInsight insight)
+    {
+        if (InsightTracker.FindTextBefore(insight, OutputText ?? "") is not { } textBefore) return false;
+        SetQuickOutputUndoable(textBefore);
+        InsightTracker.OnTextBeforeRestored(LoadedQuickInsights(), insight, textBefore);
+        SaveQuickOutputMutation(lastEntry, textBefore);
+        Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
+        IsError = false;
+        return true;
+    }
+
+    IEnumerable<WordInsight> LoadedQuickInsights() => Insights.Where(i => i is not null);
+
+    void SetQuickOutputUndoable(string text)
     {
         outputDirty = false;
         Cts.CancelAndDispose(ref outputSaveCts);
         suppressQuickOutputEdit = true;
-        try { OutputText = updatedOutput; }
-        finally { suppressQuickOutputEdit = false; }
-        if (insight is not null)
-            InsightTracker.SetApplied(insight, updatedOutput, rendered, activeVariant, start);
-        NotifyQuickInsightIndicatorsChanged();
-        if (entry is not null && history is not null)
+        try
         {
-            history.SaveOutput(entry, updatedOutput);
-            if (settings.SaveExtras && Insights.Count > 0)
-                history.SaveInsights(entry, Insights);
+            ReplaceOutputInBox?.Invoke(text);
+            OutputText = text; // already there after the box, unless there is no view
         }
+        finally { suppressQuickOutputEdit = false; }
+    }
+
+    void SaveQuickOutputMutation(HistoryEntry? entry, string output)
+    {
+        NotifyQuickInsightIndicatorsChanged();
+        if (entry is null || history is null) return;
+        history.SaveOutput(entry, output);
+        if (settings.SaveExtras && Insights.Count > 0)
+            history.SaveInsights(entry, Insights);
     }
 
     void FollowManualQuickInsightEdits(string before, string after)

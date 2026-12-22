@@ -4043,6 +4043,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="VM_Translate_PickInsightWord" xml:space="preserve">
     <value>Matches for “{0}” in the translation: {1}. Click the one to replace.</value>
   </data>
+  <data name="VM_Translate_AiChangedOtherWord" xml:space="preserve">
+    <value>The AI changed another word, so the translation was left as it was</value>
+  </data>
   <data name="VM_Translate_InsightWordMissing" xml:space="preserve">
     <value>This word is not in the translation</value>
   </data>
