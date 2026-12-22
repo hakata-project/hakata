@@ -257,9 +257,16 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
 
     public bool IsDesktopIntegrationInstalled => desktopIntegrationStatus.IsInstalled;
     public bool ShowWaylandDesktopIntegration =>
-        CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland && !IsDesktopIntegrationInstalled;
-    public bool CanInstallDesktopIntegration => ShowWaylandDesktopIntegration && !IsDesktopIntegrationBusy;
-    public string DesktopIntegrationNoticeText => Loc.T("Settings_Quick_DesktopIntegration_NoticeMissing");
+        CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland &&
+        (!IsDesktopIntegrationInstalled ||
+         desktopIntegrationStatus.NeedsShellExtension ||
+         (desktopIntegrationStatus.NeedsNewLogin && !CurrentCapabilities.ShellExtensionAvailable));
+    public bool CanInstallDesktopIntegration =>
+        ShowWaylandDesktopIntegration &&
+        !IsDesktopIntegrationBusy &&
+        (!IsDesktopIntegrationInstalled || desktopIntegrationStatus.NeedsShellExtension);
+    public string DesktopIntegrationNoticeText =>
+        SettingsViewModel.ResolveDesktopIntegrationNoticeText(desktopIntegrationStatus, CurrentCapabilities);
     public bool HasDesktopIntegrationError => !string.IsNullOrEmpty(DesktopIntegrationError);
 
     partial void OnDesktopIntegrationErrorChanged(string value) =>
@@ -450,7 +457,8 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         Notify(
             nameof(IsDesktopIntegrationInstalled),
             nameof(ShowWaylandDesktopIntegration),
-            nameof(CanInstallDesktopIntegration));
+            nameof(CanInstallDesktopIntegration),
+            nameof(DesktopIntegrationNoticeText));
     }
 
     [RelayCommand]

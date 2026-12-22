@@ -18,6 +18,12 @@ public sealed record LinuxDesktopIntegrationStatus(
     string IconFilePath)
 {
     public bool IsInstalled => DesktopFileExists;
+
+    /// <summary>GNOME: the Shell extension that ships with Hakata is not installed.</summary>
+    public bool NeedsShellExtension { get; init; }
+
+    /// <summary>GNOME: the Shell extension is installed, but GNOME starts to use it only at the next login.</summary>
+    public bool NeedsNewLogin { get; init; }
 }
 
 public sealed record LinuxDesktopIntegrationResult(
@@ -35,7 +41,7 @@ public interface ILinuxDesktopIntegration
 
 /// <summary>
 /// Manages explicit user-level XDG desktop entry (<c>hakata.desktop</c>) and icon installation,
-/// removal, and silent <c>Exec=</c> refresh for Hakata-managed entries.
+/// removal, and silent <c>Exec=</c> refresh for Hakata-managed entries. On GNOME also takes care of the Shell extension.
 /// </summary>
 public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
 {
@@ -51,6 +57,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
     readonly Func<string, bool> fileExists;
     readonly Func<byte[]?> getIconBytes;
     readonly Action<string, string> refreshCaches;
+    readonly GnomeShellExtension? shellExtension;
 
     public LinuxDesktopIntegration(
         Func<string, string?>? getEnv = null,
@@ -59,7 +66,8 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         Func<bool>? isLinux = null,
         Func<string, bool>? fileExists = null,
         Func<byte[]?>? getIconBytes = null,
-        Action<string, string>? refreshCaches = null)
+        Action<string, string>? refreshCaches = null,
+        GnomeShellExtension? shellExtension = null)
     {
         this.getEnv = getEnv ?? Environment.GetEnvironmentVariable;
         this.getHomeDir = getHomeDir ?? DefaultGetHomeDir;
@@ -68,6 +76,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         this.fileExists = fileExists ?? File.Exists;
         this.getIconBytes = getIconBytes ?? LoadEmbeddedIconBytes;
         this.refreshCaches = refreshCaches ?? DefaultRefreshCaches;
+        this.shellExtension = shellExtension;
     }
 
     public static string GetDataHome(
@@ -195,12 +204,37 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
             ExpectedExec: expectedExec,
             NeedsExecRefresh: needsRefresh,
             DesktopFilePath: desktopPath,
-            IconFilePath: iconPath);
+            IconFilePath: iconPath)
+        {
+            NeedsShellExtension = shellExtension is { CanInstall: true },
+            NeedsNewLogin = shellExtension is { NeedsNewLogin: true },
+        };
     }
 
     public LinuxDesktopIntegrationResult Install()
     {
-        var currentStatus = GetStatus();
+        var status = GetStatus();
+        var isManagedByOthers = status.DesktopFileExists && !status.IsManagedByHakata;
+        if (!status.NeedsShellExtension || !isManagedByOthers)
+        {
+            var result = InstallDesktopEntry(status);
+            if (!result.Success || !status.NeedsShellExtension)
+                return result;
+        }
+
+        try
+        {
+            shellExtension!.Install();
+            return new LinuxDesktopIntegrationResult(Success: true, ErrorMessage: null, Status: GetStatus());
+        }
+        catch (Exception ex)
+        {
+            return new LinuxDesktopIntegrationResult(Success: false, ErrorMessage: ex.Message, Status: GetStatus());
+        }
+    }
+
+    LinuxDesktopIntegrationResult InstallDesktopEntry(LinuxDesktopIntegrationStatus currentStatus)
+    {
         if (currentStatus.DesktopFileExists && !currentStatus.IsManagedByHakata)
         {
             return new LinuxDesktopIntegrationResult(
@@ -282,6 +316,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
 
             if (removedAny)
                 TryRefreshCaches(appsDir, iconThemeDir);
+            shellExtension?.Remove();
 
             return new LinuxDesktopIntegrationResult(Success: true, ErrorMessage: null, Status: GetStatus());
         }
@@ -296,6 +331,8 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
 
     public bool RefreshManagedExecIfOutdated()
     {
+        RefreshShellExtension();
+
         var status = GetStatus();
         if (!status.DesktopFileExists || !status.IsManagedByHakata || !status.NeedsExecRefresh)
             return false;
@@ -338,6 +375,18 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    void RefreshShellExtension()
+    {
+        try
+        {
+            shellExtension?.RefreshIfOutdated();
+        }
+        catch (Exception)
+        {
+            // The older version of the extension keeps working.
         }
     }
 

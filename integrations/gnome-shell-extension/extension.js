@@ -8,10 +8,13 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keyboard.js';
+
+import {clampToArea, placeAtPointer} from './placement.js';
 
 const BUS_NAME = 'io.github.regularentropy.Hakata.Shell';
 const OBJECT_PATH = '/io/github/regularentropy/Hakata/Shell';
@@ -92,6 +95,7 @@ const IFACE_XML = `
     <method name="GetActiveWindow">
       <arg type="t" direction="out" name="id"/>
       <arg type="b" direction="out" name="isHakata"/>
+      <arg type="s" direction="out" name="appId"/>
     </method>
     <method name="PasteText">
       <arg type="s" direction="in" name="text"/>
@@ -126,6 +130,8 @@ class HakataBridge {
         this._shownHandlers = new Map(); // MetaWindow -> handler id
         this._windowCreatedId = 0;
         this._pending = new Set();
+        this._followed = new Map(); // MetaWindow -> {place, handlers}
+        this._grabBeginId = 0;
         this._timeouts = new Set();
     }
 
@@ -144,6 +150,9 @@ class HakataBridge {
         this._lastFocus = global.display.focus_window;
         this._focusHandlerId = global.display.connect(
             'notify::focus-window', this._onFocusChanged.bind(this));
+        // Moved or resized by the user: from now on it stays where they put it.
+        this._grabBeginId = global.display.connect(
+            'grab-op-begin', (_display, win) => this._stopFollowing(win));
 
         this._selection = global.display.get_selection();
         this._selectionHandlerId = this._selection.connect(
@@ -172,6 +181,12 @@ class HakataBridge {
             this._focusHandlerId = 0;
         }
         this._lastFocus = null;
+        if (this._grabBeginId) {
+            global.display.disconnect(this._grabBeginId);
+            this._grabBeginId = 0;
+        }
+        for (const win of [...this._followed.keys()])
+            this._stopFollowing(win);
         for (const cancel of [...this._waits])
             cancel();
         for (const [actor, id] of this._frameHandlers) {
@@ -314,7 +329,7 @@ class HakataBridge {
 
         // Keep the whole frame inside the work area of the monitor that
         // currently contains the pointer.
-        [x, y] = this._clampToWorkArea(win, x, y);
+        [x, y] = clampToArea(x, y, win.get_frame_rect(), this._workAreaAt(x, y));
         win.move_frame(true, x, y);
         return true;
     }
@@ -322,8 +337,9 @@ class HakataBridge {
     // PlaceNearPointer(title, dx, dy): waits until the Hakata window with this
     // exact title has produced its first frame (Mutter's initial placement is
     // done by then), then moves it to the pointer position read at that moment
-    // plus (dx, dy), clamped into the monitor work area. Replies false when
-    // the window is ambiguous / never shows up within PLACE_TIMEOUT_MS.
+    // plus (dx, dy), or above the pointer when there is no room below, and keeps
+    // it there while its size changes. Replies false when the window is
+    // ambiguous / never shows up within PLACE_TIMEOUT_MS.
     PlaceNearPointerAsync([title, dx, dy], invocation) {
         const p = {title, dx, dy, invocation, timeoutId: 0, pollId: 0, done: false};
         this._pending.add(p);
@@ -380,26 +396,57 @@ class HakataBridge {
 
     _placeNow(p, win) {
         try {
-            const [px, py] = global.get_pointer();
-            const [x, y] = this._clampToWorkArea(win, px + p.dx, py + p.dy);
-            win.move_frame(true, x, y);
-            console.log(`${BUS_NAME}: PlaceNearPointer pointer=(${px},${py}) -> frame (${x},${y})`);
+            // The window the user works in gets the focus back from the toast
+            // and is raised by that.
+            if (this._isToast(win))
+                win.make_above();
+            this._followPointer(win, {x: p.dx, y: p.dy});
             this._finishPending(p, true, 'placed');
             // Verify Mutter kept it; re-apply once if not.
             this._addTimeout(PLACE_VERIFY_MS, () => {
-                try {
-                    const r = win.get_frame_rect();
-                    if (r.x !== x || r.y !== y) {
-                        console.log(`${BUS_NAME}: frame moved to (${r.x},${r.y}) after placement; re-applying (${x},${y})`);
-                        win.move_frame(true, x, y);
-                    }
-                } catch (_e) { /* window destroyed */ }
+                this._followed.get(win)?.place();
                 return GLib.SOURCE_REMOVE;
             });
         } catch (e) {
             console.warn(`${BUS_NAME}: PlaceNearPointer failed: ${e.message}`);
             this._finishPending(p, false, 'error');
         }
+    }
+
+    // Puts the window next to the current pointer position and keeps it there
+    // while its size changes, until the user moves it or it is closed.
+    _followPointer(win, offset) {
+        this._stopFollowing(win);
+        const [x, y] = global.get_pointer();
+        const pointer = {x, y};
+        let isAbove = false;
+        const place = () => {
+            const frame = win.get_frame_rect();
+            const target = placeAtPointer(pointer, offset, frame, this._workAreaAt(x, y), isAbove);
+            isAbove = target.isAbove;
+            if (frame.x !== target.x || frame.y !== target.y)
+                win.move_frame(true, target.x, target.y);
+        };
+        place();
+        const monitor = win.get_monitor();
+        const handlers = [
+            win.connect('size-changed', () => {
+                // Sent to another monitor with a keyboard shortcut.
+                if (win.get_monitor() === monitor)
+                    place();
+                else
+                    this._stopFollowing(win);
+            }),
+            win.connect('unmanaged', () => this._stopFollowing(win)),
+        ];
+        this._followed.set(win, {place, handlers});
+    }
+
+    _stopFollowing(win) {
+        const handlers = this._followed.get(win)?.handlers ?? [];
+        this._followed.delete(win);
+        for (const id of handlers)
+            win.disconnect(id);
     }
 
     _finishPending(p, ok, reason) {
@@ -465,17 +512,22 @@ class HakataBridge {
         this._frameHandlers.set(actor, id);
     }
 
-    _clampToWorkArea(win, x, y) {
-        const frame = win.get_frame_rect();
+    // The monitor at this point without the panels.
+    _workAreaAt(x, y) {
         const workspace = global.workspace_manager.get_active_workspace();
         let monitor = global.display.get_monitor_index_for_rect(
             new Mtk.Rectangle({x, y, width: 1, height: 1}));
         if (monitor < 0)
             monitor = global.display.get_current_monitor();
-        const area = workspace.get_work_area_for_monitor(monitor);
-        const maxX = area.x + Math.max(0, area.width - frame.width);
-        const maxY = area.y + Math.max(0, area.height - frame.height);
-        return [Math.min(Math.max(x, area.x), maxX), Math.min(Math.max(y, area.y), maxY)];
+        return workspace.get_work_area_for_monitor(monitor);
+    }
+
+    // Name of the app's desktop file or, for a window without one, its class.
+    _appId(win) {
+        const app = Shell.WindowTracker.get_default().get_window_app(win);
+        if (app && !app.is_window_backed())
+            return app.get_id().replace(/\.desktop$/, '');
+        return win.get_wm_class() ?? '';
     }
 
     // selection: "clipboard" | "primary". Async reply, so GJS passes an invocation.
@@ -505,11 +557,11 @@ class HakataBridge {
         });
     }
 
-    // Id of the window the user is working in (0 = none) and whether it is
-    // one of Hakata's.
+    // Id of the window the user is working in (0 = none), whether it is one of
+    // Hakata's and which app it belongs to.
     GetActiveWindow() {
         const win = this._activeWindow();
-        return win ? [win.get_id(), this._isHakataWindow(win)] : [0, false];
+        return win ? [win.get_id(), this._isHakataWindow(win), this._appId(win)] : [0, false, ''];
     }
 
     // Ctrl+V into whatever window has focus, unless that is Hakata itself.
@@ -645,7 +697,7 @@ class HakataBridge {
     }
 
     get Version() {
-        return 3;
+        return 4;
     }
 
     // ---- signal ----------------------------------------------------------

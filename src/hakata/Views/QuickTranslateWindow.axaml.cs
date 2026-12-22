@@ -750,7 +750,7 @@ public partial class QuickTranslateWindow : Window
     {
         if (e.WidthChanged)
             UpdatePresetBarLayout();
-        if (LinuxSession.IsNativeWayland) return; // on KDE the KWin script does this
+        if (LinuxSession.IsNativeWayland) return; // the KWin script and the GNOME extension do this
         if (!IsVisible || userResized || !e.HeightChanged) return;
         if (!placedAboveCursor && e.NewSize.Height <= e.PreviousSize.Height) return;
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;

@@ -5198,6 +5198,12 @@
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Traduit et copié dans le presse-papiers</value>
   </data>
+  <data name="Quick_GnomeExtensionMissing" xml:space="preserve">
+    <value>Installez l'extension Hakata pour GNOME</value>
+  </data>
+  <data name="Quick_GnomeExtensionNewLogin" xml:space="preserve">
+    <value>Extension GNOME : reconnectez-vous</value>
+  </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>La capture automatique du texte sélectionné est indisponible sur ce compositeur Wayland — collez ou saisissez le texte ci-dessous.</value>
   </data>
@@ -5356,6 +5362,12 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
     <value>L'intégration au bureau est active. Le portail Global Shortcuts de Wayland utilisera votre entrée hakata.desktop installée.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeMissing" xml:space="preserve">
+    <value>GNOME a aussi besoin de l'extension Hakata. Elle ouvre la fenêtre de traduction près du pointeur, la garde au-dessus des autres fenêtres et permet le double Ctrl+C et le collage dans d'autres applications. « Installer l'intégration » l'ajoute.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeNewLogin" xml:space="preserve">
+    <value>L'extension GNOME est installée. Fermez la session puis rouvrez-la pour l'activer.</value>
   </data>
   <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
     <value>Non installée</value>

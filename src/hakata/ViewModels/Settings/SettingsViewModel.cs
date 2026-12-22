@@ -699,6 +699,19 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         return Loc.T("Settings_Quick_MacOsNotice");
     }
 
+    internal static string ResolveDesktopIntegrationNoticeText(LinuxDesktopIntegrationStatus status, LinuxDesktopCapabilities caps)
+    {
+        if (status.NeedsNewLogin && !caps.ShellExtensionAvailable)
+            return Loc.T("Settings_Quick_ShellExtension_NoticeNewLogin");
+
+        var text = status.IsInstalled
+            ? Loc.T("Settings_Quick_DesktopIntegration_NoticeInstalled")
+            : Loc.T("Settings_Quick_DesktopIntegration_NoticeMissing");
+        return status.NeedsShellExtension
+            ? $"{text}\n\n{Loc.T("Settings_Quick_ShellExtension_NoticeMissing")}"
+            : text;
+    }
+
     public bool IsGlobalHotkeySupported => CurrentCapabilities.GlobalShortcutsSupported;
     public bool IsDoubleCopySupported => CurrentCapabilities.CanMonitorDoubleCopy;
     public bool IsQuickTriggerSupported => IsGlobalHotkeySupported || IsDoubleCopySupported;
@@ -720,7 +733,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     public bool CanInstallDesktopIntegration =>
         ShowWaylandDesktopIntegration &&
         !IsDesktopIntegrationBusy &&
-        (!IsDesktopIntegrationInstalled || (IsDesktopIntegrationManaged && desktopIntegrationStatus.NeedsExecRefresh));
+        (!IsDesktopIntegrationInstalled ||
+         (IsDesktopIntegrationManaged && desktopIntegrationStatus.NeedsExecRefresh) ||
+         desktopIntegrationStatus.NeedsShellExtension);
     public bool CanRemoveDesktopIntegration =>
         ShowWaylandDesktopIntegration &&
         !IsDesktopIntegrationBusy &&
@@ -731,9 +746,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         : IsDesktopIntegrationManaged
             ? Loc.T("Settings_Quick_DesktopIntegration_StatusInstalled")
             : Loc.T("Settings_Quick_DesktopIntegration_StatusExternal");
-    public string DesktopIntegrationNoticeText => IsDesktopIntegrationInstalled
-        ? Loc.T("Settings_Quick_DesktopIntegration_NoticeInstalled")
-        : Loc.T("Settings_Quick_DesktopIntegration_NoticeMissing");
+    public string DesktopIntegrationNoticeText =>
+        ResolveDesktopIntegrationNoticeText(desktopIntegrationStatus, CurrentCapabilities);
     public bool HasDesktopIntegrationError => !string.IsNullOrEmpty(DesktopIntegrationError);
 
     partial void OnDesktopIntegrationErrorChanged(string value) =>
@@ -1179,7 +1193,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 nameof(ShowTrayHostNotice),
                 nameof(ShowWaylandDesktopIntegration),
                 nameof(CanInstallDesktopIntegration),
-                nameof(CanRemoveDesktopIntegration));
+                nameof(CanRemoveDesktopIntegration),
+                nameof(DesktopIntegrationNoticeText));
         });
     }
 

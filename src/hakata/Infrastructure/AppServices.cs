@@ -61,7 +61,8 @@ public static class AppServices
         services.AddSingleton<MacOsSession>();
         services.AddSingleton<IMacOsPermissionProbe, MacOsPermissionProbe>();
         services.AddSingleton<IMacOsPermissionService, MacOsPermissionService>();
-        services.AddSingleton<ILinuxDesktopIntegration, LinuxDesktopIntegration>();
+        services.AddSingleton<ILinuxDesktopIntegration>(
+            _ => new LinuxDesktopIntegration(shellExtension: new GnomeShellExtension()));
         services.AddSingleton(sp => new TranslationCoordinator(
             sp.GetRequiredService<ITranslationProvider>(),
             settings,

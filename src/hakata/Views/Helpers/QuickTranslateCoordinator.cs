@@ -578,15 +578,34 @@ internal sealed class QuickTranslateCoordinator
         popup.Activate();
     }
 
-    static void ApplyWaylandEmptySelectionHintIfNeeded(
+    void ApplyWaylandEmptySelectionHintIfNeeded(
         QuickTranslateViewModel vm,
         QuickTranslateTrigger trigger,
         bool isNativeWayland)
     {
-        if (isNativeWayland &&
-            !trigger.FromDoubleCopy &&
-            string.IsNullOrWhiteSpace(trigger.Text) &&
-            !LinuxSession.CurrentCapabilities.CanCaptureSelection)
+        if (!isNativeWayland ||
+            trigger.FromDoubleCopy ||
+            !string.IsNullOrWhiteSpace(trigger.Text) ||
+            LinuxSession.CurrentCapabilities.CanCaptureSelection)
+        {
+            return;
+        }
+
+        var integration = hotkeyService?.DesktopIntegrationStatus;
+        if (integration is { NeedsShellExtension: true })
+        {
+            vm.Status = Loc.T("Quick_GnomeExtensionMissing");
+            vm.StatusDetail = Loc.T("Settings_Quick_ShellExtension_NoticeMissing");
+            vm.StatusSettingsTab = SettingsValidator.QuickTranslateTab;
+            vm.IsError = true; // shows the link to the settings
+        }
+        else if (integration is { NeedsNewLogin: true })
+        {
+            vm.Status = Loc.T("Quick_GnomeExtensionNewLogin");
+            vm.StatusDetail = Loc.T("Settings_Quick_ShellExtension_NoticeNewLogin");
+            vm.IsError = false;
+        }
+        else
         {
             vm.Status = Loc.T("Quick_WaylandSelectionUnavailable");
             vm.IsError = false;
@@ -719,8 +738,12 @@ internal sealed class QuickTranslateCoordinator
             var popupPosition = popup.Position;
             popup.Close();
             await Task.Delay(120, ct);
-            if (await PasteAsync())
+            var closedPopupResult = await PasteIntoTargetAsync();
+            if (closedPopupResult == ShellPasteResult.Pasted ||
+                (closedPopupResult == ShellPasteResult.Unsupported && await PasteIntoFocusedWindowAsync()))
+            {
                 return true;
+            }
 
             // The popup is gone and cannot show an error, but the translation is in the clipboard.
             var copiedText = Loc.T("Quick_ToastCopiedWayland");
@@ -729,16 +752,17 @@ internal sealed class QuickTranslateCoordinator
             return false;
         }
 
-        // On KDE a known window gets the focus directly, so a pinned popup can stay where it is.
-        if (hotkeyService.PastesThroughPortal && targetWindowId is not (null or 0))
-            return await PasteAsync();
+        // A known window gets the focus directly, so a pinned popup can stay where it is.
+        var result = await PasteIntoTargetAsync();
+        if (result != ShellPasteResult.Unsupported)
+            return result == ShellPasteResult.Pasted;
 
         // Return focus to the underlying app while keeping a pinned popup available.
         popup.Hide();
         try
         {
             await Task.Delay(120, ct);
-            return await PasteAsync();
+            return await PasteIntoFocusedWindowAsync();
         }
         finally
         {
@@ -750,19 +774,21 @@ internal sealed class QuickTranslateCoordinator
             }
         }
 
-        async Task<bool> PasteAsync()
+        async Task<ShellPasteResult> PasteIntoTargetAsync()
         {
-            var result = await hotkeyService.TryPasteIntoShellWindowAsync(
+            var targetResult = await hotkeyService.TryPasteIntoShellWindowAsync(
                 text, targetWindowId, activateWindow: true, sensitive, ct);
-            var pasted = result == ShellPasteResult.Pasted;
-            if (result == ShellPasteResult.Unsupported)
-            {
-                pasted = await hotkeyService.TrySendPasteViaShellAsync(ct);
-                if (pasted)
-                    hotkeyService.ForgetPastedSecret(text, sensitive);
-            }
+            if (targetResult != ShellPasteResult.Pasted)
+                ct.ThrowIfCancellationRequested();
+            return targetResult;
+        }
 
-            if (!pasted)
+        async Task<bool> PasteIntoFocusedWindowAsync()
+        {
+            var pasted = await hotkeyService.TrySendPasteViaShellAsync(ct);
+            if (pasted)
+                hotkeyService.ForgetPastedSecret(text, sensitive);
+            else
                 ct.ThrowIfCancellationRequested();
             return pasted;
         }

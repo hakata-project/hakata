@@ -5198,6 +5198,12 @@
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>已翻译并复制到剪贴板</value>
   </data>
+  <data name="Quick_GnomeExtensionMissing" xml:space="preserve">
+    <value>请安装适用于 GNOME 的 Hakata 扩展</value>
+  </data>
+  <data name="Quick_GnomeExtensionNewLogin" xml:space="preserve">
+    <value>GNOME 扩展：请注销并重新登录</value>
+  </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>当前 Wayland 合成器不支持自动捕获选中文本 — 请在下方粘贴或输入文本。</value>
   </data>
@@ -5356,6 +5362,12 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
     <value>桌面集成已启用。Wayland Global Shortcuts 门户请求将使用已安装的 hakata.desktop 入口。</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeMissing" xml:space="preserve">
+    <value>GNOME 还需要 Hakata 扩展。它会在指针旁打开弹窗、使其保持在其他窗口上方，并支持双击 Ctrl+C 和粘贴到其他应用。点击“安装桌面集成”即可添加。</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeNewLogin" xml:space="preserve">
+    <value>GNOME 扩展已安装。请注销并重新登录以启用它。</value>
   </data>
   <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
     <value>未安装</value>

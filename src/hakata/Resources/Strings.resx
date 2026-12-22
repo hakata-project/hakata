@@ -5198,6 +5198,12 @@
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Translated &amp; copied to clipboard</value>
   </data>
+  <data name="Quick_GnomeExtensionMissing" xml:space="preserve">
+    <value>Install the Hakata extension for GNOME</value>
+  </data>
+  <data name="Quick_GnomeExtensionNewLogin" xml:space="preserve">
+    <value>GNOME extension: log out and back in</value>
+  </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>Automatic text selection capture is unavailable on this Wayland compositor — paste or type text below.</value>
   </data>
@@ -5356,6 +5362,12 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
     <value>Desktop integration is active. Wayland Global Shortcuts portal requests will use your installed hakata.desktop entry.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeMissing" xml:space="preserve">
+    <value>GNOME also needs the Hakata extension. It opens the popup next to the pointer, keeps it above other windows, and enables double Ctrl+C and paste into other apps. "Install integration" adds it.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeNewLogin" xml:space="preserve">
+    <value>The GNOME extension is installed. Log out and back in to turn it on.</value>
   </data>
   <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
     <value>Not installed</value>

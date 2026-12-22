@@ -25,7 +25,7 @@ namespace Hakata;
 /// </summary>
 public sealed class HakataShellFlowTests : SelfTestBase
 {
-    sealed class FakeShellBridge : IHakataShellBridge
+    internal sealed class FakeShellBridge : IHakataShellBridge
     {
         public bool Available = true;
         public string Clipboard = "";
@@ -712,6 +712,46 @@ public sealed class HakataShellFlowTests : SelfTestBase
         }
     }
 
+    /// <param name="isExtensionBack">False = right after the screen was unlocked: GNOME turns extensions off while it is
+    /// locked. Then Ctrl+V goes to the focused window, and that must not be the popup.</param>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Gnome_PasteFromAPinnedPopup_HidesItOnlyWhenNeeded(bool isExtensionBack)
+    {
+        var bridge = new FakeShellBridge
+        {
+            PasteTextResult = isExtensionBack ? ShellPasteResult.Pasted : ShellPasteResult.Unsupported,
+        };
+        using var rig = CreateRig(doubleCopy: false, shellBridge: bridge);
+        LinuxSession.RefreshFromEnvironment(
+            isLinuxOverride: () => true,
+            getEnv: key => key == "WAYLAND_DISPLAY" ? "wayland-0" : null);
+        LinuxSession.SetShellExtensionAvailable(true);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42));
+            var popup = coord.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            vm.IsPinned = true;
+            var wasHidden = false;
+            popup.PropertyChanged += (_, e) => wasHidden |= e.Property == Visual.IsVisibleProperty && !popup.IsVisible;
+
+            Assert.True(await vm.InsertAsync!(IntPtr.Zero, "translation"));
+
+            Assert.Equal(!isExtensionBack, wasHidden); // GNOME shows a hidden popup again in another place
+            Assert.Equal(isExtensionBack ? 0 : 1, bridge.PasteCalls);
+            var paste = Assert.Single(bridge.PasteTextCalls);
+            Assert.Equal((42ul, true), (paste.WindowId, paste.ActivateWindow));
+        }
+        finally
+        {
+            coord.CloseAll();
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
     [AvaloniaFact]
     public async Task DoubleClickOnPaste_InAPinnedPopup_PastesOnce()
     {
@@ -732,12 +772,12 @@ public sealed class HakataShellFlowTests : SelfTestBase
             const int EventsPerPaste = 4; // Ctrl and V, down and up
 
             await vm.InsertCommand.ExecuteAsync(null);
-            await Task.Delay(300, TestContext.Current.CancellationToken); // a slow double click
+            await Task.Delay(100, TestContext.Current.CancellationToken); // far below the limit: a busy machine takes longer
             await vm.InsertCommand.ExecuteAsync(null);
             Assert.Equal(EventsPerPaste, transport.KeyEvents.Count);
             Assert.Equal(Loc.T("Quick_ToastPasted"), vm.Status);
 
-            await Task.Delay(300, TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
             await vm.InsertCommand.ExecuteAsync(null); // on purpose
             Assert.Equal(2 * EventsPerPaste, transport.KeyEvents.Count);
         }

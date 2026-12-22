@@ -564,7 +564,8 @@ sealed class LiveHakataShellTransport : IHakataShellTransport
             var reader = m.GetBodyReader();
             var id = reader.ReadUInt64();
             var isHakata = reader.ReadBool();
-            return new ShellWindow(id, isHakata);
+            var hasAppId = m.SignatureAsString == "tbs"; // since version 4 of the extension
+            return new ShellWindow(id, isHakata, hasAppId ? reader.ReadString() : "");
         }, null).WaitAsync(ct).ConfigureAwait(false);
     }
 

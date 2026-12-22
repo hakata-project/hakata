@@ -28,10 +28,14 @@
     <EmbeddedResource Include="Assets/app.png" LogicalName="hakata.Assets.app.png" />
   </ItemGroup>
 
-  <!-- KDE Plasma helper that KWinScriptBridge loads from next to the executable. Not for macOS releases:
-       a loose script inside the bundle would get in the way of code signing. -->
+  <!-- KDE Plasma helper that KWinScriptBridge loads from next to the executable, and the GNOME one that
+       GnomeShellExtension installs from there. Not for macOS releases: a loose script inside the bundle would get in
+       the way of code signing. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('linux'))">
     <None Include="../../integrations/kwin-script/contents/**" LinkBase="integrations/kwin-script/contents"
+          CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../integrations/gnome-shell-extension/*.js;../../integrations/gnome-shell-extension/metadata.json"
+          LinkBase="integrations/gnome-shell-extension"
           CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 

@@ -9,8 +9,13 @@ exposes a small D-Bus service on the session bus:
 - object path `/io/github/regularentropy/Hakata/Shell`
 - interface `io.github.regularentropy.Hakata.Shell`
 
-Supported GNOME Shell: 49, 50 (`metadata.json`). Hakata does not need to be
-changed to install it; wiring Hakata to the service is a separate step.
+Supported GNOME Shell: 49, 50 (`metadata.json`).
+
+It ships with the Linux builds of Hakata. "Install integration" in Settings →
+Quick Translate copies it to `~/.local/share/gnome-shell/extensions` and turns
+it on (`GnomeShellExtension.cs`); "Remove" undoes that. An installed copy is
+updated when Hakata starts. GNOME loads it at the next login. A symlink to
+another directory is left alone.
 
 ## Interface
 
@@ -19,13 +24,13 @@ changed to install it; wiring Hakata to the service is a separate step.
 | `SetAbove(title, above)` | `(sb) -> b` | `make_above()` / `unmake_above()`. Returns `false` if no unique window matched. |
 | `GetPointerPosition()` | `() -> ii` | Global pointer position (logical px). |
 | `MoveWindow(title, x, y)` | `(sii) -> b` | `move_frame` to x, y (clamped into the work area of the pointer's monitor). |
-| `PlaceNearPointer(title, dx, dy)` | `(sii) -> b` | Waits (max 1.5 s) until the window has produced its first frame, then `move_frame` to pointer+(dx,dy), clamped. False if ambiguous/timeout. |
+| `PlaceNearPointer(title, dx, dy)` | `(sii) -> b` | Waits (max 1.5 s) until the window has produced its first frame, then moves it to pointer+(dx,dy), or above the pointer when there is no room below (`placement.js`). Since version 4 it stays there while its size changes, until the user moves or resizes it, and the status toast is kept above other windows. False if ambiguous/timeout. |
 | `GetSelectionText(selection)` | `(s) -> s` | `selection` is `"clipboard"` or `"primary"`; text only (`""` if empty/non-text, or marked secret by a password manager via `x-kde-passwordManagerHint`). |
-| `GetActiveWindow()` | `() -> tb` | Id of the window the user works in (0 = none) and whether it belongs to Hakata. The status toast never counts. Since version 3. |
+| `GetActiveWindow()` | `() -> tbs` | Id of the window the user works in (0 = none), whether it belongs to Hakata, and the name of the app's desktop file or, without one, its window class (since version 4; `tb` before). The status toast never counts. Since version 3. |
 | `PasteText(text, windowId, activate, sensitive)` | `(stbb) -> b` | Sets the clipboard and presses Ctrl+V in exactly that window. If the user moved on: brings it back when `activate`, else returns `false` and leaves the clipboard alone. `sensitive` text is cleared from the clipboard after 1 s. Since version 3. |
 | `SendPaste()` | `() -> b` | Ctrl+V to the focused window via a virtual keyboard, never to Hakata itself. Rate-limited to one per 250 ms (returns `false` if limited). |
 | `SelectionChanged(selection)` | signal `s` | `"clipboard"` or `"primary"` owner changed. Carries no text. Not sent for text the Shell re-owns itself (e.g. after the source app quit). |
-| `Version` | property `u` | Currently `3`. Hakata still works with version 2, without the two methods above. |
+| `Version` | property `u` | Currently `4`. Hakata still works with version 2 and 3, without what was added later. |
 
 Both paste methods first wait (max 1.2 s) until Ctrl/Alt/Shift/Super are released, and press the physical V key when
 the current layout has no Latin "v". Hakata's status toast (title `Hakata status`) never keeps the keyboard focus.

@@ -5198,6 +5198,12 @@
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Переведено и скопировано в буфер обмена</value>
   </data>
+  <data name="Quick_GnomeExtensionMissing" xml:space="preserve">
+    <value>Установите расширение Hakata для GNOME</value>
+  </data>
+  <data name="Quick_GnomeExtensionNewLogin" xml:space="preserve">
+    <value>Расширение GNOME: перезайдите в систему</value>
+  </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>Автозахват выделенного текста недоступен в этом композиторе Wayland — вставьте или введите текст ниже.</value>
   </data>
@@ -5356,6 +5362,12 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
     <value>Интеграция с рабочим столом активна. Портал Global Shortcuts в Wayland будет использовать установленный файл hakata.desktop.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeMissing" xml:space="preserve">
+    <value>Для GNOME нужно ещё расширение Hakata. Оно открывает окно перевода рядом с курсором, держит его поверх других окон, включает двойное Ctrl+C и вставку в другие приложения. Его добавит кнопка «Установить интеграцию».</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeNewLogin" xml:space="preserve">
+    <value>Расширение GNOME установлено. Выйдите из системы и войдите снова, чтобы оно заработало.</value>
   </data>
   <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
     <value>Не установлена</value>

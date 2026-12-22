@@ -171,6 +171,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
     public string? ActiveWaylandHotkey => portalShortcuts?.ActiveTriggerCanonical ?? appliedWaylandHotkey;
     public bool IsWaylandHotkeyBound => portalShortcuts?.IsBound == true && ActiveWaylandHotkey is not null;
     public PortalRegistrationFailureKind WaylandPortalFailureKind { get; private set; }
+    internal LinuxDesktopIntegrationStatus? DesktopIntegrationStatus => desktopIntegration?.GetStatus();
+
     public bool IsWaylandDesktopIntegrationMissing =>
         IsNativeWayland && WaylandPortalFailureKind == PortalRegistrationFailureKind.MissingDesktopIntegration;
 

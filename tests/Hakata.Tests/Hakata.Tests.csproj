@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <None Include="KWinScript/main.test.js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="GnomeShellExtension/placement.test.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

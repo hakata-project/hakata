@@ -5198,6 +5198,12 @@
   <data name="Quick_ToastCopiedWayland" xml:space="preserve">
     <value>Übersetzt und in die Zwischenablage kopiert</value>
   </data>
+  <data name="Quick_GnomeExtensionMissing" xml:space="preserve">
+    <value>Hakata-Erweiterung für GNOME installieren</value>
+  </data>
+  <data name="Quick_GnomeExtensionNewLogin" xml:space="preserve">
+    <value>GNOME-Erweiterung: bitte neu anmelden</value>
+  </data>
   <data name="Quick_WaylandSelectionUnavailable" xml:space="preserve">
     <value>Die automatische Erfassung markierter Texte wird von diesem Wayland-Compositor nicht unterstützt — fügen Sie den Text unten ein oder geben Sie ihn ein.</value>
   </data>
@@ -5356,6 +5362,12 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_NoticeInstalled" xml:space="preserve">
     <value>Die Desktop-Integration ist aktiv. Portal-Anfragen für globale Wayland-Tastenkürzel verwenden Ihren installierten hakata.desktop-Eintrag.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeMissing" xml:space="preserve">
+    <value>GNOME benötigt zusätzlich die Hakata-Erweiterung. Sie öffnet das Popup neben dem Mauszeiger, hält es über anderen Fenstern und ermöglicht doppeltes Strg+C sowie das Einfügen in andere Apps. „Integration installieren“ fügt sie hinzu.</value>
+  </data>
+  <data name="Settings_Quick_ShellExtension_NoticeNewLogin" xml:space="preserve">
+    <value>Die GNOME-Erweiterung ist installiert. Melden Sie sich ab und wieder an, um sie zu aktivieren.</value>
   </data>
   <data name="Settings_Quick_DesktopIntegration_StatusMissing" xml:space="preserve">
     <value>Nicht installiert</value>
