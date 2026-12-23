@@ -284,8 +284,9 @@ public sealed partial class QuickTranslateViewModel
 
     public Task InsightsForPhraseAsync(string phrase, bool fromOutput, int outputStart = -1)
     {
-        var trimmed = phrase?.Trim() ?? "";
+        var trimmed = InsightMatcher.TrimSelectedPhrase(phrase);
         if (trimmed.Length == 0) return Task.CompletedTask;
+        if (outputStart >= 0) outputStart += phrase!.IndexOf(trimmed, StringComparison.Ordinal); // past an opening quote
         if (trimmed.Length > TranslateViewModel.MaxFocusPhraseChars)
         {
             Status = Loc.T("VM_Translate_SelectionTooLongForInsights", TranslateViewModel.MaxFocusPhraseChars);
@@ -354,7 +355,7 @@ public sealed partial class QuickTranslateViewModel
             return;
 
         var entry = lastEntry;
-        var priorFocused = !forceRefresh && focusPhrase is null && !hasFullInsightsScan ? Insights : [];
+        var isRescan = forceRefresh || hasFullInsightsScan;
         var myGen = ++insightsGen;
         var styleOptions = SelectedPreset?.Options;
         var reqOptions = new InsightRequestOptions(
@@ -370,8 +371,8 @@ public sealed partial class QuickTranslateViewModel
         InsightsFailed = false;
         if (forceRefresh)
         {
-            hasFullInsightsScan = false;
-            Insights = [];
+            // The old insights stay in the list until the new ones arrive: the request may fail.
+            InsightPick = null;
         }
         InsightsStatus = focusPhrase is not null
             ? Loc.T("VM_Translate_AskingInsightsForPhrase", focusPhrase)
@@ -412,16 +413,11 @@ public sealed partial class QuickTranslateViewModel
                     ? TranslateViewModel.MergeFocusedInsights(Insights, fetched)
                     : Insights;
             }
-            else if (priorFocused.Count > 0)
-            {
-                next = TranslateViewModel.MergeFocusedInsights(priorFocused, fetched);
-                foreach (var item in next)
-                    if (item is not null) item.FromFullScan = true;
-                hasFullInsightsScan = true;
-            }
             else
             {
-                next = fetched;
+                next = TranslateViewModel.MergeFullScan(Insights, fetched, output, isRescan);
+                foreach (var item in next)
+                    if (item is not null) item.FromFullScan = true;
                 hasFullInsightsScan = true;
             }
 

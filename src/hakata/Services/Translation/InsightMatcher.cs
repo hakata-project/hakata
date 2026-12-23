@@ -13,6 +13,14 @@ internal readonly record struct ReplacementResult(string UpdatedText, int NewCar
 /// <summary>Pure text-matching and local replacement logic for word-insight variants.</summary>
 internal static class InsightMatcher
 {
+    const int MaxAbbreviationLength = 4;
+    const string Quotes = "\"«»„“”「」『』《》";
+    const string QuotesAndBrackets = "()[]{}" + Quotes;
+    const string Apostrophes = "'‘’";
+
+    /// <summary>Marks that never belong to the word before them. A dot may: "Dr."</summary>
+    const string TrailingMarks = ",;:!?…。、，！？：；";
+
     /// <summary>Replaces the word of <paramref name="insight"/> in <paramref name="current"/> with <paramref name="text"/>.
     /// The selection matters only when it covers that word. Returns false when the word is missing or the user has to
     /// choose between identical ones.</summary>
@@ -174,12 +182,102 @@ internal static class InsightMatcher
         return end > start ? span[start..end].Trim().ToString() : span.ToString();
     }
 
+    /// <summary>The phrase to look up for a selection: "advice" for "advice,", or a replacement would remove the comma too.
+    /// With a dot, brackets or quotes inside, the outer ones may belong to the phrase ("e.g.", "plan (draft)") and stay.</summary>
+    internal static string TrimSelectedPhrase(string? selection)
+    {
+        var phrase = NormalizePhraseEdgePunctuation(selection);
+        var hasMarksInside = phrase.AsSpan().ContainsAny("." + QuotesAndBrackets);
+        return hasMarksInside ? selection!.Trim().TrimEnd(TrailingMarks.ToCharArray()) : phrase;
+    }
+
+    /// <summary>Cuts off the marks that older versions saved around the word, as in "advice," or "(advice)": a replacement
+    /// must leave them in the text.</summary>
+    internal static void CutOuterMarks(WordInsight insight, string output)
+    {
+        // They may be nested: "«advice.»,".
+        while (TryCutTrailingMarks(insight) || TryCutDot(insight, output) || TryCutQuotes(insight)) { }
+    }
+
+    static bool TryCutTrailingMarks(WordInsight insight)
+    {
+        var word = insight.Current.TrimEnd(TrailingMarks.ToCharArray());
+        return TryCut(insight, "", insight.Current[word.Length..], otherMarks: "." + TrailingMarks);
+    }
+
+    static bool TryCutDot(WordInsight insight, string output)
+    {
+        var word = insight.Current.TrimEnd('.');
+        var dots = insight.Current[word.Length..];
+        if (dots == "." && !IsSentenceEnd(output, insight.Current)) return false;
+        return TryCut(insight, "", dots, otherMarks: "." + TrailingMarks);
+    }
+
+    static bool TryCutQuotes(WordInsight insight)
+    {
+        var quotes = (QuotesAndBrackets + Apostrophes).ToCharArray();
+        var word = insight.Current.Trim(quotes);
+        if (word.AsSpan().ContainsAny(QuotesAndBrackets)) return false; // "plan (draft)"
+
+        var start = insight.Current.Length - insight.Current.TrimStart(quotes).Length;
+        var before = insight.Current[..start];
+        var after = insight.Current[(start + word.Length)..];
+        var isPair = before.Length > 0 && after.Length > 0;
+        if (!isPair && (before + after).AsSpan().ContainsAny(Apostrophes)) return false; // "the dogs'"
+        return TryCut(insight, before, after, QuotesAndBrackets);
+    }
+
+    /// <summary>Cuts <paramref name="before"/> and <paramref name="after"/> off all phrases of the insight. Returns false
+    /// when there is nothing to cut or the marks have to be replaced together with the word.</summary>
+    static bool TryCut(WordInsight insight, string before, string after, string otherMarks)
+    {
+        var isWordLeft = insight.Current.Length > before.Length + after.Length;
+        if (before.Length + after.Length == 0 || !isWordLeft) return false;
+        // When only the original has a comma, the text has lost it, and a revert brings it back.
+        if (!HasMarks(insight.Original)) return false;
+        // A variant with other marks ("Good day." for "Hi!") has to replace the old ones.
+        if (insight.Alternatives.Exists(a => a is not null && HasOtherMarks(Cut(a.Text)))) return false;
+
+        var variant = insight.ActiveVariant; // a new Current resets it
+        insight.Current = Cut(insight.Current);
+        insight.Original = Cut(insight.Original);
+        insight.ActiveVariant = Cut(variant);
+        foreach (var alt in insight.Alternatives)
+            if (alt is not null) alt.Text = Cut(alt.Text);
+        return true;
+
+        bool HasMarks(string text) =>
+            text.Length > before.Length + after.Length &&
+            text.StartsWith(before, StringComparison.Ordinal) && text.EndsWith(after, StringComparison.Ordinal);
+
+        bool HasOtherMarks(string text) =>
+            text.Length > 0 && (otherMarks.Contains(text[^1]) || (before.Length > 0 && otherMarks.Contains(text[0])));
+
+        // French puts spaces between the word and the marks, they stay in the text too.
+        string Cut(string text) => HasMarks(text) ? text[before.Length..^after.Length].Trim() : text;
+    }
+
+    /// <summary>True when the dot of <paramref name="phrase"/> ends a sentence wherever the phrase stands: a new line, a
+    /// capital letter or a quote follows. "Dr. Smith" looks the same, so a short word keeps its dot.</summary>
+    static bool IsSentenceEnd(string output, string phrase)
+    {
+        var lastWord = phrase[(phrase.LastIndexOf(' ') + 1)..].TrimEnd('.');
+        var places = InsightTracker.FindAll(output, phrase);
+        return places.Count > 0 && places.TrueForAll(place =>
+        {
+            var rest = output[(place + phrase.Length)..].TrimStart(' ', '\t', '\u00A0');
+            if (rest.Length == 0 || rest[0] is '\n' or '\r') return true;
+            var isNewSentence = Quotes.Contains(rest[0]) || (char.IsLetter(rest[0]) && !char.IsLower(rest[0]));
+            return isNewSentence && lastWord.Length > MaxAbbreviationLength;
+        });
+    }
+
     internal static bool IsTrimPunctuation(char c) =>
         char.IsWhiteSpace(c) || c is '.' or ',' or ';' or ':' or '!' or '?' or '"' or '\'' or '`'
             or '«' or '»' or '„' or '“' or '”' or '‘' or '’' or '(' or ')' or '[' or ']' or '{' or '}'
             or '—' or '–' or '…' or '。' or '、' or '，' or '！' or '？' or '「' or '」' or '『' or '』';
 
-    static List<(int Start, int End)> FindWords(string s)
+    internal static List<(int Start, int End)> FindWords(string s)
     {
         var words = new List<(int Start, int End)>();
         var i = 0;

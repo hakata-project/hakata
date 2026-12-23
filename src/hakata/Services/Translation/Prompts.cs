@@ -202,6 +202,7 @@ public static class Prompts
             {
                 parts.Add($"The user selected the exact FOCUS PHRASE from SOURCE to rephrase as ONE whole unit. Return exactly 1 insight for that ENTIRE FOCUS PHRASE (or {{\"insights\":[]}} only if unmappable) — NEVER narrow, split, or cherry-pick a single word inside it. Copy FOCUS PHRASE verbatim into \"word\", copy the full corresponding contiguous span from EXISTING TRANSLATION into \"current\", and give {variants} distinct {target} rephrasings of that ENTIRE \"current\" span excluding \"current\".");
             }
+            parts.Add("When \"current\" is an abbreviation or a name written with a dot in EXISTING TRANSLATION (\"Dr.\", \".NET\"), \"current\" includes that dot; never include a dot that ends a sentence.");
             parts.Add("Inflect each variant \"text\" so it drops directly into \"current\"'s grammatical slot in EXISTING TRANSLATION (matching case, tense, number, and agreement).");
         }
         else

@@ -97,6 +97,7 @@ public sealed class WordInsight : INotifyPropertyChanged
     string note = "";
     List<Alternative> alternatives = [];
     bool fromFullScan;
+    bool isSavedWithoutOuterMarks;
     bool isInGlossary;
     bool isDoNotTranslate;
 
@@ -156,6 +157,10 @@ public sealed class WordInsight : INotifyPropertyChanged
     /// <summary>True when this insight originated from (or was merged into) a full-translation scan.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FromFullScan { get => fromFullScan; set => Set(ref fromFullScan, value); }
+
+    /// <summary>False in the history written by older versions, which saved a word with the marks selected around it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsSavedWithoutOuterMarks { get => isSavedWithoutOuterMarks; set => Set(ref isSavedWithoutOuterMarks, value); }
 
     public string Kind
     {

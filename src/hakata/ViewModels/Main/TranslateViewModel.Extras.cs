@@ -256,9 +256,8 @@ public partial class TranslateViewModel
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
-        var priorFocused = !forceRefresh && !hasFullInsightsScan
-            ? (Insights.Count > 0 ? Insights : (entry?.Insights ?? []))
-            : [];
+        var priorInsights = Insights.Count > 0 ? Insights : (entry?.Insights ?? []);
+        var isRescan = forceRefresh || hasFullInsightsScan;
         var myGen = ++insightsGen;
         var dismiss = new ExtraDismissFlag();
         activeInsightsDismiss = dismiss;
@@ -266,14 +265,11 @@ public partial class TranslateViewModel
         InsightsFailed = false;
         if (forceRefresh)
         {
-            Insights = [];
+            // The old insights stay in the list until the new ones arrive: the request may fail.
+            InsightPick = null;
             PopoverInsight = null;
             PopoverStatus = "";
             PopoverFailed = false;
-        }
-        else if (priorFocused.Count == 0)
-        {
-            Insights = [];
         }
         InsightsDescription = Loc.T("VM_Translate_AskingInsights");
         Status = Loc.T("VM_Translate_ReadingNuance");
@@ -287,9 +283,7 @@ public partial class TranslateViewModel
                 u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, routeOverride, options));
             if (disposed) return;
             EnsureOriginalPopulated(insights);
-            var combined = priorFocused.Count > 0
-                ? MergeFocusedInsights(priorFocused, insights)
-                : insights;
+            var combined = MergeFullScan(priorInsights, insights, output, isRescan);
             foreach (var item in combined)
                 if (item is not null) item.FromFullScan = true;
             var sameEntry = ReferenceEquals(entry, History.Current);
@@ -299,6 +293,7 @@ public partial class TranslateViewModel
             hasFullInsightsScan = true;
             InsightsDescription = "";
             Insights = combined;
+            SwitchPopoverTo(combined);
             SyncInsightsGlossaryState();
             InsightsVisible = combined.Count > 0;
             Status = combined.Count == 0
@@ -324,8 +319,9 @@ public partial class TranslateViewModel
     /// discarding previously loaded words. Returns the resulting insight (or a cached match immediately).</summary>
     public async Task<WordInsight?> InsightsForPhraseAsync(string phrase, bool fromOutput, bool openCard = true, bool forceRefresh = false, int outputStart = -1)
     {
-        var trimmed = phrase?.Trim() ?? "";
+        var trimmed = InsightMatcher.TrimSelectedPhrase(phrase);
         if (trimmed.Length == 0) return null;
+        if (outputStart >= 0) outputStart += phrase!.IndexOf(trimmed, StringComparison.Ordinal); // past an opening quote
         if (trimmed.Length > MaxFocusPhraseChars)
         {
             var msg = Loc.T("VM_Translate_SelectionTooLongForInsights", MaxFocusPhraseChars);
@@ -551,6 +547,49 @@ public partial class TranslateViewModel
             if (item is not null && string.IsNullOrEmpty(item.Original) && !string.IsNullOrEmpty(item.Current))
                 item.Original = item.Current;
         }
+    }
+
+    /// <summary>A popover opened during a scan has to go on with the insight that is now in the list.</summary>
+    void SwitchPopoverTo(List<WordInsight> insights)
+    {
+        if (PopoverInsight is not { } shown || insights.Contains(shown)) return;
+        // Different words may have been replaced with the same one, only their originals tell them apart.
+        var matches = insights.FindAll(i => IsSameWord(i, shown) && IsSameRendering(i, shown) &&
+            string.Equals(i.Original, shown.Original, StringComparison.OrdinalIgnoreCase));
+        var updated = matches.Find(i => i.OutputStart == shown.OutputStart) ?? matches.FirstOrDefault();
+        if (updated is null) return;
+        updated.OutputStart ??= shown.OutputStart;
+        PopoverInsight = updated;
+    }
+
+    /// <summary>Adds the result of a full scan to the insights the user already has. A repeated scan replaces them, except
+    /// the edited ones: only they can revert the words they have replaced. <paramref name="output"/> is the scanned text.</summary>
+    internal static List<WordInsight> MergeFullScan(
+        List<WordInsight> priorInsights, List<WordInsight> scannedInsights, string output, bool isRescan)
+    {
+        var keptInsights = priorInsights.Where(i => i is not null && (i.CanRevertWord || !isRescan)).ToList();
+        var result = new List<WordInsight>();
+        foreach (var scanned in scannedInsights)
+        {
+            var sameWordInsights = keptInsights.FindAll(i => IsSameWord(i, scanned));
+            var foundAgain = sameWordInsights.FindAll(i => IsSameRendering(scanned, i));
+            if (foundAgain.Count == 0)
+            {
+                foreach (var kept in sameWordInsights)
+                    InsightTracker.FollowCorrection(kept, scanned.Current, output);
+                foundAgain = sameWordInsights.FindAll(i => IsSameRendering(scanned, i));
+            }
+            if (foundAgain.Count == 0) result.Add(scanned);
+            foreach (var kept in foundAgain)
+            {
+                var updated = scanned.Clone(); // two identical edits need an insight each
+                PreservePriorInsightState(kept, updated);
+                result.Add(updated);
+            }
+            keptInsights.RemoveAll(i => foundAgain.Contains(i) || (IsSameWord(i, scanned) && !i.CanRevertWord));
+        }
+        keptInsights.RemoveAll(i => InsightTracker.IsDeleted(i, output));
+        return [.. result, .. keptInsights];
     }
 
     internal static List<WordInsight> MergeFocusedInsights(IReadOnlyList<WordInsight> existing, IReadOnlyList<WordInsight> focused)

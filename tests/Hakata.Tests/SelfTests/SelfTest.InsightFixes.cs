@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -30,10 +31,12 @@ public partial class SelfTest
     {
         public string Translation = "Важный совет";
         public int InsightsCalls;
+        public Exception? InsightsError;
         public string? LastCurrentPhrase;
         public string? LastSpot;
         public int ApplyCalls;
         public Queue<List<WordInsight>> InsightResults = new();
+        public TaskCompletionSource<List<WordInsight>>? InsightsGate;
         public TaskCompletionSource<string>? ApplyGate;
 
         public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
@@ -51,6 +54,8 @@ public partial class SelfTest
             CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             InsightsCalls++;
+            if (InsightsError is not null) return Task.FromException<List<WordInsight>>(InsightsError);
+            if (InsightsGate is not null) return InsightsGate.Task;
             return Task.FromResult(InsightResults.Count > 0 ? InsightResults.Dequeue() : new List<WordInsight>());
         }
 
@@ -855,18 +860,23 @@ public partial class SelfTest
     /// <summary>The same steps in the main window and in Quick Translate.</summary>
     sealed record InsightActions(
         ApplyInsightAction Apply, Func<WordInsight, bool?, Task<bool>> Revert,
-        Func<string> Text, Action<string> Edit, Func<InsightPick?> Pick, Action<WordInsight[]> Show);
+        Func<string> Text, Action<string> Edit, Func<InsightPick?> Pick, Action<WordInsight[]> Show,
+        Func<Task> Scan, Func<Task> Refresh, Func<string, int, Task> LookUp, Func<List<WordInsight>> Insights);
 
     static Task WithInsightActions(bool isQuick, InsightFixProvider stub, Func<InsightActions, Task> body) => isQuick
         ? WithInsightQuick(stub, vm => body(new InsightActions(
             (insight, text, from, to, useAi) => vm.ApplyInsightVariantAsync(insight, text, useAi, selectionStart: from, selectionEnd: to),
             (insight, useAi) => vm.RevertInsightWordAsync(insight, useAi),
-            () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights])),
+            () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights],
+            vm.InsightsAsync, vm.RefreshInsightsAsync,
+            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights)),
             InsightApplyMode.SmartAi)
         : WithInsightMain(stub, (vm, _) => body(new InsightActions(
             (insight, text, from, to, useAi) => vm.ApplyInsightVariantAsync(insight, text, useAi, selectionStart: from, selectionEnd: to),
             (insight, useAi) => vm.RevertInsightWordAsync(insight, useAi),
-            () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights])),
+            () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights],
+            vm.InsightsAsync, vm.RefreshInsightsAsync,
+            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights)),
             InsightApplyMode.SmartAi);
 
     static void AnswerWith(InsightFixProvider stub, string answer)
@@ -1818,7 +1828,7 @@ public partial class SelfTest
             Assert.NotNull(await vm.InsightsForPhraseAsync("often", fromOutput: true, openCard: false, outputStart: 3));
             await vm.InsightsAsync();
             var insight = vm.Insights.First(i => i.Word == "oft");
-            Assert.NotSame(insight, vm.PopoverInsight);
+            Assert.Same(insight, vm.PopoverInsight);
             Assert.True(await vm.ApplyInsightVariantAsync(insight, "usually"));
             vm.OutputText += "x";
             vm.OutputText = "He usually works late.";
@@ -2004,6 +2014,537 @@ public partial class SelfTest
             ClickOn(host, RestoreButton(host));
             Assert.Equal(before, text());
         }, InsightApplyMode.SmartAi);
+    }
+
+    // ---- punctuation selected with the word; repeated scan ------------------
+
+    [Theory]
+    [InlineData("совета,", "совета")]
+    [InlineData("«совет».", "совет")]
+    [InlineData("важный совет!", "важный совет")]
+    [InlineData("don't,", "don't")]
+    [InlineData("т.е.", "т.е.")]
+    [InlineData("2.0,", "2.0")]
+    [InlineData("план (важный)", "план (важный)")]
+    [InlineData("план (важный),", "план (важный)")]
+    [InlineData("«Да» и «нет»", "«Да» и «нет»")]
+    [InlineData(" , ", ",")]
+    [InlineData(null, "")]
+    public void InsightFix_SelectedPhrase_IsLookedUpWithoutPunctuationAroundIt(string? selection, string expected) =>
+        Assert.Equal(expected, InsightMatcher.TrimSelectedPhrase(selection));
+
+    [Theory]
+    [InlineData(false, "Без совета, увы", "совета,", "совета", "помощи", "Без помощи, увы")]
+    [InlineData(true, "Без совета, увы", "совета,", "совета", "помощи", "Без помощи, увы")]
+    [InlineData(false, "Без совета, увы", "совета,", "совет", "помощи", "Без помощи, увы")] // the model names another form
+    [InlineData(true, "Без совета, увы", "совета,", "совет", "помощи", "Без помощи, увы")]
+    [InlineData(false, "Нужен «совет».", "«совет».", "совет", "ответ", "Нужен «ответ».")]
+    [InlineData(true, "Нужен «совет».", "«совет».", "совет", "ответ", "Нужен «ответ».")]
+    public Task InsightFix_WordSelectedWithPunctuation_LeavesItInTheText(
+        bool isQuick, string text, string selection, string named, string variant, string expected)
+    {
+        var stub = new InsightFixProvider { Translation = text };
+        stub.InsightResults.Enqueue([NewInsight("w", named, variant)]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            var start = text.IndexOf(selection);
+            await ui.LookUp(selection, start);
+            var insight = Assert.Single(ui.Insights());
+            Assert.True(await ui.Apply(insight, variant, start, start + selection.Length, false));
+            Assert.Equal(expected, ui.Text());
+            ui.Edit(expected + "!"); // now the exact text before the replacement cannot be put back
+            Assert.True(await ui.Revert(insight, false));
+            Assert.Equal(text + "!", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData("совета,", "совета,", "помощи", "совета", "совета", "помощи")]
+    [InlineData("совета,", "совета,", "помощи,", "совета", "совета", "помощи")]
+    [InlineData("помощи,", "совета,", "помощи,", "помощи", "совета", "помощи")] // replaced by the AI
+    [InlineData("помощи", "совета,", "помощи", "помощи", "совета,", "помощи")] // the comma was lost: a revert returns it
+    [InlineData("Dr.", "Dr.", "Doctor", "Dr.", "Dr.", "Doctor")]
+    [InlineData("Vraiment ?", "Vraiment ?", "Sérieusement ?", "Vraiment", "Vraiment", "Sérieusement")]
+    [InlineData("чёрта?!", "чёрта?!", "дьявола?", "чёрта?!", "чёрта?!", "дьявола?")] // the variant changes the marks
+    [InlineData("Привет!", "Привет!", "Добрый день.", "Привет!", "Привет!", "Добрый день.")]
+    [InlineData("Например,", "Например,", "К примеру:", "Например,", "Например,", "К примеру:")]
+    public void InsightFix_InsightSavedWithAComma_IsReadWithoutIt(
+        string current, string original, string variant, string expectedCurrent, string expectedOriginal, string expectedVariant)
+    {
+        var saved = NewInsight("w", current, variant);
+        saved.Original = original;
+        saved.ActiveVariant = variant;
+        var insight = Assert.Single(SavedByAnOlderVersion(saved, output: "").Insights);
+        Assert.Equal(expectedCurrent, insight.Current);
+        Assert.Equal(expectedOriginal, insight.Original);
+        Assert.Equal(expectedVariant, insight.ActiveVariant);
+        Assert.Equal(expectedVariant, insight.Alternatives[0].Text);
+    }
+
+    [Theory]
+    [InlineData("Жду совета.", "совета.", "помощи", "Жду помощи.")]
+    [InlineData("Жду совета.\nОна ушла", "совета.", "помощи.", "Жду помощи.\nОна ушла")]
+    [InlineData("Жду совета. Она ушла", "совета.", "помощи", "Жду помощи. Она ушла")]
+    [InlineData("Жду совета... Она ушла", "совета...", "помощи", "Жду помощи... Она ушла")]
+    [InlineData("Жду совета… Она ушла", "совета…", "помощи", "Жду помощи… Она ушла")]
+    [InlineData("给他建议。", "建议。", "意见", "给他意见。")]
+    [InlineData("Pens, etc.", "etc.", "and so on", "Pens, and so on.")]
+    [InlineData("Then Dr. Smith came", "Dr.", "Doctor", "Then Doctor Smith came")]
+    [InlineData("Он в г. Москва", "г.", "городе", "Он в городе Москва")]
+    [InlineData("Ручки и т. д. лежат", "и т. д.", "и прочее", "Ручки и прочее лежат")]
+    [InlineData("Мы пишем на .NET давно", ".NET", "дотнете", "Мы пишем на дотнете давно")]
+    [InlineData("Дай «совет» ей", "«совет»", "помощь", "Дай «помощь» ей")]
+    [InlineData("Дай «совет» ей", "«совет»", "«помощь»", "Дай «помощь» ей")]
+    [InlineData("Дай «совет» ей", "«совет»", "\"помощь\"", "Дай \"помощь\" ей")]
+    [InlineData("Дай «совет», и всё", "«совет»,", "помощь", "Дай «помощь», и всё")]
+    [InlineData("Дай «совет», и всё", "«совет»,", "«помощь»", "Дай «помощь», и всё")]
+    [InlineData("Он ждёт «совета.» Она ушла", "«совета.»", "помощи", "Он ждёт «помощи.» Она ушла")]
+    [InlineData("Un « conseil » utile", "« conseil »", "avis", "Un « avis » utile")]
+    [InlineData("Дай (совет) ей", "(совет)", "помощь", "Дай (помощь) ей")]
+    [InlineData("Вот «план» и «совет» тут", "«план» и «совет»", "планы", "Вот планы тут")]
+    [InlineData("See the plan (draft) here", "plan (draft)", "draft", "See the draft here")]
+    [InlineData("It weighs approx. 5 kg", "approx.", "about", "It weighs about 5 kg")]
+    [InlineData("It is heavy (5 kg approx.)", "approx.", "or so", "It is heavy (5 kg or so)")]
+    [InlineData("Дай ‘совет’ ей", "‘совет’", "помощь", "Дай ‘помощь’ ей")]
+    [InlineData("Say “don't” now", "“don't”", "never", "Say “never” now")]
+    [InlineData("It is the dogs' food", "dogs'", "pet", "It is the pet food")]
+    [InlineData("看《建议》吧", "《建议》", "意见", "看《意见》吧")]
+    [InlineData("建议：好", "建议：", "意见", "意见：好")]
+    public void InsightFix_InsightSavedWithADotOrQuotes_LeavesThemInTheText(
+        string output, string current, string variant, string expected)
+    {
+        var saved = NewInsight("w", current, variant);
+        saved.Original = current;
+        var insight = Assert.Single(SavedByAnOlderVersion(saved, output).Insights);
+        Assert.True(InsightMatcher.TryApplyVariant(output, insight, insight.Alternatives[0].Text, 0, 0, out var result));
+        Assert.Equal(expected, result.UpdatedText);
+    }
+
+    [Fact]
+    public void InsightFix_InsightSavedByThisVersion_IsReadAsItWas()
+    {
+        var saved = NewInsight("Yahoo", "Yahoo!", "Google");
+        saved.Original = "Yahoo!";
+        Assert.Equal("Yahoo!", Assert.Single(new HistoryEntry { Output = "Try Yahoo! now", Insights = [saved] }.Insights).Current);
+    }
+
+    static HistoryEntry SavedByAnOlderVersion(WordInsight insight, string output) =>
+        new() { Output = output, InsightsJson = JsonSerializer.Serialize(new[] { insight }) };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_AbbreviationNamedWithItsDot_IsReplacedWithTheDot(bool isQuick)
+    {
+        Assert.Contains("\"current\" includes that dot", Prompts.InsightsSystem("ru", "en", new InsightRequestOptions(FocusPhrase: "Dr")));
+        var stub = new InsightFixProvider { Translation = "Dr. Smith came" };
+        stub.InsightResults.Enqueue([NewInsight("доктор", "Dr.", "Doctor")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.LookUp("Dr.", 0);
+            Assert.True(await ui.Apply(ui.Insights()[0], "Doctor", 0, 3, false));
+            Assert.Equal("Doctor Smith came", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_ShortWordSelectedWithQuotes_IsTheOneReplaced(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "я и «я»" };
+        stub.InsightResults.Enqueue([NewInsight("I", "я", "мы")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.LookUp("я", 0);
+            await ui.LookUp("«я»", 4);
+            Assert.True(await ui.Apply(ui.Insights()[0], "мы", 0, 0, false)); // the selection is gone
+            Assert.Equal("я и «мы»", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_KeepsBothOfTwoIdenticalEdits(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "совет и совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "помощь")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "помощь")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "помощь", "подсказка")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.LookUp("совет", 0);
+            Assert.True(await ui.Apply(ui.Insights()[0], "помощь", 0, 5, false));
+            await ui.LookUp("совет", 9);
+            Assert.True(await ui.Apply(ui.Insights()[0], "помощь", 9, 14, false));
+            ui.Edit("помощь и помощь!"); // the places of the edited words are no longer known
+            await ui.Refresh();
+            Assert.Equal(2, ui.Insights().Count(i => i.CanRevertWord));
+            Assert.All(ui.Insights(), i => Assert.Contains(i.Alternatives, a => a.Text == "подсказка"));
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task InsightFix_Refresh_KeepsOnlyTheEditedWords(bool isQuick, bool isEditedWordFoundAgain)
+    {
+        var stub = new InsightFixProvider { Translation = "Важный совет и план" };
+        var important = NewInsight("important", "Важный", "Ценный");
+        var adviceAgain = NewInsight("advice", "рекомендация", "подсказка");
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация"), NewInsight("plan", "план", "замысел")]);
+        stub.InsightResults.Enqueue(isEditedWordFoundAgain ? [important, adviceAgain] : [important]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            await ui.Refresh();
+            Assert.Equal(2, stub.InsightsCalls);
+            Assert.Equal(["important", "advice"], ui.Insights().Select(i => i.Word));
+            Assert.Equal(isEditedWordFoundAgain, ui.Insights()[1].Alternatives.Exists(a => a.Text == "подсказка"));
+            Assert.True(await ui.Revert(ui.Insights()[1], false));
+            Assert.Equal("Важный совет и план", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_FollowsAWordCorrectedByHand(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit("Дай рекомендацию");
+            await ui.Refresh();
+            var insight = Assert.Single(ui.Insights());
+            Assert.Contains(insight.Alternatives, a => a.Text == "подсказку");
+            ui.Edit("Дай рекомендация"); // undo and redo
+            ui.Edit("Дай рекомендацию");
+            Assert.True(await ui.Revert(insight, false));
+            Assert.Equal("Дай совет", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_FirstScan_FollowsAWordCorrectedByHand(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.LookUp("совет", 4);
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit("Дай рекомендацию");
+            await ui.Scan();
+            Assert.Equal(2, stub.InsightsCalls);
+            Assert.True(await ui.Revert(Assert.Single(ui.Insights()), false));
+            Assert.Equal("Дай совет", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_FirstScan_KeepsBothOfTwoIdenticalEdits(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "совет и совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "помощь")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "помощь")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "помощь", "подсказка")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.LookUp("совет", 0);
+            Assert.True(await ui.Apply(ui.Insights()[0], "помощь", 0, 5, false));
+            await ui.LookUp("совет", 9);
+            Assert.True(await ui.Apply(ui.Insights()[0], "помощь", 9, 14, false));
+            ui.Edit("помощь и помощь!");
+            await ui.Scan();
+            Assert.Equal(3, stub.InsightsCalls);
+            Assert.Equal(2, ui.Insights().Count(i => i.CanRevertWord));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_FollowsTheCorrectedWordNotASimilarOne(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет с рекомендациями" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue(
+            [NewInsight("advice", "рекомендациями", "подсказками"), NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit("Дай рекомендацию с рекомендациями");
+            await ui.Refresh();
+            Assert.Equal(2, ui.Insights().Count);
+            Assert.True(await ui.Revert(ui.Insights().Single(i => i.CanRevertWord), false));
+            Assert.Equal("Дай совет с рекомендациями", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_FollowsACorrectionMadeBeforeAnotherReplacement(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет и план" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация"), NewInsight("plan", "план", "замысел")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            var (advice, plan) = (ui.Insights()[0], ui.Insights()[1]);
+            Assert.True(await ui.Apply(advice, "рекомендация", 0, 0, false));
+            ui.Edit("Дай рекомендацию и план");
+            Assert.True(await ui.Apply(plan, "замысел", 0, 0, false));
+            await ui.Refresh();
+            Assert.Equal(2, ui.Insights().Count);
+            Assert.True(await ui.Revert(ui.Insights().Single(i => i.Word == "advice"), false));
+            Assert.Equal("Дай совет и замысел", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_DoesNotTakeAnotherEditedWordForTheCorrectedOne(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Нет совета. Дай наставление" };
+        stub.InsightResults.Enqueue(
+            [NewInsight("advice", "совета", "рекомендация"), NewInsight("advice", "наставление", "рекомендацию")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            var (first, second) = (ui.Insights()[0], ui.Insights()[1]);
+            Assert.True(await ui.Apply(first, "рекомендация", 0, 0, false));
+            ui.Edit("Нет рекомендации. Дай наставление");
+            Assert.True(await ui.Apply(second, "рекомендацию", 0, 0, false));
+            await ui.Refresh();
+            Assert.False(await ui.Revert(ui.Insights().Single(i => i.Original == "совета"), false));
+            Assert.True(await ui.Revert(ui.Insights().Single(i => i.Original == "наставление"), false));
+            Assert.Equal("Нет рекомендации. Дай наставление", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_DoesNotTakeAnotherWordForADeletedOne(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет. Жду рекомендацию" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit("Жду рекомендацию"); // the replaced word is deleted, this one was there before
+            await ui.Refresh();
+            var insight = Assert.Single(ui.Insights());
+            Assert.Equal("рекомендацию", insight.Current);
+            Assert.False(insight.CanRevertWord);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, "Дай совет и план", "совет", "рекомендация", "Дай план")]
+    [InlineData(true, "Дай совет и план", "совет", "рекомендация", "Дай план")]
+    [InlineData(false, "给他建议和计划", "建议", "意见", "给他计划")]
+    [InlineData(true, "给他建议和计划", "建议", "意见", "给他计划")]
+    public Task InsightFix_Refresh_RemovesAnEditedWordDeletedFromTheText(
+        bool isQuick, string translation, string current, string variant, string withoutWord)
+    {
+        var stub = new InsightFixProvider { Translation = translation };
+        stub.InsightResults.Enqueue([NewInsight("advice", current, variant)]);
+        stub.InsightResults.Enqueue([NewInsight("plan", "", "idea")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], variant, 0, 0, false));
+            ui.Edit(withoutWord);
+            await ui.Refresh();
+            Assert.Equal("plan", Assert.Single(ui.Insights()).Word);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, "мой совет", "мою рекомендацию", "Жду моей рекомендации")]
+    [InlineData(true, "мой совет", "мою рекомендацию", "Жду моей рекомендации")]
+    [InlineData(false, "мой совет", "хороший ответ", "Жду хороший быстрый ответ")]
+    [InlineData(true, "мой совет", "хороший ответ", "Жду хороший быстрый ответ")]
+    public Task InsightFix_Refresh_KeepsAnEditedPhraseCorrectedByHand(bool isQuick, string current, string variant, string corrected)
+    {
+        var stub = new InsightFixProvider { Translation = "Жду " + current };
+        stub.InsightResults.Enqueue([NewInsight("my advice", current, variant)]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], variant, 0, 0, false));
+            ui.Edit(corrected);
+            await ui.Refresh();
+            Assert.True(Assert.Single(ui.Insights()).CanRevertWord);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_KeepsAWordTheAiHasWrittenInAnotherForm(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Er kontaktiert mich morgen" };
+        stub.InsightResults.Enqueue([NewInsight("contacts", "kontaktiert", "anrufen")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            AnswerWith(stub, "Er ruft mich morgen an");
+            Assert.True(await ui.Apply(ui.Insights()[0], "anrufen", 0, 0, true));
+            ui.Edit("Er ruft mich morgen an.");
+            await ui.Refresh();
+            Assert.True(Assert.Single(ui.Insights()).CanRevertWord);
+        });
+    }
+
+    [Fact]
+    public Task InsightFix_PopoverOpenedDuringARefresh_RevertsTheWordItWasOpenedFor()
+    {
+        const string bothReplaced = "My recommendation is short, this recommendation is free";
+        var stub = new InsightFixProvider { Translation = "My advice is short, this tip is free" };
+        stub.InsightResults.Enqueue(
+            [NewInsight("совет", "advice", "recommendation"), NewInsight("совет", "tip", "recommendation")]);
+        return WithInsightMain(stub, async (vm, _) =>
+        {
+            await vm.InsightsAsync();
+            var (first, second) = (vm.Insights[0], vm.Insights[1]);
+            Assert.True(await vm.ApplyInsightVariantAsync(first, "recommendation", false));
+            Assert.True(await vm.ApplyInsightVariantAsync(second, "recommendation", false));
+            stub.InsightsGate = new TaskCompletionSource<List<WordInsight>>();
+            var refresh = vm.RefreshInsightsAsync();
+            await vm.InsightsForPhraseAsync("recommendation", fromOutput: true, openCard: false,
+                outputStart: bothReplaced.LastIndexOf("recommendation", StringComparison.Ordinal));
+            stub.InsightsGate.SetResult([NewInsight("совет", "recommendation", "hint")]);
+            await refresh;
+
+            Assert.True(await vm.RevertInsightWordAsync(vm.PopoverInsight, false, fromPopover: true));
+            Assert.Equal("My recommendation is short, this tip is free", vm.OutputText);
+        });
+    }
+
+    [Fact]
+    public Task InsightFix_VariantAppliedFromAPopoverOpenedDuringARefresh_IsKeptInTheList()
+    {
+        var stub = new InsightFixProvider { Translation = "совет и совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "помощь")]);
+        return WithInsightMain(stub, async (vm, _) =>
+        {
+            await vm.InsightsAsync();
+            stub.InsightsGate = new TaskCompletionSource<List<WordInsight>>();
+            var refresh = vm.RefreshInsightsAsync();
+            await vm.InsightsForPhraseAsync("совет", fromOutput: true, openCard: false, outputStart: 8);
+            stub.InsightsGate.SetResult([NewInsight("advice", "совет", "подсказку")]);
+            await refresh;
+
+            Assert.True(await vm.ApplyInsightVariantAsync(vm.PopoverInsight, "подсказку", false, fromPopover: true));
+            Assert.Equal("совет и подсказку", vm.OutputText);
+            Assert.True(Assert.Single(vm.Insights).CanRevertWord);
+            Assert.True(Assert.Single(vm.History.Current!.Insights).CanRevertWord);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_AsksWhenTheCorrectedWordMayBeAnotherOne(bool isQuick)
+    {
+        const string corrected = "Дай рекомендацию. Жду рекомендацию";
+        var stub = new InsightFixProvider { Translation = "Дай совет. Жду рекомендацию" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "подсказку")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit(corrected);
+            await ui.Refresh();
+            Assert.False(await ui.Revert(Assert.Single(ui.Insights()), false));
+            Assert.NotNull(ui.Pick());
+            Assert.Equal(corrected, ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_Refresh_KeepsAMissingWordRevertibleWithAi(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация")]);
+        stub.InsightResults.Enqueue([NewInsight("give", "Дай", "Подай")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            ui.Edit("Дай рекомендацию"); // now only the AI can place the original word
+            await ui.Refresh();
+            AnswerWith(stub, "Дай совет");
+            Assert.True(await ui.Revert(ui.Insights().Single(i => i.CanRevertWord), true));
+            Assert.Equal("Дай совет", ui.Text());
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task InsightFix_RefreshFails_NothingIsLost(bool isQuick, bool isCancelled)
+    {
+        var stub = new InsightFixProvider { Translation = "Важный совет и план" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация"), NewInsight("plan", "план", "замысел")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            stub.InsightsError = isCancelled ? new OperationCanceledException() : new HttpRequestException("offline");
+            await ui.Refresh();
+            Assert.Equal(["advice", "plan"], ui.Insights().Select(i => i.Word));
+            Assert.True(ui.Insights()[0].CanRevertWord);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InsightFix_ScanAfterAFailedRefresh_KeepsTheEditedWord(bool isQuick)
+    {
+        var stub = new InsightFixProvider { Translation = "Важный совет и план" };
+        stub.InsightResults.Enqueue([NewInsight("advice", "совет", "рекомендация"), NewInsight("plan", "план", "замысел")]);
+        stub.InsightResults.Enqueue([NewInsight("important", "Важный", "Ценный")]);
+        return WithInsightActions(isQuick, stub, async ui =>
+        {
+            await ui.Scan();
+            Assert.True(await ui.Apply(ui.Insights()[0], "рекомендация", 0, 0, false));
+            stub.InsightsError = new HttpRequestException("offline");
+            await ui.Refresh();
+            stub.InsightsError = null;
+            await ui.Scan(); // after an error the main button asks again
+            Assert.Equal(["important", "advice"], ui.Insights().Select(i => i.Word));
+            Assert.True(ui.Insights()[1].CanRevertWord);
+        });
     }
 
     // ---- 8. history written by the previous version -----------------------

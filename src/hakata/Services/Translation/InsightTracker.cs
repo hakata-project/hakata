@@ -203,6 +203,51 @@ internal static class InsightTracker
         return isRestored;
     }
 
+    /// <summary>Takes over the form a scan has named after the user corrected the ending of the replaced word by hand.
+    /// Otherwise the edited insight would look for a word that is no longer in the text.</summary>
+    internal static void FollowCorrection(WordInsight insight, string scannedForm, string output)
+    {
+        if (!insight.CanRevertWord || FindPlaces(output, insight).Count > 0) return;
+        var isSameWord = InsightMatcher.FindInflected(scannedForm, insight.Current).Contains((0, scannedForm.Length));
+        if (!isSameWord) return;
+
+        var textBefore = FindLastTextWithWord(insight);
+        var countBefore = textBefore is null ? 0 : FindAll(textBefore, scannedForm).Count;
+        var isAdded = FindAll(output, scannedForm).Count > countBefore;
+        if (!isAdded) return; // it stood in the text before the correction, so it is another word
+
+        if (textBefore is null || countBefore > 0) insight.HadIdenticalWords = true;
+        var variant = insight.ActiveVariant; // a new Current resets it
+        insight.Current = scannedForm;
+        insight.ActiveVariant = variant;
+        SaveState(insight, output, textBefore: null);
+    }
+
+    /// <summary>True when the user has deleted the replaced word, not just corrected its ending: nothing is left to
+    /// revert.</summary>
+    internal static bool IsDeleted(WordInsight insight, string output)
+    {
+        var isFound = FindPlaces(output, insight).Count > 0;
+        if (!insight.CanRevertWord || isFound || FindTextBefore(insight, output) is not null) return false;
+        var textBefore = FindLastTextWithWord(insight);
+        var isWrittenInAnotherForm = textBefore is null && insight.States.Count > 0; // the AI may inflect the variant
+        if (isWrittenInAnotherForm) return false;
+
+        // The text may have the same words elsewhere, so their number tells whether they have gone from here.
+        textBefore ??= insight.Current;
+        var current = insight.Current;
+        return InsightMatcher.FindWords(current).TrueForAll(word =>
+            CountForms(output, current[word.Start..word.End]) < CountForms(textBefore, current[word.Start..word.End]));
+    }
+
+    /// <summary>Counts a word in all its grammatical forms. Chinese and Japanese are written without spaces, there only the
+    /// exact word can be found.</summary>
+    static int CountForms(string text, string word) =>
+        Math.Max(InsightMatcher.FindInflected(text, word).Count, FindAll(text, word).Count);
+
+    static string? FindLastTextWithWord(WordInsight insight) =>
+        insight.States.FindLast(s => FindPlaces(s.Output, insight).Count > 0)?.Output;
+
     /// <summary>The model sometimes does not name the current word; then it is the one the user has selected.</summary>
     internal static void TakeCurrentFromSelection(WordInsight insight, string output, int selectionStart, int selectionEnd)
     {

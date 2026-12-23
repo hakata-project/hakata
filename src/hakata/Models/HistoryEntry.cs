@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hakata.Infrastructure;
+using Hakata.Services;
 
 namespace Hakata.Models;
 
@@ -89,10 +90,18 @@ public sealed record HistoryEntry : INotifyPropertyChanged
             var insights = ReadList<WordInsight>(InsightsJson);
             // Versions before focused lookups saved only full scans, and never wrote Original.
             foreach (var insight in insights)
+            {
                 if (insight.Original.Length == 0 && insight.HasCurrent) insight.FromFullScan = true;
+                if (!insight.IsSavedWithoutOuterMarks) InsightMatcher.CutOuterMarks(insight, Output);
+            }
             return insights;
         }
-        set => InsightsJson = JsonSerializer.Serialize(value);
+        set
+        {
+            foreach (var insight in value)
+                if (insight is not null) insight.IsSavedWithoutOuterMarks = true;
+            InsightsJson = JsonSerializer.Serialize(value);
+        }
     }
 
     static List<T> ReadList<T>(string json)
