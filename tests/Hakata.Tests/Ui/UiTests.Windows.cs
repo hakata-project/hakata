@@ -1172,7 +1172,7 @@ public partial class UiTests
             {
                 UpdaterWindow.ShowFor(
                     main,
-                    new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"),
+                    new UpdateResponse("9.9.9", "https://github.com/hakata-project/hakata/releases/tag/v9.9.9", "notes"),
                     new AppMetadata());
                 Pump(8);
 
@@ -1262,7 +1262,7 @@ public partial class UiTests
             {
                 UpdaterWindow.ShowFor(
                     main,
-                    new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"),
+                    new UpdateResponse("9.9.9", "https://github.com/hakata-project/hakata/releases/tag/v9.9.9", "notes"),
                     new AppMetadata());
                 Pump(8);
 

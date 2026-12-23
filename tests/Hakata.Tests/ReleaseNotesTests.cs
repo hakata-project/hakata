@@ -225,7 +225,7 @@ public sealed class ReleaseNotesTests
         Content = new StringContent(JsonSerializer.Serialize(new
         {
             tag_name = "v" + Running,
-            html_url = "https://github.com/regularentropy/hakata/releases/tag/v" + Running,
+            html_url = "https://github.com/hakata-project/hakata/releases/tag/v" + Running,
             body,
         }), Encoding.UTF8, "application/json"),
     };

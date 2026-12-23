@@ -32,7 +32,7 @@ public sealed class UpdateChannelTests
     static AppMetadata Build(string version) => new() { APILink = LatestApi, Version = SemanticVersion.Parse(version) };
 
     static string ReleaseJson(string tag) =>
-        $"{{\"tag_name\":\"v{tag}\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v{tag}\",\"body\":\"notes\"}}";
+        $"{{\"tag_name\":\"v{tag}\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v{tag}\",\"body\":\"notes\"}}";
 
     /// <summary>GitHub as it answers: "latest" never is a beta, the list has everything, newest first.</summary>
     static HttpClient GitHub(string latest, params string[] list) => new(new StubHandler(request =>

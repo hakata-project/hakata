@@ -2368,7 +2368,7 @@ public partial class SelfTest
             Loc.Instance.Apply("en");
 
             // 2. UpdateSummary normalizes "v" / "V" tag prefixes without producing "vv".
-            var vPrefixed = new UpdateResponse("V2.5.0", "https://github.com/regularentropy/hakata/releases/tag/v2.5.0", "notes");
+            var vPrefixed = new UpdateResponse("V2.5.0", "https://github.com/hakata-project/hakata/releases/tag/v2.5.0", "notes");
             using var aboutWithUpdate = new AboutViewModel(
                 meta,
                 new ControllableUpdateService(_ => Task.FromResult<UpdateResponse?>(vPrefixed)),
@@ -2402,9 +2402,9 @@ public partial class SelfTest
             // 4. OpenRepository & Open reject non-https / local / UserInfo links with SettingsVM_About_OpenBrowserFailed + StatusIsError = true.
             foreach (var badRepo in new[]
             {
-                "http://github.com/regularentropy/hakata",
-                "https://127.0.0.1/regularentropy/hakata",
-                "https://user@github.com/regularentropy/hakata",
+                "http://github.com/hakata-project/hakata",
+                "https://127.0.0.1/hakata-project/hakata",
+                "https://user@github.com/hakata-project/hakata",
             })
             {
                 using var linkAbout = new AboutViewModel(
@@ -2435,7 +2435,7 @@ public partial class SelfTest
             Assert.False(noFeedAbout.HasUpdate);
 
             // 6. SettingsService.DiscoveredUpdate seeds SettingsViewModel.About and syncs updates/clears with Chrome.HasUpdate.
-            var discovered = new UpdateResponse("v9.8.0", "https://github.com/regularentropy/hakata/releases/tag/v9.8.0", "notes");
+            var discovered = new UpdateResponse("v9.8.0", "https://github.com/hakata-project/hakata/releases/tag/v9.8.0", "notes");
             var syncSettings = new AppSettings
             {
                 PersistenceDisabled = true,

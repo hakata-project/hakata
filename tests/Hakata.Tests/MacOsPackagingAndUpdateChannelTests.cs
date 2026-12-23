@@ -82,9 +82,9 @@ public sealed class MacOsPackagingAndUpdateChannelTests : SelfTestBase
 
             var metadata = new AppMetadata
             {
-                Author = "regularentropy",
+                Owner = "hakata-project",
                 RepositoryName = "hakata",
-                APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
+                APILink = "https://api.github.com/repos/hakata-project/hakata/releases/latest",
                 Version = SemanticVersion.Parse("1.4.2"),
             };
 
@@ -92,9 +92,9 @@ public sealed class MacOsPackagingAndUpdateChannelTests : SelfTestBase
             {
                 var path = req.RequestUri?.AbsolutePath ?? "";
                 if (path.EndsWith("/tags/v1.5.0", StringComparison.Ordinal))
-                    return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.5.0\",\"body\":\"arm64 notes\"}");
+                    return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.5.0\",\"body\":\"arm64 notes\"}");
                 if (path.EndsWith("/tags/v1.6.0", StringComparison.Ordinal))
-                    return JsonOk("{\"tag_name\":\"v1.6.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.6.0\",\"body\":\"x64 notes\"}");
+                    return JsonOk("{\"tag_name\":\"v1.6.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.6.0\",\"body\":\"x64 notes\"}");
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             }));
 
@@ -134,12 +134,12 @@ public sealed class MacOsPackagingAndUpdateChannelTests : SelfTestBase
 
             Assert.NotNull(armUpdate);
             Assert.Equal("1.5.0", armUpdate.Tag);
-            Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.5.0", armUpdate.Url);
+            Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.5.0", armUpdate.Url);
             Assert.Equal("arm64 notes", armUpdate.ReleaseNotes);
 
             Assert.NotNull(x64Update);
             Assert.Equal("1.6.0", x64Update.Tag);
-            Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.6.0", x64Update.Url);
+            Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.6.0", x64Update.Url);
             Assert.Equal("x64 notes", x64Update.ReleaseNotes);
 
             var downloadedVersion = await armInstaller.DownloadAsync(new Progress<double>(), TestContext.Current.CancellationToken);

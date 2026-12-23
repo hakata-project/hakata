@@ -11,7 +11,7 @@
         ],
         "Version": "1.0",
         "License": "MIT",
-        "Website": "https://github.com/regularentropy/hakata"
+        "Website": "https://github.com/hakata-project/hakata"
     },
     "X-Plasma-API": "javascript",
     "X-Plasma-MainScript": "code/main.js",

@@ -69,7 +69,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
             {
                 var path = req.RequestUri?.AbsolutePath ?? "";
                 if (path.EndsWith("/tags/v1.5.0", StringComparison.Ordinal))
-                    return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.5.0\",\"body\":\"linux appimage notes\"}");
+                    return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.5.0\",\"body\":\"linux appimage notes\"}");
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             }));
 
@@ -98,7 +98,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
             var update = await new UpdateService(metadata, http, installer).CheckForUpdates(ct);
             Assert.NotNull(update);
             Assert.Equal("1.5.0", update.Tag);
-            Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.5.0", update.Url);
+            Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.5.0", update.Url);
             Assert.Equal("linux appimage notes", update.ReleaseNotes);
 
             var progress = new RecordingProgress();
@@ -335,7 +335,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
             {
                 requests++;
                 Assert.Equal(metadata.APILink, req.RequestUri?.AbsoluteUri);
-                return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.5.0\",\"body\":\"fallback notes\"}");
+                return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.5.0\",\"body\":\"fallback notes\"}");
             }));
 
             var readOnlyThrowingInstaller = new ThrowingCheckInstaller(
@@ -345,7 +345,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
             var resp = await new UpdateService(metadata, http, readOnlyThrowingInstaller).CheckForUpdates(ct);
             Assert.NotNull(resp);
             Assert.Equal("1.5.0", resp.Tag);
-            Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.5.0", resp.Url);
+            Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.5.0", resp.Url);
             Assert.Equal("fallback notes", resp.ReleaseNotes);
             Assert.Equal(1, requests);
 
@@ -355,7 +355,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
 
         // Case A2: Fallback when already on latest returns null.
         using (var currentHttp = new HttpClient(new StubMessageHandler(_ =>
-            JsonOk("{\"tag_name\":\"v1.4.2\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.4.2\",\"body\":\"\"}"))))
+            JsonOk("{\"tag_name\":\"v1.4.2\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.4.2\",\"body\":\"\"}"))))
         {
             var readOnlyThrowingInstaller = new ThrowingCheckInstaller(
                 UpdateStageBlockReason.ReadOnlyLocation,
@@ -369,7 +369,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
         using var noCallHttp = new HttpClient(new StubMessageHandler(_ =>
         {
             fallbackCalls++;
-            return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.5.0\",\"body\":\"should not be called\"}");
+            return JsonOk("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.5.0\",\"body\":\"should not be called\"}");
         }));
 
         var writableIoInstaller = new ThrowingCheckInstaller(
@@ -878,7 +878,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
         var metadata = CreateMetadata("1.4.2");
         var trustedResp = new UpdateResponse(
             "1.5.0",
-            "https://github.com/regularentropy/hakata/releases/tag/v1.5.0",
+            "https://github.com/hakata-project/hakata/releases/tag/v1.5.0",
             "## Fixes\n- AppImage self-update");
         var installer = new StubStageBlockInstaller(UpdateStageBlockReason.ReadOnlyLocation);
 
@@ -916,7 +916,7 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
         var metadata = CreateMetadata("1.4.2");
         var resp = new UpdateResponse(
             "1.5.0",
-            "https://github.com/regularentropy/hakata/releases/tag/v1.5.0",
+            "https://github.com/hakata-project/hakata/releases/tag/v1.5.0",
             "## Linux\n- AppImage read-only state");
         string? ignored = null;
         var vm = new UpdateViewModel(
@@ -1197,9 +1197,9 @@ public sealed class LinuxAppImageUpdateTests : SelfTestBase
 
     static AppMetadata CreateMetadata(string version) => new()
     {
-        Author = "regularentropy",
+        Owner = "hakata-project",
         RepositoryName = "hakata",
-        APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
+        APILink = "https://api.github.com/repos/hakata-project/hakata/releases/latest",
         Version = SemanticVersion.Parse(version),
     };
 

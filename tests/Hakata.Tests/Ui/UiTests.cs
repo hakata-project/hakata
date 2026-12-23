@@ -1344,7 +1344,7 @@ public partial class UiTests : SelfTestBase
             + "[UserInfo](https://user@example.com/x) "
             + "<https://127.0.0.1/y> "
             + "<https://example.com/auto>";
-        var release = new UpdateResponse("v9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", markdownNotes);
+        var release = new UpdateResponse("v9.9.9", "https://github.com/hakata-project/hakata/releases/tag/v9.9.9", markdownNotes);
 
         var installer = new UiFlowUpdateInstaller
         {

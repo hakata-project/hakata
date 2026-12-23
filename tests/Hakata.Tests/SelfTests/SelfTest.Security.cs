@@ -1835,8 +1835,8 @@ public partial class SelfTest
         // 1. LinkGuard.IsFetchableLink rejects UserInfo regardless of requireHttps.
         string[] userInfoUrls =
         [
-            "https://user@github.com/regularentropy/hakata",
-            "https://user:pass@github.com/regularentropy/hakata",
+            "https://user@github.com/hakata-project/hakata",
+            "https://user:pass@github.com/hakata-project/hakata",
             "http://u@93.184.216.34/x.png",
             "https://evil.com@github.com/releases",
         ];
@@ -1845,7 +1845,7 @@ public partial class SelfTest
             Assert.False(LinkGuard.IsFetchableLink(bad, out _), $"Expected UserInfo rejection for [{bad}]");
             Assert.False(LinkGuard.IsFetchableLink(bad, out _, requireHttps: true), $"Expected HTTPS UserInfo rejection for [{bad}]");
         }
-        Assert.True(LinkGuard.IsFetchableLink("https://github.com/regularentropy/hakata", out _, requireHttps: true));
+        Assert.True(LinkGuard.IsFetchableLink("https://github.com/hakata-project/hakata", out _, requireHttps: true));
 
         // 2. ReleaseNotesFormatter strips unclosed <!-- comments.
         Assert.Equal("Visible line", ReleaseNotesFormatter.ToPlainText("Visible line\n<!-- unclosed comment\nhidden tail"));

@@ -962,7 +962,7 @@ public partial class UiTests
                 nextResponse = () => new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v99.0.0\",\"body\":\"Release notes\"}",
+                        "{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v99.0.0\",\"body\":\"Release notes\"}",
                         Encoding.UTF8,
                         "application/json"),
                 };

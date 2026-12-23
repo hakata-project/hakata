@@ -806,7 +806,7 @@ public sealed class LocalizationTests : SelfTestBase
     {
         var prev = Loc.Instance.CurrentCode;
         var installer = new LocStubInstaller();
-        var resp = new UpdateResponse("v9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "## Changes\n- Improved localization layout\n- Faster startup");
+        var resp = new UpdateResponse("v9.9.9", "https://github.com/hakata-project/hakata/releases/tag/v9.9.9", "## Changes\n- Improved localization layout\n- Faster startup");
         var vm = new UpdateViewModel(resp, new AppMetadata(), installer);
         var win = new UpdaterWindow(vm);
         win.Show();
@@ -936,7 +936,7 @@ public sealed class LocalizationTests : SelfTestBase
             // 3. Recovery with found update displays UpdateSummary + What's new cleanly across all 7 locales
             Loc.Instance.Apply("en");
             stubUpdates.CheckHandler = _ => Task.FromResult<UpdateResponse?>(
-                new UpdateResponse("9.9.9", "https://github.com/regularentropy/hakata/releases/tag/v9.9.9", "notes"));
+                new UpdateResponse("9.9.9", "https://github.com/hakata-project/hakata/releases/tag/v9.9.9", "notes"));
             await vm.CheckCommand.ExecuteAsync(null);
             Pump(4);
 

@@ -114,7 +114,7 @@ public partial class SelfTest : SelfTestBase
         {
             Owner = "hakata-project",
             RepositoryName = "hakata",
-            APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
+            APILink = "https://api.github.com/repos/hakata-project/hakata/releases/latest",
             Version = SemanticVersion.Parse("1.0.0"),
         };
 
@@ -607,14 +607,14 @@ public partial class SelfTest : SelfTestBase
     public void AppMetadataRepositoryLinkAndOverrides()
     {
         var defaults = new AppMetadata();
-        Assert.Equal("https://github.com/regularentropy/hakata", defaults.RepositoryLink);
-        Assert.Equal("https://github.com/regularentropy/hakata", defaults.RepoUrl);
-        Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.4.2", defaults.ReleaseByTagLink("v1.4.2"));
-        Assert.True(UpdateService.IsTrustedReleaseUrl("https://github.com/regularentropy/hakata/releases/tag/v1.4.2", defaults));
+        Assert.Equal("https://github.com/hakata-project/hakata", defaults.RepositoryLink);
+        Assert.Equal("https://github.com/hakata-project/hakata", defaults.RepoUrl);
+        Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.4.2", defaults.ReleaseByTagLink("v1.4.2"));
+        Assert.True(UpdateService.IsTrustedReleaseUrl("https://github.com/hakata-project/hakata/releases/tag/v1.4.2", defaults));
 
         var custom = new AppMetadata
         {
-            Author = "custom-org",
+            Owner = "custom-org",
             RepositoryName = "custom-repo",
             APILink = "https://api.example.invalid/repos/custom-org/custom-repo/releases/latest",
         };
@@ -622,7 +622,7 @@ public partial class SelfTest : SelfTestBase
         Assert.Equal("https://github.com/custom-org/custom-repo/releases/tag/v2.0.0", custom.ReleaseByTagLink("v2.0.0"));
         Assert.Equal("https://api.example.invalid/repos/custom-org/custom-repo/releases/tags/v2.0.0", custom.ReleaseApiLink("v2.0.0"));
         Assert.True(UpdateService.IsTrustedReleaseUrl("https://github.com/custom-org/custom-repo/releases/tag/v2.0.0", custom));
-        Assert.False(UpdateService.IsTrustedReleaseUrl("https://github.com/regularentropy/hakata/releases/tag/v2.0.0", custom));
+        Assert.False(UpdateService.IsTrustedReleaseUrl("https://github.com/hakata-project/hakata/releases/tag/v2.0.0", custom));
     }
 
     sealed class AsyncStubMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
@@ -646,7 +646,7 @@ public partial class SelfTest : SelfTestBase
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    $"{{\"tag_name\":\"{tag}\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/{tag}\",\"body\":\"notes\"}}",
+                    $"{{\"tag_name\":\"{tag}\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/{tag}\",\"body\":\"notes\"}}",
                     Encoding.UTF8,
                     "application/json"),
             };
@@ -672,7 +672,7 @@ public partial class SelfTest : SelfTestBase
         Assert.NotNull(direct);
         Assert.Equal("1.4.2.5", direct!.Tag);
 
-        var expectedStub = new UpdateResponse("3.0.0", "https://github.com/regularentropy/hakata/releases/tag/v3.0.0", "stub");
+        var expectedStub = new UpdateResponse("3.0.0", "https://github.com/hakata-project/hakata/releases/tag/v3.0.0", "stub");
         IUpdateService ifaceStub = new ParameterlessOnlyUpdateService(expectedStub);
         Assert.Same(expectedStub, await ifaceStub.CheckForUpdates(TestContext.Current.CancellationToken));
 
@@ -924,9 +924,9 @@ public partial class SelfTest : SelfTestBase
             Loc.Instance.Apply("en");
 
             // 1. NewVersion "v" normalization & IsOpenLinkEnabled aligned with IsTrustedReleaseUrl.
-            var trustedUrl = "https://github.com/regularentropy/hakata/releases/tag/v9.9.9";
+            var trustedUrl = "https://github.com/hakata-project/hakata/releases/tag/v9.9.9";
             var untrustedHttps = "https://example.com/releases/tag/v9.9.9";
-            var userInfoUrl = "https://user@github.com/regularentropy/hakata/releases/tag/v9.9.9";
+            var userInfoUrl = "https://user@github.com/hakata-project/hakata/releases/tag/v9.9.9";
 
             Assert.Equal("v9.9.9", new UpdateViewModel(new UpdateResponse("v9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).NewVersion);
             Assert.Equal("v9.9.9", new UpdateViewModel(new UpdateResponse("V9.9.9", trustedUrl, ""), meta, new ControllableUpdateInstaller()).NewVersion);

@@ -3,5 +3,5 @@
   "name": "Hakata Shell Bridge",
   "description": "Optional companion for the Hakata translator on Wayland: exposes a small D-Bus service (io.github.regularentropy.Hakata.Shell) to keep Hakata's Quick Translate popup always-on-top, place it near the pointer, watch clipboard changes and send Ctrl+V.",
   "shell-version": ["49", "50"],
-  "url": "https://github.com/regularentropy/hakata"
+  "url": "https://github.com/hakata-project/hakata"
 }
