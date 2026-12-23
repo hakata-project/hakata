@@ -181,9 +181,14 @@ public sealed class SettingsService : IDisposable
         // planted settings.json from it (Program.Main refuses such a root at startup; this guards
         // every direct load) - defaults plus a notice, and nothing is ever written back
         if (StoreFile.DirNotWritableByCurrentUser(AppSettings.Dir))
+        {
+            Log.Warn("settings.json was not read: the data folder is not writable by this user");
             return Transient(Loc.T("Services_Settings_DirNotWritable", AppSettings.Dir));
+        }
 
         var result = ReadFromDir(AppSettings.Dir, dek);
+        if (result.Status is not (SettingsReadStatus.Ok or SettingsReadStatus.NotFound))
+            Log.Warn($"settings.json was not read ({result.Status})", result.Error);
         switch (result.Status)
         {
             case SettingsReadStatus.NotFound:
@@ -432,8 +437,9 @@ public sealed class SettingsService : IDisposable
             SetPrices(route, input, output, onlyIfUntouched);
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Warn("saving the model price failed", ex);
             return false;
         }
     }
@@ -465,6 +471,7 @@ public sealed class SettingsService : IDisposable
 
     void ReportSaveFailure(string couldNotSave, Exception ex, Action<string>? report)
     {
+        Log.Warn("saving the settings failed", ex);
         if (report is not null && !Settings.PersistenceDisabled) report(couldNotSave + ex.Message);
     }
 }

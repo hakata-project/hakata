@@ -1982,6 +1982,7 @@ public partial class TranslationWorkspace : UserControl
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
+            Log.Warn("saving the audio file failed", ex);
             if (TopLevel.GetTopLevel(this) is not null)
             {
                 vm.Status = ex.Message;

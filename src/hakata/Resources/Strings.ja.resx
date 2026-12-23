@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>公開済みの最新リリースを取得し、現在のビルドと比較します</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>診断</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>安定版に戻す</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>GNU Affero General Public License v3 ページをブラウザーで開きます</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>アプリがログファイルに書き込む量</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>エラーのみ</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>最大（モデルへのリクエストを含む）</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>翻訳したテキストは、プロファイルがパスワードで保護されていても、暗号化されずに requests.log に保存されます。レベルを変更してもファイルは残るため、不要になったら削除してください。</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>ログレベル</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>エラーと警告</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>不具合の報告には hakata.log を添付してください。翻訳したテキストは含まれません</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>ログを開く</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>ログファイル</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>このビルドにはリリースフィードが設定されていないため、確認できません。</value>
@@ -2114,6 +2150,9 @@
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>表現スタイル</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>フォルダーを開けませんでした: {0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>プリセットはまだありません。</value>

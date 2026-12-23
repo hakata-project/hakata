@@ -215,7 +215,10 @@ public static class LinuxSession
         }
 
         if (changed)
+        {
+            Log.Debug($"desktop session: {updated}");
             CapabilitiesChanged?.Invoke(updated);
+        }
 
         return updated;
     }

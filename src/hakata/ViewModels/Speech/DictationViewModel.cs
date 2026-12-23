@@ -88,7 +88,14 @@ public sealed partial class DictationViewModel : Observable, IDisposable
 
     partial void OnIsRequestingMicPermissionChanged(bool value) => Notify(nameof(MicEnabled));
 
-    void MicUnavailable(Exception ex) => status.Error(Loc.T("VM_Dictation_MicUnavailable", ex.Message));
+    void MicUnavailable(Exception ex)
+    {
+        Log.Warn("the microphone is not available", ex);
+        status.Error(Loc.T("VM_Dictation_MicUnavailable", ex.Message));
+    }
+
+    void LogTranscriptionFailure(Exception ex) =>
+        Log.Warn($"dictation failed, model {settings.EffectiveSpeechModel} at {ProviderErrors.Host(RequestUrl() ?? "")}", ex);
 
     static string DescribeMicPermissionIssue(MacOsPermissionStatus micStatus) => micStatus.State switch
     {
@@ -193,6 +200,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             IsRecording = false;
             recordingStarted = default;
             try { recorder.Stop(); } catch (Exception) { /* the device is gone either way */ }
+            Log.Warn("the recording device failed", ex);
             status.Error(Loc.T("VM_Dictation_DeviceError"), ex?.Message);
             return;
         }
@@ -208,6 +216,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
+            Log.Warn("transcribing a full-length recording failed", ex);
             if (!disposed)
                 status.Error(Loc.T("VM_Dictation_DeviceError"), ex.Message);
         }
@@ -276,19 +285,23 @@ public sealed partial class DictationViewModel : Observable, IDisposable
                 appendToInput(text);
                 status.Info(Loc.T("VM_Dictation_Transcribed"));
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException ex)
             {
                 if (!disposed && !mySlot.Silent && Volatile.Read(ref runId) == myRun)
                 {
                     if (ct.IsCancellationRequested)
                         status.Info(Loc.T("VM_Dictation_Cancelled"));
                     else
+                    {
+                        LogTranscriptionFailure(ex);
                         status.Error(Loc.T("VM_Dictation_TimedOut"));
+                    }
                 }
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
                 if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
+                LogTranscriptionFailure(ex);
                 // the provider answered: it just has no transcription route there, so name it and point at the fix
                 var effectiveUrl = ex.Data[ProviderErrors.RequestUrlDataKey] as string is { Length: > 0 } actualUrl
                     ? actualUrl
@@ -302,6 +315,7 @@ public sealed partial class DictationViewModel : Observable, IDisposable
             catch (Exception ex)
             {
                 if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
+                LogTranscriptionFailure(ex);
                 // a status line that names the fix; the raw provider detail stays on the tooltip
                 status.Error(
                     ProviderErrors.StatusMessage(ex, Loc.T("VM_Dictation_WhatTranscription"), RequestUrl()),

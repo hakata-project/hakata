@@ -178,8 +178,9 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
                     SetCapability(WaylandClipboardCapability.Disconnected);
                     throw;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    Log.Warn("connecting to the Wayland clipboard failed", ex);
                     SetCapability(WaylandClipboardCapability.Disconnected);
                     return Capability;
                 }
@@ -293,8 +294,9 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
                 SetCapability(WaylandClipboardCapability.Disconnected);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("setting up the Wayland clipboard failed", ex);
                 await DisconnectCoreAsync().ConfigureAwait(false);
                 SetCapability(WaylandClipboardCapability.Disconnected);
                 return Capability;
@@ -431,8 +433,9 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
                     doubleCopyDetector?.SuppressFor(TimeSpan.FromMilliseconds(450), DateTimeOffset.UtcNow);
                     return true;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    Log.Debug($"writing to the Wayland clipboard failed: {ex.Message}");
                     await DestroyAndZeroSourceAsync(newSource, sendDestroyIfNeeded: createdOnServer).ConfigureAwait(false);
                     return false;
                 }
@@ -1015,8 +1018,9 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
             var msg = WaylandWireProtocol.BuildMessage(offerId, OfferReceiveOpcode, w => w.WriteString(mimeType));
             await SendWireMessageAsync(msg, fdToSend: writeFd, ct: ct).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (!ct.IsCancellationRequested) Log.Warn("reading the Wayland clipboard failed", ex);
             transport.CloseFd(writeFd);
             transport.CloseFd(readFd);
             return null;
@@ -1176,9 +1180,10 @@ public sealed class WaylandDataControlClient : IAsyncDisposable, IDisposable
         {
             // Expected on dispose/disconnect.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Socket disconnected or transport error; degrade cleanly.
+            if (!ct.IsCancellationRequested) Log.Warn("the Wayland clipboard connection was lost", ex);
         }
         finally
         {

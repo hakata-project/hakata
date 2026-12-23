@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>获取最新发布版本并与当前构建对比</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>诊断</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>返回稳定版</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>在浏览器中打开 GNU Affero General Public License v3 页面</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>应用写入日志文件的内容多少</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>仅错误</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>最详细（包含对模型的请求）</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>即使配置文件受密码保护，您翻译的文本也会以未加密的形式保存在 requests.log 中。更改级别后该文件仍会保留，不再需要时请自行删除。</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>普通</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>日志级别</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>错误和警告</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>报告问题时请附上 hakata.log，其中不包含您的文本</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>打开日志</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>日志文件</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>此构建尚未配置发布源，因此无法检查更新。</value>
@@ -2114,6 +2150,9 @@
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>措辞风格</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>无法打开文件夹：{0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>暂无预设。</value>

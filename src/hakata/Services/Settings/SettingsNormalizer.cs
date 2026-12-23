@@ -82,6 +82,7 @@ internal static class SettingsNormalizer
         // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
         if (!Enum.IsDefined(settings.Tier)) settings.Tier = QualityTier.Standard;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
+        if (!Enum.IsDefined(settings.LogLevel)) settings.LogLevel = LogLevel.Normal;
         settings.GlobalHotkey ??= AppSettings.DefaultGlobalHotkey;
         settings.QuickTranslateTargetLang = NormalizeQuickLang(settings.QuickTranslateTargetLang);
         settings.QuickTranslateFallbackLang = NormalizeQuickLang(settings.QuickTranslateFallbackLang);

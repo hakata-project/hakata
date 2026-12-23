@@ -213,8 +213,9 @@ internal sealed class KWinScriptBridge(
             transport ??= transportFactory();
             await call(transport, timeout.Token).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("calling KWin failed", ex);
             DisposeTransportLocked();
         }
         finally
@@ -260,8 +261,9 @@ internal sealed class KWinScriptBridge(
                 unavailableUntil = now() + UnavailableCacheDuration;
             return hasOwner;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("KWin is not available", ex);
             unavailableUntil = now() + UnavailableCacheDuration;
             DisposeTransportLocked();
             return false;
@@ -338,14 +340,20 @@ internal sealed class KWinScriptBridge(
             catch (TimeoutException)
             {
                 if (!isRepeated)
+                {
+                    Log.Warn($"the KWin script did not answer to \"{command.Action}\"");
                     unavailableUntil = now() + UnavailableCacheDuration;
+                }
                 return default;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             if (!isRepeated)
+            {
+                Log.Warn($"the KWin script failed at \"{command.Action}\"", ex);
                 unavailableUntil = now() + UnavailableCacheDuration;
+            }
             failed = true;
             return default;
         }

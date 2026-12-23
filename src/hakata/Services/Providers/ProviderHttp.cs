@@ -66,6 +66,9 @@ internal static class ProviderHttp
                 req.Headers.Authorization is not null)
                 continue;
             req.Headers.TryAddWithoutValidation(name, value);
+            // some providers take their key in a header of their own, such as "api-key"
+            if (name.Contains("key", StringComparison.OrdinalIgnoreCase) || name.Contains("token", StringComparison.OrdinalIgnoreCase))
+                Log.HideKey(value);
         }
     }
 
@@ -387,6 +390,15 @@ internal static class ProviderHttp
                 return Clip(direct.GetString() ?? "");
         }
         return Clip(body);
+    }
+
+    /// <summary>The error for a successful answer without the expected content: the provider's message,
+    /// or the beginning of the answer when it has none.</summary>
+    internal static HttpRequestException UnexpectedAnswer(string body)
+    {
+        var ex = new HttpRequestException(Describe(body));
+        if (ex.Message == Clip(body)) ex.Data[ProviderErrors.QuotesAnswerDataKey] = true;
+        return ex;
     }
 
     static string Clip(string text)

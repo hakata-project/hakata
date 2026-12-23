@@ -229,6 +229,7 @@ internal sealed class VelopackInstaller : IUpdateInstaller
                 // Velopack verifies each package against the SHA-256 in RELEASES over HTTPS here;
                 // it reports 0-100, the window works in 0-1
                 await m.DownloadUpdatesAsync(info, p => progress.Report(p / 100.0), cancellationToken).ConfigureAwait(false);
+                Log.Info($"update {info.Version} downloaded");
                 return info.Version;
             }
             catch (Exception)
@@ -253,12 +254,15 @@ internal sealed class VelopackInstaller : IUpdateInstaller
         try
         {
             if (!m.HasPendingUpdate) return false;
+            var version = m.PendingVersion;
             m.WaitExitThenApplyPending(silent: true, restart: true);
+            Log.Info($"update {version} will be installed after exit");
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Update.exe could not be armed: the caller must not exit, or the package would sit unapplied
+            Log.Warn("installing the downloaded update failed", ex);
             return false;
         }
     }
@@ -284,8 +288,9 @@ internal sealed class VelopackInstaller : IUpdateInstaller
             lock (state.Sync) state.LastInfo = null;
             return !m.HasPendingUpdate ? UpdateOutcome.Succeeded : UpdateOutcome.Failed;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("deleting the downloaded update failed", ex);
             return UpdateOutcome.Failed;
         }
     }

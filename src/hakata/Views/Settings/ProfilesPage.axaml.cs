@@ -1,6 +1,4 @@
 using System;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -193,7 +191,7 @@ public partial class ProfilesPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("cloning the profile failed", ex);
             profiles.Say(Loc.T("Settings_Profiles_Clone_Error", row.Name, ex.Message), error: true);
         }
     }
@@ -241,15 +239,7 @@ public partial class ProfilesPage : UserControl
         if (DataContext is not ProfilesViewModel profiles) return;
         var dir = profiles.Selected?.Dir;
         if (string.IsNullOrWhiteSpace(dir)) return;
-        try
-        {
-            Directory.CreateDirectory(dir);
-            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
-        }
-        catch
-        {
-            // ignore OS shell launch failures (e.g. headless test runs)
-        }
+        if (!FolderUi.Open(dir)) profiles.Say(Loc.T("Settings_OpenFolderFailed", dir), error: true);
     }
 
     async void OnSetPasswordClick(object? sender, RoutedEventArgs e) => await ExecuteSetPasswordAsync();
@@ -297,7 +287,7 @@ public partial class ProfilesPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("setting the profile password failed", ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_SetError", row.Name, ex.Message), error: true);
         }
         finally
@@ -355,7 +345,7 @@ public partial class ProfilesPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("changing the profile password failed", ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_ChangeError", row.Name, ex.Message), error: true);
         }
         finally
@@ -414,7 +404,7 @@ public partial class ProfilesPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("removing the profile password failed", ex);
             profiles.Say(Loc.T("Settings_Profiles_Password_RemoveError", row.Name, ex.Message), error: true);
         }
         finally
@@ -445,7 +435,7 @@ public partial class ProfilesPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("resetting the profile failed", ex);
             profiles.Say(Loc.T("Settings_Profiles_Reset_Error", row.Name, ex.Message), error: true);
         }
     }

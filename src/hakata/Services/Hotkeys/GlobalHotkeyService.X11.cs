@@ -64,8 +64,9 @@ public sealed partial class GlobalHotkeyService
 
             return X11Backend.TryCreate();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("connecting to the X server failed, hotkeys and pasting are off", ex);
             return null;
         }
     }
@@ -124,7 +125,14 @@ public sealed partial class GlobalHotkeyService
         }
 
         if (!backend.TryGrabHotkey(binding))
+        {
+            LogRegistration(binding.Canonical, "the X server refused it, another app may use it");
             RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical);
+        }
+        else
+        {
+            LogRegistration(binding.Canonical);
+        }
 
         RegistrationStatusChanged?.Invoke(RegistrationError);
     }
@@ -298,13 +306,13 @@ public sealed partial class GlobalHotkeyService
             }
 
             if (!await WaitForX11KeysReleasedAsync(backend, ct))
-                return false;
+                return NotPasted("the hotkey is still held");
             if (!TargetStillValid() || backend.GetActiveWindow().Id != window)
-                return false;
+                return NotPasted("the window is gone or not in front");
 
             SuppressClipboardMonitoring();
             sent = backend.SendPasteShortcut();
-            return sent;
+            return sent || NotPasted("the X server did not take the key presses");
         }
         catch (OperationCanceledException)
         {
@@ -370,8 +378,9 @@ public sealed partial class GlobalHotkeyService
             SuppressClipboardMonitoring();
             return backend.SendPasteShortcut();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (!ct.IsCancellationRequested) Log.Warn("pasting through X11 failed", ex);
             return false;
         }
     }

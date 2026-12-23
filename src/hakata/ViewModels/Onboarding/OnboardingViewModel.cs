@@ -1505,7 +1505,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("saving the first-run settings failed", ex);
         }
         Completed = true;
         CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -1552,7 +1552,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("saving the dismissed first run failed", ex);
         }
     }
 

@@ -229,6 +229,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         }
         catch (Exception ex)
         {
+            Log.Warn("installing the GNOME Shell extension failed", ex);
             return new LinuxDesktopIntegrationResult(Success: false, ErrorMessage: ex.Message, Status: GetStatus());
         }
     }
@@ -279,6 +280,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         }
         catch (Exception ex)
         {
+            Log.Warn("installing the desktop entry failed", ex);
             return new LinuxDesktopIntegrationResult(
                 Success: false,
                 ErrorMessage: ex.Message,
@@ -322,6 +324,7 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         }
         catch (Exception ex)
         {
+            Log.Warn("removing the desktop integration failed", ex);
             return new LinuxDesktopIntegrationResult(
                 Success: false,
                 ErrorMessage: ex.Message,
@@ -372,8 +375,9 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
 
             return updatedAny;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("updating the desktop entry failed", ex);
             return false;
         }
     }
@@ -384,9 +388,10 @@ public sealed class LinuxDesktopIntegration : ILinuxDesktopIntegration
         {
             shellExtension?.RefreshIfOutdated();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // The older version of the extension keeps working.
+            Log.Warn("updating the GNOME Shell extension failed", ex);
         }
     }
 

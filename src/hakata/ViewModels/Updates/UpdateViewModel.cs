@@ -192,6 +192,7 @@ internal sealed partial class UpdateViewModel : Observable, IDisposable
         {
             if (!token.IsCancellationRequested)
             {
+                Log.Warn("downloading the update failed", ex);
                 Status = ex.Message;
                 Render(UpdateViewState.DownloadFailed);
             }

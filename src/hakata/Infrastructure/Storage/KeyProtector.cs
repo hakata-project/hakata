@@ -100,15 +100,21 @@ public static class KeyProtector
                 return Encoding.UTF8.GetString(ProtectedData.Unprotect(
                     Convert.FromBase64String(stored[Marker.Length..]), Entropy, DataProtectionScope.CurrentUser));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                return "";
+                return Undecrypted(ex);
             }
         }
 
         if (OperatingSystem.IsMacOS())
             return UnprotectWithMacOsKeychain(stored, NativeMacOsKeychainBackend.Instance);
 
+        return Undecrypted();
+    }
+
+    static string Undecrypted(Exception? ex = null)
+    {
+        Log.Warn("a stored key (of a provider or of the profile) could not be decrypted", ex);
         return "";
     }
 
@@ -158,20 +164,20 @@ public static class KeyProtector
         {
             envelope = Convert.FromBase64String(stored[Marker.Length..]);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return "";
+            return Undecrypted(ex);
         }
 
         if (envelope.Length < 1 + NonceSize + TagSize || envelope[0] != MacOsEnvelopeVersion)
-            return "";
+            return Undecrypted();
 
         var masterKey = backend.TryGetMasterKey();
         if (masterKey is null || masterKey.Length != NativeMacOsKeychainBackend.MasterKeyBytes)
         {
             if (masterKey is not null)
                 CryptographicOperations.ZeroMemory(masterKey);
-            return "";
+            return Undecrypted();
         }
 
         var cipherLen = envelope.Length - (1 + NonceSize + TagSize);
@@ -185,9 +191,9 @@ public static class KeyProtector
             gcm.Decrypt(nonce, cipher, tag, plainBytes);
             return StrictUtf8.GetString(plainBytes);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return "";
+            return Undecrypted(ex);
         }
         finally
         {

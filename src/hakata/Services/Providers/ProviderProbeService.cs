@@ -85,8 +85,9 @@ internal static class ProviderProbeService
         {
             throw;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            Log.Warn($"the model list of {ProviderErrors.Host(url)} did not load in time", ex);
             timedOut = true;
         }
         catch (Exception) when (ct.IsCancellationRequested)
@@ -95,6 +96,7 @@ internal static class ProviderProbeService
         }
         catch (Exception ex)
         {
+            Log.Warn($"the model list of {ProviderErrors.Host(url)} did not load", ex);
             failure = ex;
         }
 

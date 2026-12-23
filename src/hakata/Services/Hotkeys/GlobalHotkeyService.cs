@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -93,6 +94,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
     string? lastObservedWaylandSettingHotkey;
     bool? lastObservedWaylandSettingEnabled;
     int pendingWaylandRebind;
+    string? loggedRegistration;
     bool syncingExternalWaylandHotkey;
     bool disposed;
 
@@ -180,6 +182,15 @@ public sealed partial class GlobalHotkeyService : IDisposable
     {
         if (disposed || !IsNativeWayland) return;
         Volatile.Write(ref pendingWaylandRebind, 1);
+    }
+
+    /// <summary>The settings are applied again on every save, so a result is logged only when it changes.</summary>
+    void LogRegistration(string hotkey, string? failure = null)
+    {
+        var result = failure is null ? $"hotkey {hotkey} registered" : $"hotkey {hotkey} not registered: {failure}";
+        if (Interlocked.Exchange(ref loggedRegistration, result) == result) return;
+        if (failure is null) Log.Info(result);
+        else Log.Warn(result);
     }
 
     public event Action<QuickTranslateTrigger>? QuickTranslateRequested;
@@ -338,9 +349,15 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
         var mods = (uint)binding.Modifiers | Win32Input.MOD_NOREPEAT;
         if (!Win32Input.RegisterHotKey(hostHandle, HotkeyId, mods, binding.VirtualKey))
+        {
+            LogRegistration(binding.Canonical, $"Windows error {Marshal.GetLastPInvokeError()}, another app may use it");
             RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical);
+        }
         else
+        {
+            LogRegistration(binding.Canonical);
             hotkeyRegistered = true;
+        }
 
         RegistrationStatusChanged?.Invoke(RegistrationError);
     }
@@ -459,6 +476,12 @@ public sealed partial class GlobalHotkeyService : IDisposable
         return false;
     }
 
+    static bool NotPasted(string reason)
+    {
+        Log.Debug($"not pasted: {reason}");
+        return false;
+    }
+
     public async Task<bool> PasteToWindowAsync(IntPtr targetWindow, string text, IClipboard? fallbackClipboard = null,
         uint expectedPid = 0, bool sensitive = false, bool requireForeground = false, CancellationToken ct = default)
     {
@@ -480,7 +503,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (targetWindow != IntPtr.Zero && x11Backend is not null)
         {
             if (!TryValidateX11PasteTarget(x11Backend, targetWindow, expectedPid, requireForeground, out x11OwnTarget))
-                return false;
+                return NotPasted("the window is gone or the user went to another one");
         }
         else if (targetWindow != IntPtr.Zero)
         {
@@ -489,11 +512,11 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (!IsOwnProcessWindow(targetWindow))
             {
                 if (!Win32Input.IsWindow(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-                    return false;
+                    return NotPasted("the window is gone");
                 // In background PasteResult mode, never steal focus or overwrite the clipboard if the user
                 // already switched away from the originating window while waiting on the model.
                 if (requireForeground && !Win32Input.IsTargetForeground(targetWindow))
-                    return false;
+                    return NotPasted("the user went to another window");
             }
         }
 
@@ -519,7 +542,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
 
         if (!wroteClipboard)
-            return false;
+            return NotPasted("the clipboard is not available");
 
         var seqAfterSet = OperatingSystem.IsWindows() && !isNativeWayland ? Win32Input.GetClipboardSequenceNumber() : 0u;
         SuppressClipboardMonitoring();
@@ -549,7 +572,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (requireForeground)
             {
                 if (!Win32Input.IsTargetForeground(targetWindow))
-                    return false;
+                    return NotPasted("the user went to another window");
             }
             else
             {
@@ -567,14 +590,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 }
 
                 if (disposed || ct.IsCancellationRequested || !Win32Input.IsTargetForeground(targetWindow) || !Win32Input.IsTargetWindowMatchingPid(targetWindow, expectedPid))
-                    return false;
+                    return NotPasted("the window did not come to the front");
             }
 
             if (disposed || ct.IsCancellationRequested)
                 return false;
 
             sent = Win32Input.SendPasteShortcut();
-            return sent;
+            return sent || NotPasted("Windows did not take the key presses");
         }
         catch (OperationCanceledException)
         {
@@ -639,7 +662,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             }
             catch (Exception ex)
             {
-                Program.LogCrash(ex);
+                Log.Error("the global hotkey failed", ex);
             }
         }
         else if (msg == Win32Input.WM_INPUT)
@@ -662,7 +685,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("hotkey or clipboard handling failed", ex);
         }
     }
 
@@ -723,12 +746,16 @@ public sealed partial class GlobalHotkeyService : IDisposable
         SuppressClipboardMonitoring(TimeSpan.FromMilliseconds(900));
         var seqBefore = Win32Input.GetClipboardSequenceNumber();
         if (!Win32Input.SendCopyShortcut())
+        {
+            Log.Debug("no selected text: Windows did not take the key presses");
             return "";
+        }
 
         var changed = await WaitForClipboardChangeAsync(seqBefore, maxAttempts: 10,
             () => disposed || hotkeyCaptureGen != gen || hostWindow is null);
         if (!changed)
         {
+            Log.Debug("no selected text: the app did not copy anything");
             // Restore if the copy actually landed (including late arrival or after supersession by a newer press).
             if (!disposed)
             {
@@ -1207,7 +1234,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
 
         if (macOsHotkeyBackend is null || !macOsHotkeyBackend.Register(binding))
+        {
+            LogRegistration(binding.Canonical, "macOS refused it");
             RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", GlobalHotkeyParser.FormatDisplay(binding.Canonical, isMacOs: true));
+        }
+        else
+        {
+            LogRegistration(binding.Canonical);
+        }
 
         RegistrationStatusChanged?.Invoke(RegistrationError);
     }
@@ -1431,7 +1465,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (targetWindow != IntPtr.Zero)
         {
             if (!IsMacOsAccessibilityGranted())
-                return false;
+                return NotPasted("the Accessibility permission is missing");
 
             var rawPid = expectedPid != 0
                 ? expectedPid
@@ -1441,7 +1475,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
             pid = rawPid;
             if (requireForeground && !MacOsInput.IsTargetProcessFrontmost(pid))
-                return false;
+                return NotPasted("the user went to another app");
         }
 
         if (disposed || ct.IsCancellationRequested)
@@ -1463,7 +1497,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
         else
         {
-            return false;
+            return NotPasted("the clipboard is not available");
         }
 
         SuppressClipboardMonitoring();
@@ -1491,7 +1525,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (requireForeground)
             {
                 if (!MacOsInput.IsTargetProcessFrontmost(pid))
-                    return false;
+                    return NotPasted("the user went to another app");
             }
             else
             {
@@ -1510,14 +1544,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 }
 
                 if (disposed || ct.IsCancellationRequested || !MacOsInput.IsTargetProcessFrontmost(pid))
-                    return false;
+                    return NotPasted("the app did not come to the front");
             }
 
             if (disposed || ct.IsCancellationRequested)
                 return false;
 
             sent = MacOsInput.SendPasteShortcut();
-            return sent;
+            return sent || NotPasted("macOS did not take the key presses");
         }
         catch (OperationCanceledException)
         {
@@ -1670,7 +1704,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("a Wayland task failed", ex);
         }
         finally
         {
@@ -1811,6 +1845,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             }
 
             var (failureKind, effectiveError) = ClassifyPortalResult(portal, bound);
+            LogRegistration(binding.Canonical, bound ? null : $"portal result {failureKind}");
             DispatchRegistrationState(failureKind, effectiveError);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -1821,7 +1856,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("applying the hotkey settings through the portal failed", ex);
         }
         finally
         {
@@ -1887,6 +1922,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (!registered)
             {
                 var (regFailureKind, regError) = ClassifyPortalResult(portal, bound: false);
+                LogRegistration(binding.Canonical, $"portal result {regFailureKind}");
                 DispatchRegistrationState(regFailureKind, regError);
                 return false;
             }
@@ -1912,6 +1948,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             }
 
             var (failureKind, effectiveError) = ClassifyPortalResult(portal, bound);
+            LogRegistration(binding.Canonical, bound ? null : $"portal result {failureKind}");
             DispatchRegistrationState(failureKind, effectiveError);
             return bound;
         }
@@ -1925,7 +1962,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("registering the hotkey through the portal failed", ex);
             return false;
         }
         finally
@@ -2056,9 +2093,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 settingsService.Settings.GlobalHotkey = canonical;
                 settingsService.Save();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Best-effort persistence when syncing a desktop-assigned shortcut.
+                Log.Warn("saving the hotkey chosen by the desktop failed", ex);
             }
             finally
             {
@@ -2169,8 +2207,9 @@ public sealed partial class GlobalHotkeyService : IDisposable
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("reading the selected text through the desktop extension failed", ex);
             return null;
         }
     }
@@ -2198,8 +2237,9 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 return false;
             return await remoteDesktop.EnsureSessionAsync(ct: ct).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (!ct.IsCancellationRequested) Log.Warn("preparing to paste through the desktop failed", ex);
             return false;
         }
     }
@@ -2242,8 +2282,9 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
             return await remoteDesktop.SendPasteAsync(ct: ct).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (!ct.IsCancellationRequested) Log.Warn("pasting through the desktop failed", ex);
             return false;
         }
     }

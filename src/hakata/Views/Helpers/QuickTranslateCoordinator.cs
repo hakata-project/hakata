@@ -434,8 +434,7 @@ internal sealed class QuickTranslateCoordinator
                     }
                     if (shellPasteResult == ShellPasteResult.NotPasted)
                     {
-                        vm.Status = Loc.T("Main_QuickPasteFailed");
-                        vm.IsError = true;
+                        ReportPasteFailure(vm);
                     }
                     else if (waylandClipboardCopyMode || isMacOsClipboardCopyMode)
                     {
@@ -473,8 +472,7 @@ internal sealed class QuickTranslateCoordinator
                             FinishToast(toast, toastText);
                             return;
                         }
-                        vm.Status = Loc.T("Main_QuickPasteFailed");
-                        vm.IsError = true;
+                        ReportPasteFailure(vm);
                     }
                     else
                     {
@@ -498,8 +496,7 @@ internal sealed class QuickTranslateCoordinator
                             FinishToast(toast, Loc.T("Quick_ToastPasted"));
                             return;
                         }
-                        vm.Status = Loc.T("Main_QuickPasteFailed");
-                        vm.IsError = true;
+                        ReportPasteFailure(vm);
                     }
                 }
                 else if (!vm.IsError &&
@@ -694,6 +691,13 @@ internal sealed class QuickTranslateCoordinator
         placement = hotkeyService!.PlaceToastViaShell(
             QuickStatusToastWindow.WindowTitle, text, userWindowId, () => toast.IsClosed);
         return toast;
+    }
+
+    static void ReportPasteFailure(QuickTranslateViewModel vm)
+    {
+        Log.Warn("the translation was not pasted into the other app");
+        vm.Status = Loc.T("Main_QuickPasteFailed");
+        vm.IsError = true;
     }
 
     void FinishToast(QuickStatusToastWindow toast, string text)

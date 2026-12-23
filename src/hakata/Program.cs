@@ -2,7 +2,6 @@ using Avalonia;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Infrastructure;
@@ -147,10 +146,6 @@ class Program
     /// for a hot profile switch. The OS releases whatever it holds on exit or crash.</summary>
     internal static readonly InstanceGuard Guard = new();
 
-    /// <summary>The active profile's crash.log; re-pointed on a committed hot-swap. Empty before
-    /// Main runs; LogCrash then computes the path from AppSettings.Dir.</summary>
-    internal static string CrashLogPath = "";
-
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
@@ -228,7 +223,7 @@ class Program
                 Environment.SetEnvironmentVariable("HAKATA_PROFILE_AUTO", "1");
         }
 
-        CrashLogPath = Path.Combine(activeDir, CrashLogFileName);
+        Log.Use(activeDir);
         var wantQuickTranslate = HasQuickTranslateArg(args);
         // Only retry when launched via an internal profile relaunch that may race the parent's exit;
         // a normal user shortcut click raises the running window immediately with zero delay.
@@ -257,48 +252,10 @@ class Program
 
     static int Run(string[] args)
     {
-        // the app has no dialog to show a crash in: one line per failure in the app data folder
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
-        TaskScheduler.UnobservedTaskException += (_, e) => { LogCrash(e.Exception); e.SetObserved(); };
+        // the app has no dialog to show a crash in: it goes to the log
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("crash", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("unobserved task exception", e.Exception); e.SetObserved(); };
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-    }
-
-    internal const string CrashLogFileName = "crash.log";
-
-    internal static string ResolveCrashLogPath() =>
-        CrashLogPath is { Length: > 0 } captured ? captured : Path.Combine(AppSettings.Dir, CrashLogFileName);
-
-    internal static void LogCrash(Exception? ex)
-    {
-        try
-        {
-            var path = ResolveCrashLogPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // one file per era: a steady crash loop must not fill the disk
-            if (File.Exists(path) && new FileInfo(path).Length > 1_000_000)
-            {
-                File.Move(path, path + ".old", overwrite: true);
-                StoreFile.RestrictFile(path + ".old"); // the rotated log carries the same traces
-            }
-            // traces can embed a ?api_key= URL or userinfo: scrub before writing and set 0600 on the handle
-            var msg = ScrubCrashText(ex?.Message);
-            var stack = ScrubCrashText(ex?.StackTrace);
-            StoreFile.AppendRestricted(path,
-                $"{DateTime.UtcNow:O} {ex?.GetType().Name}: {msg}{Environment.NewLine}{stack}{Environment.NewLine}{Environment.NewLine}");
-            StoreFile.RestrictFile(path); // stack traces name paths; other users read nothing here
-        }
-        catch (Exception)
-        {
-            // a crash that cannot be logged is still a crash
-        }
-    }
-
-    internal static string ScrubCrashText(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return "";
-        var scrubbed = Regex.Replace(text, @"(https?://)[^/\s:@]+:[^/\s@]+@", "$1***@", RegexOptions.IgnoreCase);
-        scrubbed = Regex.Replace(scrubbed, @"(https?://[^\s?#""']+)\?[^\s#""']+", "$1?[REDACTED]", RegexOptions.IgnoreCase);
-        return scrubbed;
     }
 
     /// <summary>True when the directory's Unix mode allows group members or other users to write it.
@@ -318,20 +275,6 @@ class Program
     /// trusted as this user's settings/history. Always false on Windows and for a missing dir.</summary>
     internal static bool HomeUntrusted(string dir) =>
         HomeWritableByOthers(dir) || StoreFile.DirNotWritableByCurrentUser(dir);
-
-    /// <summary>One note line into a log (crash.log): a log that cannot be written must never throw.</summary>
-    internal static void LogNote(string path, string message)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            StoreFile.AppendRestricted(path, $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
-        }
-        catch (Exception)
-        {
-            // a note that cannot be logged is not worth failing the caller for
-        }
-    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

@@ -170,6 +170,51 @@
             </Border>
           </StackPanel>
         </c:SettingsSection>
+
+        <c:SettingsSection Icon="TextBoxSearchOutline"
+                           Header="{loc:Tr Settings_About_Diagnostics_Header}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow Title="{loc:Tr Settings_About_LogLevel_Title}"
+                           Description="{loc:Tr Settings_About_LogLevel_Desc}">
+              <c:SearchablePicker x:Name="LogLevelBox" Width="310" ShowSearch="False"
+                                  ItemsSource="{x:Static vm:AboutViewModel.LogLevelChoices}"
+                                  SelectedItem="{Binding SelectedLogLevel, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_About_LogLevel_Title}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AboutViewModel+LogLevelChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+
+            <Border Classes="infoCallout" IsVisible="{Binding IsMaxLogLevel}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <mi:MaterialIcon Kind="AlertOutline" IconSize="14"
+                                 Foreground="{DynamicResource Danger}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="hint" TextWrapping="Wrap"
+                           Text="{loc:Tr Settings_About_LogLevel_MaxWarning}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+
+            <c:SettingsRow Title="{loc:Tr Settings_About_Logs_Title}"
+                           Description="{loc:Tr Settings_About_Logs_Desc}">
+              <c:IconButton x:Name="OpenLogsButton" Classes="settings" Icon="FolderOpenOutline"
+                            Label="{loc:Tr Settings_About_Logs_Open}"
+                            Click="OnOpenLogsClick"
+                            AutomationProperties.Name="{loc:Tr Settings_About_Logs_Open}"/>
+            </c:SettingsRow>
+
+            <Border Classes="statusBanner error" IsVisible="{Binding HasLogFolderError}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <mi:MaterialIcon Kind="AlertCircleOutline" IconSize="14" Classes="statusBannerIcon error"/>
+                <TextBlock Grid.Column="1" Classes="hint error" TextWrapping="Wrap"
+                           Text="{Binding LogFolderError}" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </c:SettingsSection>
       </StackPanel>
     </ScrollViewer>
   </Grid>

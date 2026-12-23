@@ -63,9 +63,10 @@ internal sealed class FileRemoteDesktopTokenStore : IRemoteDesktopTokenStore
             StoreFile.EnsurePrivateDir(Path.GetDirectoryName(path)!);
             StoreFile.WriteAtomicRestrictedText(path, token.Trim());
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Best-effort token persistence; next launch will prompt once again.
+            Log.Warn("saving the desktop permission to paste failed", ex);
         }
     }
 
@@ -187,8 +188,9 @@ internal sealed class XdgPortalRemoteDesktopClient(
         {
             return false;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("the RemoteDesktop portal failed", ex);
             blockedUntil = now() + UnavailableCacheDuration;
             await CloseSessionLockedAsync(CancellationToken.None).ConfigureAwait(false);
             return false;
@@ -238,8 +240,9 @@ internal sealed class XdgPortalRemoteDesktopClient(
                 lastPasteUtc = now();
                 return true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("sending the paste keys failed", ex);
                 // Session may have been revoked or closed by the compositor; drop it and fail cleanly.
                 await CloseSessionLockedAsync(CancellationToken.None).ConfigureAwait(false);
                 blockedUntil = now() + UnavailableCacheDuration;
@@ -250,8 +253,9 @@ internal sealed class XdgPortalRemoteDesktopClient(
         {
             return false;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Warn("the RemoteDesktop portal failed", ex);
             blockedUntil = now() + UnavailableCacheDuration;
             await CloseSessionLockedAsync(CancellationToken.None).ConfigureAwait(false);
             return false;
@@ -299,6 +303,7 @@ internal sealed class XdgPortalRemoteDesktopClient(
         var selectResp = await transport!.SelectKeyboardDeviceAsync(session, $"hkt_rd_{pid}_{c2}", savedToken, ct).ConfigureAwait(false);
         if (selectResp != 0)
         {
+            Log.Warn($"the desktop refused keyboard access, answer {selectResp}");
             await SafeCloseAsync(session).ConfigureAwait(false);
             blockedUntil = now() + UnavailableCacheDuration;
             return false;
@@ -308,6 +313,7 @@ internal sealed class XdgPortalRemoteDesktopClient(
         var (startResp, newToken) = await transport.StartSessionAsync(session, parentWindow ?? "", $"hkt_rd_{pid}_{c3}", ct).ConfigureAwait(false);
         if (startResp != 0)
         {
+            Log.Warn($"the desktop did not allow pasting, answer {startResp}{(startResp == 1 ? " (cancelled by the user)" : "")}");
             await SafeCloseAsync(session).ConfigureAwait(false);
             if (startResp == 1)
             {

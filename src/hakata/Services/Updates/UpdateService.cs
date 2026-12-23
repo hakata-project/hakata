@@ -70,6 +70,7 @@ internal sealed class UpdateService : IUpdateService
             {
                 var version = await installer.CheckAsync(cts.Token).ConfigureAwait(false);
                 if (version is null) return null;
+                Log.Info($"update {version} found");
 
                 var (tag, url, notes) = await FetchReleaseMetadataAsync(version, cts.Token, cancellationToken).ConfigureAwait(false);
                 return new UpdateResponse(tag, url, notes);
@@ -77,6 +78,7 @@ internal sealed class UpdateService : IUpdateService
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException
                 && installer.StageBlockReason == UpdateStageBlockReason.ReadOnlyLocation)
             {
+                Log.Warn("updates cannot be installed from this location, only the release page is offered", ex);
                 // Velopack's UpdateManager.CheckForUpdatesAsync calls GetOrCreateStagedUserId() -> PackagesDir
                 // and throws when /var/tmp/velopack is unwritable; fall through to the GitHub latest-release
                 // endpoint so UpdaterWindow can surface InfoReadOnly with the release link.
@@ -88,7 +90,9 @@ internal sealed class UpdateService : IUpdateService
         var release = metadata.WantsBetas(settings)
             ? await FetchNewestReleaseAsync(cts.Token).ConfigureAwait(false)
             : await FetchLatestStableAsync(cts.Token).ConfigureAwait(false);
-        return release is not null && release.Version > metadata.Version ? release.Response : null;
+        if (release is null || release.Version <= metadata.Version) return null;
+        Log.Info($"update {release.Version} found");
+        return release.Response;
     }
 
     public async Task<UpdateResponse?> FindStableRelease(CancellationToken cancellationToken)

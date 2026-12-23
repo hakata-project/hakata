@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Read the latest published release and compare it with this build</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>Return to the stable version</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>Open the GNU Affero General Public License v3 page in your browser</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>How much the app writes to its log files</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>Errors only</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>Maximum, with requests to models</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>The texts you translate will be saved unencrypted in requests.log, even if the profile is protected by a password. The file stays after you change the level: delete it yourself when you no longer need it.</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>Log level</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>Errors and warnings</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>Attach hakata.log to a bug report: it does not contain your texts</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>Open logs</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>Log files</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>This build has no release feed configured yet, so the check has nothing to read.</value>
@@ -2114,6 +2150,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>Wording style</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>Could not open the folder: {0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>No presets yet.</value>

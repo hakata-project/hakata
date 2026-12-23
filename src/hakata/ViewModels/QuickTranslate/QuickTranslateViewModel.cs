@@ -430,7 +430,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("waiting to save the edited translation failed", ex);
             return;
         }
         if (token.IsCancellationRequested || disposed) return;
@@ -632,7 +632,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("Quick Translate failed", ex);
         }
     }
 
@@ -1504,7 +1504,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("transliteration in Quick Translate failed", ex);
         }
     }
 
@@ -1860,7 +1860,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
             }
             catch (Exception ex)
             {
-                Program.LogCrash(ex);
+                Log.Error("pasting the translation failed", ex);
                 ok = false;
             }
             finally

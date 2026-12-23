@@ -282,11 +282,14 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     }
 
     // a status line that names the fix; the raw provider detail stays on the tooltip
-    void ReportError(Exception ex) =>
+    void ReportError(Exception ex)
+    {
+        Log.Warn($"reading aloud failed, model {settings.EffectiveSoundModel} at {ProviderErrors.Host(RequestUrl() ?? "")}", ex);
         status.Error(
             ProviderErrors.StatusMessage(ex, Loc.T("VM_Speak_WhatSound"), RequestUrl()),
             ex.Message,
             ProviderErrors.SettingsTabForSpeech(ex, hasCustomUrl: !string.IsNullOrWhiteSpace(settings.SoundUrl)));
+    }
 
     async Task Run(bool force)
     {
@@ -367,6 +370,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
+                    Log.Warn("playing the sound failed", ex);
                     if (!disposed)
                         status.Error(Loc.T("VM_Speak_DeviceError"), ex.Message);
                     return;

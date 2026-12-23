@@ -228,7 +228,7 @@ internal static class SingleInstanceBridge
                             currentDir,
                             (command, activationToken) => HandleLinuxCommand(desktop, command, activationToken),
                             out var server,
-                            logDiagnostic: msg => Program.LogNote(Program.ResolveCrashLogPath(), msg)))
+                            logDiagnostic: msg => Log.Warn(msg)))
                         {
                             activeServer = server;
                             boundDir = currentDir;
@@ -300,7 +300,7 @@ internal static class SingleInstanceBridge
                             currentDir,
                             command => HandleMacOsCommand(desktop, command),
                             out var server,
-                            logDiagnostic: msg => Program.LogNote(Program.ResolveCrashLogPath(), msg)))
+                            logDiagnostic: msg => Log.Warn(msg)))
                         {
                             activeServer = server;
                             boundDir = currentDir;

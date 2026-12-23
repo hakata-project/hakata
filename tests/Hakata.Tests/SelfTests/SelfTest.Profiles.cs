@@ -52,22 +52,23 @@ public partial class SelfTest
         // produced here in the first place.
         if (Environment.UserName == "root") return;
         var baseDir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
-        var savedCrash = Program.CrashLogPath;
+        var logRoot = Path.Combine(Path.GetTempPath(), "hakata-test-log-" + Guid.NewGuid().ToString("n"));
         try
         {
             Profiles.Create(baseDir, "A");
             // read-execute only: even the owner cannot write, which is what a read-only mount looks like
             const UnixFileMode ReadOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
             File.SetUnixFileMode(baseDir, ReadOnly);
-            var log = Path.Combine(Path.GetTempPath(), "hakata-test-log-" + Guid.NewGuid().ToString("n"));
-            Program.CrashLogPath = log;
+            Log.Use(logRoot);
+            var log = Path.Combine(Log.Dir!, Log.FileName);
             await App.SetActivePointerAsync(baseDir, "A"); // must not throw
             Assert.True(File.Exists(log) && File.ReadAllText(log).Contains("active-profile pointer not updated"),
                 "startup guard: a pointer write against a read-only base dir is logged, not thrown");
         }
         finally
         {
-            Program.CrashLogPath = savedCrash;
+            Log.Dir = null;
+            if (Directory.Exists(logRoot)) Directory.Delete(logRoot, recursive: true);
             File.SetUnixFileMode(baseDir, OwnerOnly); // restore write access so the tree can be removed
             Directory.Delete(baseDir, recursive: true);
         }

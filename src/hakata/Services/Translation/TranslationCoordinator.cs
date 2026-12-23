@@ -293,6 +293,11 @@ public sealed class TranslationCoordinator(
             var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory, mainRoute);
             return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, finalUsage, anyTruncated);
         }
+        catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
+        {
+            LogFailure("translation", routeOverride ?? settings.Route(tier), ex);
+            throw;
+        }
         finally
         {
             EndSlot(mainSlot, runCts);
@@ -318,23 +323,31 @@ public sealed class TranslationCoordinator(
             flush();
     }
 
-    Task<T> RunExtraAsync<T>(CtsSlot slot, Func<CancellationToken, Task<T>> work) =>
+    static void LogFailure(string action, ProviderRoute route, Exception ex) =>
+        Log.Warn($"{action} failed, model {route.Model} at {ProviderErrors.Host(route.BaseUrl)}", ex);
+
+    Task<T> RunExtraAsync<T>(string action, CtsSlot slot, ProviderRoute route, Func<CancellationToken, Task<T>> work) =>
         TrackAsync(async () =>
         {
             using var runCts = BeginExtra(slot);
             try { return await work(runCts.Token); }
+            catch (Exception ex) when (!runCts.IsCancellationRequested)
+            {
+                LogFailure(action, route, ex);
+                throw;
+            }
             finally { EndSlot(slot, runCts); }
         });
 
     public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
         string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
-        RunExtraAsync(altSlot, ct => routeOverride is not null
+        RunExtraAsync("alternatives", altSlot, routeOverride ?? settings.Route(settings.Tier), ct => routeOverride is not null
             ? provider.AlternativesWithRouteAsync(source, existing, from, to, routeOverride, ct, onUsage)
             : provider.AlternativesAsync(source, existing, from, to, ct, onUsage));
 
     public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to,
         Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, InsightRequestOptions? insightOptions = null) =>
-        RunExtraAsync(insightsSlot, ct => insightOptions is not null
+        RunExtraAsync("word insights", insightsSlot, routeOverride ?? settings.Route(settings.Tier), ct => insightOptions is not null
             ? provider.InsightsWithOptionsAsync(source, output, from, to, insightOptions, routeOverride, ct, onUsage)
             : routeOverride is not null
                 ? provider.InsightsWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage)
@@ -342,14 +355,14 @@ public sealed class TranslationCoordinator(
 
     public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
         string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, string targetSpot = "") =>
-        RunExtraAsync(applyInsightSlot, ct => targetSpot.Length > 0
+        RunExtraAsync("applying a word insight", applyInsightSlot, routeOverride ?? settings.Route(settings.Tier), ct => targetSpot.Length > 0
             ? provider.ApplyInsightAtSpotAsync(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot, from, to, routeOverride, ct, onUsage)
             : routeOverride is not null
                 ? provider.ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
                 : provider.ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage));
 
     public Task<string> BackTranslateAsync(string source, string translation, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
-        RunExtraAsync(backTranslateSlot, ct => routeOverride is not null
+        RunExtraAsync("back-translation", backTranslateSlot, routeOverride ?? settings.Route(settings.Tier), ct => routeOverride is not null
             ? provider.BackTranslateWithRouteAsync(source, translation, from, to, routeOverride, ct, onUsage)
             : provider.BackTranslateAsync(source, translation, from, to, ct, onUsage));
 
@@ -360,7 +373,7 @@ public sealed class TranslationCoordinator(
     public Task<(string Source, string Translation)> TransliterationAsync(
         string source, string output, string from, string to, Action<TokenUsage>? onUsage = null,
         ProviderRoute? routeOverride = null, bool useRouteOverride = false, Action<ProviderRoute>? onRouteUsed = null) =>
-        RunExtraAsync(auxSlot, async ct =>
+        RunExtraAsync("transliteration", auxSlot, routeOverride ?? settings.Route(QualityTier.Basic), async ct =>
         {
             if (useRouteOverride && routeOverride is not null)
             {

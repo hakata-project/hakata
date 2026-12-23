@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -50,6 +52,12 @@ public sealed partial class AboutViewModel : Observable, IDisposable
     /// <summary>Persisted at Save: open the release notes once after an update.</summary>
     [ObservableProperty] private bool showNotesAfterUpdate;
 
+    /// <summary>Persisted at Save: how much goes to the log files.</summary>
+    [ObservableProperty] private LogLevelChoice selectedLogLevel;
+
+    /// <summary>Shown beside the "Open logs" button when the folder did not open.</summary>
+    [ObservableProperty] private string logFolderError = "";
+
     /// <summary>Whether betas are offered. Unlike the rest of the dialog it is saved right away, because
     /// the update check that follows reads it.</summary>
     [ObservableProperty] private bool receiveBetas;
@@ -68,6 +76,7 @@ public sealed partial class AboutViewModel : Observable, IDisposable
         this.saveChannel = saveChannel;
         autoCheck = settings.CheckUpdatesOnLaunch;
         showNotesAfterUpdate = settings.ShowNotesAfterUpdate;
+        selectedLogLevel = LogLevelChoices.First(c => c.Value == settings.LogLevel);
         receiveBetas = metadata.WantsBetas(settings);
         if (initialUpdate is not null && metadata.APILink.Length > 0 &&
             !IsSameTag(initialUpdate.Tag, settings.IgnoredUpdateTag))
@@ -77,6 +86,21 @@ public sealed partial class AboutViewModel : Observable, IDisposable
         Loc.BindProperties(this, nameof(VersionLabel), nameof(LicenseLabel), nameof(Copyright),
             nameof(UpdateSummary), nameof(CheckButtonLabel));
     }
+
+    public sealed class LogLevelChoice(LogLevel value, string labelKey) : LocChoice<LogLevel>(value, labelKey);
+
+    public static IReadOnlyList<LogLevelChoice> LogLevelChoices { get; } =
+    [
+        new(LogLevel.None, "Settings_About_LogLevel_None"),
+        new(LogLevel.Errors, "Settings_About_LogLevel_Errors"),
+        new(LogLevel.Warnings, "Settings_About_LogLevel_Warnings"),
+        new(LogLevel.Normal, "Settings_About_LogLevel_Normal"),
+        new(LogLevel.Max, "Settings_About_LogLevel_Max"),
+    ];
+
+    /// <summary>This level writes the translated texts to a file, so the page warns about it.</summary>
+    public bool IsMaxLogLevel => SelectedLogLevel?.Value == LogLevel.Max;
+    public bool HasLogFolderError => LogFolderError.Length > 0;
 
     public string SoftwareName => metadata.Title;
     public string VersionLabel => "v" + metadata.Version;
@@ -110,6 +134,8 @@ public sealed partial class AboutViewModel : Observable, IDisposable
         : Loc.T("SettingsVM_About_UpdateAvailable", update.Tag.TrimStart('v', 'V'), VersionLabel);
 
     partial void OnStatusChanged(string value) => Notify(nameof(HasStatus));
+    partial void OnSelectedLogLevelChanged(LogLevelChoice value) => Notify(nameof(IsMaxLogLevel));
+    partial void OnLogFolderErrorChanged(string value) => Notify(nameof(HasLogFolderError));
     partial void OnStatusIsErrorChanged(bool value) => Notify(nameof(CheckButtonLabel));
     partial void OnIsCheckingChanged(bool value)
     {
@@ -260,41 +286,39 @@ public sealed partial class AboutViewModel : Observable, IDisposable
         {
             // Window closed or check superseded: leave state quiet.
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
-            SetUpdate(null);
-            StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_TimedOut");
+            ReportCheckFailure(Loc.T("SettingsVM_About_TimedOut"), ex);
         }
-        catch (TimeoutException)
+        catch (TimeoutException ex)
         {
-            SetUpdate(null);
-            StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_TimedOut");
+            ReportCheckFailure(Loc.T("SettingsVM_About_TimedOut"), ex);
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException)
         {
-            SetUpdate(null);
-            StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_NoInternet");
+            ReportCheckFailure(Loc.T("SettingsVM_About_NoInternet"), ex);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            SetUpdate(null);
-            StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_RepoUnreachable");
+            ReportCheckFailure(Loc.T("SettingsVM_About_RepoUnreachable"), ex);
         }
         catch (Exception ex)
         {
-            SetUpdate(null);
-            StatusIsError = true;
-            Status = Loc.T("SettingsVM_About_CheckFailed", ex.Message);
+            ReportCheckFailure(Loc.T("SettingsVM_About_CheckFailed", ex.Message), ex);
         }
         finally
         {
             if (!disposed)
                 IsChecking = false;
         }
+    }
+
+    void ReportCheckFailure(string message, Exception ex)
+    {
+        Log.Warn("the update check failed", ex);
+        SetUpdate(null);
+        StatusIsError = true;
+        Status = message;
     }
 
     [RelayCommand]

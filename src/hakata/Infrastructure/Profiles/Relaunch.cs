@@ -23,9 +23,10 @@ public static class Relaunch
             // is set, so the child stays in the parent's base dir and the arg cannot misresolve there
             Process.Start(start);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // a failed relaunch must not crash the app
+            Log.Warn("starting another copy of the app failed", ex);
         }
     }
 

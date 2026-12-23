@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia;
@@ -129,11 +130,31 @@ public static class ModalUi
     }
 }
 
-/// <summary>Runs a dialog action and logs the crash instead of letting it escape an async void handler.</summary>
+/// <summary>Opens a folder in the file manager of the system.</summary>
+public static class FolderUi
+{
+    /// <summary>Creates the folder when it is missing. False when it cannot be opened.</summary>
+    public static bool Open(string dir)
+    {
+        try
+        {
+            StoreFile.EnsurePrivateDir(dir);
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"opening the folder {dir} failed", ex);
+            return false;
+        }
+    }
+}
+
+/// <summary>Runs a dialog action and logs the failure instead of letting it escape an async void handler.</summary>
 public static class SafeUi
 {
     public static async Task Guard(Func<Task> action)
     {
-        try { await action(); } catch (Exception ex) { Program.LogCrash(ex); }
+        try { await action(); } catch (Exception ex) { Log.Error("a dialog failed", ex); }
     }
 }

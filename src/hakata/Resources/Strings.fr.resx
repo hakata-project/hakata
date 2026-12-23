@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Consulter la dernière version publiée et la comparer à cette compilation</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>Diagnostic</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>Revenir à la version stable</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>Ouvrir la page de la licence GNU Affero General Public License v3 dans votre navigateur</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>Quantité d’informations écrites dans les fichiers journaux</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>Erreurs uniquement</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>Maximum, avec les requêtes aux modèles</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>Les textes que vous traduisez seront enregistrés en clair dans requests.log, même si le profil est protégé par un mot de passe. Le fichier reste après un changement de niveau : supprimez-le vous-même quand vous n’en avez plus besoin.</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>Niveau de journalisation</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>Erreurs et avertissements</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>Joignez hakata.log à un rapport de bug : il ne contient pas vos textes</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>Ouvrir les journaux</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>Fichiers journaux</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>Cette compilation n'a pas encore de fil de versions configuré ; la vérification n'a rien à consulter.</value>
@@ -2114,6 +2150,9 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>Style de formulation</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>Impossible d’ouvrir le dossier : {0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>Aucun préréglage pour le moment.</value>

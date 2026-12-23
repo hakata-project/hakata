@@ -12,7 +12,7 @@ namespace Hakata.Infrastructure;
 internal static class StoreFile
 {
     /// <summary>
-    /// Owner-only file mode (0600) off Windows, for stores this app creates beside settings.json: the history database, the sound cache and the crash log carry private content too.
+    /// Owner-only file mode (0600) off Windows, for stores this app creates beside settings.json: the history database, the sound cache and the logs carry private content too.
     /// </summary>
     internal static void RestrictFile(string path)
     {

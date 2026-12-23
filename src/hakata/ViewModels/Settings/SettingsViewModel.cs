@@ -966,7 +966,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         };
         About.PropertyChanged += (_, e) =>
         {
-            if (!loading && e.PropertyName is nameof(AboutViewModel.AutoCheck) or nameof(AboutViewModel.ShowNotesAfterUpdate)) RefreshDirty();
+            if (!loading && e.PropertyName is nameof(AboutViewModel.AutoCheck) or nameof(AboutViewModel.ShowNotesAfterUpdate)
+                or nameof(AboutViewModel.SelectedLogLevel))
+                RefreshDirty();
         };
         RefreshSoundVoices(); // seeds the voice picker before the catalog answers
         if (Providers.HasLoadedAnyCatalog)

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -65,6 +66,9 @@ public partial class App : Application, IProfileSwitcher
                     desktop.Shutdown();
                     return;
                 }
+                Log.Info($"Hakata {new AppMetadata().Version} started: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, " +
+                    RuntimeInformation.FrameworkDescription +
+                    (OperatingSystem.IsLinux() ? $", display server {LinuxSession.CurrentCapabilities.DisplayServer}" : ""));
                 var mainWindow = services.GetRequiredService<MainWindow>();
                 var settingsService = services.GetRequiredService<SettingsService>();
                 var profileName = Profiles.ActiveNameForDir(Profiles.BaseDir, AppSettings.Dir);
@@ -108,6 +112,7 @@ public partial class App : Application, IProfileSwitcher
                     trayController?.Dispose();
                     trayController = null;
                     services?.Dispose();
+                    Log.Info("exit");
                 };
                 SingleInstanceBridge.ListenForSecondInstance(desktop);
                 RunUpdateTasksInBackground(mainWindow, services);
@@ -115,7 +120,7 @@ public partial class App : Application, IProfileSwitcher
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("startup failed", ex);
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
                 desktop.Shutdown(1);
         }
@@ -172,9 +177,10 @@ public partial class App : Application, IProfileSwitcher
                 });
             });
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // release notes must never interrupt startup
+            Log.Warn("the release notes did not load", ex);
         }
     }
 
@@ -217,9 +223,10 @@ public partial class App : Application, IProfileSwitcher
                 }, settingsService.Settings);
             });
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // a background check must never interrupt startup
+            Log.Warn("the update check at launch failed", ex);
         }
     }
 

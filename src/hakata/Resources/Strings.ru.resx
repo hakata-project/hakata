@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Проверить последний опубликованный выпуск и сравнить с текущей сборкой</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>Диагностика</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>Вернуться на стабильную версию</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>Открыть страницу лицензии GNU Affero General Public License v3 в браузере</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>Сколько приложение записывает в файлы логов</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>Только ошибки</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>Максимум, с запросами к моделям</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>Переводимые тексты будут сохраняться в requests.log незашифрованными, даже если профиль защищён паролем. Файл останется и после смены уровня: удалите его сами, когда он станет не нужен.</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>Выключено</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>Обычный</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>Уровень логов</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>Ошибки и предупреждения</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>Приложите hakata.log к сообщению об ошибке: ваших текстов в нём нет</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>Открыть логи</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>Файлы логов</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>В этой сборке ещё не настроен источник обновлений, поэтому проверять нечего.</value>
@@ -2114,6 +2150,9 @@
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>Стиль формулировок</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>Не удалось открыть папку: {0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>Пресетов пока нет.</value>

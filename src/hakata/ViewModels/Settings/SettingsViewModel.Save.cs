@@ -140,6 +140,8 @@ public sealed partial class SettingsViewModel
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
         settings.ShowNotesAfterUpdate = About.ShowNotesAfterUpdate;
+        settings.LogLevel = About.SelectedLogLevel.Value;
+        Log.Level = settings.LogLevel;
         settings.Theme = SelectedTheme.Value;
         themeApplier?.Apply(settings.Theme);
         settings.UiLanguage = SelectedUiLanguage.Code;
@@ -199,6 +201,7 @@ public sealed partial class SettingsViewModel
             // the fields above already mutated the live settings, so the app runs on the new config
             // while the disk keeps the old file: say so, and republish the header model label the
             // way a successful write does (RefreshProviderLabel after PickModel or a closed dialog)
+            Log.Warn("saving the settings failed", ex);
             Say(Loc.T("Settings_SaveFailed", ex.Message));
             LabelRefreshRequested?.Invoke();
             return;

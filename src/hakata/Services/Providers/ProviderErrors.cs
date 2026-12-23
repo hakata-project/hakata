@@ -11,6 +11,9 @@ internal static class ProviderErrors
 {
     internal const string RequestUrlDataKey = "Hakata.RequestUrl";
 
+    /// <summary>Marks an exception whose message quotes the model's answer, which may be the user's text.</summary>
+    internal const string QuotesAnswerDataKey = "Hakata.QuotesAnswer";
+
     /// <summary>The status line for <paramref name="ex"/>. <paramref name="what"/> prefixes the
     /// passthrough case ("Sound failed: …"); <paramref name="url"/> is the fallback request URL when
     /// the exception does not carry the actual failing request URL.</summary>
@@ -74,7 +77,7 @@ internal static class ProviderErrors
         _ => null,
     };
 
-    static string Host(string url) =>
+    internal static string Host(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : Clip(url);
 
     // Strip query, fragment, and userinfo before placing a URL in a user-facing status line.

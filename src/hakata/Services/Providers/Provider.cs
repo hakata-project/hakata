@@ -193,6 +193,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteAsync(routeOverride, Prompts.DetectSystem(fence),
             Prompts.FencedUserText(Prompts.UserText(text), fence), 0, ct, onUsage);
         if (Jsons.TryGet(raw, "iso") is { Length: > 0 } iso) return NormalizeDetectedIso(iso);
+        WarnUnreadable("language detection", routeOverride);
         return "auto";
     }
 
@@ -225,7 +226,11 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.AlternativesSystem(from, to, settings.Options.AlternativesCount, fence),
             Prompts.UserText(text, existing), 0.7, ct, onUsage);
-        if (Jsons.TryParse(raw) is not { } root) return ("", []);
+        if (Jsons.TryParse(raw) is not { } root)
+        {
+            WarnUnreadable("alternatives", routeOverride);
+            return ("", []);
+        }
         var items = new List<Alternative>();
         foreach (var el in Jsons.Elements(root, "alternatives"))
         {
@@ -257,7 +262,11 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             fence => Prompts.InsightsSystem(from, to, opts, fence),
             Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants),
             0.35, ct, onUsage);
-        if (Jsons.TryParse(raw) is not { } root) return [];
+        if (Jsons.TryParse(raw) is not { } root)
+        {
+            WarnUnreadable("word insights", route);
+            return [];
+        }
         HashSet<string>? excluded = null;
         if (opts.ExcludeVariants is { Count: > 0 })
         {
@@ -345,11 +354,14 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string targetSpot,
         string from, string to, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedWithRouteAsync(routeOverride ?? settings.Route(settings.Tier),
+        var route = routeOverride ?? settings.Route(settings.Tier);
+        var raw = await CompleteFencedWithRouteAsync(route,
             fence => Prompts.ApplyInsightSystem(from, to, fence, hasTargetSpot: targetSpot.Length > 0),
             Prompts.ApplyInsightUserText(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot),
             ConfiguredTemperature, ct, onUsage);
-        return Jsons.TryGet(raw, "translation") ?? "";
+        var translation = Jsons.TryGet(raw, "translation");
+        if (translation is null) WarnUnreadable("applying a word insight", route);
+        return translation ?? "";
     }
 
     public Task<(string Source, string Translation)> TransliterationAsync(
@@ -364,7 +376,11 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var fence = NewFence();
         var raw = await CompleteAsync(routeOverride, Prompts.TransliterationSystem(from, to, fence),
             Prompts.FencedUserText(Prompts.UserText(text, translation), fence), 0, ct, onUsage);
-        if (Jsons.TryParse(raw) is not { } root) return ("", "");
+        if (Jsons.TryParse(raw) is not { } root)
+        {
+            WarnUnreadable("transliteration", routeOverride);
+            return ("", "");
+        }
         return (Jsons.Str(root, "source"), Jsons.Str(root, "translation"));
     }
 
@@ -381,8 +397,13 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             Prompts.UserText(source, translation),
             Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);
         var parsed = Jsons.TryGet(raw, "back_translation");
+        if (parsed is null) WarnUnreadable("back-translation", routeOverride);
         return TextRules.StripHidden(parsed ?? "");
     }
+
+    /// <summary>The caller only gets an empty result, so without this line the reason would be lost.</summary>
+    static void WarnUnreadable(string feature, ProviderRoute route) =>
+        Log.Warn($"{feature}: the answer of {route.Model} is not the requested JSON");
 
     // ---- transport -------------------------------------------------------
 
@@ -441,9 +462,9 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 // providers like Gemini emit cumulative usage on every chunk, so keep only the latest snapshot per stream
                 var parsed = SseParser.ParseLine(line);
                 if (parsed.Usage is { } usage) lastUsage = usage;
-                if (parsed.Error is { Length: > 0 } err)
+                if (parsed.Error is { Length: > 0 })
                 {
-                    var errEx = new HttpRequestException(err);
+                    var errEx = UnexpectedLine(line);
                     ProviderHttp.AttachRequestUrl(errEx, requestUri);
                     throw errEx;
                 }
@@ -454,8 +475,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                     finish = reason;
                     if (string.Equals(reason, "error", StringComparison.OrdinalIgnoreCase))
                     {
-                        var reasonEx = new HttpRequestException(ProviderHttp.Describe(
-                            line.StartsWith("data:", StringComparison.Ordinal) ? line[5..].Trim() : line));
+                        var reasonEx = UnexpectedLine(line);
                         ProviderHttp.AttachRequestUrl(reasonEx, requestUri);
                         throw reasonEx;
                     }
@@ -469,6 +489,9 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         }
         onCut?.Invoke(SseParser.StreamWasCut(done, finish));
     }
+
+    static HttpRequestException UnexpectedLine(string line) =>
+        ProviderHttp.UnexpectedAnswer(line.StartsWith("data:", StringComparison.Ordinal) ? line[5..] : line);
 
     async Task<string> CompleteAsync(ProviderRoute route, string system, string user, double temperature,
         CancellationToken ct, Action<TokenUsage>? onUsage = null)
@@ -490,7 +513,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         catch (JsonException)
         {
             // a body that is no JSON at all is an error, not the translation text
-            var parseEx = new HttpRequestException(ProviderHttp.Describe(body));
+            var parseEx = ProviderHttp.UnexpectedAnswer(body);
             ProviderHttp.AttachRequestUrl(parseEx, requestUri);
             throw parseEx;
         }
@@ -504,7 +527,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 !Jsons.TryProp(choices[0], "message", out var message) ||
                 !Jsons.TryProp(message, "content", out var raw) || raw.ValueKind != JsonValueKind.String)
             {
-                var shapeEx = new HttpRequestException(ProviderHttp.Describe(body));
+                var shapeEx = ProviderHttp.UnexpectedAnswer(body);
                 ProviderHttp.AttachRequestUrl(shapeEx, requestUri);
                 throw shapeEx;
             }

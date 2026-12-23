@@ -1022,7 +1022,7 @@ public partial class QuickTranslateWindow : Window
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("a keyboard shortcut failed", ex);
         }
     }
 

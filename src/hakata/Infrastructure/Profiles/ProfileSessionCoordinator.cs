@@ -47,7 +47,7 @@ internal sealed class ProfileSessionCoordinator
                 return null;
             }
             AppSettings.DirOverride = newDir;
-            Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+            Log.Use(newDir);
             pendingActiveProfile = picked!;
             Environment.SetEnvironmentVariable("HAKATA_NO_PICKER", "1"); // the picker already ran
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -76,7 +76,7 @@ internal sealed class ProfileSessionCoordinator
                     // switch in-process: no services or main window exist yet, so there is nothing to
                     // tear down and no second process to wait for - continue below with the new profile
                     AppSettings.DirOverride = newDir;
-                    Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+                    Log.Use(newDir);
                     pendingActiveProfile = chosen;
                 }
                 else if (newDir is not null)
@@ -115,7 +115,7 @@ internal sealed class ProfileSessionCoordinator
             if (Program.Guard.TrySwitch(newDir))
             {
                 AppSettings.DirOverride = newDir;
-                Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName);
+                Log.Use(newDir);
                 pendingActiveProfile = chosen;
             }
             else
@@ -212,6 +212,7 @@ internal sealed class ProfileSessionCoordinator
             using var pendingGuard = Program.Guard.TryBeginSwitch(newDir);
             if (pendingGuard is null) return ProfileSwitchResult.Failed; // another instance owns the target; old guard untouched
             var oldDir = AppSettings.Dir;
+            var oldLogLevel = Log.Level;
             AppSettings.DirOverride = newDir;
             oldWindow = desktop?.MainWindow;
             dialogOwner = oldWindow?.OwnedWindows.LastOrDefault(w => w.IsVisible) ?? oldWindow;
@@ -238,6 +239,9 @@ internal sealed class ProfileSessionCoordinator
                             throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                         targetDek = unlock.Dek;
                     }
+                    // the new services set their own level once they have read it, so they also need their own log
+                    Log.Use(newDir);
+                    Log.Level = LogLevel.Warnings;
                     newServices = await CreateServicesAndUnlockAsync(dialogOwner, targetDek)
                         ?? throw new OperationCanceledException("unlock cancelled"); // roll back to the old profile
                 }
@@ -267,8 +271,10 @@ internal sealed class ProfileSessionCoordinator
                 // past the commit point there is nothing left to roll back to; unreachable today because
                 // the commit is the last statement of the try, and it must stay that way
                 if (committed) return ProfileSwitchResult.Switched;
+                Log.Use(oldDir);
+                Log.Level = oldLogLevel;
                 if (ex is not OperationCanceledException)
-                    Program.LogCrash(ex);
+                    Log.Error("the profile switch failed, the old profile stays open", ex);
                 // oldDir's guard was never released: drop the staged target guard and restore oldDir
                 pendingGuard.Dispose();
                 AppSettings.DirOverride = oldDir;
@@ -297,7 +303,7 @@ internal sealed class ProfileSessionCoordinator
                     {
                         // cancel in-flight work on the live old view model, then wait until it has actually
                         // finished (cancellation ends the requests via their token - no fixed sleep), so
-                        // disposing the graph cannot fault a running request into crash.log
+                        // disposing the graph cannot fault a running request into the log
                         oldMain.ViewModel.Dictation.DiscardRecording(silent: true);
                         oldMain.ViewModel.Dictation.Cancel(silent: true);
                         oldMain.ViewModel.Speak.Cancel(silent: true);
@@ -309,9 +315,9 @@ internal sealed class ProfileSessionCoordinator
                 catch (Exception) { /* the swap is committed: a stuck old graph cannot undo it */ }
                 oldServices.Dispose();
             }
-            Program.CrashLogPath = Path.Combine(newDir, Program.CrashLogFileName); // the swap is committed: crashes belong to the new profile
+            Log.Info("switched to this profile");
             // the swap is committed, so a pointer failure must not report a failed switch - but the next
-            // plain launch would open the old profile; retry, then note it in the launch dir's crash log
+            // plain launch would open the old profile; retry, then note it in the log
             await SetActivePointerAsync(baseDir, name);
             return ProfileSwitchResult.Switched;
         }
@@ -337,7 +343,7 @@ internal sealed class ProfileSessionCoordinator
     internal static async Task ActivateProfileDirAsync(string baseDir, string name, string dir)
     {
         AppSettings.DirOverride = dir;
-        Program.CrashLogPath = Path.Combine(dir, Program.CrashLogFileName);
+        Log.Use(dir);
         await SetActivePointerAsync(baseDir, name);
     }
 
@@ -353,10 +359,10 @@ internal sealed class ProfileSessionCoordinator
         return sp;
     }
 
-    /// <summary>Updates the active-profile pointer with a short retry, and logs a note when it still
+    /// <summary>Updates the active-profile pointer with a short retry, and logs a warning when it still
     /// fails. The app already runs on the new directory at this point, so a failed write must not
     /// abort the switch - but the next plain launch would silently open the old profile, so the
-    /// failure is recorded in the crash log instead of being swallowed.</summary>
+    /// failure is recorded in the log instead of being swallowed.</summary>
     internal static async Task SetActivePointerAsync(string baseDir, string name)
     {
         for (var i = 0; ; i++)
@@ -366,8 +372,7 @@ internal sealed class ProfileSessionCoordinator
             {
                 if (i >= 2)
                 {
-                    var log = Program.ResolveCrashLogPath();
-                    Program.LogNote(log, $"active-profile pointer not updated to '{name}': {ex.Message}");
+                    Log.Warn($"active-profile pointer not updated to '{name}'", ex);
                     break;
                 }
                 await Task.Delay(200);

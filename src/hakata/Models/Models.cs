@@ -32,6 +32,9 @@ public enum Gender { Unknown, Male, Female }
 
 public enum GlossaryRuleKind { TranslateAs, DoNotTranslate }
 
+/// <summary>What the log files record; every level includes the ones before it.</summary>
+public enum LogLevel { None, Errors, Warnings, Normal, Max }
+
 /// <summary>Persisted spelling of an enum: the lowercase token settings.json carries.</summary>
 public static class EnumToken
 {

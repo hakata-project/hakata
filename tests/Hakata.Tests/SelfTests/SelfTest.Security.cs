@@ -164,7 +164,8 @@ public partial class SelfTest
                 foreach (var f in t.GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
                     if (f.GetValue(http) is HttpMessageHandler h) { rootHandler = h; break; }
             Assert.NotNull(rootHandler);
-            var delegating = Assert.IsAssignableFrom<DelegatingHandler>(rootHandler);
+            var logging = Assert.IsType<RequestLogHandler>(rootHandler);
+            var delegating = Assert.IsAssignableFrom<DelegatingHandler>(logging.InnerHandler);
             var credHandler = Assert.IsType<SocketsHttpHandler>(delegating.InnerHandler);
             Assert.True(!credHandler.UseProxy || credHandler.Proxy is ConfiguredProxy,
                 "the credentialed client never uses an ambient proxy");
@@ -1237,8 +1238,8 @@ public partial class SelfTest
             try { Directory.Delete(dir, true); } catch { }
         }
 
-        // Crash log scrubber removes credentials and query tokens.
-        var scrubbed = Program.ScrubCrashText("Failed at https://alice:pass123@api.example.com/v1?api_key=sk-secret#frag");
+        // The log scrubber removes credentials and query tokens.
+        var scrubbed = Log.Scrub("Failed at https://alice:pass123@api.example.com/v1?api_key=sk-secret#frag");
         Assert.DoesNotContain("pass123", scrubbed, StringComparison.Ordinal);
         Assert.DoesNotContain("sk-secret", scrubbed, StringComparison.Ordinal);
 

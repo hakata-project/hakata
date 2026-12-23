@@ -210,7 +210,7 @@ public sealed partial class OpenAiCompatibleProvider
             return (body, mime, await SynthesisCostAsync(route, text, reported: null, sameOrigin, ct));
 
         var json = Encoding.UTF8.GetString(body);
-        var envelope = await EnvelopeAsync(json, ct) ?? throw new HttpRequestException(ProviderHttp.Describe(json));
+        var envelope = await EnvelopeAsync(json, ct) ?? throw ProviderHttp.UnexpectedAnswer(json);
         if (envelope.Audio.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
         return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, sameOrigin, ct));
     }

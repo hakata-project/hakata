@@ -15,7 +15,7 @@ namespace Hakata.Infrastructure;
 /// <summary>
 /// Named data directories ("profiles"): each lives in <c>&lt;base&gt;/profiles/&lt;name&gt;</c>,
 /// including the "default" one (<c>&lt;base&gt;/profiles/default</c>). The base dir holds only the
-/// <c>active-profile</c> pointer file, the profiles folder and the crash log, never profile data.
+/// <c>active-profile</c> pointer file and the profiles folder, never profile data.
 /// </summary>
 public static class Profiles
 {

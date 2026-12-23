@@ -216,7 +216,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
             ViewModel.CommitOutputEdit();
             if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
-            try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
+            try { settingsService.Save(); } catch (Exception ex) { Log.Error("saving the settings on close failed", ex); }
         };
 
         PickerUi.EnableOnDemand(this);
@@ -371,7 +371,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("a keyboard shortcut failed", ex);
         }
     }
 
@@ -728,7 +728,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ViewModel.CommitOutputEdit();
         wasMaximizedBeforeTray = WindowState == WindowState.Maximized;
         if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
-        try { settingsService.Save(); } catch (Exception ex) { Program.LogCrash(ex); }
+        try { settingsService.Save(); } catch (Exception ex) { Log.Error("saving the settings on hiding to the tray failed", ex); }
         agoTimer.Stop();
         Hide();
         TrayStateChanged?.Invoke();
@@ -796,6 +796,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
 
     void OnQuickTranslateRequested(QuickTranslateTrigger trigger)
     {
+        Log.Debug($"quick translation requested by {(trigger.FromDoubleCopy ? "double copy" : "hotkey")}, " +
+            $"{trigger.Text.Length} characters selected");
         if (!quickTranslate.CanOpen || TrayController.HasOpenModalDialog(this)) return;
         _ = SafeUi.Guard(() => quickTranslate.HandleQuickTranslateAsync(trigger));
     }

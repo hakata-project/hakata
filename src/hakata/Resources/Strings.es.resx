@@ -1344,6 +1344,9 @@
   <data name="Settings_About_CheckUpdates_Tip" xml:space="preserve">
     <value>Comprobar la última versión publicada y compararla con esta compilación</value>
   </data>
+  <data name="Settings_About_Diagnostics_Header" xml:space="preserve">
+    <value>Diagnóstico</value>
+  </data>
   <data name="Settings_About_GoBack" xml:space="preserve">
     <value>Volver a la versión estable</value>
   </data>
@@ -1361,6 +1364,39 @@
   </data>
   <data name="Settings_About_License_Tip" xml:space="preserve">
     <value>Abrir la página de GNU Affero General Public License v3 en el navegador</value>
+  </data>
+  <data name="Settings_About_LogLevel_Desc" xml:space="preserve">
+    <value>Cuánto escribe la aplicación en sus archivos de registro</value>
+  </data>
+  <data name="Settings_About_LogLevel_Errors" xml:space="preserve">
+    <value>Solo errores</value>
+  </data>
+  <data name="Settings_About_LogLevel_Max" xml:space="preserve">
+    <value>Máximo, con las peticiones a los modelos</value>
+  </data>
+  <data name="Settings_About_LogLevel_MaxWarning" xml:space="preserve">
+    <value>Los textos que traduzcas se guardarán sin cifrar en requests.log, aunque el perfil esté protegido con contraseña. El archivo permanece después de cambiar el nivel: elimínalo cuando ya no lo necesites.</value>
+  </data>
+  <data name="Settings_About_LogLevel_None" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="Settings_About_LogLevel_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="Settings_About_LogLevel_Title" xml:space="preserve">
+    <value>Nivel de registro</value>
+  </data>
+  <data name="Settings_About_LogLevel_Warnings" xml:space="preserve">
+    <value>Errores y advertencias</value>
+  </data>
+  <data name="Settings_About_Logs_Desc" xml:space="preserve">
+    <value>Adjunta hakata.log al informar de un error: no contiene tus textos</value>
+  </data>
+  <data name="Settings_About_Logs_Open" xml:space="preserve">
+    <value>Abrir registros</value>
+  </data>
+  <data name="Settings_About_Logs_Title" xml:space="preserve">
+    <value>Archivos de registro</value>
   </data>
   <data name="Settings_About_NoReleaseFeed" xml:space="preserve">
     <value>Esta compilación no tiene configurado un canal de lanzamientos, por lo que no hay nada que comprobar.</value>
@@ -2114,6 +2150,9 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="Settings_Models_WordingStyle_Title" xml:space="preserve">
     <value>Estilo de redacción</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>No se pudo abrir la carpeta: {0}</value>
   </data>
   <data name="Settings_Presets_Empty" xml:space="preserve">
     <value>Aún no hay preajustes.</value>

@@ -16,11 +16,15 @@ namespace Hakata.Infrastructure;
 /// <summary>Composition root: the only place the object graph is registered.</summary>
 public static class AppServices
 {
+    /// <summary>How long a provider may take to start answering.</summary>
+    internal static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
+
     public static IServiceCollection AddHakata(this IServiceCollection services, byte[]? profileDek = null)
     {
         var loadedLocalDek = profileDek is null;
         profileDek ??= HistoryCrypto.LoadKey(AppSettings.Dir);
         var settings = SettingsService.Load(profileDek);
+        Log.Level = settings.LogLevel;
         Loc.Instance.Apply(settings.UiLanguage);
         var history = new History();
         if (profileDek is not null) history.AdoptKey(profileDek);
@@ -42,9 +46,9 @@ public static class AppServices
         // every host, so ambient env vars (HTTPS_PROXY etc.) are still ignored and ConnectGuardedAsync
         // still judges every direct socket. When the user configures a proxy URL in settings,
         // traffic routes through it immediately without restarting the app.
-        services.AddSingleton(_ => new HttpClient(new CredentialGuardedHandler(settings))
+        services.AddSingleton(_ => new HttpClient(new RequestLogHandler(new CredentialGuardedHandler(settings)))
         {
-            Timeout = TimeSpan.FromMinutes(5),
+            Timeout = RequestTimeout,
         });
         services.AddSingleton(_ => settingsService);
         services.AddSingleton<IAudioRecorder, MicrophoneRecorder>();
@@ -151,7 +155,7 @@ public static class AppServices
 
     /// <summary>Creates a temporary guarded client honoring an unsaved draft proxy URL for Settings provider probing.</summary>
     internal static HttpClient CreateHttpClientForProxy(string proxyUrl) =>
-        new(new CredentialGuardedHandler(new AppSettings { ProxyUrl = proxyUrl }))
+        new(new RequestLogHandler(new CredentialGuardedHandler(new AppSettings { ProxyUrl = proxyUrl })))
         {
             Timeout = TimeSpan.FromSeconds(30),
         };

@@ -52,7 +52,11 @@ public sealed partial class ProfilesViewModel
             Say(successMessage ?? "");
             ok = true;
         }
-        catch (Exception ex) { Say(ex.Message, error: true); }
+        catch (Exception ex)
+        {
+            Log.Warn("changing a profile failed", ex);
+            Say(ex.Message, error: true);
+        }
         Refresh();
         return ok;
     }
@@ -207,7 +211,11 @@ public sealed partial class ProfilesViewModel
         foreach (var row in targets)
         {
             try { Profiles.Delete(Profiles.BaseDir, row.Name); deleted++; }
-            catch (Exception ex) { error ??= ex.Message; }
+            catch (Exception ex)
+            {
+                Log.Warn("deleting a profile failed", ex);
+                error ??= ex.Message;
+            }
         }
         var skipped = totalSelected - deleted;
         Refresh();

@@ -147,9 +147,9 @@ public sealed class History : IDisposable
             try { bytes = HistoryCrypto.Decrypt(key, bytes, HistoryCrypto.HistoryAad); }
             // a store that fails its GCM tag (replaced key file, moved store, tampering) is kept
             // in place and never overwritten - same posture as an unreadable key above
-            catch (CryptographicException)
+            catch (CryptographicException ex)
             {
-                UnreadableNoWrite("history.db does not match history.key (replaced key file or moved store); history is not saved this run");
+                UnreadableNoWrite("history.db does not match history.key (replaced key file or moved store); history is not saved this run", ex);
                 return;
             }
             finally
@@ -160,13 +160,13 @@ public sealed class History : IDisposable
         }
         catch (Exception ex) when (IsCorruption(ex))
         {
-            UnreadableMoveAside(path);
+            UnreadableMoveAside(path, ex);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // busy, locked or denied: the rows are the user's, so nothing is moved and nothing is
             // written this run - defaults must never land on a store that could not be read
-            UnreadableNoWrite("history.db could not be read (locked or denied); history is not saved this run");
+            UnreadableNoWrite("history.db could not be read (locked or denied); history is not saved this run", ex);
         }
     }
 
@@ -301,7 +301,7 @@ public sealed class History : IDisposable
         }
     }
 
-    void UnreadableMoveAside(string path)
+    void UnreadableMoveAside(string path, Exception? ex = null)
     {
         Entries = [];
         // only a store that is not a database at all is moved aside, under the first free name,
@@ -309,12 +309,14 @@ public sealed class History : IDisposable
         RecoveryNotice = StoreFile.MoveAside(path, ".unreadable") is { } name
             ? $"history.db was not a readable database and was kept as {name}"
             : "history.db is not a readable database and could not be kept; history is not saved this run";
+        Log.Warn(RecoveryNotice, ex);
         if (RecoveryNotice.Contains("not saved")) writable = false;
         else { MoveSidecars(path); writable = true; }
     }
 
-    void UnreadableNoWrite(string notice)
+    void UnreadableNoWrite(string notice, Exception? ex = null)
     {
+        Log.Warn(notice, ex);
         Entries = [];
         writable = false;
         RecoveryNotice = notice;
@@ -542,11 +544,13 @@ public sealed class History : IDisposable
             // SQLITE_BUSY / SQLITE_LOCKED: a concurrent writer holds the store; the next save
             // retries, but this failure is reported once instead of swallowed
             SaveNotice = "history is busy; entries stay on screen and save on the next change";
+            Log.Warn(SaveNotice, ex);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // a store that cannot be written must not fail silently: say so once, keep the screen text
             SaveNotice = "history could not be saved (disk full or denied); entries stay on screen but are not stored";
+            Log.Warn(SaveNotice, ex);
         }
         finally
         {

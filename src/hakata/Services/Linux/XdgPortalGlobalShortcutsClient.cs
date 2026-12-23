@@ -666,8 +666,9 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 SetRegistrationState(PortalRegistrationFailureKind.MissingDesktopIntegration, null);
                 return false;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("the GlobalShortcuts portal failed", ex);
                 IsBound = false;
                 boundCanonical = null;
                 if (!IsSupported)
@@ -868,8 +869,9 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 SetRegistrationState(PortalRegistrationFailureKind.MissingDesktopIntegration, null);
                 return false;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("the GlobalShortcuts portal failed", ex);
                 IsBound = false;
                 boundCanonical = null;
                 if (!IsSupported)
@@ -1656,8 +1658,9 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("opening the hotkey settings of the desktop failed", ex);
                 return false;
             }
         }
@@ -1818,8 +1821,9 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 await conn.ConnectAsync().AsTask().WaitAsync(ShortCallTimeout, ct).ConfigureAwait(false);
                 return new LiveDbusPortalChannel(conn);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log.Warn("connecting to the session bus failed", ex);
                 conn.Dispose();
                 return null;
             }

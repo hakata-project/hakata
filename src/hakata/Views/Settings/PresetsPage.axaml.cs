@@ -64,7 +64,7 @@ public partial class PresetsPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("preset export failed", ex);
             rootVm?.Say(Loc.T("Settings_Presets_Export_Error", ex.Message));
         }
     }
@@ -103,7 +103,7 @@ public partial class PresetsPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("preset import failed", ex);
             rootVm?.Say(Loc.T("Settings_Presets_Import_Error", ex.Message));
         }
     }

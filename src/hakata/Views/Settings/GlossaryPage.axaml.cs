@@ -75,7 +75,7 @@ public partial class GlossaryPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("glossary export failed", ex);
             rootVm?.Say(Loc.T("Settings_Glossary_Export_Error", ex.Message));
         }
     }
@@ -114,7 +114,7 @@ public partial class GlossaryPage : UserControl
         }
         catch (Exception ex)
         {
-            Program.LogCrash(ex);
+            Log.Error("glossary import failed", ex);
             rootVm?.Say(Loc.T("Settings_Glossary_Import_Error", ex.Message));
         }
     }

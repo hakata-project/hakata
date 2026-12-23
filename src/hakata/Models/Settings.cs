@@ -326,6 +326,9 @@ public sealed class AppSettings
     // open the release notes once after an update; needs CheckUpdatesOnLaunch, as both ask GitHub
     public bool ShowNotesAfterUpdate { get; set; } = true;
 
+    // what goes to the profile's logs folder; Max also records the texts sent to the provider
+    public LogLevel LogLevel { get; set; } = LogLevel.Normal;
+
     // the version whose release notes this profile has already been offered; empty in settings from 1.4.2 and older
     public string LastNotesVersion { get; set; } = "";
 
