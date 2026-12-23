@@ -198,6 +198,37 @@
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
+    <!-- whole-text rows of the Alternative translations card -->
+    <Style Selector="Border.alternativeRow">
+        <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="2,1,1,1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="9,7"/>
+        <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="Border.alternativeRow.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="c|DiffTextBlock.alternativeText">
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="StackPanel.alternativeActions">
+        <Setter Property="Grid.Column" Value="1"/>
+    </Style>
+    <Style Selector="Button.alternativeApply">
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="Border.alternativeRow.active Button.alternativeApply">
+        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="Border.alternativeRow.active Button.alternativeApply /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
     <!-- compact 1..9 shortcut keycap on variant rows -->
     <Style Selector="Border.insightKeycap">
         <Setter Property="Width" Value="17"/>

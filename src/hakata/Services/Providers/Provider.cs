@@ -41,6 +41,10 @@ public interface ITranslationProvider
     Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<(string Description, List<Alternative> Items)> AlternativesWithRouteAsync(string text, string existing, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         AlternativesAsync(text, existing, from, to, ct, onUsage);
+    Task<(string Description, List<Alternative> Items)> AlternativesWithOptionsAsync(string text, string existing, string from, string to, AlternativeRequestOptions options, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        routeOverride is not null
+            ? AlternativesWithRouteAsync(text, existing, from, to, routeOverride, ct, onUsage)
+            : AlternativesAsync(text, existing, from, to, ct, onUsage);
     Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<List<WordInsight>> InsightsWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         InsightsAsync(text, translation, from, to, ct, onUsage);
@@ -223,17 +227,23 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     /// <summary>Alternatives for the translation on screen, so they come from the tier that produced it.</summary>
     public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
         string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-        AlternativesWithRouteAsync(text, existing, from, to, settings.Route(settings.Tier), ct, onUsage);
+        AlternativesWithOptionsAsync(text, existing, from, to, BuildDefaultAlternativeOptions(from, to), routeOverride: null, ct, onUsage);
 
-    public async Task<(string Description, List<Alternative> Items)> AlternativesWithRouteAsync(
-        string text, string existing, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public Task<(string Description, List<Alternative> Items)> AlternativesWithRouteAsync(
+        string text, string existing, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        AlternativesWithOptionsAsync(text, existing, from, to, BuildDefaultAlternativeOptions(from, to), routeOverride, ct, onUsage);
+
+    public async Task<(string Description, List<Alternative> Items)> AlternativesWithOptionsAsync(
+        string text, string existing, string from, string to, AlternativeRequestOptions options, ProviderRoute? routeOverride,
+        CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        var raw = await CompleteFencedWithRouteAsync(routeOverride,
-            fence => Prompts.AlternativesSystem(from, to, settings.Options.AlternativesCount, fence),
-            Prompts.UserText(text, existing), AnswerSchemas.Alternatives, 0.7, ct, onUsage);
+        var route = routeOverride ?? settings.Route(settings.Tier);
+        var raw = await CompleteFencedWithRouteAsync(route,
+            fence => Prompts.AlternativesSystem(from, to, settings.Options.AlternativesCount, fence, options.ExplanationLanguage),
+            Prompts.AlternativesUserText(text, existing, options.ExcludeTexts), AnswerSchemas.Alternatives, 0.7, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root)
         {
-            WarnUnreadable("alternatives", routeOverride);
+            WarnUnreadable("alternatives", route);
             return ("", []);
         }
         var items = new List<Alternative>();
@@ -338,6 +348,9 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             return 1_000 + candidate.Length;
         return 0;
     }
+
+    AlternativeRequestOptions BuildDefaultAlternativeOptions(string from, string to) => new(
+        Prompts.ResolveInsightExplanationLanguage(settings.InsightsExplanationLanguage, from, to, Loc.Instance.CurrentCode));
 
     InsightRequestOptions BuildDefaultInsightOptions(string from, string to) => new(
         MaxWords: settings.InsightsMaxWords,

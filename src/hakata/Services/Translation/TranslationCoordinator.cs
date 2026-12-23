@@ -340,10 +340,10 @@ public sealed class TranslationCoordinator(
         });
 
     public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
-        string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null) =>
-        RunExtraAsync("alternatives", altSlot, routeOverride ?? settings.Route(settings.Tier), ct => routeOverride is not null
-            ? provider.AlternativesWithRouteAsync(source, existing, from, to, routeOverride, ct, onUsage)
-            : provider.AlternativesAsync(source, existing, from, to, ct, onUsage));
+        string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null,
+        AlternativeRequestOptions? options = null) =>
+        RunExtraAsync("alternatives", altSlot, routeOverride ?? settings.Route(settings.Tier), ct =>
+            provider.AlternativesWithOptionsAsync(source, existing, from, to, options ?? new AlternativeRequestOptions(), routeOverride, ct, onUsage));
 
     public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to,
         Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, InsightRequestOptions? insightOptions = null) =>

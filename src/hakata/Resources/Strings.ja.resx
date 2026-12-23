@@ -4202,6 +4202,24 @@
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>現在のバージョン: {0}。</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>適用</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>元の訳文</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>全文を表示</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>折りたたむ</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>別の翻訳案を表示/非表示 ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>差分</value>
   </data>
@@ -4209,7 +4227,7 @@
     <value>翻訳候補の差分表示を切り替え</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>現在の訳文との違いを強調表示します</value>
+    <value>元の訳文から削除された語も表示します</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>{0}つの別の翻訳案をリクエスト</value>
@@ -4971,7 +4989,7 @@
     <value>単語のニュアンスの解説言語</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>カテゴリ、文脈メモ、候補の解説に使用する言語</value>
+    <value>カテゴリ、文脈メモ、候補の解説に使用する言語（別の翻訳案にも適用）</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>解説の言語</value>

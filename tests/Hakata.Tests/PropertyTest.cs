@@ -89,6 +89,7 @@ public class PropertyTests
         "HistoryEntry.TranslitSource", "HistoryEntry.TranslitTarget",
         "HistoryEntry.AlternativesDescription", "HistoryEntry.AlternativesJson",
         "HistoryEntry.InsightsJson", "HistoryEntry.Alternatives", "HistoryEntry.Insights",
+        "HistoryEntry.InsightVersionsJson", "HistoryEntry.InsightVersions",
         "HistoryEntry.PromptTokens", "HistoryEntry.CompletionTokens",
         "HistoryEntry.InputPricePerMTok", "HistoryEntry.OutputPricePerMTok",
         "HistoryEntry.UsageEstimated",

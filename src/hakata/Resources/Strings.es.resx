@@ -4202,6 +4202,24 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>Tienes instalada la versión {0}.</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>Traducción original</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>En uso</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>Mostrar texto completo</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>Mostrar menos</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>Mostrar u ocultar las alternativas ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>Diferencias</value>
   </data>
@@ -4209,7 +4227,7 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
     <value>Mostrar u ocultar diferencias de alternativas</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>Resaltar las diferencias respecto a la traducción actual</value>
+    <value>Mostrar también las palabras eliminadas de la traducción original</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>Solicitar {0} versiones alternativas</value>
@@ -4971,7 +4989,7 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
     <value>Idioma de explicaciones de matices</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>Idioma utilizado para categorías, notas contextuales y explicaciones de variantes</value>
+    <value>Idioma utilizado para categorías, notas contextuales y explicaciones de variantes, también en las traducciones alternativas</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>Idioma de las explicaciones</value>

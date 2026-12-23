@@ -4202,6 +4202,24 @@
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>Установлена версия {0}.</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>Исходный перевод</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>Выбран</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>Показать целиком</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>Показать или скрыть варианты перевода ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>Отличия</value>
   </data>
@@ -4209,7 +4227,7 @@
     <value>Показать или скрыть отличия вариантов</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>Подсветить отличия относительно текущего перевода</value>
+    <value>Показать и слова, убранные из исходного перевода</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>Запросить {0} альтернативных варианта перевода</value>
@@ -4971,7 +4989,7 @@
     <value>Язык пояснений нюансов слов</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>Язык категорий, заметок и пояснений к вариантам слов</value>
+    <value>Язык категорий, заметок и пояснений к вариантам слов, а также к альтернативным переводам</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>Язык пояснений</value>

@@ -24,7 +24,38 @@ public partial class TranslateViewModel
         OnPropertyChanged(nameof(IsApplyingInsight));
     }
 
-    async Task RunExtraAsync(HistoryEntry? entry, Action<bool> setBusy, Func<bool> isCurrent,
+    async Task RunExtraAsync(ExtraRequest request, Action<bool> setBusy, Func<bool> isCurrent,
+        Func<Task> body, Action onCancel, Action<Exception> onError)
+    {
+        try { await RunExtraAsync(setBusy, isCurrent, body, onCancel, onError); }
+        finally { request.IsDone = true; }
+    }
+
+    /// <summary>Shows the requests that were sent for this entry before the user left it as running again.</summary>
+    void ResumeRequests(HistoryEntry entry)
+    {
+        if (activeAlternativesRequest is { } alternatives && alternatives.IsRunningFor(entry))
+        {
+            alternatives.Gen = alternativesGen;
+            alternatives.IsResumed = true;
+            alternativesBusy = true;
+            AlternativesVisible = true;
+            AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
+        }
+        if (activeInsightsRequest is { } insights && insights.IsRunningFor(entry))
+        {
+            insights.Gen = insightsGen;
+            insights.IsResumed = true;
+            autoInsightsBusy = insights.IsQuiet;
+            insightsBusy = !insights.IsQuiet;
+            if (insightsBusy) Status = Loc.T("VM_Translate_ReadingNuance");
+        }
+        UpdateExtraBusy();
+    }
+
+    /// <summary><paramref name="isCurrent"/> turns false when the panes get another translation (ResetResult) or the user cancels.
+    /// Deleting the entry from the history does not change the panes, so the entry must not be compared here.</summary>
+    async Task RunExtraAsync(Action<bool> setBusy, Func<bool> isCurrent,
         Func<Task> body, Action onCancel, Action<Exception> onError)
     {
         setBusy(true);
@@ -35,11 +66,11 @@ public partial class TranslateViewModel
         }
         catch (OperationCanceledException)
         {
-            if (!disposed && isCurrent() && ReferenceEquals(entry, History.Current)) onCancel();
+            if (!disposed && isCurrent()) onCancel();
         }
         catch (Exception ex)
         {
-            if (!disposed && isCurrent() && ReferenceEquals(entry, History.Current)) onError(ex);
+            if (!disposed && isCurrent()) onError(ex);
         }
         finally
         {
@@ -99,7 +130,7 @@ public partial class TranslateViewModel
         if (wasInsights)
         {
             insightsGen++;
-            if (activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
+            if (activeInsightsRequest is { } request) request.Dismissed = true;
             coordinator.CancelInsights();
             insightsBusy = false;
         }
@@ -126,9 +157,7 @@ public partial class TranslateViewModel
         var trimmed = InsightMatcher.NormalizePhraseEdgePunctuation(phrase);
         if (trimmed.Length == 0 || IsStale) return null;
 
-        IEnumerable<WordInsight> pool = Insights.Count > 0
-            ? Insights
-            : (History.Current?.Insights ?? []);
+        var pool = ShownInsights();
 
         if (fromOutput)
             return InsightMatcher.FindByOutputPhrase(pool, OutputText, trimmed, outputStart);
@@ -140,64 +169,9 @@ public partial class TranslateViewModel
     {
         if (!autoInsightsBusy) return;
         insightsGen++;
-        if (activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
-        activeInsightsDismiss = null;
+        if (activeInsightsRequest is { } request) request.Dismissed = true;
         coordinator.CancelInsights();
         autoInsightsBusy = false;
-    }
-
-    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
-    public async Task AlternativesAsync()
-    {
-        if (IsBusy || IsExtraBusy) return;
-        if (!AlternativesVisible && !IsStale && History.Current is { Alternatives.Count: > 0 } cached)
-        {
-            AlternativesDescription = cached.AlternativesDescription;
-            Alternatives = cached.Alternatives;
-            AlternativesFailed = false;
-            AlternativesVisible = true;
-            return;
-        }
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatAlternatives"), ActiveRoute, out var source, out var output, out var from, out var to)) return;
-        // the entry whose translation these describe: billed and stored on it even if the panes move on
-        var entry = History.Current;
-        var myGen = ++alternativesGen;
-        var dismiss = new ExtraDismissFlag();
-        activeAlternativesDismiss = dismiss;
-        AlternativesVisible = true;
-        AlternativesFailed = false;
-        Alternatives = [];
-        AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
-        var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = ActiveRoute;
-        var routeOverride = HasSessionModelOverride ? liveRoute : null;
-        await RunExtraAsync(entry, b => alternativesBusy = b, () => myGen == alternativesGen, async () =>
-        {
-            var (description, items) = await BilledAsync(entry, source, output, liveRoute, u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u, routeOverride));
-            if (disposed) return;
-            var sameEntry = ReferenceEquals(entry, History.Current);
-            if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == alternativesGen))
-                History.SaveAlternatives(entry, description, items);
-            if (!sameEntry || myGen != alternativesGen) return; // the panes show another entry or the card was closed
-            AlternativesDescription = description;
-            Alternatives = items;
-            AlternativesVisible = items.Count > 0;
-            Status = items.Count == 0
-                ? Loc.T("VM_Translate_NoAlternatives")
-                : Loc.T("VM_Translate_AlternativesCount", items.Count);
-        },
-        () =>
-        {
-            AlternativesDescription = "";
-            AlternativesVisible = false;
-            Status = Loc.T("VM_Translate_AlternativesCancelled");
-        },
-        ex =>
-        {
-            AlternativesFailed = true;
-            AlternativesDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatAlternativesCap"), ex, liveRoute);
-            ReportProviderError(Loc.T("VM_Translate_AlternativesFailed"), ex);
-        });
     }
 
     [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
@@ -214,6 +188,7 @@ public partial class TranslateViewModel
             // Promote the quiet background scan to visible instead of launching a duplicate request.
             autoInsightsBusy = false;
             insightsBusy = true;
+            if (activeInsightsRequest is { } quiet) quiet.IsQuiet = false;
             UpdateExtraBusy();
             InsightsVisible = true;
             InsightsFailed = false;
@@ -239,7 +214,7 @@ public partial class TranslateViewModel
                 InsightsVisible = true;
                 return;
             }
-            if (History.Current?.Insights is { Count: > 0 } cachedInsights)
+            if (ShownInsights() is { Count: > 0 } cachedInsights)
             {
                 EnsureOriginalPopulated(cachedInsights);
                 InsightsDescription = "";
@@ -254,11 +229,10 @@ public partial class TranslateViewModel
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
-        var priorInsights = Insights.Count > 0 ? Insights : (entry?.Insights ?? []);
+        var priorInsights = ShownInsights();
         var isRescan = forceRefresh || hasFullInsightsScan;
-        var myGen = ++insightsGen;
-        var dismiss = new ExtraDismissFlag();
-        activeInsightsDismiss = dismiss;
+        var request = new ExtraRequest(entry, ++insightsGen);
+        activeInsightsRequest = request;
         InsightsVisible = true;
         InsightsFailed = false;
         if (forceRefresh)
@@ -273,19 +247,22 @@ public partial class TranslateViewModel
         Status = Loc.T("VM_Translate_ReadingNuance");
         var effectiveFrom = EffectiveFrom(from);
         var options = BuildInsightOptions(effectiveFrom, to);
-        await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
+        await RunExtraAsync(request, b => insightsBusy = b, () => request.Gen == insightsGen, async () =>
         {
             var insights = await BilledAsync(entry, source, output, liveRoute,
                 u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
             EnsureOriginalPopulated(insights);
+            var isShown = request.Gen == insightsGen;
+            // the captured insights may have followed the text of another entry since
+            if (!isShown) priorInsights = entry?.Insights ?? [];
+            else if (Insights.Count > 0) priorInsights = Insights;
             var combined = MergeFullScan(priorInsights, insights, output, isRescan);
             foreach (var item in combined)
                 if (item is not null) item.FromFullScan = true;
-            var sameEntry = ReferenceEquals(entry, History.Current);
-            if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
+            if (settings.SaveExtras && !request.Dismissed)
                 History.SaveInsights(entry, combined);
-            if (!sameEntry || myGen != insightsGen) return; // the panes show another entry or the card was closed
+            if (!isShown) return; // the panes show another entry or the card was closed
             hasFullInsightsScan = true;
             InsightsDescription = "";
             Insights = combined;
@@ -331,7 +308,7 @@ public partial class TranslateViewModel
 
         // Materialize persisted insights once into Insights so any cached match returned below is the
         // exact same WordInsight instance (avoiding HistoryEntry.Insights double-deserialization).
-        if (Insights.Count == 0 && !IsStale && History.Current?.Insights is { Count: > 0 } historyInsights)
+        if (Insights.Count == 0 && !IsStale && ShownInsights() is { Count: > 0 } historyInsights)
         {
             EnsureOriginalPopulated(historyInsights);
             Insights = historyInsights;
@@ -364,9 +341,8 @@ public partial class TranslateViewModel
         }
 
         var entry = History.Current;
-        var myGen = ++insightsGen;
-        var dismiss = new ExtraDismissFlag();
-        activeInsightsDismiss = dismiss;
+        var request = new ExtraRequest(entry, ++insightsGen);
+        activeInsightsRequest = request;
         PopoverBusy = true;
         PopoverFailed = false;
         PopoverStatus = Loc.T("VM_Translate_AskingInsightsForPhrase", trimmed);
@@ -384,20 +360,21 @@ public partial class TranslateViewModel
         var askedOutput = OutputText;
         WordInsight? resultInsight = null;
 
-        await RunExtraAsync(entry, b => { insightsBusy = b; PopoverBusy = b; }, () => myGen == insightsGen, async () =>
+        await RunExtraAsync(request, b => { insightsBusy = b; PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
                 u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
-            var sameEntry = ReferenceEquals(entry, History.Current);
-            if (fromOutput && outputStart >= 0 && sameEntry && OutputText == askedOutput && fetched.Count > 0)
+            var isShown = request.Gen == insightsGen;
+            var currentOutput = isShown ? OutputText : entry?.Output;
+            if (fromOutput && outputStart >= 0 && currentOutput == askedOutput && fetched.Count > 0)
                 InsightTracker.BindToSelection(fetched[0], askedOutput, trimmed, outputStart);
-            var existingPool = sameEntry && Insights.Count > 0 ? Insights : (entry?.Insights ?? []);
+            var existingPool = isShown ? ShownInsights() : (entry?.Insights ?? []);
             var merged = MergeFocusedInsights(existingPool, fetched);
-            if (settings.SaveExtras && !dismiss.Dismissed && (!sameEntry || myGen == insightsGen))
+            if (settings.SaveExtras && !request.Dismissed)
                 History.SaveInsights(entry, merged);
-            if (!sameEntry || myGen != insightsGen) return;
+            if (!isShown) return;
 
             resultInsight = fetched.FirstOrDefault();
             InsightsDescription = "";
@@ -405,18 +382,24 @@ public partial class TranslateViewModel
             SyncInsightsGlossaryState();
             if (resultInsight is not null)
             {
-                PopoverInsight = resultInsight;
-                PopoverStatus = "";
-                PopoverFailed = false;
+                if (!request.IsResumed)
+                {
+                    PopoverInsight = resultInsight;
+                    PopoverStatus = "";
+                    PopoverFailed = false;
+                }
                 if (openCard) InsightsVisible = true;
                 Status = Loc.T("VM_Translate_InsightsPhraseReady", resultInsight.Word, resultInsight.Alternatives.Count);
             }
             else
             {
-                PopoverStatus = Loc.T("VM_Translate_NoInsightsForPhrase", trimmed);
-                PopoverFailed = false;
+                Status = Loc.T("VM_Translate_NoInsightsForPhrase", trimmed);
+                if (!request.IsResumed)
+                {
+                    PopoverStatus = Status;
+                    PopoverFailed = false;
+                }
                 if (Insights.Count == 0) InsightsVisible = false;
-                Status = PopoverStatus;
             }
         },
         () =>
@@ -429,8 +412,11 @@ public partial class TranslateViewModel
         ex =>
         {
             var errMsg = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, liveRoute);
-            PopoverFailed = true;
-            PopoverStatus = errMsg;
+            if (!request.IsResumed)
+            {
+                PopoverFailed = true;
+                PopoverStatus = errMsg;
+            }
             if (Insights.Count == 0) { InsightsFailed = true; InsightsDescription = errMsg; }
             ReportProviderError(Loc.T("VM_Translate_InsightsFailed"), ex);
         });
@@ -450,9 +436,8 @@ public partial class TranslateViewModel
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return 0;
 
         var entry = History.Current;
-        var myGen = ++insightsGen;
-        var dismiss = new ExtraDismissFlag();
-        activeInsightsDismiss = dismiss;
+        var request = new ExtraRequest(entry, ++insightsGen);
+        activeInsightsRequest = request;
         var effectiveFrom = EffectiveFrom(from);
 
         var options = InsightVariants.BuildRequest(BuildInsightOptions(effectiveFrom, to), insight, steering);
@@ -465,21 +450,30 @@ public partial class TranslateViewModel
             PopoverStatus = Status;
         }
 
-        await RunExtraAsync(entry, b => { insightsBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == insightsGen, async () =>
+        await RunExtraAsync(request, b => { insightsBusy = b; if (fromPopover) PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
                 u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
-            var sameEntry = ReferenceEquals(entry, History.Current);
-            if (!sameEntry || myGen != insightsGen) return;
+            if (request.Dismissed) return;
+            var isShown = request.Gen == insightsGen;
+            if (request.IsResumed) fromPopover = false;
+            // after another entry was open, the list holds a new copy of the insight
+            var insights = isShown ? ShownInsights() : (entry?.Insights ?? []);
+            insight = FindUpdated(insights, insight)
+                ?? insights.Find(i => IsSameWord(i, insight) && string.Equals(i.Original, insight.Original, StringComparison.OrdinalIgnoreCase))
+                ?? insight;
+            if (!isShown && entry is not null) InsightTracker.Refresh(insight, entry.Output); // a missing word is not saved as such
 
             addedCount = InsightVariants.AddFrom(fetched, insight);
+            var isListEmptied = isShown && request.IsResumed && !insights.Contains(insight); // nothing was saved to restore it from
+            if (addedCount > 0 && isListEmptied) Insights = insights = [.. insights, insight];
+            if (addedCount > 0 && settings.SaveExtras) History.SaveInsights(entry, insights);
+            if (!isShown) return;
             if (addedCount > 0)
             {
                 insight.SyncActiveState();
                 insight.SyncGlossaryState(settings.Options.Glossary, effectiveFrom, to);
-                if (settings.SaveExtras && !dismiss.Dismissed)
-                    History.SaveInsights(entry, Insights);
                 Status = Loc.T("VM_Translate_AddedMoreVariants", addedCount, insight.Word);
                 if (fromPopover) PopoverStatus = "";
             }
@@ -495,13 +489,13 @@ public partial class TranslateViewModel
         },
         () =>
         {
-            if (fromPopover) PopoverStatus = "";
+            if (fromPopover && !request.IsResumed) PopoverStatus = "";
             Status = Loc.T("VM_Translate_InsightsCancelled");
         },
         ex =>
         {
             var errMsg = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, liveRoute);
-            if (fromPopover)
+            if (fromPopover && !request.IsResumed)
             {
                 PopoverFailed = true;
                 PopoverStatus = errMsg;
@@ -669,12 +663,11 @@ public partial class TranslateViewModel
         Status = Loc.T("VM_Translate_BackTranslating");
         var liveRoute = ActiveRoute;
         var routeOverride = HasSessionModelOverride ? liveRoute : null;
-        await RunExtraAsync(entry, b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
+        await RunExtraAsync(b => backTranslationBusy = b, () => myGen == backTranslationGen, async () =>
         {
             var result = await BilledAsync(entry, source, output, liveRoute,
                 u => coordinator.BackTranslateAsync(source, output, effectiveFrom, to, u, routeOverride));
             if (disposed || myGen != backTranslationGen) return;
-            if (!ReferenceEquals(entry, History.Current)) return;
             var trimmed = result.Trim();
             BackTranslationDescription = "";
             BackTranslationText = trimmed;
@@ -711,40 +704,6 @@ public partial class TranslateViewModel
         var result = await call(u => usage = u);
         if (!disposed) AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), liveRoute);
         return result;
-    }
-
-    /// <summary>Replaces the current translation with the chosen whole-text alternative in one click,
-    /// resetting word insights that described the previous wording.</summary>
-    public bool ApplyAlternative(string text)
-    {
-        if (!CanApplyAlternative || string.IsNullOrEmpty(text)) return false;
-        var wasInsights = insightsBusy || autoInsightsBusy;
-        var wasApplying = applyInsightBusy;
-        if (wasInsights && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
-        activeInsightsDismiss = null;
-        insightsGen++;
-        applyInsightGen++;
-        if (wasInsights) coordinator.CancelInsights();
-        if (wasApplying) coordinator.CancelApplyInsight();
-        insightsBusy = false;
-        autoInsightsBusy = false;
-        applyInsightBusy = false;
-        ClearActiveApplyingAlt();
-        hasFullInsightsScan = false;
-        UpdateExtraBusy();
-        Insights = [];
-        InsightsVisible = false;
-        InsightsFailed = false;
-        InsightsDescription = "";
-        PopoverInsight = null;
-        PopoverBusy = false;
-        PopoverStatus = "";
-        PopoverFailed = false;
-        ApplyOutputChange(History.Current, text);
-        if (History.Current is { } current && (settings.SaveExtras || current.InsightsJson.Length > 0))
-            History.SaveInsights(current, []);
-        Status = Loc.T("VM_Translate_AppliedAlternative");
-        return true;
     }
 
     static bool IsAlreadyActiveVariant(WordInsight? insight, string text)
@@ -825,8 +784,7 @@ public partial class TranslateViewModel
 
     void SaveChangedInsights(HistoryEntry? entry)
     {
-        if (settings.SaveExtras && Insights.Count > 0)
-            History.SaveInsights(entry, Insights);
+        SaveShownInsights(entry);
         NotifyInsightIndicatorsChanged();
     }
 
@@ -911,12 +869,11 @@ public partial class TranslateViewModel
         }
         try
         {
-            await RunExtraAsync(entry, b => { applyInsightBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == applyInsightGen, async () =>
+            await RunExtraAsync(b => { applyInsightBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == applyInsightGen, async () =>
             {
                 var updated = await BilledAsync(entry, source, existing, liveRoute,
                     u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride, target.Spot));
                 if (disposed || myGen != applyInsightGen) return;
-                if (!ReferenceEquals(entry, History.Current)) return;
                 if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
                 {
                     if (fromPopover) PopoverStatus = "";

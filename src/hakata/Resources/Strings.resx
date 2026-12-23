@@ -4202,6 +4202,24 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>You are running {0}.</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>Original translation</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>Show full text</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>Show or hide the alternatives ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>Diff</value>
   </data>
@@ -4209,7 +4227,7 @@ If version {0} cannot read the current settings, it starts with the defaults and
     <value>Toggle alternatives diff</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>Highlight differences against the current translation</value>
+    <value>Also show the words removed from the original translation</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>Ask for {0} alternative renderings</value>
@@ -4971,7 +4989,7 @@ If version {0} cannot read the current settings, it starts with the defaults and
     <value>Word insights explanation language</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>Language used for nuance categories, contextual notes, and variant explanations</value>
+    <value>Language used for nuance categories, contextual notes, and variant explanations, also in Alternative translations</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>Explanation language</value>

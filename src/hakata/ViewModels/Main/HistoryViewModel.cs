@@ -546,6 +546,10 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public void SaveInsights(HistoryEntry? entry, List<WordInsight> insights) =>
         RunMutation(() => history.SaveInsights(entry, insights));
 
+    /// <summary>The same, with the insights of the wordings that are not on screen now.</summary>
+    public void SaveInsightVersions(HistoryEntry? entry, List<WordInsight> insights, List<InsightVersion> versions) =>
+        RunMutation(() => history.SaveInsightVersions(entry, insights, versions));
+
     /// <summary>Persists a post-edited or variant-substituted translation onto the entry.</summary>
     public void SaveOutput(HistoryEntry? entry, string output) =>
         RunMutation(() => history.SaveOutput(entry, output));

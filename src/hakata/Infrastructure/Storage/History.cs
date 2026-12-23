@@ -282,7 +282,7 @@ public sealed class History : IDisposable
         db.SaveChanges();
     }
 
-    static void EnsureColumns(HistoryDbContext db)
+    internal static void EnsureColumns(HistoryDbContext db)
     {
         var conn = db.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) conn.Open();
@@ -293,10 +293,11 @@ public sealed class History : IDisposable
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) existing.Add(reader.GetString(1));
         }
-        if (!existing.Contains("OriginalOutput"))
+        foreach (var column in new[] { nameof(HistoryEntry.OriginalOutput), nameof(HistoryEntry.InsightVersionsJson) })
         {
+            if (existing.Contains(column)) continue;
             using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE \"Entries\" ADD COLUMN \"OriginalOutput\" TEXT NOT NULL DEFAULT '';";
+            alter.CommandText = $"ALTER TABLE \"Entries\" ADD COLUMN \"{column}\" TEXT NOT NULL DEFAULT '';";
             alter.ExecuteNonQuery();
         }
     }
@@ -433,6 +434,14 @@ public sealed class History : IDisposable
     /// <summary>Stores word insights on <paramref name="entry"/> and saves when still in history.</summary>
     public void SaveInsights(HistoryEntry? entry, List<WordInsight> insights) =>
         MutateEntry(entry, e => e.Insights = insights);
+
+    /// <summary>Stores the insights on screen together with those of the other wordings of the translation.</summary>
+    public void SaveInsightVersions(HistoryEntry? entry, List<WordInsight> insights, List<InsightVersion> versions) =>
+        MutateEntry(entry, e =>
+        {
+            e.Insights = insights;
+            e.InsightVersions = versions;
+        });
 
     /// <summary>Persists a post-edited or variant-substituted translation onto <paramref name="entry"/>.</summary>
     public void SaveOutput(HistoryEntry? entry, string output) =>

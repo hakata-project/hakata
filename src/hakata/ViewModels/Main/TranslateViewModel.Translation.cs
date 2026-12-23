@@ -88,9 +88,8 @@ public sealed partial class TranslateViewModel
         ResetResult();
         InputText = entry.Source;
         // extras stored on the entry come back with it, no new request needed
-        AlternativesDescription = entry.AlternativesDescription;
-        Alternatives = entry.Alternatives;
-        AlternativesVisible = Alternatives.Count > 0;
+        ShowAlternatives(entry.AlternativesDescription, entry.Alternatives);
+        insightVersions = entry.InsightVersions;
         var restoredInsights = entry.Insights;
         EnsureOriginalPopulated(restoredInsights);
         hasFullInsightsScan = restoredInsights.Exists(i => i is { FromFullScan: true });
@@ -109,6 +108,7 @@ public sealed partial class TranslateViewModel
             : IsBusy
                 ? Loc.T("VM_Translate_RestoredRunningInBackground")
                 : Loc.T("VM_Translate_RestoredFromHistory");
+        ResumeRequests(entry);
     }
 
     internal void LoadFromQuickTranslate(
@@ -193,10 +193,9 @@ public sealed partial class TranslateViewModel
         ClearActiveApplyingAlt();
         hasFullInsightsScan = false;
         UpdateExtraBusy();
-        Alternatives = [];
-        AlternativesVisible = false;
-        AlternativesFailed = false;
-        AlternativesDescription = "";
+        unsavedOriginal = "";
+        ShowAlternatives("", []);
+        insightVersions = [];
         Insights = [];
         InsightsVisible = false;
         InsightsFailed = false;
@@ -635,7 +634,7 @@ public sealed partial class TranslateViewModel
             if (saveToHistory)
             {
                 _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute, hasSessionOverride);
-                _ = LoadAutoInsightsAsync(outcome.Entry, text, streamed, resolvedFrom, to, myRun, startedRoute);
+                _ = LoadAutoInsightsAsync(outcome.Entry, text, streamed, resolvedFrom, to, startedRoute);
             }
         }
         catch (SameLanguageException ex)
@@ -840,36 +839,18 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void Stop() => Cancel();
 
-    /// <summary>Hides the alternatives card locally while keeping saved results in History; cancels an in-flight request.</summary>
-    [RelayCommand]
-    void CloseAlternatives()
-    {
-        var wasBusy = alternativesBusy;
-        if (wasBusy && activeAlternativesDismiss is { } dismiss) dismiss.Dismissed = true;
-        activeAlternativesDismiss = null;
-        alternativesGen++;
-        if (wasBusy) coordinator.CancelAlternatives();
-        alternativesBusy = false;
-        UpdateExtraBusy();
-        AlternativesVisible = false;
-        AlternativesFailed = false;
-        AlternativesDescription = "";
-        if (wasBusy) Status = Loc.T("VM_Translate_AlternativesCancelled");
-    }
-
     /// <summary>Quietly loads Word Insights beside a finished translation when AutoInsights is enabled
     /// and the source fits within <see cref="AppSettings.AutoInsightsMaxChars"/>. Never blocks toolbar
     /// actions or spins the footer progress bar unless the user explicitly opens Key nuances while it runs.</summary>
-    async Task LoadAutoInsightsAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun,
+    async Task LoadAutoInsightsAsync(HistoryEntry entry, string source, string output, string from, string to,
         ProviderRoute startedRoute)
     {
         if (!settings.WantsAutoInsights(source) || !settings.HasProvider) return;
         if (string.IsNullOrWhiteSpace(output)) return;
         var autoRoute = settings.InsightsRoute(startedRoute);
         if (IsQuietAutoInsightsSecretBlocked(source, output, autoRoute)) return;
-        var myGen = ++insightsGen;
-        var dismiss = new ExtraDismissFlag();
-        activeInsightsDismiss = dismiss;
+        var request = new ExtraRequest(entry, ++insightsGen) { IsQuiet = true };
+        activeInsightsRequest = request;
         var effectiveFrom = EffectiveFrom(from);
         var options = BuildInsightOptions(effectiveFrom, to);
         try
@@ -881,14 +862,14 @@ public sealed partial class TranslateViewModel
             EnsureOriginalPopulated(fetched);
             foreach (var item in fetched)
                 if (item is not null) item.FromFullScan = true;
-            var sameEntry = ReferenceEquals(entry, History.Current);
-            var currentEntryOutput = sameEntry ? OutputText : entry.Output;
+            var isShown = request.Gen == insightsGen;
+            var currentEntryOutput = isShown ? OutputText : entry.Output;
             var sameOutput = string.Equals((currentEntryOutput ?? "").Trim(), output.Trim(), StringComparison.Ordinal);
-            if (settings.SaveExtras && !dismiss.Dismissed && sameOutput && (!sameEntry || myGen == insightsGen))
+            if (settings.SaveExtras && !request.Dismissed && sameOutput)
                 History.SaveInsights(entry, fetched);
-            if (!sameEntry || !sameOutput || myRun != shown || myGen != insightsGen || IsStale)
+            if (!isShown || !sameOutput || IsStale)
             {
-                if (sameEntry && myGen == insightsGen && insightsBusy)
+                if (isShown && insightsBusy)
                 {
                     InsightsDescription = "";
                     if (Insights.Count == 0) InsightsVisible = false;
@@ -912,7 +893,7 @@ public sealed partial class TranslateViewModel
         }
         catch (OperationCanceledException)
         {
-            if (!disposed && myGen == insightsGen && insightsBusy)
+            if (!disposed && request.Gen == insightsGen && insightsBusy)
             {
                 InsightsDescription = "";
                 if (Insights.Count == 0) InsightsVisible = false;
@@ -921,7 +902,7 @@ public sealed partial class TranslateViewModel
         }
         catch (Exception ex)
         {
-            if (!disposed && myGen == insightsGen && insightsBusy)
+            if (!disposed && request.Gen == insightsGen && insightsBusy)
             {
                 InsightsFailed = true;
                 InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, autoRoute);
@@ -930,7 +911,8 @@ public sealed partial class TranslateViewModel
         }
         finally
         {
-            if (myGen == insightsGen)
+            request.IsDone = true;
+            if (request.Gen == insightsGen)
             {
                 autoInsightsBusy = false;
                 if (insightsBusy)
@@ -959,8 +941,7 @@ public sealed partial class TranslateViewModel
         var wasBusy = insightsBusy;
         var wasAuto = autoInsightsBusy;
         var wasApplying = applyInsightBusy;
-        if ((wasBusy || wasAuto) && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
-        activeInsightsDismiss = null;
+        if ((wasBusy || wasAuto) && activeInsightsRequest is { } request) request.Dismissed = true;
         insightsGen++;
         applyInsightGen++;
         if (wasBusy || wasAuto) coordinator.CancelInsights();

@@ -112,7 +112,8 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector=":is(Button).linkButton:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     :is(Button).linkButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                     :is(Button).linkButton:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.linkButton:checked /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector=":is(Button).linkButton:pointerover TextBlock.link">

@@ -74,6 +74,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     public string AlternativesDescription { get; set; } = "";
     public string AlternativesJson { get; set; } = "";
     public string InsightsJson { get; set; } = "";
+    public string InsightVersionsJson { get; set; } = "";
 
     [NotMapped, JsonIgnore]
     public List<Alternative> Alternatives
@@ -102,6 +103,14 @@ public sealed record HistoryEntry : INotifyPropertyChanged
                 if (insight is not null) insight.IsSavedWithoutOuterMarks = true;
             InsightsJson = JsonSerializer.Serialize(value);
         }
+    }
+
+    /// <summary>Insights of the wordings the user has switched between. Empty until an alternative is applied.</summary>
+    [NotMapped, JsonIgnore]
+    public List<InsightVersion> InsightVersions
+    {
+        get => ReadList<InsightVersion>(InsightVersionsJson);
+        set => InsightVersionsJson = value.Count == 0 ? "" : JsonSerializer.Serialize(value);
     }
 
     static List<T> ReadList<T>(string json)

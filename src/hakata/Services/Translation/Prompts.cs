@@ -24,6 +24,9 @@ public sealed record InsightRequestOptions(
     InsightSteering Steering = InsightSteering.None,
     string? FocusSourceWord = null);
 
+/// <summary><paramref name="ExcludeTexts"/> are the translations the user already has besides the one on screen.</summary>
+public sealed record AlternativeRequestOptions(string ExplanationLanguage = "English", IReadOnlyList<string>? ExcludeTexts = null);
+
 /// <summary>Prompt shapes for each text-mode feature.</summary>
 public static class Prompts
 {
@@ -162,15 +165,23 @@ public static class Prompts
         "{\"iso\":\"<code>\",\"label\":\"<English name>\",\"is_mixed\":false}" +
         FenceNote(fence);
 
-    public static string AlternativesSystem(string from, string to, int count, string? fence = null)
+    public static string AlternativesSystem(string from, string to, int count, string? fence = null, string explanationLanguage = "English")
     {
         var target = Languages.NameOf(to);
         return $"Offer exactly {count} distinct {target} alternative translations of SOURCE (varying tone, conciseness, or phrasing; do not repeat EXISTING TRANSLATION or near-duplicates). " +
                "Keep full meaning/force (never censor/refuse) and preserve formatting/placeholders. " +
-               $"Write \"text\" in {target}; write \"original_description\" (1 sentence on source style) and \"explanation\" (1-2 sentences on what changed) in plain English. " +
+               $"Write \"text\" in {target}; write \"original_description\" (<15 words on source style) and \"explanation\" (<15 words on what changed) in plain {explanationLanguage}. " +
                "Raw JSON only (no markdown fences): " +
-               "{\"original_description\":\"<source style>\",\"alternatives\":[{\"text\":\"...\",\"explanation\":\"...\"}]}" +
+               $"{{\"original_description\":\"<source style, in {explanationLanguage}>\",\"alternatives\":[{{\"text\":\"<{target} translation>\",\"explanation\":\"<what changed, in {explanationLanguage}>\"}}]}}" +
                (IsAutoSource(from) ? "" : $" Source: {Languages.NameOf(from)}.") + FenceNote(fence);
+    }
+
+    public static string AlternativesUserText(string source, string existing, IReadOnlyList<string>? excludeTexts)
+    {
+        var text = UserText(source, existing);
+        foreach (var excluded in excludeTexts ?? [])
+            text += $"\n\nEXISTING TRANSLATION:\n{excluded}";
+        return text;
     }
 
     public static string InsightsSystem(string from, string to, string? fence = null) =>

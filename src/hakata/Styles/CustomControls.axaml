@@ -173,7 +173,7 @@
                 <Border Classes="card" Padding="12,10">
                     <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                            <TextBlock Text="{TemplateBinding Header}" Classes="title" VerticalAlignment="Center"/>
+                            <TextBlock Text="{TemplateBinding Header}" Classes="title" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             <ContentPresenter Grid.Column="1" Content="{TemplateBinding HeaderActions}" VerticalAlignment="Center"/>
                             <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,1" MinWidth="24" MinHeight="24" VerticalAlignment="Center"
                                           Command="{TemplateBinding CloseCommand}"

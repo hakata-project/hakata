@@ -595,10 +595,15 @@ public partial class TranslationWorkspace : UserControl
 
     void OnApplyAlternative(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not TranslateViewModel vm) return;
-        if (sender is not Control { DataContext: Alternative { Text.Length: > 0 } alt }) return;
-        if (vm.ApplyAlternative(alt.Text))
-            OutputBox.CaretIndex = OutputBox.Text?.Length ?? 0;
+        if (DataContext is not TranslateViewModel vm || sender is not Control { DataContext: Alternative row }) return;
+        var top = AlternativesPanel.TranslatePoint(default, OutputScroll)?.Y ?? 0;
+        vm.ApplyAlternativeRow(row);
+        // The new text has another height and scrolls to its caret: keep the rows under the pointer
+        Dispatcher.UIThread.Post(() =>
+        {
+            var newTop = AlternativesPanel.TranslatePoint(default, OutputScroll)?.Y ?? top;
+            OutputScroll.Offset += new Vector(0, newTop - top);
+        }, DispatcherPriority.Loaded);
     }
 
     // ---- word insights actions (overview card) ---------------------------

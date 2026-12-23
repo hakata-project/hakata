@@ -4202,6 +4202,24 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>Sie verwenden {0}.</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>Ursprüngliche Übersetzung</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>Verwendet</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>Ganzen Text anzeigen</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>Weniger anzeigen</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>Alternativen ein- oder ausblenden ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>Diff</value>
   </data>
@@ -4209,7 +4227,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Diff für Alternativen umschalten</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>Unterschiede zur aktuellen Übersetzung hervorheben</value>
+    <value>Auch die gegenüber der ursprünglichen Übersetzung entfernten Wörter anzeigen</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>{0} alternative Formulierungen anfordern</value>
@@ -4971,7 +4989,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Erklärungssprache für Wort-Einblicke</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>Sprache für Kategorien, Kontextnotizen und Variantenerklärungen</value>
+    <value>Sprache für Kategorien, Kontextnotizen und Variantenerklärungen, auch bei alternativen Übersetzungen</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>Sprache der Erklärungen</value>

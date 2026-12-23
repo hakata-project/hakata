@@ -125,9 +125,23 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     int insightsGen;
     int backTranslationGen;
     int applyInsightGen;
-    ExtraDismissFlag? activeAlternativesDismiss;
-    ExtraDismissFlag? activeInsightsDismiss;
-    sealed class ExtraDismissFlag { public bool Dismissed; }
+    ExtraRequest? activeAlternativesRequest;
+    ExtraRequest? activeInsightsRequest;
+
+    /// <summary>A request about the translation of <see cref="Entry"/>. It goes on while the panes show another entry.</summary>
+    sealed class ExtraRequest(HistoryEntry? entry, int gen)
+    {
+        public HistoryEntry? Entry { get; } = entry;
+        /// <summary>The panes follow this request while it equals the generation counter.</summary>
+        public int Gen = gen;
+        public bool IsQuiet;
+        /// <summary>The user has left the entry and come back, so the word card that asked is closed.</summary>
+        public bool IsResumed;
+        public bool Dismissed;
+        public bool IsDone;
+
+        public bool IsRunningFor(HistoryEntry shown) => !IsDone && !Dismissed && ReferenceEquals(Entry, shown);
+    }
     bool showingStaleStatus;
     bool isTranslationError;
     [ObservableProperty] private bool isError;
@@ -306,7 +320,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         Notify(nameof(ModelName), nameof(ModelMenuTitle), nameof(ModelMenuStatus),
             nameof(OptionsSummaryTip), nameof(StatusDisplay), nameof(StatusTip),
             nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip),
-            nameof(AlternativesTip), nameof(InsightsTip),
+            nameof(AlternativesTip), nameof(MoreAlternativesTip), nameof(InsightsTip),
             nameof(InsightsOverviewHeader), nameof(AllInsightsLinkLabel));
     }
 
@@ -423,6 +437,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         OnPropertyChanged(nameof(CanSpeak));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(AlternativesTip));
+        OnPropertyChanged(nameof(MoreAlternativesTip));
         OnPropertyChanged(nameof(InsightsTip));
         SyncInsightsGlossaryState();
         NotifySecretCommandsCanExecuteChanged();
@@ -678,8 +693,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
 
     public bool CanExportSound => ExtrasEnabled && !IsSecretBlocked && !Speak.IsExporting && !Speak.IsFetching && !Speak.IsSpeaking && HasSoundRoute;
 
-    public string AlternativesTip => Loc.T("Workspace_AlternativesTip", settings.Options.AlternativesCount);
-
     public string InsightsTip
     {
         get
@@ -842,8 +855,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     partial void OnOutputTextChanged(string? oldValue, string newValue)
     {
         InsightPick = null;
+        if (!suppressOutputEdit && !IsStreamingToShown) FollowInsightVersion(oldValue ?? "", newValue);
         foreach (var insight in LoadedInsights())
             InsightTracker.OnOutputChanged(insight, newValue ?? "");
+        SyncShownAlternative();
         if (string.IsNullOrEmpty(oldValue) != string.IsNullOrEmpty(newValue))
         {
             OnPropertyChanged(nameof(OutputHintVisible));
@@ -902,31 +917,11 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     void RevertOutput()
     {
         if (IsStreamingToShown || History.Current is not { OriginalOutput.Length: > 0 } current) return;
-        var wasInsights = insightsBusy || autoInsightsBusy;
-        var wasApplying = applyInsightBusy;
-        if (wasInsights && activeInsightsDismiss is { } dismiss) dismiss.Dismissed = true;
-        activeInsightsDismiss = null;
-        insightsGen++;
-        applyInsightGen++;
-        if (wasInsights) coordinator.CancelInsights();
-        if (wasApplying) coordinator.CancelApplyInsight();
-        insightsBusy = false;
-        autoInsightsBusy = false;
-        applyInsightBusy = false;
-        ClearActiveApplyingAlt();
-        PopoverBusy = false;
-        PopoverStatus = "";
-        PopoverFailed = false;
-        if (wasInsights)
-        {
-            InsightsDescription = "";
-            InsightsFailed = false;
-            if (Insights.Count == 0) InsightsVisible = false;
-        }
-        UpdateExtraBusy();
-
-        ApplyOutputChange(current, current.OriginalOutput);
-        var insightsToReset = Insights.Count > 0 ? Insights : current.Insights;
+        CancelInsightRequests();
+        if (insightVersions.Count > 0) SwitchInsightVersion(OutputText, current.OriginalOutput);
+        else InsightTracker.OnReplacing(LoadedInsights(), OutputText); // for undo
+        ApplyOutputChange(current, current.OriginalOutput, isUndoable: true);
+        var insightsToReset = ShownInsights();
         var originalText = current.OriginalOutput;
         var anyMatchesOriginal = insightsToReset.Count > 0 && insightsToReset.Exists(i =>
             i is not null &&
@@ -941,8 +936,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
             InsightsFailed = false;
             InsightsDescription = "";
             PopoverInsight = null;
-            if (settings.SaveExtras || current.InsightsJson.Length > 0)
-                History.SaveInsights(current, []);
+            if (KeepsInsights(current))
+                SaveInsightsWithVersions(current, []);
         }
         else
         {
@@ -950,8 +945,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
                 if (insight is not null) InsightTracker.Reset(insight, OutputText);
             if (PopoverInsight is { } pop && !insightsToReset.Contains(pop))
                 InsightTracker.Reset(pop, OutputText);
-            if ((settings.SaveExtras || current.InsightsJson.Length > 0) && insightsToReset.Count > 0)
-                History.SaveInsights(current, insightsToReset);
+            if (KeepsInsights(current) && (insightsToReset.Count > 0 || insightVersions.Count > 0))
+                SaveInsightsWithVersions(current, insightsToReset);
         }
         NotifyInsightIndicatorsChanged();
         ShowVersionDiff = false;
@@ -1029,8 +1024,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         if (History.Current is { } current)
         {
             History.SaveOutput(current, OutputText);
-            if (settings.SaveExtras && Insights.Count > 0)
-                History.SaveInsights(current, Insights);
+            SaveShownInsights(current);
         }
     }
 
@@ -1086,6 +1080,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     void NotifyExtrasCanExecuteChanged()
     {
         AlternativesCommand.NotifyCanExecuteChanged();
+        MoreAlternativesCommand.NotifyCanExecuteChanged();
         InsightsCommand.NotifyCanExecuteChanged();
         RefreshInsightsCommand.NotifyCanExecuteChanged();
         BackTranslateCommand.NotifyCanExecuteChanged();

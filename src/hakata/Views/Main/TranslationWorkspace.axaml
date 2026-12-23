@@ -182,6 +182,7 @@
                             ToolTip.Tip="{loc:Tr Workspace_ExportSoundTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_ExportSoundName}"/>
               <c:IconButton x:Name="AlternativesButton" Icon="CompareHorizontal" Classes="paneAction"
+                            Classes.active="{Binding AlternativesVisible}"
                             Command="{Binding AlternativesCommand}" IsEnabled="{Binding ExtrasEnabled}"
                             ToolTip.Tip="{Binding AlternativesTip}"
                             AutomationProperties.Name="{loc:Tr Workspace_AlternativesTitle}"/>
@@ -363,35 +364,74 @@
                               ToolTip.Tip="{loc:Tr Workspace_AlternativesDiffTip}"
                               AutomationProperties.Name="{loc:Tr Workspace_AlternativesDiffName}"/>
               </c:ResultCard.HeaderActions>
-              <ItemsControl x:Name="AlternativesList" ItemsSource="{Binding Alternatives}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="models:Alternative">
-                    <Border Background="{DynamicResource ChipBg}" CornerRadius="6" Padding="10,8" Margin="0,2">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                          <c:DiffTextBlock OldText="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).OutputText}"
-                                           NewText="{Binding Text}"
-                                           ShowDiff="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ShowAlternativesDiff}"
-                                           Classes="title" TextWrapping="Wrap"/>
-                          <TextBlock Text="{Binding Explanation}" Classes="small" TextWrapping="Wrap"
-                                     Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasExplanation}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Top">
-                          <c:IconButton Icon="Check"
-                                        Click="OnApplyAlternative"
-                                        IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyAlternative}"
-                                        ToolTip.Tip="{loc:Tr Workspace_UseAlternativeTip}"
-                                        AutomationProperties.Name="{loc:Tr Workspace_UseAlternativeName}"/>
-                          <c:IconButton Icon="ContentCopy"
-                                        Click="OnCopyAlternative"
-                                        ToolTip.Tip="{loc:Tr Workspace_CopyAlternativeTip}"
-                                        AutomationProperties.Name="{loc:Tr Workspace_CopyAlternativeName}"/>
-                        </StackPanel>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <StackPanel Spacing="6" Container.Name="alternatives" Container.Sizing="Width">
+                <StackPanel.Styles>
+                  <!-- In a narrow pane the buttons go under the text instead of squeezing it -->
+                  <ContainerQuery Name="alternatives" Query="max-width:300">
+                    <Style Selector="StackPanel.alternativeActions">
+                      <Setter Property="Grid.Row" Value="1"/>
+                      <Setter Property="Grid.Column" Value="0"/>
+                      <Setter Property="Margin" Value="0,4,0,0"/>
+                    </Style>
+                  </ContainerQuery>
+                </StackPanel.Styles>
+                <ItemsControl x:Name="AlternativesList" ItemsSource="{Binding AlternativeRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:Alternative">
+                      <Border Classes="alternativeRow" Classes.active="{Binding IsActive}">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                          <StackPanel Spacing="2">
+                            <TextBlock Classes="small muted" Text="{loc:Tr Workspace_AlternativeOriginal}"
+                                       IsVisible="{Binding IsOriginal}"/>
+                            <c:DiffTextBlock OldText="{Binding $parent[ItemsControl].((vm:TranslateViewModel)DataContext).OriginalTranslation}"
+                                             NewText="{Binding Text}"
+                                             ShowRemoved="{Binding $parent[ItemsControl].((vm:TranslateViewModel)DataContext).ShowAlternativesDiff}"
+                                             IsShortened="{Binding IsShortened}"
+                                             Classes="alternativeText" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Explanation}" Classes="small" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasExplanation}"/>
+                            <ToggleButton Classes="linkButton" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                          HorizontalAlignment="Left" IsVisible="{Binding IsLong}"
+                                          AutomationProperties.Name="{loc:Tr Workspace_AlternativeShowFull}">
+                              <Panel>
+                                <TextBlock Classes="link" Text="{loc:Tr Workspace_AlternativeShowFull}" IsVisible="{Binding !IsExpanded}"/>
+                                <TextBlock Classes="link" Text="{loc:Tr Workspace_AlternativeShowLess}" IsVisible="{Binding IsExpanded}"/>
+                              </Panel>
+                            </ToggleButton>
+                          </StackPanel>
+                          <StackPanel Classes="alternativeActions" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                            <!-- Stays enabled for the row in use: a disabled button would drop the keyboard focus -->
+                            <Button Classes="alternativeApply" Click="OnApplyAlternative"
+                                    IsEnabled="{Binding $parent[ItemsControl].((vm:TranslateViewModel)DataContext).CanApplyAlternative}"
+                                    ToolTip.Tip="{loc:Tr Workspace_UseAlternativeTip}"
+                                    AutomationProperties.Name="{loc:Tr Workspace_UseAlternativeName}">
+                              <Panel>
+                                <TextBlock Text="{loc:Tr Workspace_AlternativeApply}" IsVisible="{Binding !IsActive}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsActive}">
+                                  <mi:MaterialIcon Kind="Check" IconSize="12"/>
+                                  <TextBlock Text="{loc:Tr Workspace_AlternativeSelected}"/>
+                                </StackPanel>
+                              </Panel>
+                            </Button>
+                            <c:IconButton Icon="ContentCopy" Classes="quiet" Padding="5,1" MinHeight="24"
+                                          Click="OnCopyAlternative"
+                                          ToolTip.Tip="{loc:Tr Workspace_CopyAlternativeTip}"
+                                          AutomationProperties.Name="{loc:Tr Workspace_CopyAlternativeName}"/>
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="MoreAlternativesButton" Classes="steeringChip" HorizontalAlignment="Left"
+                        Content="{loc:Tr Workspace_SteeringMore}"
+                        Command="{Binding MoreAlternativesCommand}" IsVisible="{Binding CanAskMoreAlternatives}"
+                        ToolTip.Tip="{Binding MoreAlternativesTip}"
+                        AutomationProperties.Name="{Binding MoreAlternativesTip}"/>
+                <Button x:Name="RetryAlternativesButton" Classes="steeringChip" HorizontalAlignment="Left"
+                        Content="{loc:Tr Footer_Retry}"
+                        Command="{Binding MoreAlternativesCommand}" IsVisible="{Binding AlternativesFailed}"/>
+              </StackPanel>
             </c:ResultCard>
 
             <c:ResultCard x:Name="InsightsPanel" Header="{Binding InsightsOverviewHeader}"

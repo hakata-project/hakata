@@ -4202,6 +4202,24 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="VM_Update_VersionSummary" xml:space="preserve">
     <value>Vous utilisez {0}.</value>
   </data>
+  <data name="Workspace_AlternativeApply" xml:space="preserve">
+    <value>Appliquer</value>
+  </data>
+  <data name="Workspace_AlternativeOriginal" xml:space="preserve">
+    <value>Traduction d'origine</value>
+  </data>
+  <data name="Workspace_AlternativeSelected" xml:space="preserve">
+    <value>Utilisée</value>
+  </data>
+  <data name="Workspace_AlternativeShowFull" xml:space="preserve">
+    <value>Afficher tout le texte</value>
+  </data>
+  <data name="Workspace_AlternativeShowLess" xml:space="preserve">
+    <value>Afficher moins</value>
+  </data>
+  <data name="Workspace_AlternativesTipReady" xml:space="preserve">
+    <value>Afficher ou masquer les alternatives ({0})</value>
+  </data>
   <data name="Workspace_AlternativesDiff" xml:space="preserve">
     <value>Diff</value>
   </data>
@@ -4209,7 +4227,7 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
     <value>Afficher/masquer le diff des alternatives</value>
   </data>
   <data name="Workspace_AlternativesDiffTip" xml:space="preserve">
-    <value>Surligner les différences par rapport à la traduction actuelle</value>
+    <value>Afficher aussi les mots supprimés de la traduction d'origine</value>
   </data>
   <data name="Workspace_AlternativesTip" xml:space="preserve">
     <value>Demander {0} formulations alternatives</value>
@@ -4971,7 +4989,7 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
     <value>Langue d'explication des nuances</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Desc" xml:space="preserve">
-    <value>Langue utilisée pour les catégories, notes de contexte et explications des variantes</value>
+    <value>Langue utilisée pour les catégories, notes de contexte et explications des variantes, y compris dans les traductions alternatives</value>
   </data>
   <data name="Settings_Translation_Insights_Lang_Title" xml:space="preserve">
     <value>Langue des explications</value>

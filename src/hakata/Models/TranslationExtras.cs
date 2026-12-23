@@ -19,8 +19,33 @@ public sealed class Alternative : INotifyPropertyChanged
     string shortcutLabel = "";
     bool isKeyboardSelected;
     bool isApplying;
+    bool isExpanded;
+
+    /// <summary>Texts longer than this are shown shortened until the user expands them.</summary>
+    const int LongTextChars = 240;
 
     public string Text { get => text; set => Set(ref text, value ?? ""); }
+
+    /// <summary>True for the row of the original translation, which stands first in the list of alternatives.</summary>
+    [JsonIgnore]
+    public bool IsOriginal { get; init; }
+
+    [JsonIgnore]
+    public bool IsLong => text.Length > LongTextChars;
+
+    [JsonIgnore]
+    public bool IsExpanded
+    {
+        get => isExpanded;
+        set
+        {
+            if (Set(ref isExpanded, value))
+                ModelNotify.Notify(this, PropertyChanged, nameof(IsShortened));
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsShortened => IsLong && !isExpanded;
 
     public string Explanation
     {
@@ -39,7 +64,7 @@ public sealed class Alternative : INotifyPropertyChanged
     [JsonIgnore]
     public string? ExplanationTip => HasExplanation ? explanation : null;
 
-    /// <summary>True when this variant matches the insight's currently applied wording.</summary>
+    /// <summary>True when this variant is the wording that stands in the translation now.</summary>
     [JsonIgnore]
     public bool IsActive { get => isActive; set => Set(ref isActive, value); }
 
@@ -79,6 +104,21 @@ public sealed class Alternative : INotifyPropertyChanged
 /// since then.</summary>
 internal sealed record InsightState(
     string Output, string Current, string ActiveVariant, int? OutputStart, bool HadIdenticalWords, string? TextBefore);
+
+/// <summary>Word insights of one wording of the whole translation. An alternative translation has other words, so every
+/// wording keeps its own insights while another one is shown.</summary>
+public sealed class InsightVersion
+{
+    /// <summary>The exact texts at which the user came to this wording or left it. Undo and redo stop at the same ones.</summary>
+    public List<string> Texts { get; set; } = [];
+
+    /// <summary>Empty while <see cref="IsShown"/>: then the insights are in the panes and in
+    /// <see cref="HistoryEntry.Insights"/>.</summary>
+    public List<WordInsight> Insights { get; set; } = [];
+
+    public bool HasFullScan { get; set; }
+    public bool IsShown { get; set; }
+}
 
 /// <summary>Word-level insight: a word worth offering variants for.</summary>
 public sealed class WordInsight : INotifyPropertyChanged
