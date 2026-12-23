@@ -519,7 +519,7 @@ public partial class UiTests
 
                 // 5. Park modeless WordInsightPopup open -> Ctrl+B still toggles sidebar, while Esc closes popover first
                 //    without cancelling active Speak playback.
-                var insightPopup = workspace.FindControl<Popup>("WordInsightPopup")!;
+                var insightPopup = workspace.FindControl<InsightCard>("InsightCard")!.FindControl<Popup>("WordInsightPopup")!;
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
                 Assert.False(insightPopup.IsLightDismissEnabled);
                 main.ViewModel.OutputText = "hallo";
@@ -546,7 +546,6 @@ public partial class UiTests
                 // 6. While the user chooses one of identical words -> Esc cancels only the choice.
                 main.ViewModel.OutputText = "hallo, hallo";
                 main.ViewModel.IsStale = false;
-                main.ViewModel.UseSmartInsightApply = false;
                 main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0);
                 Assert.NotNull(main.ViewModel.InsightPick);
                 Pump(4);
@@ -585,7 +584,7 @@ public partial class UiTests
                 workspace.InspectInsightInPopover(main.ViewModel.Insights[0]);
                 Pump(4);
                 Assert.True(insightPopup.IsOpen);
-                var popoverRoot = workspace.FindControl<StackPanel>("WordInsightPopoverRoot")!;
+                var popoverRoot = workspace.FindControl<InsightCard>("InsightCard")!.FindControl<StackPanel>("WordInsightPopoverRoot")!;
                 Assert.True(popoverRoot.IsKeyboardFocusWithin);
                 popoverRoot.RaiseEvent(new KeyEventArgs
                 {
@@ -713,7 +712,7 @@ public partial class UiTests
                 Pump(6);
                 var workspace = main.FindControl<TranslationWorkspace>("WorkspaceView")!;
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
-                var insightPopup = workspace.FindControl<Popup>("WordInsightPopup")!;
+                var insightPopup = workspace.FindControl<InsightCard>("InsightCard")!.FindControl<Popup>("WordInsightPopup")!;
                 main.ViewModel.OutputText = "hallo";
                 main.ViewModel.Insights = [new WordInsight { Word = "hello", Current = "hallo" }];
                 outputBox.Focus();

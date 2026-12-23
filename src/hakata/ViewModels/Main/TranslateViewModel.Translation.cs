@@ -635,7 +635,7 @@ public sealed partial class TranslateViewModel
             if (saveToHistory)
             {
                 _ = LoadTransliterationAsync(outcome.Entry, text, streamed, from, to, myRun, startedRoute, hasSessionOverride);
-                _ = LoadAutoInsightsAsync(outcome.Entry, text, streamed, resolvedFrom, to, myRun, startedRoute, hasSessionOverride);
+                _ = LoadAutoInsightsAsync(outcome.Entry, text, streamed, resolvedFrom, to, myRun, startedRoute);
             }
         }
         catch (SameLanguageException ex)
@@ -861,13 +861,11 @@ public sealed partial class TranslateViewModel
     /// and the source fits within <see cref="AppSettings.AutoInsightsMaxChars"/>. Never blocks toolbar
     /// actions or spins the footer progress bar unless the user explicitly opens Key nuances while it runs.</summary>
     async Task LoadAutoInsightsAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun,
-        ProviderRoute startedRoute, bool useRouteOverride)
+        ProviderRoute startedRoute)
     {
         if (!settings.WantsAutoInsights(source) || !settings.HasProvider) return;
         if (string.IsNullOrWhiteSpace(output)) return;
-        var autoRoute = !useRouteOverride && settings.AutoInsightsModel == AutoInsightsModelMode.BasicFast
-            ? settings.Route(QualityTier.Basic)
-            : startedRoute;
+        var autoRoute = settings.InsightsRoute(startedRoute);
         if (IsQuietAutoInsightsSecretBlocked(source, output, autoRoute)) return;
         var myGen = ++insightsGen;
         var dismiss = new ExtraDismissFlag();

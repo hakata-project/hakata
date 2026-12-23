@@ -757,7 +757,7 @@ public partial class SelfTest
             vm.InputText = "Hello";
             vm.OutputText = "Hallo";
             Assert.Null(vm.History.Current);
-            var applyTask = vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hallo", Current = "Hallo" }, "Hi");
+            var applyTask = vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hallo", Current = "Hallo" }, "Hi", useAi: true);
             await applyStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             vm.History.SelectedEntry = savedEntry;
             var expectedSavedOutput = savedEntry.Output;

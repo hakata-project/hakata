@@ -46,6 +46,19 @@ internal static class InsightMatcher
         return true;
     }
 
+    /// <summary>What <see cref="TryApplyVariant"/> would make of the translation, without touching the insight. False also
+    /// when the result cannot be told in advance.</summary>
+    internal static bool TryPreviewVariant(
+        string current, WordInsight insight, string text, int selectionStart, int selectionEnd, out ReplacementResult result)
+    {
+        if (!TryApplyVariant(current, insight.Clone(), text, selectionStart, selectionEnd, out result)) return false;
+        var isOriginal = string.Equals(insight.Original.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!isOriginal) return true;
+        // The original wording comes back together with the text around it, which the AI may have changed.
+        var textBefore = InsightTracker.FindTextBefore(insight, current);
+        return textBefore is null || textBefore == result.UpdatedText;
+    }
+
     /// <summary>Locates the span in <paramref name="output"/> to show for <paramref name="insight"/> (popover anchor,
     /// navigation). Of several identical words it is the first one, so a replacement must not rely on it.</summary>
     internal static bool TryFindSpan(string output, WordInsight? insight, out int matchStart, out int matchLength)
@@ -313,7 +326,7 @@ internal static class InsightMatcher
 
     /// <summary>True when the common beginning is long enough for two forms of one word: "совет" and "совета", but not
     /// "совет" and "совершенно".</summary>
-    static bool HasSameStem(string word, string choice)
+    internal static bool HasSameStem(string word, string choice)
     {
         var shared = 0;
         while (shared < word.Length && shared < choice.Length &&

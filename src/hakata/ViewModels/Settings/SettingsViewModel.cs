@@ -52,11 +52,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private decimal? alternativesCount;
     [ObservableProperty] private bool autoInsights;
     [ObservableProperty] private decimal? autoInsightsMaxChars;
-    [ObservableProperty] private AutoInsightsModelMode autoInsightsModel;
     [ObservableProperty] private decimal? insightsMaxWords;
     [ObservableProperty] private decimal? insightsVariantsPerWord;
     [ObservableProperty] private InsightExplanationLanguageChoice selectedInsightExplanationLanguage;
-    [ObservableProperty] private InsightApplyMode insightsApplyMode;
     [ObservableProperty] private decimal? temperature;
     [ObservableProperty] private bool limitMaxTokens;
     [ObservableProperty] private decimal? maxTokens;
@@ -173,42 +171,6 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         new(InsightExplanationLanguage.English, "Settings_Translation_Insights_LangEnglish"),
     ];
 
-    public bool IsSmartAiInsightApply => InsightsApplyMode == InsightApplyMode.SmartAi;
-    public bool IsInstantLocalInsightApply => InsightsApplyMode == InsightApplyMode.InstantLocal;
-    public bool IsAutoInsightsActiveTier => AutoInsightsModel == AutoInsightsModelMode.ActiveTier;
-    public bool IsAutoInsightsBasicFast => AutoInsightsModel == AutoInsightsModelMode.BasicFast;
-
-    partial void OnInsightsApplyModeChanged(InsightApplyMode value)
-    {
-        OnPropertyChanged(nameof(IsSmartAiInsightApply));
-        OnPropertyChanged(nameof(IsInstantLocalInsightApply));
-    }
-
-    partial void OnAutoInsightsModelChanged(AutoInsightsModelMode value)
-    {
-        OnPropertyChanged(nameof(IsAutoInsightsActiveTier));
-        OnPropertyChanged(nameof(IsAutoInsightsBasicFast));
-    }
-
-    [RelayCommand] void SelectSmartAiInsightApply() => SelectInsightApplyMode(InsightApplyMode.SmartAi);
-    [RelayCommand] void SelectInstantLocalInsightApply() => SelectInsightApplyMode(InsightApplyMode.InstantLocal);
-    [RelayCommand] void SelectAutoInsightsActiveTier() => SelectAutoInsightsModel(AutoInsightsModelMode.ActiveTier);
-    [RelayCommand] void SelectAutoInsightsBasicFast() => SelectAutoInsightsModel(AutoInsightsModelMode.BasicFast);
-
-    void SelectInsightApplyMode(InsightApplyMode mode)
-    {
-        InsightsApplyMode = mode;
-        OnPropertyChanged(nameof(IsSmartAiInsightApply));
-        OnPropertyChanged(nameof(IsInstantLocalInsightApply));
-    }
-
-    void SelectAutoInsightsModel(AutoInsightsModelMode mode)
-    {
-        AutoInsightsModel = mode;
-        OnPropertyChanged(nameof(IsAutoInsightsActiveTier));
-        OnPropertyChanged(nameof(IsAutoInsightsBasicFast));
-    }
-
     public IReadOnlyList<LangItem> QuickTargetLangChoices { get; }
     public IReadOnlyList<LangItem> QuickFallbackLangChoices { get; }
     public ObservableCollection<QuickPresetChoice> QuickPresetChoices { get; }
@@ -288,8 +250,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SpeechUrl), nameof(SoundVoice), nameof(SoundUrl), nameof(SpeechPricePerMinute),
         nameof(SoundPricePerMChars), nameof(CacheSound), nameof(SoundCacheEntries), nameof(Transliteration),
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(SelectedUiLanguage), nameof(TransliterationOnSource),
-        nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars), nameof(AutoInsightsModel),
-        nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage), nameof(InsightsApplyMode),
+        nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars),
+        nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage),
         nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
@@ -299,7 +261,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(ShowTrayIcon), nameof(MinimizeToTray), nameof(StartInTray),
     };
 
-    // the persisted slot pickers on the Models and Quick Translate tabs (EffortHint and friends are computed, not edits)
+    // the persisted slot pickers on the Models and Quick Translate tabs, plus the insights one on Translation (EffortHint and friends are computed, not edits)
     static readonly HashSet<string> EditableSlotProperties = new(StringComparer.Ordinal)
     {
         nameof(SlotsViewModel.BasicModel), nameof(SlotsViewModel.StandardModel), nameof(SlotsViewModel.BestModel),
@@ -311,6 +273,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SlotsViewModel.ReasoningEffort), nameof(SlotsViewModel.BasicEffort),
         nameof(SlotsViewModel.StandardEffort), nameof(SlotsViewModel.BestEffort),
         nameof(SlotsViewModel.QuickTranslateEffort),
+        nameof(SlotsViewModel.InsightsModel), nameof(SlotsViewModel.InsightsProvider), nameof(SlotsViewModel.InsightsEffort),
     };
 
     /// <summary>Any edit to a persisted field updates the dirty state against the baseline memento.</summary>
@@ -876,12 +839,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         alternativesCount = settings.Options.AlternativesCount;
         autoInsights = settings.AutoInsights;
         autoInsightsMaxChars = settings.AutoInsightsMaxChars;
-        autoInsightsModel = Enum.IsDefined(settings.AutoInsightsModel) ? settings.AutoInsightsModel : AutoInsightsModelMode.ActiveTier;
         insightsMaxWords = Math.Clamp(settings.InsightsMaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
         insightsVariantsPerWord = Math.Clamp(settings.InsightsVariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
         selectedInsightExplanationLanguage = InsightExplanationLanguageChoices.FirstOrDefault(c => c.Value == settings.InsightsExplanationLanguage)
             ?? InsightExplanationLanguageChoices[0];
-        insightsApplyMode = Enum.IsDefined(settings.InsightsApplyMode) ? settings.InsightsApplyMode : InsightApplyMode.SmartAi;
         temperature = Math.Round((decimal)Math.Clamp(settings.Temperature, 0.0, 2.0), 2);
         limitMaxTokens = settings.MaxTokens > 0;
         maxTokens = Math.Max(0, settings.MaxTokens);
@@ -1319,9 +1280,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             var liveTargetMatch = QuickTargetLangChoices.FirstOrDefault(l =>
                     string.Equals(l.Iso, live.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
                 ?? QuickTargetLangChoices[0];
-            var liveApplyMode = Enum.IsDefined(live.InsightsApplyMode)
-                ? live.InsightsApplyMode
-                : InsightApplyMode.SmartAi;
+
 
             var liveHotkey = string.IsNullOrWhiteSpace(live.GlobalHotkey)
                 ? AppSettings.DefaultGlobalHotkey
@@ -1330,12 +1289,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             var currentTargetIso = SelectedQuickTargetLang?.Iso ?? "";
             var syncTarget = string.Equals(currentTargetIso, baseline.QuickTargetLangIso, StringComparison.OrdinalIgnoreCase) &&
                              !string.Equals(currentTargetIso, liveTargetMatch.Iso, StringComparison.OrdinalIgnoreCase);
-            var syncApplyMode = InsightsApplyMode == baseline.InsightsApplyMode &&
-                                InsightsApplyMode != liveApplyMode;
+            var syncAutoInsights = AutoInsights == baseline.AutoInsights && AutoInsights != live.AutoInsights;
             var syncGlobalHotkey = !hotkeySuspendedByDialog &&
                                    string.Equals(GlobalHotkey, baseline.GlobalHotkey, StringComparison.Ordinal) &&
                                    !string.Equals(GlobalHotkey, liveHotkey, StringComparison.Ordinal);
-            if (!syncTarget && !syncApplyMode && !syncGlobalHotkey) return;
+            if (!syncTarget && !syncAutoInsights && !syncGlobalHotkey) return;
 
             loading = true;
             try
@@ -1345,10 +1303,10 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                     baseline = baseline with { QuickTargetLangIso = liveTargetMatch.Iso };
                     SelectedQuickTargetLang = liveTargetMatch;
                 }
-                if (syncApplyMode)
+                if (syncAutoInsights)
                 {
-                    baseline = baseline with { InsightsApplyMode = liveApplyMode };
-                    InsightsApplyMode = liveApplyMode;
+                    baseline = baseline with { AutoInsights = live.AutoInsights };
+                    AutoInsights = live.AutoInsights;
                 }
                 if (syncGlobalHotkey)
                 {

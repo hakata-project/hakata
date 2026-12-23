@@ -1781,16 +1781,15 @@ public partial class SelfTest
         Assert.DoesNotContain(Loc.T("VM_Preset_Updated", "Work"), reported);
     });
 
-    /// <summary>BUG-03: External TryMutate for QuickTranslateTargetLang and InsightsApplyMode syncs into open SettingsViewModel without losing local edits or falsely marking dirty, and Save does not overwrite them.</summary>
+    /// <summary>BUG-03: External TryMutate for QuickTranslateTargetLang syncs into open SettingsViewModel without losing local edits or falsely marking dirty, and Save does not overwrite them.</summary>
     [Fact]
-    public void ExternalSettingsSaveSyncsQuickTargetAndInsightsModeIntoOpenSettingsVm() => WithTempHome(_ =>
+    public void ExternalSettingsSaveSyncsQuickTargetIntoOpenSettingsVm() => WithTempHome(_ =>
     {
         var settings = new AppSettings
         {
             PersistenceDisabled = false,
             Providers = [new ProviderConfig { Name = "A", BaseUrl = "https://a.example/v1", Model = "m1" }],
             QuickTranslateTargetLang = "de",
-            InsightsApplyMode = InsightApplyMode.SmartAi,
             Temperature = 0.2,
         };
         var svc = new SettingsService(settings);
@@ -1802,13 +1801,11 @@ public partial class SelfTest
         svc.TryMutate(s =>
         {
             s.QuickTranslateTargetLang = "fr";
-            s.InsightsApplyMode = InsightApplyMode.InstantLocal;
         }, "save failed", null);
         Assert.Equal("fr", vm.SelectedQuickTargetLang.Iso);
-        Assert.Equal(InsightApplyMode.InstantLocal, vm.InsightsApplyMode);
         Assert.False(vm.IsDirty);
 
-        // 2. User edits an unrelated field while external TryMutate changes QuickTranslateTargetLang + InsightsApplyMode again:
+        // 2. User edits an unrelated field while external TryMutate changes QuickTranslateTargetLang again:
         //    the unrelated edit is preserved, external changes sync in, and Save keeps the external values.
         vm.Temperature = 0.6m;
         Assert.True(vm.IsDirty);
@@ -1816,17 +1813,14 @@ public partial class SelfTest
         svc.TryMutate(s =>
         {
             s.QuickTranslateTargetLang = "ja";
-            s.InsightsApplyMode = InsightApplyMode.SmartAi;
         }, "save failed", null);
         Assert.Equal("ja", vm.SelectedQuickTargetLang.Iso);
-        Assert.Equal(InsightApplyMode.SmartAi, vm.InsightsApplyMode);
         Assert.Equal(0.6m, vm.Temperature);
         Assert.True(vm.IsDirty);
 
         vm.SaveCommand.Execute(null);
         Assert.Equal("", vm.Error);
         Assert.Equal("ja", settings.QuickTranslateTargetLang);
-        Assert.Equal(InsightApplyMode.SmartAi, settings.InsightsApplyMode);
         Assert.Equal(0.6, settings.Temperature);
     });
 

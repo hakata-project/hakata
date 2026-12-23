@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Hakata.Models;
 
@@ -12,6 +13,9 @@ internal readonly record struct RenderedVariant(string Text, int? Start);
 internal sealed class InsightAiTarget
 {
     const int SpotContextChars = 40;
+
+    /// <summary>Articles, prepositions and pronouns change together with the word; longer words have to stay.</summary>
+    const int MaxFunctionWordLength = 4;
 
     readonly string existing;
     readonly string word;
@@ -49,10 +53,11 @@ internal sealed class InsightAiTarget
         }
     }
 
-    /// <summary>False when the model has left the chosen word as it was, changed identical ones too, or answered with the
-    /// marks.</summary>
-    internal bool IsChangedIn(string updated)
+    /// <summary>False when the model has rewritten words that <paramref name="variant"/> does not concern, left the chosen
+    /// one of identical words as it was, changed the others too, or answered with the marks.</summary>
+    internal bool IsChangedIn(string updated, string variant)
     {
+        if (word.Length > 0 && HasRewrittenOtherWords(updated, variant)) return false;
         if (Spot.Length == 0) return true;
         if (CountOf(updated, Prompts.SpotOpen) > CountOf(existing, Prompts.SpotOpen) ||
             CountOf(updated, Prompts.SpotClose) > CountOf(existing, Prompts.SpotClose))
@@ -68,11 +73,8 @@ internal sealed class InsightAiTarget
     {
         isWordChanged = false;
         isNeighbourChanged = false;
-        var trimmed = existing.TrimStart(); // the answer comes trimmed, and that is not a change of the first word
-        var wordStart = start - (existing.Length - trimmed.Length);
-        var wordEnd = wordStart + word.Length;
         var position = 0;
-        foreach (var segment in TextDiff.Compute(trimmed.TrimEnd(), updated))
+        foreach (var segment in CompareTrimmed(updated, out var wordStart, out var wordEnd))
         {
             var end = segment.Kind == DiffKind.Added ? position : position + segment.Text.Length;
             if (segment.Kind != DiffKind.Unchanged)
@@ -84,6 +86,82 @@ internal sealed class InsightAiTarget
             position = end;
         }
     }
+
+    /// <summary>The answer comes trimmed, and that is not a change of the first word.</summary>
+    IReadOnlyList<DiffSegment> CompareTrimmed(string updated, out int wordStart, out int wordEnd)
+    {
+        var trimmed = existing.TrimStart();
+        wordStart = start - (existing.Length - trimmed.Length);
+        wordEnd = wordStart + word.Length;
+        return TextDiff.Compute(trimmed.TrimEnd(), updated);
+    }
+
+    /// <summary>Another form of the same word ("wichtiger" → "wichtige") is agreement with the variant, any other word is not.</summary>
+    bool HasRewrittenOtherWords(string updated, string variant)
+    {
+        var lostWords = new List<string>();
+        var addedWords = new List<string>();
+        var addedElsewhere = new List<string>();
+        var position = 0;
+        var changeStart = -1; // where the current run of changes begins
+        foreach (var segment in CompareTrimmed(updated, out var wordStart, out var wordEnd))
+        {
+            if (segment.Kind == DiffKind.Unchanged)
+            {
+                position += segment.Text.Length;
+                changeStart = -1;
+                continue;
+            }
+            if (changeStart < 0) changeStart = position;
+            var words = InsightMatcher.FindWords(segment.Text);
+            if (segment.Kind == DiffKind.Added)
+            {
+                var isAtTheWord = changeStart <= wordEnd && position >= wordStart;
+                var texts = words.ConvertAll(w => segment.Text[w.Start..w.End]);
+                addedWords.AddRange(texts);
+                if (!isAtTheWord) addedElsewhere.AddRange(texts);
+                continue;
+            }
+            foreach (var (from, to) in words)
+            {
+                var isTheWord = position + from < wordEnd && position + to > wordStart;
+                if (!isTheWord) lostWords.Add(segment.Text[from..to]);
+            }
+            position += segment.Text.Length;
+        }
+
+        var ownWords = WordsOf(variant);
+        return lostWords.Exists(lost => !IsFormOfAny(lost, addedWords)) ||
+               addedElsewhere.Exists(added => !IsFormOfAny(added, lostWords) && !IsFormOfAny(added, ownWords));
+    }
+
+    static bool IsFormOfAny(string word, List<string> others)
+    {
+        if (word.Any(char.IsDigit)) return others.Contains(word); // a number has no forms
+        return word.Length <= MaxFunctionWordLength ||
+               others.Exists(other => InsightMatcher.HasSameStem(word, other) || AreShortForms(word, other));
+    }
+
+    /// <summary>Agreement can leave only the first letters of a short word: "belle" → "beau", "these" → "this".</summary>
+    static bool AreShortForms(string word, string other) =>
+        word.Length is >= 2 and <= 6 && other.Length is >= 2 and <= 6 &&
+        string.Compare(word, 0, other, 0, 2, StringComparison.OrdinalIgnoreCase) == 0;
+
+    /// <summary>True when the model has undone the replacement of <paramref name="original"/> by <paramref name="variant"/>:
+    /// the longest word that only the original has is there again.</summary>
+    internal bool BringsBack(string updated, string original, string variant)
+    {
+        var ownWords = WordsOf(variant);
+        var replaced = WordsOf(original).FindAll(w => !ownWords.Exists(own => InsightMatcher.HasSameStem(w, own))).MaxBy(w => w.Length)
+                       ?? original;
+        return CountForms(updated, replaced) > CountForms(existing, replaced);
+    }
+
+    /// <summary>Forms are found by the words of the text, which a script without spaces does not have.</summary>
+    static int CountForms(string text, string word) =>
+        Math.Max(InsightMatcher.FindInflected(text, word).Count, InsightTracker.FindAll(text, word).Count);
+
+    static List<string> WordsOf(string text) => InsightMatcher.FindWords(text).ConvertAll(w => text[w.Start..w.End]);
 
     /// <summary>Finds the variant in the answer, possibly inflected. The place is given only when it is certain: a revert
     /// puts the original word there.</summary>

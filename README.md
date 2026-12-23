@@ -43,7 +43,7 @@
 - **Model routing** - a model and reasoning effort per tier, a cross-provider session model switcher in the header, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
 - **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
 - **Auto-detect language routing** - with *Detect Language* as the source, rules map the detected language to a target (exact match or a `*` wildcard), separately for the main window and Quick Translate.
-- **Alternatives & Word Insights** - other phrasings with reasons, plus inline underlined nuance variants across the main workspace and Quick Translate with optional auto-run, configurable limits and explanation language, and smart AI or instant local apply modes.
+- **Alternatives & Word Insights** - other phrasings with reasons, plus inline underlined nuance variants across the main workspace and Quick Translate with optional auto-run, configurable limits, explanation language and an optional model of their own. Hovering an underlined word previews variants in the text, a click inserts exactly what is shown, and the model adjusts the phrase on request.
 - **Back-translation & editing** - back-translate results with version diff highlighting, edit outputs directly and apply one-click variant substitutions.
 - **Glossary** - per-language-pair and case-sensitivity rules to keep domain terms consistent.
 - **Presets** - name a wording setup and recall it with <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.

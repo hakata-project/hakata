@@ -26,7 +26,7 @@ public sealed partial class SlotsViewModel
     internal static T FindChoice<T>(ObservableCollection<T> choices, Func<T, bool> match) =>
         choices.FirstOrDefault(match) ?? choices[0];
 
-    void RefreshSlotProviders()
+    internal void RefreshSlotProviders()
     {
         var first = owner.Providers.Rows.FirstOrDefault();
         var defaultLabel = first is null
@@ -52,8 +52,16 @@ public sealed partial class SlotsViewModel
                 qtChoices.Add(new ProviderChoice(row.Label, row.Label));
         }
 
+        // without a model of their own, insights take both from the translation instead of the first provider
+        List<ProviderChoice> insightsChoices = string.IsNullOrWhiteSpace(Insights.Model)
+            ? [new("", Loc.T("SettingsVM_Slots_InsightsFallbackHint")), .. baseChoices.Skip(1)]
+            : baseChoices;
+
         foreach (var slot in allSlots)
-            slot.RefreshProviders(ReferenceEquals(slot, QuickTranslate) ? qtChoices : baseChoices);
+            slot.RefreshProviders(
+                ReferenceEquals(slot, QuickTranslate) ? qtChoices
+                : ReferenceEquals(slot, Insights) ? insightsChoices
+                : baseChoices);
     }
 
     public ProviderChoice BasicProviderChoice { get => Basic.ProviderChoice; set => Basic.ProviderChoice = value; }

@@ -1056,7 +1056,7 @@ public partial class SelfTest
         Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
         await vm.BackTranslateAsync();
         Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
-        Assert.False(await vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hello", Current = "Hallo" }, "Hi"));
+        Assert.False(await vm.ApplyInsightVariantAsync(new WordInsight { Word = "Hello", Current = "Hallo" }, "Hi", useAi: true));
         Assert.Contains("Extras paused", vm.Status, StringComparison.Ordinal);
         Assert.Equal(1, stub.TranslateCalls);
 

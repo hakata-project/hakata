@@ -30,16 +30,18 @@ public sealed partial class SlotsViewModel : Observable
         Standard = new SlotViewModel(this, owner, SlotViewModel.Kind.ChatTier, settings.StandardProvider, settings.StandardModel, settings.StandardEffort);
         Best = new SlotViewModel(this, owner, SlotViewModel.Kind.ChatTier, settings.BestProvider, settings.BestModel, settings.BestEffort);
         QuickTranslate = new SlotViewModel(this, owner, SlotViewModel.Kind.QuickTranslate, settings.QuickTranslateProvider, settings.QuickTranslateModel, settings.QuickTranslateEffort);
+        Insights = new SlotViewModel(this, owner, SlotViewModel.Kind.Insights, settings.InsightsProvider, settings.InsightsModel, settings.InsightsEffort);
         Speech = new SlotViewModel(this, owner, SlotViewModel.Kind.Speech, settings.SpeechProvider, settings.SpeechModel);
         Sound = new SlotViewModel(this, owner, SlotViewModel.Kind.Sound, settings.SoundProvider, settings.SoundModel);
 
-        chatSlots = [Basic, Standard, Best, QuickTranslate];
-        allSlots = [Basic, Standard, Best, QuickTranslate, Speech, Sound];
+        chatSlots = [Basic, Standard, Best, QuickTranslate, Insights];
+        allSlots = [Basic, Standard, Best, QuickTranslate, Insights, Speech, Sound];
 
         WireSlot(Basic, "Basic", includeEffort: true);
         WireSlot(Standard, "Standard", includeEffort: true);
         WireSlot(Best, "Best", includeEffort: true);
         WireSlot(QuickTranslate, "QuickTranslate", includeEffort: true);
+        WireSlot(Insights, "Insights", includeEffort: true);
         WireSlot(Speech, "Speech", includeEffort: false);
         WireSlot(Sound, "Sound", includeEffort: false);
 
@@ -53,6 +55,7 @@ public sealed partial class SlotsViewModel : Observable
     public SlotViewModel Standard { get; }
     public SlotViewModel Best { get; }
     public SlotViewModel QuickTranslate { get; }
+    public SlotViewModel Insights { get; }
     public SlotViewModel Speech { get; }
     public SlotViewModel Sound { get; }
 
@@ -123,10 +126,12 @@ public sealed partial class SlotsViewModel : Observable
     public string? StandardModel { get => Standard.Model; set => Standard.Model = value; }
     public string? BestModel { get => Best.Model; set => Best.Model = value; }
     public string? QuickTranslateModel { get => QuickTranslate.Model; set => QuickTranslate.Model = value; }
+    public string? InsightsModel { get => Insights.Model; set => Insights.Model = value; }
     public string? BasicProvider { get => Basic.Provider; set => Basic.Provider = value; }
     public string? StandardProvider { get => Standard.Provider; set => Standard.Provider = value; }
     public string? BestProvider { get => Best.Provider; set => Best.Provider = value; }
     public string? QuickTranslateProvider { get => QuickTranslate.Provider; set => QuickTranslate.Provider = value; }
+    public string? InsightsProvider { get => Insights.Provider; set => Insights.Provider = value; }
     public string? SpeechProvider { get => Speech.Provider; set => Speech.Provider = value; }
     public string? SoundProvider { get => Sound.Provider; set => Sound.Provider = value; }
     public string? SpeechModel { get => Speech.Model; set => Speech.Model = value; }
@@ -136,6 +141,7 @@ public sealed partial class SlotsViewModel : Observable
     public string? StandardEffort { get => Standard.Effort; set => Standard.Effort = value; }
     public string? BestEffort { get => Best.Effort; set => Best.Effort = value; }
     public string? QuickTranslateEffort { get => QuickTranslate.Effort; set => QuickTranslate.Effort = value; }
+    public string? InsightsEffort { get => Insights.Effort; set => Insights.Effort = value; }
     [ObservableProperty] private string effortHint = "";
 
     /// <summary>

@@ -22,7 +22,7 @@ public sealed record QuickModelChoice(string Provider, string Model, string Labe
 /// Keeps its own default target language, fallback pair, preset ("заготовка"), and quality tier
 /// independent from MainWindow, while streaming via <see cref="TranslationCoordinator"/>.
 /// </summary>
-public sealed partial class QuickTranslateViewModel : Observable, IDisposable
+public sealed partial class QuickTranslateViewModel : Observable, IDisposable, IInsightCardModel
 {
     readonly SettingsService settingsService;
     readonly TranslationCoordinator coordinator;
@@ -317,7 +317,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         Notify(nameof(DetectedBadgeText), nameof(PasteTip), nameof(LanguageSummary),
             nameof(PinTargetTip), nameof(PinWindowTip), nameof(CopyTip), nameof(CollapseSourceTip),
             nameof(TargetFavoriteTip), nameof(ModelLabel),
-            nameof(QuickInsightsTip), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
+            nameof(QuickInsightsTip));
     }
 
     void RefreshPresetChoices()
@@ -471,6 +471,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         ClearInsights();
         SetDetectedIso("");
         Notify(nameof(HasSource), nameof(CanOpenInMain), nameof(IsOutputStale), nameof(CanCollapseSource));
+        NotifyQuickInsightsCanExecute(); // a source edit makes the shown translation stale
         if (!CanCollapseSource && IsSourceCollapsed)
             IsSourceCollapsed = false;
 
@@ -1088,8 +1089,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable
         lastSecretConfigKey = nextSecretKey;
         RefreshSecretDetection(resetAllowed: secretConfigChanged);
         NotifyTierProperties();
-        Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip),
-            nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(AppliesInsightsWithAi), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
+        Notify(nameof(IsTargetPinned), nameof(PinTargetIcon), nameof(PinTargetTip));
         OnPropertyChanged(nameof(CanSpeak));
         SyncQuickInsightsGlossaryState();
         NotifyQuickInsightsCanExecute();

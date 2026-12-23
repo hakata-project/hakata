@@ -47,7 +47,7 @@ public sealed class Alternative : INotifyPropertyChanged
     [JsonIgnore]
     public bool IsInGlossary { get => isInGlossary; set => Set(ref isInGlossary, value); }
 
-    /// <summary>1-based keyboard shortcut label ("1".."5") displayed inside the inline popover.</summary>
+    /// <summary>1-based keyboard shortcut label ("1".."9") displayed inside the inline popover.</summary>
     [JsonIgnore]
     public string ShortcutLabel
     {
@@ -130,6 +130,10 @@ public sealed class WordInsight : INotifyPropertyChanged
     /// <summary>The exact variant text most recently applied to this word (preserved even when Smart AI inflects <see cref="Current"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string ActiveVariant { get => activeVariant; set => Set(ref activeVariant, value ?? ""); }
+
+    /// <summary>The variant that stands in the translation now, as it was offered, even when it was inflected there.</summary>
+    [JsonIgnore]
+    public string AppliedVariant => activeVariant.Length > 0 ? activeVariant : current.Trim();
 
     /// <summary>Where the word stands in the translation, once the user has pointed at it. Null after any change of the text.</summary>
     [JsonIgnore]
@@ -215,7 +219,7 @@ public sealed class WordInsight : INotifyPropertyChanged
     [JsonIgnore]
     public bool IsDoNotTranslate { get => isDoNotTranslate; set => Set(ref isDoNotTranslate, value); }
 
-    /// <summary>Marks whichever variant matches <see cref="Current"/> (or <see cref="ActiveVariant"/>) as active and refreshes 1..5 shortcut labels.</summary>
+    /// <summary>Marks whichever variant matches <see cref="Current"/> (or <see cref="ActiveVariant"/>) as active and refreshes 1..9 shortcut labels.</summary>
     public void SyncActiveState()
     {
         var cur = current.Trim();
@@ -228,7 +232,7 @@ public sealed class WordInsight : INotifyPropertyChanged
             alt.IsActive = altText.Length > 0 &&
                 ((cur.Length > 0 && string.Equals(altText, cur, StringComparison.OrdinalIgnoreCase)) ||
                  (activeVar.Length > 0 && string.Equals(altText, activeVar, StringComparison.OrdinalIgnoreCase)));
-            alt.ShortcutLabel = i < 5 ? (i + 1).ToString() : "";
+            alt.ShortcutLabel = i < 9 ? (i + 1).ToString() : "";
         }
         ModelNotify.Notify(this, PropertyChanged, nameof(HasCurrent), nameof(CanRevertWord));
     }

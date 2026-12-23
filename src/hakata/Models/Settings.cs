@@ -163,20 +163,6 @@ public enum InsightExplanationLanguage
     English,
 }
 
-/// <summary>How clicking a Word Insights variant applies it to the current translation.</summary>
-public enum InsightApplyMode
-{
-    SmartAi,
-    InstantLocal,
-}
-
-/// <summary>Which model tier quiet background Auto-load Word Insights uses.</summary>
-public enum AutoInsightsModelMode
-{
-    ActiveTier,
-    BasicFast,
-}
-
 /// <summary>Auto-detect language routing rule: when detected source language matches <see cref="SourceIso"/>,
 /// automatically route translation to <see cref="TargetIso"/>.</summary>
 public sealed class LanguageRouteRule
@@ -304,12 +290,16 @@ public sealed class AppSettings
     public const int MaxInsightsVariantsPerWord = 5;
 
     public bool AutoInsights { get; set; }
+    /// <summary>The user has answered the offer to turn on <see cref="AutoInsights"/>, which is then not repeated.</summary>
+    public bool AutoInsightsAsked { get; set; }
     public int AutoInsightsMaxChars { get; set; } = DefaultAutoInsightsMaxChars;
-    public AutoInsightsModelMode AutoInsightsModel { get; set; } = AutoInsightsModelMode.ActiveTier;
+    // the provider, model and reasoning effort of word insights; all empty means the route that writes the translation
+    public string InsightsProvider { get; set; } = "";
+    public string InsightsModel { get; set; } = "";
+    public string InsightsEffort { get; set; } = "";
     public int InsightsMaxWords { get; set; } = DefaultInsightsMaxWords;
     public int InsightsVariantsPerWord { get; set; } = DefaultInsightsVariantsPerWord;
     public InsightExplanationLanguage InsightsExplanationLanguage { get; set; } = InsightExplanationLanguage.Ui;
-    public InsightApplyMode InsightsApplyMode { get; set; } = InsightApplyMode.SmartAi;
 
     /// <summary>Whether this source text automatically requests word insights after translation.</summary>
     public bool WantsAutoInsights(string source) =>
@@ -467,8 +457,9 @@ public sealed class AppSettings
 
     /// <summary>
     /// Where a quality tier sends: its own provider and model when set, else the shared defaults.
-    /// Detect and transliteration stay on the basic route; alternatives and insights follow the tier the
-    /// window is set to, so they come from the route that wrote the translation.
+    /// Detect and transliteration stay on the basic route; alternatives follow the tier the window is set to,
+    /// so they come from the route that wrote the translation. So do insights without a model of their own,
+    /// see <see cref="InsightsRoute"/>.
     /// </summary>
     public ProviderRoute Route(QualityTier tier)
     {
@@ -501,6 +492,15 @@ public sealed class AppSettings
         var effortFallback = (hasProvider || hasModel) ? ReasoningEffort : fallback.Effort;
         var effort = FirstNonEmpty(QuickTranslateEffort, effortFallback).Trim();
         return MakeRoute(connection, model, effort);
+    }
+
+    /// <summary>Where word insights are asked for: their own provider and model when set, else
+    /// <paramref name="translationRoute"/>. Their own reasoning effort applies to either.</summary>
+    public ProviderRoute InsightsRoute(ProviderRoute translationRoute)
+    {
+        var followsTranslation = string.IsNullOrWhiteSpace(InsightsProvider) && string.IsNullOrWhiteSpace(InsightsModel);
+        var route = followsTranslation ? translationRoute : RouteFor(InsightsProvider, InsightsModel, effort: null);
+        return string.IsNullOrWhiteSpace(InsightsEffort) ? route : route with { Effort = InsightsEffort.Trim() };
     }
 
     /// <summary>Builds a route for an explicit provider and model (used by the Quick Translate flyout switcher).</summary>

@@ -69,7 +69,7 @@ public sealed partial class SlotsViewModel
     }
 
     /// <summary>
-    /// Fills the effort dropdowns. Basic, Standard, Best and Quick Translate each read the listing of the
+    /// Fills the effort dropdowns. Basic, Standard, Best, Quick Translate and insights each read the listing of the
     /// provider and model they route to, so a tier never offers an effort its own provider does not accept; the
     /// shared "all tiers" list is the union of every provider's published lists, so a value one provider declares
     /// stays pickable everywhere.
@@ -83,18 +83,22 @@ public sealed partial class SlotsViewModel
             ? QuickTranslateFallbackSlot.Model
             : QuickTranslate.Model;
         var quick = EffortsFor(QuickTranslate.EffectiveProviderName, quickModel);
+        // insights without a model of their own follow the translation, which any tier may write
+        var insightsFollow = string.IsNullOrWhiteSpace(Insights.Provider) && string.IsNullOrWhiteSpace(Insights.Model);
+        var insights = insightsFollow ? new EffortSupport([], false) : EffortsFor(Insights.Provider, Insights.Model);
         var shared = new EffortSupport(
-            basic.Declared.Concat(standard.Declared).Concat(best.Declared).Concat(quick.Declared)
+            basic.Declared.Concat(standard.Declared).Concat(best.Declared).Concat(quick.Declared).Concat(insights.Declared)
                 .Concat(owner.Providers.Rows.SelectMany(r => EffortsFor(r.Name, r.Model).Declared))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList(),
-            basic.Accepted || standard.Accepted || best.Accepted || quick.Accepted);
+            basic.Accepted || standard.Accepted || best.Accepted || quick.Accepted || insights.Accepted);
 
         FillEfforts(EffortChoices, shared, ReasoningEffort);
         Basic.RefreshEfforts(basic);
         Standard.RefreshEfforts(standard);
         Best.RefreshEfforts(best);
         QuickTranslate.RefreshEfforts(quick);
+        Insights.RefreshEfforts(insightsFollow ? shared : insights);
 
         // the whole explanation lives in the tooltip beside the label: the dialog stays a form
         EffortHint = Loc.T("SettingsVM_Slots_EffortHint");

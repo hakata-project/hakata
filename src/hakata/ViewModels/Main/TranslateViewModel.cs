@@ -13,7 +13,7 @@ namespace Hakata.ViewModels;
 
 /// <summary>The main window's state: language picks, the translation run, and the billing that joins them.
 /// Everything around it lives in child view models: <see cref="Chrome"/>, <see cref="History"/>, <see cref="Presets"/>, <see cref="Usage"/>, <see cref="Dictation"/>, <see cref="Speak"/>.</summary>
-public sealed partial class TranslateViewModel : Observable, IDisposable
+public sealed partial class TranslateViewModel : Observable, IDisposable, IInsightCardModel
 {
     readonly SettingsService settingsService;
     readonly History historyStore;
@@ -102,6 +102,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     [ObservableProperty] private bool popoverBusy;
     [ObservableProperty] private string popoverStatus = "";
     [ObservableProperty] private bool popoverFailed;
+    /// <summary>Offers to underline words automatically, after the user has replaced one by hand.</summary>
+    [ObservableProperty] private bool showAutoInsightsQuestion;
     [ObservableProperty] private string backTranslationText = "";
     [ObservableProperty] private string backTranslationDescription = "";
     [ObservableProperty] private bool backTranslationVisible;
@@ -240,14 +242,43 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         UiThread.PostOrRun(() =>
         {
             if (disposed) return;
-            OnPropertyChanged(nameof(UseSmartInsightApply));
-            OnPropertyChanged(nameof(AppliesInsightsWithAi));
-            OnPropertyChanged(nameof(InsightApplyModeLabel));
-            OnPropertyChanged(nameof(InsightApplyModeTip));
             OnPropertyChanged(nameof(CanSpeak));
             OnPropertyChanged(nameof(CanExportSound));
             SyncInsightsGlossaryState();
+            if (settings.AutoInsights) ShowAutoInsightsQuestion = false;
         });
+    }
+
+    bool offersAutoInsightsOnClose;
+
+    /// <summary>Waits until the card is closed: the question moves the text, and with it the word under the mouse.</summary>
+    void OfferAutoInsights()
+    {
+        if (IsPopoverOpen) offersAutoInsightsOnClose = true;
+        else AskAboutAutoInsightsOnce();
+    }
+
+    void AskAboutAutoInsightsOnce()
+    {
+        offersAutoInsightsOnClose = false;
+        if (settings.AutoInsights || settings.AutoInsightsAsked || !settings.HasProvider) return;
+        ShowAutoInsightsQuestion = true;
+    }
+
+    [RelayCommand]
+    void EnableAutoInsights() => AnswerAutoInsightsQuestion(isYes: true);
+
+    [RelayCommand]
+    void DeclineAutoInsights() => AnswerAutoInsightsQuestion(isYes: false);
+
+    void AnswerAutoInsightsQuestion(bool isYes)
+    {
+        settingsService.TryMutate(s =>
+        {
+            s.AutoInsightsAsked = true;
+            if (isYes) s.AutoInsights = true;
+        }, Loc.T("VM_Translate_SettingsSaveFailed"), m => Status = m);
+        ShowAutoInsightsQuestion = false;
     }
 
     void ClearActiveApplyingAlt()
@@ -275,7 +306,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         Notify(nameof(ModelName), nameof(ModelMenuTitle), nameof(ModelMenuStatus),
             nameof(OptionsSummaryTip), nameof(StatusDisplay), nameof(StatusTip),
             nameof(ActiveGlossaryLabel), nameof(SourceFavoriteTip), nameof(TargetFavoriteTip),
-            nameof(AlternativesTip), nameof(InsightsTip), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip),
+            nameof(AlternativesTip), nameof(InsightsTip),
             nameof(InsightsOverviewHeader), nameof(AllInsightsLinkLabel));
     }
 
@@ -393,10 +424,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(AlternativesTip));
         OnPropertyChanged(nameof(InsightsTip));
-        OnPropertyChanged(nameof(UseSmartInsightApply));
-        OnPropertyChanged(nameof(AppliesInsightsWithAi));
-        OnPropertyChanged(nameof(InsightApplyModeLabel));
-        OnPropertyChanged(nameof(InsightApplyModeTip));
         SyncInsightsGlossaryState();
         NotifySecretCommandsCanExecuteChanged();
         Usage?.RefreshForRoute();
@@ -668,33 +695,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         }
     }
 
-    /// <summary>True when clicking a word-insight variant uses AI grammar adaptation; false for instant local replace.</summary>
-    public bool UseSmartInsightApply
-    {
-        get => settings.InsightsApplyMode == InsightApplyMode.SmartAi;
-        set
-        {
-            var next = value ? InsightApplyMode.SmartAi : InsightApplyMode.InstantLocal;
-            if (settings.InsightsApplyMode == next) return;
-            settingsService.TryMutate(s => s.InsightsApplyMode = next, Loc.T("VM_Translate_SettingsSaveFailed"), m => Status = m);
-            OnPropertyChanged(nameof(UseSmartInsightApply));
-            OnPropertyChanged(nameof(AppliesInsightsWithAi));
-            OnPropertyChanged(nameof(InsightApplyModeLabel));
-            OnPropertyChanged(nameof(InsightApplyModeTip));
-        }
-    }
-
-    /// <summary>Whether a click on a variant really goes to the AI, which can also place a word the user has rewritten.</summary>
-    public bool AppliesInsightsWithAi => UseSmartInsightApply && settings.HasProvider;
-
-    public string InsightApplyModeLabel => UseSmartInsightApply
-        ? Loc.T("Workspace_InsightApplyMode_Smart")
-        : Loc.T("Workspace_InsightApplyMode_Local");
-
-    public string InsightApplyModeTip => UseSmartInsightApply
-        ? Loc.T("Workspace_InsightApplyMode_SmartTip")
-        : Loc.T("Workspace_InsightApplyMode_LocalTip");
-
     public string InsightsOverviewHeader
     {
         get
@@ -723,37 +723,13 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
     public bool HasMultipleInsights => Insights.Count > 1;
     public string AllInsightsLinkLabel => Loc.T("Workspace_AllNuancesCount", Insights.Count);
 
-    public int PopoverInsightIndex
+    public void SelectPopoverInsight(WordInsight insight)
     {
-        get
-        {
-            if (PopoverInsight is null || Insights.Count == 0) return 0;
-            for (var i = 0; i < Insights.Count; i++)
-                if (ReferenceEquals(Insights[i], PopoverInsight))
-                    return i + 1;
-            return 0;
-        }
-    }
-
-    public bool CanStepPopoverInsights => Insights.Count > 1 && PopoverInsightIndex > 0;
-    public bool CanStepPopoverNow => CanStepPopoverInsights && !PopoverBusy && !IsExtraBusy;
-    public string PopoverStepLabel => CanStepPopoverInsights ? $"{PopoverInsightIndex} / {Insights.Count}" : "";
-
-    /// <summary>Steps to the previous or next loaded insight inside the anchored popover.</summary>
-    public WordInsight? StepPopoverInsight(int delta)
-    {
-        if (PopoverBusy || IsExtraBusy || Insights.Count <= 1 || PopoverInsight is null) return null;
-        var idx = PopoverInsightIndex - 1;
-        if (idx < 0) return null;
-        var nextIdx = ((idx + delta) % Insights.Count + Insights.Count) % Insights.Count;
-        var next = Insights[nextIdx];
-        if (next is null) return null;
-        next.SyncActiveState();
-        next.SyncGlossaryState(settings.Options.Glossary, EffectiveFrom(ResolveSource("auto")), ResolveTarget(settings.TargetLang));
-        PopoverInsight = next;
+        PopoverInsight = insight;
+        PopoverBusy = false;
         PopoverFailed = false;
         PopoverStatus = "";
-        return next;
+        SyncInsightsGlossaryState();
     }
 
     public void NotifyInsightIndicatorsChanged()
@@ -765,10 +741,6 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(InsightsOverviewHeader));
         OnPropertyChanged(nameof(HasMultipleInsights));
         OnPropertyChanged(nameof(AllInsightsLinkLabel));
-        OnPropertyChanged(nameof(PopoverInsightIndex));
-        OnPropertyChanged(nameof(CanStepPopoverInsights));
-        OnPropertyChanged(nameof(CanStepPopoverNow));
-        OnPropertyChanged(nameof(PopoverStepLabel));
     }
 
     partial void OnInsightsChanged(List<WordInsight> value)
@@ -787,33 +759,24 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
 
     public bool HasPopoverInsight => PopoverInsight is not null;
     public bool HasPopoverStatus => !string.IsNullOrEmpty(PopoverStatus);
-    public bool HasPopoverInsightAndStatus => HasPopoverInsight && HasPopoverStatus;
-    internal bool IsPopoverOpen { get; set; }
-
-    partial void OnPopoverInsightChanged(WordInsight? value)
+    bool isPopoverOpen;
+    public bool IsPopoverOpen
     {
-        OnPropertyChanged(nameof(HasPopoverInsight));
-        OnPropertyChanged(nameof(HasPopoverInsightAndStatus));
-        OnPropertyChanged(nameof(PopoverInsightIndex));
-        OnPropertyChanged(nameof(CanStepPopoverInsights));
-        OnPropertyChanged(nameof(CanStepPopoverNow));
-        OnPropertyChanged(nameof(PopoverStepLabel));
+        get => isPopoverOpen;
+        set
+        {
+            if (SetProperty(ref isPopoverOpen, value) && !value && offersAutoInsightsOnClose) AskAboutAutoInsightsOnce();
+        }
     }
-
-    partial void OnPopoverStatusChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasPopoverStatus));
-        OnPropertyChanged(nameof(HasPopoverInsightAndStatus));
-    }
-    partial void OnPopoverBusyChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowFooterProgress));
-        OnPropertyChanged(nameof(CanStepPopoverNow));
-    }
+    partial void OnPopoverInsightChanged(WordInsight? value) => OnPropertyChanged(nameof(HasPopoverInsight));
+    partial void OnPopoverStatusChanged(string value) => OnPropertyChanged(nameof(HasPopoverStatus));
+    partial void OnPopoverBusyChanged(bool value) => OnPropertyChanged(nameof(ShowFooterProgress));
 
     public bool CanApplyAlternative => !IsStale && !IsStreamingToShown;
 
     public bool CanApplyInsight => !IsBusy && !IsExtraBusy && !IsStale && !isPartialFailure && OutputText.Trim().Length > 0;
+    public bool CanShowInsights => !IsBusy && !IsStale && HasOutput;
+    public bool CanAskMoreVariants => ExtrasEnabled;
 
     /// <summary>Speaking needs a current translation, except an active playback can always be stopped
     /// even if the user started editing the source in the meantime.</summary>
@@ -846,6 +809,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         InsightPick = null;
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanAskMoreVariants));
+        OnPropertyChanged(nameof(CanShowInsights));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
         OnPropertyChanged(nameof(CanApplyAlternative));
@@ -883,6 +848,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         {
             OnPropertyChanged(nameof(OutputHintVisible));
             OnPropertyChanged(nameof(HasOutput));
+            OnPropertyChanged(nameof(CanShowInsights));
         }
         if (string.IsNullOrWhiteSpace(oldValue) != string.IsNullOrWhiteSpace(newValue))
         {
@@ -892,6 +858,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         if (!IsBusy && !IsStale)
         {
             OnPropertyChanged(nameof(ExtrasEnabled));
+            OnPropertyChanged(nameof(CanAskMoreVariants));
             OnPropertyChanged(nameof(CanExportSound));
             NotifyExtrasCanExecuteChanged();
         }
@@ -906,6 +873,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
             {
                 isPartialFailure = false;
                 OnPropertyChanged(nameof(ExtrasEnabled));
+                OnPropertyChanged(nameof(CanAskMoreVariants));
                 OnPropertyChanged(nameof(CanExportSound));
                 OnPropertyChanged(nameof(CanApplyInsight));
                 OnPropertyChanged(nameof(CanSpeak));
@@ -1090,6 +1058,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ShowFooterProgress));
         OnPropertyChanged(nameof(ShowStaleBanner));
         OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanAskMoreVariants));
+        OnPropertyChanged(nameof(CanShowInsights));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
         OnPropertyChanged(nameof(CanApplyAlternative));
@@ -1107,9 +1077,9 @@ public sealed partial class TranslateViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowFooterProgress));
         OnPropertyChanged(nameof(ExtrasEnabled));
+        OnPropertyChanged(nameof(CanAskMoreVariants));
         OnPropertyChanged(nameof(CanExportSound));
         OnPropertyChanged(nameof(CanApplyInsight));
-        OnPropertyChanged(nameof(CanStepPopoverNow));
         NotifyExtrasCanExecuteChanged();
     }
 

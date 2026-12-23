@@ -12,6 +12,7 @@ internal sealed record SettingsValidationError(string Message, int TabIndex);
 /// <summary>Pure validation rules for the settings dialog before persistence.</summary>
 internal static class SettingsValidator
 {
+    internal const int TranslationTab = 3;
     internal const int QuickTranslateTab = 4;
 
     /// <summary>True when <paramref name="url"/> is an absolute http or https URI with a host.</summary>
@@ -103,7 +104,7 @@ internal static class SettingsValidator
         // provider's default model; if neither carries a model, it is a validation error
         foreach (var (slot, providerName, model, tabIndex) in tierSlots)
         {
-            if (tabIndex == QuickTranslateTab && !string.IsNullOrWhiteSpace(providerName) &&
+            if (tabIndex != ProviderErrors.ModelsTab && !string.IsNullOrWhiteSpace(providerName) &&
                 providers.FirstOrDefault(p => ProviderConfig.SameName(p.Name, providerName)) is null)
                 return new(Loc.T("Validation_SlotMissingProvider", providerName.Trim(), slot), tabIndex);
             if (!string.IsNullOrWhiteSpace(model)) continue;

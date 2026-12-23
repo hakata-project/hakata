@@ -198,19 +198,7 @@
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
-    <!-- calm secondary actions on variant rows: dimmed at rest, full contrast on row hover -->
-    <Style Selector="Border.insightVariant c|IconButton.rowSubAction">
-        <Setter Property="Opacity" Value="0.42"/>
-    </Style>
-    <Style Selector="Border.insightVariant:pointerover c|IconButton.rowSubAction,
-                     Border.insightVariant.kbSelected c|IconButton.rowSubAction,
-                     Border.insightVariant c|IconButton.rowSubAction:focus-within">
-        <Setter Property="Opacity" Value="1"/>
-    </Style>
-    <Style Selector="c|IconButton.insightSaved">
-        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
-    </Style>
-    <!-- compact 1..5 shortcut keycap on variant rows -->
+    <!-- compact 1..9 shortcut keycap on variant rows -->
     <Style Selector="Border.insightKeycap">
         <Setter Property="Width" Value="17"/>
         <Setter Property="Height" Value="17"/>
@@ -235,7 +223,7 @@
                      Border.insightVariant.active Border.insightKeycap TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
     </Style>
-    <!-- clickable variant body inside both card and inline popover (DeepL/Kagi/Wordtune style) -->
+    <!-- clickable variant body inside the inline popover (DeepL/Kagi/Wordtune style) -->
     <Style Selector="Button.insightVariantApply">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
@@ -327,7 +315,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
         <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
-    <!-- compact variant pills inside Quick Translate popup -->
+    <!-- compact variant pills in the overview card -->
     <Style Selector="Button.quickVariantChip">
         <Setter Property="Background" Value="{DynamicResource ChipBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>

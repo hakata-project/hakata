@@ -386,6 +386,12 @@
                   </MenuFlyout>
                 </TextBox.ContextFlyout>
               </TextBox>
+              <!-- Drawn over the translation while the card previews a variant; OutputBox keeps the real text -->
+              <TextBox x:Name="OutputPreviewBox" Classes="bare" AcceptsReturn="True" TextWrapping="Wrap"
+                       FontSize="14" Foreground="{DynamicResource TextMain}" MinHeight="44"
+                       VerticalAlignment="Top" IsVisible="False" IsReadOnly="True" Focusable="False" IsTabStop="False" IsHitTestVisible="False"
+                       ContextFlyout="{x:Null}"
+                       AutomationProperties.AccessibilityView="Raw"/>
             </Grid>
             <SelectableTextBlock x:Name="OutputTranslit"
                                  Classes="hint"
@@ -396,119 +402,6 @@
                                  ToolTip.Tip="{loc:Tr Workspace_OutputTranslitTip}"
                                  AutomationProperties.Name="{loc:Tr Workspace_OutputTranslitName}"/>
 
-            <!-- Compact on-demand Word Insights strip -->
-            <Border x:Name="QuickInsightsStrip"
-                    IsVisible="{Binding InsightsVisible}"
-                    BorderBrush="{DynamicResource LineSoft}"
-                    BorderThickness="0,1,0,0"
-                    Padding="0,8,0,2"
-                    Margin="0,4,0,0">
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
-                  <mi:MaterialIcon Grid.Column="0" Kind="LightbulbOutline" IconSize="13"
-                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Classes="field" Text="{loc:Tr Workspace_InsightsOverviewTitle}"
-                             VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Classes="hint"
-                             Text="{Binding InsightsStatus}" IsVisible="{Binding HasInsightsStatusNonError}"
-                             TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding InsightsStatus}" VerticalAlignment="Center"/>
-                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <ToggleButton x:Name="QuickInsightApplyModeToggle"
-                                  Content="{Binding InsightApplyModeLabel}"
-                                  Classes="cardToggle"
-                                  IsChecked="{Binding UseSmartInsightApply, Mode=TwoWay}"
-                                  ToolTip.Tip="{Binding InsightApplyModeTip}"
-                                  AutomationProperties.Name="{loc:Tr Workspace_InsightApplyModeName}"/>
-                    <c:IconButton x:Name="QuickRefreshInsightsButton" Icon="Refresh" IconSize="13" Classes="quiet"
-                                  Padding="3,1" MinHeight="0"
-                                  Command="{Binding RefreshInsightsCommand}"
-                                  IsEnabled="{Binding CanAskInsights}"
-                                  ToolTip.Tip="{loc:Tr Workspace_RefreshInsightsTip}"
-                                  AutomationProperties.Name="{loc:Tr Workspace_RefreshInsightsName}"/>
-                    <c:IconButton Icon="Close" IconSize="13" Classes="quiet" Padding="3,1" MinHeight="0"
-                                  Command="{Binding CloseInsightsCommand}"
-                                  ToolTip.Tip="{loc:Tr Workspace_CloseInsightsName}"
-                                  AutomationProperties.Name="{loc:Tr Workspace_CloseInsightsName}"/>
-                  </StackPanel>
-                </Grid>
-                <TextBlock Classes="hint error" Text="{Binding InsightsStatus}" TextWrapping="Wrap"
-                           IsVisible="{Binding HasInsightsError}"/>
-                <c:IndeterminateBar x:Name="QuickInsightsBusyBar"
-                                    IsRunning="{Binding InsightsBusy}"
-                                    IsVisible="{Binding InsightsBusy}"
-                                    Height="2"
-                                    Foreground="{DynamicResource AccentForeground}"/>
-                <ItemsControl x:Name="QuickInsightsList" ItemsSource="{Binding Insights}" IsVisible="{Binding HasInsightsItems}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="models:WordInsight">
-                      <StackPanel Spacing="4" Margin="0,2">
-                        <WrapPanel ItemSpacing="4" LineSpacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Word}" Classes="small" FontWeight="SemiBold" TextWrapping="Wrap"
-                                     Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
-                          <mi:MaterialIcon Kind="ArrowRight" IconSize="12" Foreground="{DynamicResource TextFaint}"
-                                           VerticalAlignment="Center" IsVisible="{Binding HasCurrent}"/>
-                          <Border Classes="originalStrikeChip" IsVisible="{Binding CanRevertWord}" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Original}" TextDecorations="Strikethrough" TextWrapping="Wrap"/>
-                          </Border>
-                          <mi:MaterialIcon Kind="ArrowRight" IconSize="11" Foreground="{DynamicResource TextFaint}"
-                                           VerticalAlignment="Center" IsVisible="{Binding CanRevertWord}"/>
-                          <Border Classes="insightCurrentChip" Classes.applied="{Binding CanRevertWord}"
-                                  IsVisible="{Binding HasCurrent}" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Current}" TextWrapping="Wrap"/>
-                          </Border>
-                          <TextBlock Text="{Binding Kind}" Classes="hint" VerticalAlignment="Center"
-                                     IsVisible="{Binding HasKind}"/>
-                          <c:IconButton Icon="Restore" IconSize="13" Classes="quiet" Padding="3,1" MinHeight="0"
-                                        VerticalAlignment="Center"
-                                        IsVisible="{Binding CanRevertWord}"
-                                        Click="OnQuickRevertInsightWord"
-                                        ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
-                                        AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}">
-                            <c:IconButton.IsEnabled>
-                              <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
-                                <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight"/>
-                                <Binding Path="NeedsAiToRevert"/>
-                                <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).AppliesInsightsWithAi"/>
-                              </MultiBinding>
-                            </c:IconButton.IsEnabled>
-                          </c:IconButton>
-                        </WrapPanel>
-                        <TextBlock Classes="hint" Text="{loc:Tr VM_Translate_InsightWordMissing}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource Warn}" IsVisible="{Binding IsMissing}"/>
-                        <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
-                                   IsVisible="{Binding HasNote}"/>
-                        <ItemsControl ItemsSource="{Binding Alternatives}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <WrapPanel ItemSpacing="5" LineSpacing="4"/>
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:Alternative">
-                              <Button Classes="quickVariantChip"
-                                      Classes.active="{Binding IsActive}"
-                                      Classes.applying="{Binding IsApplying}"
-                                      Click="OnQuickInsightVariantClick"
-                                      ToolTip.Tip="{Binding ExplanationTip}">
-                                <Button.IsEnabled>
-                                  <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
-                                    <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).CanApplyQuickInsight"/>
-                                    <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
-                                    <Binding Path="#QuickRoot.((vm:QuickTranslateViewModel)DataContext).AppliesInsightsWithAi"/>
-                                  </MultiBinding>
-                                </Button.IsEnabled>
-                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
           </StackPanel>
         </ScrollViewer>
 
@@ -640,6 +533,8 @@
               Margin="0,0,2,2"
               IsHitTestVisible="False"/>
       </Border>
+
+      <v:InsightCard x:Name="InsightCard"/>
     </Grid>
   </Border>
 </Window>

@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Hakata.Controls;
@@ -281,14 +282,12 @@ public partial class SelfTest
             InsightsMaxWords = 99,
             InsightsVariantsPerWord = 1,
             InsightsExplanationLanguage = (InsightExplanationLanguage)42,
-            InsightsApplyMode = (InsightApplyMode)77,
         };
         SettingsNormalizer.Normalize(s);
         Assert.Equal(0, s.AutoInsightsMaxChars);
         Assert.Equal(AppSettings.MaxInsightsMaxWords, s.InsightsMaxWords);
         Assert.Equal(AppSettings.MinInsightsVariantsPerWord, s.InsightsVariantsPerWord);
         Assert.Equal(InsightExplanationLanguage.Ui, s.InsightsExplanationLanguage);
-        Assert.Equal(InsightApplyMode.SmartAi, s.InsightsApplyMode);
         Assert.False(s.WantsAutoInsights("short"));
 
         s.AutoInsightsMaxChars = 20;
@@ -309,9 +308,7 @@ public partial class SelfTest
         vm.InsightsMaxWords = 5;
         vm.InsightsVariantsPerWord = 4;
         vm.SelectedInsightExplanationLanguage = SettingsViewModel.InsightExplanationLanguageChoices.First(c => c.Value == InsightExplanationLanguage.Target);
-        vm.SelectInstantLocalInsightApplyCommand.Execute(null);
         Assert.True(vm.IsDirty);
-        Assert.True(vm.IsInstantLocalInsightApply);
 
         vm.SaveCommand.Execute(null);
         Assert.False(vm.IsDirty);
@@ -319,7 +316,6 @@ public partial class SelfTest
         Assert.Equal(5, s.InsightsMaxWords);
         Assert.Equal(4, s.InsightsVariantsPerWord);
         Assert.Equal(InsightExplanationLanguage.Target, s.InsightsExplanationLanguage);
-        Assert.Equal(InsightApplyMode.InstantLocal, s.InsightsApplyMode);
     }
 
     [AvaloniaFact]
@@ -359,7 +355,6 @@ public partial class SelfTest
                 TargetLang = "ru",
                 AutoInsights = true,
                 AutoInsightsMaxChars = 100,
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -407,7 +402,7 @@ public partial class SelfTest
             Assert.Contains("ценный", stub.LastOptions?.ExcludeVariants ?? []);
             Assert.Contains(vm.Insights[0].Alternatives, a => a.Text == "значимый");
 
-            // 5. Instant local apply updates output, Current, Original, and IsActive without calling ApplyInsightAsync
+            // 5. Local apply updates output, Current, Original, and IsActive without calling ApplyInsightAsync
             var appliedLocal = await vm.ApplyInsightVariantAsync(vm.Insights[0], "ценный");
             Assert.True(appliedLocal);
             Assert.Equal(0, stub.ApplyCalls);
@@ -417,14 +412,14 @@ public partial class SelfTest
             Assert.True(vm.Insights[0].CanRevertWord);
             Assert.True(vm.Insights[0].Alternatives.First(a => a.Text == "ценный").IsActive);
 
-            // 6. Per-click Shift override forces Smart AI even when default mode is InstantLocal
-            var appliedAi = await vm.ApplyInsightVariantAsync(vm.Insights[0], "значимый", useAiOverride: true);
+            // 6. The model is asked only on request
+            var appliedAi = await vm.ApplyInsightVariantAsync(vm.Insights[0], "значимый", useAi: true);
             Assert.True(appliedAi);
             Assert.Equal(1, stub.ApplyCalls);
             Assert.Equal("Значимый совет", vm.OutputText);
 
             // 7. Single-word revert restores Original
-            var reverted = await vm.RevertInsightWordAsync(vm.Insights[0], useAiOverride: false);
+            var reverted = await vm.RevertInsightWordAsync(vm.Insights[0]);
             Assert.True(reverted);
             Assert.Equal("Важный совет", vm.OutputText);
             Assert.False(vm.Insights[0].CanRevertWord);
@@ -468,7 +463,6 @@ public partial class SelfTest
                 PersistenceDisabled = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -556,15 +550,15 @@ public partial class SelfTest
                 // Opening the popover must anchor in window coordinates inside the right (Translation) pane
                 Assert.True(await workspace.TriggerInsightsShortcutAsync());
                 host.UpdateLayout();
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
                 Assert.True(popup.IsOpen);
                 Assert.False(popup.IsLightDismissEnabled);
                 Assert.Same(workspace, popup.PlacementTarget);
-                Assert.True(workspace.LastPopoverAnchorRect.HasValue, "Expected Avalonia to invoke CustomPopupPlacementCallback");
-                var anchorRect = workspace.LastPopoverAnchorRect!.Value;
+                Assert.True(Card(workspace).LastPopoverAnchorRect.HasValue, "Expected Avalonia to invoke CustomPopupPlacementCallback");
+                var anchorRect = Card(workspace).LastPopoverAnchorRect!.Value;
                 Assert.True(anchorRect.X > 400, $"Expected popover X in right pane (>400), got {anchorRect.X}");
                 Assert.True(anchorRect.Y > 20, $"Expected popover Y below pane header (>20), got {anchorRect.Y}");
-                var popoverRoot = workspace.FindControl<StackPanel>("WordInsightPopoverRoot")!;
+                var popoverRoot = Card(workspace).FindControl<StackPanel>("WordInsightPopoverRoot")!;
                 Assert.Equal("Arrow", popoverRoot.Cursor?.ToString());
                 foreach (var tb in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popoverRoot).OfType<TextBlock>())
                 {
@@ -699,7 +693,7 @@ public partial class SelfTest
                 return moreGate.Task;
             };
 
-            var pendingMore = vm.MoreInsightVariantsAsync(loaded, InsightSteering.Formal, fromPopover: false);
+            var pendingMore = vm.MoreInsightVariantsAsync(loaded, InsightSteering.Formal);
             await moreEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
             Assert.True(vm.IsExtraBusy);
             Assert.False(vm.PopoverBusy);
@@ -730,7 +724,7 @@ public partial class SelfTest
     }
 
     [AvaloniaFact]
-    public async Task WordInsights_Workspace_ApplyVariant_RespectsSmartAiAndPreservesMultiWordSelection()
+    public async Task WordInsights_Workspace_ApplyVariant_PreservesMultiWordSelection()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hakata-apply-audit-" + Guid.NewGuid().ToString("n"));
         try
@@ -741,7 +735,6 @@ public partial class SelfTest
                 PersistenceDisabled = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.SmartAi,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -777,26 +770,14 @@ public partial class SelfTest
                 outputBox.SelectionEnd = outputBox.Text!.Length;
                 host.UpdateLayout();
 
-                var dummyButton = new Button { DataContext = alt };
+                var dummyButton = ChipOf(insight, alt);
 
-                // 1. Smart AI mode MUST invoke Smart AI instead of deleting the entire multi-word selection
-                await workspace.ApplyVariantFromControlAsync(dummyButton, fromPopover: false);
-                Assert.Equal(1, stub.ApplyCalls);
-
-                // 2. Instant Local mode with a wider multi-word selection must replace ONLY insight.Current ("совет")
-                vm.UseSmartInsightApply = false;
-                vm.OutputText = "Важный совет дня";
-                insight.Current = "совет";
-                outputBox.Focus();
-                outputBox.SelectionStart = 0;
-                outputBox.SelectionEnd = outputBox.Text!.Length;
-                host.UpdateLayout();
-
-                await workspace.ApplyVariantFromControlAsync(dummyButton, fromPopover: false);
-                Assert.Equal(1, stub.ApplyCalls); // still 1 (no extra AI call)
+                // 1. A wider multi-word selection must replace ONLY insight.Current ("совет")
+                await workspace.ApplyVariantFromControlAsync(dummyButton);
+                Assert.Equal(0, stub.ApplyCalls);
                 Assert.Equal("Важный рекомендация дня", vm.OutputText);
 
-                // 3. Instant Local mode with a repeated word replaces the exact selected occurrence
+                // 2. A repeated word replaces the exact selected occurrence
                 vm.OutputText = "совет и совет";
                 insight.Current = "совет";
                 var secondIndex = vm.OutputText.LastIndexOf("совет", StringComparison.Ordinal);
@@ -805,7 +786,7 @@ public partial class SelfTest
                 outputBox.SelectionEnd = secondIndex + "совет".Length;
                 host.UpdateLayout();
 
-                await workspace.ApplyVariantFromControlAsync(dummyButton, fromPopover: false);
+                await workspace.ApplyVariantFromControlAsync(dummyButton);
                 Assert.Equal("совет и рекомендация", vm.OutputText);
             }
             finally
@@ -836,7 +817,6 @@ public partial class SelfTest
                 PersistenceDisabled = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.SmartAi,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -859,11 +839,11 @@ public partial class SelfTest
             };
 
             var ct = TestContext.Current.CancellationToken;
-            var applyTask = qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: true);
+            var applyTask = qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAi: true);
             await applyEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
             Assert.True(qvm.ApplyInsightBusy);
             Assert.True(qvm.ShowBusyProgress);
-            Assert.False(qvm.CanApplyQuickInsight);
+            Assert.False(qvm.CanApplyInsight);
 
             applyGate.TrySetResult("Важная рекомендация");
             Assert.True(await applyTask.WaitAsync(TimeSpan.FromSeconds(2), ct));
@@ -890,7 +870,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -972,7 +951,6 @@ public partial class SelfTest
                 SourceLang = "en",
                 TargetLang = "ru",
                 QuickTranslateProtectSecrets = true,
-                InsightsApplyMode = InsightApplyMode.SmartAi,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             settings.Options.Glossary.Add(new GlossaryEntry
@@ -1007,7 +985,7 @@ public partial class SelfTest
             stub.InsightsGate = _ => Task.FromResult(new List<WordInsight>());
             await qvm.InsightsForPhraseAsync("unknownword", fromOutput: false);
             Assert.Single(qvm.Insights);
-            Assert.True(qvm.HasInsightsStatus);
+            Assert.True(qvm.HasPopoverStatus);
             stub.InsightsGate = null;
 
             // 3. Cancelling an in-flight Smart AI apply preserves InsightsVisible and existing Insights
@@ -1020,7 +998,7 @@ public partial class SelfTest
                 token.Register(() => applyGate.TrySetCanceled(token));
                 return applyGate.Task;
             };
-            var pendingApply = qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: true);
+            var pendingApply = qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAi: true);
             await applyEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
             Assert.True(qvm.ApplyInsightBusy);
 
@@ -1034,7 +1012,7 @@ public partial class SelfTest
             // 4. Smart AI apply must NOT leak output containing a secret token to a remote provider
             var callsBeforeSecret = stub.ApplyCalls;
             qvm.OutputText = "Токен ghp_1234567890abcdefghijklmnopqrstuvwxyzABCD и совет";
-            Assert.False(await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: true));
+            Assert.False(await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAi: true));
             Assert.Equal(callsBeforeSecret, stub.ApplyCalls);
         }
         finally
@@ -1097,7 +1075,7 @@ public partial class SelfTest
                 var inputBox = workspace.FindControl<TextBox>("InputBox")!;
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
                 var outputPill = workspace.FindControl<Button>("OutputSelectionNuancePill")!;
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
 
                 var start = outputBox.Text!.IndexOf("совет", StringComparison.Ordinal);
                 outputBox.Focus();
@@ -1164,7 +1142,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -1198,7 +1175,7 @@ public partial class SelfTest
                 // 2. Mutual exclusion: opening popover automatically collapses the bottom card (no duplicate views)
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
                 var outputPill = workspace.FindControl<Button>("OutputSelectionNuancePill")!;
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
 
                 var start = outputBox.Text!.IndexOf("совет", StringComparison.Ordinal);
                 outputBox.Focus();
@@ -1220,10 +1197,10 @@ public partial class SelfTest
                 host.UpdateLayout();
                 Assert.True(outputPill.IsVisible);
 
-                // 3. Auditioning variants inside the popover keeps it open and drives PopoverBusy in Smart AI mode
+                // 3. Auditioning variants inside the popover keeps it open
                 var variant = vm.PopoverInsight!.Alternatives[0];
-                var dummyBtn = new Button { DataContext = variant };
-                await workspace.ApplyVariantFromControlAsync(dummyBtn, fromPopover: true);
+                Settle(host);
+                ClickOn(host, CardRow(host, variant));
                 Assert.True(popup.IsOpen);
                 Assert.Equal("рекомендация", vm.PopoverInsight.Current);
                 Assert.True(vm.PopoverInsight.CanRevertWord);
@@ -1238,7 +1215,7 @@ public partial class SelfTest
                     token.Register(() => gate.TrySetCanceled(token));
                     return gate.Task;
                 };
-                var applyTask = vm.ApplyInsightVariantAsync(vm.PopoverInsight, "подсказка", useAiOverride: true, fromPopover: true);
+                var applyTask = vm.ApplyInsightVariantAsync(vm.PopoverInsight, "подсказка", useAi: true, fromPopover: true);
                 await entered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
                 Assert.True(vm.PopoverBusy);
                 Assert.False(vm.ShowFooterProgress);
@@ -1247,7 +1224,7 @@ public partial class SelfTest
                 Assert.False(vm.PopoverBusy);
                 stub.ApplyGate = null;
 
-                Assert.True(await vm.RevertInsightWordAsync(vm.PopoverInsight, useAiOverride: true, fromPopover: true));
+                Assert.True(await vm.RevertInsightWordAsync(vm.PopoverInsight, fromPopover: true));
                 Assert.Equal("Важный совет", vm.OutputText);
                 Assert.Equal("", vm.PopoverStatus);
                 Assert.False(vm.PopoverInsight.CanRevertWord);
@@ -1264,7 +1241,7 @@ public partial class SelfTest
                 Assert.True(popup.IsOpen);
                 Assert.False(vm.InsightsVisible);
                 Assert.Equal(callsBeforeInspect, stub.InsightsCalls);
-                Assert.True(workspace.LastPopoverAnchorRect.HasValue);
+                Assert.True(Card(workspace).LastPopoverAnchorRect.HasValue);
                 workspace.TryCloseWordInsightPopover();
             }
             finally
@@ -1311,11 +1288,11 @@ public partial class SelfTest
             Assert.True(qvm.InsightsVisible);
             Assert.Equal(qCalls, stub.InsightsCalls);
 
-            Assert.True(await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: false));
+            Assert.True(await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация"));
             Assert.Equal("Важный рекомендация", qvm.OutputText);
             Assert.True(qvm.Insights[0].CanRevertWord);
 
-            Assert.True(await qvm.RevertInsightWordAsync(qvm.Insights[0], useAiOverride: false));
+            Assert.True(await qvm.RevertInsightWordAsync(qvm.Insights[0]));
             Assert.Equal("Важный совет", qvm.OutputText);
             Assert.False(qvm.Insights[0].CanRevertWord);
         }
@@ -1382,7 +1359,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -1412,7 +1388,7 @@ public partial class SelfTest
                 Assert.Empty(inLayer.Marks);
 
                 // 2. Applying an alternative upgrades output underline to Applied (solid green)
-                Assert.True(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация", useAiOverride: false));
+                Assert.True(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация"));
                 host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
 
@@ -1422,13 +1398,13 @@ public partial class SelfTest
                 Assert.NotEmpty(appliedMark.LineRects);
                 Assert.Empty(inLayer.Marks);
 
-                // 3. Opening the popover marks output phrase Active AND pairs the source phrase in InputBox
+                // 3. opening the popover marks the applied output phrase AND pairs the source phrase in InputBox
                 workspace.InspectInsightInPopover(vm.Insights[0]);
                 host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
 
                 var activeOutMark = Assert.Single(outLayer.Marks);
-                Assert.Equal(InsightMarkKind.Active, activeOutMark.Kind);
+                Assert.Equal(InsightMarkKind.Applied, activeOutMark.Kind);
                 Assert.NotEmpty(activeOutMark.LineRects);
 
                 var activeInMark = Assert.Single(inLayer.Marks);
@@ -1438,7 +1414,7 @@ public partial class SelfTest
 
                 // 4. Closing popover + reverting returns output underline to Available and clears input pairing
                 workspace.TryCloseWordInsightPopover();
-                Assert.True(await vm.RevertInsightWordAsync(vm.Insights[0], useAiOverride: false));
+                Assert.True(await vm.RevertInsightWordAsync(vm.Insights[0]));
                 host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
 
@@ -1480,7 +1456,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -1496,7 +1471,7 @@ public partial class SelfTest
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
                 var outLayer = workspace.FindControl<InsightUnderlineLayer>("OutputInsightUnderlines")!;
                 var inLayer = workspace.FindControl<InsightUnderlineLayer>("InputInsightUnderlines")!;
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
                 var pillLabel = workspace.FindControl<TextBlock>("OutputSelectionNuanceLabel")!;
 
                 vm.InputText = "Important advice";
@@ -1517,18 +1492,20 @@ public partial class SelfTest
                 vm.InsightsVisible = false;
                 Assert.True(vm.HasCachedInsightsIndicator);
 
-                // 1. Live hover pairing over underlined output phrase lights up paired source phrase + preview tooltip
+                // 1. Live hover pairing over underlined output phrase lights up paired source phrase
                 var adviceInsight = vm.Insights.Single(i => i.Word == "advice");
                 var importantInsight = vm.Insights.Single(i => i.Word == "Important");
-                workspace.SetHoveredOutputUnderline(adviceInsight);
+                workspace.RefreshInsightUnderlinesNow();
+                var adviceMark = outLayer.Marks.Single(m => m.Insight == adviceInsight);
+                host.MouseMove(outLayer.TranslatePoint(adviceMark.LineRects[0].Center, host)!.Value);
                 host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
 
                 var pairedOnHover = Assert.Single(inLayer.Marks);
                 Assert.Equal(InsightMarkKind.Active, pairedOnHover.Kind);
                 Assert.Equal("advice", pairedOnHover.Insight.Word);
-                Assert.Contains("рекомендация", Views.Main.TranslationWorkspace.FormatUnderlineTip(adviceInsight));
-                workspace.SetHoveredOutputUnderline(null);
+                host.MouseMove(new Point(2, 2));
+                host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
                 Assert.Empty(inLayer.Marks);
 
@@ -1557,24 +1534,20 @@ public partial class SelfTest
                 Assert.True(popup.IsOpen);
                 Assert.Same(adviceInsight, vm.PopoverInsight);
                 Assert.Equal(callsBeforeCaret, stub.InsightsCalls);
-                Assert.True(vm.CanStepPopoverInsights);
-                Assert.EndsWith("/ 2", vm.PopoverStepLabel);
 
                 // 4. Keyboard flow: Right steps to next insight ("Important"), Down selects variant 0, D1 applies it
-                var beforeStep = vm.PopoverStepLabel;
-                Assert.True(workspace.HandlePopoverKeyDown(Key.Right, KeyModifiers.None, fromPopoverFocus: true));
+                Assert.True(Card(workspace).HandlePopoverKeyDown(Key.Right, KeyModifiers.None, fromPopoverFocus: true));
                 host.UpdateLayout();
                 workspace.RefreshInsightUnderlinesNow();
 
                 Assert.Same(importantInsight, vm.PopoverInsight);
-                Assert.NotEqual(beforeStep, vm.PopoverStepLabel);
                 var pairedImportant = Assert.Single(inLayer.Marks);
                 Assert.Equal("Important", pairedImportant.Insight.Word);
 
-                Assert.True(workspace.HandlePopoverKeyDown(Key.Down, KeyModifiers.None, fromPopoverFocus: true));
+                Assert.True(Card(workspace).HandlePopoverKeyDown(Key.Down, KeyModifiers.None, fromPopoverFocus: true));
                 Assert.True(importantInsight.Alternatives[0].IsKeyboardSelected);
 
-                Assert.True(workspace.HandlePopoverKeyDown(Key.D1, KeyModifiers.None, fromPopoverFocus: true));
+                Assert.True(Card(workspace).HandlePopoverKeyDown(Key.D1, KeyModifiers.None, fromPopoverFocus: true));
                 host.UpdateLayout();
                 Assert.True(importantInsight.CanRevertWord);
                 Assert.Equal("Ценный", importantInsight.Current);
@@ -1582,16 +1555,16 @@ public partial class SelfTest
                 Assert.Equal("Key nuances · 2 · 1 edited", vm.InsightsOverviewHeader);
 
                 // 5. Dragging the popover parks it at the user's chosen coordinates (preserved across stepping) and double-click resets it
-                workspace.SetPopoverDraggedPosition(new Point(240, 180));
+                Card(workspace).SetPopoverDraggedPosition(new Point(240, 180));
                 host.UpdateLayout();
-                Assert.Equal(new Point(240, 180), workspace.PopoverDraggedPosition);
-                Assert.Equal(new Rect(240, 180, 1, 1), workspace.LastPopoverAnchorRect);
+                Assert.Equal(new Point(240, 180), Card(workspace).PopoverDraggedPosition);
+                Assert.Equal(new Rect(240, 180, 1, 1), Card(workspace).LastPopoverAnchorRect);
 
                 // Reset snaps back to the phrase anchor
-                workspace.ResetPopoverPosition();
+                Card(workspace).ResetPopoverPosition();
                 host.UpdateLayout();
-                Assert.Null(workspace.PopoverDraggedPosition);
-                Assert.NotEqual(new Rect(240, 180, 1, 1), workspace.LastPopoverAnchorRect);
+                Assert.Null(Card(workspace).PopoverDraggedPosition);
+                Assert.NotEqual(new Rect(240, 180, 1, 1), Card(workspace).LastPopoverAnchorRect);
 
                 // 6. Do-Not-Translate glossary lock updates IsDoNotTranslate flag
                 Assert.True(vm.SaveInsightDoNotTranslate(importantInsight));
@@ -1601,7 +1574,7 @@ public partial class SelfTest
                 Assert.False(importantInsight.IsDoNotTranslate);
 
                 // 7. Escape closes popover and clears keyboard highlight
-                Assert.True(workspace.HandlePopoverKeyDown(Key.Escape, KeyModifiers.None, fromPopoverFocus: true));
+                Assert.True(Card(workspace).HandlePopoverKeyDown(Key.Escape, KeyModifiers.None, fromPopoverFocus: true));
                 Assert.False(popup.IsOpen);
                 Assert.False(importantInsight.Alternatives[0].IsKeyboardSelected);
             }
@@ -1631,7 +1604,7 @@ public partial class SelfTest
         var caseInsight = new WordInsight { Word = "Important", Original = "Важный", Current = "важный" };
         Assert.False(caseInsight.CanRevertWord);
 
-        // 3. AutoInsightsModelMode normalizes and round-trips through SettingsViewModel
+        // 3. the model of insights round-trips through SettingsViewModel
         var dir = Path.Combine(Path.GetTempPath(), "hakata-ux-audit-" + Guid.NewGuid().ToString("n"));
         try
         {
@@ -1644,32 +1617,27 @@ public partial class SelfTest
                 TargetLang = "ru",
                 AutoInsights = true,
                 AutoInsightsMaxChars = 200,
-                AutoInsightsModel = (AutoInsightsModelMode)99,
                 Tier = QualityTier.Best,
                 BasicModel = "fast-basic-model",
                 BestModel = "deep-best-model",
-                InsightsApplyMode = InsightApplyMode.SmartAi,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "default-model" }],
             };
             SettingsNormalizer.Normalize(settings);
-            Assert.Equal(AutoInsightsModelMode.ActiveTier, settings.AutoInsightsModel);
 
             var svc = new SettingsService(settings);
             using (var svm = new SettingsViewModel(svc))
             {
-                Assert.True(svm.IsAutoInsightsActiveTier);
-                svm.SelectAutoInsightsBasicFastCommand.Execute(null);
+                svm.Slots.InsightsModel = "insight-model";
                 Assert.True(svm.IsDirty);
-                Assert.True(svm.IsAutoInsightsBasicFast);
-                svm.SelectAutoInsightsActiveTierCommand.Execute(null);
+                svm.Slots.InsightsModel = "";
                 Assert.False(svm.IsDirty);
-                svm.SelectAutoInsightsBasicFastCommand.Execute(null);
+                svm.Slots.InsightsModel = "insight-model";
                 svm.SaveCommand.Execute(null);
                 Assert.False(svm.IsDirty);
-                Assert.Equal(AutoInsightsModelMode.BasicFast, settings.AutoInsightsModel);
+                Assert.Equal("insight-model", settings.InsightsModel);
             }
 
-            // 4. Quiet AutoInsights does NOT block ExtrasEnabled / IsExtraBusy and routes to BasicFast when configured
+            // 4. Quiet AutoInsights does NOT block ExtrasEnabled / IsExtraBusy and asks the model of insights when configured
             var history = new History(dir);
             using var coordinator = new TranslationCoordinator(stub, settings, history);
             using var vm = new TranslateViewModel(svc, history, coordinator, stub, stub, new MicrophoneRecorder(), new FakePlayer());
@@ -1692,7 +1660,7 @@ public partial class SelfTest
             Assert.False(vm.IsExtraBusy);
             Assert.True(vm.ExtrasEnabled);
             Assert.False(vm.ShowProgress);
-            Assert.Equal("fast-basic-model", stub.LastRouteOverride?.Model);
+            Assert.Equal("insight-model", stub.LastRouteOverride?.Model);
 
             // Clicking Key nuances while quiet scan is in flight promotes it to visible with 0 extra API calls
             var callsBeforePromote = stub.InsightsCalls;
@@ -1718,13 +1686,13 @@ public partial class SelfTest
             Assert.Single(vm.Insights);
             Assert.True(vm.Insights[0].FromFullScan);
 
-            // 5. Clicking an already-active variant makes 0 API calls (Smart AI and Instant Local)
+            // 5. Clicking an already-active variant makes 0 API calls
             stub.ApplyGate = _ => Task.FromResult("Важная рекомендация");
-            Assert.True(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация", useAiOverride: true));
+            Assert.True(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация", useAi: true));
             Assert.Equal(1, stub.ApplyCalls);
             Assert.Equal("рекомендация", vm.Insights[0].Current);
 
-            Assert.False(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация", useAiOverride: true));
+            Assert.False(await vm.ApplyInsightVariantAsync(vm.Insights[0], "рекомендация"));
             Assert.Equal(1, stub.ApplyCalls); // no redundant paid call!
             Assert.Equal(-1, vm.ApplyInsightVariant(vm.Insights[0], "рекомендация", 0, 0));
             stub.ApplyGate = null;
@@ -1757,7 +1725,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             // Pre-seed wildcard rule (* -> ru) for "advice" -> "наставление"
@@ -1811,23 +1778,18 @@ public partial class SelfTest
             Assert.Contains("2", qvm.QuickInsightsTip);
             qvm.InsightsVisible = true;
 
-            // PromoteInsightToTop moves clicked word to index 0
-            var second = qvm.Insights[1];
-            qvm.PromoteInsightToTop(second);
-            Assert.Same(second, qvm.Insights[0]);
-
             // Quick Translate local apply honors explicit selection for repeated word and ignores active variant
             qvm.OutputText = "совет и совет";
             var adviceItem = qvm.Insights.Single(i => i.Word == "advice");
             adviceItem.Current = "совет";
             var secondIdx = qvm.OutputText.LastIndexOf("совет", StringComparison.Ordinal);
-            Assert.True(await qvm.ApplyInsightVariantAsync(adviceItem, "рекомендация", useAiOverride: false,
+            Assert.True(await qvm.ApplyInsightVariantAsync(adviceItem, "рекомендация",
                 selectionStart: secondIdx, selectionEnd: secondIdx + "совет".Length));
             Assert.Equal("совет и рекомендация", qvm.OutputText);
 
             // Already-active variant is a no-op
             var applyBefore = stub.ApplyCalls;
-            Assert.False(await qvm.ApplyInsightVariantAsync(adviceItem, "рекомендация", useAiOverride: true));
+            Assert.False(await qvm.ApplyInsightVariantAsync(adviceItem, "рекомендация"));
             Assert.Equal(applyBefore, stub.ApplyCalls);
         }
         finally
@@ -1849,7 +1811,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -1877,7 +1838,7 @@ public partial class SelfTest
                 workspace.InspectInsightInPopover(vm.Insights[0]);
                 host.UpdateLayout();
 
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
                 Assert.True(popup.IsOpen);
                 Assert.False(vm.InsightsVisible);
 
@@ -1886,12 +1847,12 @@ public partial class SelfTest
                 Assert.True(popup.IsOpen);
 
                 // Focusing a non-variant button inside popover (e.g. ClosePopoverButton) must NOT be hijacked by Enter
-                var popoverRoot = workspace.FindControl<StackPanel>("WordInsightPopoverRoot")!;
+                var popoverRoot = Card(workspace).FindControl<StackPanel>("WordInsightPopoverRoot")!;
                 var closeBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(popoverRoot)
                     .OfType<Button>().FirstOrDefault(b => !b.Classes.Contains("insightVariantApply"));
                 Assert.NotNull(closeBtn);
                 closeBtn.Focus();
-                Assert.False(workspace.HandlePopoverKeyDown(Key.Enter, KeyModifiers.None, fromPopoverFocus: true, source: closeBtn));
+                Assert.False(Card(workspace).HandlePopoverKeyDown(Key.Enter, KeyModifiers.None, fromPopoverFocus: true, source: closeBtn));
 
                 workspace.TryCloseWordInsightPopover();
                 Assert.False(popup.IsOpen);
@@ -1908,7 +1869,7 @@ public partial class SelfTest
     }
 
     [Fact]
-    public async Task WordInsights_Round2Fixes_MergePreservesEdits_ManualUndoSync_StepBusyGuard_AndQuickCloseStatus()
+    public async Task WordInsights_Round2Fixes_MergePreservesEdits_ManualUndoSync_AndQuickCloseStatus()
     {
         // 1. MergeFocusedInsights preserves Original, ActiveVariant, and prior steered alternatives
         var prior = new WordInsight
@@ -1948,7 +1909,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -1964,7 +1924,7 @@ public partial class SelfTest
 
             // 2. Manual OutputText edit (Ctrl+Z back to original) automatically clears CanRevertWord / edited state
             var advice = vm.Insights.Single(i => i.Word == "advice");
-            Assert.True(await vm.ApplyInsightVariantAsync(advice, "рекомендация", useAiOverride: false));
+            Assert.True(await vm.ApplyInsightVariantAsync(advice, "рекомендация"));
             Assert.True(advice.CanRevertWord);
             Assert.True(vm.HasAppliedInsightEdits);
 
@@ -1977,22 +1937,14 @@ public partial class SelfTest
             Assert.False(persistedAdvice.CanRevertWord);
             Assert.Equal("совет", persistedAdvice.Current);
 
-            // 3. StepPopoverInsight is blocked while PopoverBusy is true
-            vm.PopoverInsight = vm.Insights[0];
-            Assert.True(vm.CanStepPopoverNow);
-            vm.PopoverBusy = true;
-            Assert.False(vm.CanStepPopoverNow);
-            Assert.Null(vm.StepPopoverInsight(1));
-            vm.PopoverBusy = false;
-
-            // 4. Quick Translate: manual Ctrl+Z sync, CloseInsights resets "Applying variant..." status, and cached open works without provider
+            // 3. Quick Translate: manual Ctrl+Z sync, CloseInsights resets "Applying variant..." status, and cached open works without provider
             using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
             qvm.SourceText = "Important advice";
             Assert.True(await qvm.TranslateAsync());
             await qvm.InsightsAsync();
 
             var qAdvice = Assert.Single(qvm.Insights);
-            Assert.True(await qvm.ApplyInsightVariantAsync(qAdvice, "рекомендация", useAiOverride: false));
+            Assert.True(await qvm.ApplyInsightVariantAsync(qAdvice, "рекомендация"));
             Assert.True(qAdvice.CanRevertWord);
             qvm.OutputText = "Важный совет"; // manual undo
             Assert.False(qAdvice.CanRevertWord);
@@ -2007,7 +1959,7 @@ public partial class SelfTest
                 token.Register(() => applyGate.TrySetCanceled(token));
                 return applyGate.Task;
             };
-            var applyTask = qvm.ApplyInsightVariantAsync(qAdvice, "рекомендация", useAiOverride: true);
+            var applyTask = qvm.ApplyInsightVariantAsync(qAdvice, "рекомендация", useAi: true);
             await applyEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), ct);
             Assert.Equal(Loc.T("VM_Translate_ApplyingVariant"), qvm.Status);
             qvm.CloseInsightsCommand.Execute(null);
@@ -2047,7 +1999,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -2067,7 +2018,7 @@ public partial class SelfTest
                 // 1. Repeated word: selecting the 2nd "совет" keeps popover anchored to the 2nd occurrence (not 1st!)
                 vm.OutputText = "Хороший совет лучше чем плохой совет";
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
                 host.UpdateLayout();
 
                 var firstIdx = outputBox.Text!.IndexOf("совет", StringComparison.Ordinal);
@@ -2080,7 +2031,7 @@ public partial class SelfTest
                 host.UpdateLayout();
                 Assert.True(await workspace.TriggerInsightsShortcutAsync());
                 host.UpdateLayout();
-                var firstAnchorX = workspace.LastPopoverAnchorRect!.Value.X;
+                var firstAnchorX = Card(workspace).LastPopoverAnchorRect!.Value.X;
                 workspace.TryCloseWordInsightPopover();
 
                 outputBox.Focus();
@@ -2089,25 +2040,25 @@ public partial class SelfTest
                 host.UpdateLayout();
                 Assert.True(await workspace.TriggerInsightsShortcutAsync());
                 host.UpdateLayout();
-                var secondAnchorX = workspace.LastPopoverAnchorRect!.Value.X;
+                var secondAnchorX = Card(workspace).LastPopoverAnchorRect!.Value.X;
                 Assert.True(secondAnchorX > firstAnchorX + 20,
                     $"Expected 2nd occurrence anchor X ({secondAnchorX}) > 1st ({firstAnchorX})");
 
                 // 2. Win+Left (Meta) and AltGr+Left (Ctrl+Alt) must NOT be hijacked by HandlePopoverKeyDown
-                Assert.False(workspace.HandlePopoverKeyDown(Key.Left, KeyModifiers.Meta, fromPopoverFocus: true));
-                Assert.False(workspace.HandlePopoverKeyDown(Key.Left, KeyModifiers.Control | KeyModifiers.Alt, fromPopoverFocus: true));
+                Assert.False(Card(workspace).HandlePopoverKeyDown(Key.Left, KeyModifiers.Meta, fromPopoverFocus: true));
+                Assert.False(Card(workspace).HandlePopoverKeyDown(Key.Left, KeyModifiers.Control | KeyModifiers.Alt, fromPopoverFocus: true));
 
                 // 3. Dragged popover clamps inside window bounds both on drag and when window shrinks
-                workspace.SetPopoverDraggedPosition(new Point(850, 460));
-                Assert.True(workspace.PopoverDraggedPosition!.Value.X <= 840);
+                Card(workspace).SetPopoverDraggedPosition(new Point(850, 460));
+                Assert.True(Card(workspace).PopoverDraggedPosition!.Value.X <= 840);
                 host.Width = 520;
                 host.Height = 300;
                 host.Measure(new Size(520, 300));
                 host.Arrange(new Rect(0, 0, 520, 300));
                 host.UpdateLayout();
                 workspace.HandleHostWindowPositionChanged();
-                Assert.True(workspace.PopoverDraggedPosition!.Value.X <= 420);
-                Assert.True(workspace.PopoverDraggedPosition!.Value.Y <= 240);
+                Assert.True(Card(workspace).PopoverDraggedPosition!.Value.X <= 420);
+                Assert.True(Card(workspace).PopoverDraggedPosition!.Value.Y <= 240);
 
                 // 4. Clearing OutputText closes the open popover automatically
                 vm.OutputText = "";
@@ -2248,7 +2199,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -2322,8 +2272,7 @@ public partial class SelfTest
             await vm.InsightsAsync();
             Assert.True(stub.InsightsCalls > callsBeforeFull, "2 focused lookups must still allow a full scan after restore");
 
-            // 7. Quick Translate: toggling UseSmartInsightApply preserves lastEntry & syncs Main VM;
-            //    Esc closes QuickInsightsStrip before closing window; PromoteInsightToTop ignores detached items
+            // 7. Quick Translate: Esc closes QuickInsightsStrip before closing window
             using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
             qvm.SourceText = "Important advice";
             Assert.True(await qvm.TranslateAsync());
@@ -2338,20 +2287,12 @@ public partial class SelfTest
             qvm.CancelCommand.Execute(null); // 2nd Esc closes popup
             Assert.True(closed);
 
-            // Reopen & toggle Smart AI <-> Instant: must NOT wipe lastEntry (OpenInMain still gets matching entry)
+            // Reopen: OpenInMain still gets the matching entry
             qvm.InsightsVisible = true;
-            qvm.UseSmartInsightApply = true;
-            Assert.True(vm.UseSmartInsightApply); // Main VM synced via SettingsService.Saved
             HistoryEntry? handedEntry = null;
             qvm.OpenInMainRequested += (_, _, _, e) => handedEntry = e;
             qvm.OpenInMainCommand.Execute(null);
             Assert.NotNull(handedEntry);
-
-            // Detached insight is NOT duplicated into qvm.Insights by PromoteInsightToTop
-            var detached = new WordInsight { Word = "ghost" };
-            var countBefore = qvm.Insights.Count;
-            qvm.PromoteInsightToTop(detached);
-            Assert.Equal(countBefore, qvm.Insights.Count);
         }
         finally
         {
@@ -2372,7 +2313,6 @@ public partial class SelfTest
                 SaveExtras = true,
                 SourceLang = "en",
                 TargetLang = "ru",
-                InsightsApplyMode = InsightApplyMode.InstantLocal,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
             };
             var history = new History(dir);
@@ -2386,9 +2326,7 @@ public partial class SelfTest
             try
             {
                 var outputBox = workspace.FindControl<TextBox>("OutputBox")!;
-                var popup = workspace.FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
-                Assert.False(ToolTip.GetServiceEnabled(outputBox));
-
+                var popup = Card(workspace).FindControl<Avalonia.Controls.Primitives.Popup>("WordInsightPopup")!;
                 vm.InputText = "Important advice";
                 await vm.TranslateAsync();
                 await vm.InsightsAsync();
@@ -2423,7 +2361,7 @@ public partial class SelfTest
 
                 var fakeVariant2Btn = new Button { DataContext = multiInsight.Alternatives[1] };
                 fakeVariant2Btn.Classes.Add("insightVariantApply");
-                Assert.True(workspace.HandlePopoverKeyDown(Key.Enter, KeyModifiers.None, fromPopoverFocus: true, source: fakeVariant2Btn));
+                Assert.True(Card(workspace).HandlePopoverKeyDown(Key.Enter, KeyModifiers.None, fromPopoverFocus: true, source: fakeVariant2Btn));
                 await Task.Delay(50);
                 Assert.Contains("подсказка", vm.OutputText);
                 Assert.DoesNotContain("рекомендация", vm.OutputText);
@@ -2450,6 +2388,13 @@ public partial class SelfTest
             try { Directory.Delete(dir, true); } catch (Exception) { }
         }
     }
+
+    /// <summary>What the overview panel passes on a click: a chip below the row of its word.</summary>
+    static Button ChipOf(WordInsight insight, Alternative variant) =>
+        (Button)new Border { DataContext = insight, Child = new Button { DataContext = variant } }.Child!;
+
+    static Views.InsightCard Card(Views.Main.TranslationWorkspace workspace) =>
+        workspace.FindControl<Views.InsightCard>("InsightCard")!;
 
     sealed class DelegateHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
@@ -2590,7 +2535,6 @@ public partial class SelfTest
             SaveExtras = true,
             SourceLang = "en",
             TargetLang = "ru",
-            InsightsApplyMode = InsightApplyMode.SmartAi,
             Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
         };
         var history = new History();
@@ -2603,7 +2547,7 @@ public partial class SelfTest
         await qvm.InsightsAsync();
         Assert.NotEmpty(qvm.Insights);
 
-        var applied = await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAiOverride: true);
+        var applied = await qvm.ApplyInsightVariantAsync(qvm.Insights[0], "рекомендация", useAi: true);
         Assert.False(applied);
         Assert.True(qvm.IsError);
         Assert.Contains("unauthorized", qvm.StatusDetail ?? "", StringComparison.OrdinalIgnoreCase);
@@ -2621,7 +2565,6 @@ public partial class SelfTest
             SaveExtras = true,
             SourceLang = "en",
             TargetLang = "ru",
-            InsightsApplyMode = InsightApplyMode.InstantLocal,
             Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
         };
         var history = new History();
@@ -2642,11 +2585,11 @@ public partial class SelfTest
         };
         qvm.Insights = [insight];
 
-        Assert.True(await qvm.ApplyInsightVariantAsync(insight, "значимый", useAiOverride: false));
+        Assert.True(await qvm.ApplyInsightVariantAsync(insight, "значимый"));
         Assert.StartsWith("Значимый", qvm.OutputText);
         Assert.True(insight.CanRevertWord);
 
-        Assert.True(await qvm.RevertInsightWordAsync(insight, useAiOverride: false));
+        Assert.True(await qvm.RevertInsightWordAsync(insight));
         Assert.Equal("Важный совет", qvm.OutputText);
         Assert.Equal("Важный", insight.Current);
         Assert.Equal("Важный", history.Entries[0].Insights[0].Current);

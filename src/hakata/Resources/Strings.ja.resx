@@ -4004,6 +4004,9 @@
   <data name="VM_Translate_NoProvider" xml:space="preserve">
     <value>プロバイダー未接続</value>
   </data>
+  <data name="VM_Translate_NothingToAdjust" xml:space="preserve">
+    <value>この表現はすでに自然につながっているため、調整は不要です</value>
+  </data>
   <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
     <value>翻訳するテキストがありません</value>
   </data>
@@ -4280,12 +4283,6 @@
   <data name="Workspace_CopyOutputTip" xml:space="preserve">
     <value>訳文をクリップボードにコピー (Ctrl+Shift+C、または選択範囲で Ctrl+C)</value>
   </data>
-  <data name="Workspace_CopyVariantName" xml:space="preserve">
-    <value>このバリエーションをコピー</value>
-  </data>
-  <data name="Workspace_CopyVariantTip" xml:space="preserve">
-    <value>このバリエーションをクリップボードにコピー</value>
-  </data>
   <data name="Workspace_ExportSoundName" xml:space="preserve">
     <value>読み上げ音声をオーディオファイルとして書き出し</value>
   </data>
@@ -4387,9 +4384,6 @@
   </data>
   <data name="Workspace_UseVariantName" xml:space="preserve">
     <value>このバリエーションを使用</value>
-  </data>
-  <data name="Workspace_UseVariantTip" xml:space="preserve">
-    <value>このバリエーションを訳文に適用（選択範囲を置換、または文を自然に調整）</value>
   </data>
   <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
     <value>バージョン差分</value>
@@ -4949,38 +4943,11 @@
   <data name="VM_Preset_Activated" xml:space="preserve">
     <value>プリセット: {0}</value>
   </data>
-  <data name="Settings_Translation_Insights_ApplyLocal" xml:space="preserve">
-    <value>直接置換（ローカル）</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyLocalAutoName" xml:space="preserve">
-    <value>ローカルで直接置換</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyLocalTip" xml:space="preserve">
-    <value>トークン消費ゼロで即座にローカル置換します（文脈に合わせて活用済みの候補を使用）</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyMode_Desc" xml:space="preserve">
-    <value>AIで周辺の文法を自然に調整するか、トークンを消費せずローカルで即時置換するかを選びます</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyMode_Title" xml:space="preserve">
-    <value>候補の適用モード</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyShiftHint" xml:space="preserve">
-    <value>ヒント：Shiftキーを押しながら候補をクリックすると、一時的にもう一方のモードで適用できます。</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmart" xml:space="preserve">
-    <value>自然に調整（AI）</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmartAutoName" xml:space="preserve">
-    <value>AIで自然に調整</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmartTip" xml:space="preserve">
-    <value>プロバイダーを使って候補の前後にある格変化・性・語順を自然に調整します</value>
-  </data>
   <data name="Settings_Translation_Insights_Auto_AutoName" xml:space="preserve">
     <value>単語のニュアンスを自動取得</value>
   </data>
   <data name="Settings_Translation_Insights_Auto_Desc" xml:space="preserve">
-    <value>メインウィンドウの短い翻訳で重要なニュアンスを静かに下線表示します。ホバーや Ctrl+クリックで確認するか、「主なニュアンス」を開きます。</value>
+    <value>メインウィンドウの短い翻訳で重要なニュアンスを静かに下線表示します。下線付きのフレーズにホバーすると候補が表示され、Ctrl+クリックでカードを開いたままにできます。「主なニュアンス」を開くこともできます。</value>
   </data>
   <data name="Settings_Translation_Insights_Auto_Title" xml:space="preserve">
     <value>単語のニュアンスを自動取得</value>
@@ -5090,38 +5057,32 @@
   <data name="Workspace_ContextSelectAll" xml:space="preserve">
     <value>すべて選択</value>
   </data>
-  <data name="Workspace_InGlossaryName" xml:space="preserve">
-    <value>用語集に保存済み</value>
-  </data>
-  <data name="Workspace_InGlossaryTip" xml:space="preserve">
-    <value>用語集に保存済み（クリックで削除）</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_Local" xml:space="preserve">
-    <value>即時</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_LocalTip" xml:space="preserve">
-    <value>APIを呼ばずにローカルで即時置換（0トークン）。Shift+クリックでAI文法調整。</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_Smart" xml:space="preserve">
-    <value>AI調整</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_SmartTip" xml:space="preserve">
-    <value>AIで周辺の文法を調整して自然に反映します。Shift+クリックで即時ローカル置換（0トークン）。</value>
-  </data>
-  <data name="Workspace_InsightApplyModeName" xml:space="preserve">
-    <value>AI調整とローカル即時置換を切り替え</value>
-  </data>
   <data name="Workspace_InsightInGlossaryBadge" xml:space="preserve">
     <value>用語集</value>
+  </data>
+  <data name="Workspace_InsightMenuName" xml:space="preserve">
+    <value>その他の操作</value>
+  </data>
+  <data name="Workspace_AdjustPhrase" xml:space="preserve">
+    <value>AIでフレーズを調整</value>
+  </data>
+  <data name="Workspace_AutoInsightsQuestion" xml:space="preserve">
+    <value>このような単語に自動で下線を引きますか？</value>
+  </data>
+  <data name="Workspace_AutoInsightsQuestionDetail" xml:space="preserve">
+    <value>新しい翻訳のたびに、モデルへのリクエストが1回増えます。料金がかかる場合があります。</value>
+  </data>
+  <data name="Workspace_AutoInsightsYes" xml:space="preserve">
+    <value>下線を引く</value>
+  </data>
+  <data name="Workspace_AutoInsightsNo" xml:space="preserve">
+    <value>不要です</value>
   </data>
   <data name="Workspace_InsightsTipShortcut" xml:space="preserve">
     <value>翻訳全体の重要なニュアンス (Ctrl+I)</value>
   </data>
   <data name="Workspace_KeepUntranslatedName" xml:space="preserve">
     <value>この単語を翻訳しない</value>
-  </data>
-  <data name="Workspace_KeepUntranslatedTip" xml:space="preserve">
-    <value>この単語を「翻訳しない」ルールとして用語集に追加</value>
   </data>
   <data name="Workspace_LocateOutputTip" xml:space="preserve">
     <value>クリックして訳文内のこの箇所をハイライト</value>
@@ -5141,6 +5102,9 @@
   <data name="Workspace_RefreshInsightsTip" xml:space="preserve">
     <value>翻訳全体をスキャンして重要なニュアンスを抽出</value>
   </data>
+  <data name="Workspace_RevertWordButton" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
   <data name="Workspace_RevertWordName" xml:space="preserve">
     <value>この単語を元に戻す</value>
   </data>
@@ -5149,9 +5113,6 @@
   </data>
   <data name="Workspace_SaveToGlossaryName" xml:space="preserve">
     <value>用語集に保存</value>
-  </data>
-  <data name="Workspace_SaveToGlossaryTip" xml:space="preserve">
-    <value>今後の翻訳のために「単語 → 候補」を用語集に記憶します</value>
   </data>
   <data name="Workspace_SelectionNuancePillName" xml:space="preserve">
     <value>選択テキストのニュアンス候補</value>
@@ -5166,10 +5127,10 @@
     <value>カードで表示</value>
   </data>
   <data name="Workspace_SteeringCasual" xml:space="preserve">
-    <value>カジュアル</value>
+    <value>よりカジュアルに</value>
   </data>
   <data name="Workspace_SteeringFormal" xml:space="preserve">
-    <value>フォーマル</value>
+    <value>よりフォーマルに</value>
   </data>
   <data name="Workspace_SteeringMore" xml:space="preserve">
     <value>+ もっと</value>
@@ -5198,29 +5159,11 @@
   <data name="Workspace_InspectInsightName" xml:space="preserve">
     <value>ニュアンスの詳細を見る</value>
   </data>
-  <data name="Workspace_UnderlineAppliedTip" xml:space="preserve">
-    <value>候補を適用済み（元の表現:「{0}」）· Ctrl+クリックで詳細・元に戻す</value>
-  </data>
-  <data name="Workspace_UnderlineAvailableTip" xml:space="preserve">
-    <value>「{0}」の言い換え候補 · Ctrl+クリックで詳細を開く</value>
-  </data>
-  <data name="Workspace_UnderlineAvailablePreviewTip" xml:space="preserve">
-    <value>「{0}」— {1}・Ctrl+クリックで詳細</value>
-  </data>
   <data name="Workspace_SelectionNuancePillCachedText" xml:space="preserve">
     <value>候補 ({0})</value>
   </data>
   <data name="Workspace_InsightsOverviewTitleEdited" xml:space="preserve">
     <value>主なニュアンス · {0} · {1}件変更</value>
-  </data>
-  <data name="Workspace_PopoverPrevTip" xml:space="preserve">
-    <value>前のニュアンス (←)</value>
-  </data>
-  <data name="Workspace_KeepUntranslatedActiveTip" xml:space="preserve">
-    <value>用語集で翻訳しない設定（クリックで解除）</value>
-  </data>
-  <data name="Workspace_PopoverNextTip" xml:space="preserve">
-    <value>次のニュアンス (→)</value>
   </data>
   <data name="Workspace_PopoverDragTip" xml:space="preserve">
     <value>ドラッグで移動・ダブルクリックで元の位置に戻す</value>
@@ -5231,29 +5174,29 @@
   <data name="Workspace_InsightsTipReady" xml:space="preserve">
     <value>主なニュアンス · {0}件準備完了 (Ctrl+I)</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Active" xml:space="preserve">
-    <value>現在のレベル</value>
+  <data name="Settings_Translation_Insights_Provider_Desc" xml:space="preserve">
+    <value>単語のニュアンス専用のプロバイダー（任意）</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_ActiveAutoName" xml:space="preserve">
-    <value>自動読み込みに現在のレベルを使用</value>
+  <data name="Settings_Translation_Insights_Provider_AutoName" xml:space="preserve">
+    <value>単語のニュアンスのプロバイダー</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_ActiveTip" xml:space="preserve">
-    <value>翻訳を生成したのと同じプロバイダーと品質レベルを使用します</value>
+  <data name="Settings_Translation_Insights_Model_Desc" xml:space="preserve">
+    <value>両方のウィンドウで使う、単語のニュアンス専用のモデル（任意）。「AIでフレーズを調整」では引き続き翻訳のモデルが使われます。</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Basic" xml:space="preserve">
-    <value>ベーシック（高速）</value>
+  <data name="Settings_Translation_Insights_Model_AutoName" xml:space="preserve">
+    <value>単語のニュアンスのモデル</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_BasicAutoName" xml:space="preserve">
-    <value>自動読み込みにベーシックレベルを使用</value>
+  <data name="Settings_Translation_Insights_Effort_Desc" xml:space="preserve">
+    <value>単語のニュアンスの推論レベル（任意）</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_BasicTip" xml:space="preserve">
-    <value>より高速で低コストなバックグラウンド下線表示にベーシックレベルを使用します</value>
+  <data name="Settings_Translation_Insights_Effort_AutoName" xml:space="preserve">
+    <value>単語のニュアンスの推論レベル</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Desc" xml:space="preserve">
-    <value>バックグラウンド自動読み込みで現在の品質レベルを使うか、高速なベーシックレベルを使うかを選択します</value>
+  <data name="SettingsVM_Slots_InsightsFallbackHint" xml:space="preserve">
+    <value>翻訳と同じ</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Title" xml:space="preserve">
-    <value>自動読み込みモデル</value>
+  <data name="SettingsVM_Slots_InsightsFallbackTip" xml:space="preserve">
+    <value>空欄にすると、翻訳に使われたプロバイダーとモデルが使われます。</value>
   </data>
   <data name="VM_Translate_PhraseNotFoundInText" xml:space="preserve">
     <value>現在のテキスト内に「{0}」が見つかりませんでした</value>

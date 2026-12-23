@@ -14,7 +14,7 @@ namespace Hakata.ViewModels;
 /// </summary>
 public sealed partial class SlotViewModel : Observable
 {
-    internal enum Kind { ChatTier, QuickTranslate, Speech, Sound }
+    internal enum Kind { ChatTier, QuickTranslate, Insights, Speech, Sound }
 
     readonly SlotsViewModel slots;
     readonly SettingsViewModel settings;
@@ -49,10 +49,10 @@ public sealed partial class SlotViewModel : Observable
     /// <summary>Provider-scoped model list used by the tier and speech pickers.</summary>
     public BatchObservableCollection<string> ProviderModels { get; } = [];
 
-    /// <summary>Reasoning effort dropdown entries for this slot (chat tiers and Quick Translate).</summary>
+    /// <summary>Reasoning effort dropdown entries for this slot (chat tiers, Quick Translate and insights).</summary>
     public ObservableCollection<SlotsViewModel.EffortChoice> Efforts { get; } = [];
 
-    bool IsChat => kind is Kind.ChatTier or Kind.QuickTranslate;
+    bool IsChat => kind is Kind.ChatTier or Kind.QuickTranslate or Kind.Insights;
 
     /// <summary>Effective provider name: Quick Translate inherits its fallback tier's provider when unset.</summary>
     internal string? EffectiveProviderName =>
@@ -126,6 +126,8 @@ public sealed partial class SlotViewModel : Observable
             if (!IsChat) return "";
             if (kind == Kind.QuickTranslate && string.IsNullOrWhiteSpace(Provider))
                 return Loc.T("SettingsVM_Slots_QuickFallbackHint");
+            if (kind == Kind.Insights && string.IsNullOrWhiteSpace(Provider))
+                return Loc.T("SettingsVM_Slots_InsightsFallbackHint");
             return TierFallbackHint(Provider);
         }
     }
@@ -136,10 +138,11 @@ public sealed partial class SlotViewModel : Observable
         get
         {
             if (!IsChat) return "";
-            if (kind == Kind.QuickTranslate &&
-                string.IsNullOrWhiteSpace(Provider) &&
-                string.IsNullOrWhiteSpace(Model))
-                return Loc.T("SettingsVM_Slots_QuickFallbackTip");
+            if (string.IsNullOrWhiteSpace(Provider) && string.IsNullOrWhiteSpace(Model))
+            {
+                if (kind == Kind.QuickTranslate) return Loc.T("SettingsVM_Slots_QuickFallbackTip");
+                if (kind == Kind.Insights) return Loc.T("SettingsVM_Slots_InsightsFallbackTip");
+            }
             return TierRouteTip(EffectiveProviderName, Model);
         }
     }
@@ -258,6 +261,11 @@ public sealed partial class SlotViewModel : Observable
                 slots.OnChatTierChanged(this, isModel);
                 break;
             case Kind.QuickTranslate:
+                slots.RefreshEfforts();
+                Notify(nameof(FallbackHint), nameof(RouteTip));
+                break;
+            case Kind.Insights:
+                if (isModel) slots.RefreshSlotProviders(); // names the empty provider after what it means
                 slots.RefreshEfforts();
                 Notify(nameof(FallbackHint), nameof(RouteTip));
                 break;

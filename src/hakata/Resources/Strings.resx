@@ -4004,6 +4004,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="VM_Translate_NoProvider" xml:space="preserve">
     <value>no provider connected</value>
   </data>
+  <data name="VM_Translate_NothingToAdjust" xml:space="preserve">
+    <value>The phrase already fits, nothing to adjust</value>
+  </data>
   <data name="VM_Translate_NothingToTranslate" xml:space="preserve">
     <value>Nothing to translate</value>
   </data>
@@ -4280,12 +4283,6 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Workspace_CopyOutputTip" xml:space="preserve">
     <value>Copy the translation to the clipboard (Ctrl+Shift+C, or Ctrl+C on a selection)</value>
   </data>
-  <data name="Workspace_CopyVariantName" xml:space="preserve">
-    <value>Copy this variant</value>
-  </data>
-  <data name="Workspace_CopyVariantTip" xml:space="preserve">
-    <value>Copy this variant to the clipboard</value>
-  </data>
   <data name="Workspace_ExportSoundName" xml:space="preserve">
     <value>Export the spoken translation as an audio file</value>
   </data>
@@ -4387,9 +4384,6 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Workspace_UseVariantName" xml:space="preserve">
     <value>Use this variant</value>
-  </data>
-  <data name="Workspace_UseVariantTip" xml:space="preserve">
-    <value>Apply this variant to the translation (replaces selection, or adapts the sentence naturally)</value>
   </data>
   <data name="Workspace_VersionDiffAutomationName" xml:space="preserve">
     <value>Version diff</value>
@@ -4949,38 +4943,11 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="VM_Preset_Activated" xml:space="preserve">
     <value>Preset: {0}</value>
   </data>
-  <data name="Settings_Translation_Insights_ApplyLocal" xml:space="preserve">
-    <value>Replace directly (local)</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyLocalAutoName" xml:space="preserve">
-    <value>Replace directly locally</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyLocalTip" xml:space="preserve">
-    <value>Instant, zero-token local substitution using grammatically inflected variants</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyMode_Desc" xml:space="preserve">
-    <value>Choose whether applying a variant adapts surrounding grammar via AI or replaces the phrase locally at zero token cost</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyMode_Title" xml:space="preserve">
-    <value>Variant apply mode</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplyShiftHint" xml:space="preserve">
-    <value>Tip: Hold Shift while clicking a variant to temporarily use the other mode.</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmart" xml:space="preserve">
-    <value>Adapt naturally (AI)</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmartAutoName" xml:space="preserve">
-    <value>Adapt naturally with AI</value>
-  </data>
-  <data name="Settings_Translation_Insights_ApplySmartTip" xml:space="preserve">
-    <value>Uses the provider to adjust cases, gender, agreement, and word order around the chosen variant</value>
-  </data>
   <data name="Settings_Translation_Insights_Auto_AutoName" xml:space="preserve">
     <value>Auto-load word insights</value>
   </data>
   <data name="Settings_Translation_Insights_Auto_Desc" xml:space="preserve">
-    <value>Quietly underline key nuances in short main-window translations. Hover or Ctrl+Click any underlined phrase, or click Key nuances to open the overview.</value>
+    <value>Quietly underline key nuances in short main-window translations. Hover an underlined phrase to see variants, Ctrl+Click to keep the card open, or click Key nuances to open the overview.</value>
   </data>
   <data name="Settings_Translation_Insights_Auto_Title" xml:space="preserve">
     <value>Auto-load word insights</value>
@@ -5090,38 +5057,32 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Workspace_ContextSelectAll" xml:space="preserve">
     <value>Select all</value>
   </data>
-  <data name="Workspace_InGlossaryName" xml:space="preserve">
-    <value>Saved in glossary</value>
-  </data>
-  <data name="Workspace_InGlossaryTip" xml:space="preserve">
-    <value>Saved in glossary (click to remove)</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_Local" xml:space="preserve">
-    <value>Instant</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_LocalTip" xml:space="preserve">
-    <value>Replace locally without calling the API (0 tokens). Hold Shift+Click for AI grammar adaptation.</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_Smart" xml:space="preserve">
-    <value>AI adapt</value>
-  </data>
-  <data name="Workspace_InsightApplyMode_SmartTip" xml:space="preserve">
-    <value>Weave the chosen variant into the sentence with AI grammar adaptation. Hold Shift+Click for instant local replace (0 tokens).</value>
-  </data>
-  <data name="Workspace_InsightApplyModeName" xml:space="preserve">
-    <value>Toggle AI adapt or instant local replacement</value>
-  </data>
   <data name="Workspace_InsightInGlossaryBadge" xml:space="preserve">
     <value>Glossary</value>
+  </data>
+  <data name="Workspace_InsightMenuName" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="Workspace_AdjustPhrase" xml:space="preserve">
+    <value>Adjust phrase with AI</value>
+  </data>
+  <data name="Workspace_AutoInsightsQuestion" xml:space="preserve">
+    <value>Underline such words automatically?</value>
+  </data>
+  <data name="Workspace_AutoInsightsQuestionDetail" xml:space="preserve">
+    <value>Each new translation will send one more request to the model. It may cost money.</value>
+  </data>
+  <data name="Workspace_AutoInsightsYes" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="Workspace_AutoInsightsNo" xml:space="preserve">
+    <value>No, thanks</value>
   </data>
   <data name="Workspace_InsightsTipShortcut" xml:space="preserve">
     <value>Key nuances across the whole translation (Ctrl+I)</value>
   </data>
   <data name="Workspace_KeepUntranslatedName" xml:space="preserve">
     <value>Keep word untranslated</value>
-  </data>
-  <data name="Workspace_KeepUntranslatedTip" xml:space="preserve">
-    <value>Add a 'Do not translate' glossary rule for this word</value>
   </data>
   <data name="Workspace_LocateOutputTip" xml:space="preserve">
     <value>Click to highlight this phrase in the translation</value>
@@ -5141,6 +5102,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Workspace_RefreshInsightsTip" xml:space="preserve">
     <value>Scan full translation for key nuances</value>
   </data>
+  <data name="Workspace_RevertWordButton" xml:space="preserve">
+    <value>Revert</value>
+  </data>
   <data name="Workspace_RevertWordName" xml:space="preserve">
     <value>Revert word to original</value>
   </data>
@@ -5149,9 +5113,6 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Workspace_SaveToGlossaryName" xml:space="preserve">
     <value>Save to glossary</value>
-  </data>
-  <data name="Workspace_SaveToGlossaryTip" xml:space="preserve">
-    <value>Remember this word → variant pair in the glossary for future translations</value>
   </data>
   <data name="Workspace_SelectionNuancePillName" xml:space="preserve">
     <value>Nuance variants for selected text</value>
@@ -5166,10 +5127,10 @@ If version {0} cannot read the current settings, it starts with the defaults and
     <value>Show in card</value>
   </data>
   <data name="Workspace_SteeringCasual" xml:space="preserve">
-    <value>Casual</value>
+    <value>More casual</value>
   </data>
   <data name="Workspace_SteeringFormal" xml:space="preserve">
-    <value>Formal</value>
+    <value>More formal</value>
   </data>
   <data name="Workspace_SteeringMore" xml:space="preserve">
     <value>+ More</value>
@@ -5198,29 +5159,11 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Workspace_InspectInsightName" xml:space="preserve">
     <value>Inspect nuance details</value>
   </data>
-  <data name="Workspace_UnderlineAppliedTip" xml:space="preserve">
-    <value>Applied alternative (was &quot;{0}&quot;) · Ctrl+Click to inspect or revert</value>
-  </data>
-  <data name="Workspace_UnderlineAvailableTip" xml:space="preserve">
-    <value>Nuance variants for &quot;{0}&quot; · Ctrl+Click to inspect</value>
-  </data>
-  <data name="Workspace_UnderlineAvailablePreviewTip" xml:space="preserve">
-    <value>&quot;{0}&quot;: {1} · Ctrl+Click to inspect</value>
-  </data>
   <data name="Workspace_SelectionNuancePillCachedText" xml:space="preserve">
     <value>Variants ({0})</value>
   </data>
   <data name="Workspace_InsightsOverviewTitleEdited" xml:space="preserve">
     <value>Key nuances · {0} · {1} edited</value>
-  </data>
-  <data name="Workspace_PopoverPrevTip" xml:space="preserve">
-    <value>Previous nuance (←)</value>
-  </data>
-  <data name="Workspace_KeepUntranslatedActiveTip" xml:space="preserve">
-    <value>Locked in glossary - Do not translate (click to remove)</value>
-  </data>
-  <data name="Workspace_PopoverNextTip" xml:space="preserve">
-    <value>Next nuance (→)</value>
   </data>
   <data name="Workspace_PopoverDragTip" xml:space="preserve">
     <value>Drag to move · Double-click to reset position</value>
@@ -5231,29 +5174,29 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Workspace_InsightsTipReady" xml:space="preserve">
     <value>Key nuances · {0} ready (Ctrl+I)</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Active" xml:space="preserve">
-    <value>Current tier</value>
+  <data name="Settings_Translation_Insights_Provider_Desc" xml:space="preserve">
+    <value>Optional dedicated provider for word insights</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_ActiveAutoName" xml:space="preserve">
-    <value>Use current tier for auto-load insights</value>
+  <data name="Settings_Translation_Insights_Provider_AutoName" xml:space="preserve">
+    <value>Word insights provider</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_ActiveTip" xml:space="preserve">
-    <value>Use the same provider and quality tier that produced the translation</value>
+  <data name="Settings_Translation_Insights_Model_Desc" xml:space="preserve">
+    <value>Optional dedicated model for word insights in both windows. &quot;Adjust phrase with AI&quot; keeps using the translation model.</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Basic" xml:space="preserve">
-    <value>Basic (fast)</value>
+  <data name="Settings_Translation_Insights_Model_AutoName" xml:space="preserve">
+    <value>Word insights model</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_BasicAutoName" xml:space="preserve">
-    <value>Use Basic tier for auto-load insights</value>
+  <data name="Settings_Translation_Insights_Effort_Desc" xml:space="preserve">
+    <value>Optional reasoning effort for word insights</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_BasicTip" xml:space="preserve">
-    <value>Use the Basic quality tier for cheaper and faster background nuance underlines</value>
+  <data name="Settings_Translation_Insights_Effort_AutoName" xml:space="preserve">
+    <value>Word insights reasoning effort</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Desc" xml:space="preserve">
-    <value>Choose whether background auto-loaded insights use the active quality tier or the faster Basic tier</value>
+  <data name="SettingsVM_Slots_InsightsFallbackHint" xml:space="preserve">
+    <value>Same as the translation</value>
   </data>
-  <data name="Settings_Translation_Insights_AutoModel_Title" xml:space="preserve">
-    <value>Auto-load model</value>
+  <data name="SettingsVM_Slots_InsightsFallbackTip" xml:space="preserve">
+    <value>Leave empty to use the provider and model that wrote the translation.</value>
   </data>
   <data name="VM_Translate_PhraseNotFoundInText" xml:space="preserve">
     <value>&apos;{0}&apos; was not found in the current text</value>

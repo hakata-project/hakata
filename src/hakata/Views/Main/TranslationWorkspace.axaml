@@ -217,6 +217,27 @@
                     AutomationProperties.Name="{loc:Tr Workspace_StaleUpdateName}"/>
           </Grid>
         </Border>
+        <Border x:Name="AutoInsightsQuestion" Grid.Row="1"
+                Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource LineSoft}"
+                BorderThickness="0,0,0,1" Padding="14,8">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="ShowAutoInsightsQuestion"/>
+              <Binding Path="!ShowStaleBanner"/>
+              <Binding Path="InsightPick" Converter="{x:Static ObjectConverters.IsNull}"/>
+            </MultiBinding>
+          </Border.IsVisible>
+          <StackPanel Spacing="4">
+            <TextBlock Classes="field" Text="{loc:Tr Workspace_AutoInsightsQuestion}" TextWrapping="Wrap"/>
+            <TextBlock Classes="hint" Text="{loc:Tr Workspace_AutoInsightsQuestionDetail}" TextWrapping="Wrap"/>
+            <WrapPanel HorizontalAlignment="Right" ItemSpacing="6" LineSpacing="4">
+              <Button Content="{loc:Tr Workspace_AutoInsightsYes}" Command="{Binding EnableAutoInsightsCommand}"
+                      Padding="8,2" FontSize="11" MinHeight="0"/>
+              <Button Content="{loc:Tr Workspace_AutoInsightsNo}" Command="{Binding DeclineAutoInsightsCommand}"
+                      Padding="8,2" FontSize="11" MinHeight="0"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
         <!-- The translation has several identical words: the user clicks the one to replace -->
         <Border x:Name="InsightPickBanner" Grid.Row="1"
                 IsVisible="{Binding InsightPick, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -264,6 +285,12 @@
                   </MenuFlyout>
                 </TextBox.ContextFlyout>
               </TextBox>
+              <!-- Drawn over the translation while the card previews a variant; OutputBox keeps the real text -->
+              <TextBox x:Name="OutputPreviewBox" Classes="bare body" AcceptsReturn="True" TextWrapping="Wrap"
+                       Background="Transparent" VerticalContentAlignment="Top"
+                       VerticalAlignment="Top" IsVisible="False" IsReadOnly="True" Focusable="False" IsTabStop="False" IsHitTestVisible="False"
+                       ContextFlyout="{x:Null}"
+                       AutomationProperties.AccessibilityView="Raw"/>
               <TextBlock x:Name="OutputHint" IsVisible="{Binding OutputHintVisible}" IsHitTestVisible="False"
                          Margin="0,1" Classes="body" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Top"
                          TextWrapping="Wrap"
@@ -376,12 +403,6 @@
                           CloseAutomationName="{loc:Tr Workspace_CloseInsightsName}">
               <c:ResultCard.HeaderActions>
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                  <ToggleButton x:Name="InsightApplyModeToggle"
-                                Content="{Binding InsightApplyModeLabel}"
-                                Classes="cardToggle"
-                                IsChecked="{Binding UseSmartInsightApply, Mode=TwoWay}"
-                                ToolTip.Tip="{Binding InsightApplyModeTip}"
-                                AutomationProperties.Name="{loc:Tr Workspace_InsightApplyModeName}"/>
                   <c:IconButton x:Name="RefreshInsightsButton" Icon="Refresh" Classes="quiet" Padding="5,1"
                                 VerticalAlignment="Center"
                                 Command="{Binding RefreshInsightsCommand}"
@@ -441,7 +462,7 @@
                                 <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
                                   <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
                                   <Binding Path="NeedsAiToRevert"/>
-                                  <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
+                                  <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).HasProvider"/>
                                 </MultiBinding>
                               </c:IconButton.IsEnabled>
                             </c:IconButton>
@@ -468,7 +489,6 @@
                                   <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
                                     <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
                                     <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
-                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
                                   </MultiBinding>
                                 </Button.IsEnabled>
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
@@ -500,240 +520,7 @@
         </Grid>
       </Grid>
     </Border>
-    <Popup x:Name="WordInsightPopup"
-           PlacementTarget="{Binding #WorkspaceRoot}"
-           Placement="Custom"
-           IsLightDismissEnabled="False"
-           Topmost="False"
-           Cursor="Arrow">
-      <Border x:Name="WordInsightPopoverBorder"
-              Background="{DynamicResource PageBg}"
-              BorderBrush="{DynamicResource Line}"
-              BorderThickness="1"
-              CornerRadius="8"
-              Padding="10,8"
-              BoxShadow="0 6 20 0 #40000000"
-              Cursor="Arrow"
-              PointerPressed="OnPopoverDragPointerPressed"
-              PointerMoved="OnPopoverDragPointerMoved"
-              PointerReleased="OnPopoverDragPointerReleased"
-              PointerCaptureLost="OnPopoverDragCaptureLost">
-        <StackPanel x:Name="WordInsightPopoverRoot" MinWidth="280" MaxWidth="396" Spacing="8" Cursor="Arrow"
-                    Focusable="True" FocusAdorner="{x:Null}">
-          <c:IndeterminateBar x:Name="PopoverBusyBar"
-                              IsRunning="{Binding PopoverBusy}"
-                              IsVisible="{Binding PopoverBusy}"
-                              Height="2"
-                              Foreground="{DynamicResource AccentForeground}"/>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding !HasPopoverInsight}">
-            <TextBlock Grid.Column="0" Classes="hint" Classes.error="{Binding PopoverFailed}"
-                       Text="{Binding PopoverStatus}" TextWrapping="Wrap"
-                       VerticalAlignment="Center"
-                       IsVisible="{Binding HasPopoverStatus}"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
-              <c:IconButton x:Name="RetryPopoverButton" Icon="Refresh" Classes="quiet" Padding="4,2"
-                            IsVisible="{Binding PopoverFailed}"
-                            IsEnabled="{Binding ExtrasEnabled}"
-                            Click="OnRetryPopoverInsights"
-                            ToolTip.Tip="{loc:Tr Footer_Retry}"
-                            AutomationProperties.Name="{loc:Tr Footer_RetryName}"/>
-              <c:IconButton x:Name="ClosePopoverLoadingButton" Icon="Close" Classes="quiet" Padding="4,2"
-                            Click="OnCloseWordInsightPopover"
-                            ToolTip.Tip="{loc:Tr Workspace_CloseInsightsName}"
-                            AutomationProperties.Name="{loc:Tr Workspace_CloseInsightsName}"/>
-            </StackPanel>
-          </Grid>
-          <TextBlock Classes="hint" Classes.error="{Binding PopoverFailed}"
-                     Text="{Binding PopoverStatus}" TextWrapping="Wrap"
-                     IsVisible="{Binding HasPopoverInsightAndStatus}"/>
-          <ContentControl Content="{Binding PopoverInsight}" IsVisible="{Binding HasPopoverInsight}">
-            <ContentControl.ContentTemplate>
-              <DataTemplate x:DataType="models:WordInsight">
-                <StackPanel Spacing="6" Cursor="Arrow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
-                    <mi:MaterialIcon x:Name="PopoverDragHandle" Grid.Column="0"
-                                     Kind="DragVertical" IconSize="15"
-                                     Foreground="{DynamicResource TextFaint}"
-                                     VerticalAlignment="Top" Margin="-3,2,0,0"
-                                     Cursor="SizeAll"
-                                     ToolTip.Tip="{loc:Tr Workspace_PopoverDragTip}"/>
-                    <WrapPanel Grid.Column="1" ItemSpacing="5" LineSpacing="3" VerticalAlignment="Center">
-                      <Button Classes="linkButton" Click="OnLocateInsightInSource"
-                              HorizontalContentAlignment="Left"
-                              ToolTip.Tip="{loc:Tr Workspace_LocateSourceTip}">
-                        <TextBlock Text="{Binding Word}" Classes="title" TextWrapping="Wrap"/>
-                      </Button>
-                      <mi:MaterialIcon Kind="ArrowRight" IconSize="13" Foreground="{DynamicResource TextFaint}"
-                                       VerticalAlignment="Center" IsVisible="{Binding HasCurrent}"/>
-                      <Border Classes="originalStrikeChip" IsVisible="{Binding CanRevertWord}" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Original}" TextDecorations="Strikethrough" TextWrapping="Wrap"/>
-                      </Border>
-                      <mi:MaterialIcon Kind="ArrowRight" IconSize="11" Foreground="{DynamicResource TextFaint}"
-                                       VerticalAlignment="Center" IsVisible="{Binding CanRevertWord}"/>
-                      <Button Classes="linkButton" Click="OnLocateInsightInOutput"
-                              HorizontalContentAlignment="Left"
-                              IsVisible="{Binding HasCurrent}"
-                              ToolTip.Tip="{loc:Tr Workspace_LocateOutputTip}">
-                        <Border Classes="insightCurrentChip" Classes.applied="{Binding CanRevertWord}">
-                          <TextBlock Text="{Binding Current}" TextWrapping="Wrap"/>
-                        </Border>
-                      </Button>
-                      <c:ChipBadge Text="{Binding Kind}" IsVisible="{Binding HasKind}"
-                                   Foreground="{DynamicResource TextMuted}"/>
-                      <c:ChipBadge Icon="BookCheck" Text="{loc:Tr Workspace_InsightInGlossaryBadge}"
-                                   IsVisible="{Binding IsInGlossary}"
-                                   Foreground="{DynamicResource AccentForeground}"/>
-                    </WrapPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
-                      <c:IconButton Icon="LockOutline" Classes="quiet" Padding="4,2"
-                                    IsVisible="{Binding !IsDoNotTranslate}"
-                                    Click="OnSaveInsightDoNotTranslate"
-                                    ToolTip.Tip="{loc:Tr Workspace_KeepUntranslatedTip}"
-                                    AutomationProperties.Name="{loc:Tr Workspace_KeepUntranslatedName}"/>
-                      <c:IconButton Icon="LockCheck" Classes="quiet insightSaved" Padding="4,2"
-                                    IsVisible="{Binding IsDoNotTranslate}"
-                                    Click="OnSaveInsightDoNotTranslate"
-                                    ToolTip.Tip="{loc:Tr Workspace_KeepUntranslatedActiveTip}"
-                                    AutomationProperties.Name="{loc:Tr Workspace_KeepUntranslatedName}"/>
-                      <c:IconButton Icon="Restore" Classes="quiet" Padding="4,2"
-                                    IsVisible="{Binding CanRevertWord}"
-                                    Click="OnRevertInsightWord"
-                                    ToolTip.Tip="{loc:Tr Workspace_RevertWordTip}"
-                                    AutomationProperties.Name="{loc:Tr Workspace_RevertWordName}">
-                        <c:IconButton.IsEnabled>
-                          <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
-                            <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
-                            <Binding Path="NeedsAiToRevert"/>
-                            <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
-                          </MultiBinding>
-                        </c:IconButton.IsEnabled>
-                      </c:IconButton>
-                      <c:IconButton x:Name="ClosePopoverButton" Icon="Close" Classes="quiet" Padding="4,2"
-                                    Click="OnCloseWordInsightPopover"
-                                    ToolTip.Tip="{loc:Tr Workspace_CloseInsightsName}"
-                                    AutomationProperties.Name="{loc:Tr Workspace_CloseInsightsName}"/>
-                    </StackPanel>
-                  </Grid>
-                  <TextBlock Classes="hint" Text="{loc:Tr VM_Translate_InsightWordMissing}" TextWrapping="Wrap"
-                             Foreground="{DynamicResource Warn}" IsVisible="{Binding IsMissing}"/>
-                  <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap"
-                             IsVisible="{Binding HasNote}"/>
-                  <ScrollViewer MaxHeight="250" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Alternatives}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:Alternative">
-                          <Border Classes="insightVariant"
-                                  Classes.active="{Binding IsActive}"
-                                  Classes.kbSelected="{Binding IsKeyboardSelected}"
-                                  Classes.applying="{Binding IsApplying}"
-                                  Cursor="Arrow">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                              <Button Classes="insightVariantApply"
-                                      Click="OnApplyPopoverVariant"
-                                      GotFocus="OnPopoverVariantGotFocus"
-                                      ToolTip.Tip="{loc:Tr Workspace_UseVariantTip}"
-                                      AutomationProperties.Name="{loc:Tr Workspace_UseVariantName}">
-                                <Button.IsEnabled>
-                                  <MultiBinding Converter="{x:Static v:InsightConverters.CanApply}">
-                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanApplyInsight"/>
-                                    <Binding Path="$parent[ItemsControl].((models:WordInsight)DataContext).IsMissing"/>
-                                    <Binding Path="#WorkspaceRoot.((vm:TranslateViewModel)DataContext).AppliesInsightsWithAi"/>
-                                  </MultiBinding>
-                                </Button.IsEnabled>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="2">
-                                  <Border Grid.Column="0" Classes="insightKeycap" IsVisible="{Binding HasShortcutLabel}">
-                                    <TextBlock Text="{Binding ShortcutLabel}"/>
-                                  </Border>
-                                  <StackPanel Grid.Column="1" Spacing="2">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                      <TextBlock Grid.Column="0" Classes="small" FontWeight="SemiBold" TextWrapping="Wrap"
-                                                 Text="{Binding Text}" Foreground="{DynamicResource TextMain}"/>
-                                      <mi:MaterialIcon Grid.Column="1" Kind="Check" IconSize="13"
-                                                       Foreground="{DynamicResource AccentForeground}"
-                                                       VerticalAlignment="Center" IsVisible="{Binding IsActive}"/>
-                                    </Grid>
-                                    <TextBlock Classes="field" TextWrapping="Wrap"
-                                               Text="{Binding Explanation}" IsVisible="{Binding HasExplanation}"/>
-                                  </StackPanel>
-                                </Grid>
-                              </Button>
-                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
-                                <c:IconButton Icon="BookPlusOutline" Classes="quiet rowSubAction" Padding="4,2"
-                                              IsVisible="{Binding !IsInGlossary}"
-                                              Click="OnSaveInsightToGlossary"
-                                              ToolTip.Tip="{loc:Tr Workspace_SaveToGlossaryTip}"
-                                              AutomationProperties.Name="{loc:Tr Workspace_SaveToGlossaryName}"/>
-                                <c:IconButton Icon="BookCheck" Classes="quiet insightSaved" Padding="4,2"
-                                              IsVisible="{Binding IsInGlossary}"
-                                              Click="OnSaveInsightToGlossary"
-                                              ToolTip.Tip="{loc:Tr Workspace_InGlossaryTip}"
-                                              AutomationProperties.Name="{loc:Tr Workspace_InGlossaryName}"/>
-                                <c:IconButton Icon="ContentCopy" Classes="quiet rowSubAction" Padding="4,2"
-                                              Click="OnCopyPopoverAlternative"
-                                              ToolTip.Tip="{loc:Tr Workspace_CopyVariantTip}"
-                                              AutomationProperties.Name="{loc:Tr Workspace_CopyVariantName}"/>
-                              </StackPanel>
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-                  <Border BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,2,0,0">
-                    <StackPanel Spacing="6">
-                      <WrapPanel ItemSpacing="4" LineSpacing="4" VerticalAlignment="Center">
-                        <Button Classes="steeringChip" Content="{loc:Tr Workspace_SteeringMore}" Tag="None"
-                                Click="OnPopoverSteeringClick"
-                                IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ExtrasEnabled}"/>
-                        <Button Classes="steeringChip" Content="{loc:Tr Workspace_SteeringFormal}" Tag="Formal"
-                                Click="OnPopoverSteeringClick"
-                                IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ExtrasEnabled}"/>
-                        <Button Classes="steeringChip" Content="{loc:Tr Workspace_SteeringCasual}" Tag="Casual"
-                                Click="OnPopoverSteeringClick"
-                                IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ExtrasEnabled}"/>
-                        <Button Classes="steeringChip" Content="{loc:Tr Workspace_SteeringShorter}" Tag="Shorter"
-                                Click="OnPopoverSteeringClick"
-                                IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).ExtrasEnabled}"/>
-                      </WrapPanel>
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                        <ToggleButton x:Name="PopoverApplyModeToggle" Grid.Column="0"
-                                      Content="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).InsightApplyModeLabel}"
-                                      Classes="cardToggle"
-                                      IsChecked="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).UseSmartInsightApply, Mode=TwoWay}"
-                                      ToolTip.Tip="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).InsightApplyModeTip}"
-                                      AutomationProperties.Name="{loc:Tr Workspace_InsightApplyModeName}"/>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                          <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
-                                      IsVisible="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanStepPopoverInsights}">
-                            <c:IconButton x:Name="PopoverPrevButton" Icon="ChevronLeft" IconSize="14" Classes="quiet" Padding="3,1" MinHeight="0"
-                                          Click="OnPopoverPrevInsight"
-                                          IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanStepPopoverNow}"
-                                          ToolTip.Tip="{loc:Tr Workspace_PopoverPrevTip}"
-                                          AutomationProperties.Name="{loc:Tr Workspace_PopoverPrevTip}"/>
-                            <TextBlock x:Name="PopoverStepText" Classes="hint" VerticalAlignment="Center" Margin="2,0"
-                                       Text="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).PopoverStepLabel}"/>
-                            <c:IconButton x:Name="PopoverNextButton" Icon="ChevronRight" IconSize="14" Classes="quiet" Padding="3,1" MinHeight="0"
-                                          Click="OnPopoverNextInsight"
-                                          IsEnabled="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).CanStepPopoverNow}"
-                                          ToolTip.Tip="{loc:Tr Workspace_PopoverNextTip}"
-                                          AutomationProperties.Name="{loc:Tr Workspace_PopoverNextTip}"/>
-                          </StackPanel>
-                          <Button Classes="linkButton" Click="OnShowPopoverInCard" VerticalAlignment="Center" Margin="4,0,0,0"
-                                  IsVisible="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).HasMultipleInsights}">
-                            <TextBlock Classes="link" FontSize="11"
-                                       Text="{Binding #WorkspaceRoot.((vm:TranslateViewModel)DataContext).AllInsightsLinkLabel}"/>
-                          </Button>
-                        </StackPanel>
-                      </Grid>
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
-              </DataTemplate>
-            </ContentControl.ContentTemplate>
-          </ContentControl>
-        </StackPanel>
-      </Border>
-    </Popup>
+    <v:InsightCard x:Name="InsightCard"/>
     </Grid>
   </Border>
 </UserControl>

@@ -176,26 +176,48 @@
                              AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_AutoLimit_AutoName}"/>
             </c:SettingsRow>
 
-            <c:SettingsRow Title="{loc:Tr Settings_Translation_Insights_AutoModel_Title}"
-                           Description="{loc:Tr Settings_Translation_Insights_AutoModel_Desc}"
-                           IsEnabled="{Binding AutoInsights}"
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Provider_Label}"
+                           Description="{loc:Tr Settings_Translation_Insights_Provider_Desc}"
+                           IsVisible="{Binding Slots.Insights.ShowProvider}"
                            ShowDivider="True">
-              <Border Classes="segTrack neutral" HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                  <ToggleButton x:Name="AutoInsightsActiveTierBtn" Classes="seg neutral"
-                                Content="{loc:Tr Settings_Translation_Insights_AutoModel_Active}" Padding="12,5"
-                                Command="{Binding SelectAutoInsightsActiveTierCommand}"
-                                IsChecked="{Binding IsAutoInsightsActiveTier, Mode=OneWay}"
-                                ToolTip.Tip="{loc:Tr Settings_Translation_Insights_AutoModel_ActiveTip}"
-                                AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_AutoModel_ActiveAutoName}"/>
-                  <ToggleButton x:Name="AutoInsightsBasicFastBtn" Classes="seg neutral"
-                                Content="{loc:Tr Settings_Translation_Insights_AutoModel_Basic}" Padding="12,5"
-                                Command="{Binding SelectAutoInsightsBasicFastCommand}"
-                                IsChecked="{Binding IsAutoInsightsBasicFast, Mode=OneWay}"
-                                ToolTip.Tip="{loc:Tr Settings_Translation_Insights_AutoModel_BasicTip}"
-                                AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_AutoModel_BasicAutoName}"/>
-                </StackPanel>
-              </Border>
+              <c:SearchablePicker x:Name="InsightsProviderBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.Insights.Providers}"
+                                  SelectedItem="{Binding Slots.Insights.ProviderChoice, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_Provider_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlotsViewModel+ProviderChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Common_Model_Label}"
+                           Description="{loc:Tr Settings_Translation_Insights_Model_Desc}"
+                           ShowDivider="True">
+              <c:ModelPicker x:Name="InsightsModelBox" Width="260"
+                             Text="{Binding Slots.Insights.Model, Mode=TwoWay}"
+                             ItemsSource="{Binding Slots.Insights.ProviderModels}"
+                             FavoriteModels="{Binding FavoriteModels}"
+                             ToggleFavoriteCommand="{Binding ToggleFavoriteModelCommand}"
+                             PlaceholderText="{Binding Slots.Insights.FallbackHint}"
+                             ToolTip.Tip="{Binding Slots.Insights.RouteTip}"
+                             AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_Model_AutoName}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Quick_Effort_Title}"
+                           Description="{loc:Tr Settings_Translation_Insights_Effort_Desc}"
+                           ShowDivider="True">
+              <c:SearchablePicker x:Name="InsightsEffortBox" Width="260" ShowSearch="False"
+                                  ItemsSource="{Binding Slots.Insights.Efforts}"
+                                  SelectedItem="{Binding Slots.Insights.EffortChoice, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_Effort_AutoName}">
+                <c:SearchablePicker.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlotsViewModel+EffortChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </c:SearchablePicker.ItemTemplate>
+              </c:SearchablePicker>
             </c:SettingsRow>
 
             <c:SettingsRow Title="{loc:Tr Settings_Translation_Insights_MaxWords_Title}"
@@ -229,30 +251,6 @@
                   </DataTemplate>
                 </c:SearchablePicker.ItemTemplate>
               </c:SearchablePicker>
-            </c:SettingsRow>
-
-            <c:SettingsRow Title="{loc:Tr Settings_Translation_Insights_ApplyMode_Title}"
-                           Description="{loc:Tr Settings_Translation_Insights_ApplyMode_Desc}"
-                           ShowDivider="True">
-              <StackPanel Spacing="4">
-                <Border Classes="segTrack neutral" HorizontalAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <ToggleButton x:Name="SmartAiApplyBtn" Classes="seg neutral"
-                                  Content="{loc:Tr Settings_Translation_Insights_ApplySmart}" Padding="12,5"
-                                  Command="{Binding SelectSmartAiInsightApplyCommand}"
-                                  IsChecked="{Binding IsSmartAiInsightApply, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Translation_Insights_ApplySmartTip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_ApplySmartAutoName}"/>
-                    <ToggleButton x:Name="InstantLocalApplyBtn" Classes="seg neutral"
-                                  Content="{loc:Tr Settings_Translation_Insights_ApplyLocal}" Padding="12,5"
-                                  Command="{Binding SelectInstantLocalInsightApplyCommand}"
-                                  IsChecked="{Binding IsInstantLocalInsightApply, Mode=OneWay}"
-                                  ToolTip.Tip="{loc:Tr Settings_Translation_Insights_ApplyLocalTip}"
-                                  AutomationProperties.Name="{loc:Tr Settings_Translation_Insights_ApplyLocalAutoName}"/>
-                  </StackPanel>
-                </Border>
-                <TextBlock Classes="hint" Text="{loc:Tr Settings_Translation_Insights_ApplyShiftHint}"/>
-              </StackPanel>
             </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>

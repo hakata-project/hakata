@@ -1485,6 +1485,10 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             ReconcileSlot(ref sttP, ref sttM, ref noEffort, renamed, configured, primaryChanged);
             settings.SpeechProvider = sttP; settings.SpeechModel = sttM;
 
+            var insP = settings.InsightsProvider; var insM = settings.InsightsModel; string? insE = settings.InsightsEffort;
+            ReconcileSlot(ref insP, ref insM, ref insE, renamed, configured, primaryChanged);
+            settings.InsightsProvider = insP; settings.InsightsModel = insM; settings.InsightsEffort = insE!;
+
             var ttsP = settings.SoundProvider; var ttsM = settings.SoundModel;
             ReconcileSlot(ref ttsP, ref ttsM, ref noEffort, renamed, configured, primaryChanged);
             settings.SoundProvider = ttsP; settings.SoundModel = ttsM;

@@ -15,7 +15,7 @@ public sealed partial class SettingsViewModel
     /// <summary>Every check Save runs before persisting, in order; null when the dialog may save.</summary>
     SettingsValidationError? Validate(IReadOnlyList<ProviderRow> rows, string? speechUrl, string? soundUrl)
     {
-        var tierSlots = new List<(string Slot, string? ProviderName, string? Model, int TabIndex)>(4)
+        var tierSlots = new List<(string Slot, string? ProviderName, string? Model, int TabIndex)>(5)
         {
             (Loc.T("Tier_Basic"), Slots.BasicProvider, Slots.BasicModel, ProviderErrors.ModelsTab),
             (Loc.T("Tier_Standard"), Slots.StandardProvider, Slots.StandardModel, ProviderErrors.ModelsTab),
@@ -25,6 +25,9 @@ public sealed partial class SettingsViewModel
         // only validate it directly when an explicit provider override is selected.
         if (!string.IsNullOrWhiteSpace(Slots.QuickTranslateProvider))
             tierSlots.Add((Loc.T("Settings_Models_Quick_Title"), Slots.QuickTranslateProvider, Slots.QuickTranslateModel, SettingsValidator.QuickTranslateTab));
+
+        if (!string.IsNullOrWhiteSpace(Slots.InsightsProvider))
+            tierSlots.Add((Loc.T("Settings_Translation_Insights_Header"), Slots.InsightsProvider, Slots.InsightsModel, SettingsValidator.TranslationTab));
 
         var seenSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in LanguageRouteRules)
@@ -92,6 +95,7 @@ public sealed partial class SettingsViewModel
         var (standardProvider, standardDropped) = ResolveSavedProvider(Slots.StandardProvider, providers);
         var (bestProvider, bestDropped) = ResolveSavedProvider(Slots.BestProvider, providers);
         var (quickProvider, quickDropped) = ResolveSavedProvider(Slots.QuickTranslateProvider, providers);
+        var (insightsProvider, insightsDropped) = ResolveSavedProvider(Slots.InsightsProvider, providers);
         var (speechProvider, speechDropped) = ResolveSavedProvider(Slots.SpeechProvider, providers);
         var (soundProvider, soundDropped) = ResolveSavedProvider(Slots.SoundProvider, providers);
 
@@ -128,11 +132,12 @@ public sealed partial class SettingsViewModel
         settings.Options.AlternativesCount = (int)Math.Clamp(AlternativesCount ?? 3m, 1m, 5m);
         settings.AutoInsights = AutoInsights;
         settings.AutoInsightsMaxChars = (int)Math.Clamp(AutoInsightsMaxChars ?? AppSettings.DefaultAutoInsightsMaxChars, 0m, int.MaxValue);
-        settings.AutoInsightsModel = AutoInsightsModel;
+        settings.InsightsProvider = insightsProvider;
+        settings.InsightsModel = insightsDropped ? "" : Slots.InsightsModel?.Trim() ?? "";
+        settings.InsightsEffort = insightsDropped ? "" : Slots.InsightsEffort?.Trim() ?? "";
         settings.InsightsMaxWords = (int)Math.Clamp(InsightsMaxWords ?? AppSettings.DefaultInsightsMaxWords, AppSettings.MinInsightsMaxWords, AppSettings.MaxInsightsMaxWords);
         settings.InsightsVariantsPerWord = (int)Math.Clamp(InsightsVariantsPerWord ?? AppSettings.DefaultInsightsVariantsPerWord, AppSettings.MinInsightsVariantsPerWord, AppSettings.MaxInsightsVariantsPerWord);
         settings.InsightsExplanationLanguage = SelectedInsightExplanationLanguage?.Value ?? InsightExplanationLanguage.Ui;
-        settings.InsightsApplyMode = InsightsApplyMode;
         settings.Temperature = Math.Clamp((double)(Temperature ?? 0.2m), 0.0, 2.0);
         settings.MaxTokens = LimitMaxTokens ? (int)Math.Clamp(MaxTokens ?? 4096m, 1m, int.MaxValue) : 0;
         settings.ChunkThreshold = ChunkLongInput ? (int)Math.Clamp(ChunkThreshold ?? TextChunker.LongInputThreshold, 500m, 1_000_000m) : 0;

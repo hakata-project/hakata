@@ -52,19 +52,14 @@ public partial class TranslateViewModel
     }
 
     InsightRequestOptions BuildInsightOptions(
-        string effectiveFrom, string to, string? focusPhrase = null, bool focusIsFromOutput = false,
-        IReadOnlyList<string>? excludeVariants = null, InsightSteering steering = InsightSteering.None,
-        string? focusSourceWord = null) => new(
+        string effectiveFrom, string to, string? focusPhrase = null, bool focusIsFromOutput = false) => new(
         MaxWords: settings.InsightsMaxWords,
         VariantsPerWord: settings.InsightsVariantsPerWord,
         ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
             settings.InsightsExplanationLanguage, effectiveFrom, to, Loc.Instance.CurrentCode),
         FocusPhrase: focusPhrase,
         FocusIsFromOutput: focusIsFromOutput,
-        StyleContext: Prompts.FormatInsightStyleContext(settings.Options),
-        ExcludeVariants: excludeVariants,
-        Steering: steering,
-        FocusSourceWord: focusSourceWord);
+        StyleContext: Prompts.FormatInsightStyleContext(settings.Options));
 
     /// <summary>Syncs active variant highlight and Glossary hit badges across all loaded insights.</summary>
     public void SyncInsightsGlossaryState()
@@ -163,7 +158,7 @@ public partial class TranslateViewModel
             AlternativesVisible = true;
             return;
         }
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatAlternatives"), out var source, out var output, out var from, out var to)) return;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatAlternatives"), ActiveRoute, out var source, out var output, out var from, out var to)) return;
         // the entry whose translation these describe: billed and stored on it even if the panes move on
         var entry = History.Current;
         var myGen = ++alternativesGen;
@@ -255,7 +250,8 @@ public partial class TranslateViewModel
                 return;
             }
         }
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to)) return;
+        var liveRoute = settings.InsightsRoute(ActiveRoute);
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return;
         // same as alternatives: the entry captured at the start owns the bill, not whatever is current later
         var entry = History.Current;
         var priorInsights = Insights.Count > 0 ? Insights : (entry?.Insights ?? []);
@@ -276,13 +272,11 @@ public partial class TranslateViewModel
         InsightsDescription = Loc.T("VM_Translate_AskingInsights");
         Status = Loc.T("VM_Translate_ReadingNuance");
         var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = ActiveRoute;
-        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         var options = BuildInsightOptions(effectiveFrom, to);
         await RunExtraAsync(entry, b => insightsBusy = b, () => myGen == insightsGen, async () =>
         {
             var insights = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, routeOverride, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
             EnsureOriginalPopulated(insights);
             var combined = MergeFullScan(priorInsights, insights, output, isRescan);
@@ -360,7 +354,8 @@ public partial class TranslateViewModel
 
         if (IsBusy || IsExtraBusy) return null;
         if (autoInsightsBusy) CancelQuietAutoInsights();
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to))
+        var liveRoute = settings.InsightsRoute(ActiveRoute);
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to))
         {
             PopoverInsight = null;
             PopoverStatus = "";
@@ -385,8 +380,6 @@ public partial class TranslateViewModel
         }
 
         var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = ActiveRoute;
-        var routeOverride = HasSessionModelOverride ? liveRoute : null;
         var options = BuildInsightOptions(effectiveFrom, to, focusPhrase: trimmed, focusIsFromOutput: fromOutput);
         var askedOutput = OutputText;
         WordInsight? resultInsight = null;
@@ -394,7 +387,7 @@ public partial class TranslateViewModel
         await RunExtraAsync(entry, b => { insightsBusy = b; PopoverBusy = b; }, () => myGen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, routeOverride, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
             var sameEntry = ReferenceEquals(entry, History.Current);
@@ -453,31 +446,16 @@ public partial class TranslateViewModel
     {
         if (insight is null || IsBusy || IsExtraBusy) return 0;
         if (autoInsightsBusy) CancelQuietAutoInsights();
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), out var source, out var output, out var from, out var to)) return 0;
+        var liveRoute = settings.InsightsRoute(ActiveRoute);
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return 0;
 
         var entry = History.Current;
         var myGen = ++insightsGen;
         var dismiss = new ExtraDismissFlag();
         activeInsightsDismiss = dismiss;
         var effectiveFrom = EffectiveFrom(from);
-        var liveRoute = ActiveRoute;
-        var routeOverride = HasSessionModelOverride ? liveRoute : null;
 
-        var exclude = new List<string>();
-        if (!string.IsNullOrWhiteSpace(insight.Current)) exclude.Add(insight.Current);
-        if (!string.IsNullOrWhiteSpace(insight.Original)) exclude.Add(insight.Original);
-        foreach (var alt in insight.Alternatives)
-            if (alt is not null && !string.IsNullOrWhiteSpace(alt.Text)) exclude.Add(alt.Text);
-
-        // Asked about the source word, the model more often answers for a longer phrase than the one on screen.
-        var isOnScreen = insight.HasCurrent && !insight.IsMissing;
-        var options = BuildInsightOptions(
-            effectiveFrom, to,
-            focusPhrase: isOnScreen ? insight.Current : insight.Word,
-            focusIsFromOutput: isOnScreen,
-            excludeVariants: exclude,
-            steering: steering,
-            focusSourceWord: isOnScreen ? insight.Word : null);
+        var options = InsightVariants.BuildRequest(BuildInsightOptions(effectiveFrom, to), insight, steering);
 
         var addedCount = 0;
         Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
@@ -490,29 +468,14 @@ public partial class TranslateViewModel
         await RunExtraAsync(entry, b => { insightsBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, routeOverride, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
             if (disposed) return;
             var sameEntry = ReferenceEquals(entry, History.Current);
             if (!sameEntry || myGen != insightsGen) return;
 
-            var existingSet = new HashSet<string>(exclude.Select(x => x.Trim()), StringComparer.OrdinalIgnoreCase);
-            var answer = fetched.FirstOrDefault();
-            // Variants for another phrase would repeat or drop the words around this one.
-            var isForAnotherPhrase = isOnScreen && answer is { HasCurrent: true } &&
-                !string.Equals(answer.Current.Trim(), insight.Current.Trim(), StringComparison.OrdinalIgnoreCase);
-            var incoming = answer is null || isForAnotherPhrase ? [] : answer.Alternatives;
-            var updatedList = new List<Alternative>(insight.Alternatives);
-            foreach (var alt in incoming)
-            {
-                if (alt is null || string.IsNullOrWhiteSpace(alt.Text)) continue;
-                if (!existingSet.Add(alt.Text.Trim())) continue;
-                updatedList.Add(alt);
-                addedCount++;
-            }
-
+            addedCount = InsightVariants.AddFrom(fetched, insight);
             if (addedCount > 0)
             {
-                insight.Alternatives = updatedList;
                 insight.SyncActiveState();
                 insight.SyncGlossaryState(settings.Options.Glossary, effectiveFrom, to);
                 if (settings.SaveExtras && !dismiss.Dismissed)
@@ -561,14 +524,20 @@ public partial class TranslateViewModel
     /// <summary>A popover opened during a scan has to go on with the insight that is now in the list.</summary>
     void SwitchPopoverTo(List<WordInsight> insights)
     {
-        if (PopoverInsight is not { } shown || insights.Contains(shown)) return;
+        if (PopoverInsight is { } shown && FindUpdated(insights, shown) is { } updated)
+            PopoverInsight = updated;
+    }
+
+    /// <summary>The insight of a new list that stands for <paramref name="shown"/>, or null when there is none.</summary>
+    internal static WordInsight? FindUpdated(List<WordInsight> insights, WordInsight shown)
+    {
+        if (insights.Contains(shown)) return shown;
         // Different words may have been replaced with the same one, only their originals tell them apart.
         var matches = insights.FindAll(i => IsSameWord(i, shown) && IsSameRendering(i, shown) &&
             string.Equals(i.Original, shown.Original, StringComparison.OrdinalIgnoreCase));
         var updated = matches.Find(i => i.OutputStart == shown.OutputStart) ?? matches.FirstOrDefault();
-        if (updated is null) return;
-        updated.OutputStart ??= shown.OutputStart;
-        PopoverInsight = updated;
+        if (updated is not null) updated.OutputStart ??= shown.OutputStart;
+        return updated;
     }
 
     /// <summary>Adds the result of a full scan to the insights the user already has. A repeated scan replaces them, except
@@ -689,7 +658,7 @@ public partial class TranslateViewModel
     public async Task BackTranslateAsync()
     {
         if (IsBusy || IsExtraBusy) return;
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatBackTranslate"), out var source, out var output, out var from, out var to)) return;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatBackTranslate"), ActiveRoute, out var source, out var output, out var from, out var to)) return;
         var effectiveFrom = EffectiveFrom(from);
         var entry = History.Current;
         var myGen = ++backTranslationGen;
@@ -840,6 +809,7 @@ public partial class TranslateViewModel
         ApplyOutputChange(entry, updatedOutput, isUndoable: true);
         InsightTracker.OnReplaced(LoadedInsights(), insight, before, updatedOutput, rendered, activeVariant);
         SaveChangedInsights(entry);
+        if (activeVariant.Length > 0) OfferAutoInsights(); // empty after a revert
     }
 
     /// <summary>Reverts the word by putting the previous translation back, when nothing else has changed since.</summary>
@@ -888,20 +858,20 @@ public partial class TranslateViewModel
         Status = Loc.T("VM_Translate_VariantApplyCancelled");
     }
 
-    /// <summary>Applies a word-insight variant using either the configured <see cref="AppSettings.InsightsApplyMode"/>
-    /// or a per-click <paramref name="useAiOverride"/> (e.g. Shift+Click flips Smart AI ↔ Instant Local).</summary>
+    /// <summary>Puts a variant into the translation exactly as the card has previewed it. With <paramref name="useAi"/> the
+    /// model also fits the words around it; asked for the variant that is already there, it only does that.</summary>
     public async Task<bool> ApplyInsightVariantAsync(
-        WordInsight? insight, string text, bool? useAiOverride = null, bool fromPopover = false,
+        WordInsight? insight, string text, bool useAi = false, bool fromPopover = false,
         int selectionStart = 0, int selectionEnd = 0)
     {
         if (IsBusy || IsExtraBusy || IsStale || string.IsNullOrEmpty(text) || OutputText.Trim().Length == 0) return false;
-        if (IsAlreadyActiveVariant(insight, text)) return false;
+        var isAdjusting = useAi && IsAlreadyActiveVariant(insight, text);
+        if (!isAdjusting && IsAlreadyActiveVariant(insight, text)) return false;
         if (insight is not null && IsOriginalPhrase(insight, text) && TryRestoreTextBefore(insight))
         {
             if (fromPopover) PopoverStatus = "";
             return true;
         }
-        var useAi = useAiOverride ?? (settings.InsightsApplyMode == InsightApplyMode.SmartAi);
         if (!useAi || !settings.HasProvider)
             return ApplyInsightVariant(insight, text, selectionStart, selectionEnd, fromPopover) >= 0;
 
@@ -909,7 +879,7 @@ public partial class TranslateViewModel
         var source = InputText?.Trim() ?? "";
         var existing = OutputText;
         var whatApplyVariant = Loc.T("VM_Translate_WhatApplyVariant");
-        if (CheckExtrasSecretBlocked(whatApplyVariant, source, existing)) return false;
+        if (CheckExtrasSecretBlocked(whatApplyVariant, ActiveRoute, source, existing)) return false;
         var start = -1;
         if (insight is not null) InsightTracker.TakeCurrentFromSelection(insight, existing, selectionStart, selectionEnd);
         if (insight is not null && !InsightTracker.TryFindTarget(existing, insight, selectionStart, selectionEnd, out start) &&
@@ -956,11 +926,17 @@ public partial class TranslateViewModel
                 var trimmedUpdated = updated?.Trim() ?? "";
                 if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
                 {
+                    if (isAdjusting)
+                    {
+                        Status = Loc.T("VM_Translate_NothingToAdjust");
+                        if (fromPopover) PopoverStatus = Status;
+                        return;
+                    }
                     applied = ApplyInsightVariantCore(insight, text, selectionStart, selectionEnd, fromPopover) >= 0;
                     if (applied && fromPopover) PopoverStatus = "";
                     return;
                 }
-                if (!target.IsChangedIn(trimmedUpdated))
+                if (!target.IsChangedIn(trimmedUpdated, text) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
                 {
                     Status = Loc.T("VM_Translate_AiChangedOtherWord");
                     if (fromPopover) PopoverStatus = Status;
@@ -1001,13 +977,19 @@ public partial class TranslateViewModel
         return applied;
     }
 
+    /// <summary>Lets the model fit the words around the variant that is already in the translation.</summary>
+    public Task<bool> AdjustPhraseAsync(WordInsight? insight, bool fromPopover = false) =>
+        insight is { CanRevertWord: true, IsMissing: false }
+            ? ApplyInsightVariantAsync(insight, insight.AppliedVariant, useAi: true, fromPopover)
+            : Task.FromResult(false);
+
     /// <summary>Reverts a single word back to its <see cref="WordInsight.Original"/> rendering.</summary>
     public async Task<bool> RevertInsightWordAsync(
-        WordInsight? insight, bool? useAiOverride = null, bool fromPopover = false, int selectionStart = 0, int selectionEnd = 0)
+        WordInsight? insight, bool fromPopover = false, int selectionStart = 0, int selectionEnd = 0)
     {
         if (insight is null || !insight.CanRevertWord) return false;
         var original = insight.Original;
-        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, fromPopover, selectionStart, selectionEnd);
+        var applied = await ApplyInsightVariantAsync(insight, original, insight.NeedsAiToRevert, fromPopover, selectionStart, selectionEnd);
         if (applied)
         {
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
@@ -1022,52 +1004,9 @@ public partial class TranslateViewModel
         var src = insight?.Word?.Trim() ?? "";
         var tgt = variant?.Text?.Trim() ?? "";
         if (src.Length == 0 || tgt.Length == 0) return false;
-
-        var rawFrom = EffectiveFrom(ResolveSource("auto"));
-        var rawTo = ResolveTarget(settings.TargetLang);
-        var from = NormalizeGlossaryScope(rawFrom);
-        var to = NormalizeGlossaryScope(rawTo);
-        var failed = false;
-        var removed = false;
-        settingsService.TryMutate(s =>
-        {
-            // Untoggle whichever rule currently governs this word+variant (exact pair, wildcard, or source-scoped under "auto").
-            var effective = FindEffectiveGlossaryEntry(s.Options.Glossary, src, rawFrom, rawTo);
-            if (effective is { Enabled: true, Kind: GlossaryRuleKind.TranslateAs } &&
-                string.Equals(effective.Target.Trim(), tgt, StringComparison.OrdinalIgnoreCase))
-            {
-                s.Options.Glossary.Remove(effective);
-                removed = true;
-                return;
-            }
-            var existing = FindShadowingSourceScopedRule(effective, from, to)
-                ?? FindMatchingGlossaryEntry(s.Options.Glossary, src, from, to);
-            if (existing is not null)
-            {
-                existing.Kind = GlossaryRuleKind.TranslateAs;
-                existing.Target = tgt;
-                existing.Enabled = true;
-            }
-            else
-            {
-                s.Options.Glossary.Add(new GlossaryEntry
-                {
-                    Source = src,
-                    Target = tgt,
-                    Kind = GlossaryRuleKind.TranslateAs,
-                    From = from,
-                    To = to,
-                    Enabled = true,
-                });
-            }
-        }, Loc.T("VM_Translate_GlossarySaveFailed"), m => { if (!string.IsNullOrEmpty(m)) { failed = true; Status = m; } });
-
-        if (failed) return false;
-        RefreshGlossary();
-        Status = removed
-            ? Loc.T("VM_Translate_RemovedFromGlossary", src)
-            : Loc.T("VM_Translate_SavedToGlossary", src, tgt);
-        return true;
+        return ToggleGlossaryRule(
+            (glossary, from, to) => InsightGlossary.ToggleTranslateAs(glossary, src, tgt, from, to),
+            src, Loc.T("VM_Translate_SavedToGlossary", src, tgt));
     }
 
     /// <summary>Toggles a Do-Not-Translate Glossary rule for <see cref="WordInsight.Word"/> on the current language pair.</summary>
@@ -1075,100 +1014,33 @@ public partial class TranslateViewModel
     {
         var src = insight?.Word?.Trim() ?? "";
         if (src.Length == 0) return false;
+        return ToggleGlossaryRule(
+            (glossary, from, to) => InsightGlossary.ToggleDoNotTranslate(glossary, src, from, to),
+            src, Loc.T("VM_Translate_SavedDoNotTranslate", src));
+    }
 
-        var rawFrom = EffectiveFrom(ResolveSource("auto"));
-        var rawTo = ResolveTarget(settings.TargetLang);
-        var from = NormalizeGlossaryScope(rawFrom);
-        var to = NormalizeGlossaryScope(rawTo);
+    /// <param name="toggle">Changes the rules for a language pair and returns false when it has removed one.</param>
+    bool ToggleGlossaryRule(Func<List<GlossaryEntry>, string, string, bool> toggle, string word, string savedStatus)
+    {
+        var from = EffectiveFrom(ResolveSource("auto"));
+        var to = ResolveTarget(settings.TargetLang);
         var failed = false;
-        var removed = false;
-        settingsService.TryMutate(s =>
-        {
-            var effective = FindEffectiveGlossaryEntry(s.Options.Glossary, src, rawFrom, rawTo);
-            if (effective is { Enabled: true, Kind: GlossaryRuleKind.DoNotTranslate })
-            {
-                s.Options.Glossary.Remove(effective);
-                removed = true;
-                return;
-            }
-            var existing = FindShadowingSourceScopedRule(effective, from, to)
-                ?? FindMatchingGlossaryEntry(s.Options.Glossary, src, from, to);
-            if (existing is not null)
-            {
-                existing.Kind = GlossaryRuleKind.DoNotTranslate;
-                existing.Target = "";
-                existing.Enabled = true;
-            }
-            else
-            {
-                s.Options.Glossary.Add(new GlossaryEntry
-                {
-                    Source = src,
-                    Target = "",
-                    Kind = GlossaryRuleKind.DoNotTranslate,
-                    From = from,
-                    To = to,
-                    Enabled = true,
-                });
-            }
-        }, Loc.T("VM_Translate_GlossarySaveFailed"), m => { if (!string.IsNullOrEmpty(m)) { failed = true; Status = m; } });
+        var isSaved = false;
+        settingsService.TryMutate(s => isSaved = toggle(s.Options.Glossary, from, to), Loc.T("VM_Translate_GlossarySaveFailed"),
+            m => { if (!string.IsNullOrEmpty(m)) { failed = true; Status = m; } });
 
         if (failed) return false;
         RefreshGlossary();
-        Status = removed
-            ? Loc.T("VM_Translate_RemovedFromGlossary", src)
-            : Loc.T("VM_Translate_SavedDoNotTranslate", src);
+        Status = isSaved ? savedStatus : Loc.T("VM_Translate_RemovedFromGlossary", word);
         return true;
     }
-
-    static GlossaryEntry? FindEffectiveGlossaryEntry(List<GlossaryEntry> glossary, string source, string from, string to)
-    {
-        GlossaryEntry? matched = null;
-        var bestSpecificity = -1;
-        foreach (var entry in glossary)
-        {
-            if (entry is null || !entry.Matches(from, to)) continue;
-            var cmp = entry.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            if (!string.Equals(entry.Source.Trim(), source, cmp)) continue;
-            var specificity = (string.IsNullOrEmpty(NormalizeGlossaryScope(entry.From)) ? 0 : 1) +
-                              (string.IsNullOrEmpty(NormalizeGlossaryScope(entry.To)) ? 0 : 1);
-            if (specificity >= bestSpecificity)
-            {
-                bestSpecificity = specificity;
-                matched = entry;
-            }
-        }
-        return matched;
-    }
-
-    static string NormalizeGlossaryScope(string? iso)
-    {
-        var trimmed = iso?.Trim() ?? "";
-        return string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) || trimmed == "*" ? "" : trimmed;
-    }
-
-    static GlossaryEntry? FindShadowingSourceScopedRule(GlossaryEntry? effective, string from, string to) =>
-        from.Length == 0 &&
-        effective is { Enabled: true } &&
-        NormalizeGlossaryScope(effective.From).Length > 0 &&
-        string.Equals(NormalizeGlossaryScope(effective.To), to, StringComparison.OrdinalIgnoreCase)
-            ? effective
-            : null;
-
-    static GlossaryEntry? FindMatchingGlossaryEntry(List<GlossaryEntry> glossary, string source, string from, string to) =>
-        glossary.FirstOrDefault(g =>
-            g is not null &&
-            string.Equals(g.Source.Trim(), source, g.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(NormalizeGlossaryScope(g.From), from, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(NormalizeGlossaryScope(g.To), to, StringComparison.OrdinalIgnoreCase));
 
     string EffectiveFrom(string from) =>
         from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
 
-    bool CheckExtrasSecretBlocked(string what, string source, string output)
+    bool CheckExtrasSecretBlocked(string what, ProviderRoute route, string source, string output)
     {
-        var routeUrl = ActiveRoute.BaseUrl;
-        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl))
+        if (!settings.ShouldProtectSecrets(isQuickTranslate: false, route.BaseUrl))
             return false;
 
         RefreshSecretDetection();
@@ -1215,7 +1087,7 @@ public partial class TranslateViewModel
         return false;
     }
 
-    bool NeedTranslation(string what, out string source, out string output, out string from, out string to)
+    bool NeedTranslation(string what, ProviderRoute route, out string source, out string output, out string from, out string to)
     {
         source = InputText?.Trim() ?? "";
         output = OutputText.Trim();
@@ -1232,7 +1104,7 @@ public partial class TranslateViewModel
             Status = Loc.T("VM_Translate_TranslateFirstThenAsk", what);
             return false;
         }
-        if (CheckExtrasSecretBlocked(what, source, output))
+        if (CheckExtrasSecretBlocked(what, route, source, output))
             return false;
         return true;
     }

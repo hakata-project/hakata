@@ -17,6 +17,8 @@ public sealed partial class QuickTranslateViewModel
     int insightsGen;
     int applyInsightGen;
     bool hasFullInsightsScan;
+    /// <summary>What <see cref="InsightsFailed"/> is about: the request for the whole text, or a smaller one.</summary>
+    bool isFailureOfFullScan;
     bool suppressQuickOutputEdit;
     Alternative? activeQuickApplyingAlt;
 
@@ -39,10 +41,18 @@ public sealed partial class QuickTranslateViewModel
     [ObservableProperty] private bool insightsFailed;
     /// <summary>Set while the user has to click which of several identical words to replace.</summary>
     [ObservableProperty] private InsightPick? insightPick;
+    /// <summary>The word in the card, always one of <see cref="Insights"/>.</summary>
+    [ObservableProperty] private WordInsight? popoverInsight;
 
-    public bool HasInsightsStatus => !string.IsNullOrEmpty(InsightsStatus);
-    public bool HasInsightsStatusNonError => HasInsightsStatus && !InsightsFailed;
-    public bool HasInsightsError => HasInsightsStatus && InsightsFailed;
+    public bool HasPopoverInsight => PopoverInsight is not null;
+    public bool PopoverBusy => InsightsBusy || ApplyInsightBusy;
+    public string PopoverStatus => InsightsStatus;
+    public bool HasPopoverStatus => !string.IsNullOrEmpty(PopoverStatus);
+    public bool PopoverFailed => InsightsFailed;
+    public bool HasProvider => settings.HasProvider;
+    public bool CanShowInsights => HasOutput && !IsBusy && !IsOutputStale;
+    public bool CanAskMoreVariants => CanAskInsights;
+    public bool IsPopoverOpen { get => InsightsVisible; set => InsightsVisible = value; }
     public bool HasInsightsItems => Insights.Count > 0;
     public bool HasAppliedQuickInsightEdits => !IsOutputStale && Insights.Any(i => i is { CanRevertWord: true });
     public bool HasCachedQuickInsightsIndicator => !InsightsVisible && !IsOutputStale && Insights.Count > 0;
@@ -50,37 +60,9 @@ public sealed partial class QuickTranslateViewModel
         HasOutput && !IsBusy && !InsightsBusy && !ApplyInsightBusy && !IsOutputStale && settings.HasProvider;
     public bool CanOpenOrToggleInsights =>
         CanAskInsights || (HasOutput && !IsBusy && !InsightsBusy && !ApplyInsightBusy && !IsOutputStale && Insights.Count > 0);
-    public bool CanApplyQuickInsight =>
+    public bool CanApplyInsight =>
         HasOutput && !IsBusy && !InsightsBusy && !ApplyInsightBusy && !IsOutputStale;
     public bool ShowBusyProgress => IsBusy || ApplyInsightBusy || Speak?.IsFetching == true;
-    public bool UsesSmartInsightApply => settings.InsightsApplyMode == InsightApplyMode.SmartAi;
-
-    public bool UseSmartInsightApply
-    {
-        get => settings.InsightsApplyMode == InsightApplyMode.SmartAi;
-        set
-        {
-            var next = value ? InsightApplyMode.SmartAi : InsightApplyMode.InstantLocal;
-            if (settings.InsightsApplyMode == next) return;
-            settingsService.TryMutate(s => s.InsightsApplyMode = next, Loc.T("VM_Translate_SettingsSaveFailed"), m =>
-            {
-                if (!string.IsNullOrEmpty(m)) { Status = m; IsError = true; }
-            });
-            Notify(nameof(UsesSmartInsightApply), nameof(UseSmartInsightApply), nameof(AppliesInsightsWithAi), nameof(InsightApplyModeLabel), nameof(InsightApplyModeTip));
-        }
-    }
-
-    /// <summary>Whether a click on a variant really goes to the AI, which can also place a word the user has rewritten.</summary>
-    public bool AppliesInsightsWithAi => UseSmartInsightApply && settings.HasProvider;
-
-    public string InsightApplyModeLabel => UseSmartInsightApply
-        ? Loc.T("Workspace_InsightApplyMode_Smart")
-        : Loc.T("Workspace_InsightApplyMode_Local");
-
-    public string InsightApplyModeTip => UseSmartInsightApply
-        ? Loc.T("Workspace_InsightApplyMode_SmartTip")
-        : Loc.T("Workspace_InsightApplyMode_LocalTip");
-
     public string QuickInsightsTip
     {
         get
@@ -105,10 +87,9 @@ public sealed partial class QuickTranslateViewModel
         OnPropertyChanged(nameof(QuickInsightsTip));
     }
 
-    partial void OnInsightsStatusChanged(string value) =>
-        Notify(nameof(HasInsightsStatus), nameof(HasInsightsStatusNonError), nameof(HasInsightsError));
-    partial void OnInsightsFailedChanged(bool value) =>
-        Notify(nameof(HasInsightsStatusNonError), nameof(HasInsightsError));
+    partial void OnPopoverInsightChanged(WordInsight? value) => OnPropertyChanged(nameof(HasPopoverInsight));
+    partial void OnInsightsStatusChanged(string value) => Notify(nameof(PopoverStatus), nameof(HasPopoverStatus));
+    partial void OnInsightsFailedChanged(bool value) => OnPropertyChanged(nameof(PopoverFailed));
     partial void OnInsightsChanged(List<WordInsight> value)
     {
         InsightPick = null;
@@ -125,7 +106,11 @@ public sealed partial class QuickTranslateViewModel
     {
         OnPropertyChanged(nameof(CanAskInsights));
         OnPropertyChanged(nameof(CanOpenOrToggleInsights));
-        OnPropertyChanged(nameof(CanApplyQuickInsight));
+        OnPropertyChanged(nameof(CanApplyInsight));
+        OnPropertyChanged(nameof(CanAskMoreVariants));
+        OnPropertyChanged(nameof(CanShowInsights));
+        OnPropertyChanged(nameof(HasProvider));
+        OnPropertyChanged(nameof(PopoverBusy));
         OnPropertyChanged(nameof(ShowBusyProgress));
         OnPropertyChanged(nameof(HasAppliedQuickInsightEdits));
         OnPropertyChanged(nameof(HasCachedQuickInsightsIndicator));
@@ -149,6 +134,7 @@ public sealed partial class QuickTranslateViewModel
         InsightsBusy = false;
         ApplyInsightBusy = false;
         ClearActiveQuickApplyingAlt();
+        PopoverInsight = null;
         Insights = [];
         InsightsVisible = false;
         InsightsFailed = false;
@@ -166,7 +152,7 @@ public sealed partial class QuickTranslateViewModel
             InsightsBusy = false;
             InsightsStatus = "";
             InsightsFailed = false;
-            if (Insights.Count == 0) InsightsVisible = false;
+            if (PopoverInsight is null) InsightsVisible = false;
         }
         if (wasApplying)
         {
@@ -235,13 +221,17 @@ public sealed partial class QuickTranslateViewModel
             string.Equals(InsightMatcher.NormalizePhraseEdgePunctuation(i.Word), trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
-    internal void PromoteInsightToTop(WordInsight? target)
+    public void SelectPopoverInsight(WordInsight insight)
     {
-        if (target is null || !Insights.Contains(target) || Insights.Count <= 1 || ReferenceEquals(Insights[0], target)) return;
-        var reordered = new List<WordInsight>(Insights.Count) { target };
-        foreach (var item in Insights)
-            if (!ReferenceEquals(item, target)) reordered.Add(item);
-        Insights = reordered;
+        PopoverInsight = insight;
+        InsightsFailed = false;
+        InsightsStatus = "";
+        SyncQuickInsightsGlossaryState();
+    }
+
+    public void CancelPopoverInsights()
+    {
+        if (PopoverBusy) CloseInsights();
     }
 
     [RelayCommand]
@@ -303,16 +293,14 @@ public sealed partial class QuickTranslateViewModel
         var output = OutputText?.Trim() ?? "";
         if (source.Length == 0 || output.Length == 0) return;
 
-        if (!forceRefresh && focusPhrase is null && InsightsVisible && !InsightsFailed && (hasFullInsightsScan || !settings.HasProvider))
+        var isRepeatOfFailed = InsightsFailed && isFailureOfFullScan;
+        if (!forceRefresh && focusPhrase is null && InsightsVisible && !isRepeatOfFailed && (hasFullInsightsScan || !settings.HasProvider))
         {
             InsightsVisible = false;
             return;
         }
 
-        var fromIso = SourceSelected?.Iso is { Length: > 0 } s && s != "auto"
-            ? s
-            : (detectedIso.Length > 0 ? detectedIso : "auto");
-        var toIso = TargetSelected?.Iso ?? lastTargetIso;
+        var (fromIso, toIso) = InsightLanguages();
 
         // Materialize persisted insights once so we never deserialize HistoryEntry.Insights multiple times.
         if (Insights.Count == 0 && lastEntry?.Insights is { Count: > 0 } cachedInsights)
@@ -331,6 +319,7 @@ public sealed partial class QuickTranslateViewModel
         if (!forceRefresh && focusPhrase is null && !InsightsVisible && Insights.Count > 0 && (hasFullInsightsScan || !settings.HasProvider))
         {
             SyncQuickInsightsGlossaryState();
+            PopoverInsight ??= Insights[0];
             InsightsFailed = false;
             InsightsStatus = "";
             InsightsVisible = true;
@@ -341,8 +330,8 @@ public sealed partial class QuickTranslateViewModel
         {
             if (focusIsFromOutput && outputStart >= 0)
                 InsightTracker.PointAt(matchedCached, OutputText ?? "", outputStart, focusPhrase.Length);
-            PromoteInsightToTop(matchedCached);
             SyncQuickInsightsGlossaryState();
+            PopoverInsight = matchedCached;
             InsightsFailed = false;
             InsightsStatus = "";
             InsightsVisible = true;
@@ -350,34 +339,24 @@ public sealed partial class QuickTranslateViewModel
         }
 
         if (!settings.HasProvider) return;
-        var route = ActiveRoute;
+        var route = settings.InsightsRoute(ActiveRoute);
         if (CheckQuickExtrasSecretBlocked(Loc.T("VM_Translate_ExtrasWhatInsights"), source, output, route))
             return;
 
         var entry = lastEntry;
         var isRescan = forceRefresh || hasFullInsightsScan;
         var myGen = ++insightsGen;
-        var styleOptions = SelectedPreset?.Options;
-        var reqOptions = new InsightRequestOptions(
-            MaxWords: settings.InsightsMaxWords,
-            VariantsPerWord: settings.InsightsVariantsPerWord,
-            ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
-                settings.InsightsExplanationLanguage, fromIso, toIso, Loc.Instance.CurrentCode),
-            FocusPhrase: focusPhrase,
-            FocusIsFromOutput: focusIsFromOutput,
-            StyleContext: Prompts.FormatInsightStyleContext(styleOptions));
+        var reqOptions = BuildQuickInsightOptions(fromIso, toIso, focusPhrase, focusIsFromOutput);
 
-        InsightsVisible = true;
+        // On a refresh the old insights and the shown word stay until the new ones arrive: the request may fail.
+        if (forceRefresh) InsightPick = null;
+        else PopoverInsight = null;
         InsightsFailed = false;
-        if (forceRefresh)
-        {
-            // The old insights stay in the list until the new ones arrive: the request may fail.
-            InsightPick = null;
-        }
         InsightsStatus = focusPhrase is not null
             ? Loc.T("VM_Translate_AskingInsightsForPhrase", focusPhrase)
             : Loc.T("VM_Translate_AskingInsights");
         InsightsBusy = true;
+        InsightsVisible = true; // last: the card opens on this and needs something to show
 
         try
         {
@@ -388,10 +367,7 @@ public sealed partial class QuickTranslateViewModel
                 routeOverride: route,
                 insightOptions: reqOptions);
 
-            var usage = reported ?? TokenUsage.EstimatedFor(source + output, "");
-            var cost = Pricing.Cost(usage, route) ?? 0;
-            if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
-                coordinator.AddPendingUsage(usage, route);
+            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + output, ""), route);
 
             if (disposed || myGen != insightsGen) return;
 
@@ -424,7 +400,11 @@ public sealed partial class QuickTranslateViewModel
             if (settings.SaveExtras && entry is not null && history is not null && next.Count > 0)
                 history.SaveInsights(entry, next);
 
+            var shown = PopoverInsight;
             Insights = next;
+            PopoverInsight = focusPhrase is not null
+                ? fetched.FirstOrDefault()
+                : (shown is null ? null : TranslateViewModel.FindUpdated(next, shown)) ?? next.FirstOrDefault();
             if (fetched.Count > 0)
             {
                 InsightsStatus = "";
@@ -442,7 +422,7 @@ public sealed partial class QuickTranslateViewModel
             if (!disposed && myGen == insightsGen)
             {
                 InsightsStatus = "";
-                if (Insights.Count == 0) InsightsVisible = false;
+                if (PopoverInsight is null) InsightsVisible = false;
             }
         }
         catch (Exception ex)
@@ -450,6 +430,7 @@ public sealed partial class QuickTranslateViewModel
             if (!disposed && myGen == insightsGen)
             {
                 InsightsFailed = true;
+                isFailureOfFullScan = focusPhrase is null;
                 InsightsStatus = ProviderErrors.StatusMessage(
                     ex, Loc.T("VM_Translate_WhatInsightsCap"), ProviderErrors.SafeUrl(() => route.BaseUrl));
             }
@@ -476,14 +457,19 @@ public sealed partial class QuickTranslateViewModel
     }
 
     public async Task<bool> ApplyInsightVariantAsync(
-        WordInsight? insight, string text, bool? useAiOverride = null, int selectionStart = 0, int selectionEnd = 0)
+        WordInsight? insight, string text, bool useAi = false, bool fromPopover = false,
+        int selectionStart = 0, int selectionEnd = 0)
     {
-        if (disposed || !CanApplyQuickInsight || string.IsNullOrEmpty(text)) return false;
-        if (IsQuickAlreadyActiveVariant(insight, text)) return false;
-        if (insight is not null && TranslateViewModel.IsOriginalPhrase(insight, text) && TryRestoreTextBefore(insight)) return true;
-        var useAi = useAiOverride ?? (settings.InsightsApplyMode == InsightApplyMode.SmartAi);
+        if (disposed || !CanApplyInsight || string.IsNullOrEmpty(text)) return false;
+        var isAdjusting = useAi && IsQuickAlreadyActiveVariant(insight, text);
+        if (!isAdjusting && IsQuickAlreadyActiveVariant(insight, text)) return false;
+        if (insight is not null && TranslateViewModel.IsOriginalPhrase(insight, text) && TryRestoreTextBefore(insight))
+        {
+            ShowInCard(fromPopover, "");
+            return true;
+        }
         if (!useAi || !settings.HasProvider)
-            return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
+            return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd, fromPopover);
 
         InsightPick = null;
         var source = SourceText?.Trim() ?? "";
@@ -500,10 +486,7 @@ public sealed partial class QuickTranslateViewModel
         var target = InsightAiTarget.For(existing, insight, start);
         var entry = lastEntry;
         var myGen = ++applyInsightGen;
-        var fromIso = SourceSelected?.Iso is { Length: > 0 } s && s != "auto"
-            ? s
-            : (detectedIso.Length > 0 ? detectedIso : "auto");
-        var toIso = TargetSelected?.Iso ?? lastTargetIso;
+        var (fromIso, toIso) = InsightLanguages();
 
         var targetAlt = insight?.Alternatives.FirstOrDefault(a =>
             a is not null && string.Equals(a.Text.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -516,6 +499,7 @@ public sealed partial class QuickTranslateViewModel
         ApplyInsightBusy = true;
         Status = Loc.T("VM_Translate_ApplyingVariant");
         IsError = false;
+        ShowInCard(fromPopover, Status);
         try
         {
             TokenUsage? reported = null;
@@ -523,23 +507,30 @@ public sealed partial class QuickTranslateViewModel
                 source, existing, insight?.Word ?? "", insight?.Current ?? "", text,
                 fromIso, toIso, u => reported = u, routeOverride: route, targetSpot: target.Spot);
 
-            var usage = reported ?? TokenUsage.EstimatedFor(source + existing, updated);
-            var cost = Pricing.Cost(usage, route) ?? 0;
-            if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
-                coordinator.AddPendingUsage(usage, route);
+            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + existing, updated), route);
 
             if (disposed || myGen != applyInsightGen) return false;
             if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
             {
                 Status = Loc.T("VM_Translate_VariantApplyCancelled");
+                ShowInCard(fromPopover, "");
                 return false;
             }
             var trimmedUpdated = updated?.Trim() ?? "";
             if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
-                return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd);
-            if (!target.IsChangedIn(trimmedUpdated))
+            {
+                if (isAdjusting)
+                {
+                    Status = Loc.T("VM_Translate_NothingToAdjust");
+                    ShowInCard(fromPopover, Status);
+                    return false;
+                }
+                return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd, fromPopover);
+            }
+            if (!target.IsChangedIn(trimmedUpdated, text) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
             {
                 Status = Loc.T("VM_Translate_AiChangedOtherWord");
+                ShowInCard(fromPopover, Status);
                 return false;
             }
 
@@ -550,23 +541,24 @@ public sealed partial class QuickTranslateViewModel
             ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
             Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight!.Word) : Loc.T("VM_Translate_AppliedVariant");
             IsError = false;
+            ShowInCard(fromPopover, "");
             return true;
         }
         catch (OperationCanceledException)
         {
             if (!disposed && myGen == applyInsightGen)
+            {
                 Status = Loc.T("VM_Translate_VariantApplyCancelled");
+                ShowInCard(fromPopover, "");
+            }
             return false;
         }
         catch (Exception ex)
         {
             if (!disposed && myGen == applyInsightGen)
             {
-                Status = ProviderErrors.StatusMessage(
-                    ex, Loc.T("VM_Translate_WhatApplyVariant"), ProviderErrors.SafeUrl(() => route.BaseUrl));
-                StatusDetail = ex.Message;
-                StatusSettingsTab = ProviderErrors.SettingsTabFor(ex);
-                IsError = true;
+                ShowQuickProviderError(Loc.T("VM_Translate_WhatApplyVariant"), ex, route);
+                ShowInCard(fromPopover, Status, failed: true);
             }
             return false;
         }
@@ -582,12 +574,18 @@ public sealed partial class QuickTranslateViewModel
         }
     }
 
+    /// <summary>Lets the model fit the words around the variant that is already in the translation.</summary>
+    public Task<bool> AdjustPhraseAsync(WordInsight? insight, bool fromPopover = false) =>
+        insight is { CanRevertWord: true, IsMissing: false }
+            ? ApplyInsightVariantAsync(insight, insight.AppliedVariant, useAi: true, fromPopover)
+            : Task.FromResult(false);
+
     public async Task<bool> RevertInsightWordAsync(
-        WordInsight? insight, bool? useAiOverride = null, int selectionStart = 0, int selectionEnd = 0)
+        WordInsight? insight, bool fromPopover = false, int selectionStart = 0, int selectionEnd = 0)
     {
         if (insight is null || !insight.CanRevertWord) return false;
         var original = insight.Original;
-        var applied = await ApplyInsightVariantAsync(insight, original, useAiOverride, selectionStart, selectionEnd);
+        var applied = await ApplyInsightVariantAsync(insight, original, insight.NeedsAiToRevert, fromPopover, selectionStart, selectionEnd);
         if (applied)
         {
             Status = Loc.T("VM_Translate_RevertedWord", insight.Word);
@@ -596,7 +594,170 @@ public sealed partial class QuickTranslateViewModel
         return applied;
     }
 
-    bool ApplyInsightVariantLocal(WordInsight? insight, string text, int selectionStart, int selectionEnd)
+    /// <summary>Requests more variants for one word and appends them in place. Returns their number.</summary>
+    public async Task<int> MoreInsightVariantsAsync(
+        WordInsight? insight, InsightSteering steering = InsightSteering.None, bool fromPopover = false)
+    {
+        if (disposed || insight is null || !CanAskMoreVariants) return 0;
+        var source = SourceText?.Trim() ?? "";
+        var output = OutputText.Trim();
+        if (source.Length == 0) return 0;
+        var route = settings.InsightsRoute(ActiveRoute);
+        if (CheckQuickExtrasSecretBlocked(Loc.T("VM_Translate_ExtrasWhatInsights"), source, output, route))
+            return 0;
+
+        var entry = lastEntry;
+        var myGen = ++insightsGen;
+        var (fromIso, toIso) = InsightLanguages();
+        var options = InsightVariants.BuildRequest(BuildQuickInsightOptions(fromIso, toIso), insight, steering);
+        var addedCount = 0;
+        Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
+        IsError = false;
+        ShowInCard(fromPopover, Status);
+        InsightsBusy = true;
+        try
+        {
+            TokenUsage? reported = null;
+            var fetched = await coordinator.InsightsAsync(
+                source, output, fromIso, toIso,
+                u => reported = u,
+                routeOverride: route,
+                insightOptions: options);
+
+            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + output, ""), route);
+
+            if (disposed || myGen != insightsGen) return 0;
+
+            addedCount = InsightVariants.AddFrom(fetched, insight);
+            if (addedCount > 0)
+            {
+                insight.SyncActiveState();
+                insight.SyncGlossaryState(settings.Options.Glossary, fromIso, toIso);
+                if (settings.SaveExtras && entry is not null && history is not null)
+                    history.SaveInsights(entry, Insights);
+                Status = Loc.T("VM_Translate_AddedMoreVariants", addedCount, insight.Word);
+                ShowInCard(fromPopover, "");
+            }
+            else
+            {
+                Status = Loc.T("VM_Translate_NoMoreVariants", insight.Word);
+                ShowInCard(fromPopover, Status);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!disposed && myGen == insightsGen)
+            {
+                Status = Loc.T("VM_Translate_InsightsCancelled");
+                ShowInCard(fromPopover, "");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!disposed && myGen == insightsGen)
+            {
+                ShowQuickProviderError(Loc.T("VM_Translate_WhatInsightsCap"), ex, route);
+                ShowInCard(fromPopover, Status, failed: true);
+            }
+        }
+        finally
+        {
+            if (myGen == insightsGen)
+                InsightsBusy = false;
+        }
+        return addedCount;
+    }
+
+    /// <summary>Adds or removes a <c>Word → Variant</c> rule of the Glossary for the current language pair.</summary>
+    public bool SaveInsightToGlossary(WordInsight? insight, Alternative? variant)
+    {
+        var src = insight?.Word?.Trim() ?? "";
+        var tgt = variant?.Text?.Trim() ?? "";
+        if (src.Length == 0 || tgt.Length == 0) return false;
+        return ToggleGlossaryRule(
+            (glossary, from, to) => InsightGlossary.ToggleTranslateAs(glossary, src, tgt, from, to),
+            src, Loc.T("VM_Translate_SavedToGlossary", src, tgt));
+    }
+
+    /// <summary>Adds or removes a Do-Not-Translate Glossary rule for the word on the current language pair.</summary>
+    public bool SaveInsightDoNotTranslate(WordInsight? insight)
+    {
+        var src = insight?.Word?.Trim() ?? "";
+        if (src.Length == 0) return false;
+        return ToggleGlossaryRule(
+            (glossary, from, to) => InsightGlossary.ToggleDoNotTranslate(glossary, src, from, to),
+            src, Loc.T("VM_Translate_SavedDoNotTranslate", src));
+    }
+
+    /// <param name="toggle">Changes the rules for a language pair and returns false when it has removed one.</param>
+    bool ToggleGlossaryRule(Func<List<GlossaryEntry>, string, string, bool> toggle, string word, string savedStatus)
+    {
+        var (from, to) = InsightLanguages();
+        var failed = false;
+        var isSaved = false;
+        settingsService.TryMutate(s => isSaved = toggle(s.Options.Glossary, from, to), Loc.T("VM_Translate_GlossarySaveFailed"), m =>
+        {
+            if (!string.IsNullOrEmpty(m)) { failed = true; Status = m; IsError = true; }
+        });
+
+        if (failed) return false;
+        Status = isSaved ? savedStatus : Loc.T("VM_Translate_RemovedFromGlossary", word);
+        IsError = false;
+        return true;
+    }
+
+    public Task CopyTextAsync(string text)
+    {
+        CopyRequested?.Invoke(text);
+        Status = Loc.T("VM_Quick_Copied");
+        IsError = false;
+        return Task.CompletedTask;
+    }
+
+    (string From, string To) InsightLanguages()
+    {
+        var from = SourceSelected?.Iso is { Length: > 0 } s && s != "auto"
+            ? s
+            : (detectedIso.Length > 0 ? detectedIso : "auto");
+        return (from, TargetSelected?.Iso ?? lastTargetIso);
+    }
+
+    InsightRequestOptions BuildQuickInsightOptions(
+        string from, string to, string? focusPhrase = null, bool focusIsFromOutput = false) => new(
+        MaxWords: settings.InsightsMaxWords,
+        VariantsPerWord: settings.InsightsVariantsPerWord,
+        ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
+            settings.InsightsExplanationLanguage, from, to, Loc.Instance.CurrentCode),
+        FocusPhrase: focusPhrase,
+        FocusIsFromOutput: focusIsFromOutput,
+        StyleContext: Prompts.FormatInsightStyleContext(SelectedPreset?.Options));
+
+    /// <summary>The provider charges for an extras request even when its answer is not used.</summary>
+    void BillQuickExtra(HistoryEntry? entry, TokenUsage usage, ProviderRoute route)
+    {
+        var cost = Pricing.Cost(usage, route) ?? 0;
+        if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
+            coordinator.AddPendingUsage(usage, route);
+    }
+
+    void ShowQuickProviderError(string what, Exception ex, ProviderRoute route)
+    {
+        Status = ProviderErrors.StatusMessage(ex, what, ProviderErrors.SafeUrl(() => route.BaseUrl));
+        StatusDetail = ex.Message;
+        StatusSettingsTab = ProviderErrors.SettingsTabFor(ex);
+        IsError = true;
+    }
+
+    /// <summary>Shows a message of a request in the card too, when the request was started there.</summary>
+    void ShowInCard(bool fromPopover, string message, bool failed = false)
+    {
+        if (!fromPopover) return;
+        InsightsFailed = failed;
+        isFailureOfFullScan = false;
+        InsightsStatus = message;
+    }
+
+    bool ApplyInsightVariantLocal(WordInsight? insight, string text, int selectionStart, int selectionEnd, bool fromPopover)
     {
         InsightPick = null;
         if (insight is null) return false;
@@ -606,6 +767,7 @@ public sealed partial class QuickTranslateViewModel
             if (AskWhichWord(insight, text, useAi: false)) return false;
             Status = Loc.T(insight.HasCurrent ? "VM_Translate_InsightWordMissing" : "VM_Translate_SelectPhraseToReplace");
             IsError = false;
+            ShowInCard(fromPopover, Status);
             return false;
         }
         var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
@@ -613,6 +775,7 @@ public sealed partial class QuickTranslateViewModel
         ApplyQuickOutputMutation(lastEntry, insight, rendered, result.UpdatedText, activeVariant: isReverting ? "" : text);
         Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight.Word) : result.StatusMessage;
         IsError = false;
+        ShowInCard(fromPopover, "");
         return true;
     }
 
@@ -635,7 +798,7 @@ public sealed partial class QuickTranslateViewModel
     /// <summary>Finishes the replacement that waits in <see cref="InsightPick"/> with the word the user clicked.</summary>
     public async Task<bool> PickInsightPlaceAsync(int start)
     {
-        if (InsightPick is not { } pick || !CanApplyQuickInsight) return false;
+        if (InsightPick is not { } pick || !CanApplyInsight) return false;
         pick.Insight.OutputStart = start;
         var applied = await ApplyInsightVariantAsync(pick.Insight, pick.Text, pick.UseAi);
         if (!applied) pick.Insight.OutputStart = null; // the click was meant for this attempt only

@@ -616,6 +616,9 @@ public sealed class OnboardingTests : SelfTestBase
             QuickTranslateProvider = "OldOpenAI",
             QuickTranslateModel = "gpt-5",
             QuickTranslateEffort = "minimal",
+            InsightsProvider = "OldOpenAI",
+            InsightsModel = "gpt-5",
+            InsightsEffort = "low",
             SpeechProvider = "OldOpenAI",
             SpeechModel = "whisper-1",
             SoundProvider = "OldOpenAI",
@@ -646,6 +649,9 @@ public sealed class OnboardingTests : SelfTestBase
             Assert.Equal("", deletedSettings.QuickTranslateProvider);
             Assert.Equal("", deletedSettings.QuickTranslateModel);
             Assert.Equal("", deletedSettings.QuickTranslateEffort);
+            Assert.Equal("", deletedSettings.InsightsProvider);
+            Assert.Equal("", deletedSettings.InsightsModel);
+            Assert.Equal("", deletedSettings.InsightsEffort);
             Assert.Equal("", deletedSettings.SpeechProvider);
             Assert.Equal("", deletedSettings.SpeechModel);
             Assert.Equal("", deletedSettings.SoundProvider);
