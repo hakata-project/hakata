@@ -884,6 +884,139 @@ public partial class SelfTest
             Task.FromResult(respond(request));
     }
 
+    static string? RequestedFormat(HttpRequestMessage request)
+    {
+        using var body = JsonDocument.Parse(request.Content!.ReadAsStream());
+        return body.RootElement.TryGetProperty("response_format", out var format) ? format.GetProperty("type").GetString() : null;
+    }
+
+    static OpenAiCompatibleProvider ProviderWith(HttpClient http) => new(http, new AppSettings
+    {
+        Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://example.test/v1", Model = "m" }],
+    });
+
+    [Theory]
+    [InlineData("json_schema", HttpStatusCode.BadRequest, new[] { "json_schema" })]
+    [InlineData("json_object", HttpStatusCode.BadRequest, new[] { "json_schema", "json_object" })]
+    [InlineData(null, HttpStatusCode.UnprocessableEntity, new[] { "json_schema", "json_object", null })]
+    public async Task JsonFormatFallsBackToTheOneTheEndpointAccepts(string? accepted, HttpStatusCode refusal, string?[] expected)
+    {
+        var requested = new List<string?>();
+        using var http = new HttpClient(new JsonStubHandler(request =>
+        {
+            requested.Add(RequestedFormat(request));
+            if (requested[^1] != accepted) return new HttpResponseMessage(refusal);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"choices\":[{\"message\":{\"content\":\"{\\\"iso\\\":\\\"fr\\\"}\"}}]}", Encoding.UTF8, "application/json"),
+            };
+        }));
+        var provider = ProviderWith(http);
+
+        Assert.Equal("fr", await provider.DetectAsync("bonjour", CancellationToken.None));
+        Assert.Equal(expected, requested);
+
+        requested.Clear();
+        await provider.DetectAsync("bonjour", CancellationToken.None);
+        Assert.Equal([accepted], requested); // refused formats are not tried again
+    }
+
+    [Fact]
+    public async Task JsonFormatFallsBackWhenTheAnswerIsBlank()
+    {
+        // LM Studio answers 200 with an empty content for a reasoning model asked with a schema
+        var requested = new List<string?>();
+        using var http = new HttpClient(new JsonStubHandler(request =>
+        {
+            requested.Add(RequestedFormat(request));
+            if (requested[^1] == "json_object") return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            var content = requested[^1] is null ? "{\\\"iso\\\":\\\"fr\\\"}" : "";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5}}",
+                    Encoding.UTF8, "application/json"),
+            };
+        }));
+        var provider = ProviderWith(http);
+        TokenUsage? billed = null;
+
+        Assert.Equal("fr", await provider.DetectAsync("bonjour", CancellationToken.None, u => billed = u));
+        Assert.Equal(["json_schema", "json_object", null], requested);
+        Assert.Equal((20, 10), (billed!.PromptTokens, billed.CompletionTokens)); // the blank answer is billed too
+
+        requested.Clear();
+        await provider.DetectAsync("bonjour", CancellationToken.None);
+        Assert.Equal([null], requested);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, 3)]
+    [InlineData(HttpStatusCode.Unauthorized, 1)]
+    public async Task JsonFormatFallbackKeepsTheErrorOfTheEndpoint(HttpStatusCode status, int requests)
+    {
+        var sent = 0;
+        using var http = new HttpClient(new JsonStubHandler(_ =>
+        {
+            sent++;
+            return new HttpResponseMessage(status);
+        }));
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => ProviderWith(http).DetectAsync("bonjour", CancellationToken.None));
+        Assert.Equal(status, error.StatusCode);
+        Assert.Equal(requests, sent);
+    }
+
+    [Fact]
+    public async Task JsonSchemasNameTheFieldsThatAreRead()
+    {
+        // each answer has a value for every field of its schema, and nothing else
+        var schemas = new List<JsonElement>();
+        using var http = new HttpClient(new JsonStubHandler(request =>
+        {
+            using var body = JsonDocument.Parse(request.Content!.ReadAsStream());
+            var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema").Clone();
+            schemas.Add(schema);
+            var answer = JsonSerializer.Serialize(new { choices = new[] { new { message = new { content = SampleFor(schema, "x") } } } });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
+        }));
+        var provider = ProviderWith(http);
+        var ct = CancellationToken.None;
+
+        Assert.Equal("iso", await provider.DetectAsync("bonjour", ct));
+        var (description, alternatives) = await provider.AlternativesAsync("hello", "hallo", "en", "de", ct);
+        Assert.Equal("original_description", description);
+        Assert.Equal(("text", "explanation"), (alternatives[0].Text, alternatives[0].Explanation));
+        var insight = Assert.Single(await provider.InsightsAsync("hello", "hallo", "en", "de", ct));
+        Assert.Equal(("word", "current", "kind", "note"), (insight.Word, insight.Current, insight.Kind, insight.Note));
+        Assert.Equal("text", Assert.Single(insight.Alternatives).Text);
+        Assert.Equal("translation", await provider.ApplyInsightAsync("hello", "hallo", "hello", "hallo", "hi", "en", "de", ct));
+        Assert.Equal(("source", "translation"), await provider.TransliterationAsync("こんにちは", "hello", "ja", "en", ct));
+        Assert.Equal("back_translation", await provider.BackTranslateAsync("hello", "hallo", "en", "de", ct));
+
+        Assert.Equal(6, schemas.Count);
+        Assert.All(schemas, AssertStrict);
+    }
+
+    /// <summary>An answer that fits the schema; every string holds the name of its own field.</summary>
+    static string SampleFor(JsonElement schema, string name) => schema.GetProperty("type").GetString() switch
+    {
+        "object" => "{" + string.Join(",", schema.GetProperty("properties").EnumerateObject()
+            .Select(p => $"\"{p.Name}\":{SampleFor(p.Value, p.Name)}")) + "}",
+        "array" => "[" + SampleFor(schema.GetProperty("items"), name) + "]",
+        "boolean" => "false",
+        _ => $"\"{name}\"",
+    };
+
+    /// <summary>OpenAI refuses a strict schema with an optional or an extra property.</summary>
+    static void AssertStrict(JsonElement schema)
+    {
+        if (schema.TryGetProperty("items", out var items)) AssertStrict(items);
+        if (!schema.TryGetProperty("properties", out var properties)) return;
+        Assert.False(schema.GetProperty("additionalProperties").GetBoolean());
+        Assert.Equal(properties.EnumerateObject().Select(p => p.Name), schema.GetProperty("required").EnumerateArray().Select(r => r.GetString()!));
+        foreach (var property in properties.EnumerateObject()) AssertStrict(property.Value);
+    }
+
     [Fact]
     public async Task MalformedProviderJsonThrowsHttpRequestException()
     {

@@ -230,6 +230,7 @@ public partial class SelfTest
                 new GlossaryEntry { Source = "disabled", Target = "выключено", Enabled = false },
                 new GlossaryEntry { Source = "germanOnly", Target = "nurDeutsch", From = "en", To = "de" },
                 new GlossaryEntry { Source = "missingTarget", Target = "", Kind = GlossaryRuleKind.TranslateAs },
+                new GlossaryEntry { Source = "say \"hi\"", Target = "скажи \"привет\"" },
             ],
         };
 
@@ -244,6 +245,7 @@ public partial class SelfTest
         var prompt = Prompts.TranslateSystem("en", "ru", options, QualityTier.Standard);
         Assert.Contains("translate \"API key\" as \"ключ API\" (match case-insensitively)", prompt);
         Assert.Contains("keep \"Hakata\" untranslated (match exact case)", prompt);
+        Assert.Contains("translate \"say \\\"hi\\\"\" as \"скажи \\\"привет\\\"\"", prompt);
         Assert.DoesNotContain("disabled", prompt);
         Assert.DoesNotContain("germanOnly", prompt);
         Assert.DoesNotContain("missingTarget", prompt);

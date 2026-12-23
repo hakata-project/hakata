@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -88,6 +90,13 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     /// looping endpoint then costs a request, not the process.</summary>
     const int MaxTranslation = 2_000_000;
 
+    /// <summary>How a JSON answer is requested, the strictest way first. No single one works everywhere: LM Studio takes
+    /// a schema but not a plain JSON object, DeepSeek the other way round, and some endpoints take neither.</summary>
+    enum JsonRequest { Schema, JsonObject, PromptOnly }
+
+    /// <summary>What each endpoint and model accepted, so that a refused format is not sent every time.</summary>
+    readonly ConcurrentDictionary<(string BaseUrl, string Model), JsonRequest> acceptedJsonRequests = new();
+
     /// <summary>Per-read idle deadline on the SSE stream (default <see cref="ProviderHttp.StreamIdle"/>):
     /// a provider that stops sending mid-stream is cut after this long instead of hanging the run.
     /// Settable so tests can shorten it.</summary>
@@ -163,7 +172,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     /// the fence and speak as instructions.</summary>
     static string NewFence() => "source_text-" + Guid.NewGuid().ToString("n")[..6];
 
-    /// <summary>Adds up the usage of every request of one run: a continuation is billed on its own.</summary>
+    /// <summary>Adds up the usage of every request of one run: a continuation and a repeat in another JSON format are billed on their own.</summary>
     static Action<TokenUsage>? SumUsage(Action<TokenUsage>? onUsage)
     {
         if (onUsage is null) return null;
@@ -171,16 +180,12 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         return u => onUsage(total = total.Add(u));
     }
 
-    Task<string> CompleteFencedAsync(QualityTier tier, Func<string, string> systemForFence, string userText,
-        double temperature, CancellationToken ct, Action<TokenUsage>? onUsage) =>
-        CompleteFencedWithRouteAsync(settings.Route(tier), systemForFence, userText, temperature, ct, onUsage);
-
     Task<string> CompleteFencedWithRouteAsync(ProviderRoute route, Func<string, string> systemForFence, string userText,
-        double temperature, CancellationToken ct, Action<TokenUsage>? onUsage)
+        object schema, double temperature, CancellationToken ct, Action<TokenUsage>? onUsage)
     {
         var fence = NewFence();
         return CompleteAsync(route, systemForFence(fence),
-            Prompts.FencedUserText(userText, fence), temperature, ct, onUsage);
+            Prompts.FencedUserText(userText, fence), schema, temperature, ct, onUsage);
     }
 
     /// <summary>Detection is a one-line job ahead of the run: it stays on the cheap Basic route unless overridden.</summary>
@@ -191,7 +196,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     {
         var fence = NewFence();
         var raw = await CompleteAsync(routeOverride, Prompts.DetectSystem(fence),
-            Prompts.FencedUserText(Prompts.UserText(text), fence), 0, ct, onUsage);
+            Prompts.FencedUserText(Prompts.UserText(text), fence), AnswerSchemas.Detection, 0, ct, onUsage);
         if (Jsons.TryGet(raw, "iso") is { Length: > 0 } iso) return NormalizeDetectedIso(iso);
         WarnUnreadable("language detection", routeOverride);
         return "auto";
@@ -225,7 +230,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     {
         var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.AlternativesSystem(from, to, settings.Options.AlternativesCount, fence),
-            Prompts.UserText(text, existing), 0.7, ct, onUsage);
+            Prompts.UserText(text, existing), AnswerSchemas.Alternatives, 0.7, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root)
         {
             WarnUnreadable("alternatives", routeOverride);
@@ -261,7 +266,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedWithRouteAsync(route,
             fence => Prompts.InsightsSystem(from, to, opts, fence),
             Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants),
-            0.35, ct, onUsage);
+            AnswerSchemas.Insights, 0.35, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root)
         {
             WarnUnreadable("word insights", route);
@@ -358,7 +363,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedWithRouteAsync(route,
             fence => Prompts.ApplyInsightSystem(from, to, fence, hasTargetSpot: targetSpot.Length > 0),
             Prompts.ApplyInsightUserText(source, existing, sourceWord, currentPhrase, chosenVariant, targetSpot),
-            ConfiguredTemperature, ct, onUsage);
+            AnswerSchemas.AppliedInsight, ConfiguredTemperature, ct, onUsage);
         var translation = Jsons.TryGet(raw, "translation");
         if (translation is null) WarnUnreadable("applying a word insight", route);
         return translation ?? "";
@@ -375,7 +380,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         if (!TextRules.NeedsRomanisation(text) && !TextRules.NeedsRomanisation(translation)) return ("", "");
         var fence = NewFence();
         var raw = await CompleteAsync(routeOverride, Prompts.TransliterationSystem(from, to, fence),
-            Prompts.FencedUserText(Prompts.UserText(text, translation), fence), 0, ct, onUsage);
+            Prompts.FencedUserText(Prompts.UserText(text, translation), fence), AnswerSchemas.Transliteration, 0, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root)
         {
             WarnUnreadable("transliteration", routeOverride);
@@ -395,7 +400,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.BackTranslateSystem(from, to, fence),
             Prompts.UserText(source, translation),
-            Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);
+            AnswerSchemas.BackTranslation, Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);
         var parsed = Jsons.TryGet(raw, "back_translation");
         if (parsed is null) WarnUnreadable("back-translation", routeOverride);
         return TextRules.StripHidden(parsed ?? "");
@@ -505,10 +510,42 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     static HttpRequestException UnexpectedLine(string line) =>
         ProviderHttp.UnexpectedAnswer(line.StartsWith("data:", StringComparison.Ordinal) ? line[5..] : line);
 
-    async Task<string> CompleteAsync(ProviderRoute route, string system, string user, double temperature,
+    /// <summary>Asks for a JSON answer. When the endpoint refuses the format or answers with nothing (LM Studio puts the
+    /// JSON of a reasoning model outside the content), the same request goes out with a looser one.</summary>
+    async Task<string> CompleteAsync(ProviderRoute route, string system, string user, object schema, double temperature,
         CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
-        using var res = await SendPayloadAsync(route, system, user, temperature, stream: false, ct);
+        var endpoint = (route.BaseUrl, route.Model);
+        var usage = SumUsage(onUsage);
+        for (var format = acceptedJsonRequests.GetValueOrDefault(endpoint, JsonRequest.Schema); ; format++)
+        {
+            var isLast = format == JsonRequest.PromptOnly;
+            try
+            {
+                var content = await CompleteOnceAsync(route, system, user, ResponseFormat(format, schema), temperature, ct, usage);
+                var isBlank = string.IsNullOrWhiteSpace(content);
+                if (!isBlank) acceptedJsonRequests[endpoint] = format;
+                if (!isBlank || isLast) return content;
+            }
+            catch (HttpRequestException ex) when (!isLast &&
+                ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
+            {
+                // the format was refused, the loop goes on with the next one
+            }
+        }
+    }
+
+    static object? ResponseFormat(JsonRequest format, object schema) => format switch
+    {
+        JsonRequest.Schema => new { type = "json_schema", json_schema = new { name = "answer", strict = true, schema } },
+        JsonRequest.JsonObject => new { type = "json_object" },
+        _ => null,
+    };
+
+    async Task<string> CompleteOnceAsync(ProviderRoute route, string system, string user, object? responseFormat, double temperature,
+        CancellationToken ct, Action<TokenUsage>? onUsage)
+    {
+        using var res = await SendPayloadAsync(route, system, user, temperature, stream: false, ct, responseFormat);
         var requestUri = res.RequestMessage?.RequestUri;
         string body;
         try
@@ -561,7 +598,8 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
 
     double ConfiguredTemperature => AppSettings.ClampTemperature(settings.Temperature);
 
-    Task<HttpResponseMessage> SendPayloadAsync(ProviderRoute route, string system, string user, double temperature, bool stream, CancellationToken ct)
+    Task<HttpResponseMessage> SendPayloadAsync(ProviderRoute route, string system, string user, double temperature, bool stream, CancellationToken ct,
+        object? responseFormat = null)
     {
         // reasoning models reject a custom temperature, so an effort request leaves it at the provider default
         var wantsEffort = route.Effort.Length > 0;
@@ -572,6 +610,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             temperature = wantsEffort ? (double?)null : temperature,
             max_tokens = settings.MaxTokens > 0 ? settings.MaxTokens : (int?)null,
             reasoning_effort = wantsEffort ? route.Effort : null,
+            response_format = responseFormat,
             // ask for the final usage chunk; servers that do not know the knob ignore it
             stream_options = stream ? new { include_usage = true } : null,
             messages = new object[]

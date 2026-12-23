@@ -85,6 +85,10 @@ public partial class SelfTest
         Assert.Contains("NEVER narrow, split, or cherry-pick a single word", focusedSource);
         Assert.Contains("Copy FOCUS PHRASE verbatim into \"word\"", focusedSource);
 
+        var quoted = Prompts.InsightsUserText("a \"soft launch\"", "\"мягкий запуск\"", "\"мягкий запуск\"", focusIsFromOutput: true, ["\"тихий старт\""]);
+        Assert.Contains("FOCUS PHRASE (from EXISTING TRANSLATION):\n\"мягкий запуск\"", quoted);
+        Assert.Contains("EXCLUDE VARIANTS:\n\"тихий старт\"", quoted);
+
         var userText = Prompts.InsightsUserText("important advice", "важный совет", "важный совет", focusIsFromOutput: true, ["ценный совет"]);
         Assert.Contains("FOCUS PHRASE (from EXISTING TRANSLATION):\nважный совет", userText);
         Assert.Contains("EXCLUDE VARIANTS:\nценный совет", userText);

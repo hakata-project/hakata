@@ -119,7 +119,8 @@ public static class Prompts
             : "Glossary (strict, never mention): " + string.Join("; ", items) + ".";
     }
 
-    static string CleanTerm(string? text) => CleanPromptField(text, MaxTermChars);
+    /// <summary>A glossary term stands in quotes in the prompt, so its own ones are escaped.</summary>
+    static string CleanTerm(string? text) => CleanPromptField(text, MaxTermChars).Replace("\"", "\\\"");
 
     static string CleanPromptField(string? text, int maxLength)
     {
@@ -135,12 +136,6 @@ public static class Prompts
             }
             else if (char.IsControl(ch))
             {
-                continue;
-            }
-            else if (ch == '"')
-            {
-                if (sb.Length + 2 > maxLength) break;
-                sb.Append("\\\"");
                 continue;
             }
             else if (char.IsHighSurrogate(ch) && i + 1 < trimmed.Length && char.IsLowSurrogate(trimmed[i + 1]))
