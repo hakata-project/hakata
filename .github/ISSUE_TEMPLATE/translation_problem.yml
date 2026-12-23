@@ -1,0 +1,61 @@
+name: Bad translation
+description: The translation is wrong, incomplete or ignores your settings
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. If your text is private, replace it with a similar one that shows the same problem.
+
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+      placeholder: OpenRouter, google/gemini-3.8-flash
+    validations:
+      required: true
+
+  - type: input
+    id: languages
+    attributes:
+      label: Language pair
+      description: If the source was Detect Language, say so.
+      placeholder: Japanese → English
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Source text
+    validations:
+      required: true
+
+  - type: textarea
+    id: result
+    attributes:
+      label: Translation you got
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What is wrong with it?
+      description: If you know a better translation, add it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings that affect the wording
+      description: Glossary rules, preset, formality, style or context, if you use them.
+
+  - type: input
+    id: version
+    attributes:
+      label: Hakata version
+      description: Shown in Settings → About.
+      placeholder: v1.4.2
+    validations:
+      required: true

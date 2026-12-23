@@ -1,0 +1,55 @@
+name: Bug report
+description: Something crashes, does not work or looks broken
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead. Screenshots help.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Quick Translate with the hotkey
+        2. Paste a text
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Hakata version
+      description: Shown in Settings → About.
+      placeholder: v1.4.2
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      description: On Linux, add the desktop and whether the session is Wayland or X11.
+      placeholder: Windows 11, or Fedora 43 with KDE Plasma 6 on Wayland
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+      description: Only if the problem is with translation, speech or another request to a model.
+      placeholder: OpenRouter, google/gemini-3.8-flash
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        If your version has Settings → About → Open logs, attach `hakata.log` from that folder. It does not contain the texts you translate.
+        Do not attach `requests.log`: it holds your texts in the open.
