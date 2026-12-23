@@ -21,7 +21,8 @@ public sealed record InsightRequestOptions(
     bool FocusIsFromOutput = false,
     string? StyleContext = null,
     IReadOnlyList<string>? ExcludeVariants = null,
-    InsightSteering Steering = InsightSteering.None);
+    InsightSteering Steering = InsightSteering.None,
+    string? FocusSourceWord = null);
 
 /// <summary>Prompt shapes for each text-mode feature.</summary>
 public static class Prompts
@@ -280,7 +281,7 @@ public static class Prompts
 
     public static string InsightsUserText(
         string source, string existing, string? focusPhrase = null, bool focusIsFromOutput = false,
-        IReadOnlyList<string>? excludeVariants = null)
+        IReadOnlyList<string>? excludeVariants = null, string? focusSourceWord = null)
     {
         var text = UserText(source, existing);
         var focus = CleanPromptField(focusPhrase, MaxTermChars);
@@ -288,6 +289,9 @@ public static class Prompts
         {
             var side = focusIsFromOutput ? "EXISTING TRANSLATION" : "SOURCE";
             text += $"\n\nFOCUS PHRASE (from {side}):\n{focus}";
+            // Different source words may have the same translation.
+            var sourceWord = CleanPromptField(focusSourceWord, MaxTermChars);
+            if (sourceWord.Length > 0) text += $"\n\nFOCUS PHRASE TRANSLATES (from SOURCE):\n{sourceWord}";
         }
         if (excludeVariants is { Count: > 0 })
         {

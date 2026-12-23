@@ -265,7 +265,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var opts = options ?? BuildDefaultInsightOptions(from, to);
         var raw = await CompleteFencedWithRouteAsync(route,
             fence => Prompts.InsightsSystem(from, to, opts, fence),
-            Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants),
+            Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants, opts.FocusSourceWord),
             AnswerSchemas.Insights, 0.35, ct, onUsage);
         if (Jsons.TryParse(raw) is not { } root)
         {

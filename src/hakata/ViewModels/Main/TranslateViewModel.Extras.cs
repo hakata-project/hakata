@@ -53,7 +53,8 @@ public partial class TranslateViewModel
 
     InsightRequestOptions BuildInsightOptions(
         string effectiveFrom, string to, string? focusPhrase = null, bool focusIsFromOutput = false,
-        IReadOnlyList<string>? excludeVariants = null, InsightSteering steering = InsightSteering.None) => new(
+        IReadOnlyList<string>? excludeVariants = null, InsightSteering steering = InsightSteering.None,
+        string? focusSourceWord = null) => new(
         MaxWords: settings.InsightsMaxWords,
         VariantsPerWord: settings.InsightsVariantsPerWord,
         ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
@@ -62,7 +63,8 @@ public partial class TranslateViewModel
         FocusIsFromOutput: focusIsFromOutput,
         StyleContext: Prompts.FormatInsightStyleContext(settings.Options),
         ExcludeVariants: excludeVariants,
-        Steering: steering);
+        Steering: steering,
+        FocusSourceWord: focusSourceWord);
 
     /// <summary>Syncs active variant highlight and Glossary hit badges across all loaded insights.</summary>
     public void SyncInsightsGlossaryState()
@@ -467,12 +469,15 @@ public partial class TranslateViewModel
         foreach (var alt in insight.Alternatives)
             if (alt is not null && !string.IsNullOrWhiteSpace(alt.Text)) exclude.Add(alt.Text);
 
+        // Asked about the source word, the model more often answers for a longer phrase than the one on screen.
+        var isOnScreen = insight.HasCurrent && !insight.IsMissing;
         var options = BuildInsightOptions(
             effectiveFrom, to,
-            focusPhrase: insight.Word,
-            focusIsFromOutput: false,
+            focusPhrase: isOnScreen ? insight.Current : insight.Word,
+            focusIsFromOutput: isOnScreen,
             excludeVariants: exclude,
-            steering: steering);
+            steering: steering,
+            focusSourceWord: isOnScreen ? insight.Word : null);
 
         var addedCount = 0;
         Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
@@ -491,7 +496,11 @@ public partial class TranslateViewModel
             if (!sameEntry || myGen != insightsGen) return;
 
             var existingSet = new HashSet<string>(exclude.Select(x => x.Trim()), StringComparer.OrdinalIgnoreCase);
-            var incoming = fetched.FirstOrDefault()?.Alternatives ?? [];
+            var answer = fetched.FirstOrDefault();
+            // Variants for another phrase would repeat or drop the words around this one.
+            var isForAnotherPhrase = isOnScreen && answer is { HasCurrent: true } &&
+                !string.Equals(answer.Current.Trim(), insight.Current.Trim(), StringComparison.OrdinalIgnoreCase);
+            var incoming = answer is null || isForAnotherPhrase ? [] : answer.Alternatives;
             var updatedList = new List<Alternative>(insight.Alternatives);
             foreach (var alt in incoming)
             {

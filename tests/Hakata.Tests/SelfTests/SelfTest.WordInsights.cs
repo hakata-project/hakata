@@ -92,6 +92,10 @@ public partial class SelfTest
         var userText = Prompts.InsightsUserText("important advice", "важный совет", "важный совет", focusIsFromOutput: true, ["ценный совет"]);
         Assert.Contains("FOCUS PHRASE (from EXISTING TRANSLATION):\nважный совет", userText);
         Assert.Contains("EXCLUDE VARIANTS:\nценный совет", userText);
+
+        // "wrench" and "key" may both be "ключ" in the translation
+        var sameTranslation = Prompts.InsightsUserText("a wrench and a key", "ключ и ключ", "ключ", focusIsFromOutput: true, focusSourceWord: "key");
+        Assert.Contains("FOCUS PHRASE TRANSLATES (from SOURCE):\nkey", sameTranslation);
     }
 
     [Fact]
@@ -397,6 +401,9 @@ public partial class SelfTest
             var added = await vm.MoreInsightVariantsAsync(vm.Insights[0], InsightSteering.Formal);
             Assert.Equal(1, added);
             Assert.Equal(InsightSteering.Formal, stub.LastOptions?.Steering);
+            Assert.Equal("Важный", stub.LastOptions?.FocusPhrase);
+            Assert.True(stub.LastOptions?.FocusIsFromOutput);
+            Assert.Equal("Important", stub.LastOptions?.FocusSourceWord);
             Assert.Contains("ценный", stub.LastOptions?.ExcludeVariants ?? []);
             Assert.Contains(vm.Insights[0].Alternatives, a => a.Text == "значимый");
 

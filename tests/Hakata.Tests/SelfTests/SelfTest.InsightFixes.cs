@@ -2547,7 +2547,40 @@ public partial class SelfTest
         });
     }
 
-    // ---- 8. history written by the previous version -----------------------
+    // ---- 8. more variants -------------------------------------------------
+
+    [Theory]
+    [InlineData("совет", 1)]
+    [InlineData("", 1)] // the model did not name the phrase
+    [InlineData("Дай совет другу", 0)]
+    public Task InsightFix_MoreVariants_AreOnlyForThePhraseOnScreen(string answeredPhrase, int expectedCount)
+    {
+        var stub = new InsightFixProvider { Translation = "Дай совет другу сегодня" };
+        return WithInsightMain(stub, async (vm, _) =>
+        {
+            var insight = NewInsight("advice", "совет", "подсказку");
+            vm.Insights = [insight];
+            stub.InsightResults.Enqueue([NewInsight("advice", answeredPhrase, "Дай рекомендацию другу")]);
+            Assert.Equal(expectedCount, await vm.MoreInsightVariantsAsync(insight));
+            Assert.Equal(1 + expectedCount, insight.Alternatives.Count);
+        });
+    }
+
+    [Fact]
+    public Task InsightFix_MoreVariantsForAMissingWord_AreStillAdded()
+    {
+        var stub = new InsightFixProvider { Translation = "Дай рекомендацию другу" };
+        return WithInsightMain(stub, async (vm, _) =>
+        {
+            var insight = NewInsight("advice", "совет", "подсказку");
+            vm.Insights = [insight];
+            Assert.True(insight.IsMissing);
+            stub.InsightResults.Enqueue([NewInsight("advice", "рекомендацию", "наставление")]);
+            Assert.Equal(1, await vm.MoreInsightVariantsAsync(insight));
+        });
+    }
+
+    // ---- 9. history written by the previous version -----------------------
 
     [Fact]
     public Task InsightFix_InsightsSavedByOlderVersion_OpenWithoutPaidRequest()
