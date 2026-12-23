@@ -15,6 +15,9 @@ internal sealed class AppMetadata
     /// <summary>Display name of the program: the assembly's Product, so the project file names it once.</summary>
     public string Title { get; init; }
 
+    /// <summary>GitHub account that owns the repository, which is not the copyright holder.</summary>
+    public string Owner { get; init; }
+
     /// <summary>Name of the repository, which is not the display name: the update feed is keyed by it.</summary>
     public string RepositoryName { get; init; }
 
@@ -32,7 +35,7 @@ internal sealed class AppMetadata
 
     public AppMetadata()
     {
-        const string owner = "regularentropy";
+        Owner = "hakata-project";
         var assembly = Assembly.GetExecutingAssembly();
 
         // the display name and the repository name are allowed to differ: renaming the app must not
@@ -41,11 +44,11 @@ internal sealed class AppMetadata
         Title = assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product is { Length: > 0 } product
             ? product
             : RepositoryName;
-        Author = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? owner;
+        Author = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? "regularentropy";
         var version = assembly.GetName().Version ?? new Version(1, 0, 0);
         Version = new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
-        RepositoryLink = $"https://github.com/{owner}/";
-        APILink = $"{APIHost}/repos/{owner}/{RepositoryName}/releases/latest";
+        RepositoryLink = $"https://github.com/{Owner}/{RepositoryName}";
+        APILink = $"{APIHost}/repos/{Owner}/{RepositoryName}/releases/latest";
     }
 
     /// <summary>GitHub API endpoint for a specific release tag, derived from <see cref="APILink"/>.</summary>
@@ -58,7 +61,7 @@ internal sealed class AppMetadata
         return $"{releases}/tags/{tag}";
     }
 
-    public string RepoUrl => $"https://github.com/{Author}/{RepositoryName}";
+    public string RepoUrl => $"https://github.com/{Owner}/{RepositoryName}";
 
     /// <summary>Web page URL for a specific release tag.</summary>
     public string ReleaseByTagLink(string tag) => $"{RepoUrl}/releases/tag/{tag}";

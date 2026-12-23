@@ -60,7 +60,7 @@ public partial class SelfTest : SelfTestBase
         try
         {
             var newer = await service.CheckForUpdates();
-            Assert.True(newer is { Tag: "1.4.0", Url: "https://github.com/regularentropy/hakata/releases/tag/v1.4.0", ReleaseNotes: "Notes for 1.4.0" },
+            Assert.True(newer is { Tag: "1.4.0", Url: "https://github.com/hakata-project/hakata/releases/tag/v1.4.0", ReleaseNotes: "Notes for 1.4.0" },
                 "updates: a newer tag is reported with its sanitized link and notes");
             Assert.True(await service.CheckForUpdates() is null, "updates: the running version is not an update");
             Assert.True(await service.CheckForUpdates() is null, "updates: an older tag is not an update");
@@ -110,9 +110,9 @@ public partial class SelfTest : SelfTestBase
     {
         var metadata = new AppMetadata
         {
-            Author = "regularentropy",
+            Owner = "hakata-project",
             RepositoryName = "hakata",
-            APILink = "https://api.github.com/repos/regularentropy/hakata/releases/latest",
+            APILink = "https://api.github.com/repos/hakata-project/hakata/releases/latest",
             Version = new Version(1, 0, 0),
         };
 
@@ -126,7 +126,7 @@ public partial class SelfTest : SelfTestBase
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(
-                        "{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/regularentropy/hakata/releases/tag/v1.5.0\",\"body\":\"## Notes\"}",
+                        "{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/hakata-project/hakata/releases/tag/v1.5.0\",\"body\":\"## Notes\"}",
                         Encoding.UTF8,
                         "application/json"),
                 };
@@ -142,14 +142,14 @@ public partial class SelfTest : SelfTestBase
         var found = await new UpdateService(metadata, http, new StubVelopackInstaller("1.5.0")).CheckForUpdates();
         Assert.NotNull(found);
         Assert.Equal("1.5.0", found.Tag);
-        Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.5.0", found.Url);
+        Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.5.0", found.Url);
         Assert.Equal("## Notes", found.ReleaseNotes);
 
         // 3. Installed & tag metadata fails: still returns the Velopack update with fallback URL
         var fallback = await new UpdateService(metadata, http, new StubVelopackInstaller("1.6.0")).CheckForUpdates();
         Assert.NotNull(fallback);
         Assert.Equal("1.6.0", fallback.Tag);
-        Assert.Equal("https://github.com/regularentropy/hakata/releases/tag/v1.6.0", fallback.Url);
+        Assert.Equal("https://github.com/hakata-project/hakata/releases/tag/v1.6.0", fallback.Url);
         Assert.Equal("", fallback.ReleaseNotes);
     }
 

@@ -43,7 +43,7 @@ public partial class SelfTest
             Assert.True(!LinkGuard.OpenExternal(h), $"OpenExternal refuses [{h ?? "<null>"}] without dispatching");
 
         // the guard itself accepts the legit shape (public http(s)); no dispatch attempted here
-        Assert.True(LinkGuard.IsFetchableLink("https://github.com/regularentropy/hakata", out _),
+        Assert.True(LinkGuard.IsFetchableLink("https://github.com/hakata-project/hakata", out _),
             "IsFetchableLink accepts a public https URL");
         Assert.True(LinkGuard.IsFetchableLink("http://93.184.216.34/x.png", out _),
             "public http image URL passes the fetchable-link check (scheme allowlist is http+https)");

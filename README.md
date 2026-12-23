@@ -8,8 +8,8 @@
 
 <br />
 
-[![Build](https://img.shields.io/github/actions/workflow/status/regularentropy/hakata/build-self-contained.yml?style=flat-square&label=build&labelColor=18181B)](https://github.com/regularentropy/hakata/actions/workflows/build-self-contained.yml)
-[![Release](https://img.shields.io/github/v/release/regularentropy/hakata?style=flat-square&label=release&color=F5C518&labelColor=18181B)](https://github.com/regularentropy/hakata/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/hakata-project/hakata/build-self-contained.yml?style=flat-square&label=build&labelColor=18181B)](https://github.com/hakata-project/hakata/actions/workflows/build-self-contained.yml)
+[![Release](https://img.shields.io/github/v/release/hakata-project/hakata?style=flat-square&label=release&color=F5C518&labelColor=18181B)](https://github.com/hakata-project/hakata/releases)
 [![.NET 10](https://img.shields.io/badge/.NET-10-F5C518?style=flat-square&labelColor=18181B)](https://dotnet.microsoft.com/)
 [![License: AGPLv3](https://img.shields.io/badge/license-AGPLv3-27272A?style=flat-square&labelColor=18181B)](LICENSE)
 
@@ -65,18 +65,18 @@
 
 ### Windows
 
-1. Download the latest [release](https://github.com/regularentropy/hakata/releases/latest) (`Hakata-win-Setup.exe` for automatic updates, or the portable zip).
+1. Download the latest [release](https://github.com/hakata-project/hakata/releases/latest) (`Hakata-win-Setup.exe` for automatic updates, or the portable zip).
 2. Run `Hakata-win-Setup.exe` (or unzip and run `hakata.exe`). Self-contained: no .NET installation, no admin rights.
 
 ### Linux (AppImage)
 
-1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/regularentropy/hakata/releases/latest).
+1. Download `Hakata-linux.AppImage` from the latest [release](https://github.com/hakata-project/hakata/releases/latest).
 2. Make it executable and run it (`chmod +x Hakata-linux.AppImage && ./Hakata-linux.AppImage`). Self-contained and self-updating.
 
 ### From source
 
 ```bash
-git clone https://github.com/regularentropy/hakata.git
+git clone https://github.com/hakata-project/hakata.git
 cd hakata
 dotnet run --project src/hakata
 ```
@@ -127,7 +127,7 @@ Hakata runs one instance per profile. A second launch brings the running window 
 
 ## Contributing
 
-Issues and pull requests are welcome on [GitHub](https://github.com/regularentropy/hakata). For a translation that went wrong, include the provider, model, language pair and text. Before sending a pull request, run the tests: `dotnet test tests/Hakata.Tests`.
+Issues and pull requests are welcome on [GitHub](https://github.com/hakata-project/hakata). For a translation that went wrong, include the provider, model, language pair and text. Before sending a pull request, run the tests: `dotnet test tests/Hakata.Tests`.
 
 Pull requests require agreeing to the short [Contributor License Agreement](CLA.md): you keep full copyright to your code and public source releases stay under an OSI-approved open-source license, while giving the project flexibility for future refactoring, app store builds, and dual licensing.
 
