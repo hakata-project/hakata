@@ -319,16 +319,21 @@ public sealed class LogTests : IDisposable
     }
 
     [Theory]
-    [InlineData("application/json", """{"text":"\ud83d"}""")]
-    [InlineData("text/event-stream", """data: {"choices":[{"delta":{"content":"\ud83d"}}]}""")]
-    public async Task AnAnswerWithHalfAnEmojiIsShownAsItCame(string mediaType, string body)
+    [InlineData("application/json", """{"text":"\ud83d"}""", """{"text":"\ud83d"}""")]
+    [InlineData("text/event-stream", """data: {"choices":[{"delta":{"content":"cut \ud83d"}}]}""", "cut \uFFFD")]
+    [InlineData("text/event-stream", """
+        data: {"choices":[{"delta":{"content":"whole \ud83d"}}]}
+        data: {"choices":[{"delta":{"content":"\ude00"}}]}
+        """, "whole 😀")]
+    [InlineData("text/event-stream", """data: {"error":{"message":"bad input \ud83d"}}""", "error: bad input \uFFFD")]
+    public async Task AnAnswerWithASplitEmojiIsLogged(string mediaType, string body, string logged)
     {
         Log.Level = LogLevel.Max;
         using var http = Client(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, mediaType) });
         using (var response = await SendAsync(http))
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-        await WaitForAsync(() => RequestsText.Contains(body));
+        await WaitForAsync(() => RequestsText.Contains(logged));
     }
 
     [Fact]

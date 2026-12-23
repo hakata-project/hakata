@@ -333,13 +333,14 @@ internal static class StoreFile
     /// be written must not throw.</summary>
     internal static void AppendRestricted(string path, string text)
     {
+        // half of an emoji becomes U+FFFD here, while File.AppendAllText would throw and lose the entry
+        var bytes = Encoding.UTF8.GetBytes(text);
         if (OperatingSystem.IsWindows())
         {
-            File.AppendAllText(path, text);
+            File.AppendAllBytes(path, bytes);
             return;
         }
         using var file = OpenRestrictedUnix(path, FileMode.Append);
-        var bytes = Encoding.UTF8.GetBytes(text);
         file.Write(bytes, 0, bytes.Length);
     }
 

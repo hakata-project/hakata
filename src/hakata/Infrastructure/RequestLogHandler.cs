@@ -204,9 +204,7 @@ internal sealed class RequestLogHandler(HttpMessageHandler innerHandler) : Deleg
             TokenUsage? usage = null;
             foreach (var line in raw.Split('\n'))
             {
-                SseParser.SseLineResult parsed;
-                try { parsed = SseParser.ParseLine(line); }
-                catch (InvalidOperationException) { return (FormatBody(raw), "a line holds half of an emoji, so the answer is shown as it came", false); }
+                var parsed = SseParser.ParseLine(line);
                 text.Append(parsed.Delta);
                 if (parsed.FinishReason is { Length: > 0 }) finish = parsed.FinishReason;
                 if (parsed.Error is { Length: > 0 }) error = parsed.Error;
@@ -226,9 +224,9 @@ internal sealed class RequestLogHandler(HttpMessageHandler innerHandler) : Deleg
             {
                 body = JsonNode.Parse(body)?.ToJsonString(Readable) ?? body;
             }
-            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
             {
-                // not JSON, or JSON with half of an emoji, which cannot be written again
+                // not JSON, or a text with half of an emoji, which cannot be read or written again
             }
             body = LongBase64.Replace(body, m => AudioNote(m.Groups["audio"].Length * 3L / 4));
             return body.Length <= MaxBodyBytes ? body : SizeNote(Encoding.UTF8.GetByteCount(body));

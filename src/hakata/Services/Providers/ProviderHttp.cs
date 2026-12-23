@@ -381,13 +381,13 @@ internal static class ProviderHttp
         {
             if (root.TryGetProperty("error", out var error))
             {
-                if (error.ValueKind == JsonValueKind.String) return Clip(error.GetString() ?? "");
+                if (error.ValueKind == JsonValueKind.String) return Clip(Jsons.ReadText(error));
                 if (error.ValueKind == JsonValueKind.Object &&
                     error.TryGetProperty("message", out var nested) && nested.ValueKind == JsonValueKind.String)
-                    return Clip(nested.GetString() ?? "");
+                    return Clip(Jsons.ReadText(nested));
             }
             if (root.TryGetProperty("message", out var direct) && direct.ValueKind == JsonValueKind.String)
-                return Clip(direct.GetString() ?? "");
+                return Clip(Jsons.ReadText(direct));
         }
         return Clip(body);
     }

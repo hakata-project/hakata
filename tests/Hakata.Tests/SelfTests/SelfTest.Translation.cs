@@ -1212,6 +1212,33 @@ public partial class SelfTest
         }
     }
 
+    [Theory]
+    [InlineData("""Hi \ud83d""", """\ude00!""", "Hi 😀!")]
+    [InlineData("""\ud83d""", """\ude00""", "😀")]
+    [InlineData("""\"a\"\n\\ \/ \u00e9 \ud83d""", """\uDE00""", "\"a\"\n\\ / é 😀")] // the other escapes next to a half are read too
+    [InlineData("""Hi \ud83d""", "", "Hi ")] // the second half never came
+    public async Task AnEmojiSplitBetweenChunksIsPutTogether(string first, string second, string expected)
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+        };
+        var sse = string.Join("\n",
+            $$$"""data: {"choices":[{"delta":{"content":"{{{first}}}"}}]}""",
+            $$$"""data: {"choices":[{"delta":{"content":"{{{second}}}"},"finish_reason":"stop"}]}""",
+            "data: [DONE]");
+        using var http = new HttpClient(new StaticSseHandler(sse));
+        var provider = new OpenAiCompatibleProvider(http, settings);
+        var text = new StringBuilder();
+        await foreach (var delta in provider.TranslateAsync("Hi", "en", "fr", new TranslationOptions(), QualityTier.Standard,
+            TestContext.Current.CancellationToken))
+        {
+            Assert.False(char.IsHighSurrogate(delta[^1]), "half of an emoji must not reach the screen");
+            text.Append(delta);
+        }
+        Assert.Equal(expected, text.ToString());
+    }
+
     [Fact]
     public void InsightMatcherMatchesMidSentenceWordsInUnspacedScripts()
     {

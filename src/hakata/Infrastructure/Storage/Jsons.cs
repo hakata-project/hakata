@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Hakata.Infrastructure;
 
@@ -52,6 +54,19 @@ public static class Jsons
 
     public static string Str(JsonElement el, string name) =>
         TryProp(el, name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+
+    /// <summary>The text of a JSON string that may begin or end with half of an emoji: a provider can cut
+    /// its text there, or send the other half in the next chunk. The half is kept.</summary>
+    internal static string ReadText(JsonElement el)
+    {
+        try { return el.GetString()!; }
+        catch (InvalidOperationException)
+        {
+            // GetString refuses half of an emoji; Regex.Unescape reads the same escapes and lets it through
+            var withoutQuotes = el.GetRawText()[1..^1];
+            return Regex.Unescape(withoutQuotes);
+        }
+    }
 
     /// <summary>Finite numeric property (number or invariant-culture numeric string); null otherwise.</summary>
     internal static double? Num(JsonElement el, string name)

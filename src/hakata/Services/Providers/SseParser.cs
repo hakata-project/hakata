@@ -111,9 +111,9 @@ public static class SseParser
     {
         // TryProp only guards the parent: a scalar delta/message would make TryGetProperty throw (#0052)
         if (Jsons.TryProp(choice, "delta", out var delta) && Jsons.TryProp(delta, "content", out var c) && c.ValueKind == JsonValueKind.String)
-            return c.GetString();
+            return Jsons.ReadText(c);
         if (Jsons.TryProp(choice, "message", out var msg) && Jsons.TryProp(msg, "content", out var m) && m.ValueKind == JsonValueKind.String)
-            return m.GetString();
+            return Jsons.ReadText(m);
         return null;
     }
 

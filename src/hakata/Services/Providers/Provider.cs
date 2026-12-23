@@ -416,6 +416,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
 
         var finish = "";
         var done = false;
+        var halfEmoji = "";
         TokenUsage? lastUsage = null;
         var requestUri = res.RequestMessage?.RequestUri;
         Stream stream;
@@ -469,7 +470,18 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                     throw errEx;
                 }
                 if (parsed.IsDone) { done = true; break; } // [DONE] is terminal: what follows is not part of the answer
-                if (parsed.Delta is { Length: > 0 } delta) yield return delta;
+                if (parsed.Delta is { Length: > 0 })
+                {
+                    var delta = halfEmoji + parsed.Delta;
+                    halfEmoji = "";
+                    // an emoji can be split between two chunks: its first half waits for the second one
+                    if (char.IsHighSurrogate(delta[^1]))
+                    {
+                        halfEmoji = delta[^1..];
+                        delta = delta[..^1];
+                    }
+                    if (delta.Length > 0) yield return delta;
+                }
                 if (parsed.FinishReason is { Length: > 0 } reason)
                 {
                     finish = reason;
