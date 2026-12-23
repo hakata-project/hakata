@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -125,22 +126,25 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     int insightsGen;
     int backTranslationGen;
     int applyInsightGen;
-    ExtraRequest? activeAlternativesRequest;
-    ExtraRequest? activeInsightsRequest;
+    /// <summary>All requests for alternatives and insights in flight, also those of entries that are not shown now.</summary>
+    readonly List<ExtraRequest> runningRequests = [];
 
     /// <summary>A request about the translation of <see cref="Entry"/>. It goes on while the panes show another entry.</summary>
-    sealed class ExtraRequest(HistoryEntry? entry, int gen)
+    sealed class ExtraRequest(HistoryEntry? entry, bool isForInsights, int gen) : IDisposable
     {
+        readonly CancellationTokenSource cts = new();
+        public CancellationToken Token => cts.Token;
         public HistoryEntry? Entry { get; } = entry;
+        public bool IsForInsights { get; } = isForInsights;
         /// <summary>The panes follow this request while it equals the generation counter.</summary>
         public int Gen = gen;
         public bool IsQuiet;
-        /// <summary>The user has left the entry and come back, so the word card that asked is closed.</summary>
-        public bool IsResumed;
+        /// <summary>The word card that asked has been closed by a change of the text or entry; another one may be open now.</summary>
+        public bool IsCardClosed;
         public bool Dismissed;
-        public bool IsDone;
 
-        public bool IsRunningFor(HistoryEntry shown) => !IsDone && !Dismissed && ReferenceEquals(Entry, shown);
+        public void Cancel() => Cts.SafeCancel(cts);
+        public void Dispose() => cts.Dispose();
     }
     bool showingStaleStatus;
     bool isTranslationError;
@@ -1100,6 +1104,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     {
         CommitOutputEdit();
         disposed = true;
+        CancelRequests(runningRequests);
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
         settingsService.Saved -= OnSettingsSaved;

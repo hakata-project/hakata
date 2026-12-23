@@ -28,24 +28,68 @@ public partial class TranslateViewModel
         Func<Task> body, Action onCancel, Action<Exception> onError)
     {
         try { await RunExtraAsync(setBusy, isCurrent, body, onCancel, onError); }
-        finally { request.IsDone = true; }
+        finally { EndRequest(request); }
+    }
+
+    ExtraRequest StartRequest(HistoryEntry? entry, bool isForInsights)
+    {
+        var request = new ExtraRequest(entry, isForInsights, isForInsights ? ++insightsGen : ++alternativesGen);
+        runningRequests.Add(request);
+        return request;
+    }
+
+    void EndRequest(ExtraRequest request)
+    {
+        runningRequests.Remove(request);
+        request.Dispose();
+    }
+
+    bool IsShown(ExtraRequest request) => request.Gen == (request.IsForInsights ? insightsGen : alternativesGen);
+
+    ExtraRequest? FindShownRequest(bool isForInsights) =>
+        runningRequests.Find(r => r.IsForInsights == isForInsights && IsShown(r));
+
+    /// <summary>Cancels the request the panes follow. If its answer comes all the same, it is not saved.</summary>
+    void DismissShownRequest(bool isForInsights)
+    {
+        var request = FindShownRequest(isForInsights);
+        if (isForInsights) insightsGen++;
+        else alternativesGen++;
+        if (request is null) return;
+        request.Dismissed = true;
+        request.Cancel();
+    }
+
+    /// <summary>Goes through a copy: a cancelled request may leave <see cref="runningRequests"/> at once.</summary>
+    static void CancelRequests(IEnumerable<ExtraRequest> requests)
+    {
+        foreach (var request in requests.ToArray()) request.Cancel();
+    }
+
+    /// <summary>For when the panes are about to show something else: an answer that has no history entry to go to would be lost.</summary>
+    void CancelUnsavableRequests()
+    {
+        if (runningRequests.Count == 0) return;
+        var saved = historyStore.SnapshotEntries();
+        CancelRequests(runningRequests.FindAll(r => r.Entry is null || !saved.Contains(r.Entry)));
     }
 
     /// <summary>Shows the requests that were sent for this entry before the user left it as running again.</summary>
     void ResumeRequests(HistoryEntry entry)
     {
-        if (activeAlternativesRequest is { } alternatives && alternatives.IsRunningFor(entry))
+        var requests = runningRequests.FindAll(r => !r.Dismissed && ReferenceEquals(r.Entry, entry));
+        if (requests.Find(r => !r.IsForInsights) is { } alternatives)
         {
             alternatives.Gen = alternativesGen;
-            alternatives.IsResumed = true;
+            alternatives.IsCardClosed = true;
             alternativesBusy = true;
             AlternativesVisible = true;
             AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
         }
-        if (activeInsightsRequest is { } insights && insights.IsRunningFor(entry))
+        if (requests.Find(r => r.IsForInsights) is { } insights)
         {
             insights.Gen = insightsGen;
-            insights.IsResumed = true;
+            insights.IsCardClosed = true;
             autoInsightsBusy = insights.IsQuiet;
             insightsBusy = !insights.IsQuiet;
             if (insightsBusy) Status = Loc.T("VM_Translate_ReadingNuance");
@@ -121,17 +165,23 @@ public partial class TranslateViewModel
     }
 
     /// <summary>Cancels an in-flight popover-triggered insights lookup or AI variant rewrite when
-    /// the user dismisses the floating popover before results arrive, immediately restoring toolbar state.</summary>
+    /// the user dismisses the floating popover before results arrive, immediately restoring toolbar state.
+    /// When the popover closed only because the text changed, the lookup goes on without it.</summary>
     public void CancelPopoverInsights()
     {
         if (!PopoverBusy) return;
+        if (insightsBusy && !CanShowInsights && FindShownRequest(isForInsights: true) is { } request)
+        {
+            request.IsCardClosed = true;
+            PopoverBusy = false;
+            PopoverStatus = "";
+            return;
+        }
         var wasInsights = insightsBusy;
         var wasApplying = applyInsightBusy;
         if (wasInsights)
         {
-            insightsGen++;
-            if (activeInsightsRequest is { } request) request.Dismissed = true;
-            coordinator.CancelInsights();
+            DismissShownRequest(isForInsights: true);
             insightsBusy = false;
         }
         if (wasApplying)
@@ -168,16 +218,14 @@ public partial class TranslateViewModel
     void CancelQuietAutoInsights()
     {
         if (!autoInsightsBusy) return;
-        insightsGen++;
-        if (activeInsightsRequest is { } request) request.Dismissed = true;
-        coordinator.CancelInsights();
+        DismissShownRequest(isForInsights: true);
         autoInsightsBusy = false;
     }
 
-    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled), AllowConcurrentExecutions = true)]
     public Task InsightsAsync() => InsightsCoreAsync(forceRefresh: false);
 
-    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled), AllowConcurrentExecutions = true)]
     public Task RefreshInsightsAsync() => InsightsCoreAsync(forceRefresh: true);
 
     async Task InsightsCoreAsync(bool forceRefresh)
@@ -188,7 +236,7 @@ public partial class TranslateViewModel
             // Promote the quiet background scan to visible instead of launching a duplicate request.
             autoInsightsBusy = false;
             insightsBusy = true;
-            if (activeInsightsRequest is { } quiet) quiet.IsQuiet = false;
+            if (FindShownRequest(isForInsights: true) is { } quiet) quiet.IsQuiet = false;
             UpdateExtraBusy();
             InsightsVisible = true;
             InsightsFailed = false;
@@ -231,8 +279,7 @@ public partial class TranslateViewModel
         var entry = History.Current;
         var priorInsights = ShownInsights();
         var isRescan = forceRefresh || hasFullInsightsScan;
-        var request = new ExtraRequest(entry, ++insightsGen);
-        activeInsightsRequest = request;
+        var request = StartRequest(entry, isForInsights: true);
         InsightsVisible = true;
         InsightsFailed = false;
         if (forceRefresh)
@@ -250,7 +297,7 @@ public partial class TranslateViewModel
         await RunExtraAsync(request, b => insightsBusy = b, () => request.Gen == insightsGen, async () =>
         {
             var insights = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options, request.Token));
             if (disposed) return;
             EnsureOriginalPopulated(insights);
             var isShown = request.Gen == insightsGen;
@@ -341,8 +388,7 @@ public partial class TranslateViewModel
         }
 
         var entry = History.Current;
-        var request = new ExtraRequest(entry, ++insightsGen);
-        activeInsightsRequest = request;
+        var request = StartRequest(entry, isForInsights: true);
         PopoverBusy = true;
         PopoverFailed = false;
         PopoverStatus = Loc.T("VM_Translate_AskingInsightsForPhrase", trimmed);
@@ -363,7 +409,7 @@ public partial class TranslateViewModel
         await RunExtraAsync(request, b => { insightsBusy = b; PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options, request.Token));
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
             var isShown = request.Gen == insightsGen;
@@ -382,7 +428,7 @@ public partial class TranslateViewModel
             SyncInsightsGlossaryState();
             if (resultInsight is not null)
             {
-                if (!request.IsResumed)
+                if (!request.IsCardClosed)
                 {
                     PopoverInsight = resultInsight;
                     PopoverStatus = "";
@@ -394,7 +440,7 @@ public partial class TranslateViewModel
             else
             {
                 Status = Loc.T("VM_Translate_NoInsightsForPhrase", trimmed);
-                if (!request.IsResumed)
+                if (!request.IsCardClosed)
                 {
                     PopoverStatus = Status;
                     PopoverFailed = false;
@@ -412,7 +458,7 @@ public partial class TranslateViewModel
         ex =>
         {
             var errMsg = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, liveRoute);
-            if (!request.IsResumed)
+            if (!request.IsCardClosed)
             {
                 PopoverFailed = true;
                 PopoverStatus = errMsg;
@@ -436,8 +482,7 @@ public partial class TranslateViewModel
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return 0;
 
         var entry = History.Current;
-        var request = new ExtraRequest(entry, ++insightsGen);
-        activeInsightsRequest = request;
+        var request = StartRequest(entry, isForInsights: true);
         var effectiveFrom = EffectiveFrom(from);
 
         var options = InsightVariants.BuildRequest(BuildInsightOptions(effectiveFrom, to), insight, steering);
@@ -453,11 +498,11 @@ public partial class TranslateViewModel
         await RunExtraAsync(request, b => { insightsBusy = b; if (fromPopover) PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
             var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options, request.Token));
             if (disposed) return;
             if (request.Dismissed) return;
             var isShown = request.Gen == insightsGen;
-            if (request.IsResumed) fromPopover = false;
+            if (request.IsCardClosed) fromPopover = false;
             // after another entry was open, the list holds a new copy of the insight
             var insights = isShown ? ShownInsights() : (entry?.Insights ?? []);
             insight = FindUpdated(insights, insight)
@@ -466,7 +511,7 @@ public partial class TranslateViewModel
             if (!isShown && entry is not null) InsightTracker.Refresh(insight, entry.Output); // a missing word is not saved as such
 
             addedCount = InsightVariants.AddFrom(fetched, insight);
-            var isListEmptied = isShown && request.IsResumed && !insights.Contains(insight); // nothing was saved to restore it from
+            var isListEmptied = isShown && request.IsCardClosed && !insights.Contains(insight); // nothing was saved to restore it from
             if (addedCount > 0 && isListEmptied) Insights = insights = [.. insights, insight];
             if (addedCount > 0 && settings.SaveExtras) History.SaveInsights(entry, insights);
             if (!isShown) return;
@@ -489,13 +534,13 @@ public partial class TranslateViewModel
         },
         () =>
         {
-            if (fromPopover && !request.IsResumed) PopoverStatus = "";
+            if (fromPopover && !request.IsCardClosed) PopoverStatus = "";
             Status = Loc.T("VM_Translate_InsightsCancelled");
         },
         ex =>
         {
             var errMsg = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, liveRoute);
-            if (fromPopover && !request.IsResumed)
+            if (fromPopover && !request.IsCardClosed)
             {
                 PopoverFailed = true;
                 PopoverStatus = errMsg;

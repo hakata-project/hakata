@@ -34,6 +34,8 @@ public partial class InsightCard : UserControl
     /// <summary>The text box the user worked in before the card took the focus.</summary>
     TextBox? focusBeforeCard;
     bool isOpeningPhrase;
+    /// <summary>Tells after a request whether the card is still the one that asked.</summary>
+    int openCount;
     int popoverKbIndex = -1;
     MenuFlyout? openMenu;
 
@@ -257,6 +259,7 @@ public partial class InsightCard : UserControl
 
     void OnPopupOpened(object? sender, EventArgs e)
     {
+        openCount++;
         if (model is not null) model.IsPopoverOpen = true;
         isCtrlPressed = false;
         UpdateOutputUnderlineCursor();
@@ -596,7 +599,9 @@ public partial class InsightCard : UserControl
         if (model?.PopoverInsight is not { } insight) return;
         Pin();
         EnsurePopoverKeyboardFocus();
+        var asking = openCount;
         var added = await model.MoreInsightVariantsAsync(insight, steering, fromPopover: true);
+        if (asking != openCount) return;
         EnsurePopoverKeyboardFocus();
         if (added > 0 && IsOpen)
         {
@@ -621,8 +626,10 @@ public partial class InsightCard : UserControl
     async void OnRetryClick(object? sender, RoutedEventArgs e)
     {
         if (Retry is not { } retry) return;
-        await SafeUi.Guard(retry);
-        EnsurePopoverKeyboardFocus();
+        var retrying = SafeUi.Guard(retry);
+        var asking = openCount; // only now: the retry itself opens the card again
+        await retrying;
+        if (asking == openCount) EnsurePopoverKeyboardFocus();
     }
 
     // ---- the «⋯» menu -------------------------------------------------------

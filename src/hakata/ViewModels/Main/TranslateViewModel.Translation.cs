@@ -184,6 +184,7 @@ public sealed partial class TranslateViewModel
         insightsGen++;
         backTranslationGen++;
         applyInsightGen++;
+        CancelUnsavableRequests();
         if (wasApplying) coordinator.CancelApplyInsight();
         alternativesBusy = false;
         insightsBusy = false;
@@ -835,9 +836,14 @@ public sealed partial class TranslateViewModel
         }
     }
 
-    /// <summary>Stops the streaming run; whatever already arrived stays on screen.</summary>
+    /// <summary>Stops the streaming run and the requests of the shown entry; whatever already arrived stays on screen.
+    /// The requests of other entries go on.</summary>
     [RelayCommand]
-    void Stop() => Cancel();
+    void Stop()
+    {
+        CancelRun();
+        CancelRequests(runningRequests.FindAll(IsShown));
+    }
 
     /// <summary>Quietly loads Word Insights beside a finished translation when AutoInsights is enabled
     /// and the source fits within <see cref="AppSettings.AutoInsightsMaxChars"/>. Never blocks toolbar
@@ -849,15 +855,15 @@ public sealed partial class TranslateViewModel
         if (string.IsNullOrWhiteSpace(output)) return;
         var autoRoute = settings.InsightsRoute(startedRoute);
         if (IsQuietAutoInsightsSecretBlocked(source, output, autoRoute)) return;
-        var request = new ExtraRequest(entry, ++insightsGen) { IsQuiet = true };
-        activeInsightsRequest = request;
+        var request = StartRequest(entry, isForInsights: true);
+        request.IsQuiet = true;
         var effectiveFrom = EffectiveFrom(from);
         var options = BuildInsightOptions(effectiveFrom, to);
         try
         {
             autoInsightsBusy = true;
             var fetched = await BilledAsync(entry, source, output, autoRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, autoRoute, options));
+                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, autoRoute, options, request.Token));
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
             foreach (var item in fetched)
@@ -911,7 +917,7 @@ public sealed partial class TranslateViewModel
         }
         finally
         {
-            request.IsDone = true;
+            EndRequest(request);
             if (request.Gen == insightsGen)
             {
                 autoInsightsBusy = false;
@@ -939,12 +945,9 @@ public sealed partial class TranslateViewModel
     void CloseInsights()
     {
         var wasBusy = insightsBusy;
-        var wasAuto = autoInsightsBusy;
         var wasApplying = applyInsightBusy;
-        if ((wasBusy || wasAuto) && activeInsightsRequest is { } request) request.Dismissed = true;
-        insightsGen++;
+        DismissShownRequest(isForInsights: true);
         applyInsightGen++;
-        if (wasBusy || wasAuto) coordinator.CancelInsights();
         if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
         autoInsightsBusy = false;
@@ -977,7 +980,7 @@ public sealed partial class TranslateViewModel
     {
         CommitOutputEdit();
         var wasRecording = Dictation.IsRecording;
-        Cancel(speak: true, silentDictation: true, silentSpeak: true);
+        CancelRun(silentDictation: true, silentSpeak: true);
         shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
         IsBusy = false;
         OnPropertyChanged(nameof(IsStreamingToShown));
@@ -1002,7 +1005,15 @@ public sealed partial class TranslateViewModel
     [RelayCommand]
     void ClearAll() => ClearInput();
 
+    /// <summary>Cancels everything, also the requests of the entries that are not shown.</summary>
     public void Cancel(bool speak = true, bool silentDictation = false, bool silentSpeak = false)
+    {
+        CancelRun(speak, silentDictation, silentSpeak);
+        CancelRequests(runningRequests);
+    }
+
+    /// <summary>Cancels all but the requests for alternatives and insights.</summary>
+    void CancelRun(bool speak = true, bool silentDictation = false, bool silentSpeak = false)
     {
         if (Dictation.IsRecording) Dictation.DiscardRecording(silent: silentDictation);
         Dictation.Cancel(silent: silentDictation);

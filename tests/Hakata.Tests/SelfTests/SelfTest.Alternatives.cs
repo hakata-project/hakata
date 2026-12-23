@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -35,10 +36,19 @@ public partial class SelfTest
 
         public readonly Queue<WordInsight> Insights = new();
         public TaskCompletionSource<List<WordInsight>>? InsightsGate;
+        public TaskCompletionSource? TranslationGate;
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            if (TranslationGate is not null) await TranslationGate.Task.WaitAsync(ct);
+            yield return "Перевод.";
+        }
 
         public override Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to,
             CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            InsightsGate?.Task ?? Task.FromResult(new List<WordInsight> { Insights.Dequeue() });
+            InsightsGate?.Task.WaitAsync(ct) ?? Task.FromResult(new List<WordInsight> { Insights.Dequeue() });
 
         public void Answer(params string[] texts) =>
             Answers.Enqueue(() => Task.FromResult(("Neutral.", texts.Select(t => new Alternative { Text = t }).ToList())));
@@ -48,7 +58,7 @@ public partial class SelfTest
             Action<TokenUsage>? onUsage = null)
         {
             Requests.Add(options);
-            return Answers.Dequeue()();
+            return Answers.Dequeue()().WaitAsync(ct);
         }
     }
 
@@ -656,6 +666,334 @@ public partial class SelfTest
             Assert.False(vm.IsExtraBusy);
         });
     }
+
+    // ---- several requests at once ------------------------------------------------
+
+    static readonly TimeSpan CancelTimeout = TimeSpan.FromSeconds(5);
+
+    static TaskCompletionSource<(string, List<Alternative>)> HoldNextAnswer(AlternativesProvider stub)
+    {
+        var gate = new TaskCompletionSource<(string, List<Alternative>)>();
+        stub.Answers.Enqueue(() => gate.Task);
+        return gate;
+    }
+
+    static void Release(TaskCompletionSource<(string, List<Alternative>)> gate, string text) =>
+        gate.SetResult(("Neutral.", [new Alternative { Text = text }]));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Alternatives_AskedForTwoEntries_BothAnswersAreKept(bool isFirstAnsweredFirst) => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        var other = lastAlternativesOther!;
+        var firstGate = HoldNextAnswer(stub);
+        var first = vm.AlternativesAsync();
+        vm.History.SelectedEntry = other;
+        var secondGate = HoldNextAnswer(stub);
+        var second = vm.MoreAlternativesAsync();
+        if (isFirstAnsweredFirst)
+        {
+            Release(firstGate, "А");
+            await first;
+            Assert.True(vm.IsExtraBusy); // the shown entry still waits for its own answer
+            Assert.Equal(["Здравствуй."], TextsOf(vm.Alternatives));
+        }
+        Release(secondGate, "Салют.");
+        await second;
+        if (!isFirstAnsweredFirst) Release(firstGate, "А");
+        await first;
+
+        Assert.False(vm.IsExtraBusy);
+        Assert.Equal(["Здравствуй.", "Салют."], TextsOf(vm.Alternatives));
+        Assert.Equal(["Здравствуй.", "Салют."], TextsOf(other.Alternatives));
+        Assert.Equal(["А"], TextsOf(entry.Alternatives));
+    });
+
+    [Theory]
+    [InlineData("scan")]
+    [InlineData("phrase")]
+    [InlineData("more")]
+    public Task Insights_AskedForTwoEntries_BothAnswersAreKept(string kind) => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        var other = lastAlternativesOther!;
+        var firstGate = stub.InsightsGate = new();
+        Task first = kind switch
+        {
+            "scan" => vm.RefreshInsightsAsync(),
+            "phrase" => vm.InsightsForPhraseAsync("gave", fromOutput: false),
+            _ => vm.MoreInsightVariantsAsync(vm.Insights[0]),
+        };
+        vm.History.SelectedEntry = other;
+        var secondGate = stub.InsightsGate = new();
+        var second = vm.InsightsAsync();
+        firstGate.SetResult([kind == "phrase" ? NewInsight("gave", "дал", "предложил") : NewInsight("advice", "совет", "подсказку")]);
+        await first;
+        Assert.True(vm.IsExtraBusy);
+        secondGate.SetResult([NewInsight("Hi", "Привет", "Салют")]);
+        await second;
+
+        Assert.Equal("Hi", Assert.Single(vm.Insights).Word);
+        Assert.Equal("Hi", Assert.Single(other.Insights).Word);
+        Assert.Contains(entry.Insights.SelectMany(i => i.Alternatives), a => a.Text == (kind == "phrase" ? "предложил" : "подсказку"));
+        Assert.DoesNotContain(entry.Insights, i => i.Word == "Hi");
+    }, NewInsight("advice", "совет", "рекомендацию"));
+
+    [Fact]
+    public Task Requests_ForTwoEntries_ReturnToTheFirst_CloseCancelsOnlyIt() => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        var other = lastAlternativesOther!;
+        HoldNextAnswer(stub);
+        var firstAlternatives = vm.AlternativesAsync();
+        vm.History.SelectedEntry = other;
+        var secondGate = HoldNextAnswer(stub);
+        var secondAlternatives = vm.MoreAlternativesAsync();
+        vm.History.SelectedEntry = entry;
+        Assert.True(vm.IsExtraBusy);
+        Assert.True(vm.AlternativesVisible);
+
+        vm.CloseAlternativesCommand.Execute(null);
+        await firstAlternatives.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        Assert.False(vm.IsExtraBusy);
+        Assert.Empty(entry.Alternatives);
+
+        vm.History.SelectedEntry = other;
+        Assert.True(vm.IsExtraBusy);
+        Release(secondGate, "Салют.");
+        await secondAlternatives;
+        Assert.Equal(["Здравствуй.", "Салют."], TextsOf(vm.Alternatives));
+    });
+
+    [Theory]
+    [InlineData("translate", true)]
+    [InlineData("translate", false)]
+    [InlineData("new", true)]
+    [InlineData("new", false)]
+    [InlineData("stop", false)]
+    [InlineData("escape", false)]
+    public Task Requests_AnotherActionMeanwhile_AnswersAreKept(string action, bool isEntryShown) => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        var alternativesGate = HoldNextAnswer(stub);
+        var alternatives = vm.AlternativesAsync();
+        if (!isEntryShown) vm.History.SelectedEntry = lastAlternativesOther;
+        if (action == "new") vm.ClearInputCommand.Execute(null);
+        else
+        {
+            if (action != "translate") stub.TranslationGate = new();
+            vm.InputText = "Good morning";
+            var translation = vm.TranslateAsync();
+            if (action == "stop") vm.StopCommand.Execute(null);
+            if (action == "escape") Assert.True(await vm.HandleShortcutAsync(ShortcutKey.Escape, ctrl: false, shift: false));
+            await translation.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        }
+        Assert.False(vm.IsBusy);
+        Assert.False(vm.IsExtraBusy);
+        Release(alternativesGate, "А");
+        await alternatives;
+
+        Assert.Empty(vm.Alternatives);
+        Assert.False(vm.AlternativesVisible);
+        Assert.Equal(["А"], TextsOf(entry.Alternatives));
+    });
+
+    [Theory]
+    [InlineData("entry")]
+    [InlineData("translate")]
+    public Task Requests_AnotherEntryStillWaits_ButtonsWork(string next) => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        HoldNextAnswer(stub);
+        stub.InsightsGate = new();
+        var alternatives = vm.AlternativesCommand.ExecuteAsync(null);
+        await ShowNextAsync();
+        Assert.True(vm.AlternativesCommand.CanExecute(null));
+        Assert.True(vm.MoreAlternativesCommand.CanExecute(null));
+        HoldNextAnswer(stub);
+        var more = vm.MoreAlternativesCommand.ExecuteAsync(null);
+        Assert.True(vm.IsExtraBusy);
+        Assert.False(vm.MoreAlternativesCommand.CanExecute(null));
+        vm.CloseAlternativesCommand.Execute(null);
+        await more.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+
+        vm.History.SelectedEntry = entry;
+        vm.StopCommand.Execute(null);
+        await alternatives.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        var insights = vm.InsightsCommand.ExecuteAsync(null);
+        vm.History.SelectedEntry = null;
+        await ShowNextAsync();
+        Assert.True(vm.InsightsCommand.CanExecute(null));
+        Assert.True(vm.RefreshInsightsCommand.CanExecute(null));
+        vm.Cancel();
+        await insights.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+
+        async Task ShowNextAsync()
+        {
+            if (next == "entry") vm.History.SelectedEntry = lastAlternativesOther;
+            else
+            {
+                vm.InputText = "Good morning";
+                await vm.TranslateAsync();
+            }
+        }
+    });
+
+    [AvaloniaFact]
+    public Task Insights_AutoScan_AnsweredAfterTheNextTranslation_IsKept() => WithAlternatives(async (vm, stub, _, _) =>
+    {
+        lastAlternativesSettings!.AutoInsights = true;
+        var gate = stub.InsightsGate = new();
+        vm.InputText = "Useful advice";
+        await vm.TranslateAsync();
+        var first = vm.History.Current!;
+        stub.InsightsGate = new();
+        vm.InputText = "Good morning";
+        await vm.TranslateAsync();
+        var second = vm.History.Current!;
+        Assert.NotSame(first, second);
+
+        gate.SetResult([NewInsight("advice", "совет", "подсказку")]);
+        await WaitForAsync(() => first.Insights.Count > 0);
+        Assert.Empty(vm.Insights);
+        stub.InsightsGate.SetResult([NewInsight("morning", "утро", "день")]);
+        await WaitForAsync(() => second.Insights.Count > 0);
+        Assert.Equal("advice", Assert.Single(first.Insights).Word);
+        Assert.Equal("morning", Assert.Single(vm.Insights).Word);
+    });
+
+    static async Task WithWorkspace(TranslateViewModel vm, Func<Window, Task> body)
+    {
+        var host = new Window { Width = 1000, Height = 900, Content = new TranslationWorkspace { DataContext = vm } };
+        host.Show();
+        try
+        {
+            host.Activate();
+            Settle(host);
+            await body(host);
+        }
+        finally { host.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("new")]
+    [InlineData("type")]
+    [InlineData("translate")]
+    [InlineData("close")]
+    public Task WordCard_ClosedByANewText_KeepsItsRequest_ClosedByTheUser_CancelsIt(string action) => WithAlternatives((vm, stub, entry, _) =>
+        WithWorkspace(vm, async host =>
+        {
+            var gate = stub.InsightsGate = new();
+            await OpenPinned(host, vm.Insights[0]);
+            ClickOn(host, InCard<Button>(host, "MoreVariantsButton"));
+            Assert.True(vm.PopoverBusy);
+
+            if (action == "new") vm.ClearInputCommand.Execute(null);
+            else if (action == "type") vm.InputText = "Good morning";
+            else if (action == "translate") await vm.TranslateAsync();
+            else CardOf(host).Close();
+            await WaitUi(host);
+            Assert.False(CardOf(host).IsOpen);
+            Assert.False(vm.PopoverBusy);
+            Assert.Equal(action == "type", vm.IsExtraBusy);
+
+            gate.SetResult([NewInsight("advice", "совет", "подсказку")]);
+            await vm.WhenIdleAsync();
+            await WaitUi(host);
+            Assert.False(vm.IsExtraBusy);
+            Assert.Equal(action == "close" ? ["рекомендацию"] : ["рекомендацию", "подсказку"], TextsOf(Assert.Single(entry.Insights).Alternatives));
+        }), NewInsight("advice", "совет", "рекомендацию"));
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task WordCard_OpenOnAnotherEntry_AnswerForTheFirstOneLeavesTheFocusAlone(bool isRetry) => WithAlternatives((vm, stub, entry, _) =>
+        WithWorkspace(vm, async host =>
+        {
+            var other = lastAlternativesOther!;
+            other.Insights = [NewInsight("Hi", "Привет", "Салют")];
+            if (isRetry)
+            {
+                stub.InsightsGate = new();
+                stub.InsightsGate.SetException(new HttpRequestException("boom"));
+                await CardOf(host).OpenForPhraseAsync(fromOutput: false, 0, 2,
+                    () => vm.InsightsForPhraseAsync("He", fromOutput: false, openCard: false));
+                await WaitUi(host);
+                Assert.True(vm.PopoverFailed);
+            }
+            else await OpenPinned(host, vm.Insights[0]);
+            var gate = stub.InsightsGate = new();
+            ClickOn(host, InCard<Button>(host, isRetry ? "RetryPopoverButton" : "MoreVariantsButton"));
+            Assert.True(vm.PopoverBusy);
+
+            vm.History.SelectedEntry = other;
+            await WaitUi(host);
+            CardOf(host).Close();
+            await OpenPinned(host, vm.Insights[0]);
+            var elsewhere = host.GetVisualDescendants().OfType<Button>().First(b => b.Command == vm.AlternativesCommand);
+            elsewhere.Focus();
+            await WaitUi(host);
+            Assert.True(CardOf(host).IsOpen);
+            Assert.Same(elsewhere, host.FocusManager!.GetFocusedElement());
+
+            gate.SetResult([NewInsight(isRetry ? "He" : "advice", isRetry ? "Он" : "совет", "подсказку")]);
+            await vm.WhenIdleAsync();
+            await WaitUi(host);
+            Assert.True(CardOf(host).IsOpen);
+            Assert.Same(elsewhere, host.FocusManager!.GetFocusedElement());
+            Assert.Contains(entry.Insights.SelectMany(i => i.Alternatives), a => a.Text == "подсказку");
+        }), NewInsight("advice", "совет", "рекомендацию"));
+
+    static async Task WaitForAsync(Func<bool> isReady)
+    {
+        for (var i = 0; i < 200 && !isReady(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(isReady());
+    }
+
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("cancel")]
+    [InlineData("dispose")]
+    public Task Requests_StopEndsTheShownOnes_ClosingEndsAll(string action) => WithAlternatives(async (vm, stub, entry, _) =>
+    {
+        var firstGate = HoldNextAnswer(stub);
+        var first = vm.AlternativesAsync();
+        vm.History.SelectedEntry = lastAlternativesOther;
+        HoldNextAnswer(stub);
+        var second = vm.MoreAlternativesAsync();
+
+        if (action == "stop") vm.StopCommand.Execute(null);
+        else if (action == "cancel") vm.Cancel();
+        else vm.Dispose();
+        await second.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        if (action == "stop")
+        {
+            Assert.Equal(Loc.T("VM_Translate_AlternativesCancelled"), vm.Status);
+            Assert.False(first.IsCompleted);
+            Release(firstGate, "А");
+        }
+        await first.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        await vm.WhenIdleAsync().WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        Assert.Equal(action == "stop" ? ["А"] : [], TextsOf(entry.Alternatives));
+        Assert.Equal(["Здравствуй."], TextsOf(lastAlternativesOther!.Alternatives));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Request_WhoseAnswerCannotBeSaved_EndsWhenTheUserLeaves(bool isDeleted) => WithAlternatives(async (vm, stub, _, _) =>
+    {
+        if (!isDeleted) vm.LoadFromQuickTranslate("He gave me advice.", "en", "ru", null, FirstWording);
+        HoldNextAnswer(stub);
+        var request = vm.AlternativesAsync();
+        if (isDeleted)
+        {
+            vm.History.DeleteSelectedCommand.Execute(null);
+            vm.History.DeleteSelectedCommand.Execute(null); // confirms
+            Assert.False(request.IsCompleted);
+        }
+        vm.History.SelectedEntry = lastAlternativesOther;
+        await request.WaitAsync(CancelTimeout, TestContext.Current.CancellationToken);
+        Assert.Equal(["Здравствуй."], TextsOf(vm.Alternatives));
+    });
+
     [ThreadStatic] static AppSettings? lastAlternativesSettings;
     [ThreadStatic] static HistoryEntry? lastAlternativesOther;
 

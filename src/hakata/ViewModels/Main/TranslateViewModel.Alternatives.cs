@@ -55,8 +55,9 @@ public partial class TranslateViewModel
             row.IsActive = string.Equals(row.Text.Trim(), OutputText.Trim(), StringComparison.Ordinal);
     }
 
-    /// <summary>Shows or hides the card. A request is sent only when there are no alternatives yet.</summary>
-    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
+    /// <summary>Shows or hides the card. A request is sent only when there are no alternatives yet.
+    /// Concurrent, like the other request commands: it must work while another entry still waits for its answer.</summary>
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled), AllowConcurrentExecutions = true)]
     public async Task AlternativesAsync()
     {
         if (IsBusy || IsExtraBusy) return;
@@ -66,7 +67,7 @@ public partial class TranslateViewModel
     }
 
     /// <summary>Adds new alternatives to the ones shown. Also repeats a failed request.</summary>
-    [RelayCommand(CanExecute = nameof(ExtrasEnabled))]
+    [RelayCommand(CanExecute = nameof(ExtrasEnabled), AllowConcurrentExecutions = true)]
     public async Task MoreAlternativesAsync()
     {
         if (IsBusy || IsExtraBusy) return;
@@ -80,8 +81,7 @@ public partial class TranslateViewModel
         var entry = History.Current;
         if (unsavedOriginal.Length == 0) // kept also for an entry in the history: it may get deleted
             unsavedOriginal = AlternativeRows.Find(row => row.IsOriginal)?.Text ?? (OriginalTranslation.Length > 0 ? OriginalTranslation : output);
-        var request = new ExtraRequest(entry, ++alternativesGen);
-        activeAlternativesRequest = request;
+        var request = StartRequest(entry, isForInsights: false);
         var known = Alternatives;
         var knownStyle = alternativesStyle;
         AlternativesVisible = true;
@@ -97,7 +97,7 @@ public partial class TranslateViewModel
         await RunExtraAsync(request, b => alternativesBusy = b, () => request.Gen == alternativesGen, async () =>
         {
             var (description, items) = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u, routeOverride, options));
+                u => coordinator.AlternativesAsync(source, output, effectiveFrom, to, u, routeOverride, options, request.Token));
             if (disposed) return;
             var added = items.Where(item => knownTexts.Add(item.Text.Trim())).ToList();
             List<Alternative> all = [.. known, .. added];
@@ -132,9 +132,7 @@ public partial class TranslateViewModel
     void CloseAlternatives()
     {
         var wasBusy = alternativesBusy;
-        if (wasBusy && activeAlternativesRequest is { } request) request.Dismissed = true;
-        alternativesGen++;
-        if (wasBusy) coordinator.CancelAlternatives();
+        DismissShownRequest(isForInsights: false);
         alternativesBusy = false;
         UpdateExtraBusy();
         AlternativesVisible = false;
@@ -258,10 +256,8 @@ public partial class TranslateViewModel
         var wasApplying = applyInsightBusy;
         if (insightsBusy) Status = Loc.T("VM_Translate_InsightsCancelled");
         else if (wasApplying) Status = Loc.T("VM_Translate_VariantApplyCancelled");
-        if (wasInsights && activeInsightsRequest is { } request) request.Dismissed = true;
-        insightsGen++;
+        DismissShownRequest(isForInsights: true);
         applyInsightGen++;
-        if (wasInsights) coordinator.CancelInsights();
         if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
         autoInsightsBusy = false;

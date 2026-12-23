@@ -118,7 +118,7 @@ public sealed class TranslationCoordinator(
         finally { Exit(); }
     }
 
-    /// <summary>Cancels whatever is running; the next run starts a fresh token.</summary>
+    /// <summary>Cancels whatever is running, except requests with their own token; the next run starts a fresh token.</summary>
     public void Cancel()
     {
         CancellationTokenSource?[] snapshot;
@@ -127,7 +127,6 @@ public sealed class TranslationCoordinator(
         Cts.SafeCancel(snapshot);
     }
 
-    public void CancelAlternatives() => CancelSlot(altSlot);
     public void CancelInsights() => CancelSlot(insightsSlot);
     public void CancelApplyInsight() => CancelSlot(applyInsightSlot);
     public void CancelBackTranslation() => CancelSlot(backTranslateSlot);
@@ -326,10 +325,15 @@ public sealed class TranslationCoordinator(
     static void LogFailure(string action, ProviderRoute route, Exception ex) =>
         Log.Warn($"{action} failed, model {route.Model} at {ProviderErrors.Host(route.BaseUrl)}", ex);
 
-    Task<T> RunExtraAsync<T>(string action, CtsSlot slot, ProviderRoute route, Func<CancellationToken, Task<T>> work) =>
+    /// <summary>A request with <paramref name="ownToken"/> ends only by that token: a new translation, another request of the
+    /// same kind and <see cref="Cancel"/> leave it running.</summary>
+    Task<T> RunExtraAsync<T>(string action, CtsSlot slot, ProviderRoute route, Func<CancellationToken, Task<T>> work,
+        CancellationToken ownToken = default) =>
         TrackAsync(async () =>
         {
-            using var runCts = BeginExtra(slot);
+            using var runCts = ownToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(ownToken)
+                : BeginExtra(slot);
             try { return await work(runCts.Token); }
             catch (Exception ex) when (!runCts.IsCancellationRequested)
             {
@@ -341,17 +345,18 @@ public sealed class TranslationCoordinator(
 
     public Task<(string Description, List<Alternative> Items)> AlternativesAsync(
         string source, string existing, string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null,
-        AlternativeRequestOptions? options = null) =>
+        AlternativeRequestOptions? options = null, CancellationToken ownToken = default) =>
         RunExtraAsync("alternatives", altSlot, routeOverride ?? settings.Route(settings.Tier), ct =>
-            provider.AlternativesWithOptionsAsync(source, existing, from, to, options ?? new AlternativeRequestOptions(), routeOverride, ct, onUsage));
+            provider.AlternativesWithOptionsAsync(source, existing, from, to, options ?? new AlternativeRequestOptions(), routeOverride, ct, onUsage), ownToken);
 
     public Task<List<WordInsight>> InsightsAsync(string source, string output, string from, string to,
-        Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, InsightRequestOptions? insightOptions = null) =>
+        Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, InsightRequestOptions? insightOptions = null,
+        CancellationToken ownToken = default) =>
         RunExtraAsync("word insights", insightsSlot, routeOverride ?? settings.Route(settings.Tier), ct => insightOptions is not null
             ? provider.InsightsWithOptionsAsync(source, output, from, to, insightOptions, routeOverride, ct, onUsage)
             : routeOverride is not null
                 ? provider.InsightsWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage)
-                : provider.InsightsAsync(source, output, from, to, ct, onUsage));
+                : provider.InsightsAsync(source, output, from, to, ct, onUsage), ownToken);
 
     public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant,
         string from, string to, Action<TokenUsage>? onUsage = null, ProviderRoute? routeOverride = null, string targetSpot = "") =>

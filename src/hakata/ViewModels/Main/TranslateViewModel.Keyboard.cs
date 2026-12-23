@@ -184,7 +184,7 @@ public partial class TranslateViewModel
         {
             if (IsBusy || IsExtraBusy || Dictation.IsRecording || Dictation.IsTranscribing || Speak.IsSpeaking || Speak.IsExporting)
             {
-                Cancel();
+                Stop();
                 return true;
             }
         }
