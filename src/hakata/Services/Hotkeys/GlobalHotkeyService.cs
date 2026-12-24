@@ -73,7 +73,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
     bool rawInputRegistered;
     bool hookAttached;
     bool singleInstanceSubscribed;
-    bool cKeyDown;
+    bool cKeyDown; // or Insert, see Win32Input.IsCopyShortcut
     long cKeyDownAt;
     IntPtr cKeyDownForeground;
     uint lastObservedClipboardSeq;
@@ -846,7 +846,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
     {
         if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
         if (!Win32Input.TryGetRawKeyboard(lParam, out var device, out var vKey, out var flags)) return;
-        if (vKey != Win32Input.VK_C) return;
+        if (vKey is not (Win32Input.VK_C or Win32Input.VK_INSERT)) return;
 
         if ((flags & Win32Input.RI_KEY_BREAK) != 0)
         {
@@ -872,7 +872,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return;
         }
 
-        if (IsOwnProcessWindow(foreground) || !Win32Input.IsCleanCtrlDown()) return;
+        if (IsOwnProcessWindow(foreground) || !Win32Input.AreCopyModifiersDown(vKey)) return;
 
         cKeyDown = true;
         cKeyDownAt = nowTick;
@@ -880,6 +880,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
         var seq = Win32Input.GetClipboardSequenceNumber();
         var now = DateTimeOffset.UtcNow;
+        ctrlCTracker.SetShortcut(vKey, shift: Win32Input.IsKeyCurrentlyDown(Win32Input.VK_SHIFT));
         if (!ctrlCTracker.OnPress(seq, foreground, now, out var seqBeforeFirst, out var seqAtSecond)) return;
 
         // Snapshot press #1's clipboard digest only when it actually came from press #1 (or later),

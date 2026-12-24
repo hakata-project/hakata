@@ -139,6 +139,7 @@ public sealed class DoubleCtrlCTracker
     DateTimeOffset lastPressAt = DateTimeOffset.MinValue;
     uint seqBeforeFirst;
     IntPtr firstForeground;
+    (ushort Key, bool Shift) shortcut;
     DateTimeOffset suppressUntil = DateTimeOffset.MinValue;
 
     public DoubleCtrlCTracker(TimeSpan? minInterval = null, TimeSpan? maxInterval = null)
@@ -162,6 +163,19 @@ public sealed class DoubleCtrlCTracker
     {
         lock (gate)
         {
+            lastPressAt = DateTimeOffset.MinValue;
+            firstForeground = IntPtr.Zero;
+        }
+    }
+
+    /// <summary>Call it before <see cref="OnPress(uint, IntPtr, DateTimeOffset, out uint, out uint)"/>. Two different
+    /// shortcuts are not a double press: in a terminal Ctrl+Shift+C copies and Ctrl+C right after it stops the program.</summary>
+    public void SetShortcut(ushort key, bool shift)
+    {
+        lock (gate)
+        {
+            if (shortcut == (key, shift)) return;
+            shortcut = (key, shift);
             lastPressAt = DateTimeOffset.MinValue;
             firstForeground = IntPtr.Zero;
         }

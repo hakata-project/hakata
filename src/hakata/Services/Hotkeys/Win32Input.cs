@@ -15,6 +15,7 @@ internal static class Win32Input
     internal const uint WM_CLIPBOARDUPDATE = 0x031D;
     internal const uint MOD_NOREPEAT = 0x4000;
     internal const ushort VK_C = 0x43;
+    internal const ushort VK_INSERT = 0x2D;
     internal const ushort RI_KEY_BREAK = 0x0001;
 
     const uint INPUT_KEYBOARD = 1;
@@ -31,7 +32,7 @@ internal static class Win32Input
     const uint RIDEV_REMOVE = 0x00000001;
     const uint RIDEV_INPUTSINK = 0x00000100;
 
-    const ushort VK_SHIFT = 0x10;
+    internal const ushort VK_SHIFT = 0x10;
     const ushort VK_CONTROL = 0x11;
     const ushort VK_MENU = 0x12; // Alt
     const ushort VK_LSHIFT = 0xA0;
@@ -516,12 +517,13 @@ internal static class Win32Input
         return true;
     }
 
-    internal static bool IsCleanCtrlDown() =>
-        IsKeyDown(VK_CONTROL) &&
-        !IsKeyDown(VK_MENU) &&
-        !IsKeyDown(VK_SHIFT) &&
-        !IsKeyDown(VK_LWIN) &&
-        !IsKeyDown(VK_RWIN);
+    internal static bool AreCopyModifiersDown(ushort vKey) =>
+        IsCopyShortcut(vKey, ctrl: IsKeyDown(VK_CONTROL), shift: IsKeyDown(VK_SHIFT),
+            altOrWin: IsKeyDown(VK_MENU) || IsKeyDown(VK_LWIN) || IsKeyDown(VK_RWIN));
+
+    /// <summary>Ctrl+C, Ctrl+Shift+C (terminals) or Ctrl+Insert.</summary>
+    internal static bool IsCopyShortcut(ushort vKey, bool ctrl, bool shift, bool altOrWin) =>
+        ctrl && !altOrWin && (vKey == VK_C || (vKey == VK_INSERT && !shift));
 
     internal static bool IsKeyCurrentlyDown(int vKey) => IsKeyDown(vKey);
 

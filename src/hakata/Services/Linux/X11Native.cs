@@ -49,6 +49,7 @@ internal static class X11Native
     public const nuint XK_Control_L = 0xffe3;
     public const nuint XK_v = 0x0076;
     public const nuint XK_c = 0x0063;
+    public const nuint XK_Insert = 0xff63;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct XErrorEvent

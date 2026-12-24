@@ -194,6 +194,28 @@ public partial class SelfTest
     }
 
     [Fact]
+    public void DoubleCtrlCTrackerNeedsTheSameShortcutTwice()
+    {
+        const ushort c = 0x43;
+        var tracker = new DoubleCtrlCTracker();
+        var t0 = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        bool Press(bool shift, int ms)
+        {
+            tracker.SetShortcut(c, shift);
+            return tracker.OnPress(1, t0.AddMilliseconds(ms), out _);
+        }
+
+        // Ctrl+Shift+C copies in a terminal, Ctrl+C stops the program
+        Assert.False(Press(shift: true, 0));
+        Assert.False(Press(shift: false, 300));
+        // The last press still counts as the first one
+        Assert.True(Press(shift: false, 600));
+
+        Assert.False(Press(shift: true, 2000));
+        Assert.True(Press(shift: true, 2300));
+    }
+
+    [Fact]
     public async Task QuickTranslateViewModelTranslatesSwapsAndEmitsActions()
     {
         var settings = new AppSettings
@@ -2326,6 +2348,25 @@ public partial class SelfTest
         detector.SuppressFor(TimeSpan.FromMilliseconds(600), t0 + TimeSpan.FromMilliseconds(200));
         detector.SeedCopy("second", t0 + TimeSpan.FromMilliseconds(250));
         Assert.True(detector.OnClipboardText("second", t0 + TimeSpan.FromMilliseconds(500)));
+    }
+
+    [Fact]
+    public void Windows_CopyShortcuts()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Raw keyboard input is Windows-only");
+            return;
+        }
+
+        Assert.True(Win32Input.IsCopyShortcut(Win32Input.VK_C, ctrl: true, shift: false, altOrWin: false));
+        Assert.True(Win32Input.IsCopyShortcut(Win32Input.VK_C, ctrl: true, shift: true, altOrWin: false));
+        Assert.True(Win32Input.IsCopyShortcut(Win32Input.VK_INSERT, ctrl: true, shift: false, altOrWin: false));
+
+        Assert.False(Win32Input.IsCopyShortcut(Win32Input.VK_C, ctrl: false, shift: false, altOrWin: false));
+        Assert.False(Win32Input.IsCopyShortcut(Win32Input.VK_C, ctrl: true, shift: false, altOrWin: true));
+        Assert.False(Win32Input.IsCopyShortcut(Win32Input.VK_INSERT, ctrl: false, shift: true, altOrWin: false)); // paste
+        Assert.False(Win32Input.IsCopyShortcut(Win32Input.VK_INSERT, ctrl: true, shift: true, altOrWin: false));
     }
 
     [AvaloniaFact]

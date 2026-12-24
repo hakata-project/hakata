@@ -188,6 +188,8 @@ public sealed class LinuxX11XvfbIntegrationTests
             Assert.True(first.PressedAt <= first.At);
             Assert.Equal(first.PressedAt, writtenByTheApp.PressedAt);
             Assert.True(pressedAgain.PressedAt > writtenByTheApp.At);
+            var withInsert = await CopyAsync("3+", X11Native.XK_Insert);
+            Assert.True(withInsert.PressedAt > pressedAgain.At);
 
             await SetLayoutAsync("us,us(dvorak)", ct);
             await Task.Delay(300, ct);
@@ -200,6 +202,7 @@ public sealed class LinuxX11XvfbIntegrationTests
             await SetLayoutAsync("us", ct);
             SetKey(keys, X11Native.XK_c, false);
             SetKey(keys, 'i', false);
+            SetKey(keys, X11Native.XK_Insert, false);
             _ = X11Native.XCloseDisplay(keys);
             StopAll(owners);
         }

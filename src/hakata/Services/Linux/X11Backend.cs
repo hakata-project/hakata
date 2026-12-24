@@ -22,7 +22,7 @@ internal interface IX11Backend : IDisposable
     event Action? HotkeyPressed;
 
     /// <summary>The CLIPBOARD selection got a new owner (a copy happened). Arguments are the signal arrival time and the
-    /// last press of C, null when the keyboard layout has no C.</summary>
+    /// last press of C or Insert, null when the keyboard layout has no C.</summary>
     event Action<DateTimeOffset, DateTimeOffset?>? ClipboardChanged;
 
     bool HasClipboardMonitoring { get; }
@@ -172,7 +172,7 @@ internal sealed class X11Backend : IX11Backend
     nuint clipboardTime;
     bool hotkeyDown;
     readonly byte[] keymap = new byte[32];
-    bool copyKeyHeld; // C has been down ever since the last reported clipboard change
+    bool copyKeyHeld; // C or Insert has been down ever since the last reported clipboard change
     long lastClipboardRaise;
     byte[] copyKeycodes = [];
     bool copyKeyDown;
@@ -567,7 +567,8 @@ internal sealed class X11Backend : IX11Backend
         copyKeyDown = down;
     }
 
-    /// <summary>C sits on another key in some layouts, and any of the user's layouts can be the active one.</summary>
+    /// <summary>The keys of Ctrl+C and Ctrl+Insert. C sits on another key in some layouts, and any of the user's layouts
+    /// can be the active one.</summary>
     void RefreshCopyKeycodes()
     {
         const int maxLayouts = 4;
@@ -582,6 +583,9 @@ internal sealed class X11Backend : IX11Backend
                 break;
             }
         }
+        var insert = X11Native.XKeysymToKeycode(display, X11Native.XK_Insert);
+        if (codes.Count > 0 && insert != 0) // without a known C no press can be required, see ClipboardChanged
+            codes.Add(insert);
         copyKeycodes = [.. codes];
     }
 
