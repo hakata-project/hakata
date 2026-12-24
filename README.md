@@ -137,11 +137,19 @@ Hakata runs one instance per profile; a second launch brings the running window 
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Translate, from anywhere |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Focus the source box |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | New translation |
-| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste into the source box |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the translation |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Swap languages |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd> | Toggle the history sidebar |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Jump to preset 1–9 (numpad works too) |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Next preset |
-| <kbd>Esc</kbd> | Cancel the run, or drop a recording |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
+| <kbd>Delete</kbd> | Delete the selected history entry |
+| <kbd>Ctrl</kbd>+Click | Re-render audio (bypass the cache) |
+| <kbd>Alt</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd> | Star a row / clear search in pickers |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> | Open Quick Translate popup |
+| <kbd>Ctrl</kbd>+<kbd>I</kbd> | Key nuances |
+| <kbd>Esc</kbd> | Cancel the run, recording, or playback |
 
 On macOS, press <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>. The one exception is the global hotkey: it is <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>T</kbd>.
 
