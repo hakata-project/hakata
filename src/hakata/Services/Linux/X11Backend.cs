@@ -21,8 +21,9 @@ internal interface IX11Backend : IDisposable
 {
     event Action? HotkeyPressed;
 
-    /// <summary>The CLIPBOARD selection got a new owner (a copy happened). Argument is the signal arrival time.</summary>
-    event Action<DateTimeOffset>? ClipboardChanged;
+    /// <summary>The CLIPBOARD selection got a new owner (a copy happened). Arguments are the signal arrival time and the
+    /// last press of C, null when the keyboard layout has no C.</summary>
+    event Action<DateTimeOffset, DateTimeOffset?>? ClipboardChanged;
 
     bool HasClipboardMonitoring { get; }
     bool CanSynthesizeInput { get; }
@@ -173,6 +174,9 @@ internal sealed class X11Backend : IX11Backend
     readonly byte[] keymap = new byte[32];
     bool copyKeyHeld; // C has been down ever since the last reported clipboard change
     long lastClipboardRaise;
+    byte[] copyKeycodes = [];
+    bool copyKeyDown;
+    DateTimeOffset copyKeyPressedAt; // only presses seen by WatchCopyKey
     PendingConversion? pending;
     volatile bool stopping;
     bool disposed;
@@ -185,7 +189,7 @@ internal sealed class X11Backend : IX11Backend
     }
 
     public event Action? HotkeyPressed;
-    public event Action<DateTimeOffset>? ClipboardChanged;
+    public event Action<DateTimeOffset, DateTimeOffset?>? ClipboardChanged;
 
     public bool HasClipboardMonitoring => hasXfixes;
     public bool CanSynthesizeInput => hasXtest;
@@ -271,7 +275,10 @@ internal sealed class X11Backend : IX11Backend
         atomCardinal = Intern("CARDINAL");
 
         lock (gate)
+        {
             RefreshLockMasks();
+            RefreshCopyKeycodes();
+        }
 
         X11Native.XFlush(display);
         return true;
@@ -393,6 +400,7 @@ internal sealed class X11Backend : IX11Backend
         if (ev.map_request == X11Native.MappingPointer)
             return;
         X11Native.XRefreshKeyboardMapping(ref ev);
+        RefreshCopyKeycodes();
 
         // The server also sends this whenever another keyboard becomes the active one, usually with an identical map and
         // right as its first key goes down: releasing the grab then would leak the hotkey to the focused app.
@@ -463,11 +471,13 @@ internal sealed class X11Backend : IX11Backend
             {
                 var raiseHotkey = false;
                 var raiseClipboard = false;
+                var watchCopyKey = false;
+                DateTimeOffset? copyKeyPress = null;
                 lock (gate)
                 {
                     if (disposed) return;
-                    if (copyKeyHeld && !IsCopyKeyDown())
-                        copyKeyHeld = false;
+                    if (copyKeyHeld || IsSecondCopyPossible())
+                        WatchCopyKey();
                     while (X11Native.XPending(display) > 0)
                     {
                         X11Native.XNextEvent(display, out var ev);
@@ -514,26 +524,29 @@ internal sealed class X11Backend : IX11Backend
 
                     if (raiseClipboard)
                     {
+                        WatchCopyKey();
                         if (copyKeyHeld && Stopwatch.GetElapsedTime(lastClipboardRaise) > SameCopyWindow)
                         {
                             raiseClipboard = false;
                         }
                         else
                         {
-                            copyKeyHeld = IsCopyKeyDown();
+                            copyKeyHeld = copyKeyDown;
                             lastClipboardRaise = Stopwatch.GetTimestamp();
+                            copyKeyPress = copyKeycodes.Length == 0 ? null : copyKeyPressedAt;
                         }
                     }
+                    watchCopyKey = copyKeyHeld || IsSecondCopyPossible();
                 }
 
                 var arrival = DateTimeOffset.UtcNow;
                 if (raiseHotkey) HotkeyPressed?.Invoke();
-                if (raiseClipboard) ClipboardChanged?.Invoke(arrival);
+                if (raiseClipboard) ClipboardChanged?.Invoke(arrival, copyKeyPress);
 
                 fds[0] = new X11Native.PollFd { fd = fd, events = X11Native.POLLIN };
                 // Short timeout: a reply read by another thread's round trip may already sit in Xlib's queue.
-                // Shorter still while watching for the release between two quick Ctrl+C presses.
-                X11Native.poll(fds, 1, copyKeyHeld ? 10 : 25);
+                // Shorter still while watching for the release and the new press between two quick copies.
+                X11Native.poll(fds, 1, watchCopyKey ? 10 : 25);
             }
             catch (Exception)
             {
@@ -542,13 +555,47 @@ internal sealed class X11Backend : IX11Backend
         }
     }
 
+    bool IsSecondCopyPossible() => Stopwatch.GetElapsedTime(lastClipboardRaise) <= DoubleCopyDetector.DefaultMaxInterval;
+
+    void WatchCopyKey()
+    {
+        var down = IsCopyKeyDown();
+        if (down && !copyKeyDown)
+            copyKeyPressedAt = DateTimeOffset.UtcNow;
+        if (!down)
+            copyKeyHeld = false;
+        copyKeyDown = down;
+    }
+
+    /// <summary>C sits on another key in some layouts, and any of the user's layouts can be the active one.</summary>
+    void RefreshCopyKeycodes()
+    {
+        const int maxLayouts = 4;
+        var codes = new List<byte>();
+        for (var code = 8; code <= 255; code++) // the range the X protocol allows
+        {
+            for (var layout = 0; layout < maxLayouts; layout++)
+            {
+                if (X11Native.XkbKeycodeToKeysym(display, (byte)code, layout, 0) != X11Native.XK_c)
+                    continue;
+                codes.Add((byte)code);
+                break;
+            }
+        }
+        copyKeycodes = [.. codes];
+    }
+
     bool IsCopyKeyDown()
     {
-        var code = X11Native.XKeysymToKeycode(display, X11Native.XK_c);
-        if (code == 0)
+        if (copyKeycodes.Length == 0)
             return false;
         X11Native.XQueryKeymap(display, keymap); // bit N of the 32 bytes is the key with keycode N
-        return (keymap[code / 8] & (1 << (code % 8))) != 0;
+        foreach (var code in copyKeycodes)
+        {
+            if ((keymap[code / 8] & (1 << (code % 8))) != 0)
+                return true;
+        }
+        return false;
     }
 
     void HandleSelectionNotify(in X11Native.XEvent ev)

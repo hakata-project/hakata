@@ -9,6 +9,8 @@ namespace Hakata.Infrastructure;
 /// while keeping only a cryptographic digest in memory rather than plaintext clipboard contents.</summary>
 public sealed class DoubleCopyDetector
 {
+    internal static readonly TimeSpan DefaultMaxInterval = TimeSpan.FromMilliseconds(800);
+
     readonly Lock gate = new();
     readonly TimeSpan minInterval;
     readonly TimeSpan maxInterval;
@@ -19,7 +21,7 @@ public sealed class DoubleCopyDetector
     public DoubleCopyDetector(TimeSpan? minInterval = null, TimeSpan? maxInterval = null)
     {
         this.minInterval = minInterval ?? TimeSpan.FromMilliseconds(80);
-        this.maxInterval = maxInterval ?? TimeSpan.FromMilliseconds(800);
+        this.maxInterval = maxInterval ?? DefaultMaxInterval;
     }
 
     /// <summary>Ignores clipboard updates caused by the app's own copy/paste operations.</summary>
@@ -78,7 +80,8 @@ public sealed class DoubleCopyDetector
     }
 
     /// <summary>Records a clipboard text update and returns true when it forms a double-copy.</summary>
-    public bool OnClipboardText(string? text, DateTimeOffset now)
+    /// <param name="copyKeyPressedAt">Last press of the copy key, null when the platform cannot tell.</param>
+    public bool OnClipboardText(string? text, DateTimeOffset now, DateTimeOffset? copyKeyPressedAt = null)
     {
         lock (gate)
         {
@@ -101,6 +104,8 @@ public sealed class DoubleCopyDetector
                 CryptographicOperations.FixedTimeEquals(lastTextHash, hash))
             {
                 CryptographicOperations.ZeroMemory(hash);
+                if (copyKeyPressedAt <= lastCopyAt) // no new press since the first copy: the app wrote the text twice
+                    return false;
                 ResetCore();
                 return true;
             }

@@ -45,6 +45,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
     static readonly TimeSpan OverFullScreenRepeatInterval = TimeSpan.FromMilliseconds(1400); // Plasma hides it after 1.8 s
     // Holding Ctrl+C makes the app copy again on every key repeat, which looks like one double copy after another.
     static readonly TimeSpan HeldCopyConfirmDelay = TimeSpan.FromMilliseconds(200);
+    // Longer on macOS: a key can repeat only every 180 ms there, and two repeats make one double copy.
+    internal static readonly TimeSpan MacOsHeldCopyConfirmDelay = TimeSpan.FromMilliseconds(450);
     static readonly TimeSpan HeldCopyQuietTime = TimeSpan.FromMilliseconds(500);
 
     readonly SettingsService settingsService;
@@ -895,7 +897,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         _ = RunGuardedAsync(() => HandleDoubleCtrlCAsync(seqBeforeFirst, waitSeq, firstPressHash, foreground, pid, cursor));
     }
 
-    async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, uint waitSeq, byte[]? firstPressHash, IntPtr foreground, uint targetPid, PixelPoint cursor)
+    internal async Task HandleDoubleCtrlCAsync(uint seqBeforeFirst, uint waitSeq, byte[]? firstPressHash, IntPtr foreground, uint targetPid, PixelPoint cursor)
     {
         try
         {
@@ -940,7 +942,9 @@ public sealed partial class GlobalHotkeyService : IDisposable
                     if (!CryptographicOperations.FixedTimeEquals(firstPressHash, secondHash))
                     {
                         // User copied different text on press #2: treat it as a fresh first copy instead of double-copy.
-                        doubleCopy.SeedCopy(text, DateTimeOffset.UtcNow);
+                        var now = DateTimeOffset.UtcNow;
+                        doubleCopy.SeedCopy(text, now);
+                        ctrlCTracker.OnPress(waitSeq, foreground, now, out _, out _);
                         return;
                     }
                 }
@@ -979,12 +983,13 @@ public sealed partial class GlobalHotkeyService : IDisposable
         return Win32Input.GetClipboardSequenceNumber() != baselineSeq;
     }
 
-    async Task HandleClipboardUpdateAsync()
+    /// <summary>Remembers the first copy for <see cref="HandleDoubleCtrlCAsync"/>. Never opens Quick Translate itself:
+    /// an app that writes the same text twice looks here just like a double Ctrl+C.</summary>
+    internal async Task HandleClipboardUpdateAsync()
     {
         if (disposed || !OperatingSystem.IsWindows() || !settingsService.Settings.DoubleCopyEnabled) return;
 
-        var foreground = Win32Input.GetForegroundWindow();
-        if (IsOwnProcessWindow(foreground)) return;
+        if (IsOwnProcessWindow(Win32Input.GetForegroundWindow())) return;
 
         if (Win32Input.IsClipboardMonitoringExcluded())
             return;
@@ -1000,22 +1005,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
             var text = await TryReadClipboardTextAsync(clipboard);
             if (disposed || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled) return;
             var observedSeq = Win32Input.GetClipboardSequenceNumber();
-            var triggered = doubleCopy.OnClipboardText(text, now);
+            // A repeated write clears the detector, but the second Ctrl+C still has to be compared with this text.
+            if (doubleCopy.OnClipboardText(text, now))
+                doubleCopy.SeedCopy(text, now);
             if (!string.IsNullOrWhiteSpace(text))
             {
                 lastObservedClipboardSeq = observedSeq;
                 hasObservedClipboardSeq = true;
             }
-            if (!triggered) return;
-
-            ctrlCTracker.SuppressFor(TimeSpan.FromMilliseconds(500), DateTimeOffset.UtcNow);
-            var pid = Win32Input.GetWindowProcessId(foreground);
-            QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
-                text!.Trim(),
-                foreground,
-                Win32Input.GetCursorPosition(),
-                FromDoubleCopy: true,
-                TargetPid: pid));
         }
         finally
         {
@@ -1441,12 +1438,21 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return;
 
         var cursor = MacOsInput.GetCursorPosition(hostWindow);
-        QuickTranslateRequested?.Invoke(new QuickTranslateTrigger(
+        var trigger = new QuickTranslateTrigger(
             text.Trim(),
             new IntPtr(pid),
             cursor,
             FromDoubleCopy: true,
-            TargetPid: (uint)pid));
+            TargetPid: (uint)pid);
+        _ = RunGuardedAsync(() => ConfirmMacOsDoubleCopyAsync(trigger));
+    }
+
+    async Task ConfirmMacOsDoubleCopyAsync(QuickTranslateTrigger trigger)
+    {
+        if (!await IsSingleDoubleCopyAsync(MacOsHeldCopyConfirmDelay))
+            return;
+        if (!disposed && hostWindow is not null && settingsService.Settings.DoubleCopyEnabled && !IsOwnWindowActive())
+            QuickTranslateRequested?.Invoke(trigger);
     }
 
     async Task<bool> PasteToMacOsWindowAsync(
@@ -2460,7 +2466,12 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
     }
 
-    void OnWaylandDoubleCopyTriggered(string text)
+    void OnWaylandDoubleCopyTriggered(string text) =>
+        _ = RunTrackedWaylandTask(ct => ConfirmWaylandDoubleCopyAsync(text, ct));
+
+    /// <summary>Call it for every double copy. False when another one came just before or follows at once, which means
+    /// Ctrl+C is being held.</summary>
+    internal async Task<bool> IsSingleDoubleCopyAsync(TimeSpan confirmDelay, CancellationToken ct = default)
     {
         var previousCandidateAt = Interlocked.Exchange(ref lastDoubleCopyCandidateAt, Stopwatch.GetTimestamp());
         var candidateGen = Interlocked.Increment(ref doubleCopyCandidateGen);
@@ -2468,16 +2479,15 @@ public sealed partial class GlobalHotkeyService : IDisposable
         var stillRepeating = previousCandidateAt != 0 &&
             Stopwatch.GetElapsedTime(previousCandidateAt) < HeldCopyQuietTime;
         if (stillRepeating)
-            return;
+            return false;
 
-        _ = RunTrackedWaylandTask(ct => ConfirmDoubleCopyAsync(text, candidateGen, ct));
+        await Task.Delay(confirmDelay, ct).ConfigureAwait(false);
+        return Volatile.Read(ref doubleCopyCandidateGen) == candidateGen;
     }
 
-    /// <summary>Raises the double copy unless another one follows at once, which means Ctrl+C is being held.</summary>
-    async Task ConfirmDoubleCopyAsync(string text, int candidateGen, CancellationToken ct)
+    async Task ConfirmWaylandDoubleCopyAsync(string text, CancellationToken ct)
     {
-        await Task.Delay(HeldCopyConfirmDelay, ct).ConfigureAwait(false);
-        if (Volatile.Read(ref doubleCopyCandidateGen) != candidateGen)
+        if (!await IsSingleDoubleCopyAsync(HeldCopyConfirmDelay, ct).ConfigureAwait(false))
             return;
 
         var activeWindow = await ShellBridge.GetActiveWindowAsync(ct).ConfigureAwait(false);

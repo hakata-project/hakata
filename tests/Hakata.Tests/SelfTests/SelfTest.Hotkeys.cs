@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -131,6 +133,45 @@ public partial class SelfTest
         detector.SuppressFor(TimeSpan.FromMilliseconds(400), tSuppress);
         Assert.False(detector.OnClipboardText("abc", tSuppress + TimeSpan.FromMilliseconds(100)));
         Assert.False(detector.OnClipboardText("abc", tSuppress + TimeSpan.FromMilliseconds(300)));
+    }
+
+    [Fact]
+    public void DoubleCopyDetectorNeedsANewKeyPressWhenThePlatformReportsThem()
+    {
+        var detector = new DoubleCopyDetector();
+        var t0 = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        Assert.False(detector.OnClipboardText("hello", t0, copyKeyPressedAt: t0));
+        // The app writes the text again after the same press
+        Assert.False(detector.OnClipboardText("hello", t0.AddMilliseconds(300), copyKeyPressedAt: t0));
+        Assert.True(detector.OnClipboardText("hello", t0.AddMilliseconds(500), copyKeyPressedAt: t0.AddMilliseconds(490)));
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(180)]
+    public async Task HeldCopyKeyIsNotADoubleCopy(int keyRepeatMs)
+    {
+        using var service = new GlobalHotkeyService(new SettingsService(new AppSettings()));
+        var detector = new DoubleCopyDetector(minInterval: TimeSpan.FromMilliseconds(40));
+        var delay = GlobalHotkeyService.MacOsHeldCopyConfirmDelay;
+        var held = new List<Task<bool>>();
+        var seenCopies = 0;
+        var clock = Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 2000) // the macOS clipboard polling while Cmd+C is down
+        {
+            var copies = clock.ElapsedMilliseconds < 500 ? 1 : 2 + (int)((clock.ElapsedMilliseconds - 500) / keyRepeatMs);
+            if (copies != seenCopies && detector.OnClipboardText("same", DateTimeOffset.UtcNow))
+                held.Add(service.IsSingleDoubleCopyAsync(delay, TestContext.Current.CancellationToken));
+            seenCopies = copies;
+            await Task.Delay(65, TestContext.Current.CancellationToken);
+        }
+        Assert.True(held.Count > 2);
+        // The key goes up at the end, so nothing follows the last double copy; the ones before it still rule it out.
+        Assert.All(await Task.WhenAll(held), Assert.False);
+
+        await Task.Delay(600, TestContext.Current.CancellationToken);
+        Assert.True(await service.IsSingleDoubleCopyAsync(delay, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -2285,6 +2326,58 @@ public partial class SelfTest
         detector.SuppressFor(TimeSpan.FromMilliseconds(600), t0 + TimeSpan.FromMilliseconds(200));
         detector.SeedCopy("second", t0 + TimeSpan.FromMilliseconds(250));
         Assert.True(detector.OnClipboardText("second", t0 + TimeSpan.FromMilliseconds(500)));
+    }
+
+    [AvaloniaFact]
+    public async Task Windows_OnlyDoubleCtrlCOpensQuickTranslate_NotTheSameTextWrittenTwice()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Raw keyboard input is Windows-only");
+            return;
+        }
+
+        var window = new Avalonia.Controls.Window();
+        window.Show();
+        using var service = new GlobalHotkeyService(new SettingsService(new AppSettings { DoubleCopyEnabled = true }));
+        // Attach needs a native window, which headless tests do not have.
+        typeof(GlobalHotkeyService).GetField("hostWindow", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(service, window);
+        var opened = new List<string>();
+        service.QuickTranslateRequested += trigger => opened.Add(trigger.Text);
+
+        try
+        {
+            // An app writes the same text twice, or Ctrl+C is held: no second key press.
+            await window.Clipboard!.SetTextAsync("same");
+            await service.HandleClipboardUpdateAsync();
+            await Task.Delay(150, TestContext.Current.CancellationToken);
+            await service.HandleClipboardUpdateAsync();
+            Assert.Empty(opened);
+            // The second press still needs the first text, or it would open for another one.
+            var detector = (DoubleCopyDetector)typeof(GlobalHotkeyService)
+                .GetField("doubleCopy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(service)!;
+            Assert.True(detector.TryCopyLastHash(DateTimeOffset.UtcNow, out _));
+
+            var seqBeforeFirst = Win32Input.GetClipboardSequenceNumber() - 1;
+            Task PressSecondTimeAsync(string firstText) => service.HandleDoubleCtrlCAsync(seqBeforeFirst, seqBeforeFirst,
+                SHA256.HashData(Encoding.UTF8.GetBytes(firstText)), Win32Input.GetForegroundWindow(), 0, default);
+
+            await PressSecondTimeAsync("same");
+            Assert.Equal(["same"], opened);
+
+            // Another text on the second press counts as the first copy, so one more press is enough.
+            await PressSecondTimeAsync("other");
+            Assert.Equal(["same"], opened);
+            var tracker = (DoubleCtrlCTracker)typeof(GlobalHotkeyService)
+                .GetField("ctrlCTracker", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(service)!;
+            Assert.True(tracker.OnPress(seqBeforeFirst + 1, Win32Input.GetForegroundWindow(),
+                DateTimeOffset.UtcNow.AddMilliseconds(200), out _, out _));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     sealed class LedgerRegressionProvider : StubTranslationProvider

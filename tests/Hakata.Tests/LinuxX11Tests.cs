@@ -20,7 +20,7 @@ public sealed class LinuxX11Tests : SelfTestBase
     internal sealed class FakeX11Backend : IX11Backend
     {
         public event Action? HotkeyPressed;
-        public event Action<DateTimeOffset>? ClipboardChanged;
+        public event Action<DateTimeOffset, DateTimeOffset?>? ClipboardChanged;
 
         public bool HasClipboardMonitoring { get; set; } = true;
         public bool CanSynthesizeInput { get; set; } = true;
@@ -84,7 +84,7 @@ public sealed class LinuxX11Tests : SelfTestBase
         }
 
         public void RaiseHotkey() => HotkeyPressed?.Invoke();
-        public void RaiseClipboard(DateTimeOffset at) => ClipboardChanged?.Invoke(at);
+        public void RaiseClipboard(DateTimeOffset at, DateTimeOffset? copyKeyPressedAt = null) => ClipboardChanged?.Invoke(at, copyKeyPressedAt);
         public void Dispose() => Disposed = true;
     }
 
@@ -498,12 +498,36 @@ public sealed class LinuxX11Tests : SelfTestBase
 
     // ---- double Ctrl+C ----
 
-    async Task CopyTwiceAsync(FakeX11Backend backend, string text, int gapMs = 150)
+    async Task CopyTwiceAsync(FakeX11Backend backend, string text, int gapMs = 150, bool pressAgain = true)
     {
         backend.Clipboard = text;
-        backend.RaiseClipboard(DateTimeOffset.UtcNow);
+        var firstPress = DateTimeOffset.UtcNow;
+        backend.RaiseClipboard(DateTimeOffset.UtcNow, firstPress);
         await Task.Delay(gapMs, TestContext.Current.CancellationToken);
-        backend.RaiseClipboard(DateTimeOffset.UtcNow);
+        backend.RaiseClipboard(DateTimeOffset.UtcNow, pressAgain ? DateTimeOffset.UtcNow : firstPress);
+    }
+
+    [AvaloniaFact]
+    public async Task DoubleCopy_AppWritesTheSameTextTwice_NeedsANewPress()
+    {
+        try
+        {
+            UseX11Session();
+            var backend = new FakeX11Backend();
+            using var rig = CreateRig(backend);
+
+            await CopyTwiceAsync(backend, "hello", pressAgain: false);
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            Pump(2);
+            Assert.Empty(rig.Triggers);
+
+            backend.RaiseClipboard(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+            Assert.True(await WaitUntilAsync(() => rig.Triggers.Count > 0), "the real second press was not detected");
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+        }
     }
 
     [AvaloniaFact]

@@ -182,7 +182,7 @@ public sealed partial class GlobalHotkeyService
         RaiseQuickTranslateOnUi(trigger, StillCurrent);
     }
 
-    void OnX11ClipboardChanged(DateTimeOffset signalTime)
+    void OnX11ClipboardChanged(DateTimeOffset signalTime, DateTimeOffset? copyKeyPressedAt)
     {
         var backend = x11;
         if (disposed || backend is null || hostWindow is null || !settingsService.Settings.DoubleCopyEnabled)
@@ -196,10 +196,11 @@ public sealed partial class GlobalHotkeyService
             return;
         var cursor = backend.GetPointerPosition();
 
-        _ = RunGuardedAsync(() => HandleX11ClipboardChangedAsync(backend, signalTime, active, cursor));
+        _ = RunGuardedAsync(() => HandleX11ClipboardChangedAsync(backend, signalTime, copyKeyPressedAt, active, cursor));
     }
 
-    async Task HandleX11ClipboardChangedAsync(IX11Backend backend, DateTimeOffset signalTime, X11WindowInfo active, PixelPoint cursor)
+    async Task HandleX11ClipboardChangedAsync(IX11Backend backend, DateTimeOffset signalTime, DateTimeOffset? copyKeyPressedAt,
+        X11WindowInfo active, PixelPoint cursor)
     {
         await clipboardUpdateGate.WaitAsync().ConfigureAwait(false);
         try
@@ -216,7 +217,7 @@ public sealed partial class GlobalHotkeyService
                 return;
 
             // Signal-arrival time (not read-completion time) keeps self-write suppression aligned, as on Wayland.
-            if (!doubleCopy.OnClipboardText(text, signalTime))
+            if (!doubleCopy.OnClipboardText(text, signalTime, copyKeyPressedAt))
                 return;
 
             var trigger = new QuickTranslateTrigger(text.Trim(), active.Id, cursor, FromDoubleCopy: true, TargetPid: active.Pid);

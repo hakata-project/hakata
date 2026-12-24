@@ -177,6 +177,7 @@ internal static class X11Native
     [DllImport(LibX11)] public static extern byte XKeysymToKeycode(IntPtr display, nuint keysym);
     [DllImport(LibX11)] public static extern IntPtr XGetModifierMapping(IntPtr display);
     [DllImport(LibX11)] public static extern int XFreeModifiermap(IntPtr modmap);
+    [DllImport(LibX11)] public static extern nuint XkbKeycodeToKeysym(IntPtr display, byte keycode, int group, int level);
     [DllImport(LibX11)] public static extern int XkbSetDetectableAutoRepeat(IntPtr display, int detectable, IntPtr supported);
     [DllImport(LibX11)] public static extern int XRefreshKeyboardMapping(ref XEvent mappingEvent);
     [DllImport(LibX11)] public static extern nuint XGetSelectionOwner(IntPtr display, nuint selection);

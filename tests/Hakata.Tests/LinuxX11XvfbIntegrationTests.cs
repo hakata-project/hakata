@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
@@ -126,7 +127,7 @@ public sealed class LinuxX11XvfbIntegrationTests
             }
 
             var copies = 0;
-            a.ClipboardChanged += _ => Interlocked.Increment(ref copies);
+            a.ClipboardChanged += (_, _) => Interlocked.Increment(ref copies);
             a.MonitorClipboard = true;
             for (var round = 1; round <= 2; round++)
             {
@@ -145,6 +146,60 @@ public sealed class LinuxX11XvfbIntegrationTests
         {
             foreach (var keysym in new nuint[] { 't', X11Native.XK_c, 0xffe9, X11Native.XK_Control_L })
                 SetKey(keys, keysym, false);
+            _ = X11Native.XCloseDisplay(keys);
+            StopAll(owners);
+        }
+    }
+
+    [Fact]
+    public async Task ClipboardChange_TellsWhetherCWasPressedAgain()
+    {
+        RequireXvfb();
+        var ct = TestContext.Current.CancellationToken;
+        var owners = new List<Process>();
+        using var a = X11Backend.TryCreate();
+        Assert.NotNull(a);
+        var keys = X11Native.XOpenDisplay(IntPtr.Zero);
+        Assert.NotEqual(IntPtr.Zero, keys);
+        try
+        {
+            var changes = new ConcurrentQueue<(DateTimeOffset At, DateTimeOffset? PressedAt)>();
+            a.ClipboardChanged += (at, pressedAt) => changes.Enqueue((at, pressedAt));
+            a.MonitorClipboard = true;
+
+            async Task<(DateTimeOffset At, DateTimeOffset? PressedAt)> CopyAsync(string text, nuint? pressed = null)
+            {
+                if (pressed is { } keysym)
+                {
+                    SetKey(keys, keysym, true);
+                    await Task.Delay(50, ct);
+                    SetKey(keys, keysym, false); // before the copy: a slow app must not hide the press
+                }
+                await SetSelectionWithXclipAsync(owners, a, primary: false, text, ct);
+                await Task.Delay(50, ct);
+                Assert.True(changes.TryDequeue(out var change));
+                Assert.Empty(changes);
+                return change;
+            }
+
+            var first = await CopyAsync("1", X11Native.XK_c);
+            var writtenByTheApp = await CopyAsync("2");
+            var pressedAgain = await CopyAsync("3", X11Native.XK_c);
+            Assert.True(first.PressedAt <= first.At);
+            Assert.Equal(first.PressedAt, writtenByTheApp.PressedAt);
+            Assert.True(pressedAgain.PressedAt > writtenByTheApp.At);
+
+            await SetLayoutAsync("us,us(dvorak)", ct);
+            await Task.Delay(300, ct);
+            first = await CopyAsync("4");
+            pressedAgain = await CopyAsync("5", 'i'); // C of the second layout is where the first one has I
+            Assert.True(pressedAgain.PressedAt > first.At);
+        }
+        finally
+        {
+            await SetLayoutAsync("us", ct);
+            SetKey(keys, X11Native.XK_c, false);
+            SetKey(keys, 'i', false);
             _ = X11Native.XCloseDisplay(keys);
             StopAll(owners);
         }
@@ -187,7 +242,7 @@ public sealed class LinuxX11XvfbIntegrationTests
         // --- clipboard owner changes + CLIPBOARD / PRIMARY reads ---
         Assert.Null(await a.ReadSelectionTextAsync(primary: false, ct)); // nobody owns it yet
         var changed = new TaskCompletionSource<DateTimeOffset>(TaskCreationOptions.RunContinuationsAsynchronously);
-        a.ClipboardChanged += at => changed.TrySetResult(at);
+        a.ClipboardChanged += (at, _) => changed.TrySetResult(at);
         a.MonitorClipboard = true;
 
         const string text = "Hello Xvfb — ünïcödé 日本語";
@@ -202,7 +257,7 @@ public sealed class LinuxX11XvfbIntegrationTests
         // Monitoring off: a new owner must not raise the event any more.
         a.MonitorClipboard = false;
         var late = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        a.ClipboardChanged += _ => late.TrySetResult();
+        a.ClipboardChanged += (_, _) => late.TrySetResult();
         await SetSelectionWithXclipAsync(owners, a, primary: false, "after off", ct);
         await Task.Delay(300, ct);
         Assert.False(late.Task.IsCompleted);
