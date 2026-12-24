@@ -113,6 +113,7 @@ public partial class SelfTest
             box.CaretIndex = box.Text!.Length;
             host.KeyTextInput("!"); // an undo step of the user's own
             Settle(host);
+            (box.DataContext as QuickTranslateViewModel)?.CommitOutputEdit(); // else the delayed save can land mid-test
             var typed = text();
             box.SelectionStart = 0;
             box.SelectionEnd = 2;

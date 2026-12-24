@@ -207,6 +207,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
     [AvaloniaFact]
     public async Task DoubleCopy_HeldCtrlC_DoesNotTrigger_AndNextRealOneDoes()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "GNOME Shell bridge; macOS uses a shorter repeat window");
         using var rig = CreateRig(doubleCopy: true);
         rig.Bridge.Active = new ShellWindow(42, IsHakata: false, AppId: "test-app");
         rig.Bridge.Clipboard = "held";

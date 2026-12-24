@@ -416,7 +416,7 @@ public partial class UiTests
 
             var rows = VisualExtensions.GetVisualDescendants(win).OfType<SettingsRow>().ToList();
             var hotkeyRow = rows.First(r => r.Title == vm.GlobalHotkeyTitle);
-            var doubleCopyRow = rows.First(r => r.Title == Loc.T("Onboarding_Prefs_DoubleCopyTitle"));
+            var doubleCopyRow = rows.First(r => r.Title == vm.DoubleCopyTitle);
             var actionRow = rows.First(r => r.Title == Loc.T("Onboarding_Prefs_ActionTitle"));
 
             Assert.Equal(vm.IsGlobalHotkeySupported, hotkeyRow.IsEnabled);

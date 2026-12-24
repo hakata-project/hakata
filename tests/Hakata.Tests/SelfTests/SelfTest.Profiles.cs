@@ -316,12 +316,12 @@ public partial class SelfTest
                 "profiles: resolving a base dir that does not exist returns the default dir, never throws");
             Assert.True(Profiles.SameDir(workDir, workDir + Path.DirectorySeparatorChar),
                 "profiles: SameDir treats a trailing separator as the same dir");
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
                 Assert.True(Profiles.SameDir(workDir, workDir.ToUpperInvariant()),
-                    "profiles: SameDir is case-insensitive on Windows");
+                    "profiles: SameDir is case-insensitive on Windows and macOS");
             else
                 Assert.True(!Profiles.SameDir(workDir, workDir.ToUpperInvariant()),
-                    "profiles: SameDir is case-sensitive off Windows");
+                    "profiles: SameDir is case-sensitive on Linux");
             Assert.True(Profiles.ActiveNameForDir(baseDir, workDir + Path.DirectorySeparatorChar) == "work",
                 "profiles: ActiveNameForDir resolves a dir with a trailing slash");
 

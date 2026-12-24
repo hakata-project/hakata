@@ -1196,9 +1196,11 @@ public partial class SelfTest
     static void PressUndo(Window host, TextBox box, bool isRedo = false)
     {
         if (host.Content is Views.Main.TranslationWorkspace) box.Focus();
-        var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
-        if (isRedo && !OperatingSystem.IsMacOS()) host.KeyPressQwerty(PhysicalKey.Y, modifier);
-        else host.KeyPressQwerty(PhysicalKey.Z, isRedo ? modifier | RawInputModifiers.Shift : modifier);
+        // the headless platform need not use the keys of the OS it runs on: press what the text box listens for
+        var keys = box.GetPlatformSettings()!.HotkeyConfiguration;
+        var gesture = (isRedo ? keys.Redo : keys.Undo)[0];
+        host.KeyPress(gesture.Key, (RawInputModifiers)gesture.KeyModifiers,
+            gesture.Key == Key.Y ? PhysicalKey.Y : PhysicalKey.Z, null);
         Settle(host);
     }
 

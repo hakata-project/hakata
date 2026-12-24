@@ -255,7 +255,7 @@ public partial class UiTests
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(4);
                 Assert.False(page.IsRecordingHotkey);
-                Assert.Equal("Ctrl+Alt+T", box.Text);
+                Assert.Equal(GlobalHotkeyParser.FormatDisplay("Ctrl+Alt+T"), box.Text);
 
                 // 2. Pressing Escape while recording cancels recording without closing SettingsWindow.
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -270,7 +270,7 @@ public partial class UiTests
                 Pump(4);
                 Assert.False(page.IsRecordingHotkey);
                 Assert.True(window.IsVisible);
-                Assert.Equal("Ctrl+Alt+T", box.Text);
+                Assert.Equal(GlobalHotkeyParser.FormatDisplay("Ctrl+Alt+T"), box.Text);
 
                 // 3. Pressing Ctrl+Shift+F while recording binds the hotkey instead of focusing Settings search.
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
