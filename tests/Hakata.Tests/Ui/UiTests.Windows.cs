@@ -459,7 +459,7 @@ public partial class UiTests
 
             var rows = VisualExtensions.GetVisualDescendants(waylandWin).OfType<SettingsRow>().ToList();
             Assert.False(rows.First(r => r.Title == waylandVm.GlobalHotkeyTitle).IsEnabled);
-            Assert.True(rows.First(r => r.Title == Loc.T("Onboarding_Prefs_DoubleCopyTitle")).IsEnabled);
+            Assert.True(rows.First(r => r.Title == waylandVm.DoubleCopyTitle).IsEnabled);
             Assert.True(rows.First(r => r.Title == Loc.T("Onboarding_Prefs_ActionTitle")).IsEnabled);
         }
         finally

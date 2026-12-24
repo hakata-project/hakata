@@ -157,18 +157,28 @@ public partial class SelfTest
         var delay = GlobalHotkeyService.MacOsHeldCopyConfirmDelay;
         var held = new List<Task<bool>>();
         var seenCopies = 0;
+        var lastDoubleCopyAt = 0L;
+        var stalled = false;
         var clock = Stopwatch.StartNew();
         while (clock.ElapsedMilliseconds < 2000) // the macOS clipboard polling while Cmd+C is down
         {
             var copies = clock.ElapsedMilliseconds < 500 ? 1 : 2 + (int)((clock.ElapsedMilliseconds - 500) / keyRepeatMs);
             if (copies != seenCopies && detector.OnClipboardText("same", DateTimeOffset.UtcNow))
+            {
+                var now = Stopwatch.GetTimestamp();
+                stalled |= lastDoubleCopyAt != 0 && Stopwatch.GetElapsedTime(lastDoubleCopyAt, now) >= delay;
+                lastDoubleCopyAt = now;
                 held.Add(service.IsSingleDoubleCopyAsync(delay, TestContext.Current.CancellationToken));
+            }
             seenCopies = copies;
             await Task.Delay(65, TestContext.Current.CancellationToken);
         }
+        var single = await Task.WhenAll(held);
+        // a runner that stalls this long leaves a real pause between the copies: that is no longer a held key
+        Assert.SkipWhen(stalled, "the test machine stalled while simulating the held key");
         Assert.True(held.Count > 2);
         // The key goes up at the end, so nothing follows the last double copy; the ones before it still rule it out.
-        Assert.All(await Task.WhenAll(held), Assert.False);
+        Assert.All(single, Assert.False);
 
         await Task.Delay(600, TestContext.Current.CancellationToken);
         Assert.True(await service.IsSingleDoubleCopyAsync(delay, TestContext.Current.CancellationToken));

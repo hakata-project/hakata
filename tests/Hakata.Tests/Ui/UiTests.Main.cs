@@ -14,6 +14,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Hakata.Controls;
 using Hakata.Infrastructure;
@@ -568,7 +569,9 @@ public partial class UiTests
                 Assert.Equal("hallo, hallo", main.ViewModel.OutputText);
 
                 // 8. Ctrl+Z undoes a replacement wherever the focus is, except in another text box.
-                var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+                // the headless platform need not use the keys of the OS it runs on: press what the text box listens for
+                var undo = main.GetPlatformSettings()!.HotkeyConfiguration.Undo[0];
+                var modifier = (RawInputModifiers)undo.KeyModifiers;
                 main.ViewModel.OutputText = "sag hallo";
                 main.ViewModel.IsStale = false;
                 Assert.True(main.ViewModel.ApplyInsightVariant(main.ViewModel.Insights[0], "servus", 0, 0) >= 0);
@@ -593,7 +596,7 @@ public partial class UiTests
                 {
                     RoutedEvent = InputElement.KeyDownEvent,
                     Key = Key.Z,
-                    KeyModifiers = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control,
+                    KeyModifiers = undo.KeyModifiers,
                     Source = popoverRoot,
                 });
                 Pump(4);

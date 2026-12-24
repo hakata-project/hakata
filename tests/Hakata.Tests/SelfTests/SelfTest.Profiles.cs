@@ -261,6 +261,8 @@ public partial class SelfTest
         }
     }
 
+    static bool NamesIgnoreCase => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
     [Fact]
     public void ProfilesCases()
     {
@@ -377,7 +379,7 @@ public partial class SelfTest
                 Directory.CreateDirectory(ordDir);
                 Profiles.Create(ordDir, "b");
                 Profiles.Create(ordDir, "A");
-                if (OperatingSystem.IsWindows())
+                if (NamesIgnoreCase)
                 {
                     Assert.Throws<InvalidOperationException>(() => Profiles.Create(ordDir, "a"));
                 }
@@ -391,6 +393,9 @@ public partial class SelfTest
                 if (OperatingSystem.IsWindows())
                     Assert.True(ord.Count == 3 && ord[0].IsDefault && ord[1].Name == "A" && ord[2].Name == "b",
                         "profiles: list is ordinal-sorted with the default first, invalid names skipped (Windows)");
+                else if (OperatingSystem.IsMacOS()) // one 'A', and 'con' is an ordinary directory here
+                    Assert.True(ord.Count == 3 && ord[0].IsDefault && ord[1].Name == "A" && ord[2].Name == "b",
+                        "profiles: list is ordinal-sorted with the default first, invalid names skipped (macOS)");
                 else
                     Assert.True(ord.Count == 4 && ord[0].IsDefault && ord[1].Name == "A" && ord[2].Name == "a" && ord[3].Name == "b",
                         "profiles: list is ordinal-sorted with the default first, invalid names skipped");
@@ -403,7 +408,7 @@ public partial class SelfTest
             {
                 Directory.CreateDirectory(caseDir);
                 Profiles.Create(caseDir, "work");
-                if (OperatingSystem.IsWindows())
+                if (NamesIgnoreCase)
                 {
                     Assert.Throws<InvalidOperationException>(() => Profiles.Create(caseDir, "Work"));
                 }
@@ -429,8 +434,8 @@ public partial class SelfTest
                 "profiles: ParseProfileArg reads both forms and ignores other args");
             var restDir = Path.Combine(baseDir, "profiles", "rest");
             Assert.True(Profiles.DirOf(baseDir, "rest") == restDir
-                && (OperatingSystem.IsWindows() ? Profiles.DirOf(baseDir, "REST") == restDir : Profiles.DirOf(baseDir, "REST") is null),
-                "profiles: DirOf resolves the profile's dir (ignore-case only on Windows)");
+                && (NamesIgnoreCase ? Profiles.DirOf(baseDir, "REST") == restDir : Profiles.DirOf(baseDir, "REST") is null),
+                "profiles: DirOf resolves the profile's dir (ignore-case on Windows and macOS)");
             Assert.True(Profiles.DirOf(baseDir, "missing") is null, "profiles: DirOf is null for a missing name");
 
             // the dir this run lives in (AppSettings.Dir) is protected even when it is not the
