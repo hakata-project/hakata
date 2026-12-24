@@ -1481,18 +1481,9 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         {
             await coordinator.TrackAsync(async () =>
             {
-                var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
-                TokenUsage? reported = null;
                 var (_, translit) = await coordinator.TransliterationAsync(
-                    source, output, fromIso, toIso, u => reported = u,
-                    routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
-                if (reported is not null || !string.IsNullOrWhiteSpace(translit))
-                {
-                    var usage = reported ?? TokenUsage.EstimatedFor(source + output, translit);
-                    var cost = Pricing.Cost(usage, usedRoute) ?? 0;
-                    if (entry is null || history is null || !history.AddUsage(entry, usage, cost))
-                        coordinator.AddPendingUsage(usage, usedRoute);
-                }
+                    source, output, fromIso, toIso, (usage, usedRoute) => BillQuickExtra(entry, usage, usedRoute),
+                    routeOverride: startedRoute, useRouteOverride: useRouteOverride);
                 if (myRun != run || disposed) return;
                 if (!string.IsNullOrWhiteSpace(translit))
                 {

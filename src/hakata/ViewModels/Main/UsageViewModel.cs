@@ -19,7 +19,10 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     readonly IModelCatalog provider;
     readonly AppSettings settings;
     readonly Func<ProviderRoute>? activeRoute;
+    /// <summary>The run on screen, when new prices may change its cost, and the route and prices it was counted by.</summary>
     TokenUsage? lastUsage;
+    ProviderRoute lastRoute = new("", "", "", "", "");
+    (double Input, double Output) lastPrices;
     CancellationTokenSource? autoPriceCts;
     bool disposed;
 
@@ -90,17 +93,24 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         }
     }
 
-    public void SetUsage(TokenUsage usage)
+    public void SetUsage(TokenUsage usage, ProviderRoute? route = null)
     {
-        lastUsage = usage;
-        UsageLabel = usage.Label(CurrentRoute);
+        RememberRun(usage, route);
+        UsageLabel = usage.Label(lastRoute);
     }
 
     /// <summary>A live translation completion: keeps the token usage so editing prices in the flyout reprices it immediately.</summary>
-    public void SetUsage(HistoryEntry entry, TokenUsage liveUsage)
+    public void SetUsage(HistoryEntry entry, TokenUsage liveUsage, ProviderRoute? route = null)
     {
-        lastUsage = liveUsage;
+        RememberRun(liveUsage.ReportedCost is null ? entry.Usage : null, route); // no price list changes the provider's own bill
         UsageLabel = entry.UsageLabel;
+    }
+
+    void RememberRun(TokenUsage? usage, ProviderRoute? route)
+    {
+        lastUsage = usage;
+        lastRoute = route ?? CurrentRoute;
+        lastPrices = (lastRoute.InputPricePerMTok, lastRoute.OutputPricePerMTok);
     }
 
     /// <summary>A restored entry renders with the prices frozen on it, not the live ones.</summary>
@@ -115,7 +125,7 @@ public sealed partial class UsageViewModel : Observable, IDisposable
     public void UpdateEntryUsage(HistoryEntry entry)
     {
         if (lastUsage is not null)
-            lastUsage = new TokenUsage(entry.PromptTokens, entry.CompletionTokens, entry.UsageEstimated);
+            lastUsage = entry.Usage;
         UsageLabel = entry.UsageLabel;
     }
 
@@ -179,9 +189,14 @@ public sealed partial class UsageViewModel : Observable, IDisposable
         UsageLabel = "";
     }
 
+    /// <summary>Follows only the prices of the model that made the run, not the choice of another model.</summary>
     void RepriceLastRun()
     {
-        if (lastUsage is { } usage) UsageLabel = usage.Label(CurrentRoute);
+        if (lastUsage is not { } usage) return;
+        var prices = settings.PricesFor(lastRoute);
+        if (prices == lastPrices) return;
+        lastPrices = prices;
+        UsageLabel = usage.Label(prices.Input, prices.Output);
     }
 
     void TryAutoPriceCurrentRoute()

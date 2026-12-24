@@ -87,7 +87,10 @@ public static class SseParser
     /// <summary>True when the answer was not finished: an exhausted output budget and a dropped
     /// connection look the same from here, and both leave the translation mid-sentence.</summary>
     public static bool StreamWasCut(bool sawDone, string finish) =>
-        finish is "length" or "max_tokens" || (!sawDone && finish.Length == 0);
+        IsTokenLimit(finish) || (!sawDone && finish.Length == 0);
+
+    /// <summary>True when the answer ended because it reached the token limit.</summary>
+    internal static bool IsTokenLimit(string finish) => finish is "length" or "max_tokens";
 
     /// <summary>Extracts the text fragment of one SSE line, or null for anything else.</summary>
     public static string? ParseSseDelta(string line) =>

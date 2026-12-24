@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Hakata.Infrastructure;
@@ -16,6 +17,7 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
     string? allowedSecretText;
     string? safeMaskedSource;
     SecretDetection? currentDetection;
+    (string Source, SecretMaskSession Session)? lastRoundTrip;
     string? lastScannedSource;
     SecretProtectionLevel lastScannedLevel;
     bool lastScannedProtected;
@@ -53,6 +55,7 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
     {
         safeMaskedSource = source?.Trim();
         currentDetection = null;
+        lastRoundTrip = null;
         ClearWarningState();
     }
 
@@ -67,6 +70,7 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
         allowedSecretText = null;
         safeMaskedSource = null;
         currentDetection = null;
+        lastRoundTrip = null;
     }
 
     public string MaskInPlace(string source)
@@ -77,10 +81,19 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
         return masked;
     }
 
-    public SecretMaskSession? CreateRoundTripSession(string source) =>
-        currentDetection is { CanMask: true }
-            ? SecretGuard.MaskForRoundTrip(source, currentDetection, settings.BuildSecretGuardOptions())
-            : null;
+    /// <summary>Masks the same secrets of the same text by the same placeholders again, so that a repeated translation sends
+    /// the same text and can go on from its finished chunks.</summary>
+    public SecretMaskSession? CreateRoundTripSession(string source)
+    {
+        if (currentDetection is not { CanMask: true }) return null;
+        var session = SecretGuard.MaskForRoundTrip(source, currentDetection, settings.BuildSecretGuardOptions());
+        if (lastRoundTrip is { } last && last.Source == source &&
+            last.Session.MaskedText.Length == session.MaskedText.Length &&
+            last.Session.Entries.Select(e => e.OriginalValue).SequenceEqual(session.Entries.Select(e => e.OriginalValue)))
+            return last.Session;
+        lastRoundTrip = (source, session);
+        return session;
+    }
 
     public void RefreshSecretDetection(
         string? text,
@@ -95,6 +108,7 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
 
         var source = text ?? "";
         var trimmed = source.Trim();
+        if (lastRoundTrip is { } last && last.Source.Trim() != trimmed) lastRoundTrip = null; // do not keep secrets of a replaced text
         if (!ignoreSafeMask && !string.IsNullOrEmpty(safeMaskedSource) &&
             string.Equals(trimmed, safeMaskedSource, StringComparison.Ordinal))
         {

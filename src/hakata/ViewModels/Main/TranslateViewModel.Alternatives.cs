@@ -257,10 +257,10 @@ public partial class TranslateViewModel
         if (insightsBusy) Status = Loc.T("VM_Translate_InsightsCancelled");
         else if (wasApplying) Status = Loc.T("VM_Translate_VariantApplyCancelled");
         DismissShownRequest(isForInsights: true);
+        CancelQuietAutoInsights();
         applyInsightGen++;
         if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
-        autoInsightsBusy = false;
         applyInsightBusy = false;
         ClearActiveApplyingAlt();
         PopoverBusy = false;

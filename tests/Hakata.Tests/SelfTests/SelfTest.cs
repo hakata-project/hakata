@@ -224,19 +224,20 @@ public partial class SelfTest : SelfTestBase
         finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
     }
 
-    /// <summary>#0059: concurrent AddPendingCost calls from UI-thread continuations must all land on the
+    /// <summary>#0059: concurrent costs from UI-thread continuations must all land on the
     /// next entry - the += used to race the run thread's read-and-clear.</summary>
     [Fact]
     public async Task PendingCostTotalsConcurrentAdds()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
-        var coordinator = new TranslationCoordinator(new ExtraStub(), new AppSettings(), new History(dir));
+        var history = new History(dir);
+        var coordinator = new TranslationCoordinator(new ExtraStub(), new AppSettings(), history);
         try
         {
             const int tasks = 8, adds = 500;
             await Task.WhenAll(Enumerable.Range(0, tasks).Select(_ => Task.Run(() =>
             {
-                for (var i = 0; i < adds; i++) coordinator.AddPendingCost(0.001);
+                for (var i = 0; i < adds; i++) history.Pending.AddCost(0.001);
             })));
             var entry = coordinator.Commit("a", "b", "en", "de");
             Assert.True(Math.Abs(entry.Cost - tasks * adds * 0.001) < 1e-9,

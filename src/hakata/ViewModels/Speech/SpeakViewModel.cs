@@ -120,6 +120,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     [ObservableProperty] private bool isFetching;
     [ObservableProperty] private bool isExporting;
     readonly SemaphoreSlim renderGate = new(1, 1);
+    (string Key, Task Ended)? lastRender;
     CancelSlot? speakSlot;
     CancelSlot? exportSlot;
     long speakRunId;
@@ -173,7 +174,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         {
             try
             {
-                await renderGate.WaitAsync(token);
+                await EnterRenderAsync(key, token);
                 try
                 {
                     var cached = entry is not null && settings.CacheSound
@@ -227,17 +228,39 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         IsFetching = true;
         try
         {
-            var (audio, mimeType, cost) = await provider.SpeakAsync(text, ct);
-            addCost(entry, cost); // billed to the entry that was current when the render started
-            // no entry means nothing owns this clip, so it is played and not stored
-            if (entry is not null && settings.CacheSound && (settings.SoundCacheEntries > 0 || entry.Favorite))
-                await Task.Run(() => cache.Put(entry.Id, key, audio, mimeType));
-            return (audio, mimeType);
+            // Stop ends only the wait: a clip that has already come is paid, so it is still billed and stored
+            var render = coordinator.TrackAsync(async () =>
+            {
+                var (audio, mimeType, cost) = await provider.SpeakAsync(text, ct);
+                addCost(entry, cost); // billed to the entry that was current when the render started
+                // no entry means nothing owns this clip, so it is played and not stored
+                if (entry is not null && settings.CacheSound && (settings.SoundCacheEntries > 0 || entry.Favorite))
+                    await Task.Run(() => cache.Put(entry.Id, key, audio, mimeType));
+                return (audio, mimeType);
+            });
+            lastRender = (key, render.ContinueWith(_ => { }, TaskScheduler.Default)); // does not hold the clip
+            return await render.WaitAsync(ct);
         }
         finally
         {
             if (!disposed && Volatile.Read(ref fetchId) == myFetch)
                 IsFetching = false;
+        }
+    }
+
+    /// <summary>Lets one render run at a time. The same clip may have been stopped while it was billed and stored: then it is
+    /// awaited too, because it will be in the cache.</summary>
+    async Task EnterRenderAsync(string key, CancellationToken ct)
+    {
+        await renderGate.WaitAsync(ct);
+        try
+        {
+            if (lastRender is { } last && last.Key == key) await last.Ended.WaitAsync(ct);
+        }
+        catch
+        {
+            renderGate.Release();
+            throw;
         }
     }
 
@@ -326,7 +349,7 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
         {
             try
             {
-                await renderGate.WaitAsync(ct);
+                await EnterRenderAsync(key, ct);
                 (byte[] Audio, string MimeType) clip;
                 bool fromCache;
                 try

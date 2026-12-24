@@ -61,7 +61,6 @@ public static class AppServices
         services.AddSingleton<ILanguageApplier, LocLanguageApplier>();
         services.AddSingleton<IProfileSwitcher>(_ =>
             Avalonia.Application.Current as IProfileSwitcher ?? NullProfileSwitcher.Instance);
-        services.AddSingleton<PendingUsageLedger>();
         services.AddSingleton<MacOsSession>();
         services.AddSingleton<IMacOsPermissionProbe, MacOsPermissionProbe>();
         services.AddSingleton<IMacOsPermissionService, MacOsPermissionService>();
@@ -70,8 +69,7 @@ public static class AppServices
         services.AddSingleton(sp => new TranslationCoordinator(
             sp.GetRequiredService<ITranslationProvider>(),
             settings,
-            history,
-            sp.GetRequiredService<PendingUsageLedger>()));
+            sp.GetRequiredService<History>())); // resolved here, so that it is disposed after the coordinator, which saves costs to it
         services.AddSingleton(sp => new GlobalHotkeyService(
             sp.GetRequiredService<SettingsService>(),
             sp.GetService<IMacOsPermissionService>(),
@@ -119,8 +117,7 @@ public static class AppServices
             var qtCoordinator = new TranslationCoordinator(
                 sp.GetRequiredService<ITranslationProvider>(),
                 settingsSvc.Settings,
-                hist,
-                sp.GetRequiredService<PendingUsageLedger>());
+                hist);
             return new QuickTranslateViewModel(
                 settingsSvc,
                 qtCoordinator,

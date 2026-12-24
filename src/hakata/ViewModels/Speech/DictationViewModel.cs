@@ -274,7 +274,8 @@ public sealed partial class DictationViewModel : Observable, IDisposable
                         ? Loc.T("VM_Dictation_TranscribingWithModel", model)
                         : Loc.T("VM_Dictation_Transcribing"));
                 }
-                var text = await provider.TranscribeAsync(wav, ct, addCost);
+                // Stop ends only the wait: a recording that has already been recognised is paid, so it is still billed
+                var text = await coordinator.TrackAsync(() => provider.TranscribeAsync(wav, ct, addCost)).WaitAsync(ct);
                 if (disposed || ct.IsCancellationRequested || Volatile.Read(ref runId) != myRun) return;
                 if (text.Length == 0)
                 {

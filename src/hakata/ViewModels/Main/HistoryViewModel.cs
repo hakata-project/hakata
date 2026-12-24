@@ -137,12 +137,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     }
 
     public bool ShowDeleteInFooter => HasMultiSelection || (DeleteArmed && !IsContextMenuOpen);
-    public bool HasSummary => TotalCount > 0 && !HasMultiSelection;
+    public bool HasSummary => (TotalCount > 0 || HasSpend) && !HasMultiSelection;
     public string SummaryLabel
     {
         get
         {
-            if (TotalCount == 0) return "";
+            if (TotalCount == 0) return SpendLabel;
             var countText = Loc.Plural("VM_History_EntrySingular", "VM_History_EntryPlural", TotalCount);
             return HasSpend
                 ? Loc.T("VM_History_SummaryWithSpend", countText, SpendLabel)
@@ -302,12 +302,9 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var snapshot = history.SnapshotEntries();
         TotalCount = snapshot.Length;
         var favCount = 0;
-        var spent = 0d;
         foreach (var entry in snapshot)
-        {
             if (entry.Favorite) favCount++;
-            spent += entry.Cost;
-        }
+        var spent = history.TotalSpent;
         FavoritesCount = favCount;
         HasSpend = spent > 0;
         SpendLabel = HasSpend ? Loc.T("VM_History_Spent", Pricing.CostLabel(spent)) : "";

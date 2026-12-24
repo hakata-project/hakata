@@ -31,11 +31,18 @@ public partial class TranslateViewModel
         finally { EndRequest(request); }
     }
 
-    ExtraRequest StartRequest(HistoryEntry? entry, bool isForInsights)
+    ExtraRequest StartRequest(HistoryEntry? entry, bool isForInsights, bool isQuiet = false)
     {
-        var request = new ExtraRequest(entry, isForInsights, isForInsights ? ++insightsGen : ++alternativesGen);
+        ref var gen = ref GenFor(isForInsights, isQuiet);
+        var request = new ExtraRequest(entry, isForInsights, isQuiet, ++gen);
         runningRequests.Add(request);
         return request;
+    }
+
+    ref int GenFor(bool isForInsights, bool isQuiet)
+    {
+        if (!isForInsights) return ref alternativesGen;
+        return ref isQuiet ? ref autoInsightsGen : ref insightsGen;
     }
 
     void EndRequest(ExtraRequest request)
@@ -44,17 +51,16 @@ public partial class TranslateViewModel
         request.Dispose();
     }
 
-    bool IsShown(ExtraRequest request) => request.Gen == (request.IsForInsights ? insightsGen : alternativesGen);
+    bool IsShown(ExtraRequest request) => request.Gen == GenFor(request.IsForInsights, request.IsQuiet);
 
-    ExtraRequest? FindShownRequest(bool isForInsights) =>
-        runningRequests.Find(r => r.IsForInsights == isForInsights && IsShown(r));
+    ExtraRequest? FindShownRequest(bool isForInsights, bool isQuiet = false) =>
+        runningRequests.Find(r => r.IsForInsights == isForInsights && r.IsQuiet == isQuiet && IsShown(r));
 
     /// <summary>Cancels the request the panes follow. If its answer comes all the same, it is not saved.</summary>
-    void DismissShownRequest(bool isForInsights)
+    void DismissShownRequest(bool isForInsights, bool isQuiet = false)
     {
-        var request = FindShownRequest(isForInsights);
-        if (isForInsights) insightsGen++;
-        else alternativesGen++;
+        var request = FindShownRequest(isForInsights, isQuiet);
+        GenFor(isForInsights, isQuiet)++;
         if (request is null) return;
         request.Dismissed = true;
         request.Cancel();
@@ -86,13 +92,17 @@ public partial class TranslateViewModel
             AlternativesVisible = true;
             AlternativesDescription = Loc.T("VM_Translate_AskingAlternatives", settings.Options.AlternativesCount);
         }
-        if (requests.Find(r => r.IsForInsights) is { } insights)
+        if (requests.Find(r => r.IsForInsights && !r.IsQuiet) is { } insights)
         {
             insights.Gen = insightsGen;
             insights.IsCardClosed = true;
-            autoInsightsBusy = insights.IsQuiet;
-            insightsBusy = !insights.IsQuiet;
-            if (insightsBusy) Status = Loc.T("VM_Translate_ReadingNuance");
+            insightsBusy = true;
+            Status = Loc.T("VM_Translate_ReadingNuance");
+        }
+        if (requests.Find(r => r.IsQuiet) is { } scan)
+        {
+            scan.Gen = autoInsightsGen;
+            autoInsightsBusy = true;
         }
         UpdateExtraBusy();
     }
@@ -218,7 +228,7 @@ public partial class TranslateViewModel
     void CancelQuietAutoInsights()
     {
         if (!autoInsightsBusy) return;
-        DismissShownRequest(isForInsights: true);
+        DismissShownRequest(isForInsights: true, isQuiet: true);
         autoInsightsBusy = false;
     }
 
@@ -231,12 +241,16 @@ public partial class TranslateViewModel
     async Task InsightsCoreAsync(bool forceRefresh)
     {
         if (IsBusy || IsExtraBusy) return;
-        if (!forceRefresh && autoInsightsBusy)
+        if (autoInsightsBusy)
         {
             // Promote the quiet background scan to visible instead of launching a duplicate request.
             autoInsightsBusy = false;
             insightsBusy = true;
-            if (FindShownRequest(isForInsights: true) is { } quiet) quiet.IsQuiet = false;
+            if (FindShownRequest(isForInsights: true, isQuiet: true) is { } scan)
+            {
+                scan.IsQuiet = false;
+                scan.Gen = ++insightsGen;
+            }
             UpdateExtraBusy();
             InsightsVisible = true;
             InsightsFailed = false;
@@ -244,8 +258,6 @@ public partial class TranslateViewModel
             Status = Loc.T("VM_Translate_ReadingNuance");
             return;
         }
-        if (forceRefresh && autoInsightsBusy)
-            CancelQuietAutoInsights();
         if (!forceRefresh && InsightsVisible && !InsightsFailed && hasFullInsightsScan)
         {
             InsightsVisible = false;
@@ -377,7 +389,6 @@ public partial class TranslateViewModel
         }
 
         if (IsBusy || IsExtraBusy) return null;
-        if (autoInsightsBusy) CancelQuietAutoInsights();
         var liveRoute = settings.InsightsRoute(ActiveRoute);
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to))
         {
@@ -477,7 +488,6 @@ public partial class TranslateViewModel
         WordInsight? insight, InsightSteering steering = InsightSteering.None, bool fromPopover = false)
     {
         if (insight is null || IsBusy || IsExtraBusy) return 0;
-        if (autoInsightsBusy) CancelQuietAutoInsights();
         var liveRoute = settings.InsightsRoute(ActiveRoute);
         if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return 0;
 
@@ -742,14 +752,10 @@ public partial class TranslateViewModel
     }
 
     /// <summary>Runs one extras request and bills it: the provider charges even when zero items come
-    /// back, so a run that reports no usage is charged the estimate.</summary>
-    async Task<T> BilledAsync<T>(HistoryEntry? entry, string source, string output, ProviderRoute liveRoute, Func<Action<TokenUsage>, Task<T>> call)
-    {
-        TokenUsage? usage = null;
-        var result = await call(u => usage = u);
-        if (!disposed) AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), liveRoute);
-        return result;
-    }
+    /// back, so a run that reports no usage is charged the estimate. A failed one is billed when it has reported its usage.</summary>
+    Task<T> BilledAsync<T>(HistoryEntry? entry, string source, string output, ProviderRoute liveRoute, Func<Action<TokenUsage>, Task<T>> call) =>
+        TranslationCoordinator.BilledAsync(call, _ => TokenUsage.EstimatedFor(source, output),
+            usage => { if (!disposed) AddUsage(entry, usage, liveRoute); });
 
     static bool IsAlreadyActiveVariant(WordInsight? insight, string text)
     {
@@ -849,7 +855,11 @@ public partial class TranslateViewModel
         if (InsightPick is not { } pick || !CanApplyInsight) return false;
         pick.Insight.OutputStart = start;
         var applied = await ApplyInsightVariantAsync(pick.Insight, pick.Text, pick.UseAi);
-        if (!applied) pick.Insight.OutputStart = null; // the click was meant for this attempt only
+        if (!applied) // the click was meant for this attempt only
+        {
+            if (FindUpdated(ShownInsights(), pick.Insight) is { } listed) listed.OutputStart = null;
+            pick.Insight.OutputStart = null;
+        }
         return applied;
     }
 
@@ -925,6 +935,8 @@ public partial class TranslateViewModel
                     Status = Loc.T("VM_Translate_VariantApplyCancelled");
                     return;
                 }
+                // the automatic scan may have put a new copy of the insight into the list meanwhile
+                if (insight is not null) insight = FindUpdated(ShownInsights(), insight) ?? insight;
                 var trimmedUpdated = updated?.Trim() ?? "";
                 if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
                 {

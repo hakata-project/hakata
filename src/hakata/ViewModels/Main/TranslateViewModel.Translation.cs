@@ -182,6 +182,7 @@ public sealed partial class TranslateViewModel
         var wasApplying = applyInsightBusy;
         alternativesGen++;
         insightsGen++;
+        autoInsightsGen++;
         backTranslationGen++;
         applyInsightGen++;
         CancelUnsavableRequests();
@@ -418,7 +419,7 @@ public sealed partial class TranslateViewModel
             History.Current = null;
             if (string.Equals((InputText ?? "").Trim(), source.Trim(), StringComparison.Ordinal))
                 secretGuard.MarkSafeMasked(source);
-            Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated));
+            Usage.SetUsage(outcome.Entry, outcome.Usage, startedRoute);
             Status = outcome.Truncated
                 ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
                 : Loc.T("VM_Translate_DoneSafely", outcome.Elapsed.TotalSeconds);
@@ -444,7 +445,7 @@ public sealed partial class TranslateViewModel
             if (streamed.Trim().Length > 0)
             {
                 UpdateStaleState("", showStatus: false);
-                Usage.SetUsage(new TokenUsage(TokenUsage.Estimate(session.MaskedText.Trim()), TokenUsage.Estimate(streamed), Estimated: true));
+                Usage.SetUsage(new TokenUsage(TokenUsage.Estimate(session.MaskedText.Trim()), TokenUsage.Estimate(streamed), Estimated: true), startedRoute);
             }
             Status = Loc.T("VM_Translate_Cancelled");
         }
@@ -630,7 +631,7 @@ public sealed partial class TranslateViewModel
             Status = outcome.Truncated
                 ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
                 : Loc.T("VM_Translate_Done", outcome.Elapsed.TotalSeconds);
-            Usage.SetUsage(outcome.Entry, new TokenUsage(outcome.Entry.PromptTokens, outcome.Entry.CompletionTokens, outcome.Entry.UsageEstimated)); // live run stays repricable from the footer flyout
+            Usage.SetUsage(outcome.Entry, outcome.Usage, startedRoute); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)
             {
@@ -651,10 +652,9 @@ public sealed partial class TranslateViewModel
         catch (OperationCanceledException)
         {
             if (disposed || myRun != run) return;
-            var usage = new TokenUsage(TokenUsage.Estimate(text), TokenUsage.Estimate(streamed), Estimated: true);
             if (streamed.Trim().Length > 0 && saveToHistory)
             {
-                var entry = coordinator.Commit(text, streamed, resolvedFrom, to, usage, saveToHistory: true, route: startedRoute);
+                var entry = coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute);
                 History.Refresh(); // the partial is in the list even if the user moved on
                 if (myRun != shown)
                 {
@@ -680,7 +680,7 @@ public sealed partial class TranslateViewModel
                 if (streamed.Trim().Length > 0)
                 {
                     UpdateStaleState("", showStatus: false);
-                    Usage.SetUsage(usage); // no entry exists, so the footer keeps the bare estimate
+                    Usage.SetUsage(TokenUsage.EstimatedFor(text, streamed), startedRoute); // no entry exists, so the footer keeps the bare estimate
                 }
                 Status = Loc.T("VM_Translate_Cancelled");
             }
@@ -688,6 +688,7 @@ public sealed partial class TranslateViewModel
         catch (ChunkTranslationException chunkEx)
         {
             if (disposed || myRun != run) return;
+            History.Refresh(); // the finished part is in the list even if the user moved on
             if (myRun != shown)
             {
                 ClearRestoredRunningStatusIfNeeded();
@@ -782,8 +783,15 @@ public sealed partial class TranslateViewModel
         var inner = chunkEx.InnerException ?? chunkEx;
         var reason = ProviderErrorMessage(Loc.T("VM_Translate_WhatTranslation"), inner, route);
         ReportProviderError(Loc.T("VM_Translate_ChunkFailedIncomplete", chunkEx.FailedChunk, chunkEx.TotalChunks, reason), inner);
-        if (chunkEx.BilledUsage is { } billed)
-            Usage.SetUsage(billed);
+        if (chunkEx.Entry is { } entry)
+        {
+            History.Current = entry;
+            NotifyRevertState();
+            History.ClearSelectionCommand.Execute(null);
+            Usage.SetUsage(entry);
+        }
+        else if (chunkEx.BilledUsage is { } billed)
+            Usage.SetUsage(billed, route);
         isPartialFailure = true;
         isTranslationError = !IsSecretBlocked;
         OnPropertyChanged(nameof(ExtrasEnabled));
@@ -812,15 +820,12 @@ public sealed partial class TranslateViewModel
         {
             await coordinator.TrackAsync(async () =>
             {
-                TokenUsage? usage = null;
                 var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
-                var usedRoute = useRouteOverride ? startedRoute : settings.Route(QualityTier.Basic);
-                var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
-                    source, output, effectiveFrom, to, u => usage = u,
-                    routeOverride: startedRoute, useRouteOverride: useRouteOverride, onRouteUsed: r => usedRoute = r);
-                if (disposed) return;
                 // the request was paid even when a newer run has superseded this one
-                AddUsage(entry, usage ?? TokenUsage.EstimatedFor(source, output), usedRoute);
+                var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
+                    source, output, effectiveFrom, to, (usage, usedRoute) => { if (!disposed) AddUsage(entry, usage, usedRoute); },
+                    routeOverride: startedRoute, useRouteOverride: useRouteOverride);
+                if (disposed) return;
                 var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
                 History.SaveTransliteration(entry, romanisedSource, translitTarget);
                 if (myRun != shown || !ReferenceEquals(History.Current, entry) || IsStale ||
@@ -855,8 +860,7 @@ public sealed partial class TranslateViewModel
         if (string.IsNullOrWhiteSpace(output)) return;
         var autoRoute = settings.InsightsRoute(startedRoute);
         if (IsQuietAutoInsightsSecretBlocked(source, output, autoRoute)) return;
-        var request = StartRequest(entry, isForInsights: true);
-        request.IsQuiet = true;
+        var request = StartRequest(entry, isForInsights: true, isQuiet: true);
         var effectiveFrom = EffectiveFrom(from);
         var options = BuildInsightOptions(effectiveFrom, to);
         try
@@ -868,14 +872,18 @@ public sealed partial class TranslateViewModel
             EnsureOriginalPopulated(fetched);
             foreach (var item in fetched)
                 if (item is not null) item.FromFullScan = true;
-            var isShown = request.Gen == insightsGen;
-            var currentEntryOutput = isShown ? OutputText : entry.Output;
-            var sameOutput = string.Equals((currentEntryOutput ?? "").Trim(), output.Trim(), StringComparison.Ordinal);
-            if (settings.SaveExtras && !request.Dismissed && sameOutput)
-                History.SaveInsights(entry, fetched);
-            if (!isShown || !sameOutput || IsStale)
+            var isShown = IsShown(request);
+            // the user may have asked about single words and applied their variants meanwhile
+            var currentOutput = isShown ? OutputText : entry.Output;
+            var priorInsights = isShown ? ShownInsights() : entry.Insights;
+            var combined = MergeFullScan(priorInsights, fetched, currentOutput, isRescan: false);
+            // the scan may name a longer phrase for a looked up word; that lookup is paid too and may be in use now
+            combined.AddRange(priorInsights.Where(i => !i.FromFullScan && !i.CanRevertWord && FindUpdated(combined, i) is null).ToList());
+            if (settings.SaveExtras && !request.Dismissed)
+                History.SaveInsights(entry, combined);
+            if (!isShown || IsStale)
             {
-                if (isShown && insightsBusy)
+                if (isShown && !request.IsQuiet)
                 {
                     InsightsDescription = "";
                     if (Insights.Count == 0) InsightsVisible = false;
@@ -885,21 +893,25 @@ public sealed partial class TranslateViewModel
                 return;
             }
             hasFullInsightsScan = true;
-            InsightsDescription = "";
-            InsightsFailed = false;
-            Insights = fetched;
+            var pick = InsightPick;
+            Insights = combined;
+            SwitchPopoverTo(combined);
+            // the new list resets the question which word to replace, but nobody has answered it yet
+            if (pick is not null && FindUpdated(combined, pick.Insight) is { } asked) InsightPick = pick with { Insight = asked };
             SyncInsightsGlossaryState();
-            if (insightsBusy)
+            if (!request.IsQuiet)
             {
-                InsightsVisible = fetched.Count > 0;
-                Status = fetched.Count == 0
+                InsightsDescription = "";
+                InsightsFailed = false;
+                InsightsVisible = combined.Count > 0;
+                Status = combined.Count == 0
                     ? Loc.T("VM_Translate_NoInsights")
-                    : Loc.T("VM_Translate_InsightsCount", fetched.Count);
+                    : Loc.T("VM_Translate_InsightsCount", combined.Count);
             }
         }
         catch (OperationCanceledException)
         {
-            if (!disposed && request.Gen == insightsGen && insightsBusy)
+            if (!disposed && IsShown(request) && !request.IsQuiet)
             {
                 InsightsDescription = "";
                 if (Insights.Count == 0) InsightsVisible = false;
@@ -908,7 +920,7 @@ public sealed partial class TranslateViewModel
         }
         catch (Exception ex)
         {
-            if (!disposed && request.Gen == insightsGen && insightsBusy)
+            if (!disposed && IsShown(request) && !request.IsQuiet)
             {
                 InsightsFailed = true;
                 InsightsDescription = ProviderErrorMessage(Loc.T("VM_Translate_WhatInsightsCap"), ex, autoRoute);
@@ -918,10 +930,10 @@ public sealed partial class TranslateViewModel
         finally
         {
             EndRequest(request);
-            if (request.Gen == insightsGen)
+            if (IsShown(request))
             {
-                autoInsightsBusy = false;
-                if (insightsBusy)
+                if (request.IsQuiet) autoInsightsBusy = false;
+                else
                 {
                     insightsBusy = false;
                     UpdateExtraBusy();
@@ -950,7 +962,6 @@ public sealed partial class TranslateViewModel
         applyInsightGen++;
         if (wasApplying) coordinator.CancelApplyInsight();
         insightsBusy = false;
-        autoInsightsBusy = false;
         applyInsightBusy = false;
         ClearActiveApplyingAlt();
         PopoverBusy = false;

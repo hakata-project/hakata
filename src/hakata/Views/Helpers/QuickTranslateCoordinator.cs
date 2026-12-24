@@ -162,6 +162,7 @@ internal sealed class QuickTranslateCoordinator
         {
             headless.CancelCommand.Execute(null);
             TrackIdleTask(headless.WhenIdleAsync());
+            headless.Dispose(); // counts what the cancelled run has cost: when the app quits, the run itself cannot any more
         }
         activeHeadlessVm = null;
         if (quickPopup is { DataContext: QuickTranslateViewModel popupVm })

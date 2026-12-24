@@ -61,7 +61,8 @@ public partial class SelfTest
                 "speak cancel: a cancelled render never reaches the player");
             Assert.True(vm.Status == "Playback stopped" && !vm.Speak.IsSpeaking,
                 $"speak cancel: the command reports the cancelled status ('{vm.Status}')");
-            Assert.True(vm.WhenIdleAsync().IsCompleted, "speak cancel: the coordinator is idle once the render is dropped");
+            // the wait ends first and the dropped request a moment later: what it has cost must still be counted
+            await WithTimeout(vm.WhenIdleAsync(), "speak cancel: the coordinator is idle once the render is dropped");
 
             // the same through TranslateViewModel.Cancel(), the path a profile swap takes
             var speaking2 = vm.Speak.ToggleCommand.ExecuteAsync(null);

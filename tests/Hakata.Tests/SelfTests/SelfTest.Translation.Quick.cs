@@ -1133,7 +1133,7 @@ public partial class SelfTest
         // 3. Transliteration honors useRouteOverride directly and falls back from unreachable Basic otherwise.
         ProviderRoute? usedDirect = null;
         var directTranslit = await coordinator.TransliterationAsync(
-            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: true, onRouteUsed: r => usedDirect = r);
+            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: true, onUsage: (_, route) => usedDirect = route);
         Assert.Equal(["https://api.opper.ai/v1"], stub.TranslitUrls);
         Assert.Equal(("privet", "hello"), directTranslit);
         Assert.Equal("https://api.opper.ai/v1", usedDirect?.BaseUrl);
@@ -1141,7 +1141,7 @@ public partial class SelfTest
         stub.TranslitUrls.Clear();
         ProviderRoute? usedFallback = null;
         var fallbackTranslit = await coordinator.TransliterationAsync(
-            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: false, onRouteUsed: r => usedFallback = r);
+            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: false, onUsage: (_, route) => usedFallback = route);
         Assert.Equal(["basic", "https://api.opper.ai/v1"], stub.TranslitUrls);
         Assert.Equal(("privet", "hello"), fallbackTranslit);
         Assert.Equal("https://api.opper.ai/v1", usedFallback?.BaseUrl);

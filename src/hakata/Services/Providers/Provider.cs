@@ -436,6 +436,8 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var done = false;
         var halfEmoji = "";
         TokenUsage? lastUsage = null;
+        var receivedChars = 0;
+        var isComplete = false;
         var requestUri = res.RequestMessage?.RequestUri;
         Stream stream;
         try
@@ -492,6 +494,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 {
                     var delta = halfEmoji + parsed.Delta;
                     halfEmoji = "";
+                    receivedChars += parsed.Delta.Length;
                     // an emoji can be split between two chunks: its first half waits for the second one
                     if (char.IsHighSurrogate(delta[^1]))
                     {
@@ -511,9 +514,13 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                     }
                 }
             }
+            isComplete = true;
         }
         finally
         {
+            // a stream that broke off or came without counters is paid too, instructions included
+            if (lastUsage is null && (isComplete || receivedChars > 0))
+                lastUsage = new TokenUsage(TokenUsage.Estimate(system + "\n" + user), TokenUsage.Estimate(receivedChars), Estimated: true);
             if (lastUsage is { } finalUsage) onUsage?.Invoke(finalUsage);
             await lines.DisposeAsync();
         }
@@ -535,10 +542,11 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
             var isLast = format == JsonRequest.PromptOnly;
             try
             {
-                var content = await CompleteOnceAsync(route, system, user, ResponseFormat(format, schema), temperature, ct, usage);
+                var (content, isCut) = await CompleteOnceAsync(route, system, user, ResponseFormat(format, schema), temperature, ct, usage);
                 var isBlank = string.IsNullOrWhiteSpace(content);
                 if (!isBlank) acceptedJsonRequests[endpoint] = format;
-                if (!isBlank || isLast) return content;
+                // an answer that used up its token limit is blank in any format: asking again only costs the same once more
+                if (!isBlank || isCut || isLast) return content;
             }
             catch (HttpRequestException ex) when (!isLast &&
                 ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
@@ -555,7 +563,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         _ => null,
     };
 
-    async Task<string> CompleteOnceAsync(ProviderRoute route, string system, string user, object? responseFormat, double temperature,
+    async Task<(string Content, bool IsCut)> CompleteOnceAsync(ProviderRoute route, string system, string user, object? responseFormat, double temperature,
         CancellationToken ct, Action<TokenUsage>? onUsage)
     {
         using var res = await SendPayloadAsync(route, system, user, temperature, stream: false, ct, responseFormat);
@@ -582,6 +590,16 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         using (doc)
         {
             var root = doc.RootElement;
+            // the counters come first: an answer without content is paid too
+            TokenUsage? reported = null;
+            if (Jsons.TryProp(root, "usage", out var u) && u.ValueKind == JsonValueKind.Object &&
+                u.TryGetProperty("prompt_tokens", out var p) && p.TryGetInt32(out var prompt) &&
+                u.TryGetProperty("completion_tokens", out var c) && c.TryGetInt32(out var completion))
+            {
+                // the provider's own bill, when it states one beside the counters
+                reported = new TokenUsage(prompt, completion, Estimated: false, ReportedCost: Jsons.ReportedCost(root));
+                onUsage?.Invoke(reported);
+            }
             // a 200 body that parses but carries no answer (an {"error":{...}} envelope, or a non-object/null shape)
             // is an error like any other failure, never the raw body shown and billed as the translation
             if (!Jsons.TryProp(root, "choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
@@ -594,18 +612,9 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                 throw shapeEx;
             }
             var content = TextRules.StripHidden(raw.GetString() ?? "");
-            // the billing counters ride along when the provider sends them; otherwise estimate, like a stream
-            if (onUsage is not null &&
-                Jsons.TryProp(root, "usage", out var u) && u.ValueKind == JsonValueKind.Object &&
-                u.TryGetProperty("prompt_tokens", out var p) && p.TryGetInt32(out var prompt) &&
-                u.TryGetProperty("completion_tokens", out var c) && c.TryGetInt32(out var completion))
-            {
-                // the provider's own bill, when it states one beside the counters
-                onUsage(new TokenUsage(prompt, completion, Estimated: false, ReportedCost: Jsons.ReportedCost(root)));
-            }
             // the estimate covers the system prompt too: it is sent and billed like the user text
-            else onUsage?.Invoke(TokenUsage.EstimatedFor(system + "\n" + user, content));
-            return content;
+            if (reported is null) onUsage?.Invoke(TokenUsage.EstimatedFor(system + "\n" + user, content));
+            return (content, SseParser.IsTokenLimit(Jsons.Str(choices[0], "finish_reason")));
         }
     }
 

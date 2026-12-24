@@ -6,8 +6,14 @@ namespace Hakata.Models;
 /// <summary>Token counts for one request, as reported by the provider or estimated when it stays quiet.</summary>
 public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Estimated, double? ReportedCost = null)
 {
+    /// <summary>The tokens <see cref="ReportedCost"/> does not cover, when only some of the summed requests reported a cost.</summary>
+    public int UnreportedPromptTokens { get; init; }
+    public int UnreportedCompletionTokens { get; init; }
+
     /// <summary>Rough count for providers that do not report usage: about four characters per token.</summary>
-    public static int Estimate(string text) => text.Length == 0 ? 0 : (text.Length + 3) / 4;
+    public static int Estimate(string text) => Estimate(text.Length);
+
+    public static int Estimate(int characters) => (characters + 3) / 4;
 
     /// <summary>Usage for providers that never reported one: character estimates for both sides.</summary>
     public static TokenUsage EstimatedFor(string source, string output) =>
@@ -20,11 +26,25 @@ public sealed record TokenUsage(int PromptTokens, int CompletionTokens, bool Est
         Estimated = Estimated || other.Estimated,
     };
 
-    public TokenUsage Add(TokenUsage other) => new(
-        PromptTokens + other.PromptTokens,
-        CompletionTokens + other.CompletionTokens,
-        Estimated || other.Estimated,
-        ReportedCost is { } a && other.ReportedCost is { } b ? a + b : ReportedCost ?? other.ReportedCost);
+    public TokenUsage Add(TokenUsage other)
+    {
+        var sum = new TokenUsage(
+            PromptTokens + other.PromptTokens,
+            CompletionTokens + other.CompletionTokens,
+            Estimated || other.Estimated);
+        if (ReportedCost is null && other.ReportedCost is null) return sum;
+        var (prompt, completion) = Unreported();
+        var (otherPrompt, otherCompletion) = other.Unreported();
+        return sum with
+        {
+            ReportedCost = (ReportedCost ?? 0) + (other.ReportedCost ?? 0),
+            UnreportedPromptTokens = prompt + otherPrompt,
+            UnreportedCompletionTokens = completion + otherCompletion,
+        };
+    }
+
+    (int Prompt, int Completion) Unreported() =>
+        ReportedCost is null ? (PromptTokens, CompletionTokens) : (UnreportedPromptTokens, UnreportedCompletionTokens);
 
     /// <summary>
     /// "↑123 ↓456 tokens · ~$0.0042" - the price part appears when a price is configured or the provider reported one.
@@ -61,10 +81,13 @@ public static class Pricing
     public static double? Cost(TokenUsage usage, double inputPricePerMTok, double outputPricePerMTok)
     {
         // a reported 0 means the run was free - distinct from null (not reported), which falls through to token×price
-        if (usage.ReportedCost is { } reported) return reported;
+        if (usage.ReportedCost is { } reported)
+            return reported + ByTokens(usage.UnreportedPromptTokens, usage.UnreportedCompletionTokens);
         if (inputPricePerMTok <= 0 && outputPricePerMTok <= 0) return null;
-        return usage.PromptTokens / 1_000_000d * inputPricePerMTok +
-               usage.CompletionTokens / 1_000_000d * outputPricePerMTok;
+        return ByTokens(usage.PromptTokens, usage.CompletionTokens);
+
+        double ByTokens(int prompt, int completion) =>
+            prompt / 1_000_000d * inputPricePerMTok + completion / 1_000_000d * outputPricePerMTok;
     }
 
     /// <summary>Characters at a price per 1M of them (speech synthesis); null when no price is known.</summary>

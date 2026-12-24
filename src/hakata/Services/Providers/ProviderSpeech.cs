@@ -71,9 +71,13 @@ public sealed partial class OpenAiCompatibleProvider
 
         // the provider's own number wins; then its published per-minute rate; then the manual price
         // the user typed for providers that publish nothing
-        var perMinute = (sameOrigin ? (await ListingAsync(route, model, tts: false, ct))?.PricePerMinute : null)
-                        ?? (settings.SpeechPricePerMinute > 0 ? settings.SpeechPricePerMinute : null);
-        onCost?.Invoke(reported ?? Pricing.PerMinutes(Wav.Seconds(wav), perMinute) ?? 0);
+        if (reported is null)
+        {
+            var perMinute = (sameOrigin ? (await ListingAsync(route, model, tts: false))?.PricePerMinute : null)
+                            ?? (settings.SpeechPricePerMinute > 0 ? settings.SpeechPricePerMinute : null);
+            reported = Pricing.PerMinutes(Wav.Seconds(wav), perMinute);
+        }
+        onCost?.Invoke(reported ?? 0);
         return text;
     }
 
@@ -121,40 +125,23 @@ public sealed partial class OpenAiCompatibleProvider
     }
 
     /// <summary>The catalog entry for a speech model; the published prices live there. The fetch is cached per provider,
-    /// and a failed one is dropped so the next call retries: concurrent callers normally share one task.</summary>
-    Task<ModelListing?> ListingAsync(ProviderRoute route, string model, bool tts, CancellationToken ct)
+    /// and a failed one is dropped so the next call retries: concurrent callers normally share one task.
+    /// It cannot be cancelled: it runs after the paid answer has come, and without the price that answer would count as free.
+    /// <see cref="CatalogProbeTimeout"/> bounds it.</summary>
+    async Task<ModelListing?> ListingAsync(ProviderRoute route, string model, bool tts)
     {
         var key = (tts ? "tts|" : "stt|") + route.BaseUrl + "|" + route.ApiKey;
-        return Fetch();
-
-        async Task<ModelListing?> Fetch()
-        {
-            // the cached task must not capture any one caller's token: one cancel would hand every
-            // concurrent waiter a null ("free"); the fetch runs on a bounded probe timeout, each caller
-            // cancels only its own wait
-            var task = catalogs.GetOrAdd(key, _ => FetchCatalog(route, tts, CancellationToken.None));
-            List<ModelListing>? list;
-            try { list = await task.WaitAsync(ct); }
-            catch (OperationCanceledException)
-            {
-                _ = task.ContinueWith(
-                    t => { if (!t.IsCompletedSuccessfully || t.Result is null) catalogs.TryRemove(KeyValuePair.Create(key, t)); },
-                    CancellationToken.None,
-                    TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
-                return null;
-            }
-            // a failed or timed-out fetch must not cache its null forever, so drop the entry for a retry (#0057);
-            // done after the await because GetOrAdd inserts only once the factory returns
-            if (list is null) catalogs.TryRemove(KeyValuePair.Create(key, task));
-            return list?.FirstOrDefault(m => string.Equals(m.Id, model, StringComparison.OrdinalIgnoreCase));
-        }
+        var task = catalogs.GetOrAdd(key, _ => FetchCatalog(route, tts));
+        var list = await task;
+        // a failed or timed-out fetch must not cache its null forever, so drop the entry for a retry (#0057);
+        // done after the await because GetOrAdd inserts only once the factory returns
+        if (list is null) catalogs.TryRemove(KeyValuePair.Create(key, task));
+        return list?.FirstOrDefault(m => string.Equals(m.Id, model, StringComparison.OrdinalIgnoreCase));
     }
 
-    async Task<List<ModelListing>?> FetchCatalog(ProviderRoute route, bool tts, CancellationToken ct)
+    async Task<List<ModelListing>?> FetchCatalog(ProviderRoute route, bool tts)
     {
-        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeCts.CancelAfter(CatalogProbeTimeout);
+        using var probeCts = new CancellationTokenSource(CatalogProbeTimeout);
         try
         {
             return await CatalogApi.ListAudioModelsAsync(http, route.BaseUrl, route.ApiKey, probeCts.Token, tts ? "tts" : null, settings.CustomHeaders)
@@ -207,12 +194,12 @@ public sealed partial class OpenAiCompatibleProvider
             || ((string.IsNullOrEmpty(rawMime) || string.Equals(mime, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
                 && LooksLikeJsonObject(body));
         if (!isJsonOrText)
-            return (body, mime, await SynthesisCostAsync(route, text, reported: null, sameOrigin, ct));
+            return (body, mime, await SynthesisCostAsync(route, text, reported: null, sameOrigin));
 
         var json = Encoding.UTF8.GetString(body);
         var envelope = await EnvelopeAsync(json, ct) ?? throw ProviderHttp.UnexpectedAnswer(json);
         if (envelope.Audio.Length == 0) throw new HttpRequestException(Loc.T("Errors_ProviderEmptyAudio"));
-        return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, sameOrigin, ct));
+        return (envelope.Audio, envelope.MimeType, await SynthesisCostAsync(route, text, envelope.ReportedCost, sameOrigin));
     }
 
     static bool LooksLikeJsonObject(ReadOnlySpan<byte> body)
@@ -229,10 +216,10 @@ public sealed partial class OpenAiCompatibleProvider
 
     /// <summary>The provider's own price for the render, else its published per-character rate,
     /// else the manual price from settings.</summary>
-    async Task<double> SynthesisCostAsync(ProviderRoute route, string text, double? reported, bool lookupCatalog, CancellationToken ct)
+    async Task<double> SynthesisCostAsync(ProviderRoute route, string text, double? reported, bool lookupCatalog)
     {
         if (reported is { } amount) return amount;
-        var perMChars = (lookupCatalog ? (await ListingAsync(route, settings.EffectiveSoundModel, tts: true, ct))?.PricePerMChars : null)
+        var perMChars = (lookupCatalog ? (await ListingAsync(route, settings.EffectiveSoundModel, tts: true))?.PricePerMChars : null)
                         ?? (settings.SoundPricePerMChars > 0 ? settings.SoundPricePerMChars : null);
         return Pricing.PerChars(text.Length, perMChars) ?? 0;
     }

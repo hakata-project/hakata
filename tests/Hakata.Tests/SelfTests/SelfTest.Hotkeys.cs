@@ -2370,12 +2370,11 @@ public partial class SelfTest
             var settingsSvc = new SettingsService(settings);
             using var history = new History(dir);
             var provider = new LedgerRegressionProvider();
-            var ledger = new PendingUsageLedger();
             var speechStub = new PricedSpeechStub(0.005);
             var player = new FakePlayer();
 
             // 1. Unsaved secret run + SameLanguageException detect + Speak with null entry before Dispose().
-            using (var qtCoord = new TranslationCoordinator(provider, settings, history, ledger))
+            using (var qtCoord = new TranslationCoordinator(provider, settings, history))
             using (var qvm = new QuickTranslateViewModel(settingsSvc, qtCoord, history, speechStub, player))
             {
                 qvm.AutoRetranslateDelayMs = 0;
@@ -2399,7 +2398,7 @@ public partial class SelfTest
 
             // 2. Next persisted translation on a separate coordinator sharing the ledger absorbs all pending usage + cost.
             provider.Mode = "normal";
-            using var mainCoord = new TranslationCoordinator(provider, settings, history, ledger);
+            using var mainCoord = new TranslationCoordinator(provider, settings, history);
             var outcome = await mainCoord.TranslateAsync("ok", "auto", "en", QualityTier.Standard, _ => { });
 
             Assert.Single(history.Entries);

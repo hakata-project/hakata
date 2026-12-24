@@ -11,61 +11,28 @@ namespace Hakata.Services;
 /// <summary>A finished translation: the history entry it produced, how long the run took and what it cost.</summary>
 public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false);
 
-/// <summary>Thrown when a multi-chunk translation fails on chunk 2+, carrying the already-billed usage and partial output.</summary>
+/// <summary>Thrown when a multi-chunk translation fails on chunk 2+, carrying the already-billed usage, the partial output
+/// and the history entry it was saved to, if any.</summary>
 public sealed class ChunkTranslationException(
     int failedChunk,
     int totalChunks,
     string partialOutput,
     TokenUsage? billedUsage,
+    HistoryEntry? entry,
     Exception inner) : Exception(inner.Message, inner)
 {
     public int FailedChunk { get; } = failedChunk;
     public int TotalChunks { get; } = totalChunks;
     public string PartialOutput { get; } = partialOutput;
     public TokenUsage? BilledUsage { get; } = billedUsage;
-}
-
-/// <summary>Thread-safe accumulator for unplaced token usage and costs (detect, failed chunks, speech before any saved entry) shared across coordinators.</summary>
-public sealed class PendingUsageLedger
-{
-    readonly Lock gate = new();
-    double pendingCost;
-    TokenUsage? pendingUsage;
-
-    public void AddCost(double cost)
-    {
-        if (cost <= 0 || double.IsNaN(cost) || double.IsInfinity(cost)) return;
-        lock (gate) pendingCost += cost;
-    }
-
-    public void AddUsage(TokenUsage usage, ProviderRoute route)
-    {
-        var cost = Pricing.Cost(usage, route) ?? 0;
-        lock (gate)
-        {
-            pendingUsage = pendingUsage is { } held ? held.AddTokens(usage) : usage;
-            pendingCost += cost;
-        }
-    }
-
-    public (TokenUsage? Usage, double Cost) Drain()
-    {
-        lock (gate)
-        {
-            var result = (pendingUsage, pendingCost);
-            pendingUsage = null;
-            pendingCost = 0;
-            return result;
-        }
-    }
+    public HistoryEntry? Entry { get; } = entry;
 }
 
 /// <summary>Owns the provider, the cancellation token of the current run, streaming coalescing and history.</summary>
 public sealed class TranslationCoordinator(
     ITranslationProvider provider,
     AppSettings settings,
-    History history,
-    PendingUsageLedger? ledger = null) : IDisposable
+    History history) : IDisposable
 {
     sealed class CtsSlot { public CancellationTokenSource? Current; }
 
@@ -76,7 +43,6 @@ public sealed class TranslationCoordinator(
     readonly CtsSlot insightsSlot = new();
     readonly CtsSlot applyInsightSlot = new();
     readonly CtsSlot backTranslateSlot = new();
-    readonly PendingUsageLedger ledger = ledger ?? new PendingUsageLedger();
     readonly object idleLock = new();
     int active;
     TaskCompletionSource idle = NewIdle();
@@ -138,7 +104,13 @@ public sealed class TranslationCoordinator(
         Cts.SafeCancel(current);
     }
 
-    public void Dispose() => Cancel();
+    public void Dispose()
+    {
+        Cancel();
+        // when the app quits, the cancelled run does not get to bill its finished chunks any more
+        if (longRun is { } run) history.Pending.AddUsage(run.TakeUnbilled(), run.Route);
+        history.SavePending();
+    }
 
     internal int? ChunkThreshold { get; set; }
     internal int? MaxChunkChars { get; set; }
@@ -149,6 +121,38 @@ public sealed class TranslationCoordinator(
         Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null,
         bool saveToHistory = true, ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false) =>
         TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride));
+
+    /// <summary>What decides the result of a long translation. Only a run with the same key may go on from an unfinished one.</summary>
+    sealed record LongRunKey(string Text, string From, string To, string Instructions, string BaseUrl, string Model, string Effort, int MaxTokens, int MaxChunkChars);
+
+    /// <summary>A long translation. Its finished chunks are paid, so when it fails or is stopped, a repeat goes on from them.</summary>
+    sealed class LongRun(LongRunKey key, string requestedFrom, ProviderRoute route, LongRun? continued)
+    {
+        TokenUsage unbilled = new(0, 0, Estimated: false);
+
+        public LongRunKey Key { get; } = key;
+        public string RequestedFrom { get; } = requestedFrom;
+        public ProviderRoute Route { get; } = route;
+        public List<(string Text, bool IsCut)> DoneChunks { get; } = [.. continued?.DoneChunks ?? []];
+        /// <summary>Holds the unfinished text until the whole one replaces it.</summary>
+        public HistoryEntry? Entry { get; set; } = continued?.Entry;
+
+        public void AddChunk(string text, bool isCut, TokenUsage usage)
+        {
+            DoneChunks.Add((text, isCut));
+            unbilled = unbilled.Add(usage);
+        }
+
+        public TokenUsage TakeUnbilled()
+        {
+            var usage = unbilled;
+            unbilled = new(0, 0, Estimated: false);
+            return usage;
+        }
+    }
+
+    /// <summary>The last run, when it was a long one and has not been completed.</summary>
+    LongRun? longRun;
 
     static bool RoutesDiffer(ProviderRoute a, ProviderRoute b) =>
         !string.Equals(a.BaseUrl, b.BaseUrl, StringComparison.OrdinalIgnoreCase) ||
@@ -162,6 +166,8 @@ public sealed class TranslationCoordinator(
         ProviderRoute? routeOverride, bool detectOnRouteOverride)
     {
         using var runCts = Begin();
+        var previous = longRun;
+        longRun = null;
         try
         {
             var ct = runCts.Token;
@@ -170,31 +176,9 @@ public sealed class TranslationCoordinator(
             var mainRoute = routeOverride ?? settings.Route(tier);
             if (from == "auto")
             {
-                TokenUsage? detected = null;
-                var detectSample = TextRules.SafePrefix(text, 4000);
-                var useOverrideForDetect = detectOnRouteOverride && routeOverride is not null;
-                var detectRoute = useOverrideForDetect ? routeOverride! : settings.Route(QualityTier.Basic);
-                string iso;
-                if (useOverrideForDetect)
-                {
-                    iso = await provider.DetectWithRouteAsync(detectSample, detectRoute, ct, u => detected = u);
-                }
-                else
-                {
-                    try
-                    {
-                        iso = await provider.DetectAsync(detectSample, ct, u => detected = u);
-                    }
-                    catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
-                        RoutesDiffer(mainRoute, detectRoute))
-                    {
-                        // Basic tier (e.g. a stopped local server or bad key) failed: fall back to the active route.
-                        detectRoute = mainRoute;
-                        iso = await provider.DetectWithRouteAsync(detectSample, mainRoute, ct, u => detected = u);
-                    }
-                }
-                // the detect request is paid even when it answers nothing: it rides the run's entry
-                AddPendingUsage(detected ?? TokenUsage.EstimatedFor(detectSample, ""), detectRoute);
+                var iso = previous is not null && previous.RequestedFrom == from && previous.Key.Text == text
+                    ? previous.Key.From
+                    : await DetectAsync(text, mainRoute, detectOnRouteOverride && routeOverride is not null, ct);
                 ct.ThrowIfCancellationRequested();
                 if (iso != "auto")
                 {
@@ -216,81 +200,69 @@ public sealed class TranslationCoordinator(
 
             if (chunks.Count <= 1)
             {
-                var buffer = new StringBuilder();
-                TokenUsage? reported = null;
-                var truncated = false;
-                var singleStream = routeOverride is not null
-                    ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, u => reported = u, cut => truncated = cut)
-                    : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, u => reported = u, cut => truncated = cut);
-                await StreamSingleAsync(
-                    singleStream,
-                    buffer,
-                    () => onText(buffer.ToString()));
-                ct.ThrowIfCancellationRequested();
-
-                // providers that never send a usage chunk still get an honest, labelled estimate
-                var usage = reported ?? TokenUsage.EstimatedFor(text, buffer.ToString());
-                var entry = Commit(text, buffer.ToString(), resolvedFrom, to, usage, saveToHistory, mainRoute);
+                var (output, usage, truncated) = await StreamBilledAsync(
+                    (onUsage, onCut) => routeOverride is not null
+                        ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, onUsage, onCut)
+                        : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, onUsage, onCut),
+                    text, mainRoute, onText, ct);
+                var entry = Commit(text, output, resolvedFrom, to, usage, saveToHistory, mainRoute);
                 return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
             }
 
+            var key = new LongRunKey(text, resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
+                mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort, settings.MaxTokens, maxChunkChars);
+            var current = longRun = new LongRun(key, from, mainRoute, previous?.Key == key ? previous : null);
+            var doneChunks = current.DoneChunks;
             var glued = new StringBuilder();
             var completedPrefix = "";
-            TokenUsage? totalUsage = null;
-            var anyTruncated = false;
             string? prevSourceTail = null;
             string? prevTranslationTail = null;
 
             for (var i = 0; i < chunks.Count; i++)
             {
-                ct.ThrowIfCancellationRequested();
-                onProgress?.Invoke(i + 1, chunks.Count);
-
                 var chunk = chunks[i];
                 var sepBefore = i > 0 ? chunks[i - 1].SeparatorAfter : "";
-                var context = new ChunkContext(i, chunks.Count, prevSourceTail, prevTranslationTail);
-
-                var chunkBuffer = new StringBuilder();
-                TokenUsage? chunkReported = null;
-                var chunkTruncated = false;
-                var chunkStream = routeOverride is not null
-                    ? provider.TranslateChunkWithRouteAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, routeOverride, ct,
-                        u => chunkReported = u, cut => chunkTruncated = cut)
-                    : provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct,
-                        u => chunkReported = u, cut => chunkTruncated = cut);
-                try
+                if (i == doneChunks.Count)
                 {
-                    await StreamSingleAsync(
-                        chunkStream,
-                        chunkBuffer,
-                        () => onText(TextChunker.FormatProgress(completedPrefix, chunkBuffer.ToString(), sepBefore)));
+                    try
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (i > 0) onText(completedPrefix); // chunks taken from the previous run are not on screen yet
+                        onProgress?.Invoke(i + 1, chunks.Count);
+                        var context = new ChunkContext(i, chunks.Count, prevSourceTail, prevTranslationTail);
+                        var (output, usage, isCut) = await StreamBilledAsync(
+                            (onUsage, onCut) => routeOverride is not null
+                                ? provider.TranslateChunkWithRouteAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, routeOverride, ct, onUsage, onCut)
+                                : provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct, onUsage, onCut),
+                            chunk.Text, mainRoute, soFar => onText(TextChunker.FormatProgress(completedPrefix, soFar, sepBefore)), ct);
+                        current.AddChunk(output, isCut, usage);
+                    }
+                    catch (Exception ex) when (i > 0 && ex is not OperationCanceledException)
+                    {
+                        var billed = current.TakeUnbilled();
+                        if (saveToHistory) current.Entry = Commit(text, completedPrefix, resolvedFrom, to, billed, saveToHistory, mainRoute, current.Entry);
+                        else history.Pending.AddUsage(billed, mainRoute);
+                        throw new ChunkTranslationException(i + 1, chunks.Count, completedPrefix, billed, current.Entry, ex);
+                    }
+                    catch
+                    {
+                        history.Pending.AddUsage(current.TakeUnbilled(), mainRoute);
+                        throw;
+                    }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    if (totalUsage is not null)
-                        AddPendingUsage(totalUsage, mainRoute);
-                    if (i > 0)
-                        throw new ChunkTranslationException(i + 1, chunks.Count, completedPrefix, totalUsage, ex);
-                    throw;
-                }
-                ct.ThrowIfCancellationRequested();
 
-                var chunkText = chunkBuffer.ToString();
-                var chunkUsage = chunkReported ?? TokenUsage.EstimatedFor(chunk.Text, chunkText);
-                totalUsage = totalUsage is null ? chunkUsage : totalUsage.Add(chunkUsage);
-                anyTruncated |= chunkTruncated;
-
+                var chunkText = doneChunks[i].Text;
                 prevSourceTail = TextChunker.Tail(chunk.Text);
                 prevTranslationTail = TextChunker.Tail(chunkText);
                 TextChunker.AppendChunk(glued, chunkText, sepBefore);
                 completedPrefix = glued.ToString();
             }
 
-            ct.ThrowIfCancellationRequested();
             onText(completedPrefix);
-            var finalUsage = totalUsage ?? TokenUsage.EstimatedFor(text, completedPrefix);
-            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, finalUsage, saveToHistory, mainRoute);
-            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, finalUsage, anyTruncated);
+            longRun = null;
+            var totalUsage = current.TakeUnbilled();
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry);
+            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, totalUsage, doneChunks.Exists(c => c.IsCut));
         }
         catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
         {
@@ -300,7 +272,71 @@ public sealed class TranslationCoordinator(
         finally
         {
             EndSlot(mainSlot, runCts);
+            history.SavePending(); // a run that ended without an entry may have been paid for all the same
         }
+    }
+
+    async Task<string> DetectAsync(string text, ProviderRoute mainRoute, bool onMainRoute, CancellationToken ct)
+    {
+        var sample = TextRules.SafePrefix(text, 4000);
+        if (onMainRoute) return await DetectOnMainRoute();
+        var basicRoute = settings.Route(QualityTier.Basic);
+        try
+        {
+            return await DetectBilledAsync(basicRoute, onUsage => provider.DetectAsync(sample, ct, onUsage));
+        }
+        catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested && RoutesDiffer(mainRoute, basicRoute))
+        {
+            // Basic tier (e.g. a stopped local server or bad key) failed: fall back to the active route.
+            return await DetectOnMainRoute();
+        }
+
+        Task<string> DetectOnMainRoute() =>
+            DetectBilledAsync(mainRoute, onUsage => provider.DetectWithRouteAsync(sample, mainRoute, ct, onUsage));
+
+        // the request is paid even when it answers nothing: it rides the run's entry
+        Task<string> DetectBilledAsync(ProviderRoute route, Func<Action<TokenUsage>, Task<string>> detect) =>
+            BilledAsync(detect, _ => TokenUsage.EstimatedFor(sample, ""), usage => history.Pending.AddUsage(usage, route));
+    }
+
+    /// <summary>Bills one request once, also when it fails after the provider has reported its usage.</summary>
+    /// <param name="estimate">For an answer without a reported usage; null when nothing was sent.</param>
+    internal static async Task<T> BilledAsync<T>(Func<Action<TokenUsage>, Task<T>> send, Func<T, TokenUsage?> estimate, Action<TokenUsage> bill)
+    {
+        TokenUsage? usage = null;
+        try
+        {
+            var answer = await send(u => usage = u);
+            usage ??= estimate(answer);
+            return answer;
+        }
+        finally
+        {
+            if (usage is not null) bill(usage);
+        }
+    }
+
+    /// <summary>Collects one stream. When it breaks off or is cancelled, what it has cost so far waits for the next entry.</summary>
+    async Task<(string Output, TokenUsage Usage, bool IsCut)> StreamBilledAsync(
+        Func<Action<TokenUsage>, Action<bool>, IAsyncEnumerable<string>> start, string source, ProviderRoute route,
+        Action<string> onText, CancellationToken ct)
+    {
+        var buffer = new StringBuilder();
+        TokenUsage? reported = null;
+        var isCut = false;
+        try
+        {
+            await StreamSingleAsync(start(u => reported = u, cut => isCut = cut), buffer, () => onText(buffer.ToString()));
+            ct.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            if (reported is null && buffer.Length > 0) reported = TokenUsage.EstimatedFor(source, buffer.ToString());
+            if (reported is not null) history.Pending.AddUsage(reported, route);
+            throw;
+        }
+        // providers that never send a usage chunk still get an honest, labelled estimate
+        return (buffer.ToString(), reported ?? TokenUsage.EstimatedFor(source, buffer.ToString()), isCut);
     }
 
     static async Task StreamSingleAsync(IAsyncEnumerable<string> stream, StringBuilder buffer, Action flush)
@@ -373,49 +409,68 @@ public sealed class TranslationCoordinator(
 
     /// <summary>
     /// Runs beside a finished translation, so it gets its own token: a new run would cancel
-    /// a translation the user started meanwhile.
+    /// a translation the user started meanwhile. <paramref name="onUsage"/> also names the route that answered; it is not
+    /// called when the texts need no romanisation, because then nothing is sent.
     /// </summary>
     public Task<(string Source, string Translation)> TransliterationAsync(
-        string source, string output, string from, string to, Action<TokenUsage>? onUsage = null,
-        ProviderRoute? routeOverride = null, bool useRouteOverride = false, Action<ProviderRoute>? onRouteUsed = null) =>
+        string source, string output, string from, string to, Action<TokenUsage, ProviderRoute>? onUsage = null,
+        ProviderRoute? routeOverride = null, bool useRouteOverride = false) =>
         RunExtraAsync("transliteration", auxSlot, routeOverride ?? settings.Route(QualityTier.Basic), async ct =>
         {
             if (useRouteOverride && routeOverride is not null)
-            {
-                onRouteUsed?.Invoke(routeOverride);
-                return await provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage);
-            }
+                return await SendAsync(routeOverride, report => provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, report));
 
             var basicRoute = settings.Route(QualityTier.Basic);
             try
             {
-                onRouteUsed?.Invoke(basicRoute);
-                return await provider.TransliterationAsync(source, output, from, to, ct, onUsage);
+                return await SendAsync(basicRoute, report => provider.TransliterationAsync(source, output, from, to, ct, report));
             }
             catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
                 routeOverride is not null && RoutesDiffer(routeOverride, basicRoute))
             {
-                onRouteUsed?.Invoke(routeOverride);
-                return await provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, onUsage);
+                return await SendAsync(routeOverride, report => provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, report));
             }
+
+            Task<(string Source, string Translation)> SendAsync(ProviderRoute route,
+                Func<Action<TokenUsage>, Task<(string Source, string Translation)>> send) =>
+                BilledAsync(send,
+                    answer => answer is ("", "") ? null : TokenUsage.EstimatedFor(source + output, answer.Source + answer.Translation),
+                    usage => onUsage?.Invoke(usage, route));
         });
 
-    /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.</summary>
-    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true, ProviderRoute? route = null)
+    /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.
+    /// Its cost is waiting among the pending ones already.</summary>
+    public HistoryEntry CommitCancelled(string text, string output, string from, string to, ProviderRoute route)
+    {
+        var entry = Commit(text, output, from, to, new TokenUsage(0, 0, Estimated: false), route: route, continued: longRun?.Entry);
+        if (longRun is not null) longRun.Entry = entry;
+        return entry;
+    }
+
+    /// <param name="continued">The entry of the unfinished run that this one has completed.</param>
+    public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true,
+        ProviderRoute? route = null, HistoryEntry? continued = null)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
         var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory);
-        if (saveToHistory)
-            history.Add(entry);
+        if (saveToHistory) history.Add(entry, continued);
+        else history.AddUnlistedCost(entry.Cost);
         return entry;
     }
 
     /// <summary>A speech cost that has no entry yet (a dictation before any run) rides on the next entry.</summary>
-    public void AddPendingCost(double cost) => ledger.AddCost(cost);
+    public void AddPendingCost(double cost)
+    {
+        history.Pending.AddCost(cost);
+        history.SavePending();
+    }
 
-    /// <summary>An extra request (detect, or an extra billed to no entry) rides on the next entry with its tokens.</summary>
-    public void AddPendingUsage(TokenUsage usage, ProviderRoute? route = null) =>
-        ledger.AddUsage(usage, route ?? settings.Route(settings.Tier));
+    /// <summary>An extra request billed to no entry rides on the next entry with its tokens.</summary>
+    public void AddPendingUsage(TokenUsage usage, ProviderRoute? route = null)
+    {
+        history.Pending.AddUsage(usage, route ?? settings.Route(settings.Tier));
+        history.SavePending();
+    }
 
     HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending)
     {
@@ -424,7 +479,7 @@ public sealed class TranslationCoordinator(
         TokenUsage total = usage;
         if (drainPending)
         {
-            var (pendingUsage, pendingCost) = ledger.Drain();
+            var (pendingUsage, pendingCost) = history.Pending.Drain();
             if (pendingUsage is { } extra)
                 total = usage.AddTokens(extra);
             extraCost = pendingCost;

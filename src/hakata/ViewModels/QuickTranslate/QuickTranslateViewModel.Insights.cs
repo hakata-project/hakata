@@ -360,14 +360,8 @@ public sealed partial class QuickTranslateViewModel
 
         try
         {
-            TokenUsage? reported = null;
-            var fetched = await coordinator.InsightsAsync(
-                source, output, fromIso, toIso,
-                u => reported = u,
-                routeOverride: route,
-                insightOptions: reqOptions);
-
-            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + output, ""), route);
+            var fetched = await BilledQuickAsync(entry, source + output, route, onUsage => coordinator.InsightsAsync(
+                source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: reqOptions));
 
             if (disposed || myGen != insightsGen) return;
 
@@ -502,12 +496,9 @@ public sealed partial class QuickTranslateViewModel
         ShowInCard(fromPopover, Status);
         try
         {
-            TokenUsage? reported = null;
-            var updated = await coordinator.ApplyInsightAsync(
+            var updated = await BilledQuickAsync(entry, source + existing, route, onUsage => coordinator.ApplyInsightAsync(
                 source, existing, insight?.Word ?? "", insight?.Current ?? "", text,
-                fromIso, toIso, u => reported = u, routeOverride: route, targetSpot: target.Spot);
-
-            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + existing, updated), route);
+                fromIso, toIso, onUsage, routeOverride: route, targetSpot: target.Spot));
 
             if (disposed || myGen != applyInsightGen) return false;
             if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
@@ -617,14 +608,8 @@ public sealed partial class QuickTranslateViewModel
         InsightsBusy = true;
         try
         {
-            TokenUsage? reported = null;
-            var fetched = await coordinator.InsightsAsync(
-                source, output, fromIso, toIso,
-                u => reported = u,
-                routeOverride: route,
-                insightOptions: options);
-
-            BillQuickExtra(entry, reported ?? TokenUsage.EstimatedFor(source + output, ""), route);
+            var fetched = await BilledQuickAsync(entry, source + output, route, onUsage => coordinator.InsightsAsync(
+                source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: options));
 
             if (disposed || myGen != insightsGen) return 0;
 
@@ -731,6 +716,9 @@ public sealed partial class QuickTranslateViewModel
         FocusPhrase: focusPhrase,
         FocusIsFromOutput: focusIsFromOutput,
         StyleContext: Prompts.FormatInsightStyleContext(SelectedPreset?.Options));
+
+    Task<T> BilledQuickAsync<T>(HistoryEntry? entry, string sent, ProviderRoute route, Func<Action<TokenUsage>, Task<T>> send) =>
+        TranslationCoordinator.BilledAsync(send, _ => TokenUsage.EstimatedFor(sent, ""), usage => BillQuickExtra(entry, usage, route));
 
     /// <summary>The provider charges for an extras request even when its answer is not used.</summary>
     void BillQuickExtra(HistoryEntry? entry, TokenUsage usage, ProviderRoute route)

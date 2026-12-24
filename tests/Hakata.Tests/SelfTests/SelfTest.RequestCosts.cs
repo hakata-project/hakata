@@ -1,0 +1,1081 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Hakata.Infrastructure;
+using Hakata.Models;
+using Hakata.Services;
+using Hakata.ViewModels;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace Hakata;
+
+/// <summary>What the requests cost: none is sent or paid twice, and everything paid is counted.</summary>
+public partial class SelfTest
+{
+    sealed class CostsHandler(Func<string, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        public readonly List<string> Bodies = [];
+        public Task CatalogGate = Task.CompletedTask;
+        public int CatalogRequests;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.Method != HttpMethod.Post)
+            {
+                CatalogRequests++;
+                await CatalogGate;
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            lock (Bodies) Bodies.Add(body);
+            return await answer(body, ct);
+        }
+    }
+
+    // sends the given text, then waits for the gate or for the cancellation
+    sealed class HangingStream(string start) : Stream
+    {
+        readonly byte[] data = Encoding.UTF8.GetBytes(start);
+        int pos;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (pos >= data.Length) { await Task.Delay(Timeout.Infinite, ct); return 0; }
+            var n = Math.Min(buffer.Length, data.Length - pos);
+            data.AsMemory(pos, n).CopyTo(buffer);
+            pos += n;
+            return n;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => pos; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    static string Delta(string text) => "data: " + JsonSerializer.Serialize(new { choices = new[] { new { delta = new { content = text } } } }) + "\n\n";
+    static string UsageLine(int p, int c) => $"data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":{p},\"completion_tokens\":{c}}}}}\n\n";
+    const string Stop = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n";
+    const string Done = "data: [DONE]\n\n";
+    static HttpResponseMessage SseAnswer(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, "text/event-stream") };
+    static HttpResponseMessage HangingSse(string text) => new(HttpStatusCode.OK) { Content = new StreamContent(new HangingStream(text)) };
+    static HttpResponseMessage JsonAnswer(object? content, string finish, int p, int c) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { content }, finish_reason = finish } },
+            usage = new { prompt_tokens = p, completion_tokens = c },
+        }), Encoding.UTF8, "application/json"),
+    };
+
+    static async Task WithCosts(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
+        Func<TranslateViewModel, CostsHandler, History, AppSettings, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
+            provider.SetPrice("cheap", 1, 1);
+            provider.SetPrice("dear", 100, 100);
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider] };
+            setup?.Invoke(settings);
+            using var history = new History(dir);
+            var handler = new CostsHandler(answer);
+            using var http = new HttpClient(handler);
+            var api = new OpenAiCompatibleProvider(http, settings);
+            using var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 };
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, api, new FakeRecorder(), new FakePlayer());
+            await body(vm, handler, history, settings, coordinator);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    static async Task UntilTrue(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++) await Task.Delay(10);
+        Assert.True(done(), "the expected state did not come");
+    }
+
+    const string LongText = "First sentence of the text here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
+    static void Chunked(AppSettings s) => s.ChunkThreshold = 40;
+
+    [Fact]
+    public Task Costs_LatinTranslation_IsNotBilledForATransliterationThatWasNotSent() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo Welt, wie geht es dir?") + Stop + UsageLine(1000, 500) + Done)),
+        async (vm, http, history, _, _) =>
+        {
+            vm.InputText = "Hello world, how are you?";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+            Assert.Single(http.Bodies);
+            var e = history.Entries[0];
+            Assert.Equal("1000/500 estimated=False", $"{e.PromptTokens}/{e.CompletionTokens} estimated={e.UsageEstimated}");
+        });
+
+    [Fact]
+    public Task Costs_AnswerCutByTheTokenLimit_IsNotPaidThreeTimes() => WithCosts(
+        (_, _) => Task.FromResult(JsonAnswer("", "length", 1000, 4000)),
+        async (vm, http, history, _, _) =>
+        {
+            var entry = new HistoryEntry { From = "en", To = "de", Source = "Hello.", Output = "Hallo.", OriginalOutput = "Hallo." };
+            history.Add(entry);
+            vm.History.SelectedEntry = entry;
+            await vm.AlternativesAsync();
+            Assert.Equal("requests=1 completion=4000", $"requests={http.Bodies.Count} completion={entry.CompletionTokens}");
+        });
+
+    [Fact]
+    public Task Costs_PickingAnotherModel_DoesNotRepriceTheFinishedTranslation() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + UsageLine(1000, 500) + Done)),
+        async (vm, _, history, settings, _) =>
+        {
+            vm.InputText = "Hello.";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+            var before = vm.Usage.UsageLabel;
+            var row = history.Entries[0].CostLabel;
+            vm.PickModel(new ModelChoice("p", "dear", "dear", false));
+            Assert.Equal($"{before} | {row}", $"{vm.Usage.UsageLabel} | {history.Entries[0].CostLabel}");
+
+            vm.Usage.InputPrice = 200m; // the price of the model chosen now
+            Assert.Equal(before, vm.Usage.UsageLabel);
+            vm.PickModel(new ModelChoice("p", "cheap", "cheap", false));
+            vm.Usage.InputPrice = 2m;
+            Assert.Contains("0.0025", vm.Usage.UsageLabel);
+        }, s => s.Transliteration = false);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Costs_PaidChunksOfACancelledTranslation_AreCounted(bool isNew)
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3
+                ? HangingSse(Delta("Dritter"))
+                : SseAnswer(Delta("Satz. ") + Stop + UsageLine(10_000, 5_000) + Done)),
+            async (vm, _, history, _, coordinator) =>
+            {
+                vm.InputText = LongText;
+                var run = vm.TranslateAsync();
+                await UntilTrue(() => sent == 3);
+                if (isNew) vm.ClearInputCommand.Execute(null);
+                else vm.StopCommand.Execute(null);
+                await run;
+                await vm.WhenIdleAsync();
+                coordinator.Commit("x", "y", "en", "de", new TokenUsage(0, 0, false)); // the next entry takes what is pending
+                var prompt = history.Entries.Sum(e => e.PromptTokens);
+                Assert.True(prompt >= 20_000, $"two finished chunks cost 20000 prompt tokens, counted {prompt}");
+                Assert.Equal(isNew ? 1 : 2, history.Entries.Count);
+                Assert.True(isNew || history.Entries[1].PromptTokens >= 20_000);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_RetryAfterAFailedChunk_DoesNotPayForTheFinishedChunksAgain()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : SseAnswer(Delta("Satz. ") + Stop + UsageLine(10_000, 5_000) + Done)),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                Assert.True(vm.CanRetry);
+                Assert.Equal(3, http.Bodies.Count);
+                await vm.TranslateAsync(); // what the Retry button runs
+                Assert.Equal(4, http.Bodies.Count);
+                Assert.False(vm.IsError);
+                Assert.Equal("Satz.|Satz.|Satz.", string.Join("|", vm.OutputText.Split((char[])[' ', '\n'], StringSplitOptions.RemoveEmptyEntries)));
+                var entry = Assert.Single(history.Entries); // the unfinished one is replaced
+                Assert.Equal((30_000, 15_000), (entry.PromptTokens, entry.CompletionTokens));
+                Assert.Equal(0.045, entry.Cost, 9);
+                Assert.Equal(0.045, history.TotalSpent, 9);
+
+                await vm.TranslateAsync(); // a finished translation starts over
+                Assert.Equal(7, http.Bodies.Count);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_PartialTextOfAFailedChunk_IsKeptInTheHistory()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : SseAnswer(Delta("Satz. ") + Stop + UsageLine(10_000, 5_000) + Done)),
+            async (vm, _, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                Assert.Contains("Satz", vm.OutputText);
+                var partial = Assert.Single(history.Entries);
+                Assert.Same(partial, vm.History.Current);
+                Assert.Equal(vm.OutputText, partial.Output);
+                Assert.Equal(20_000, partial.PromptTokens);
+
+                partial.Favorite = true;
+                await vm.TranslateAsync();
+                Assert.Equal(2, history.Entries.Count); // the user has kept it
+                Assert.Equal(0.045, history.TotalSpent, 9);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_DroppedStreamBeforeAContinuation_IsCounted()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 1
+                ? SseAnswer(Delta(new string('a', 4000)))   // the connection ends without finish_reason, usage and [DONE]
+                : SseAnswer(Delta(" Ende.") + Stop + UsageLine(1000, 2) + Done)),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = "Hello.";
+                await vm.TranslateAsync();
+                Assert.Equal(2, http.Bodies.Count);
+                Assert.True(history.Entries[0].CompletionTokens >= 1000, $"about 1000 tokens came in the first answer, counted {history.Entries[0].CompletionTokens}");
+            }, s => s.Transliteration = false);
+    }
+
+    [Fact]
+    public Task Costs_StreamThatFailsMidway_IsCounted() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta(new string('a', 4000)) + UsageLine(1000, 1000) + "data: {\"error\":{\"message\":\"overloaded\"}}\n\n")),
+        async (vm, _, history, _, coordinator) =>
+        {
+            vm.InputText = "Hello.";
+            await vm.TranslateAsync();
+            Assert.True(vm.IsError);
+            var next = coordinator.Commit("x", "y", "en", "de", new TokenUsage(0, 0, false));
+            Assert.Equal(1000, next.PromptTokens);
+        }, s => s.Transliteration = false);
+
+    [Fact]
+    public Task Costs_AnswerWithoutContent_IsCounted() => WithCosts(
+        (_, _) => Task.FromResult(JsonAnswer(null, "length", 1000, 4000)),
+        async (vm, http, history, _, coordinator) =>
+        {
+            var entry = new HistoryEntry { From = "en", To = "de", Source = "Hello.", Output = "Hallo.", OriginalOutput = "Hallo." };
+            history.Add(entry);
+            vm.History.SelectedEntry = entry;
+            await vm.AlternativesAsync();
+            var next = coordinator.Commit("x", "y", "en", "de", new TokenUsage(0, 0, false));
+            Assert.Equal("requests=1 completion=4000", $"requests={http.Bodies.Count} completion={entry.CompletionTokens + next.CompletionTokens}");
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Costs_WordLookupDuringTheAutoScan_DoesNotThrowThePaidScanAway(bool leavesAndReturns)
+    {
+        const string scanned = "{\"insights\":[{\"word\":\"Hello\",\"current\":\"Hallo\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Tag\",\"explanation\":\"e\"}]}," +
+            "{\"word\":\"world\",\"current\":\"Welt\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Erde\",\"explanation\":\"e\"}]}]}";
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var scanCancelled = false;
+        var jsonSent = 0;
+        const string insight = "{\"insights\":[{\"word\":\"Hello\",\"current\":\"Hallo\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Servus\",\"explanation\":\"e\"}]}]}";
+        return WithCosts(async (body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return SseAnswer(Delta("Hallo Welt.") + Stop + UsageLine(10, 5) + Done);
+            if (++jsonSent > 1) return JsonAnswer(insight, "stop", 10, 5);
+            try { return await scan.Task.WaitAsync(ct); }
+            catch (OperationCanceledException) { scanCancelled = true; throw; }
+        }, async (vm, _, history, _, _) =>
+        {
+            vm.InputText = "Hello world.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => jsonSent == 1);
+            await vm.InsightsForPhraseAsync("Hallo", fromOutput: true);
+            Assert.Equal("Servus", vm.PopoverInsight!.Alternatives[0].Text);
+            Assert.False(scanCancelled, "the scan was sent and is dropped");
+
+            if (leavesAndReturns)
+            {
+                vm.ClearInputCommand.Execute(null);
+                vm.History.SelectedEntry = history.Entries[0];
+            }
+            scan.SetResult(JsonAnswer(scanned, "stop", 10, 5));
+            await vm.WhenIdleAsync();
+            Assert.Equal(["Hello", "world"], vm.Insights.Select(i => i.Word).Order());
+            Assert.Equal(["Hello", "world"], history.Entries[0].Insights.Select(i => i.Word).Order());
+            Assert.Contains(vm.Insights.Single(i => i.Word == "Hello").Alternatives, a => a.Text == "Servus");
+
+            await vm.InsightsAsync(); // the button shows or hides the scan without another request
+            Assert.Equal(2, jsonSent);
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Fact]
+    public Task Costs_EstimateOfATranslation_CoversTheInstructionsThatWereSent() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + Done)),
+        async (vm, http, history, _, _) =>
+        {
+            vm.InputText = "Hello.";
+            await vm.TranslateAsync();
+            using var doc = JsonDocument.Parse(http.Bodies[0]);
+            var chars = doc.RootElement.GetProperty("messages").EnumerateArray().Sum(m => m.GetProperty("content").GetString()!.Length);
+            Assert.True(history.Entries[0].PromptTokens >= chars / 4 - 2, $"sent about {chars / 4} tokens, counted {history.Entries[0].PromptTokens}");
+        }, s => s.Transliteration = false);
+
+    [Fact]
+    public async Task Costs_SoundStoppedWhileThePriceIsLookedUp_IsCounted()
+    {
+        using var cts = new CancellationTokenSource();
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true, SoundModel = "m",
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+        };
+        using var http = new HttpClient(new PriceLookupHandler(cts));
+        var (audio, _, cost) = await new OpenAiCompatibleProvider(http, settings).SpeakAsync(new string('a', 1000), cts.Token);
+        Assert.NotEmpty(audio);
+        Assert.True(cost > 0, $"the audio was rendered and paid, counted {cost}");
+    }
+
+    sealed class PriceLookupHandler(CancellationTokenSource cts) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                var audio = new ByteArrayContent([1, 2, 3]);
+                audio.Headers.ContentType = new("audio/mpeg");
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = audio };
+            }
+            cts.CancelAfter(50);
+            await Task.Delay(300, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"data\":[{\"id\":\"m\",\"pricing\":{\"price_per_m_chars\":15}}]}") };
+        }
+    }
+
+    [Fact]
+    public Task Costs_DeletingAnEntry_KeepsTheSpentAmount() => WithCosts(
+        (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)),
+        (vm, _, history, _, _) =>
+        {
+            history.Add(new HistoryEntry { Source = "a", Output = "b", Cost = 0.5 });
+            vm.History.Refresh();
+            var before = vm.History.SpendLabel;
+            history.Remove([history.Entries[0]]);
+            vm.History.Refresh();
+            Assert.Equal(before, vm.History.SpendLabel);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public void Costs_OnePartWithoutAReportedPrice_IsCountedByTheTokens()
+    {
+        var sum = new TokenUsage(0, 0, false, ReportedCost: 0.01).Add(new TokenUsage(1_000_000, 0, false));
+        Assert.Equal(1.01, Pricing.Cost(sum, 1, 1)!.Value, 6);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Costs_AnotherModelOrGlossaryAfterAFailedChunk_StartsOver(bool isGlossary)
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : SseAnswer(Delta("Satz. ") + Stop + UsageLine(10_000, 5_000) + Done)),
+            async (vm, http, _, settings, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                if (isGlossary) settings.Options.Glossary = [new GlossaryEntry { Source = "sentence", Target = "Satz" }];
+                else vm.PickModel(new ModelChoice("p", "dear", "dear", false));
+                await vm.TranslateAsync();
+                Assert.Equal(6, http.Bodies.Count);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_PriceReportedByTheProvider_StaysWhenThePriceListChanges() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop +
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":500,\"cost\":0.0042}}\n\n" + Done)),
+        async (vm, _, _, _, _) =>
+        {
+            vm.InputText = "Hello.";
+            await vm.TranslateAsync();
+            vm.Usage.InputPrice = 50m;
+            Assert.Contains("0.0042", vm.Usage.UsageLabel);
+        }, s => s.Transliteration = false);
+
+    [Fact]
+    public async Task Costs_TotalSpent_SurvivesDeletingClearingOverflowAndRestart()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var route = new ProviderRoute("p", "https://api.example.com/v1", "k", "m", "", 1, 1);
+            using (var history = new History(dir))
+            {
+                for (var i = 0; i < 202; i++) history.Entries.Add(new HistoryEntry { Source = "a", Output = "b", Cost = 0.01 });
+                history.Add(new HistoryEntry { Source = "a", Output = "b", Cost = 0.01 });
+                Assert.Equal(200, history.Entries.Count);
+                Assert.Equal(2.03, history.TotalSpent, 9);
+                history.Remove([history.Entries[0], history.Entries[1]]);
+                Assert.Equal(2.03, history.TotalSpent, 9);
+                history.Clear();
+                history.AddUnlistedCost(0.1);
+                history.Pending.AddUsage(new TokenUsage(1_000_000, 0, true), route);
+                history.SavePending();
+                Assert.Equal(3.13, history.TotalSpent, 9);
+            }
+            using (var history = new History(dir))
+            {
+                history.Load();
+                Assert.Null(history.RecoveryNotice);
+                Assert.Empty(history.Entries);
+                Assert.Equal(3.13, history.TotalSpent, 9);
+                using var http = new HttpClient();
+                var settings = new AppSettings { PersistenceDisabled = true };
+                using var coordinator = new TranslationCoordinator(new OpenAiCompatibleProvider(http, settings), settings, history);
+                var entry = coordinator.Commit("x", "y", "en", "de", new TokenUsage(5, 0, false), route: route);
+                Assert.Equal((1_000_005, true), (entry.PromptTokens, entry.UsageEstimated));
+                Assert.Equal(3.130005, history.TotalSpent, 9);
+            }
+            using (var history = new History(dir))
+            {
+                history.Load();
+                Assert.Equal(3.130005, history.TotalSpent, 9);
+                Assert.Equal(0, history.Pending.Cost);
+            }
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public Task Costs_TranslationWithASecret_IsInTheTotalOnly() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + UsageLine(1000, 500) + Done)),
+        async (_, _, history, _, coordinator) =>
+        {
+            await coordinator.TranslateAsync("Hello.", "en", "de", QualityTier.Standard, _ => { }, saveToHistory: false);
+            Assert.Empty(history.Entries);
+            Assert.Equal(0.0015, history.TotalSpent, 9);
+        });
+
+    const string OkChunk = "Satz. ";
+    static HttpResponseMessage ChunkOk() => SseAnswer(Delta(OkChunk) + Stop + UsageLine(10_000, 5_000) + Done);
+
+    [Fact]
+    public Task Costs_StoppedRetry_DoesNotPayFinishedChunksAgain()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent switch
+            {
+                3 => new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+                4 => HangingSse(""),
+                _ => ChunkOk(),
+            }),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                var retry = vm.TranslateAsync();
+                await UntilTrue(() => sent == 4);
+                vm.StopCommand.Execute(null);
+                await retry;
+                await vm.WhenIdleAsync();
+                var shownAfterStop = vm.OutputText;
+                await vm.TranslateAsync();
+                Assert.Contains("Satz", shownAfterStop);
+                Assert.Equal(5, http.Bodies.Count);
+                Assert.Single(history.Entries);
+                Assert.Equal(0.045, history.TotalSpent, 9);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_PartialOnScreenDuringRetry_StaysAttached()
+    {
+        var sent = 0;
+        var gate = new TaskCompletionSource<HttpResponseMessage>();
+        return WithCosts((_, _) => ++sent switch
+            {
+                3 => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)),
+                4 => gate.Task,
+                _ => Task.FromResult(ChunkOk()),
+            },
+            async (vm, _, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                var partial = history.Entries[0];
+                var retry = vm.TranslateAsync();
+                await UntilTrue(() => sent == 4);
+                vm.History.SelectedEntry = partial; // reads the finished part while the rest is on its way
+                gate.SetResult(ChunkOk());
+                await retry;
+                await vm.WhenIdleAsync();
+                Assert.Same(partial, vm.History.Current);
+                vm.OutputText = "my correction of the text";
+                vm.CommitOutputEdit();
+                vm.History.ToggleCurrentFavoriteCommand.Execute(null);
+                Assert.True(history.Entries.Any(e => e.Output == "my correction of the text" && e.Favorite),
+                    $"the edit and the star are gone: entries={history.Entries.Count} status={vm.Status}");
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Costs_VariantAppliedDuringScan_InsightsButtonStillWorks(bool press)
+    {
+        const string two = "{\"insights\":[{\"word\":\"Hello\",\"current\":\"Hallo\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Tag\",\"explanation\":\"e\"}]}," +
+            "{\"word\":\"world\",\"current\":\"Welt\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Erde\",\"explanation\":\"e\"}]}]}";
+        const string one = "{\"insights\":[{\"word\":\"Hello\",\"current\":\"Hallo\",\"kind\":\"g\",\"note\":\"n\",\"alternatives\":[{\"text\":\"Servus\",\"explanation\":\"e\"}]}]}";
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(SseAnswer(Delta("Hallo Welt.") + Stop + UsageLine(10, 5) + Done));
+            return ++json == 1 ? scan.Task.WaitAsync(ct) : Task.FromResult(JsonAnswer(one, "stop", 10, 5));
+        }, async (vm, _, history, _, _) =>
+        {
+            vm.InputText = "Hello world.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Hallo", fromOutput: true, openCard: false);
+            Assert.True(vm.ApplyInsightVariant(vm.PopoverInsight, "Servus", 0, 5, fromPopover: true) >= 0);
+            Assert.Equal("Servus Welt.", vm.OutputText);
+            if (press) await vm.InsightsAsync();
+            scan.SetResult(JsonAnswer(two, "stop", 10, 5));
+            await vm.WhenIdleAsync();
+            await Task.Delay(50);
+            Assert.Single(vm.Insights, i => i.Word == "Hello" && i.CanRevertWord);
+            Assert.True(vm.Insights.Any(i => i.Word == "world"),
+                $"paid scan dropped: words={string.Join(",", vm.Insights.Select(i => i.Word))} visible={vm.InsightsVisible} status='{vm.Status}' desc='{vm.InsightsDescription}' error={vm.IsError} busy={vm.IsExtraBusy} saved={string.Join(",", history.Entries[0].Insights.Select(i => i.Word))}");
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Fact]
+    public Task Costs_AlternativesForAPartialThatQuickTranslateCompletes_AreKept()
+    {
+        var sent = 0;
+        var alt = new TaskCompletionSource<HttpResponseMessage>();
+        return WithCosts((body, ct) =>
+            {
+                if (!body.Contains("\"stream\":true")) return alt.Task.WaitAsync(ct);
+                return Task.FromResult(++sent == 3 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : ChunkOk());
+            },
+            async (vm, _, history, settings, _) =>
+            {
+                using var http2 = new HttpClient(new CostsHandler((_, _) => Task.FromResult(++sent == 3 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : ChunkOk())));
+                using var quick = new TranslationCoordinator(new OpenAiCompatibleProvider(http2, settings), settings, history) { MaxChunkChars = 40 };
+                await Assert.ThrowsAsync<ChunkTranslationException>(() => quick.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { }));
+                vm.History.SelectedEntry = history.Entries[0];
+                var asking = vm.AlternativesAsync();
+                await quick.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+                alt.SetResult(JsonAnswer("{\"original_description\":\"d\",\"alternatives\":[{\"text\":\"Andere\",\"explanation\":\"e\"}]}", "stop", 10, 5));
+                await asking;
+                Assert.True(history.Entries.Any(e => e.Alternatives.Count > 0), $"paid alternatives are in no entry: entries={history.Entries.Count} pending={history.Pending.Cost} onscreen={vm.Alternatives.Count}");
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_RepeatedFailures_KeepOneEntryAndTheRightTotal()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent is 2 or 3 or 5
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : ChunkOk()),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                for (var i = 0; i < 4; i++) await vm.TranslateAsync();
+                Assert.Equal(6, http.Bodies.Count);
+                Assert.Single(history.Entries);
+                Assert.Equal(0.045, history.TotalSpent, 9);
+                Assert.Equal(0.045, history.Entries[0].Cost, 9);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public void Costs_HistoryFileOfAnOlderVersion_IsReadAndCounted()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using (var h = new History(dir)) h.Add(new HistoryEntry { Source = "a", Output = "b", Cost = 0.5 });
+            var file = Path.Combine(dir, "history.db");
+            var key = HistoryCrypto.LoadKey(dir)!;
+            var plain = Path.Combine(dir, "plain.db");
+            File.WriteAllBytes(plain, HistoryCrypto.Decrypt(key, File.ReadAllBytes(file), HistoryCrypto.HistoryAad));
+            using (var c = new SqliteConnection($"Data Source={plain};Pooling=False"))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "DROP TABLE SpendTotals";
+                cmd.ExecuteNonQuery();
+            }
+            File.WriteAllBytes(file, HistoryCrypto.Encrypt(key, File.ReadAllBytes(plain), HistoryCrypto.HistoryAad));
+            using (var h = new History(dir))
+            {
+                h.Load();
+                Assert.Null(h.RecoveryNotice);
+                h.Remove([h.Entries[0]]);
+                Assert.Null(h.SaveNotice);
+            }
+            using (var h = new History(dir))
+            {
+                h.Load();
+                Assert.Equal(0.5, h.TotalSpent, 9);
+            }
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    sealed class QueueContext : SynchronizationContext
+    {
+        readonly ConcurrentQueue<(SendOrPostCallback, object?)> queue = new();
+        public override void Post(SendOrPostCallback d, object? state) => queue.Enqueue((d, state));
+        public void Pump() { while (queue.TryDequeue(out var w)) w.Item1(w.Item2); }
+    }
+
+    [Fact]
+    public void Costs_QuitDuringALongTranslation_KeepsThePaidAmount()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        var old = SynchronizationContext.Current;
+        var ui = new QueueContext();
+        SynchronizationContext.SetSynchronizationContext(ui);
+        try
+        {
+            var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
+            provider.SetPrice("cheap", 1, 1);
+            var settings = new AppSettings { PersistenceDisabled = true, Providers = [provider], ChunkThreshold = 40 };
+            var sent = 0;
+            var http = new HttpClient(new CostsHandler((_, _) => Task.FromResult(++sent == 3 ? HangingSse(Delta("Dritter")) : ChunkOk())));
+            var history = new History(dir);
+            var coordinator = new TranslationCoordinator(new OpenAiCompatibleProvider(http, settings), settings, history) { MaxChunkChars = 40 };
+            _ = coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+            for (var i = 0; i < 300 && sent < 3; i++) { ui.Pump(); Thread.Sleep(10); }
+            Assert.Equal(3, sent);
+            // desktop.Exit: services.Dispose(), the dispatcher does not run any more
+            coordinator.Dispose();
+            history.Dispose();
+            Thread.Sleep(200);
+            ui.Pump();
+            using var reopened = new History(dir);
+            reopened.Load();
+            Assert.True(reopened.TotalSpent >= 0.03, $"two finished chunks cost 0.03, counted {reopened.TotalSpent}, entries {reopened.Entries.Count}");
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(old);
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Costs_FailedSave_IsRepeatedWithThePendingCost()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var blocker = Path.Combine(dir, "history.db");
+            using (var h = new History(dir))
+            {
+                Directory.CreateDirectory(blocker);
+                h.Pending.AddCost(0.25);
+                h.SavePending();
+                Assert.NotNull(h.SaveNotice);
+                Directory.Delete(blocker);
+                h.SavePending();
+                Assert.Null(h.SaveNotice);
+            }
+            using (var h = new History(dir)) { h.Load(); Assert.Equal(0.25, h.TotalSpent, 9); }
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+
+    [Fact]
+    public Task Costs_MaskedLongText_RetryGoesOn()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : ChunkOk()),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText + "\n\nThe key is ghp_16C7e42F292c6912E7710c838347Ae178B4a here.";
+                await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+                Assert.Equal(3, http.Bodies.Count);
+                Assert.True(vm.CanRetry || vm.CanRunSecretAction, vm.Status);
+                await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+                Assert.True(http.Bodies.Count <= 5, $"requests={http.Bodies.Count} total={history.TotalSpent} status={vm.Status}");
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_StoppedLongTranslation_GoesOnFromItsFinishedChunks()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 3 ? HangingSse(Delta("Dritter")) : ChunkOk()),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                var run = vm.TranslateAsync();
+                await UntilTrue(() => sent == 3);
+                vm.StopCommand.Execute(null);
+                await run;
+                Assert.Contains("Satz", vm.OutputText);
+                await vm.TranslateAsync();
+                Assert.Equal(4, http.Bodies.Count);
+                var entry = Assert.Single(history.Entries);
+                Assert.DoesNotContain("Dritter", entry.Output);
+                Assert.True(history.TotalSpent >= 0.045);
+                Assert.Equal(entry.Cost, history.TotalSpent, 9);
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_StoppedWhileThePriceIsLookedUp_StopsAtOnceAndIsCountedLater()
+    {
+        var gate = new TaskCompletionSource();
+        return WithCosts((_, _) =>
+            {
+                var audio = new ByteArrayContent([1, 2, 3]);
+                audio.Headers.ContentType = new("audio/mpeg");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = audio });
+            },
+            async (vm, http, history, _, coordinator) =>
+            {
+                history.Add(new HistoryEntry { From = "en", To = "de", Source = "Hello.", Output = "Hallo.", OriginalOutput = "Hallo." });
+                vm.History.SelectedEntry = history.Entries[0];
+                var lookupsBefore = http.CatalogRequests;
+                http.CatalogGate = gate.Task;
+                var speaking = vm.Speak.ToggleCommand.ExecuteAsync(null);
+                await UntilTrue(() => http.CatalogRequests > lookupsBefore);
+                await vm.Speak.ToggleCommand.ExecuteAsync(null); // stops
+                await speaking.WaitAsync(TimeSpan.FromSeconds(2));
+                Assert.False(vm.Speak.IsSpeaking);
+                Assert.Equal(0, history.TotalSpent);
+
+                gate.SetResult(); // no price list: the price typed by the user is used
+                await coordinator.WhenIdleAsync();
+                Assert.True(history.Entries[0].Cost > 0);
+            }, s => { s.SoundModel = "m"; s.SoundPricePerMChars = 1_000_000; s.CacheSound = false; });
+    }
+
+    static HttpResponseMessage TextAnswer(string text, string finish = "stop") => SseAnswer(
+        Delta(text) + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"" + finish + "\"}]}\n\n" + UsageLine(10_000, 5_000) + Done);
+
+    static HttpResponseMessage InsightAnswer(params (string Word, string Current, string Variant)[] items) => JsonAnswer(
+        JsonSerializer.Serialize(new
+        {
+            insights = items.Select(i => new
+            {
+                word = i.Word, current = i.Current, kind = "g", note = "n",
+                alternatives = new[] { new { text = i.Variant, explanation = "e" } },
+            }),
+        }), "stop", 10, 5);
+
+    [Fact]
+    public Task Costs_ScanLandsDuringAnAiRewrite_TheWordCanStillBeReverted()
+    {
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var rewrite = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(TextAnswer("Hallo Welt."));
+            return ++json switch
+            {
+                1 => scan.Task.WaitAsync(ct),
+                2 => Task.FromResult(InsightAnswer(("Hello", "Hallo", "Servus"))),
+                _ => rewrite.Task.WaitAsync(ct),
+            };
+        }, async (vm, _, history, _, _) =>
+        {
+            vm.InputText = "Hello world.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Hallo", fromOutput: true, openCard: false);
+            var applying = vm.ApplyInsightVariantAsync(vm.PopoverInsight, "Servus", useAi: true, fromPopover: true);
+            await UntilTrue(() => json == 3);
+            scan.SetResult(InsightAnswer(("Hello", "Hallo", "Tag"), ("world", "Welt", "Erde")));
+            await UntilTrue(() => vm.Insights.Count == 2);
+            rewrite.SetResult(JsonAnswer("Servus Welt.", "stop", 10, 5));
+            Assert.True(await applying, vm.Status);
+            await vm.WhenIdleAsync();
+            Assert.Equal("Servus Welt.", vm.OutputText);
+            Assert.Single(vm.Insights, i => i.Word == "Hello" && i.CanRevertWord && !i.IsMissing);
+            Assert.True(vm.PopoverInsight!.CanRevertWord);
+            Assert.Single(history.Entries[0].Insights, i => i.Word == "Hello" && i.CanRevertWord);
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Fact]
+    public Task Costs_ScanLandsWhileTheUserPicksAWord_TheQuestionStays()
+    {
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(TextAnswer("Hallo Welt, hallo Freund."));
+            return ++json == 1 ? scan.Task.WaitAsync(ct) : Task.FromResult(InsightAnswer(("Hello", "Hallo", "Servus")));
+        }, async (vm, _, _, _, _) =>
+        {
+            vm.InputText = "Hello world, hello friend.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Hello", fromOutput: false, openCard: true);
+            await vm.ApplyInsightVariantAsync(vm.Insights[0], "Servus");
+            Assert.NotNull(vm.InsightPick);
+            scan.SetResult(InsightAnswer(("Hello", "Hallo", "Tag"), ("world", "Welt", "Erde")));
+            await vm.WhenIdleAsync();
+            Assert.Equal(2, vm.Insights.Count);
+            Assert.True(await vm.PickInsightPlaceAsync(vm.InsightPick!.Places[1]));
+            Assert.Equal("Hallo Welt, servus Freund.", vm.OutputText, ignoreCase: true);
+            Assert.Single(vm.Insights, i => i.Word == "Hello" && i.CanRevertWord);
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Fact]
+    public Task Costs_ListenStopListen_PaysForTheClipOnce()
+    {
+        var gate = new TaskCompletionSource();
+        return WithCosts((_, _) =>
+        {
+            var audio = new ByteArrayContent([1, 2, 3]);
+            audio.Headers.ContentType = new("audio/mpeg");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = audio });
+        }, async (vm, http, history, _, coordinator) =>
+        {
+            history.Add(new HistoryEntry { From = "en", To = "de", Source = "Hello.", Output = "Hallo.", OriginalOutput = "Hallo." });
+            vm.History.SelectedEntry = history.Entries[0];
+            var lookupsBefore = http.CatalogRequests;
+            http.CatalogGate = gate.Task;
+            var first = vm.Speak.ToggleCommand.ExecuteAsync(null);
+            await UntilTrue(() => http.CatalogRequests > lookupsBefore);
+            await vm.Speak.ToggleCommand.ExecuteAsync(null); // stops
+            await first.WaitAsync(TimeSpan.FromSeconds(2));
+            var second = vm.Speak.ToggleCommand.ExecuteAsync(null);
+            await Task.Delay(100);
+            gate.SetResult();
+            await second.WaitAsync(TimeSpan.FromSeconds(5));
+            await coordinator.WhenIdleAsync();
+            Assert.Single(http.Bodies);
+        }, s => { s.SoundModel = "m"; s.SoundPricePerMChars = 1_000_000; s.CacheSound = true; s.SoundCacheEntries = 10; });
+    }
+
+    [Fact]
+    public Task Costs_RaisedTokenLimit_DoesNotReuseACutChunk()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent switch
+        {
+            <= 4 => TextAnswer("Ers", "length"), // the chunk and its continuations
+            5 => new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+            _ => TextAnswer("Ganzer Satz."),
+        }), async (vm, _, _, settings, _) =>
+        {
+            vm.InputText = LongText;
+            await vm.TranslateAsync();
+            Assert.True(vm.IsError);
+            settings.MaxTokens = 8000;
+            await vm.TranslateAsync();
+            Assert.DoesNotContain("Ers", vm.OutputText);
+        }, s => { s.Transliteration = false; s.MaxTokens = 10; Chunked(s); });
+    }
+
+    [Fact]
+    public Task Costs_SecondRunOfTheSameText_TakesTheFinishedChunksOfTheFirst()
+    {
+        var sent = 0;
+        return WithCosts(async (_, ct) =>
+        {
+            var number = ++sent;
+            if (number == 3) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{number}.");
+        }, async (vm, _, history, _, coordinator) =>
+        {
+            vm.Dispose(); // there is no UI thread here, and two runs would refresh its list at once
+            var first = coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+            await UntilTrue(() => sent == 3);
+            var second = await coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            Assert.Equal(4, sent);
+            Assert.Equal("Satz1.\n\nSatz2.\n\nSatz4.", second.Entry.Output);
+            Assert.Equal(0.045, history.TotalSpent, 9);
+        }, Chunked);
+    }
+
+    [Fact]
+    public Task Costs_StoppedMaskedText_GoesOnAndRestoresTheSecret()
+    {
+        const string secret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var sent = 0;
+        return WithCosts(async (body, ct) =>
+        {
+            Assert.DoesNotContain(secret, body);
+            var number = ++sent;
+            if (number == 3) await Task.Delay(Timeout.Infinite, ct);
+            using var doc = JsonDocument.Parse(body);
+            var user = doc.RootElement.GetProperty("messages").EnumerateArray().Last().GetProperty("content").GetString()!;
+            var at = number == 1 ? user.LastIndexOf('⟪') : -1;
+            return TextAnswer(at >= 0 ? "Der " + user[at..(user.IndexOf('⟫', at) + 1)] : "Satz.");
+        }, async (vm, _, history, _, _) =>
+        {
+            vm.InputText = $"The key {secret} is here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
+            var run = vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            await UntilTrue(() => sent == 3);
+            vm.StopCommand.Execute(null);
+            await run;
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            Assert.Contains(secret, vm.OutputText);
+            Assert.DoesNotContain("SECRET_", vm.OutputText);
+            Assert.Empty(history.Entries);
+        }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+    }
+
+    [Fact]
+    public void Costs_MaskPlaceholders_AreKeptOnlyWhileTheTextStays()
+    {
+        const string text = "The key is ghp_16C7e42F292c6912E7710c838347Ae178B4a here.";
+        var guard = new SecretGuardViewModel(new AppSettings { PersistenceDisabled = true });
+        string Mask()
+        {
+            Refresh(text);
+            return guard.CreateRoundTripSession(text)!.MaskedText;
+        }
+        void Refresh(string value) => guard.RefreshSecretDetection(value, isQuickTranslate: false, "https://api.example.com/v1", mayUseBasic: false);
+
+        var first = Mask();
+        Assert.Equal(first, Mask());
+        Refresh("Something else.");
+        Assert.NotEqual(first, Mask());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Costs_ScanNamesALongerFragment_EditedWordStaysRevertable(bool useAi)
+    {
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var rewrite = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(TextAnswer("Schau nach dem Hund."));
+            return ++json switch
+            {
+                1 => scan.Task.WaitAsync(ct),
+                2 => Task.FromResult(InsightAnswer(("Look", "Schau", "Blick"))),
+                _ => rewrite.Task.WaitAsync(ct),
+            };
+        }, async (vm, _, history, _, _) =>
+        {
+            vm.InputText = "Look after the dog.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Schau", fromOutput: true, openCard: false);
+            Task<bool>? applying = null;
+            if (useAi)
+            {
+                applying = vm.ApplyInsightVariantAsync(vm.PopoverInsight, "Blick", useAi: true, fromPopover: true);
+                await UntilTrue(() => json == 3);
+            }
+            scan.SetResult(InsightAnswer(("Look", "Schau nach", "Achte auf"), ("dog", "Hund", "Koeter")));
+            await UntilTrue(() => vm.Insights.Count(i => i.Word == "dog") == 1);
+            var paidVariantInList = vm.Insights.Any(i => i.Alternatives.Any(a => a.Text == "Blick"));
+            if (useAi)
+            {
+                rewrite.SetResult(JsonAnswer("Blick nach dem Hund.", "stop", 10, 5));
+                await applying!;
+            }
+            else await vm.ApplyInsightVariantAsync(vm.PopoverInsight, "Blick", fromPopover: true);
+            await vm.WhenIdleAsync();
+            Assert.Equal("Blick nach dem Hund.", vm.OutputText);
+            Assert.True(vm.Insights.Any(i => i.CanRevertWord) && history.Entries[0].Insights.Any(i => i.CanRevertWord),
+                $"paidVariantInList={paidVariantInList} list={string.Join(";", vm.Insights.Select(i => $"{i.Word}/{i.Current}/missing={i.IsMissing}/revert={i.CanRevertWord}"))} popoverRevert={vm.PopoverInsight?.CanRevertWord} saved={string.Join(";", history.Entries[0].Insights.Select(i => $"{i.Word}/{i.Current}/{i.CanRevertWord}"))}");
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Costs_FailedPick_AsksAgain(bool scanLands)
+    {
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var rewrite = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(TextAnswer("Hallo Welt, hallo Freund."));
+            return ++json switch
+            {
+                1 => scan.Task.WaitAsync(ct),
+                2 => Task.FromResult(InsightAnswer(("Hello", "Hallo", "Servus"))),
+                _ => rewrite.Task.WaitAsync(ct),
+            };
+        }, async (vm, _, _, _, _) =>
+        {
+            vm.InputText = "Hello world, hello friend.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Hello", fromOutput: false, openCard: true);
+            await vm.ApplyInsightVariantAsync(vm.Insights[0], "Servus", useAi: true);
+            Assert.NotNull(vm.InsightPick);
+            var picking = vm.PickInsightPlaceAsync(vm.InsightPick!.Places[1]);
+            await UntilTrue(() => json == 3);
+            if (scanLands)
+            {
+                scan.SetResult(InsightAnswer(("Hello", "Hallo", "Tag"), ("world", "Welt", "Erde")));
+                await UntilTrue(() => vm.Insights.Count == 2);
+            }
+            rewrite.SetResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            Assert.False(await picking);
+            await vm.ApplyInsightVariantAsync(vm.Insights.Single(i => i.Word == "Hello"), "Servus");
+            Assert.True(vm.InsightPick is not null, $"no question, text='{vm.OutputText}'");
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    [Theory]
+    [InlineData("control")]
+    [InlineData("fragment")]
+    public Task Costs_LookedUpWord_IsNotAskedForAgain_AndPickStays(string kind)
+    {
+        var scan = new TaskCompletionSource<HttpResponseMessage>();
+        var json = 0;
+        return WithCosts((body, ct) =>
+        {
+            if (body.Contains("\"stream\":true")) return Task.FromResult(TextAnswer("Schau hin und schau nach dem Hund."));
+            return ++json == 1 ? scan.Task.WaitAsync(ct) : Task.FromResult(InsightAnswer(("Look", "Schau", "Blick")));
+        }, async (vm, _, _, _, _) =>
+        {
+            vm.InputText = "Look there and look after the dog.";
+            await vm.TranslateAsync();
+            await UntilTrue(() => json == 1);
+            await vm.InsightsForPhraseAsync("Look", fromOutput: false, openCard: false);
+            await vm.ApplyInsightVariantAsync(vm.PopoverInsight, "Blick", fromPopover: true);
+            Assert.NotNull(vm.InsightPick);
+            if (kind == "fragment")
+            {
+                scan.SetResult(InsightAnswer(("Look", "Schau hin", "Achte"), ("dog", "Hund", "Koeter")));
+                await UntilTrue(() => vm.Insights.Any(i => i.Word == "dog"));
+            }
+            var pickKept = vm.InsightPick is not null;
+            var again = await vm.InsightsForPhraseAsync("Schau", fromOutput: true, openCard: false, outputStart: 0);
+            Assert.True(pickKept && json == 2 && again!.Alternatives.Any(a => a.Text == "Blick"),
+                $"pickKept={pickKept} requests={json} status='{vm.Status}' variants={string.Join(",", again?.Alternatives.Select(a => a.Text) ?? [])}");
+        }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+}

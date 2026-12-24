@@ -10,10 +10,24 @@ using Hakata.Models;
 
 namespace Hakata.Infrastructure;
 
+/// <summary>The money that no history entry shows. The only row of its table.</summary>
+public sealed class SpendTotals
+{
+    public int Id { get; set; } = 1;
+    /// <summary>Paid for entries that have left the history and for translations that were never saved to it.</summary>
+    public double UnlistedCost { get; set; }
+    // see PendingUsageLedger
+    public double PendingCost { get; set; }
+    public int PendingPromptTokens { get; set; }
+    public int PendingCompletionTokens { get; set; }
+    public bool PendingEstimated { get; set; }
+}
+
 /// <summary>SQLite context over a history connection string: the shared-cache in-memory store, or a temp snapshot file while loading.</summary>
 public sealed class HistoryDbContext(string connectionString) : DbContext
 {
     public DbSet<HistoryEntry> Entries => Set<HistoryEntry>();
+    public DbSet<SpendTotals> SpendTotals => Set<SpendTotals>();
 
     internal static string ConnectionString(string dataSource) =>
         // the builder, not interpolation: a value carrying ";" must stay one keyword's value
@@ -77,6 +91,22 @@ public sealed class History : IDisposable
     }
 
     public List<HistoryEntry> Entries { get; private set; } = [];
+
+    /// <summary>What has been paid but belongs to no entry yet.</summary>
+    public PendingUsageLedger Pending { get; } = new();
+
+    double unlistedCost;
+
+    /// <summary>Everything that has been paid, also for entries that were deleted or pushed out of the list.</summary>
+    public double TotalSpent
+    {
+        get { lock (gate) return unlistedCost + Pending.Cost + CostOf(Entries); }
+    }
+
+    static double CostOf(IEnumerable<HistoryEntry> entries) => entries.Sum(e => e.Cost);
+
+    /// <summary>Set by the main window: an entry it shows or runs a request for is not replaced by a finished translation.</summary>
+    internal Func<HistoryEntry, bool>? IsInUse { get; set; }
 
     /// <summary>Raised after every mutation (add, delete, favorite, clear) has been attempted, a failed save included: retention follows it.</summary>
     public event Action? Changed;
@@ -241,6 +271,7 @@ public sealed class History : IDisposable
             StoreFile.RestrictDir(dir);
             StoreFile.WriteRestrictedBytes(tmp, bytes);
             List<HistoryEntry> loaded;
+            SpendTotals spend;
             using (var db = new HistoryDbContext(tmp)) // the context takes the data source, not a built connection string
             {
                 var conn = db.Database.GetDbConnection();
@@ -260,9 +291,16 @@ public sealed class History : IDisposable
                 db.Database.EnsureCreated();
                 EnsureColumns(db);
                 loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position")).Take(Max)];
+                spend = db.SpendTotals.FirstOrDefault() ?? new SpendTotals();
             }
             using (var db = Open()) ReplaceEntries(db, loaded);
             Entries = loaded;
+            unlistedCost = spend.UnlistedCost;
+            Pending.Restore(
+                spend.PendingPromptTokens > 0 || spend.PendingCompletionTokens > 0
+                    ? new TokenUsage(spend.PendingPromptTokens, spend.PendingCompletionTokens, spend.PendingEstimated)
+                    : null,
+                spend.PendingCost);
             writable = true;
         }
         finally
@@ -282,6 +320,22 @@ public sealed class History : IDisposable
         db.SaveChanges();
     }
 
+    void ReplaceSpendTotals(HistoryDbContext db)
+    {
+        var (usage, cost) = Pending.TakeForSave();
+        db.SpendTotals.ExecuteDelete();
+        db.Add(new SpendTotals
+        {
+            UnlistedCost = unlistedCost,
+            PendingCost = cost,
+            PendingPromptTokens = usage?.PromptTokens ?? 0,
+            PendingCompletionTokens = usage?.CompletionTokens ?? 0,
+            PendingEstimated = usage?.Estimated ?? false,
+        });
+        db.SaveChanges();
+    }
+
+    /// <summary>Brings the database of an older version up to date.</summary>
     internal static void EnsureColumns(HistoryDbContext db)
     {
         var conn = db.Database.GetDbConnection();
@@ -300,6 +354,17 @@ public sealed class History : IDisposable
             alter.CommandText = $"ALTER TABLE \"Entries\" ADD COLUMN \"{column}\" TEXT NOT NULL DEFAULT '';";
             alter.ExecuteNonQuery();
         }
+        using var create = conn.CreateCommand();
+        create.CommandText = """
+            CREATE TABLE IF NOT EXISTS "SpendTotals" (
+                "Id" INTEGER NOT NULL PRIMARY KEY,
+                "UnlistedCost" REAL NOT NULL,
+                "PendingCost" REAL NOT NULL,
+                "PendingPromptTokens" INTEGER NOT NULL,
+                "PendingCompletionTokens" INTEGER NOT NULL,
+                "PendingEstimated" INTEGER NOT NULL);
+            """;
+        create.ExecuteNonQuery();
     }
 
     void UnreadableMoveAside(string path, Exception? ex = null)
@@ -344,13 +409,22 @@ public sealed class History : IDisposable
     /// <summary>The one report the save failure earns; the next save replaces it.</summary>
     internal void ClearSaveNotice() => SaveNotice = null;
 
-    public void Add(HistoryEntry entry)
+    /// <param name="continued">The unfinished translation that <paramref name="entry"/> goes on from: it leaves the list and
+    /// its cost joins the new entry. It stays when the user has worked with it.</param>
+    public void Add(HistoryEntry entry, HistoryEntry? continued = null)
     {
         bool saved;
         lock (gate)
         {
+            if (continued is { Favorite: false, AlternativesJson: "", InsightsJson: "" } &&
+                continued.Output == continued.OriginalOutput && IsInUse?.Invoke(continued) != true && Entries.Remove(continued))
+                AddUsageTo(entry, continued.Usage, continued.Cost);
             Entries.Insert(0, entry);
-            if (Entries.Count > Max) Entries.RemoveRange(Max, Entries.Count - Max);
+            if (Entries.Count > Max)
+            {
+                unlistedCost += CostOf(Entries.Skip(Max));
+                Entries.RemoveRange(Max, Entries.Count - Max);
+            }
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();
@@ -361,6 +435,7 @@ public sealed class History : IDisposable
         bool saved;
         lock (gate)
         {
+            unlistedCost += CostOf(Entries);
             Entries.Clear();
             saved = SaveCore();
         }
@@ -375,7 +450,11 @@ public sealed class History : IDisposable
         {
             var removed = false;
             foreach (var entry in entries)
-                if (Entries.Remove(entry)) removed = true;
+            {
+                if (!Entries.Remove(entry)) continue;
+                unlistedCost += entry.Cost;
+                removed = true;
+            }
             if (!removed) return;
             saved = SaveCore();
         }
@@ -399,6 +478,20 @@ public sealed class History : IDisposable
         if (saved) Changed?.Invoke();
     }
 
+    /// <summary>Saves <see cref="Pending"/> when it has changed since the last save.</summary>
+    public void SavePending()
+    {
+        if (Pending.IsUnsaved) Save();
+    }
+
+    /// <summary>Counts the cost of a translation that is not saved to the history.</summary>
+    public void AddUnlistedCost(double cost)
+    {
+        if (cost <= 0) return;
+        lock (gate) unlistedCost += cost;
+        Save();
+    }
+
     /// <summary>Adds <paramref name="cost"/> to <paramref name="entry"/> and saves; returns false if
     /// <paramref name="cost"/> &lt;= 0 or the entry is no longer in history.</summary>
     public bool AddCost(HistoryEntry? entry, double cost) =>
@@ -407,13 +500,15 @@ public sealed class History : IDisposable
     /// <summary>Adds token usage and optional <paramref name="cost"/> to <paramref name="entry"/> and saves;
     /// returns false if the entry is no longer in history.</summary>
     public bool AddUsage(HistoryEntry? entry, TokenUsage usage, double cost) =>
-        MutateEntry(entry, e =>
-        {
-            e.PromptTokens += usage.PromptTokens;
-            e.CompletionTokens += usage.CompletionTokens;
-            if (usage.Estimated) e.UsageEstimated = true;
-            e.Cost += cost;
-        });
+        MutateEntry(entry, e => AddUsageTo(e, usage, cost));
+
+    static void AddUsageTo(HistoryEntry entry, TokenUsage usage, double cost)
+    {
+        entry.PromptTokens += usage.PromptTokens;
+        entry.CompletionTokens += usage.CompletionTokens;
+        if (usage.Estimated) entry.UsageEstimated = true;
+        entry.Cost += cost;
+    }
 
     /// <summary>Stores romanisation on <paramref name="entry"/> and saves when still in history.</summary>
     public void SaveTransliteration(HistoryEntry? entry, string? source, string target) =>
@@ -506,6 +601,7 @@ public sealed class History : IDisposable
             {
                 using var tx = db.Database.BeginTransaction();
                 ReplaceEntries(db, Entries);
+                ReplaceSpendTotals(db);
                 tx.Commit();
             }
             // serialize the in-memory database (VACUUM INTO copies it out whole)
@@ -552,12 +648,14 @@ public sealed class History : IDisposable
         {
             // SQLITE_BUSY / SQLITE_LOCKED: a concurrent writer holds the store; the next save
             // retries, but this failure is reported once instead of swallowed
+            Pending.MarkUnsaved();
             SaveNotice = "history is busy; entries stay on screen and save on the next change";
             Log.Warn(SaveNotice, ex);
         }
         catch (Exception ex)
         {
             // a store that cannot be written must not fail silently: say so once, keep the screen text
+            Pending.MarkUnsaved();
             SaveNotice = "history could not be saved (disk full or denied); entries stay on screen but are not stored";
             Log.Warn(SaveNotice, ex);
         }

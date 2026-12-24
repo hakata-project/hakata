@@ -124,13 +124,14 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     Alternative? activeApplyingAlt;
     int alternativesGen;
     int insightsGen;
+    int autoInsightsGen;
     int backTranslationGen;
     int applyInsightGen;
     /// <summary>All requests for alternatives and insights in flight, also those of entries that are not shown now.</summary>
     readonly List<ExtraRequest> runningRequests = [];
 
     /// <summary>A request about the translation of <see cref="Entry"/>. It goes on while the panes show another entry.</summary>
-    sealed class ExtraRequest(HistoryEntry? entry, bool isForInsights, int gen) : IDisposable
+    sealed class ExtraRequest(HistoryEntry? entry, bool isForInsights, bool isQuiet, int gen) : IDisposable
     {
         readonly CancellationTokenSource cts = new();
         public CancellationToken Token => cts.Token;
@@ -138,7 +139,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         public bool IsForInsights { get; } = isForInsights;
         /// <summary>The panes follow this request while it equals the generation counter.</summary>
         public int Gen = gen;
-        public bool IsQuiet;
+        /// <summary>The automatic scan. It has a generation counter of its own, so asking about one word does not end it.</summary>
+        public bool IsQuiet = isQuiet;
         /// <summary>The word card that asked has been closed by a change of the text or entry; another one may be open now.</summary>
         public bool IsCardClosed;
         public bool Dismissed;
@@ -200,6 +202,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
         History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
+        history.IsInUse = entry => ReferenceEquals(entry, History.Current) || runningRequests.Exists(r => ReferenceEquals(r.Entry, entry));
         History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
         var recoveryNotices = new List<string>(2);
@@ -1104,6 +1107,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     {
         CommitOutputEdit();
         disposed = true;
+        historyStore.IsInUse = null;
         CancelRequests(runningRequests);
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
         settingsService.FavoriteLanguagesChanged -= OnFavoriteLanguagesChanged;
