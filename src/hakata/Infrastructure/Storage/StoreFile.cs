@@ -279,7 +279,8 @@ internal static class StoreFile
         {
             Mode = mode,
             Access = FileAccess.Write,
-            Share = FileShare.None,
+            // someone may be reading the log: an exclusive lock would fail then, and the entry would be lost
+            Share = mode == FileMode.Append ? FileShare.Read : FileShare.None,
             UnixCreateMode = Mode, // applies at creation; the handle call below covers an existing file
         });
         try

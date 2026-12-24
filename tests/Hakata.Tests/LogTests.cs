@@ -97,6 +97,15 @@ public sealed class LogTests : IDisposable
     }
 
     [Fact]
+    public void AnEntryIsWrittenWhileTheLogIsBeingRead()
+    {
+        Log.Warn("the first entry");
+        using var reader = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        Log.Warn("the second entry");
+        Assert.Contains("the second entry", LogText);
+    }
+
+    [Fact]
     public void AFullFileIsKeptOnceAsOld()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);

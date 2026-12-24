@@ -237,6 +237,8 @@ public partial class SelfTest
         using var listener = new HttpListener();
         listener.Prefixes.Add(prefix);
         listener.Start();
+        // the romanisation starts by itself after the translation; its answer waits until the cost without it is checked
+        var romanisationMayAnswer = new TaskCompletionSource();
 
         // streams answer the translation; everything else gets a JSON body that carries its own usage
         _ = Task.Run(async () =>
@@ -274,6 +276,7 @@ public partial class SelfTest
                 }
                 else // the romanisation answer
                 {
+                    await romanisationMayAnswer.Task;
                     usage = "\"prompt_tokens\":50,\"completion_tokens\":30";
                     content = "{\\\"source\\\":\\\"konnichiwa\\\",\\\"translation\\\":\\\"hello\\\"}";
                 }
@@ -330,6 +333,7 @@ public partial class SelfTest
             // detect 10/2 (0.00006) rides the entry that also carries the run's 1000/500 (0.0105)
             Assert.True(entry is not null && Math.Abs(entry.Cost - 0.01056) < 0.000001,
                 $"extras: the detect cost rides the new entry ({entry?.Cost})");
+            romanisationMayAnswer.SetResult();
             // #0033: the footer re-renders from the entry after every paid action; the fire-and-forget
             // transliteration may land in between, so wait for every tracked request and then poll
             await vm.WhenIdleAsync(); // the transliteration is tracked too, so the entry's bill is settled here

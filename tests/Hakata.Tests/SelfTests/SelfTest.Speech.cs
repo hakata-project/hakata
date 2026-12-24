@@ -1508,6 +1508,7 @@ public partial class SelfTest
                     catch (InvalidDataException) { }
                     catch (IOException) { }
                     catch (NAudio.MmException) { }
+                    catch (NAudio.Wave.Alsa.AlsaException) { }
                     catch (System.Runtime.InteropServices.COMException) { }
                 });
                 await Task.WhenAll(cancelTask, playTask);
