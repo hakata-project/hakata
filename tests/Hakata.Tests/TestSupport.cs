@@ -84,7 +84,12 @@ namespace Hakata
                 {
                     HttpListenerContext ctx;
                     try { ctx = await listener.GetContextAsync(); } catch { return; }
-                    await handle(ctx);
+                    try { await handle(ctx); }
+                    catch (Exception)
+                    {
+                        // a client that cancelled its request must not stop the server for the next one
+                        ctx.Response.Abort();
+                    }
                 }
             });
             return listener;

@@ -863,9 +863,9 @@ public sealed class LinuxWaylandTests : SelfTestBase
                 using (var rawClient = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
                 {
                     await rawClient.ConnectAsync(new UnixDomainSocketEndPoint(sockA), TestContext.Current.CancellationToken);
-                    var huge = new byte[LinuxInstanceIpc.MaxCommandBytes + 64];
+                    // one byte over the limit: the server reads it all, so on Windows its close does not reset the answer away
+                    var huge = new byte[LinuxInstanceIpc.MaxCommandBytes + 1];
                     Array.Fill(huge, (byte)'x');
-                    huge[^1] = (byte)'\n';
                     await rawClient.SendAsync(huge, SocketFlags.None, TestContext.Current.CancellationToken);
                     rawClient.Shutdown(SocketShutdown.Send);
 
