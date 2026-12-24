@@ -106,7 +106,7 @@ Anything that speaks `/chat/completions` works. These are the ones Hakata is act
 | --- | --- | --- |
 | Opper | `https://api.opper.ai/v3/compat` | `melious/glm-5.3-flash`, `melious/deepseek-v4.1-flash` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `google/gemini-3.8-flash` |
-| Ollama (local) | `http://localhost:11434/v1` | a model you have pulled |
+| Ollama (local) | `http://localhost:11434/v1` | `translategemma:4b` |
 
 ## Quick start
 
