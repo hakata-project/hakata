@@ -22,6 +22,7 @@
 </p>
 
 <p>
+  <a href="https://gethakata.com"><strong>Website</strong></a> ·
   <a href="#installation"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
   <a href="#providers">Providers</a> ·
