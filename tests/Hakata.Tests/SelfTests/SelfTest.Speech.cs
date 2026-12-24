@@ -1510,6 +1510,7 @@ public partial class SelfTest
                     catch (NAudio.MmException) { }
                     catch (NAudio.Wave.Alsa.AlsaException) { }
                     catch (System.Runtime.InteropServices.COMException) { }
+                    catch (DllNotFoundException) { /* Linux without libsndfile or ALSA: play won the race against cancel */ }
                 });
                 await Task.WhenAll(cancelTask, playTask);
             });
