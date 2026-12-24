@@ -441,8 +441,8 @@ public partial class SelfTest
             // 9. Ctrl+I shortcut invokes KeyboardHost hook
             var hostCalled = false;
             vm.KeyboardHost = new FakeKeyboardHost(() => { hostCalled = true; return Task.FromResult(true); });
-            Assert.True(vm.WillHandleShortcut(ShortcutKey.I, ctrl: true, shift: false));
-            Assert.True(await vm.HandleShortcutAsync(ShortcutKey.I, ctrl: true, shift: false));
+            Assert.True(vm.WillHandleShortcut(ShortcutKey.I, ctrl: !OperatingSystem.IsMacOS(), shift: false, meta: OperatingSystem.IsMacOS()));
+            Assert.True(await vm.HandleShortcutAsync(ShortcutKey.I, ctrl: !OperatingSystem.IsMacOS(), shift: false, meta: OperatingSystem.IsMacOS()));
             Assert.True(hostCalled);
         }
         finally
@@ -476,8 +476,8 @@ public partial class SelfTest
             Assert.False(qvm.InsightsVisible); // Quick Translate stays on-demand
 
             // Ctrl+I triggers on-demand insights
-            Assert.True(qvm.WillHandleShortcut(ShortcutKey.I, ctrl: true, shift: false));
-            Assert.True(await qvm.HandleShortcutAsync(ShortcutKey.I, ctrl: true, shift: false));
+            Assert.True(qvm.WillHandleShortcut(ShortcutKey.I, ctrl: !OperatingSystem.IsMacOS(), shift: false, meta: OperatingSystem.IsMacOS()));
+            Assert.True(await qvm.HandleShortcutAsync(ShortcutKey.I, ctrl: !OperatingSystem.IsMacOS(), shift: false, meta: OperatingSystem.IsMacOS()));
             Assert.True(qvm.InsightsVisible);
             Assert.Single(qvm.Insights);
 

@@ -375,7 +375,8 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
                     new QuickTranslateTrigger("Hello world", (IntPtr)9988, new PixelPoint(100, 100), FromDoubleCopy: false));
                 await coordinator.WhenIdleAsync();
 
-                var clipText = await hostWindow.Clipboard!.TryGetTextAsync();
+                // on macOS the app writes to the system clipboard, not to the one of the test window
+                var clipText = MacOsInput.TryGetPasteboardString() ?? await hostWindow.Clipboard!.TryGetTextAsync();
                 Assert.Equal("Hallo Welt", clipText);
                 Assert.Null(coordinator.QuickPopup);
 

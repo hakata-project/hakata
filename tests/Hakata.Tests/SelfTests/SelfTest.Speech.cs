@@ -877,8 +877,11 @@ public partial class SelfTest
             using (reader)
             {
                 // pinning the choice, not just the result: on Windows a WAV decodes with either backend
-                Assert.True(OperatingSystem.IsWindows() ? reader is AudioFileReader : reader is SoundFileReader,
-                    $"audio decode: the {(OperatingSystem.IsWindows() ? "Windows" : "Linux")} decoder is the one in use ({reader.GetType().Name})");
+                Assert.True(
+                    OperatingSystem.IsWindows() ? reader is AudioFileReader
+                    : OperatingSystem.IsMacOS() ? reader is MacOsExtAudioWaveStream
+                    : reader is SoundFileReader,
+                    $"audio decode: the decoder of this OS is the one in use ({reader.GetType().Name})");
                 Assert.True(reader.WaveFormat.SampleRate == MicrophoneRecorder.SampleRate && reader.WaveFormat.Channels == 1,
                     $"audio decode: the clip reads back as 16 kHz mono (got {reader.WaveFormat.SampleRate} Hz, {reader.WaveFormat.Channels} ch)");
                 Assert.True(Math.Abs(reader.TotalTime.TotalSeconds - 0.1) < 0.01,

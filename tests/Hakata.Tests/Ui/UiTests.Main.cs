@@ -507,7 +507,7 @@ public partial class UiTests
                 modelFlyout.ShowAt(modelButton);
                 Pump(4);
                 Assert.True(modelFlyout.IsOpen);
-                main.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control);
+                main.KeyPressQwerty(PhysicalKey.B, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
                 Pump(4);
                 Assert.Equal(sidebarBefore, main.ViewModel.Chrome.SidebarVisible);
                 modelFlyout.Hide();
@@ -537,7 +537,7 @@ public partial class UiTests
                 Assert.True(insightPopup.IsOpen);
 
                 main.ViewModel.Speak.IsSpeaking = true;
-                main.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control);
+                main.KeyPressQwerty(PhysicalKey.B, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
                 Pump(4);
                 Assert.NotEqual(sidebarBefore, main.ViewModel.Chrome.SidebarVisible);
 
@@ -695,7 +695,7 @@ public partial class UiTests
                     .OfType<TextBlock>()
                     .Select(tb => tb.Text)
                     .ToList();
-                Assert.Contains("Ctrl+I", texts);
+                Assert.Contains(ShortcutPlatform.FormatShortcut("Ctrl+I"), texts);
                 Assert.Contains(shortcutLabel, texts);
 
                 // UX-05: Opening Settings (from tray/menu/command) closes open flyouts immediately.
@@ -726,7 +726,7 @@ public partial class UiTests
                 Pump(4);
                 Assert.True(insightPopup.IsOpen);
 
-                main.KeyPressQwerty(PhysicalKey.Comma, RawInputModifiers.Control);
+                main.KeyPressQwerty(PhysicalKey.Comma, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
                 Pump(10);
 
                 Assert.False(insightPopup.IsOpen);
@@ -944,7 +944,7 @@ public partial class UiTests
                     RawInputModifiers.LeftMouseButton | RawInputModifiers.Control,
                     PointerUpdateKind.LeftButtonPressed);
                 speakBtn.RaiseEvent(new PointerPressedEventArgs(
-                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, ShortcutPlatform.PrimaryModifier));
                 Pump(4);
                 Assert.Equal(0, speech.SpeakCalls);
 
@@ -967,7 +967,7 @@ public partial class UiTests
                 // 4. Ctrl+clicking enabled SpeakButton triggers ForceToggleCommand; SpeakButton gets "active" class;
                 //    CanExportSound is false during IsFetching/IsSpeaking while CanSpeak remains true to allow Stop.
                 speakBtn.RaiseEvent(new PointerPressedEventArgs(
-                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, ShortcutPlatform.PrimaryModifier));
                 await WithTimeout(speech.SpeakStarted.Task, "workspace ctrl-click speak started");
                 Pump(4);
                 Assert.Equal(1, speech.SpeakCalls);

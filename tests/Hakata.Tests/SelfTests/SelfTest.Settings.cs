@@ -1176,7 +1176,7 @@ public partial class SelfTest
                 {
                     RoutedEvent = InputElement.KeyDownEvent,
                     Key = Key.F,
-                    KeyModifiers = KeyModifiers.Control,
+                    KeyModifiers = ShortcutPlatform.PrimaryModifier,
                 });
                 Assert.True(searchBox.IsFocused);
                 Assert.False(vm.ModelsAdvancedExpanded);

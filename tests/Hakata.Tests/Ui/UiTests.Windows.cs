@@ -657,7 +657,7 @@ public partial class UiTests
                 {
                     RoutedEvent = InputElement.KeyDownEvent,
                     Key = Key.Q,
-                    KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift,
+                    KeyModifiers = ShortcutPlatform.PrimaryModifier | KeyModifiers.Shift,
                     Source = main,
                 });
                 Pump(10);
@@ -796,7 +796,7 @@ public partial class UiTests
                 Assert.False(vm.CanSpeak);
                 Assert.False(speakBtn.IsEnabled);
                 speakBtn.RaiseEvent(new PointerPressedEventArgs(
-                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, ShortcutPlatform.PrimaryModifier));
                 Pump(4);
                 Assert.Equal(0, speech.SpeakCalls);
 
@@ -814,7 +814,7 @@ public partial class UiTests
                 vm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) busyNotified.Add(e.PropertyName); };
 
                 speakBtn.RaiseEvent(new PointerPressedEventArgs(
-                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, KeyModifiers.Control));
+                    speakBtn, pointer, speakBtn, new Point(4, 4), 0, ctrlLeftProps, ShortcutPlatform.PrimaryModifier));
                 await WithTimeout(speech.SpeakStarted.Task, "quick speak started");
                 Pump(4);
 

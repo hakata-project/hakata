@@ -228,7 +228,7 @@ public partial class SelfTest
         var history = new History();
         var stub = new EchoTranslationStub();
         using var coordinator = new TranslationCoordinator(stub, settings, history);
-        using var vm = new QuickTranslateViewModel(settingsService, coordinator);
+        using var vm = new QuickTranslateViewModel(settingsService, coordinator) { MacOsAccessibilityOverride = () => true };
 
         Assert.False(vm.CanOpenInMain);
 
@@ -545,7 +545,7 @@ public partial class SelfTest
             TargetLang = "ru",
         };
         using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
-        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator) { MacOsAccessibilityOverride = () => true };
         var window = new QuickTranslateWindow(vm);
         var targetHwnd = new IntPtr(0x1234);
         IntPtr insertedHwnd = IntPtr.Zero;
@@ -590,7 +590,7 @@ public partial class SelfTest
             TargetLang = "ru",
         };
         using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
-        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator) { MacOsAccessibilityOverride = () => true };
         var window = new QuickTranslateWindow(vm);
         var targetHwnd = new IntPtr(0x5678);
         IntPtr insertedHwnd = IntPtr.Zero;
@@ -634,7 +634,7 @@ public partial class SelfTest
             TargetLang = "ru",
         };
         using var coordinator = new TranslationCoordinator(new EchoTranslationStub(), settings, new History());
-        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator) { MacOsAccessibilityOverride = () => true };
         var window = new QuickTranslateWindow(vm);
         var targetHwnd = new IntPtr(0x9ABC);
         var inserted = false;
@@ -1285,10 +1285,14 @@ public partial class SelfTest
             Assert.NotNull(clipboard);
 
             Assert.True(await hotkeyService.TryCopyTextAsync("copied-text", clipboard));
-            Assert.Equal("copied-text", await GlobalHotkeyService.TryReadClipboardTextAsync(clipboard));
+            Assert.Equal("copied-text", await ReadCopiedAsync());
             Assert.True(await hotkeyService.PasteToWindowAsync(IntPtr.Zero, "pasted-text", clipboard));
-            Assert.Equal("pasted-text", await GlobalHotkeyService.TryReadClipboardTextAsync(clipboard));
+            Assert.Equal("pasted-text", await ReadCopiedAsync());
             Assert.False(await hotkeyService.TryCopyTextAsync("", clipboard));
+
+            // on macOS the app writes to the system clipboard, not to the one of the test window
+            async Task<string?> ReadCopiedAsync() =>
+                MacOsInput.TryGetPasteboardString() ?? await GlobalHotkeyService.TryReadClipboardTextAsync(clipboard);
 
             hotkeyService.Dispose();
             hotkeyService.Dispose();
@@ -1619,12 +1623,13 @@ public partial class SelfTest
             for (var i = 0; i < 40 && (vm.IsBusy || string.IsNullOrEmpty(vm.OutputText)); i++)
                 await Task.Delay(15, TestContext.Current.CancellationToken);
 
+            var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
             // Ctrl+3 switches to Best tier.
-            window.KeyPressQwerty(PhysicalKey.Digit3, RawInputModifiers.Control);
+            window.KeyPressQwerty(PhysicalKey.Digit3, modifier);
             Assert.Equal(QualityTier.Best, vm.Tier);
 
             // Ctrl+Shift+C copies output.
-            window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            window.KeyPressQwerty(PhysicalKey.C, modifier | RawInputModifiers.Shift);
             Assert.Single(copied);
 
             // Bare Enter falls back to Copy when CanInsert is false (TargetWindow == 0).
@@ -2986,8 +2991,9 @@ public partial class SelfTest
                 }),
                 () => clipboard,
                 isClosed: () => false,
-                openInMain: (_, _, _, _) => { },
-                openSettings: _ => { });
+                openInMain: (_, _, _, _, _, _, _, _) => { },
+                openSettings: _ => { },
+                isMacOsAccessibilityGrantedOverride: () => true);
             try
             {
                 var longSource = "First long paragraph for fallback test.\n\nSecond long paragraph for fallback test.";

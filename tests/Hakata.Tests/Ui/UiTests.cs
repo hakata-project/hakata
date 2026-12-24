@@ -1208,7 +1208,7 @@ public partial class UiTests : SelfTestBase
             {
                 RoutedEvent = InputElement.KeyDownEvent,
                 Key = Key.L,
-                KeyModifiers = KeyModifiers.Control,
+                KeyModifiers = ShortcutPlatform.PrimaryModifier,
                 Source = searchBox,
             };
             searchBox.RaiseEvent(clearArgs);
