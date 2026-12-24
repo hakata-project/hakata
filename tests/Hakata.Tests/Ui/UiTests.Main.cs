@@ -330,7 +330,10 @@ public partial class UiTests
             var file = Path.Combine(home, "direct.txt");
             await File.WriteAllTextAsync(file, "dropped directly on textbox", ct);
 
-            using var services = AppServices.Create();
+            var collection = new ServiceCollection();
+            collection.AddHakata();
+            collection.AddSingleton<IAudioRecorder>(new TrackingUiRecorder()); // CI has no microphone
+            using var services = collection.BuildServiceProvider();
             var settingsSvc = services.GetRequiredService<SettingsService>();
             settingsSvc.Mutate(s =>
             {

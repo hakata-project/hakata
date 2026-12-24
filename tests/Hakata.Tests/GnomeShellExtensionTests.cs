@@ -149,6 +149,7 @@ public sealed class GnomeShellExtensionTests : SelfTestBase, IDisposable
     [Fact]
     public void Install_ReplacesALinkToADeletedFolder()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows a link to a deleted folder counts as an existing folder.");
         Directory.CreateDirectory(Path.GetDirectoryName(InstalledDirectory)!);
         Directory.CreateSymbolicLink(InstalledDirectory, Path.Combine(dataHome, "deleted"));
         var extension = CreateExtension();

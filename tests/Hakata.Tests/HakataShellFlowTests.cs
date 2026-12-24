@@ -636,6 +636,8 @@ public sealed class HakataShellFlowTests : SelfTestBase
     public async Task Kde_SecretPastedFromTheActivePopup_LeavesTheClipboard(ulong? windowId)
     {
         using var wayland = CreateDataControlTransport();
+        // Otherwise the client looks for the socket of a real compositor, which CI does not have.
+        await wayland.ConnectAsync("wayland-0", TestContext.Current.CancellationToken);
         using var portal = CreateKdePortal(new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport());
         var bridge = new FakeShellBridge { PastesThroughPortal = true, FocusResult = true };
         using var rig = CreateRig(doubleCopy: false, shellBridge: bridge, remoteDesktop: portal, wayland: wayland);

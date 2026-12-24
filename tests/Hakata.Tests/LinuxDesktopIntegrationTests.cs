@@ -414,6 +414,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
     [AvaloniaFact]
     public async Task GlobalHotkeyService_And_MainWindow_DistinguishMissingDesktopIntegrationFromGenuineConflict()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows MainWindow attaches hotkeys only to a native window, which headless tests do not have.");
         var ct = TestContext.Current.CancellationToken;
         Assert.True(GlobalHotkeyParser.TryParse("Ctrl+Alt+T", out var binding, out _));
 
