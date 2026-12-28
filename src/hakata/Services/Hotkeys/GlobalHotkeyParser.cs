@@ -116,6 +116,9 @@ public static class GlobalHotkeyParser
         return true;
     }
 
+    public static bool AreSame(string? first, string? second) =>
+        TryParse(first, out var a, out _) && TryParse(second, out var b, out _) && a == b;
+
     public static string Format(HotkeyModifiers modifiers, string keyName)
     {
         var tokens = new List<string>(5);

@@ -3780,10 +3780,10 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
     <value>No se pudo pegar en la aplicación de destino. Usa Copiar en su lugar.</value>
   </data>
   <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
-    <value>Pegar traducción en la app activa (Enter)</value>
+    <value>Pegar traducción en la app activa (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
-    <value>Pegar traducción en {0} (Enter)</value>
+    <value>Pegar traducción en {0} (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_Pasting" xml:space="preserve">
     <value>Pegando…</value>
@@ -5461,5 +5461,128 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
     <value>No se pudo quitar la integración de escritorio: {0}</value>
+  </data>
+  <data name="Quick_ContextLabel" xml:space="preserve">
+    <value>Contexto</value>
+  </data>
+  <data name="Quick_ContextPlaceholder" xml:space="preserve">
+    <value>Chat, correo o nota (p. ej. «formal, para mi jefe»)…</value>
+  </data>
+  <data name="Quick_UseAsContextTip" xml:space="preserve">
+    <value>Usar este texto como contexto para las próximas traducciones (Ctrl+K)</value>
+  </data>
+  <data name="Quick_ClearContextTip" xml:space="preserve">
+    <value>Quitar el contexto</value>
+  </data>
+  <data name="VM_Quick_ContextTooLong" xml:space="preserve">
+    <value>Solo se usan los últimos {0} caracteres del contexto.</value>
+  </data>
+  <data name="VM_Quick_ContextNotChecked" xml:space="preserve">
+    <value>El contexto no se envía: no se pudo comprobar por completo si contiene secretos.</value>
+  </data>
+  <data name="Hotkey_Error_SameAsContext" xml:space="preserve">
+    <value>La traducción rápida y el contexto necesitan atajos distintos.</value>
+  </data>
+  <data name="Quick_SourceAnswerPlaceholder" xml:space="preserve">
+    <value>Escribe tu respuesta (→ {0}) o selecciona una frase en otra ventana…</value>
+  </data>
+  <data name="Quick_SourcePhrasePlaceholder" xml:space="preserve">
+    <value>Escribe un texto o selecciona una frase en otra ventana…</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Clear" xml:space="preserve">
+    <value>Desactivar el atajo de contexto</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Desc" xml:space="preserve">
+    <value>Lleva el texto seleccionado (un chat, un correo, una página) a la traducción rápida como contexto para las próximas traducciones. Si no hay nada seleccionado, pasa a la siguiente respuesta</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Title" xml:space="preserve">
+    <value>Atajo de contexto</value>
+  </data>
+  <data name="Services_Hotkey_ContextRegisterFailed" xml:space="preserve">
+    <value>El atajo de contexto {0} no funciona: el sistema u otra aplicación lo ha rechazado. Elige otro o desactívalo en Ajustes.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandNoContextKeys" xml:space="preserve">
+    <value>Tu entorno de escritorio no asignó teclas al atajo de contexto {0}. Asígnalas en la configuración de atajos del sistema.</value>
+  </data>
+  <data name="VM_Quick_TranslateReplyPrompt" xml:space="preserve">
+    <value>Ctrl+Enter para traducir</value>
+  </data>
+  <data name="Quick_NextReplyStatus" xml:space="preserve">
+    <value>{0}. Siguiente: {1}</value>
+  </data>
+  <data name="Quick_TranslateContextTip" xml:space="preserve">
+    <value>Traducir contexto</value>
+  </data>
+  <data name="Quick_TranslatingContext" xml:space="preserve">
+    <value>Traduciendo contexto…</value>
+  </data>
+  <data name="Quick_HideContextTranslationTip" xml:space="preserve">
+    <value>Ocultar traducción del contexto</value>
+  </data>
+  <data name="Quick_ShowContextTranslationTip" xml:space="preserve">
+    <value>Mostrar traducción del contexto</value>
+  </data>
+  <data name="Quick_ContextTranslationName" xml:space="preserve">
+    <value>Traducción del contexto</value>
+  </data>
+  <data name="Quick_TargetPreviewReply" xml:space="preserve">
+    <value>Respuesta → {0}</value>
+  </data>
+  <data name="Quick_TargetPreviewTo" xml:space="preserve">
+    <value>→ {0}</value>
+  </data>
+  <data name="Quick_OpenContextTip" xml:space="preserve">
+    <value>Añadir contexto o nota (Ctrl+K)</value>
+  </data>
+  <data name="Quick_AppendToContextTip" xml:space="preserve">
+    <value>Añadir este texto al contexto (Ctrl+Shift+K)</value>
+  </data>
+  <data name="Quick_AppendOutputToContextTip" xml:space="preserve">
+    <value>Añadir traducción al contexto</value>
+  </data>
+  <data name="Quick_AddedToContext" xml:space="preserve">
+    <value>Añadido al contexto</value>
+  </data>
+  <data name="Quick_CollapseContextRowTip" xml:space="preserve">
+    <value>Contraer contexto</value>
+  </data>
+  <data name="Quick_ExpandContextRowTip" xml:space="preserve">
+    <value>Expandir contexto</value>
+  </data>
+  <data name="Quick_UndoContextLabel" xml:space="preserve">
+    <value>Deshacer</value>
+  </data>
+  <data name="Quick_UndoContextTip" xml:space="preserve">
+    <value>Restaurar el contexto anterior</value>
+  </data>
+  <data name="Quick_ContextCleared" xml:space="preserve">
+    <value>Contexto eliminado</value>
+  </data>
+  <data name="Quick_PasteToNamedApp" xml:space="preserve">
+    <value>Pegar en {0}</value>
+  </data>
+  <data name="Quick_ToastTranslatingWithContext" xml:space="preserve">
+    <value>Traduciendo (con contexto)…</value>
+  </data>
+  <data name="Quick_ToastPastedWithContext" xml:space="preserve">
+    <value>Pegado (con contexto)</value>
+  </data>
+  <data name="VM_Quick_ContextSecretsMasked" xml:space="preserve">
+    <value>Secretos ocultos en el contexto ({0}).</value>
+  </data>
+  <data name="Quick_ContextHotkeyHint" xml:space="preserve">
+    <value>Más rápido: selecciona texto en cualquier ventana y pulsa {0}</value>
+  </data>
+  <data name="Quick_ContextMenuTip" xml:space="preserve">
+    <value>Más acciones de contexto</value>
+  </data>
+  <data name="Quick_ReplaceContext" xml:space="preserve">
+    <value>Sustituir el contexto por este texto</value>
+  </data>
+  <data name="Quick_TranslateContextAgain" xml:space="preserve">
+    <value>Traducir el contexto de nuevo</value>
   </data>
 </root>

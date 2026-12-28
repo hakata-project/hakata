@@ -189,4 +189,17 @@ public sealed class TranslationOptions
     /// <summary>The context a prompt gets: the selected preset's own context, else the plain one.</summary>
     [JsonIgnore]
     public string ActiveContext => ActivePreset?.Context ?? Context;
+
+    /// <summary>The text around the translated one (a conversation, a page, a UI), sent beside it.
+    /// Unlike <see cref="Context"/> it was not written by the user, so it must not act as an instruction.</summary>
+    [JsonIgnore]
+    public string ReferenceText { get; private set; } = "";
+
+    /// <summary>A copy with a reference text; the original may be shared with a preset.</summary>
+    public TranslationOptions WithReferenceText(string referenceText)
+    {
+        var copy = (TranslationOptions)MemberwiseClone();
+        copy.ReferenceText = referenceText;
+        return copy;
+    }
 }

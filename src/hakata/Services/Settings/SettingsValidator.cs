@@ -50,7 +50,8 @@ internal static class SettingsValidator
         bool globalHotkeyEnabled = false,
         string? globalHotkey = null,
         string? speechProvider = null,
-        string? soundProvider = null)
+        string? soundProvider = null,
+        string? contextHotkey = null)
     {
         var providers = new List<ProviderConfig>();
         foreach (var provider in rawProviders)
@@ -135,6 +136,11 @@ internal static class SettingsValidator
 
         if (globalHotkeyEnabled && !GlobalHotkeyParser.TryParse(globalHotkey, out _, out var hotkeyError))
             return new(hotkeyError ?? "", QuickTranslateTab);
+        if (globalHotkeyEnabled && !string.IsNullOrWhiteSpace(contextHotkey) &&
+            !GlobalHotkeyParser.TryParse(contextHotkey, out _, out var contextHotkeyError))
+            return new(contextHotkeyError ?? "", QuickTranslateTab);
+        if (globalHotkeyEnabled && GlobalHotkeyParser.AreSame(globalHotkey, contextHotkey))
+            return new(Loc.T("Hotkey_Error_SameAsContext"), QuickTranslateTab);
 
         return null;
     }

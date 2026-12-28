@@ -49,7 +49,8 @@ public sealed partial class SettingsViewModel
             IsGlobalHotkeySupported && GlobalHotkeyEnabled,
             GlobalHotkey,
             Slots.SpeechProvider,
-            Slots.SoundProvider);
+            Slots.SoundProvider,
+            ContextHotkey);
     }
 
     /// <summary>Records the release the user chose to ignore, so the launch check stays quiet until a newer one.</summary>
@@ -158,6 +159,11 @@ public sealed partial class SettingsViewModel
         settings.GlobalHotkey = GlobalHotkeyParser.TryParse(GlobalHotkey, out var parsedHotkey, out _)
             ? parsedHotkey!.Canonical
             : (string.IsNullOrWhiteSpace(GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : GlobalHotkey.Trim());
+        settings.ContextHotkey = string.IsNullOrWhiteSpace(ContextHotkey)
+            ? ""
+            : (GlobalHotkeyParser.TryParse(ContextHotkey, out var parsedContextHotkey, out _)
+                ? parsedContextHotkey!.Canonical
+                : ContextHotkey.Trim());
         settings.DoubleCopyEnabled = DoubleCopyEnabled;
         settings.QuickTranslateProtectSecrets = QuickTranslateProtectSecrets;
         settings.ProtectSecretsInMainWindow = ProtectSecretsInMainWindow;
@@ -187,7 +193,8 @@ public sealed partial class SettingsViewModel
                 CurrentCapabilities.DisplayServer == LinuxDisplayServer.Wayland &&
                 (!string.Equals(hotkeyService.ActiveWaylandHotkey, settings.GlobalHotkey, StringComparison.Ordinal) ||
                  !hotkeyService.IsWaylandHotkeyBound ||
-                 hotkeyService.WaylandPortalFailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut))
+                 hotkeyService.WaylandPortalFailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut ||
+                 hotkeyService.NeedsWaylandContextRebind(settings.ContextHotkey)))
             {
                 hotkeyService.RequestWaylandRebind();
             }

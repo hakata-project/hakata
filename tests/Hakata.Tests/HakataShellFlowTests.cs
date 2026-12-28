@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -458,6 +459,33 @@ public sealed class HakataShellFlowTests : SelfTestBase
             vm.IsPinned = true; // the popup is reused for the next window
             await coord.HandleQuickTranslateAsync(TriggerFrom(null));
             Assert.Equal(Loc.T("VM_Quick_PasteIntoActive"), vm.PasteTip);
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+    }
+
+    /// <summary>The context hotkey with nothing selected goes on to a reply for the app it was pressed in.</summary>
+    [AvaloniaTheory]
+    [InlineData(43ul, "Kate")]
+    [InlineData(0ul, "Chat")] // pressed in another window of Hakata
+    public async Task Kde_ContextHotkey_WithNothingSelected_PastesIntoTheCurrentApp(ulong window, string expectedApp)
+    {
+        using var rig = CreateRig(doubleCopy: false);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.ShowPopup);
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42) with { ShellAppName = "Chat", AsContext = true });
+            var popup = coord.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            // The headless platform never takes the activation away from a window by itself.
+            typeof(WindowBase).GetMethod("HandleDeactivated", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(popup, null);
+
+            await coord.HandleQuickTranslateAsync(
+                TriggerFrom(window, text: "") with { ShellAppName = window == 0 ? null : "Kate", AsContext = true });
+            Assert.Equal(Loc.T("VM_Quick_PasteIntoApp", expectedApp), vm.PasteTip);
+            Assert.Equal("hello world", vm.ContextText);
         }
         finally
         {

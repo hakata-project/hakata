@@ -84,6 +84,9 @@ internal static class SettingsNormalizer
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = ThemeMode.System;
         if (!Enum.IsDefined(settings.LogLevel)) settings.LogLevel = LogLevel.Normal;
         settings.GlobalHotkey ??= AppSettings.DefaultGlobalHotkey;
+        settings.ContextHotkey ??= AppSettings.DefaultContextHotkey;
+        // Someone may have picked the default of the context hotkey for Quick Translate before it existed.
+        if (GlobalHotkeyParser.AreSame(settings.GlobalHotkey, settings.ContextHotkey)) settings.ContextHotkey = "";
         settings.QuickTranslateTargetLang = NormalizeQuickLang(settings.QuickTranslateTargetLang);
         settings.QuickTranslateFallbackLang = NormalizeQuickLang(settings.QuickTranslateFallbackLang);
         settings.QuickTranslatePresetId ??= "";

@@ -9,8 +9,10 @@ namespace Hakata.Services;
 
 /// <summary>
 /// macOS global hotkey backend: Carbon <c>RegisterEventHotKey</c> + <c>InstallEventHandler</c>, which need no privacy permission.
+/// One instance holds one hotkey.
 /// </summary>
-internal sealed class MacOsGlobalHotkeyBackend : IDisposable
+/// <param name="hotkeyId">Tells the hotkeys apart: macOS sends every press to the handlers of all instances.</param>
+internal sealed class MacOsGlobalHotkeyBackend(uint hotkeyId) : IDisposable
 {
     const string CarbonPath = "/System/Library/Frameworks/Carbon.framework/Carbon";
 
@@ -19,7 +21,6 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
     const uint EventParamDirectObject = 0x2D2D2D2D; // '----'
     const uint TypeEventHotKeyId = 0x686B6964; // 'hkid'
     const uint HotkeySignature = 0x484B5441; // 'HKTA'
-    const uint HotkeyId = 1;
     const int NoErr = 0;
     const int EventNotHandledErr = -9874;
 
@@ -46,6 +47,8 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
     int disposedFlag;
 
     public event Action? HotkeyPressed;
+
+    uint HotkeyId => hotkeyId;
 
     bool IsDisposed => Volatile.Read(ref disposedFlag) != 0;
 
@@ -103,8 +106,8 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
                 return false;
             }
 
-            var hotKeyId = new EventHotKeyID { Signature = HotkeySignature, Id = HotkeyId };
-            var registerStatus = Native.RegisterEventHotKey(keyCode, carbonMods, hotKeyId, target, 0, out hotKeyRef);
+            var carbonId = new EventHotKeyID { Signature = HotkeySignature, Id = hotkeyId };
+            var registerStatus = Native.RegisterEventHotKey(keyCode, carbonMods, carbonId, target, 0, out hotKeyRef);
             if (registerStatus != NoErr || hotKeyRef == IntPtr.Zero)
             {
                 CleanupCarbonCore();
@@ -199,7 +202,7 @@ internal sealed class MacOsGlobalHotkeyBackend : IDisposable
                     IntPtr.Zero,
                     out var id);
 
-                if (err != NoErr || id.Signature != HotkeySignature || id.Id != HotkeyId)
+                if (err != NoErr || id.Signature != HotkeySignature || id.Id != backend.HotkeyId)
                     return EventNotHandledErr;
             }
 

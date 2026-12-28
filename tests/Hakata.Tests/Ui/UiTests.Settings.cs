@@ -286,6 +286,33 @@ public partial class UiTests
                 Pump(4);
                 Assert.False(page.IsRecordingHotkey);
                 Assert.Equal("Ctrl+Shift+F", box.Text);
+
+                // 4. The context hotkey has its own recorder. Starting it while the other one records cancels the other.
+                var vm = Assert.IsType<SettingsViewModel>(page.DataContext);
+                var contextBox = page.FindControl<TextBox>("ContextHotkeyBox")!;
+                var contextButton = page.FindControl<IconButton>("RecordContextHotkeyButton")!;
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                contextButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(4);
+                Assert.True(page.IsRecordingHotkey);
+                Assert.Equal(("Ctrl+Shift+F", ""), (box.Text, contextBox.Text));
+                contextBox.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.J,
+                    KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
+                    Source = contextBox,
+                });
+                Pump(4);
+                Assert.False(page.IsRecordingHotkey);
+                Assert.True(contextBox.IsReadOnly);
+                Assert.Equal(("Ctrl+Shift+F", "Ctrl+Alt+J"), (vm.GlobalHotkey, vm.ContextHotkey));
+                Assert.True(vm.IsDirty);
+
+                vm.ClearContextHotkeyCommand.Execute(null);
+                Pump(2);
+                Assert.Equal("", contextBox.Text);
             }
             finally
             {

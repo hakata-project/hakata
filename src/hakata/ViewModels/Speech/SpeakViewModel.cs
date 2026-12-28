@@ -128,11 +128,21 @@ public sealed partial class SpeakViewModel : Observable, IDisposable
     long fetchId;
     bool disposed;
 
+    internal bool? ShortcutMacOsOverride
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(SoundTip));
+        }
+    }
+
     public MaterialIconKind SoundIcon => IsSpeaking ? MaterialIconKind.Stop : MaterialIconKind.VolumeHigh;
     public string SoundLabel => IsSpeaking ? Loc.T("VM_Speak_Stop") : Loc.T("VM_Speak_Listen");
     public string SoundTip => IsSpeaking
         ? Loc.T("VM_Speak_TipStop")
-        : Loc.T("VM_Speak_TipListen");
+        : ShortcutPlatform.FormatShortcut(Loc.T("VM_Speak_TipListen"), ShortcutMacOsOverride ?? OperatingSystem.IsMacOS());
 
     partial void OnIsSpeakingChanged(bool value) => Notify(nameof(SoundIcon), nameof(SoundLabel), nameof(SoundTip));
 

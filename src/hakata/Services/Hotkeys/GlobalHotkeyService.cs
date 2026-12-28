@@ -20,6 +20,7 @@ namespace Hakata.Services;
 
 /// <param name="ShellWindowId">Wayland: window to paste into. 0 when there is none, null when unknown.</param>
 /// <param name="ShellAppName">KDE Wayland: name of the app that window belongs to, null when unknown.</param>
+/// <param name="AsContext">The text is the context of the next translations and is not translated itself.</param>
 public sealed record QuickTranslateTrigger(
     string Text,
     IntPtr TargetWindow,
@@ -28,7 +29,8 @@ public sealed record QuickTranslateTrigger(
     uint TargetPid = 0,
     string? ActivationToken = null,
     ulong? ShellWindowId = null,
-    string? ShellAppName = null);
+    string? ShellAppName = null,
+    bool AsContext = false);
 
 /// <summary>
 /// Registers the configured global hotkey and double-copy listener on Windows, macOS, native
@@ -37,6 +39,7 @@ public sealed record QuickTranslateTrigger(
 public sealed partial class GlobalHotkeyService : IDisposable
 {
     const int HotkeyId = 0x484B; // "HK"
+    const int ContextHotkeyId = HotkeyId + 1;
 
     internal static readonly DataFormat<byte[]> SecretHintFormat =
         DataFormat.CreateBytesPlatformFormat(WaylandDataControlClient.SecretHintMimeType);
@@ -66,8 +69,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
     Window? hostWindow;
     IntPtr hostHandle;
     MacOsGlobalHotkeyBackend? macOsHotkeyBackend;
+    MacOsGlobalHotkeyBackend? macOsContextHotkeyBackend;
     DispatcherTimer? macOsPasteboardTimer;
     bool hotkeyRegistered;
+    bool contextHotkeyRegistered;
     bool hotkeySuspended;
     bool clipboardListenerAttached;
     bool rawInputRegistered;
@@ -94,9 +99,12 @@ public sealed partial class GlobalHotkeyService : IDisposable
     bool portalProbedOnce;
     string? appliedWaylandHotkey;
     string? lastObservedWaylandSettingHotkey;
+    string? lastObservedWaylandContextHotkey;
+    string? waylandContextError;
     bool? lastObservedWaylandSettingEnabled;
     int pendingWaylandRebind;
     string? loggedRegistration;
+    string? loggedContextRegistration;
     bool syncingExternalWaylandHotkey;
     bool disposed;
 
@@ -173,7 +181,15 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
     public string? RegistrationError { get; private set; }
     public string? ActiveWaylandHotkey => portalShortcuts?.ActiveTriggerCanonical ?? appliedWaylandHotkey;
+    public string? ActiveWaylandContextHotkey => portalShortcuts?.ActiveContextTriggerCanonical;
     public bool IsWaylandHotkeyBound => portalShortcuts?.IsBound == true && ActiveWaylandHotkey is not null;
+
+    internal bool NeedsWaylandContextRebind(string? requestedContextHotkey) =>
+        !string.IsNullOrWhiteSpace(requestedContextHotkey) &&
+        (portalShortcuts?.ContextRebindPendingViaDialog == true ||
+         waylandContextError is not null ||
+         (ActiveWaylandContextHotkey is { } active &&
+          !string.Equals(active, requestedContextHotkey, StringComparison.Ordinal)));
     public PortalRegistrationFailureKind WaylandPortalFailureKind { get; private set; }
     internal LinuxDesktopIntegrationStatus? DesktopIntegrationStatus => desktopIntegration?.GetStatus();
 
@@ -187,12 +203,44 @@ public sealed partial class GlobalHotkeyService : IDisposable
     }
 
     /// <summary>The settings are applied again on every save, so a result is logged only when it changes.</summary>
-    void LogRegistration(string hotkey, string? failure = null)
+    void LogRegistration(string hotkey, string? failure = null, bool asContext = false)
     {
         var result = failure is null ? $"hotkey {hotkey} registered" : $"hotkey {hotkey} not registered: {failure}";
-        if (Interlocked.Exchange(ref loggedRegistration, result) == result) return;
+        ref var logged = ref loggedRegistration;
+        if (asContext) logged = ref loggedContextRegistration;
+        if (Interlocked.Exchange(ref logged, result) == result) return;
         if (failure is null) Log.Info(result);
         else Log.Warn(result);
+    }
+
+    /// <summary>Registers both hotkeys on Windows, macOS and X11. One that fails does not stop the other.</summary>
+    /// <param name="register">Gets the hotkey and whether it is the context one; returns why the system refused it, or null.</param>
+    void RegisterHotkeys(Func<GlobalHotkeyBinding, bool, string?> register)
+    {
+        var settings = settingsService.Settings;
+        RegistrationError = null;
+        if (settings.GlobalHotkeyEnabled && !hotkeySuspended)
+        {
+            var error = RegisterHotkey(settings.GlobalHotkey, asContext: false, register);
+            var contextError = string.IsNullOrWhiteSpace(settings.ContextHotkey)
+                ? null
+                : RegisterHotkey(settings.ContextHotkey, asContext: true, register);
+            RegistrationError = error ?? contextError;
+        }
+        RegistrationStatusChanged?.Invoke(RegistrationError);
+    }
+
+    string? RegisterHotkey(string hotkey, bool asContext, Func<GlobalHotkeyBinding, bool, string?> register)
+    {
+        if (!GlobalHotkeyParser.TryParse(hotkey, out var binding, out var parseError) || binding is null)
+            return parseError;
+
+        var failure = register(binding, asContext);
+        LogRegistration(binding.Canonical, failure, asContext);
+        return failure is null
+            ? null
+            : Loc.T(asContext ? "Services_Hotkey_ContextRegisterFailed" : "Services_Hotkey_RegisterFailed",
+                GlobalHotkeyParser.FormatDisplay(binding.Canonical));
     }
 
     public event Action<QuickTranslateTrigger>? QuickTranslateRequested;
@@ -258,7 +306,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
         if (OperatingSystem.IsWindows())
         {
-            UnregisterCurrentHotkey();
+            UnregisterHotkeys();
             if (rawInputRegistered && hostHandle != IntPtr.Zero)
             {
                 Win32Input.RegisterRawInputKeyboard(hostHandle, enable: false);
@@ -308,8 +356,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
         if (!OperatingSystem.IsWindows() || hostHandle == IntPtr.Zero) return;
 
-        UnregisterCurrentHotkey();
-        RegistrationError = null;
+        UnregisterHotkeys();
         cKeyDown = false;
         ctrlCTracker.Reset();
         doubleCopy.Reset();
@@ -336,35 +383,21 @@ public sealed partial class GlobalHotkeyService : IDisposable
             }
         }
 
-        if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
-        {
-            RegistrationStatusChanged?.Invoke(null);
-            return;
-        }
-
-        if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
-        {
-            RegistrationError = parseError;
-            RegistrationStatusChanged?.Invoke(RegistrationError);
-            return;
-        }
-
-        var mods = (uint)binding.Modifiers | Win32Input.MOD_NOREPEAT;
-        if (!Win32Input.RegisterHotKey(hostHandle, HotkeyId, mods, binding.VirtualKey))
-        {
-            LogRegistration(binding.Canonical, $"Windows error {Marshal.GetLastPInvokeError()}, another app may use it");
-            RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical);
-        }
-        else
-        {
-            LogRegistration(binding.Canonical);
-            hotkeyRegistered = true;
-        }
-
-        RegistrationStatusChanged?.Invoke(RegistrationError);
+        RegisterHotkeys(RegisterWindowsHotkey);
     }
 
-    /// <summary>Temporarily unregisters the active OS hotkey while the user records a replacement in Settings.</summary>
+    string? RegisterWindowsHotkey(GlobalHotkeyBinding binding, bool asContext)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var mods = (uint)binding.Modifiers | Win32Input.MOD_NOREPEAT;
+        if (!Win32Input.RegisterHotKey(hostHandle, asContext ? ContextHotkeyId : HotkeyId, mods, binding.VirtualKey))
+            return $"Windows error {Marshal.GetLastPInvokeError()}, another app may use it";
+        if (asContext) contextHotkeyRegistered = true;
+        else hotkeyRegistered = true;
+        return null;
+    }
+
+    /// <summary>Temporarily unregisters both hotkeys while the user records a replacement in Settings.</summary>
     public void SuspendHotkey()
     {
         if (disposed) return;
@@ -381,6 +414,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         {
             hotkeySuspended = true;
             macOsHotkeyBackend?.Unregister();
+            macOsContextHotkeyBackend?.Unregister();
             return;
         }
 
@@ -388,15 +422,16 @@ public sealed partial class GlobalHotkeyService : IDisposable
         {
             hotkeySuspended = true;
             x11?.UngrabHotkey();
+            x11Context?.UngrabHotkey();
             return;
         }
 
         if (!OperatingSystem.IsWindows()) return;
         hotkeySuspended = true;
-        UnregisterCurrentHotkey();
+        UnregisterHotkeys();
     }
 
-    /// <summary>Restores the configured OS hotkey after hotkey recording finishes or cancels.</summary>
+    /// <summary>Restores the configured hotkeys after hotkey recording finishes or cancels.</summary>
     public void ResumeHotkey()
     {
         if (!hotkeySuspended) return;
@@ -630,8 +665,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
             var currentCanonical = NormalizeSettingHotkey(settings.GlobalHotkey);
             var hotkeySettingChanged = lastObservedWaylandSettingHotkey is not null &&
                 !string.Equals(lastObservedWaylandSettingHotkey, currentCanonical, StringComparison.Ordinal);
+            var contextHotkeyChanged = lastObservedWaylandContextHotkey is not null &&
+                !string.Equals(lastObservedWaylandContextHotkey, NormalizeSettingHotkey(settings.ContextHotkey), StringComparison.Ordinal);
             var enabledTurnedOn = lastObservedWaylandSettingEnabled == false && settings.GlobalHotkeyEnabled;
-            if (hotkeySettingChanged || enabledTurnedOn)
+            if (hotkeySettingChanged || contextHotkeyChanged || enabledTurnedOn)
                 Volatile.Write(ref pendingWaylandRebind, 1);
         }
         Dispatcher.UIThread.Post(ApplySettings);
@@ -642,12 +679,18 @@ public sealed partial class GlobalHotkeyService : IDisposable
             ? parsed.Canonical
             : hotkeyText?.Trim();
 
-    void UnregisterCurrentHotkey()
+    void UnregisterHotkeys()
     {
-        if (OperatingSystem.IsWindows() && hotkeyRegistered && hostHandle != IntPtr.Zero)
+        if (!OperatingSystem.IsWindows() || hostHandle == IntPtr.Zero) return;
+        if (hotkeyRegistered)
         {
             Win32Input.UnregisterHotKey(hostHandle, HotkeyId);
             hotkeyRegistered = false;
+        }
+        if (contextHotkeyRegistered)
+        {
+            Win32Input.UnregisterHotKey(hostHandle, ContextHotkeyId);
+            contextHotkeyRegistered = false;
         }
     }
 
@@ -655,12 +698,12 @@ public sealed partial class GlobalHotkeyService : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return IntPtr.Zero;
 
-        if (msg == Win32Input.WM_HOTKEY && wParam.ToInt32() == HotkeyId)
+        if (msg == Win32Input.WM_HOTKEY && wParam.ToInt32() is HotkeyId or ContextHotkeyId)
         {
             handled = true;
             try
             {
-                HandleGlobalHotkey();
+                HandleGlobalHotkey(asContext: wParam.ToInt32() == ContextHotkeyId);
             }
             catch (Exception ex)
             {
@@ -691,7 +734,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         }
     }
 
-    void HandleGlobalHotkey()
+    void HandleGlobalHotkey(bool asContext)
     {
         if (disposed || !OperatingSystem.IsWindows()) return;
 
@@ -701,10 +744,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
         var cursor = Win32Input.GetCursorPosition();
         var gen = ++hotkeyCaptureGen;
 
-        _ = RunGuardedAsync(() => HandleGlobalHotkeyAsync(gen, foreground, ownWindow, pid, cursor));
+        _ = RunGuardedAsync(() => HandleGlobalHotkeyAsync(gen, foreground, ownWindow, pid, cursor, asContext));
     }
 
-    async Task HandleGlobalHotkeyAsync(int gen, IntPtr foreground, bool ownWindow, uint pid, PixelPoint cursor)
+    async Task HandleGlobalHotkeyAsync(int gen, IntPtr foreground, bool ownWindow, uint pid, PixelPoint cursor, bool asContext)
     {
         if (disposed || !OperatingSystem.IsWindows()) return;
 
@@ -724,7 +767,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 captured = await CaptureSelectedTextAsync(clipboard, gen);
 
             if (disposed || hotkeyCaptureGen != gen) return;
-            QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid, captured));
+            QuickTranslateRequested?.Invoke(
+                BuildGlobalHotkeyTrigger(foreground, ownWindow, cursor, pid, captured) with { AsContext = asContext });
         }
         finally
         {
@@ -1158,9 +1202,10 @@ public sealed partial class GlobalHotkeyService : IDisposable
         isActiveSubscription = WindowBase.IsActiveProperty.Changed.Subscribe(
             new ActionObserver<AvaloniaPropertyChangedEventArgs<bool>>(_ => UpdateOwnWindowActiveState()));
 
-        var backend = new MacOsGlobalHotkeyBackend();
-        backend.HotkeyPressed += OnMacOsHotkeyPressed;
-        macOsHotkeyBackend = backend;
+        macOsHotkeyBackend = new MacOsGlobalHotkeyBackend(HotkeyId);
+        macOsHotkeyBackend.HotkeyPressed += OnMacOsHotkeyPressed;
+        macOsContextHotkeyBackend = new MacOsGlobalHotkeyBackend(ContextHotkeyId);
+        macOsContextHotkeyBackend.HotkeyPressed += OnMacOsContextHotkeyPressed;
 
         macOsPasteboardTracker.AdvanceObservedChangeCount(MacOsInput.GetPasteboardChangeCount());
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(65) };
@@ -1187,6 +1232,13 @@ public sealed partial class GlobalHotkeyService : IDisposable
             macOsHotkeyBackend = null;
         }
 
+        if (macOsContextHotkeyBackend is { } contextBackend)
+        {
+            contextBackend.HotkeyPressed -= OnMacOsContextHotkeyPressed;
+            contextBackend.Dispose();
+            macOsContextHotkeyBackend = null;
+        }
+
         macOsPasteboardTracker.Reset();
 
         if (!IsNativeWayland)
@@ -1203,7 +1255,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
             return;
 
         macOsHotkeyBackend?.Unregister();
-        RegistrationError = null;
+        macOsContextHotkeyBackend?.Unregister();
         doubleCopy.Reset();
 
         var settings = settingsService.Settings;
@@ -1218,33 +1270,14 @@ public sealed partial class GlobalHotkeyService : IDisposable
             macOsPasteboardTracker.Reset();
         }
 
-        if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
-        {
-            RegistrationStatusChanged?.Invoke(null);
-            return;
-        }
-
-        if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
-        {
-            RegistrationError = parseError;
-            RegistrationStatusChanged?.Invoke(RegistrationError);
-            return;
-        }
-
-        if (macOsHotkeyBackend is null || !macOsHotkeyBackend.Register(binding))
-        {
-            LogRegistration(binding.Canonical, "macOS refused it");
-            RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", GlobalHotkeyParser.FormatDisplay(binding.Canonical, isMacOs: true));
-        }
-        else
-        {
-            LogRegistration(binding.Canonical);
-        }
-
-        RegistrationStatusChanged?.Invoke(RegistrationError);
+        RegisterHotkeys((binding, asContext) =>
+            (asContext ? macOsContextHotkeyBackend : macOsHotkeyBackend)?.Register(binding) == true ? null : "macOS refused it");
     }
 
-    void OnMacOsHotkeyPressed()
+    void OnMacOsHotkeyPressed() => HandleMacOsHotkey(asContext: false);
+    void OnMacOsContextHotkeyPressed() => HandleMacOsHotkey(asContext: true);
+
+    void HandleMacOsHotkey(bool asContext)
     {
         if (disposed || !OperatingSystem.IsMacOS())
             return;
@@ -1256,10 +1289,11 @@ public sealed partial class GlobalHotkeyService : IDisposable
         var cursor = MacOsInput.GetCursorPosition(hostWindow);
         var gen = ++hotkeyCaptureGen;
 
-        _ = RunGuardedAsync(() => HandleMacOsGlobalHotkeyAsync(gen, targetWindow, ownWindow, targetPid, cursor));
+        _ = RunGuardedAsync(() => HandleMacOsGlobalHotkeyAsync(gen, targetWindow, ownWindow, targetPid, cursor, asContext));
     }
 
-    async Task HandleMacOsGlobalHotkeyAsync(int gen, IntPtr targetWindow, bool ownWindow, uint targetPid, PixelPoint cursor)
+    async Task HandleMacOsGlobalHotkeyAsync(int gen, IntPtr targetWindow, bool ownWindow, uint targetPid, PixelPoint cursor,
+        bool asContext)
     {
         if (disposed || !OperatingSystem.IsMacOS())
             return;
@@ -1282,7 +1316,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
             if (disposed || hotkeyCaptureGen != gen)
                 return;
 
-            QuickTranslateRequested?.Invoke(BuildGlobalHotkeyTrigger(targetWindow, ownWindow, cursor, targetPid, captured));
+            QuickTranslateRequested?.Invoke(
+                BuildGlobalHotkeyTrigger(targetWindow, ownWindow, cursor, targetPid, captured) with { AsContext = asContext });
         }
         finally
         {
@@ -1618,6 +1653,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         var portal = createPortalClient?.Invoke() ?? new XdgPortalGlobalShortcutsClient(
             isDesktopIntegrationInstalled: desktopIntegration is null ? null : () => desktopIntegration.GetStatus().IsInstalled);
         portal.Activated += OnPortalShortcutActivated;
+        portal.ContextActivated += OnPortalContextShortcutActivated;
         portal.ShortcutsChanged += OnPortalShortcutsChanged;
         portal.RegistrationStatusChanged += OnPortalRegistrationStatusChanged;
         portalShortcuts = portal;
@@ -1667,6 +1703,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (portal is not null)
         {
             portal.Activated -= OnPortalShortcutActivated;
+            portal.ContextActivated -= OnPortalContextShortcutActivated;
             portal.ShortcutsChanged -= OnPortalShortcutsChanged;
             portal.RegistrationStatusChanged -= OnPortalRegistrationStatusChanged;
             try { portal.Dispose(); } catch (Exception) { }
@@ -1674,7 +1711,9 @@ public sealed partial class GlobalHotkeyService : IDisposable
 
         appliedWaylandHotkey = null;
         lastObservedWaylandSettingHotkey = null;
+        lastObservedWaylandContextHotkey = null;
         lastObservedWaylandSettingEnabled = null;
+        waylandContextError = null;
         Volatile.Write(ref pendingWaylandRebind, 0);
         portalProbedOnce = false;
         wasNeedsOnboarding = false;
@@ -1822,11 +1861,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 return;
 
             portalProbedOnce = true;
-            var bound = await portal.EnsureRegisteredAsync(
-                binding,
-                forceRebind: hotkeyChanged,
-                description: Loc.T("Tray_QuickTranslate"),
-                ct: ct).ConfigureAwait(false);
+            var bound = await BindPortalHotkeysAsync(portal, binding, forceRebind: hotkeyChanged, ct).ConfigureAwait(false);
 
             if (disposed || ct.IsCancellationRequested || !ReferenceEquals(portalShortcuts, portal))
                 return;
@@ -1869,6 +1904,48 @@ public sealed partial class GlobalHotkeyService : IDisposable
         {
             waylandPortalGate.Release();
         }
+    }
+
+    async Task<bool> BindPortalHotkeysAsync(
+        XdgPortalGlobalShortcutsClient portal, GlobalHotkeyBinding binding, bool forceRebind, CancellationToken ct)
+    {
+        var contextHotkey = settingsService.Settings.ContextHotkey;
+        GlobalHotkeyParser.TryParse(contextHotkey, out var contextBinding, out _);
+        lastObservedWaylandContextHotkey = NormalizeSettingHotkey(contextHotkey);
+        waylandContextError = null;
+
+        var bound = await portal.EnsureRegisteredAsync(
+            binding,
+            forceRebind,
+            description: Loc.T("Tray_QuickTranslate"),
+            contextBinding: contextBinding,
+            contextDescription: Loc.T("Settings_Display_ContextShortcut_Title"),
+            ct: ct).ConfigureAwait(false);
+        if (!bound || contextBinding is null || disposed)
+            return bound;
+
+        if (portal.ContextShortcutRefused)
+        {
+            Log.Info($"hotkey {contextBinding.Canonical} turned off: the desktop or the user refused it");
+            waylandContextError = Loc.T("Services_Hotkey_ContextRegisterFailed", contextBinding.Canonical);
+            SyncExternalWaylandHotkeyToSettings("", asContext: true); // otherwise the desktop would ask again on every start
+        }
+        else if (!portal.ContextRebindPendingViaDialog &&
+                 portal.ActiveContextTriggerCanonical is { } actual &&
+                 actual != contextBinding.Canonical)
+        {
+            var collidesWithMain = GlobalHotkeyParser.AreSame(binding.Canonical, actual);
+            if (forceRebind || collidesWithMain)
+                waylandContextError = Loc.T("Services_Hotkey_WaylandDesktopKeptShortcut", actual, contextBinding.Canonical);
+            if (!collidesWithMain)
+                SyncExternalWaylandHotkeyToSettings(actual, asContext: true);
+        }
+        else if (!portal.ContextRebindPendingViaDialog && forceRebind && !portal.HasContextKeys)
+        {
+            // Only after a change by the user: Hyprland never names the keys, even when they work.
+            waylandContextError = Loc.T("Services_Hotkey_WaylandNoContextKeys", contextBinding.Canonical);
+        }
+        return bound;
     }
 
     public async Task<bool> TriggerWaylandPortalRegistrationAsync(string? hotkeySpec = null, CancellationToken ct = default)
@@ -1934,11 +2011,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
                 return false;
             }
 
-            var bound = await portal.EnsureRegisteredAsync(
-                binding,
-                forceRebind: true,
-                description: Loc.T("Tray_QuickTranslate"),
-                ct: ct).ConfigureAwait(false);
+            var bound = await BindPortalHotkeysAsync(portal, binding, forceRebind: true, ct).ConfigureAwait(false);
 
             if (disposed || ct.IsCancellationRequested)
                 return false;
@@ -2032,7 +2105,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         {
             if (portal.FailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut)
                 return (PortalRegistrationFailureKind.DesktopKeptExistingShortcut, portal.RegistrationError);
-            return (PortalRegistrationFailureKind.None, null);
+            return (PortalRegistrationFailureKind.None, waylandContextError);
         }
 
         if (!portal.IsSupported || portal.FailureKind == PortalRegistrationFailureKind.PortalUnavailable)
@@ -2071,6 +2144,17 @@ public sealed partial class GlobalHotkeyService : IDisposable
             break;
         }
 
+        if (portalShortcuts is { HasContextKeys: true } portal &&
+            !string.IsNullOrWhiteSpace(settingsService.Settings.ContextHotkey))
+        {
+            var effectiveMain = canonical ?? settingsService.Settings.GlobalHotkey;
+            if (portal.ActiveContextTriggerCanonical is { } contextCanonical &&
+                !GlobalHotkeyParser.AreSame(effectiveMain, contextCanonical))
+                SyncExternalWaylandHotkeyToSettings(contextCanonical, asContext: true);
+            waylandContextError = null;
+            OnPortalRegistrationStatusChanged(null);
+        }
+
         if (string.IsNullOrEmpty(canonical))
         {
             appliedWaylandHotkey = null;
@@ -2081,23 +2165,26 @@ public sealed partial class GlobalHotkeyService : IDisposable
         SyncExternalWaylandHotkeyToSettings(canonical);
     }
 
-    void SyncExternalWaylandHotkeyToSettings(string canonical)
+    void SyncExternalWaylandHotkeyToSettings(string canonical, bool asContext = false)
     {
-        if (disposed || string.IsNullOrEmpty(canonical))
+        if (disposed)
             return;
 
-        lastObservedWaylandSettingHotkey = canonical;
+        if (asContext) lastObservedWaylandContextHotkey = canonical;
+        else lastObservedWaylandSettingHotkey = canonical;
 
         void SyncSettings()
         {
             if (disposed) return;
-            if (string.Equals(settingsService.Settings.GlobalHotkey, canonical, StringComparison.Ordinal))
+            var settings = settingsService.Settings;
+            if (string.Equals(asContext ? settings.ContextHotkey : settings.GlobalHotkey, canonical, StringComparison.Ordinal))
                 return;
 
             syncingExternalWaylandHotkey = true;
             try
             {
-                settingsService.Settings.GlobalHotkey = canonical;
+                if (asContext) settings.ContextHotkey = canonical;
+                else settings.GlobalHotkey = canonical;
                 settingsService.Save();
             }
             catch (Exception ex)
@@ -2523,13 +2610,19 @@ public sealed partial class GlobalHotkeyService : IDisposable
         });
     }
 
-    void OnPortalShortcutActivated(string? activationToken)
+    void OnPortalShortcutActivated(string? activationToken) => HandlePortalShortcut(activationToken, asContext: false);
+    void OnPortalContextShortcutActivated(string? activationToken) => HandlePortalShortcut(activationToken, asContext: true);
+
+    void HandlePortalShortcut(string? activationToken, bool asContext)
     {
         if (disposed || hostWindow is null || !settingsService.Settings.GlobalHotkeyEnabled || hotkeySuspended)
             return;
+        // The desktop may still know a context hotkey the user has turned off here.
+        if (asContext && string.IsNullOrWhiteSpace(settingsService.Settings.ContextHotkey))
+            return;
 
         var gen = Interlocked.Increment(ref waylandCaptureGen);
-        _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: true, ct));
+        _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: true, asContext, ct));
     }
 
     void OnSingleInstanceQuickTranslateRequested(string? activationToken)
@@ -2540,7 +2633,7 @@ public sealed partial class GlobalHotkeyService : IDisposable
         if (IsNativeWayland)
         {
             var gen = Interlocked.Increment(ref waylandCaptureGen);
-            _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: false, ct));
+            _ = RunTrackedWaylandTask(ct => HandleWaylandQuickTranslateTriggerAsync(gen, activationToken, requireGlobalHotkeyEnabled: false, asContext: false, ct));
             return;
         }
 
@@ -2565,7 +2658,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
         });
     }
 
-    async Task HandleWaylandQuickTranslateTriggerAsync(int gen, string? activationToken, bool requireGlobalHotkeyEnabled, CancellationToken ct)
+    async Task HandleWaylandQuickTranslateTriggerAsync(int gen, string? activationToken, bool requireGlobalHotkeyEnabled,
+        bool asContext, CancellationToken ct)
     {
         if (disposed || ct.IsCancellationRequested || hostWindow is null)
             return;
@@ -2614,7 +2708,8 @@ public sealed partial class GlobalHotkeyService : IDisposable
             TargetPid: 0,
             ActivationToken: activationToken,
             ShellWindowId: activeWindow?.PasteTargetId,
-            ShellAppName: activeWindow?.PasteTargetName);
+            ShellAppName: activeWindow?.PasteTargetName,
+            AsContext: asContext);
 
         if (Dispatcher.UIThread.CheckAccess())
         {

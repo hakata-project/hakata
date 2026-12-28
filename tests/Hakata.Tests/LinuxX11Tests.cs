@@ -93,6 +93,7 @@ public sealed class LinuxX11Tests : SelfTestBase
         public required GlobalHotkeyService Service;
         public required Window Host;
         public required FakeX11Backend? Backend;
+        public FakeX11Backend ContextBackend = new();
         public required AppSettings Settings;
         public readonly List<QuickTranslateTrigger> Triggers = [];
 
@@ -114,7 +115,8 @@ public sealed class LinuxX11Tests : SelfTestBase
         bool doubleCopy = true,
         bool hotkeyEnabled = true,
         string hotkey = "Ctrl+Alt+T",
-        bool attach = true)
+        bool attach = true,
+        string contextHotkey = "")
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "X11 paths are Linux-only");
         var settings = new AppSettings
@@ -124,11 +126,14 @@ public sealed class LinuxX11Tests : SelfTestBase
             DoubleCopyEnabled = doubleCopy,
             GlobalHotkeyEnabled = hotkeyEnabled,
             GlobalHotkey = hotkey,
+            ContextHotkey = contextHotkey,
         };
         var host = new Window { Width = 200, Height = 120, ShowActivated = false };
         host.Show();
         Pump(4);
         Assert.False(host.IsActive, "test host must not look like the active Hakata window");
+        Rig? rig = null;
+        var created = 0;
         var service = new GlobalHotkeyService(
             new SettingsService(settings),
             macOsPermissions: null,
@@ -137,9 +142,9 @@ public sealed class LinuxX11Tests : SelfTestBase
             createPortalClient: null,
             desktopIntegration: null,
             shellBridge: null,
-            createX11Backend: () => backend,
+            createX11Backend: () => created++ == 0 ? backend : rig!.ContextBackend,
             isX11Override: () => true);
-        var rig = new Rig { Service = service, Host = host, Backend = backend, Settings = settings };
+        rig = new Rig { Service = service, Host = host, Backend = backend, Settings = settings };
         service.QuickTranslateRequested += rig.Triggers.Add;
         if (attach)
         {
@@ -321,6 +326,55 @@ public sealed class LinuxX11Tests : SelfTestBase
     }
 
     // ---- hotkey registration ----
+
+    [AvaloniaFact]
+    public async Task ContextHotkey_CapturesAsContext_AndItsConflictLeavesTheMainOne()
+    {
+        try
+        {
+            UseX11Session();
+            var backend = new FakeX11Backend();
+            using var rig = CreateRig(backend, contextHotkey: "Ctrl+Alt+K");
+            var context = rig.ContextBackend;
+            Assert.Equal(("Ctrl+Alt+T", "Ctrl+Alt+K"), (backend.Grabbed?.Canonical, context.Grabbed?.Canonical));
+
+            context.Primary = "a whole chat";
+            context.RaiseHotkey();
+            Assert.True(await WaitUntilAsync(() => rig.Triggers.Count == 1));
+            Assert.Equal(("a whole chat", true), (rig.Triggers[0].Text, rig.Triggers[0].AsContext));
+
+            backend.Primary = "a phrase";
+            backend.RaiseHotkey();
+            Assert.True(await WaitUntilAsync(() => rig.Triggers.Count == 2));
+            Assert.Equal(("a phrase", false), (rig.Triggers[1].Text, rig.Triggers[1].AsContext));
+
+            context.GrabResult = false;
+            rig.Service.ApplySettings();
+            Assert.Equal(Loc.T("Services_Hotkey_ContextRegisterFailed", "Ctrl+Alt+K"), rig.Service.RegistrationError);
+            Assert.Equal("Ctrl+Alt+T", backend.Grabbed?.Canonical);
+
+            context.GrabResult = true;
+            rig.Settings.GlobalHotkeyEnabled = false;
+            rig.Service.ApplySettings();
+            Assert.True(context.Disposed);
+
+            rig.ContextBackend = new FakeX11Backend();
+            rig.Settings.GlobalHotkeyEnabled = true;
+            rig.Service.ApplySettings();
+            Assert.Equal("Ctrl+Alt+K", rig.ContextBackend.Grabbed?.Canonical);
+
+            rig.Settings.ContextHotkey = "";
+            rig.Service.ApplySettings();
+            Assert.Null(rig.Service.RegistrationError);
+            Assert.True(rig.ContextBackend.Disposed);
+
+            rig.Service.Detach();
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
 
     [AvaloniaFact]
     public void Hotkey_GrabConflict_ReportsRegisterFailedError_AndSettingChangeRegrabs()

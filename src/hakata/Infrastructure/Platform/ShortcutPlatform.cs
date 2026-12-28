@@ -53,6 +53,7 @@ public static class ShortcutPlatform
 
         var formatted = canonicalShortcut
             .Replace("Ctrl+", "⌘", StringComparison.OrdinalIgnoreCase)
+            .Replace("Strg+", "⌘", StringComparison.OrdinalIgnoreCase)
             .Replace("Cmd+", "⌘", StringComparison.OrdinalIgnoreCase)
             .Replace("Command+", "⌘", StringComparison.OrdinalIgnoreCase)
             .Replace("Alt+", "⌥", StringComparison.OrdinalIgnoreCase)

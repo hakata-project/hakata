@@ -63,6 +63,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private string? proxyUrl;
     [ObservableProperty] private bool globalHotkeyEnabled;
     [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
+    [ObservableProperty] private string contextHotkey = AppSettings.DefaultContextHotkey;
     [ObservableProperty] private bool doubleCopyEnabled;
     [ObservableProperty] private bool quickTranslateProtectSecrets;
     [ObservableProperty] private bool protectSecretsInMainWindow;
@@ -106,6 +107,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     string savedUiLanguage;
     bool hotkeySuspendedByDialog;
     string? suspendedGlobalHotkey;
+    string? suspendedContextHotkey;
     string? lastSoundModel;
     string? lastSoundProvider;
     ProviderRow? lastSoundRow;
@@ -254,7 +256,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage),
         nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
         nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
-        nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
+        nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(ContextHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
         nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
         nameof(SelectedQuickTranslateAction), nameof(QuickTranslatePinByDefault),
         nameof(SelectedQuickTargetLang), nameof(SelectedQuickFallbackLang), nameof(SelectedQuickPreset), nameof(SelectedQuickTier),
@@ -282,7 +284,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         base.OnPropertyChanged(e);
         if (!loading && e.PropertyName is { } name && EditableProperties.Contains(name))
         {
-            if (hotkeySuspendedByDialog && name == nameof(GlobalHotkey))
+            if (hotkeySuspendedByDialog && name is nameof(GlobalHotkey) or nameof(ContextHotkey))
                 return;
             RefreshDirty();
         }
@@ -587,6 +589,17 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         OnPropertyChanged(nameof(GlobalHotkeyDisplay));
     }
 
+    public string ContextHotkeyDisplay
+    {
+        get => GlobalHotkeyParser.FormatDisplay(ContextHotkey, IsMacOs);
+        set => ContextHotkey = value ?? "";
+    }
+
+    partial void OnContextHotkeyChanged(string value) => OnPropertyChanged(nameof(ContextHotkeyDisplay));
+
+    [RelayCommand]
+    void ClearContextHotkey() => ContextHotkey = "";
+
     public string ShortcutDescription => IsMacOs
         ? Loc.T("Settings_Display_Shortcut_Desc_MacOs")
         : Loc.T("Settings_Display_Shortcut_Desc");
@@ -725,6 +738,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         if (!hotkeySuspendedByDialog)
         {
             suspendedGlobalHotkey = GlobalHotkey;
+            suspendedContextHotkey = ContextHotkey;
             hotkeySuspendedByDialog = true;
         }
         hotkeyService?.SuspendHotkey();
@@ -735,6 +749,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         if (!hotkeySuspendedByDialog) return;
         hotkeySuspendedByDialog = false;
         suspendedGlobalHotkey = null;
+        suspendedContextHotkey = null;
         hotkeyService?.ResumeHotkey();
         RefreshDirty();
     }
@@ -872,6 +887,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         selectedUiLanguage = ResolveUiLanguageChoice(settings.UiLanguage);
         globalHotkeyEnabled = settings.GlobalHotkeyEnabled;
         globalHotkey = string.IsNullOrWhiteSpace(settings.GlobalHotkey) ? AppSettings.DefaultGlobalHotkey : settings.GlobalHotkey;
+        contextHotkey = settings.ContextHotkey;
         doubleCopyEnabled = settings.DoubleCopyEnabled;
         quickTranslateProtectSecrets = settings.QuickTranslateProtectSecrets;
         protectSecretsInMainWindow = settings.ProtectSecretsInMainWindow;
@@ -1293,7 +1309,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             var syncGlobalHotkey = !hotkeySuspendedByDialog &&
                                    string.Equals(GlobalHotkey, baseline.GlobalHotkey, StringComparison.Ordinal) &&
                                    !string.Equals(GlobalHotkey, liveHotkey, StringComparison.Ordinal);
-            if (!syncTarget && !syncAutoInsights && !syncGlobalHotkey) return;
+            var syncContextHotkey = !hotkeySuspendedByDialog &&
+                                    ContextHotkey == baseline.ContextHotkey && ContextHotkey != live.ContextHotkey;
+            if (!syncTarget && !syncAutoInsights && !syncGlobalHotkey && !syncContextHotkey) return;
 
             loading = true;
             try
@@ -1312,6 +1330,11 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
                 {
                     baseline = baseline with { GlobalHotkey = liveHotkey };
                     GlobalHotkey = liveHotkey;
+                }
+                if (syncContextHotkey)
+                {
+                    baseline = baseline with { ContextHotkey = live.ContextHotkey };
+                    ContextHotkey = live.ContextHotkey;
                 }
             }
             finally

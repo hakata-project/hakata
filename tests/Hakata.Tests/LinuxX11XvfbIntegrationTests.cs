@@ -151,6 +151,55 @@ public sealed class LinuxX11XvfbIntegrationTests
         }
     }
 
+    /// <summary>The Quick Translate hotkey and the context one live in two backends side by side.</summary>
+    [Fact]
+    public async Task TwoBackends_EachGetOnlyTheirOwnHotkey_AndReadTheSelection()
+    {
+        RequireXvfb();
+        var ct = TestContext.Current.CancellationToken;
+        var owners = new List<Process>();
+        using var main = X11Backend.TryCreate();
+        using var context = X11Backend.TryCreate();
+        Assert.True(main is not null && context is not null);
+        var keys = X11Native.XOpenDisplay(IntPtr.Zero);
+        Assert.NotEqual(IntPtr.Zero, keys);
+        try
+        {
+            var (mainPresses, contextPresses) = (0, 0);
+            main.HotkeyPressed += () => Interlocked.Increment(ref mainPresses);
+            context.HotkeyPressed += () => Interlocked.Increment(ref contextPresses);
+            Assert.True(main.TryGrabHotkey(Binding("Ctrl+Alt+T")));
+            Assert.True(context.TryGrabHotkey(Binding("Ctrl+Alt+K")));
+            await SetSelectionWithXclipAsync(owners, main, primary: true, "a whole chat", ct);
+
+            async Task PressAsync(nuint keysym)
+            {
+                SetKey(keys, X11Native.XK_Control_L, true);
+                SetKey(keys, 0xffe9 /* Alt_L */, true);
+                SetKey(keys, keysym, true);
+                SetKey(keys, keysym, false);
+                await Task.Delay(100, ct);
+                SetKey(keys, 0xffe9, false);
+                SetKey(keys, X11Native.XK_Control_L, false);
+                await Task.Delay(100, ct);
+            }
+
+            await PressAsync('k');
+            Assert.Equal((0, 1), (mainPresses, contextPresses));
+            Assert.Equal("a whole chat", await context.ReadSelectionTextAsync(primary: true, ct));
+            await PressAsync('t');
+            Assert.Equal((1, 1), (mainPresses, contextPresses));
+            Assert.Equal("a whole chat", await main.ReadSelectionTextAsync(primary: true, ct));
+        }
+        finally
+        {
+            foreach (var keysym in new nuint[] { 't', 'k', 0xffe9, X11Native.XK_Control_L })
+                SetKey(keys, keysym, false);
+            _ = X11Native.XCloseDisplay(keys);
+            StopAll(owners);
+        }
+    }
+
     [Fact]
     public async Task ClipboardChange_TellsWhetherCWasPressedAgain()
     {

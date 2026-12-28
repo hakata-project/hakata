@@ -3780,10 +3780,10 @@
     <value>対象アプリに貼り付けできませんでした。「コピー」をご利用ください。</value>
   </data>
   <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
-    <value>アクティブなアプリへ訳文を貼り付け (Enter)</value>
+    <value>アクティブなアプリへ訳文を貼り付け (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
-    <value>{0} へ訳文を貼り付け (Enter)</value>
+    <value>{0} へ訳文を貼り付け (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_Pasting" xml:space="preserve">
     <value>貼り付け中…</value>
@@ -5461,5 +5461,128 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
     <value>デスクトップ統合を削除できませんでした: {0}</value>
+  </data>
+  <data name="Quick_ContextLabel" xml:space="preserve">
+    <value>文脈</value>
+  </data>
+  <data name="Quick_ContextPlaceholder" xml:space="preserve">
+    <value>チャット、メール、メモ（例：「上司宛て・丁寧」）…</value>
+  </data>
+  <data name="Quick_UseAsContextTip" xml:space="preserve">
+    <value>このテキストを次の翻訳の文脈として使います (Ctrl+K)</value>
+  </data>
+  <data name="Quick_ClearContextTip" xml:space="preserve">
+    <value>文脈を削除</value>
+  </data>
+  <data name="VM_Quick_ContextTooLong" xml:space="preserve">
+    <value>文脈は最後の {0} 文字だけが使われます。</value>
+  </data>
+  <data name="VM_Quick_ContextNotChecked" xml:space="preserve">
+    <value>文脈は送信されません。機密情報が含まれていないか完全に確認できませんでした。</value>
+  </data>
+  <data name="Hotkey_Error_SameAsContext" xml:space="preserve">
+    <value>クイック翻訳と文脈には別々のショートカットを設定してください。</value>
+  </data>
+  <data name="Quick_SourceAnswerPlaceholder" xml:space="preserve">
+    <value>返信を書く (→ {0})、または別のウィンドウで語句を選択…</value>
+  </data>
+  <data name="Quick_SourcePhrasePlaceholder" xml:space="preserve">
+    <value>テキストを入力、または別のウィンドウで語句を選択…</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Clear" xml:space="preserve">
+    <value>文脈のショートカットをオフにする</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Desc" xml:space="preserve">
+    <value>選択したテキスト（チャット、メール、ページ）を次の翻訳の文脈としてクイック翻訳に取り込みます。何も選択していないときは、次の返信の入力に移ります</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Title" xml:space="preserve">
+    <value>文脈のショートカット</value>
+  </data>
+  <data name="Services_Hotkey_ContextRegisterFailed" xml:space="preserve">
+    <value>文脈のショートカット {0} は使えません。システムまたは別のアプリに拒否されました。設定で別のキーを選ぶか、オフにしてください。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandNoContextKeys" xml:space="preserve">
+    <value>デスクトップ環境は文脈のショートカット {0} にキーを割り当てませんでした。システムのショートカット設定から割り当ててください。</value>
+  </data>
+  <data name="VM_Quick_TranslateReplyPrompt" xml:space="preserve">
+    <value>Ctrl+Enter で翻訳</value>
+  </data>
+  <data name="Quick_NextReplyStatus" xml:space="preserve">
+    <value>{0}。次は {1}</value>
+  </data>
+  <data name="Quick_TranslateContextTip" xml:space="preserve">
+    <value>文脈を翻訳</value>
+  </data>
+  <data name="Quick_TranslatingContext" xml:space="preserve">
+    <value>文脈を翻訳中…</value>
+  </data>
+  <data name="Quick_HideContextTranslationTip" xml:space="preserve">
+    <value>文脈の翻訳を隠す</value>
+  </data>
+  <data name="Quick_ShowContextTranslationTip" xml:space="preserve">
+    <value>文脈の翻訳を表示</value>
+  </data>
+  <data name="Quick_ContextTranslationName" xml:space="preserve">
+    <value>文脈の翻訳</value>
+  </data>
+  <data name="Quick_TargetPreviewReply" xml:space="preserve">
+    <value>返信 → {0}</value>
+  </data>
+  <data name="Quick_TargetPreviewTo" xml:space="preserve">
+    <value>→ {0}</value>
+  </data>
+  <data name="Quick_OpenContextTip" xml:space="preserve">
+    <value>文脈やメモを追加 (Ctrl+K)</value>
+  </data>
+  <data name="Quick_AppendToContextTip" xml:space="preserve">
+    <value>このテキストを文脈に追記 (Ctrl+Shift+K)</value>
+  </data>
+  <data name="Quick_AppendOutputToContextTip" xml:space="preserve">
+    <value>訳文を文脈に追加</value>
+  </data>
+  <data name="Quick_AddedToContext" xml:space="preserve">
+    <value>文脈に追加しました</value>
+  </data>
+  <data name="Quick_CollapseContextRowTip" xml:space="preserve">
+    <value>文脈を折りたたむ</value>
+  </data>
+  <data name="Quick_ExpandContextRowTip" xml:space="preserve">
+    <value>文脈を展開</value>
+  </data>
+  <data name="Quick_UndoContextLabel" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
+  <data name="Quick_UndoContextTip" xml:space="preserve">
+    <value>前の文脈を復元</value>
+  </data>
+  <data name="Quick_ContextCleared" xml:space="preserve">
+    <value>文脈を削除しました</value>
+  </data>
+  <data name="Quick_PasteToNamedApp" xml:space="preserve">
+    <value>{0} に貼り付け</value>
+  </data>
+  <data name="Quick_ToastTranslatingWithContext" xml:space="preserve">
+    <value>翻訳中（文脈あり）…</value>
+  </data>
+  <data name="Quick_ToastPastedWithContext" xml:space="preserve">
+    <value>貼り付け完了（文脈あり）</value>
+  </data>
+  <data name="VM_Quick_ContextSecretsMasked" xml:space="preserve">
+    <value>文脈内の機密情報をマスクしました（{0} 件）。</value>
+  </data>
+  <data name="Quick_ContextHotkeyHint" xml:space="preserve">
+    <value>他のウィンドウで文章を選択して {0} を押すと、すぐ追加できます</value>
+  </data>
+  <data name="Quick_ContextMenuTip" xml:space="preserve">
+    <value>文脈のその他の操作</value>
+  </data>
+  <data name="Quick_ReplaceContext" xml:space="preserve">
+    <value>文脈をこのテキストに置き換える</value>
+  </data>
+  <data name="Quick_TranslateContextAgain" xml:space="preserve">
+    <value>文脈を翻訳し直す</value>
   </data>
 </root>

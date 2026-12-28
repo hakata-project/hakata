@@ -390,15 +390,13 @@ public sealed class LinuxWaylandTests : SelfTestBase
 
         public async Task<(uint Response, IReadOnlyList<PortalShortcutInfo> Shortcuts)> BindShortcutsAsync(
             ObjectPath sessionHandle,
-            string shortcutId,
-            string description,
-            string preferredTrigger,
+            IReadOnlyList<PortalShortcutInfo> shortcuts,
             string parentWindow,
             string handleToken,
             CancellationToken ct = default)
         {
             BindShortcutsCallCount++;
-            LastPreferredTrigger = preferredTrigger;
+            LastPreferredTrigger = shortcuts[0].TriggerDescription;
             OnBind?.Invoke();
             if (BindAsyncOverride is not null)
                 return await BindAsyncOverride(ct).ConfigureAwait(false);
@@ -1543,6 +1541,13 @@ public sealed class LinuxWaylandTests : SelfTestBase
             transport.RaiseDeactivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId);
             transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, "second-press");
             Assert.Equal(["own-tok", "second-press"], activatedTokens);
+
+            var contextTokens = new List<string?>();
+            client.ContextActivated += tok => contextTokens.Add(tok);
+            transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.ContextShortcutId, "context-tok");
+            transport.RaiseActivated(transport.SessionToReturn, XdgPortalGlobalShortcutsClient.ContextShortcutId, "repeat");
+            Assert.Equal(["context-tok"], contextTokens);
+            Assert.Equal(["own-tok", "second-press"], activatedTokens);
         }
 
         // 2. DisposeAsync() while BindShortcutsAsync is pending unwinds cleanly without ObjectDisposedException or RegistrationError
@@ -1595,6 +1600,7 @@ public sealed class LinuxWaylandTests : SelfTestBase
                 OnboardingCompleted = false,
                 GlobalHotkeyEnabled = true,
                 GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "", // the default on Wayland
                 DoubleCopyEnabled = true,
             };
             var settingsService = new SettingsService(settings);

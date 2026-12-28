@@ -26,12 +26,13 @@
         TransparencyLevelHint="Transparent"
         x:CompileBindings="True">
 
-  <Border Background="{DynamicResource PageBg}"
+  <Border x:Name="PopupBorder"
+          Background="{DynamicResource PageBg}"
           BorderBrush="{DynamicResource Line}"
           BorderThickness="1"
           CornerRadius="10"
           ClipToBounds="True">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+    <Grid x:Name="PopupGrid" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
       <!-- Draggable compact header -->
       <Border x:Name="TitleBar" Grid.Row="0"
               Background="{DynamicResource PanelBg}"
@@ -66,8 +67,8 @@
                           Icon="ArrowLeftRight"
                           Command="{Binding SwapCommand}"
                           IsEnabled="{Binding CanSwap}"
-                          ToolTip.Tip="{loc:Tr Quick_SwapLanguagesTip}"
-                          AutomationProperties.Name="{loc:Tr Quick_SwapLanguagesTip}"/>
+                          ToolTip.Tip="{Binding SwapLanguagesTip}"
+                          AutomationProperties.Name="{Binding SwapLanguagesTip}"/>
 
             <c:LanguagePicker x:Name="TargetLangCombo"
                               Grid.Column="2"
@@ -196,22 +197,22 @@
                             IsVisible="{Binding HasQuickModelOverride}"
                             Command="{Binding SelectQuickModelTierCommand}"
                             IsChecked="{Binding IsQuickModelTier, Mode=OneWay}"
-                            ToolTip.Tip="{loc:Tr Quick_QualityQuickTip}"
+                            ToolTip.Tip="{Binding QualityQuickTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityQuickName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBasic}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBasicTierCommand}"
                             IsChecked="{Binding IsBasicTier, Mode=OneWay}"
-                            ToolTip.Tip="{loc:Tr Quick_QualityBasicTip}"
+                            ToolTip.Tip="{Binding QualityBasicTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityBasicName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityStandard}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectStandardTierCommand}"
                             IsChecked="{Binding IsStandardTier, Mode=OneWay}"
-                            ToolTip.Tip="{loc:Tr Quick_QualityStandardTip}"
+                            ToolTip.Tip="{Binding QualityStandardTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityStandardName}"/>
               <ToggleButton Classes="seg" Content="{loc:Tr Options_QualityBest}" FontSize="11" Padding="7,3"
                             Command="{Binding SelectBestTierCommand}"
                             IsChecked="{Binding IsBestTier, Mode=OneWay}"
-                            ToolTip.Tip="{loc:Tr Quick_QualityBestTip}"
+                            ToolTip.Tip="{Binding QualityBestTip}"
                             AutomationProperties.Name="{loc:Tr Quick_QualityBestName}"/>
             </StackPanel>
           </Border>
@@ -223,8 +224,167 @@
               BorderBrush="{DynamicResource LineSoft}"
               BorderThickness="0,0,0,1"
               Padding="12,8">
-        <Grid RowDefinitions="Auto,Auto">
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <!-- The text the source belongs to; goes to the model with every translation -->
+          <Border x:Name="ContextRow" Grid.Row="0"
+                  IsVisible="{Binding IsContextVisible}"
+                  Background="{DynamicResource ChipBg}"
+                  CornerRadius="6" Padding="8,4" Margin="0,0,0,8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="3">
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Grid.Column="0" Text="{loc:Tr Quick_ContextLabel}" FontSize="11"
+                           Foreground="{DynamicResource TextMuted}"
+                           VerticalAlignment="Center"/>
+                <c:ChipBadge x:Name="ContextLanguageChip"
+                             Grid.Column="1"
+                             Text="{Binding ContextLanguageLabel}"
+                             IsVisible="{Binding HasContextLanguage}"
+                             Foreground="{DynamicResource TextMuted}"
+                             Margin="6,0,0,0"
+                             VerticalAlignment="Center"/>
+                <Button x:Name="ContextCollapsedSummaryButton"
+                        Grid.Column="2"
+                        Classes="linkButton"
+                        IsVisible="{Binding ShowContextCollapsedSummary}"
+                        Command="{Binding ToggleContextCollapsedCommand}"
+                        Click="OnContextActionButtonClick"
+                        Margin="6,0,6,0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="{Binding CollapseContextTip}"
+                        AutomationProperties.Name="{Binding CollapseContextTip}">
+                  <TextBlock Text="{Binding ContextCollapsedSummary}"
+                             FontSize="11"
+                             Foreground="{DynamicResource TextFaint}"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center"/>
+                </Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                  <c:IconButton x:Name="TranslateContextButton"
+                                Icon="{Binding TranslateContextIcon}"
+                                IconSize="14"
+                                Classes="quiet"
+                                MinHeight="22" Padding="4,2"
+                                IsVisible="{Binding ShowTranslateContextButton}"
+                                Command="{Binding TranslateContextCommand}"
+                                Click="OnContextActionButtonClick"
+                                ToolTip.Tip="{loc:Tr Quick_TranslateContextTip}"
+                                AutomationProperties.Name="{loc:Tr Quick_TranslateContextTip}"/>
+                  <c:IconButton x:Name="StopContextTranslateButton"
+                                Icon="Stop"
+                                IconSize="14"
+                                Classes="quiet"
+                                MinHeight="22" Padding="4,2"
+                                IsVisible="{Binding IsContextTranslating}"
+                                Command="{Binding CancelContextTranslationCommand}"
+                                Click="OnContextActionButtonClick"
+                                ToolTip.Tip="{loc:Tr Footer_StopTip}"
+                                AutomationProperties.Name="{loc:Tr Footer_StopName}"/>
+                  <c:IconButton x:Name="ToggleContextTranslationButton"
+                                Icon="Translate"
+                                IconSize="14"
+                                Classes="quiet"
+                                Classes.active="{Binding IsContextTranslationExpanded}"
+                                MinHeight="22" Padding="4,2"
+                                IsVisible="{Binding ShowToggleContextTranslationButton}"
+                                Command="{Binding ToggleContextTranslationCommand}"
+                                Click="OnContextActionButtonClick"
+                                ToolTip.Tip="{Binding ToggleContextTranslationTip}"
+                                AutomationProperties.Name="{Binding ToggleContextTranslationTip}"/>
+                  <c:IconButton x:Name="CollapseContextButton"
+                                Icon="{Binding CollapseContextIcon}"
+                                IconSize="14"
+                                Classes="quiet"
+                                MinHeight="22" Padding="4,2"
+                                IsVisible="{Binding CanCollapseContext}"
+                                Command="{Binding ToggleContextCollapsedCommand}"
+                                Click="OnContextActionButtonClick"
+                                ToolTip.Tip="{Binding CollapseContextTip}"
+                                AutomationProperties.Name="{Binding CollapseContextTip}"/>
+                  <c:IconButton x:Name="ContextMenuButton"
+                                Icon="DotsHorizontal"
+                                IconSize="14"
+                                Classes="quiet"
+                                MinHeight="22" Padding="4,2"
+                                IsVisible="{Binding ShowContextMenuButton}"
+                                ToolTip.Tip="{loc:Tr Quick_ContextMenuTip}"
+                                AutomationProperties.Name="{loc:Tr Quick_ContextMenuTip}">
+                    <c:IconButton.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight" Closed="OnContextMenuClosed">
+                        <MenuItem x:Name="ReplaceContextItem" Header="{loc:Tr Quick_ReplaceContext}"
+                                  Command="{Binding UseAsContextCommand}" IsEnabled="{Binding CanReplaceContext}"/>
+                        <MenuItem x:Name="AppendOutputToContextItem" Header="{loc:Tr Quick_AppendOutputToContextTip}"
+                                  Command="{Binding AppendOutputToContextCommand}" IsEnabled="{Binding CanAppendOutputToContext}"/>
+                        <MenuItem x:Name="UndoContextItem" Header="{loc:Tr Quick_UndoContextTip}"
+                                  Command="{Binding UndoContextCommand}" IsEnabled="{Binding CanUndoContext}"/>
+                        <MenuItem x:Name="TranslateContextAgainItem" Header="{loc:Tr Quick_TranslateContextAgain}"
+                                  Command="{Binding TranslateContextCommand}" IsEnabled="{Binding CanTranslateContextAgain}"/>
+                      </MenuFlyout>
+                    </c:IconButton.Flyout>
+                  </c:IconButton>
+                  <c:IconButton x:Name="ClearContextButton"
+                                Icon="Close"
+                                IconSize="14"
+                                Classes="quiet"
+                                MinHeight="22" Padding="4,2"
+                                Command="{Binding ClearContextCommand}"
+                                Click="OnClearContextClick"
+                                ToolTip.Tip="{loc:Tr Quick_ClearContextTip}"
+                                AutomationProperties.Name="{loc:Tr Quick_ClearContextTip}"/>
+                </StackPanel>
+              </Grid>
+              <TextBox x:Name="ContextBox"
+                       Grid.Row="1"
+                       Classes="bare"
+                       Text="{Binding ContextText, Mode=TwoWay}"
+                       IsVisible="{Binding ShowContextEditor}"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       MinHeight="22" MaxHeight="98"
+                       FontSize="12" LineHeight="16"
+                       Foreground="{DynamicResource TextMuted}"
+                       PlaceholderText="{Binding ContextPlaceholder}"
+                       AutomationProperties.Name="{loc:Tr Quick_ContextLabel}"/>
+              <Border x:Name="ContextTranslationArea"
+                      Grid.Row="2"
+                      IsVisible="{Binding ShowContextTranslationArea}"
+                      BorderBrush="{DynamicResource Line}"
+                      BorderThickness="2,0,0,0"
+                      Padding="8,2,0,2"
+                      Margin="0,2,0,0">
+                <StackPanel Spacing="2">
+                  <TextBlock x:Name="ContextTranslatingLabel"
+                             Text="{loc:Tr Quick_TranslatingContext}"
+                             IsVisible="{Binding ShowContextTranslatingPlaceholder}"
+                             FontSize="11" FontStyle="Italic"
+                             Foreground="{DynamicResource TextFaint}"/>
+                  <ScrollViewer MaxHeight="72"
+                                HorizontalScrollBarVisibility="Disabled"
+                                IsVisible="{Binding ShowContextTranslationBody}">
+                    <SelectableTextBlock x:Name="ContextTranslationText"
+                                         Text="{Binding ContextTranslation}"
+                                         FontSize="11.5"
+                                         Foreground="{DynamicResource TextFaint}"
+                                         TextWrapping="Wrap"
+                                         AutomationProperties.Name="{loc:Tr Quick_ContextTranslationName}"/>
+                  </ScrollViewer>
+                </StackPanel>
+              </Border>
+              <StackPanel Grid.Row="3" Spacing="2">
+                <TextBlock Text="{Binding ContextNotice}"
+                           IsVisible="{Binding ContextNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="11" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Warn}"/>
+                <TextBlock x:Name="ContextTranslationErrorText"
+                           Text="{Binding ContextTranslationError}"
+                           IsVisible="{Binding HasContextTranslationError}"
+                           FontSize="11" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Warn}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <TextBox x:Name="SourceBox"
                      Grid.Column="0"
                      Classes="bare"
@@ -233,7 +393,7 @@
                      TextWrapping="Wrap"
                      MinHeight="36" MaxHeight="126"
                      FontSize="13" LineHeight="18"
-                     PlaceholderText="{loc:Tr Quick_SourcePlaceholder}"
+                     PlaceholderText="{Binding SourcePlaceholder}"
                      AutomationProperties.Name="{loc:Tr Quick_SourceName}">
               <TextBox.ContextFlyout>
                 <MenuFlyout Opening="OnSourceContextFlyoutOpening">
@@ -261,6 +421,17 @@
                             Command="{Binding ToggleSourceCollapsedCommand}"
                             ToolTip.Tip="{Binding CollapseSourceTip}"
                             AutomationProperties.Name="{loc:Tr Quick_CollapseSourceName}"/>
+              <c:IconButton x:Name="AddToContextButton"
+                            Icon="Plus"
+                            Label="{loc:Tr Quick_ContextLabel}"
+                            IconSize="14"
+                            FontSize="11"
+                            Classes="quiet"
+                            MinHeight="24" Padding="4,2"
+                            IsVisible="{Binding ShowAddToContextButton}"
+                            Command="{Binding AppendToContextCommand}"
+                            ToolTip.Tip="{Binding AddToContextTip}"
+                            AutomationProperties.Name="{Binding AddToContextTip}"/>
               <c:IconButton x:Name="ClearSourceButton"
                             Icon="Eraser"
                             IconSize="15"
@@ -272,7 +443,7 @@
                             AutomationProperties.Name="{loc:Tr Common_ClearSourceName}"/>
             </StackPanel>
           </Grid>
-          <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,4,0,0"
+          <WrapPanel Grid.Row="2" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" Margin="0,4,0,0"
                      IsVisible="{Binding HasDetectedOrRuleBadge}">
             <Button Classes="linkButton" Command="{Binding LockDetectedCommand}"
                     IsVisible="{Binding Detected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -284,6 +455,10 @@
             <c:ChipBadge x:Name="RuleBadge"
                          Text="{Binding RuleBadgeText}"
                          IsVisible="{Binding HasRuleBadge}"
+                         Foreground="{DynamicResource AccentForeground}"/>
+            <c:ChipBadge x:Name="TargetPreviewBadge"
+                         Text="{Binding TargetPreviewText}"
+                         IsVisible="{Binding HasTargetPreview}"
                          Foreground="{DynamicResource AccentForeground}"/>
           </WrapPanel>
         </Grid>
@@ -476,14 +651,27 @@
                       AutomationProperties.Name="{loc:Tr Footer_OpenSettingsLink}">
                 <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Footer_OpenSettingsLink}"/>
               </Button>
+              <Button x:Name="UndoContextLinkButton"
+                      Grid.Column="1"
+                      Classes="linkButton"
+                      IsVisible="{Binding ShowUndoContextInStatus}"
+                      Command="{Binding UndoContextCommand}"
+                      Click="OnContextActionButtonClick"
+                      VerticalAlignment="Center"
+                      ToolTip.Tip="{loc:Tr Quick_UndoContextTip}"
+                      AutomationProperties.Name="{loc:Tr Quick_UndoContextTip}">
+                <TextBlock Classes="link" FontSize="11" Text="{loc:Tr Quick_UndoContextLabel}"/>
+              </Button>
             </Grid>
 
             <WrapPanel x:Name="FooterButtonsPanel" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" HorizontalAlignment="Right">
-              <Button Content="{loc:Tr Common_Translate}"
+              <Button x:Name="TranslateButton"
+                      Content="{loc:Tr Common_Translate}"
+                      Classes.primary="{Binding IsTranslatePrimary}"
                       Command="{Binding TranslateCommand}"
                       IsVisible="{Binding !ShowBusyProgress}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="{loc:Tr Quick_RetranslateTip}"/>
+                      ToolTip.Tip="{Binding RetranslateTip}"/>
               <Button Content="{loc:Tr Common_Stop}"
                       Command="{Binding CancelCommand}"
                       IsVisible="{Binding ShowBusyProgress}"
@@ -492,7 +680,8 @@
                       AutomationProperties.Name="{loc:Tr Footer_StopName}"/>
               <Button Content="{loc:Tr Quick_Copy}"
                       Command="{Binding CopyCommand}"
-                      IsEnabled="{Binding HasOutput}"
+                      IsEnabled="{Binding CanCopy}"
+                      ToolTip.ShowOnDisabled="True"
                       Padding="9,4" FontSize="12"
                       ToolTip.Tip="{Binding CopyTip}"/>
               <Button x:Name="PasteInHakataButton"
@@ -500,10 +689,11 @@
                       Command="{Binding OpenInMainCommand}"
                       IsEnabled="{Binding CanOpenInMain}"
                       Padding="9,4" FontSize="12"
-                      ToolTip.Tip="{loc:Tr Quick_OpenInMainTip}"/>
+                      ToolTip.Tip="{Binding OpenInMainTip}"/>
               <Button x:Name="PasteButton"
-                      Content="{loc:Tr Quick_PasteToApp}"
-                      Classes="primary"
+                      Content="{Binding PasteButtonLabel}"
+                      MaxWidth="200"
+                      Classes.primary="{Binding !IsTranslatePrimary}"
                       Command="{Binding InsertCommand}"
                       IsVisible="{Binding ShowPasteButton}"
                       ToolTip.ShowOnDisabled="True"

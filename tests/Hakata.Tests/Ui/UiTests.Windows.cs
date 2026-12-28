@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -351,6 +352,56 @@ public partial class UiTests
             Environment.SetEnvironmentVariable("HAKATA_HOME", prevHome);
             try { System.IO.Directory.Delete(dir, true); } catch { }
         }
+    }
+
+    /// <summary>Enter in the context box is a line break. After the context is removed, Enter pastes again.</summary>
+    [AvaloniaFact]
+    public void QuickTranslateWindow_EnterInContextBox_DoesNotPaste()
+    {
+        WithTempHome(_ =>
+        {
+            using var services = AppServices.Create();
+            var quick = services.GetRequiredService<QuickTranslateWindow>();
+            var vm = Assert.IsType<QuickTranslateViewModel>(quick.DataContext);
+            vm.AutoRetranslateDelayMs = 0;
+            vm.TargetWindow = new IntPtr(12345);
+            vm.MacOsAccessibilityOverride = () => true;
+            var pasted = 0;
+            vm.InsertAsync = (_, _) => { pasted++; return Task.FromResult(true); };
+            quick.Show();
+            try
+            {
+                Pump(6);
+                var row = quick.FindControl<Border>("ContextRow")!;
+                Assert.False(row.IsVisible);
+
+                vm.SourceText = "The current was strong.";
+                Pump(2);
+                quick.KeyPressQwerty(PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+                Pump(4);
+                Assert.True(row.IsVisible);
+                Assert.True(quick.FindControl<TextBox>("SourceBox")!.IsFocused);
+
+                vm.SourceText = "bank";
+                vm.OutputText = "берег";
+                var box = quick.FindControl<TextBox>("ContextBox")!;
+                box.Focus();
+                quick.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                Pump(2);
+                Assert.Equal(0, pasted);
+
+                var clear = quick.FindControl<Button>("ClearContextButton")!;
+                clear.Focus();
+                quick.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+                quick.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+                Pump(4);
+                Assert.False(row.IsVisible);
+                quick.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                Pump(2);
+                Assert.Equal(1, pasted);
+            }
+            finally { quick.Close(); }
+        });
     }
 
     /// <summary>UX-02: Hotkey registration error on MainWindow sets StatusSettingsTab to QuickTranslateTab.</summary>

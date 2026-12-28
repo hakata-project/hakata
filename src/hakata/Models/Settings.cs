@@ -324,8 +324,12 @@ public sealed class AppSettings
 
     // global hotkeys and quick-translate popup (Windows, Linux Wayland, and macOS)
     public const string DefaultGlobalHotkey = "Ctrl+Alt+T";
+    // On Wayland a new shortcut makes the desktop ask the user, so there it waits until they choose one.
+    public static string DefaultContextHotkey => LinuxSession.IsNativeWayland ? "" : "Ctrl+Alt+J";
     public bool GlobalHotkeyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
     public string GlobalHotkey { get; set; } = DefaultGlobalHotkey;
+    // takes the selected text as context for Quick Translate; empty turns it off
+    public string ContextHotkey { get; set; } = DefaultContextHotkey;
     public bool DoubleCopyEnabled { get; set; } = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
     public bool AccessibilityPrompted { get; set; }
     public bool QuickTranslateProtectSecrets { get; set; } = true;

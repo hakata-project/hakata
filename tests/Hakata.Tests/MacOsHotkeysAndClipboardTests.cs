@@ -72,8 +72,11 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
 
         Assert.Equal("⌘K", ShortcutPlatform.FormatShortcut("Ctrl+K", isMacOs: true));
         Assert.Equal("⌘Shift+C", ShortcutPlatform.FormatShortcut("Ctrl+Shift+C", isMacOs: true));
+        Assert.Equal("⌘1", ShortcutPlatform.FormatShortcut("Strg+1", isMacOs: true));
+        Assert.Equal("⌘I", ShortcutPlatform.FormatShortcut("Strg+I", isMacOs: true));
         Assert.Equal("⌥S", ShortcutPlatform.FormatShortcut("Alt+S", isMacOs: true));
         Assert.Equal("Ctrl+K", ShortcutPlatform.FormatShortcut("Ctrl+K", isMacOs: false));
+        Assert.Equal("Strg+1", ShortcutPlatform.FormatShortcut("Strg+1", isMacOs: false));
         Assert.Equal("Alt+S", ShortcutPlatform.FormatShortcut("Alt+S", isMacOs: false));
     }
 

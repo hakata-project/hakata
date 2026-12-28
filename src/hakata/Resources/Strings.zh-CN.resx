@@ -3780,10 +3780,10 @@
     <value>无法粘贴到目标应用，请改用“复制”。</value>
   </data>
   <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
-    <value>将译文粘贴到当前活动应用 (Enter)</value>
+    <value>将译文粘贴到当前活动应用 (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
-    <value>将译文粘贴到 {0} (Enter)</value>
+    <value>将译文粘贴到 {0} (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_Pasting" xml:space="preserve">
     <value>正在粘贴…</value>
@@ -3852,7 +3852,7 @@
     <value>停止</value>
   </data>
   <data name="VM_Speak_TipListen" xml:space="preserve">
-    <value>使用提供商的文本转语音模型朗读译文。按住 Ctrl 点击可重新生成</value>
+    <value>使用提供商的文本转语音模型朗读译文。Ctrl+点击可重新生成</value>
   </data>
   <data name="VM_Speak_TipStop" xml:space="preserve">
     <value>停止朗读译文</value>
@@ -5461,5 +5461,128 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
     <value>无法移除桌面集成：{0}</value>
+  </data>
+  <data name="Quick_ContextLabel" xml:space="preserve">
+    <value>上下文</value>
+  </data>
+  <data name="Quick_ContextPlaceholder" xml:space="preserve">
+    <value>聊天记录、邮件或备注（例如：“发给上司，正式语气”）…</value>
+  </data>
+  <data name="Quick_UseAsContextTip" xml:space="preserve">
+    <value>将此文本用作后续翻译的上下文 (Ctrl+K)</value>
+  </data>
+  <data name="Quick_ClearContextTip" xml:space="preserve">
+    <value>移除上下文</value>
+  </data>
+  <data name="VM_Quick_ContextTooLong" xml:space="preserve">
+    <value>仅使用上下文的最后 {0} 个字符。</value>
+  </data>
+  <data name="VM_Quick_ContextNotChecked" xml:space="preserve">
+    <value>未发送上下文：无法完整检查其中是否包含敏感信息。</value>
+  </data>
+  <data name="Hotkey_Error_SameAsContext" xml:space="preserve">
+    <value>快速翻译和上下文需要使用不同的快捷键。</value>
+  </data>
+  <data name="Quick_SourceAnswerPlaceholder" xml:space="preserve">
+    <value>输入回复（→ {0}），或在其他窗口中选中一段文字…</value>
+  </data>
+  <data name="Quick_SourcePhrasePlaceholder" xml:space="preserve">
+    <value>输入文本，或在其他窗口中选中一段文字…</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Clear" xml:space="preserve">
+    <value>关闭上下文快捷键</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Desc" xml:space="preserve">
+    <value>将选中的文本（聊天、邮件、网页）带入快速翻译，作为后续翻译的上下文。未选中任何内容时，继续输入下一条回复</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Off" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Title" xml:space="preserve">
+    <value>上下文快捷键</value>
+  </data>
+  <data name="Services_Hotkey_ContextRegisterFailed" xml:space="preserve">
+    <value>上下文快捷键 {0} 无法使用：系统或其他应用拒绝了它。请在设置中选择其他快捷键或将其关闭。</value>
+  </data>
+  <data name="Services_Hotkey_WaylandNoContextKeys" xml:space="preserve">
+    <value>您的桌面环境没有为上下文快捷键 {0} 分配按键。请在系统的快捷键设置中进行分配。</value>
+  </data>
+  <data name="VM_Quick_TranslateReplyPrompt" xml:space="preserve">
+    <value>按 Ctrl+Enter 翻译</value>
+  </data>
+  <data name="Quick_NextReplyStatus" xml:space="preserve">
+    <value>{0}。下一条：{1}</value>
+  </data>
+  <data name="Quick_TranslateContextTip" xml:space="preserve">
+    <value>翻译上下文</value>
+  </data>
+  <data name="Quick_TranslatingContext" xml:space="preserve">
+    <value>正在翻译上下文…</value>
+  </data>
+  <data name="Quick_HideContextTranslationTip" xml:space="preserve">
+    <value>隐藏上下文译文</value>
+  </data>
+  <data name="Quick_ShowContextTranslationTip" xml:space="preserve">
+    <value>显示上下文译文</value>
+  </data>
+  <data name="Quick_ContextTranslationName" xml:space="preserve">
+    <value>上下文译文</value>
+  </data>
+  <data name="Quick_TargetPreviewReply" xml:space="preserve">
+    <value>回复 → {0}</value>
+  </data>
+  <data name="Quick_TargetPreviewTo" xml:space="preserve">
+    <value>→ {0}</value>
+  </data>
+  <data name="Quick_OpenContextTip" xml:space="preserve">
+    <value>添加上下文或备注 (Ctrl+K)</value>
+  </data>
+  <data name="Quick_AppendToContextTip" xml:space="preserve">
+    <value>将此文本追加到上下文 (Ctrl+Shift+K)</value>
+  </data>
+  <data name="Quick_AppendOutputToContextTip" xml:space="preserve">
+    <value>将译文添加到上下文</value>
+  </data>
+  <data name="Quick_AddedToContext" xml:space="preserve">
+    <value>已添加到上下文</value>
+  </data>
+  <data name="Quick_CollapseContextRowTip" xml:space="preserve">
+    <value>折叠上下文</value>
+  </data>
+  <data name="Quick_ExpandContextRowTip" xml:space="preserve">
+    <value>展开上下文</value>
+  </data>
+  <data name="Quick_UndoContextLabel" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Quick_UndoContextTip" xml:space="preserve">
+    <value>恢复上一个上下文</value>
+  </data>
+  <data name="Quick_ContextCleared" xml:space="preserve">
+    <value>已移除上下文</value>
+  </data>
+  <data name="Quick_PasteToNamedApp" xml:space="preserve">
+    <value>粘贴到 {0}</value>
+  </data>
+  <data name="Quick_ToastTranslatingWithContext" xml:space="preserve">
+    <value>正在翻译（含上下文）…</value>
+  </data>
+  <data name="Quick_ToastPastedWithContext" xml:space="preserve">
+    <value>已粘贴（含上下文）</value>
+  </data>
+  <data name="VM_Quick_ContextSecretsMasked" xml:space="preserve">
+    <value>已屏蔽上下文中的敏感信息（{0} 处）。</value>
+  </data>
+  <data name="Quick_ContextHotkeyHint" xml:space="preserve">
+    <value>更快：在任意窗口选中文本并按 {0}</value>
+  </data>
+  <data name="Quick_ContextMenuTip" xml:space="preserve">
+    <value>更多上下文操作</value>
+  </data>
+  <data name="Quick_ReplaceContext" xml:space="preserve">
+    <value>用此文本替换上下文</value>
+  </data>
+  <data name="Quick_TranslateContextAgain" xml:space="preserve">
+    <value>重新翻译上下文</value>
   </data>
 </root>

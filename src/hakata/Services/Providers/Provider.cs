@@ -140,6 +140,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var fence = NewFence();
         var system = Prompts.TranslateSystem(from, to, options, tier, fence);
         var route = routeOverride ?? settings.Route(tier);
+        var reference = Prompts.ReferenceBlock(options.ReferenceText, fence);
         var usage = SumUsage(onUsage);
         var soFar = new StringBuilder();
         var cut = false;
@@ -154,7 +155,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                         ? Prompts.SourceRecord(text, to, fence)
                         : Prompts.ChunkUser(text, to, context, fence))
                     : Prompts.ContinuationUser(text, soFar.ToString(), to, fence);
-                await foreach (var delta in StreamAsync(route, system, user, ConfiguredTemperature, ct, usage, c => cut = c))
+                await foreach (var delta in StreamAsync(route, system, reference + user, ConfiguredTemperature, ct, usage, c => cut = c))
                 {
                     soFar.Append(delta);
                     if (soFar.Length > MaxTranslation) { cut = true; yield break; }
@@ -185,11 +186,12 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     }
 
     Task<string> CompleteFencedWithRouteAsync(ProviderRoute route, Func<string, string> systemForFence, string userText,
-        object schema, double temperature, CancellationToken ct, Action<TokenUsage>? onUsage)
+        object schema, double temperature, CancellationToken ct, Action<TokenUsage>? onUsage, string referenceText = "")
     {
         var fence = NewFence();
+        var prefix = Prompts.ReferenceBlock(referenceText, fence);
         return CompleteAsync(route, systemForFence(fence),
-            Prompts.FencedUserText(userText, fence), schema, temperature, ct, onUsage);
+            prefix + Prompts.FencedUserText(userText, fence), schema, temperature, ct, onUsage);
     }
 
     /// <summary>Detection is a one-line job ahead of the run: it stays on the cheap Basic route unless overridden.</summary>
@@ -276,7 +278,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var raw = await CompleteFencedWithRouteAsync(route,
             fence => Prompts.InsightsSystem(from, to, opts, fence),
             Prompts.InsightsUserText(text, translation, opts.FocusPhrase, opts.FocusIsFromOutput, opts.ExcludeVariants, opts.FocusSourceWord),
-            AnswerSchemas.Insights, 0.35, ct, onUsage);
+            AnswerSchemas.Insights, 0.35, ct, onUsage, referenceText: opts.ReferenceText ?? "");
         if (Jsons.TryParse(raw) is not { } root)
         {
             WarnUnreadable("word insights", route);

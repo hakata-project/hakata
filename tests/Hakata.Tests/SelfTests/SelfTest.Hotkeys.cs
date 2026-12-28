@@ -252,7 +252,7 @@ public partial class SelfTest
         Assert.Equal("[en->ru] hello", vm.OutputText);
         Assert.True(vm.HasOutput);
         Assert.True(vm.CanInsert);
-        Assert.Equal("Paste translation into the active app (Enter)", vm.PasteTip);
+        Assert.Equal(ShortcutPlatform.FormatShortcut("Paste translation into the active app (Enter / Ctrl+Shift+Enter)"), vm.PasteTip);
         Assert.False(vm.IsError);
 
         string? copied = null;
@@ -498,9 +498,11 @@ public partial class SelfTest
         vm.QuickTranslateProtectSecrets = false;
         Assert.True(vm.IsDirty);
 
+        vm.ContextHotkey = "alt+ctrl+j";
         vm.SaveCommand.Execute(null);
         Assert.False(vm.IsDirty);
         Assert.Equal("Ctrl+Alt+K", settings.GlobalHotkey);
+        Assert.Equal("Ctrl+Alt+J", settings.ContextHotkey);
         Assert.False(settings.DoubleCopyEnabled);
         Assert.False(settings.QuickTranslateProtectSecrets);
     }

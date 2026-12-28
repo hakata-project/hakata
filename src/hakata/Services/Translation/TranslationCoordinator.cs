@@ -43,6 +43,7 @@ public sealed class TranslationCoordinator(
     readonly CtsSlot insightsSlot = new();
     readonly CtsSlot applyInsightSlot = new();
     readonly CtsSlot backTranslateSlot = new();
+    readonly CtsSlot contextTranslateSlot = new();
     readonly object idleLock = new();
     int active;
     TaskCompletionSource idle = NewIdle();
@@ -87,6 +88,7 @@ public sealed class TranslationCoordinator(
     /// <summary>Cancels whatever is running, except requests with their own token; the next run starts a fresh token.</summary>
     public void Cancel()
     {
+        // Not the translation of the context: it does not depend on the text whose run is cancelled.
         CancellationTokenSource?[] snapshot;
         lock (ctsLock)
             snapshot = [mainSlot.Current, auxSlot.Current, altSlot.Current, insightsSlot.Current, applyInsightSlot.Current, backTranslateSlot.Current];
@@ -96,6 +98,7 @@ public sealed class TranslationCoordinator(
     public void CancelInsights() => CancelSlot(insightsSlot);
     public void CancelApplyInsight() => CancelSlot(applyInsightSlot);
     public void CancelBackTranslation() => CancelSlot(backTranslateSlot);
+    public void CancelContextTranslation() => CancelSlot(contextTranslateSlot);
 
     void CancelSlot(CtsSlot slot)
     {
@@ -107,6 +110,7 @@ public sealed class TranslationCoordinator(
     public void Dispose()
     {
         Cancel();
+        CancelContextTranslation();
         // when the app quits, the cancelled run does not get to bill its finished chunks any more
         if (longRun is { } run) history.Pending.AddUsage(run.TakeUnbilled(), run.Route);
         history.SavePending();
@@ -114,6 +118,59 @@ public sealed class TranslationCoordinator(
 
     internal int? ChunkThreshold { get; set; }
     internal int? MaxChunkChars { get; set; }
+
+    public Task<string> TranslateContextAsync(
+        string text, string from, string to, QualityTier tier,
+        Action<string> onText, Action<string>? onDetected = null,
+        Func<string, string>? resolveTarget = null,
+        TranslationOptions? optionsOverride = null,
+        ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false) =>
+        TrackAsync(async () =>
+        {
+            using var runCts = BeginExtra(contextTranslateSlot);
+            var mainRoute = routeOverride ?? settings.Route(tier);
+            try
+            {
+                var ct = runCts.Token;
+                var resolvedFrom = from;
+                if (from == "auto")
+                {
+                    var iso = await DetectAsync(text, mainRoute, detectOnRouteOverride && routeOverride is not null, ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (iso != "auto")
+                    {
+                        resolvedFrom = iso;
+                        onDetected?.Invoke(iso);
+                        if (resolveTarget is not null)
+                            to = resolveTarget(resolvedFrom);
+                    }
+                }
+
+                ct.ThrowIfCancellationRequested();
+
+                var effectiveOptions = optionsOverride ?? settings.Options;
+                if (effectiveOptions.ReferenceText.Length > 0)
+                    effectiveOptions = effectiveOptions.WithReferenceText("");
+
+                var (output, usage, _) = await StreamBilledAsync(
+                    (onUsage, onCut) => routeOverride is not null
+                        ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, onUsage, onCut)
+                        : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, onUsage, onCut),
+                    text, mainRoute, onText, ct);
+                Commit(text, output, resolvedFrom, to, usage, saveToHistory: false, route: mainRoute);
+                return output;
+            }
+            catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
+            {
+                LogFailure("context translation", mainRoute, ex);
+                throw;
+            }
+            finally
+            {
+                EndSlot(contextTranslateSlot, runCts);
+                history.SavePending();
+            }
+        });
 
     /// <summary>Streams the translation: <paramref name="onText"/> gets the whole text so far.</summary>
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
@@ -123,7 +180,7 @@ public sealed class TranslationCoordinator(
         TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride));
 
     /// <summary>What decides the result of a long translation. Only a run with the same key may go on from an unfinished one.</summary>
-    sealed record LongRunKey(string Text, string From, string To, string Instructions, string BaseUrl, string Model, string Effort, int MaxTokens, int MaxChunkChars);
+    sealed record LongRunKey(string Text, string From, string To, string Instructions, string ReferenceText, string BaseUrl, string Model, string Effort, int MaxTokens, int MaxChunkChars);
 
     /// <summary>A long translation. Its finished chunks are paid, so when it fails or is stopped, a repeat goes on from them.</summary>
     sealed class LongRun(LongRunKey key, string requestedFrom, ProviderRoute route, LongRun? continued)
@@ -210,7 +267,7 @@ public sealed class TranslationCoordinator(
             }
 
             var key = new LongRunKey(text, resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
-                mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort, settings.MaxTokens, maxChunkChars);
+                effectiveOptions.ReferenceText, mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort, settings.MaxTokens, maxChunkChars);
             var current = longRun = new LongRun(key, from, mainRoute, previous?.Key == key ? previous : null);
             var doneChunks = current.DoneChunks;
             var glued = new StringBuilder();

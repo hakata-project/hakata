@@ -2,14 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hakata.Controls;
@@ -22,11 +25,17 @@ namespace Hakata.Views;
 
 public partial class QuickTranslateWindow : Window
 {
+    const double MaxPopupHeight = 720;
+    const double MinOutputHeight = 64; // two lines of the translation
+
     readonly AutoScrollPin outputScrollPin;
     bool hasBeenActivated;
     bool isClosed;
     bool userInteractedWithSource;
+    string? sourceToSelectOnActivation; // the box loses its focus for a moment then, which clears the selection
     bool userResized;
+    double neededHeight; // by the content of a popup without automatic height
+    double? heightBeforeGrowth;
     bool resizedDuringPreview;
     PixelPoint? anchorCursor;
     bool placedAboveCursor;
@@ -46,6 +55,7 @@ public partial class QuickTranslateWindow : Window
         var nuanceGesture = new KeyGesture(Key.I, ShortcutPlatform.PrimaryModifier);
         QuickSourceNuancesItem.InputGesture = nuanceGesture;
         QuickOutputNuancesItem.InputGesture = nuanceGesture;
+        ReplaceContextItem.InputGesture = new KeyGesture(Key.K, ShortcutPlatform.PrimaryModifier);
         outputScrollPin = new AutoScrollPin(OutputScroll, threshold: 36, postToBackground: true, canScroll: () => !isClosed);
         if (viewModel is null) return;
 
@@ -79,6 +89,20 @@ public partial class QuickTranslateWindow : Window
             viewModel.ExpandSource();
             SourceBox.Focus();
         }
+        void OnSourceSelectAllRequested(object? sender, EventArgs e)
+        {
+            SourceBox.SelectAll();
+            sourceToSelectOnActivation = IsActive ? null : SourceBox.Text;
+        }
+        void OnContextFocusRequested(object? sender, EventArgs e) => ContextBox.Focus();
+        void OnContextTailScrollRequested(object? sender, EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (isClosed || ContextBox.IsFocused || !ContextBox.IsVisible) return;
+                ContextBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.ScrollToEnd();
+            }, DispatcherPriority.Loaded);
+        }
         void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (isClosed) return;
@@ -88,7 +112,8 @@ public partial class QuickTranslateWindow : Window
             }
             else if (e.PropertyName is nameof(QuickTranslateViewModel.IsError) or
                      nameof(QuickTranslateViewModel.Status) or
-                     nameof(QuickTranslateViewModel.HasStatusSettingsTab))
+                     nameof(QuickTranslateViewModel.HasStatusSettingsTab) or
+                     nameof(QuickTranslateViewModel.ShowUndoContextInStatus))
             {
                 UpdateStatusLayout();
             }
@@ -140,10 +165,15 @@ public partial class QuickTranslateWindow : Window
         }
 
         TrackFlyout(ModelButton.Flyout);
+        TrackFlyout(ContextMenuButton.Flyout);
+        TrackFlyout(ContextBox.ContextFlyout);
+        TrackFlyout(ContextTranslationText.ContextFlyout);
         TrackFlyout(SourceBox.ContextFlyout);
         TrackFlyout(OutputBox.ContextFlyout);
         TrackFlyout(OutputTranslit.ContextFlyout);
         TrackFlyout(StatusText.ContextFlyout);
+        ContextBox.PropertyChanged += OnControlFlyoutChanged;
+        ContextTranslationText.PropertyChanged += OnControlFlyoutChanged;
         SourceBox.PropertyChanged += OnControlFlyoutChanged;
         OutputBox.PropertyChanged += OnControlFlyoutChanged;
         OutputTranslit.PropertyChanged += OnControlFlyoutChanged;
@@ -153,6 +183,9 @@ public partial class QuickTranslateWindow : Window
         viewModel.ActivateRequested += OnActivateRequested;
         viewModel.TriggerLoaded += OnTriggerLoaded;
         viewModel.SourceFocusRequested += OnSourceFocusRequested;
+        viewModel.SourceSelectAllRequested += OnSourceSelectAllRequested;
+        viewModel.ContextFocusRequested += OnContextFocusRequested;
+        viewModel.ContextTailScrollRequested += OnContextTailScrollRequested;
         viewModel.PropertyChanged += OnVmPropertyChanged;
         Closing += (_, _) => _ = shellPin.OnClosingAsync(viewModel.IsPinned);
         Closed += (_, _) =>
@@ -164,6 +197,8 @@ public partial class QuickTranslateWindow : Window
             SourceLangCombo.DropDownClosed -= OnComboDropDownClosed;
             TargetLangCombo.DropDownClosed -= OnComboDropDownClosed;
             PresetCombo.DropDownClosed -= OnComboDropDownClosed;
+            ContextBox.PropertyChanged -= OnControlFlyoutChanged;
+            ContextTranslationText.PropertyChanged -= OnControlFlyoutChanged;
             SourceBox.PropertyChanged -= OnControlFlyoutChanged;
             OutputBox.PropertyChanged -= OnControlFlyoutChanged;
             OutputTranslit.PropertyChanged -= OnControlFlyoutChanged;
@@ -175,6 +210,9 @@ public partial class QuickTranslateWindow : Window
             viewModel.ActivateRequested -= OnActivateRequested;
             viewModel.TriggerLoaded -= OnTriggerLoaded;
             viewModel.SourceFocusRequested -= OnSourceFocusRequested;
+            viewModel.SourceSelectAllRequested -= OnSourceSelectAllRequested;
+            viewModel.ContextFocusRequested -= OnContextFocusRequested;
+            viewModel.ContextTailScrollRequested -= OnContextTailScrollRequested;
             viewModel.PropertyChanged -= OnVmPropertyChanged;
             viewModel.ReplaceOutputInBox = null;
             viewModel.Dispose();
@@ -213,6 +251,13 @@ public partial class QuickTranslateWindow : Window
             userInteractedWithSource = true;
             viewModel.ExpandSource();
         }, RoutingStrategies.Tunnel);
+        // On release, because a press places the caret and removes the selection.
+        SourceBox.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && e.Source is TextPresenter && viewModel.TakeSentReplySelection() &&
+                SourceBox.SelectionStart == SourceBox.SelectionEnd)
+                SourceBox.SelectAll();
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         SpeakButton.AddHandler(PointerPressedEvent, OnSpeakForcePressed, RoutingStrategies.Tunnel);
         StatusText.AddHandler(PointerReleasedEvent, OnStatusReleased, RoutingStrategies.Bubble, handledEventsToo: true);
 
@@ -220,6 +265,7 @@ public partial class QuickTranslateWindow : Window
         TargetLangCombo.DropDownClosed += OnComboDropDownClosed;
         PresetCombo.DropDownClosed += OnComboDropDownClosed;
         SizeChanged += OnWindowSizeChanged;
+        PopupGrid.LayoutUpdated += (_, _) => KeepOutputVisible();
         PresetBar.SizeChanged += (_, _) => UpdatePresetBarLayout();
         PresetBarGrid.SizeChanged += (_, _) => UpdatePresetBarLayout();
         TierTrack.SizeChanged += (_, _) => UpdatePresetBarLayout();
@@ -227,6 +273,7 @@ public partial class QuickTranslateWindow : Window
         PresetLabelText.SizeChanged += (_, _) => UpdatePresetBarLayout();
         FooterRow1Grid.SizeChanged += (_, _) => UpdateStatusLayout();
         FooterButtonsPanel.SizeChanged += (_, _) => UpdateStatusLayout();
+        UndoContextLinkButton.SizeChanged += (_, _) => UpdateStatusLayout();
         viewModel.ReplaceOutputInBox = text => TextBoxUndo.ReplaceText(OutputBox, text);
 
         Opened += (_, _) =>
@@ -245,9 +292,13 @@ public partial class QuickTranslateWindow : Window
         {
             hasBeenActivated = true;
             deactivationGen++;
+            if (sourceToSelectOnActivation is { } text && text == SourceBox.Text)
+                SourceBox.SelectAll();
+            sourceToSelectOnActivation = null;
         };
         Deactivated += (_, _) =>
         {
+            sourceToSelectOnActivation = null;
             InsightCard.HandleHostWindowDeactivated();
             if (DataContext is not QuickTranslateViewModel { IsInserting: true })
                 ScheduleDeactivationCheck();
@@ -257,9 +308,17 @@ public partial class QuickTranslateWindow : Window
     bool IsAnyDropDownOpen =>
         SourceLangCombo.IsDropDownOpen || TargetLangCombo.IsDropDownOpen ||
         PresetCombo.IsDropDownOpen || ModelButton.Flyout?.IsOpen == true ||
+        ContextMenuButton.Flyout?.IsOpen == true ||
+        ContextBox.ContextFlyout?.IsOpen == true ||
+        ContextTranslationText.ContextFlyout?.IsOpen == true ||
         SourceBox.ContextFlyout?.IsOpen == true || OutputBox.ContextFlyout?.IsOpen == true ||
         OutputTranslit.ContextFlyout?.IsOpen == true || StatusText.ContextFlyout?.IsOpen == true ||
         InsightCard.IsMenuOpen;
+
+    // The clicked button disappears, and with the focus gone Enter would no longer paste.
+    void OnClearContextClick(object? sender, RoutedEventArgs e) => ApplyInitialFocus();
+    void OnContextActionButtonClick(object? sender, RoutedEventArgs e) => ApplyInitialFocus();
+    void OnContextMenuClosed(object? sender, EventArgs e) => ApplyInitialFocus();
 
     void OnModelButtonClick(object? sender, RoutedEventArgs e)
     {
@@ -459,6 +518,8 @@ public partial class QuickTranslateWindow : Window
                 var measuredWidth = formatted.Width;
                 if (vm.HasStatusSettingsTab && StatusSettingsButton.Bounds.Width > 0)
                     measuredWidth += StatusSettingsButton.Bounds.Width + 6;
+                if (vm.ShowUndoContextInStatus && UndoContextLinkButton.Bounds.Width > 0)
+                    measuredWidth += UndoContextLinkButton.Bounds.Width + 6;
                 if (measuredWidth > availableRow1Width)
                     promote = true;
             }
@@ -573,17 +634,47 @@ public partial class QuickTranslateWindow : Window
         MoveToFit(e.NewSize);
     }
 
+    /// <summary>A popup resized by the user or by a Linux window manager no longer grows with its content, and the
+    /// output row gets only what the other rows leave: without a minimum it shrinks to nothing and the footer ends up
+    /// below the window. The popup gets its height back when the content no longer needs more.</summary>
+    void KeepOutputVisible()
+    {
+        if (SizeToContent != SizeToContent.Manual) return;
+        var otherRows = PopupGrid.RowDefinitions.Where(row => row.Height.IsAuto).Sum(row => row.ActualHeight);
+        var border = PopupBorder.BorderThickness.Top + PopupBorder.BorderThickness.Bottom;
+        var needed = Math.Min(Math.Ceiling(otherRows + MinOutputHeight + border), MaxHeight);
+        if (needed == neededHeight) return;
+        if (Math.Abs(Height - neededHeight) >= 1) heightBeforeGrowth = null; // resized from outside since then
+        neededHeight = needed;
+        MinHeight = needed;
+        if (needed - Height >= 1)
+        {
+            heightBeforeGrowth ??= Height;
+            Height = needed;
+        }
+        else if (heightBeforeGrowth is { } previous)
+        {
+            Height = Math.Max(previous, needed);
+            if (previous >= needed) heightBeforeGrowth = null;
+        }
+    }
+
+    void LimitHeightTo(Screen screen) => // a taller popup would hide its footer
+        MaxHeight = Math.Min(MaxPopupHeight, screen.WorkingArea.Height / (screen.Scaling > 0 ? screen.Scaling : 1.0));
+
     /// <summary>Keeps a window of this size on the screen, next to the cursor it was opened at.</summary>
     void MoveToFit(Size size)
     {
-        if (!IsVisible || userResized) return;
+        if (!IsVisible) return;
+        if (userResized && Math.Abs(size.Height - MinHeight) >= 1) return; // the size is the user's choice
         var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null) ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
 
         var area = screen.WorkingArea;
         var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+        LimitHeightTo(screen);
         var popupWidth = (int)Math.Ceiling((size.Width > 0 ? size.Width : Width) * scaling);
-        var popupHeight = (int)Math.Ceiling(size.Height * scaling);
+        var popupHeight = (int)Math.Ceiling(Math.Min(size.Height, MaxHeight) * scaling);
         var x = Math.Clamp(Position.X, area.X, Math.Max(area.X, area.Right - popupWidth));
         int y;
 
@@ -671,6 +762,7 @@ public partial class QuickTranslateWindow : Window
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         userResized = true;
         anchorCursor = null;
+        if (Screens.ScreenFromWindow(this) is { } screen) LimitHeightTo(screen); // it may be on another screen now
         if (SizeToContent != SizeToContent.Manual)
         {
             var currentHeight = Bounds.Height > 0 ? Bounds.Height : Height;
@@ -778,6 +870,7 @@ public partial class QuickTranslateWindow : Window
     }
 
     bool CanBareEnterSubmit(object? source) =>
+        !ContextBox.IsKeyboardFocusWithin &&
         !SourceBox.IsKeyboardFocusWithin &&
         !OutputBox.IsKeyboardFocusWithin &&
         (source is not Visual v ||
@@ -794,6 +887,7 @@ public partial class QuickTranslateWindow : Window
         Key.S => ShortcutKey.S,
         Key.O => ShortcutKey.O,
         Key.I => ShortcutKey.I,
+        Key.K => ShortcutKey.K,
         Key.D0 or Key.NumPad0 => ShortcutKey.Digit0,
         Key.D1 or Key.NumPad1 => ShortcutKey.Digit1,
         Key.D2 or Key.NumPad2 => ShortcutKey.Digit2,

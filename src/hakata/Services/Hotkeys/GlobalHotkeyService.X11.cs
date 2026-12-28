@@ -17,6 +17,7 @@ public sealed partial class GlobalHotkeyService
     readonly Func<IX11Backend?>? createX11Backend;
     readonly Func<bool>? isX11Override;
     IX11Backend? x11;
+    IX11Backend? x11Context; // holds only the context hotkey: a backend grabs one hotkey
 
     bool IsX11 => !IsNativeWayland && (isX11Override?.Invoke() ?? (isNativeWaylandOverride is null && LinuxSession.IsX11));
 
@@ -80,6 +81,8 @@ public sealed partial class GlobalHotkeyService
 
     void DetachX11()
     {
+        DetachX11Context();
+
         var backend = x11;
         if (backend is null)
             return;
@@ -98,6 +101,14 @@ public sealed partial class GlobalHotkeyService
         LinuxSession.SetX11InputCapabilities(false, false, false, false);
     }
 
+    void DetachX11Context()
+    {
+        if (x11Context is not { } contextBackend) return;
+        x11Context = null;
+        contextBackend.HotkeyPressed -= OnX11ContextHotkeyPressed;
+        try { contextBackend.Dispose(); } catch (Exception) { }
+    }
+
     void ApplyX11Settings()
     {
         var backend = x11;
@@ -105,63 +116,58 @@ public sealed partial class GlobalHotkeyService
             return;
 
         backend.UngrabHotkey();
-        RegistrationError = null;
-        doubleCopy.Reset();
-
-        var settings = settingsService.Settings;
-        backend.MonitorClipboard = settings.DoubleCopyEnabled;
-
-        if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
-        {
-            RegistrationStatusChanged?.Invoke(null);
-            return;
-        }
-
-        if (!GlobalHotkeyParser.TryParse(settings.GlobalHotkey, out var binding, out var parseError) || binding is null)
-        {
-            RegistrationError = parseError;
-            RegistrationStatusChanged?.Invoke(RegistrationError);
-            return;
-        }
-
-        if (!backend.TryGrabHotkey(binding))
-        {
-            LogRegistration(binding.Canonical, "the X server refused it, another app may use it");
-            RegistrationError = Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical);
-        }
+        if (!settingsService.Settings.GlobalHotkeyEnabled || string.IsNullOrWhiteSpace(settingsService.Settings.ContextHotkey))
+            DetachX11Context(); // its thread polls the X server
         else
-        {
-            LogRegistration(binding.Canonical);
-        }
+            x11Context?.UngrabHotkey();
+        doubleCopy.Reset();
+        backend.MonitorClipboard = settingsService.Settings.DoubleCopyEnabled;
 
-        RegistrationStatusChanged?.Invoke(RegistrationError);
+        RegisterHotkeys((binding, asContext) =>
+        {
+            var target = asContext ? GetOrCreateX11ContextBackend() : backend;
+            return target?.TryGrabHotkey(binding) == true ? null : "the X server refused it, another app may use it";
+        });
     }
 
-    void OnX11HotkeyPressed()
+    IX11Backend? GetOrCreateX11ContextBackend()
     {
-        var backend = x11;
+        if (x11Context is null && CreateX11BackendSilently() is { } created)
+        {
+            created.HotkeyPressed += OnX11ContextHotkeyPressed;
+            x11Context = created;
+        }
+        return x11Context;
+    }
+
+    void OnX11HotkeyPressed() => HandleX11Hotkey(x11, asContext: false);
+    void OnX11ContextHotkeyPressed() => HandleX11Hotkey(x11Context, asContext: true);
+
+    /// <param name="backend">The one that got the key press: reading the selection needs the time of that press.</param>
+    void HandleX11Hotkey(IX11Backend? backend, bool asContext)
+    {
         if (disposed || backend is null || hostWindow is null)
             return;
         var settings = settingsService.Settings;
         if (!settings.GlobalHotkeyEnabled || hotkeySuspended)
             return;
 
-        CaptureX11QuickTranslate(backend, activationToken: null);
+        CaptureX11QuickTranslate(backend, activationToken: null, asContext);
     }
 
     /// <summary>Reads the highlighted text and the window under focus, then opens Quick Translate (hotkey or command line).</summary>
-    void CaptureX11QuickTranslate(IX11Backend backend, string? activationToken)
+    void CaptureX11QuickTranslate(IX11Backend backend, string? activationToken, bool asContext = false)
     {
         var active = backend.GetActiveWindow();
         var ownWindow = IsOwnX11Window(active) || IsOwnWindowActive();
         var cursor = backend.GetPointerPosition();
         var gen = Interlocked.Increment(ref hotkeyCaptureGen);
 
-        _ = RunGuardedAsync(() => HandleX11HotkeyAsync(backend, gen, active, ownWindow, cursor, activationToken));
+        _ = RunGuardedAsync(() => HandleX11HotkeyAsync(backend, gen, active, ownWindow, cursor, activationToken, asContext));
     }
 
     async Task HandleX11HotkeyAsync(IX11Backend backend, int gen, X11WindowInfo active, bool ownWindow, PixelPoint cursor,
-        string? activationToken)
+        string? activationToken, bool asContext)
     {
         var captured = "";
         if (!ownWindow)
@@ -178,6 +184,7 @@ public sealed partial class GlobalHotkeyService
         var trigger = BuildGlobalHotkeyTrigger(active.Id, ownWindow, cursor, ownWindow ? 0u : active.Pid, captured) with
         {
             ActivationToken = activationToken,
+            AsContext = asContext,
         };
         RaiseQuickTranslateOnUi(trigger, StillCurrent);
     }

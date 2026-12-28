@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,11 +34,10 @@ public interface IXdgGlobalShortcutsTransport : IAsyncDisposable
         ObjectPath sessionHandle,
         string handleToken,
         CancellationToken ct = default);
+    /// <param name="shortcuts">Every shortcut of the app; <see cref="PortalShortcutInfo.TriggerDescription"/> is the preferred trigger.</param>
     Task<(uint Response, IReadOnlyList<PortalShortcutInfo> Shortcuts)> BindShortcutsAsync(
         ObjectPath sessionHandle,
-        string shortcutId,
-        string description,
-        string preferredTrigger,
+        IReadOnlyList<PortalShortcutInfo> shortcuts,
         string parentWindow,
         string handleToken,
         CancellationToken ct = default);
@@ -108,9 +108,7 @@ internal interface IXdgPortalDbusChannel : IAsyncDisposable
         string member,
         string signature,
         ObjectPath sessionHandle,
-        string shortcutId,
-        string description,
-        string preferredTrigger,
+        IReadOnlyList<PortalShortcutInfo> shortcuts,
         string parentWindow,
         string handleToken,
         TimeSpan responseTimeout,
@@ -154,6 +152,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
     public const string PortalRequestInterface = "org.freedesktop.portal.Request";
     public const string PortalSessionInterface = "org.freedesktop.portal.Session";
     public const string QuickTranslateShortcutId = "quick_translate";
+    public const string ContextShortcutId = "quick_translate_context";
 
     static readonly Dictionary<uint, string> NamedVirtualKeysToXkb = new()
     {
@@ -226,10 +225,12 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
     readonly CancellationTokenSource disposeCts = new();
 
     ObjectPath? currentSessionHandle;
-    volatile bool shortcutHeld;
+    PortalShortcutInfo? contextShortcut; // null when the user does not want one
+    volatile string? heldShortcutId;
     long lastShortcutActivatedAt;
     bool sessionHasBoundShortcuts;
     string? boundCanonical;
+    string? boundContextCanonical;
     int disposedFlag;
 
     bool disposed => Volatile.Read(ref disposedFlag) != 0;
@@ -275,10 +276,22 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
     public string? RegistrationError { get; private set; }
     public string? ActiveTriggerCanonical { get; private set; }
     public string? ActiveTriggerDescription { get; private set; }
+    public string? ActiveContextTriggerCanonical { get; private set; }
+    public string? ActiveContextTriggerDescription { get; private set; }
+    /// <summary>The desktop took the main shortcut only after the context one was left out.</summary>
+    public bool ContextShortcutRefused { get; private set; }
+    /// <summary>A portal v2 dialog was opened so the user can change the context shortcut there.</summary>
+    public bool ContextRebindPendingViaDialog { get; private set; }
+
+    /// <summary>The desktop names keys for the context shortcut. KDE and GNOME answer without them
+    /// when the user has declined the keys in their dialog.</summary>
+    public bool HasContextKeys =>
+        ActiveShortcuts.Any(s => s.Id == ContextShortcutId && !string.IsNullOrEmpty(s.TriggerDescription));
     public ObjectPath? SessionHandle => currentSessionHandle;
     public IReadOnlyList<PortalShortcutInfo> ActiveShortcuts { get; private set; } = [];
 
     public event Action<string?>? Activated;
+    public event Action<string?>? ContextActivated;
     public event Action<IReadOnlyList<PortalShortcutInfo>>? ShortcutsChanged;
     public event Action<string?>? RegistrationStatusChanged;
 
@@ -709,6 +722,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         bool forceRebind = false,
         string? description = null,
         string parentWindow = "",
+        GlobalHotkeyBinding? contextBinding = null,
+        string? contextDescription = null,
         CancellationToken ct = default)
     {
         if (disposed)
@@ -748,10 +763,17 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 if (!forceRebind &&
                     currentSessionHandle is not null &&
                     IsBound &&
-                    string.Equals(boundCanonical, binding.Canonical, StringComparison.Ordinal))
+                    string.Equals(boundCanonical, binding.Canonical, StringComparison.Ordinal) &&
+                    string.Equals(boundContextCanonical, contextBinding?.Canonical, StringComparison.Ordinal))
                 {
                     return true;
                 }
+
+                ContextShortcutRefused = false;
+                ContextRebindPendingViaDialog = false;
+                contextShortcut = TryFormatXdgTrigger(contextBinding, out var contextTrigger)
+                    ? new PortalShortcutInfo(ContextShortcutId, contextDescription ?? "Quick Translate context", contextTrigger)
+                    : null;
 
                 // Per org.freedesktop.portal.GlobalShortcuts, BindShortcuts can only be called once
                 // per session. Always close any existing session on forceRebind or after a prior bind.
@@ -774,12 +796,16 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 var (listToken, _) = CreateDistinctTokens();
                 var (listResp, existingShortcuts) = await transport.ListShortcutsAsync(session, listToken, linkedCt).ConfigureAwait(false);
 
-                if (listResp == 0 && !forceRebind && HasShortcutBound(existingShortcuts, QuickTranslateShortcutId))
+                if (listResp == 0 && !forceRebind && HasShortcutBound(existingShortcuts, QuickTranslateShortcutId) &&
+                    (contextShortcut is null || HasShortcutBound(existingShortcuts, ContextShortcutId)))
                 {
                     ActiveShortcuts = existingShortcuts;
                     UpdateActiveTriggerFromShortcuts(existingShortcuts);
                     IsBound = true;
                     boundCanonical = ActiveTriggerCanonical ?? (ActiveTriggerDescription is null ? binding.Canonical : null);
+                    boundContextCanonical = contextBinding is null
+                        ? null
+                        : ActiveContextTriggerCanonical ?? contextBinding.Canonical;
                     SetRegistrationState(PortalRegistrationFailureKind.None, null);
                     return true;
                 }
@@ -792,12 +818,33 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                     parentWindow ?? "",
                     linkedCt).ConfigureAwait(false);
 
+                if (bindResp != 0 && contextShortcut is not null)
+                {
+                    // Refusing the context shortcut must not cost the user the main one.
+                    contextShortcut = null;
+                    await CloseSessionLockedAsync(session, linkedCt).ConfigureAwait(false);
+                    if (await CreateSessionLockedAsync(binding, linkedCt).ConfigureAwait(false) is not { } retrySession)
+                        return false;
+                    currentSessionHandle = retrySession;
+                    (bindResp, boundShortcuts) = await BindOnCurrentSessionLockedAsync(
+                        retrySession,
+                        effectiveDesc,
+                        xdgTrigger,
+                        parentWindow ?? "",
+                        linkedCt).ConfigureAwait(false);
+                    ContextShortcutRefused = bindResp == 0;
+                }
+                else if (contextShortcut is not null && boundShortcuts.Count > 0)
+                {
+                    ContextShortcutRefused = !HasShortcutBound(boundShortcuts, ContextShortcutId);
+                }
+
                 if (bindResp == 0)
                 {
                     var shortcutsExplicitlyEmpty = boundShortcuts.Count == 0 && transport.LastBindIncludedShortcutsMetadata;
                     var effectiveShortcuts = boundShortcuts.Count > 0 || shortcutsExplicitlyEmpty
                         ? boundShortcuts
-                        : [new PortalShortcutInfo(QuickTranslateShortcutId, effectiveDesc, xdgTrigger)];
+                        : RequestedShortcuts(effectiveDesc, xdgTrigger);
                     ActiveShortcuts = effectiveShortcuts;
                     UpdateActiveTriggerFromShortcuts(effectiveShortcuts);
 
@@ -805,19 +852,26 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                     // consulted the first time a shortcut_id is bound. When the user explicitly rebinds
                     // in Settings and the desktop returns an older, unparseable, or cleared trigger,
                     // apply desktop rebinding (GNOME GSettings or Portal v2 ConfigureShortcuts) so rebinding works.
-                    var portalReportedMismatch = shortcutsExplicitlyEmpty ||
+                    var mainMismatch = shortcutsExplicitlyEmpty ||
                         (boundShortcuts.Count > 0 &&
                          (!HasShortcutBound(boundShortcuts, QuickTranslateShortcutId) ||
                           (ActiveTriggerDescription is not null &&
                            !string.Equals(ActiveTriggerCanonical, binding.Canonical, StringComparison.Ordinal))));
+                    var contextMismatch = contextBinding is not null &&
+                        !ContextShortcutRefused &&
+                        boundShortcuts.Count > 0 &&
+                        ActiveContextTriggerDescription is not null &&
+                        !string.Equals(ActiveContextTriggerCanonical, contextBinding.Canonical, StringComparison.Ordinal);
 
-                    if (forceRebind && portalReportedMismatch)
+                    if (forceRebind && (mainMismatch || contextMismatch))
                     {
                         var rebound = await TryRebindPersistedDesktopShortcutLockedAsync(
                             binding,
                             effectiveDesc,
                             xdgTrigger,
                             parentWindow ?? "",
+                            mainMismatch,
+                            contextMismatch ? contextBinding : null,
                             linkedCt).ConfigureAwait(false);
                         if (rebound.Handled)
                             return rebound.Success;
@@ -828,12 +882,16 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                     boundCanonical = !hasQuickTranslate
                         ? null
                         : ActiveTriggerCanonical ?? (ActiveTriggerDescription is null ? binding.Canonical : null);
+                    boundContextCanonical = contextBinding is null || ContextShortcutRefused
+                        ? null
+                        : ActiveContextTriggerCanonical ?? contextBinding.Canonical;
                     SetRegistrationState(PortalRegistrationFailureKind.None, null);
                     return true;
                 }
 
                 IsBound = false;
                 boundCanonical = null;
+                boundContextCanonical = null;
                 if (bindResp == 1)
                 {
                     SetRegistrationState(
@@ -860,12 +918,14 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
             {
                 IsBound = false;
                 boundCanonical = null;
+                boundContextCanonical = null;
                 return false;
             }
             catch (DBusErrorReplyException ex) when (IsMissingDesktopIntegrationError(ex))
             {
                 IsBound = false;
                 boundCanonical = null;
+                boundContextCanonical = null;
                 SetRegistrationState(PortalRegistrationFailureKind.MissingDesktopIntegration, null);
                 return false;
             }
@@ -874,6 +934,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 Log.Warn("the GlobalShortcuts portal failed", ex);
                 IsBound = false;
                 boundCanonical = null;
+                boundContextCanonical = null;
                 if (!IsSupported)
                 {
                     SetRegistrationState(PortalRegistrationFailureKind.PortalUnavailable, null);
@@ -927,8 +988,12 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                     await CloseSessionLockedAsync(session, linkedCt).ConfigureAwait(false);
                 IsBound = false;
                 boundCanonical = null;
+                boundContextCanonical = null;
                 ActiveTriggerCanonical = null;
                 ActiveTriggerDescription = null;
+                ActiveContextTriggerCanonical = null;
+                ActiveContextTriggerDescription = null;
+                ContextRebindPendingViaDialog = false;
                 ActiveShortcuts = [];
                 SetRegistrationState(PortalRegistrationFailureKind.None, null);
             }
@@ -1070,6 +1135,13 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         return created;
     }
 
+    IReadOnlyList<PortalShortcutInfo> RequestedShortcuts(string effectiveDesc, string xdgTrigger)
+    {
+        var quickTranslate = new PortalShortcutInfo(QuickTranslateShortcutId, effectiveDesc, xdgTrigger);
+        return contextShortcut is null ? [quickTranslate] : [quickTranslate, contextShortcut];
+    }
+
+    /// <summary>Both shortcuts go in one request: a session can be bound only once.</summary>
     async Task<(uint Response, IReadOnlyList<PortalShortcutInfo> Shortcuts)> BindOnCurrentSessionLockedAsync(
         ObjectPath session,
         string effectiveDesc,
@@ -1081,9 +1153,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         var (bindToken, _) = CreateDistinctTokens();
         return await transport.BindShortcutsAsync(
             session,
-            QuickTranslateShortcutId,
-            effectiveDesc,
-            xdgTrigger,
+            RequestedShortcuts(effectiveDesc, xdgTrigger),
             parentWindow,
             bindToken,
             ct).ConfigureAwait(false);
@@ -1094,6 +1164,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         string effectiveDesc,
         string xdgTrigger,
         string parentWindow,
+        bool mainMismatch,
+        GlobalHotkeyBinding? contextToRebind,
         CancellationToken ct)
     {
         var staleCanonical = ActiveTriggerCanonical;
@@ -1101,17 +1173,36 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         var staleShortcuts = ActiveShortcuts;
         var rollbackRestoredSession = true;
 
-        // 1. GNOME (xdg-desktop-portal-gnome v1): update Hakata's own already-authorized shortcut
+        // 1. GNOME (xdg-desktop-portal-gnome v1): update Hakata's own already-authorized shortcut(s)
         //    in org.gnome.settings-daemon.global-shortcuts.application and rebind on a fresh session.
-        if (gnomeRebinder is not null && TryFormatGtkAccelerator(binding, out var gtkAccel))
+        if (gnomeRebinder is not null)
         {
-            var originalGVariant = await gnomeRebinder.TryUpdateExistingShortcutAsync(
-                LinuxDesktopMetadata.AppId,
-                QuickTranslateShortcutId,
-                gtkAccel,
-                ct).ConfigureAwait(false);
+            string? originalGVariant = null;
+            var updatedAny = false;
+            if (mainMismatch && TryFormatGtkAccelerator(binding, out var gtkAccel))
+            {
+                originalGVariant = await gnomeRebinder.TryUpdateExistingShortcutAsync(
+                    LinuxDesktopMetadata.AppId,
+                    QuickTranslateShortcutId,
+                    gtkAccel,
+                    ct).ConfigureAwait(false);
+                updatedAny = originalGVariant is not null;
+            }
+            if (contextToRebind is not null && TryFormatGtkAccelerator(contextToRebind, out var contextGtkAccel))
+            {
+                var contextOriginal = await gnomeRebinder.TryUpdateExistingShortcutAsync(
+                    LinuxDesktopMetadata.AppId,
+                    ContextShortcutId,
+                    contextGtkAccel,
+                    ct).ConfigureAwait(false);
+                if (contextOriginal is not null)
+                {
+                    originalGVariant ??= contextOriginal;
+                    updatedAny = true;
+                }
+            }
 
-            if (originalGVariant is not null)
+            if (updatedAny && originalGVariant is not null)
             {
                 var reboundOk = false;
                 try
@@ -1137,19 +1228,26 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                             var rebindExplicitlyEmpty = reboundShortcuts.Count == 0 && transport.LastBindIncludedShortcutsMetadata;
                             var finalShortcuts = reboundShortcuts.Count > 0 || rebindExplicitlyEmpty
                                 ? reboundShortcuts
-                                : [new PortalShortcutInfo(QuickTranslateShortcutId, effectiveDesc, xdgTrigger)];
+                                : RequestedShortcuts(effectiveDesc, xdgTrigger);
                             ActiveShortcuts = finalShortcuts;
                             UpdateActiveTriggerFromShortcuts(finalShortcuts);
 
-                            var rebindMatched = !rebindExplicitlyEmpty &&
+                            var mainMatched = !rebindExplicitlyEmpty &&
                                 HasShortcutBound(finalShortcuts, QuickTranslateShortcutId) &&
                                 (ActiveTriggerDescription is null ||
                                  string.Equals(ActiveTriggerCanonical, binding.Canonical, StringComparison.Ordinal));
+                            var contextMatched = contextToRebind is null ||
+                                (HasShortcutBound(finalShortcuts, ContextShortcutId) &&
+                                 (ActiveContextTriggerDescription is null ||
+                                  string.Equals(ActiveContextTriggerCanonical, contextToRebind.Canonical, StringComparison.Ordinal)));
 
-                            if (rebindMatched)
+                            if (mainMatched && contextMatched)
                             {
                                 IsBound = true;
                                 boundCanonical = ActiveTriggerCanonical ?? binding.Canonical;
+                                boundContextCanonical = contextShortcut is null
+                                    ? null
+                                    : ActiveContextTriggerCanonical ?? contextToRebind?.Canonical;
                                 SetRegistrationState(PortalRegistrationFailureKind.None, null);
                                 reboundOk = true;
                                 return (true, true);
@@ -1196,6 +1294,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                         {
                             IsBound = true;
                             boundCanonical = ActiveTriggerCanonical ?? (ActiveTriggerDescription is null ? staleCanonical : null);
+                            boundContextCanonical = ActiveContextTriggerCanonical;
                             rollbackRestoredSession = true;
                         }
                     }
@@ -1207,6 +1306,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
         {
             IsBound = false;
             boundCanonical = null;
+            boundContextCanonical = null;
             SetRegistrationState(
                 PortalRegistrationFailureKind.ShortcutConflictOrFailed,
                 Loc.T("Services_Hotkey_RegisterFailed", binding.Canonical));
@@ -1221,9 +1321,21 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
             {
                 IsBound = true;
                 boundCanonical = ActiveTriggerCanonical ?? (ActiveTriggerDescription is null ? staleCanonical : null);
+                boundContextCanonical = ActiveContextTriggerCanonical;
+                ContextRebindPendingViaDialog = contextToRebind is not null;
                 SetRegistrationState(PortalRegistrationFailureKind.None, null);
                 return (true, true);
             }
+        }
+
+        // Only the context shortcut mismatched on a v1 portal: keep the main shortcut healthy and let the caller report it.
+        if (!mainMismatch)
+        {
+            IsBound = true;
+            boundCanonical = ActiveTriggerCanonical ?? (ActiveTriggerDescription is null ? binding.Canonical : null);
+            boundContextCanonical = ActiveContextTriggerCanonical;
+            SetRegistrationState(PortalRegistrationFailureKind.None, null);
+            return (true, true);
         }
 
         // 3. Other v1 portals where desktop ignored preferred_trigger: keep session bound and report honestly.
@@ -1252,6 +1364,20 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
     void UpdateActiveTriggerFromShortcuts(IReadOnlyList<PortalShortcutInfo> shortcuts)
     {
+        ActiveContextTriggerDescription = null;
+        ActiveContextTriggerCanonical = null;
+        foreach (var item in shortcuts)
+        {
+            if (string.Equals(item.Id, ContextShortcutId, StringComparison.Ordinal))
+            {
+                ActiveContextTriggerDescription = item.TriggerDescription;
+                ActiveContextTriggerCanonical = TryParseTriggerDescription(item.TriggerDescription, out var parsedContext) && parsedContext is not null
+                    ? parsedContext.Canonical
+                    : null;
+                break;
+            }
+        }
+
         foreach (var item in shortcuts)
         {
             if (string.Equals(item.Id, QuickTranslateShortcutId, StringComparison.Ordinal))
@@ -1284,32 +1410,35 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
     void OnTransportShortcutActivated(ObjectPath sessionHandle, string shortcutId, string? activationToken)
     {
-        if (disposed || !IsQuickTranslateShortcut(sessionHandle, shortcutId))
+        if (disposed || !IsOwnShortcut(sessionHandle, shortcutId))
             return;
 
         // GNOME keeps sending Activated while the keys are held. The timeout only matters if Deactivated got lost.
-        var isKeyRepeat = shortcutHeld && Stopwatch.GetElapsedTime(lastShortcutActivatedAt) < HeldShortcutTimeout;
-        shortcutHeld = true;
+        var isKeyRepeat = heldShortcutId == shortcutId && Stopwatch.GetElapsedTime(lastShortcutActivatedAt) < HeldShortcutTimeout;
+        heldShortcutId = shortcutId;
         lastShortcutActivatedAt = Stopwatch.GetTimestamp();
         if (isKeyRepeat)
             return;
 
-        Activated?.Invoke(activationToken);
+        if (shortcutId == ContextShortcutId)
+            ContextActivated?.Invoke(activationToken);
+        else
+            Activated?.Invoke(activationToken);
     }
 
     void OnTransportShortcutDeactivated(ObjectPath sessionHandle, string shortcutId)
     {
-        if (IsQuickTranslateShortcut(sessionHandle, shortcutId))
-            shortcutHeld = false;
+        if (IsOwnShortcut(sessionHandle, shortcutId) && heldShortcutId == shortcutId)
+            heldShortcutId = null;
     }
 
-    bool IsQuickTranslateShortcut(ObjectPath sessionHandle, string shortcutId)
+    bool IsOwnShortcut(ObjectPath sessionHandle, string shortcutId)
     {
         if (currentSessionHandle is not { } active)
             return false;
 
         return string.Equals(active.ToString(), sessionHandle.ToString(), StringComparison.Ordinal) &&
-            string.Equals(shortcutId, QuickTranslateShortcutId, StringComparison.Ordinal);
+            shortcutId is QuickTranslateShortcutId or ContextShortcutId;
     }
 
     void OnTransportShortcutsChanged(ObjectPath sessionHandle, IReadOnlyList<PortalShortcutInfo> shortcuts)
@@ -1322,6 +1451,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
         ActiveShortcuts = shortcuts;
         UpdateActiveTriggerFromShortcuts(shortcuts);
+        ContextRebindPendingViaDialog = false;
+        boundContextCanonical = HasShortcutBound(shortcuts, ContextShortcutId) ? ActiveContextTriggerCanonical : null;
         IsBound = HasShortcutBound(shortcuts, QuickTranslateShortcutId);
         if (IsBound && ActiveTriggerCanonical is not null)
         {
@@ -1576,9 +1707,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
         public async Task<(uint Response, IReadOnlyList<PortalShortcutInfo> Shortcuts)> BindShortcutsAsync(
             ObjectPath sessionHandle,
-            string shortcutId,
-            string description,
-            string preferredTrigger,
+            IReadOnlyList<PortalShortcutInfo> shortcuts,
             string parentWindow,
             string handleToken,
             CancellationToken ct = default)
@@ -1603,9 +1732,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 "BindShortcuts",
                 "oa(sa{sv})sa{sv}",
                 sessionHandle,
-                shortcutId,
-                description,
-                preferredTrigger,
+                shortcuts,
                 parentWindow,
                 handleToken,
                 Timeout.InfiniteTimeSpan,
@@ -1613,10 +1740,10 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
 
             var hasShortcuts = response.Results.TryGetValue("shortcuts", out var val);
             Volatile.Write(ref lastBindIncludedShortcutsMetadata, hasShortcuts);
-            var shortcuts = hasShortcuts
+            var bound = hasShortcuts
                 ? ParseShortcuts(val)
                 : [];
-            return (response.Response, shortcuts);
+            return (response.Response, bound);
         }
 
         public async Task<bool> ConfigureShortcutsAsync(
@@ -2011,9 +2138,7 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                 string member,
                 string signature,
                 ObjectPath sessionHandle,
-                string shortcutId,
-                string description,
-                string preferredTrigger,
+                IReadOnlyList<PortalShortcutInfo> shortcuts,
                 string parentWindow,
                 string handleToken,
                 TimeSpan responseTimeout,
@@ -2032,13 +2157,16 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
                             flags: MessageFlags.None);
                         writer.WriteObjectPath(sessionHandle);
                         var arr = writer.WriteArrayStart(DBusType.Struct);
-                        writer.WriteStructureStart();
-                        writer.WriteString(shortcutId);
-                        writer.WriteDictionary(new Dictionary<string, VariantValue>
+                        foreach (var shortcut in shortcuts)
                         {
-                            ["description"] = VariantValue.String(description),
-                            ["preferred_trigger"] = VariantValue.String(preferredTrigger),
-                        });
+                            writer.WriteStructureStart();
+                            writer.WriteString(shortcut.Id);
+                            writer.WriteDictionary(new Dictionary<string, VariantValue>
+                            {
+                                ["description"] = VariantValue.String(shortcut.Description ?? ""),
+                                ["preferred_trigger"] = VariantValue.String(shortcut.TriggerDescription ?? ""),
+                            });
+                        }
                         writer.WriteArrayEnd(arr);
                         writer.WriteString(parentWindow);
                         writer.WriteDictionary(new Dictionary<string, VariantValue>

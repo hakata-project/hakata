@@ -3780,10 +3780,10 @@
     <value>Не удалось вставить в целевое приложение. Воспользуйтесь копированием.</value>
   </data>
   <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
-    <value>Вставить перевод в активное приложение (Enter)</value>
+    <value>Вставить перевод в активное приложение (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
-    <value>Вставить перевод в {0} (Enter)</value>
+    <value>Вставить перевод в {0} (Enter / Ctrl+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_Pasting" xml:space="preserve">
     <value>Вставка…</value>
@@ -5461,5 +5461,128 @@
   </data>
   <data name="Settings_Quick_DesktopIntegration_RemoveFailed" xml:space="preserve">
     <value>Не удалось удалить интеграцию с рабочим столом: {0}</value>
+  </data>
+  <data name="Quick_ContextLabel" xml:space="preserve">
+    <value>Контекст</value>
+  </data>
+  <data name="Quick_ContextPlaceholder" xml:space="preserve">
+    <value>Чат, письмо или заметка (например: «на вы, пишу начальнику»)…</value>
+  </data>
+  <data name="Quick_UseAsContextTip" xml:space="preserve">
+    <value>Использовать этот текст как контекст для следующих переводов (Ctrl+K)</value>
+  </data>
+  <data name="Quick_ClearContextTip" xml:space="preserve">
+    <value>Убрать контекст</value>
+  </data>
+  <data name="VM_Quick_ContextTooLong" xml:space="preserve">
+    <value>Используются только последние {0} символов контекста.</value>
+  </data>
+  <data name="VM_Quick_ContextNotChecked" xml:space="preserve">
+    <value>Контекст не отправляется: не удалось полностью проверить его на секреты.</value>
+  </data>
+  <data name="Hotkey_Error_SameAsContext" xml:space="preserve">
+    <value>Для быстрого перевода и для контекста нужны разные горячие клавиши.</value>
+  </data>
+  <data name="Quick_SourceAnswerPlaceholder" xml:space="preserve">
+    <value>Напишите ответ (→ {0}) или выделите фразу в другом окне…</value>
+  </data>
+  <data name="Quick_SourcePhrasePlaceholder" xml:space="preserve">
+    <value>Введите текст или выделите фразу в другом окне…</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Clear" xml:space="preserve">
+    <value>Выключить клавишу контекста</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Desc" xml:space="preserve">
+    <value>Берёт выделенный текст (чат, письмо, страницу) в окно быстрого перевода как контекст для следующих переводов. Если ничего не выделено, возвращает к следующему ответу</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Off" xml:space="preserve">
+    <value>Выключена</value>
+  </data>
+  <data name="Settings_Display_ContextShortcut_Title" xml:space="preserve">
+    <value>Клавиша контекста</value>
+  </data>
+  <data name="Services_Hotkey_ContextRegisterFailed" xml:space="preserve">
+    <value>Клавиша контекста {0} не работает: её не дала система или другое приложение. Выберите другую или отключите её в настройках.</value>
+  </data>
+  <data name="Services_Hotkey_WaylandNoContextKeys" xml:space="preserve">
+    <value>Окружение рабочего стола не назначило сочетание {0} клавише контекста. Назначьте его в системных настройках сочетаний клавиш.</value>
+  </data>
+  <data name="VM_Quick_TranslateReplyPrompt" xml:space="preserve">
+    <value>Ctrl+Enter — перевести</value>
+  </data>
+  <data name="Quick_NextReplyStatus" xml:space="preserve">
+    <value>{0}. Дальше — {1}</value>
+  </data>
+  <data name="Quick_TranslateContextTip" xml:space="preserve">
+    <value>Перевести контекст</value>
+  </data>
+  <data name="Quick_TranslatingContext" xml:space="preserve">
+    <value>Перевод контекста…</value>
+  </data>
+  <data name="Quick_HideContextTranslationTip" xml:space="preserve">
+    <value>Скрыть перевод контекста</value>
+  </data>
+  <data name="Quick_ShowContextTranslationTip" xml:space="preserve">
+    <value>Показать перевод контекста</value>
+  </data>
+  <data name="Quick_ContextTranslationName" xml:space="preserve">
+    <value>Перевод контекста</value>
+  </data>
+  <data name="Quick_TargetPreviewReply" xml:space="preserve">
+    <value>Ответ → {0}</value>
+  </data>
+  <data name="Quick_TargetPreviewTo" xml:space="preserve">
+    <value>→ {0}</value>
+  </data>
+  <data name="Quick_OpenContextTip" xml:space="preserve">
+    <value>Добавить контекст или заметку (Ctrl+K)</value>
+  </data>
+  <data name="Quick_AppendToContextTip" xml:space="preserve">
+    <value>Добавить этот текст к контексту (Ctrl+Shift+K)</value>
+  </data>
+  <data name="Quick_AppendOutputToContextTip" xml:space="preserve">
+    <value>Добавить перевод в контекст</value>
+  </data>
+  <data name="Quick_AddedToContext" xml:space="preserve">
+    <value>Добавлено в контекст</value>
+  </data>
+  <data name="Quick_CollapseContextRowTip" xml:space="preserve">
+    <value>Свернуть контекст</value>
+  </data>
+  <data name="Quick_ExpandContextRowTip" xml:space="preserve">
+    <value>Развернуть контекст</value>
+  </data>
+  <data name="Quick_UndoContextLabel" xml:space="preserve">
+    <value>Вернуть</value>
+  </data>
+  <data name="Quick_UndoContextTip" xml:space="preserve">
+    <value>Вернуть предыдущий контекст</value>
+  </data>
+  <data name="Quick_ContextCleared" xml:space="preserve">
+    <value>Контекст убран</value>
+  </data>
+  <data name="Quick_PasteToNamedApp" xml:space="preserve">
+    <value>Вставить в {0}</value>
+  </data>
+  <data name="Quick_ToastTranslatingWithContext" xml:space="preserve">
+    <value>Перевод (с контекстом)…</value>
+  </data>
+  <data name="Quick_ToastPastedWithContext" xml:space="preserve">
+    <value>Вставлено (с контекстом)</value>
+  </data>
+  <data name="VM_Quick_ContextSecretsMasked" xml:space="preserve">
+    <value>Секреты в контексте скрыты ({0}).</value>
+  </data>
+  <data name="Quick_ContextHotkeyHint" xml:space="preserve">
+    <value>Быстрее: выделите текст в любом окне и нажмите {0}</value>
+  </data>
+  <data name="Quick_ContextMenuTip" xml:space="preserve">
+    <value>Ещё действия с контекстом</value>
+  </data>
+  <data name="Quick_ReplaceContext" xml:space="preserve">
+    <value>Заменить контекст этим текстом</value>
+  </data>
+  <data name="Quick_TranslateContextAgain" xml:space="preserve">
+    <value>Перевести контекст заново</value>
   </data>
 </root>

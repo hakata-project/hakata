@@ -43,6 +43,7 @@
 - **Multiple providers** - every slot picks its own `provider · model`, cheap next to expensive, with optional HTTP proxy and custom headers.
 - **Model routing** - a model and reasoning effort per tier, a cross-provider session model switcher in the header, plus formality, style, context, fidelity (`temperature`) and `max_tokens` options.
 - **385 languages** - searchable pickers with favorite stars, *Detect Language* as the source, a swap button.
+- **Context for short phrases** - in Quick Translate, turn the selected text (a chat, an email, a page, a UI) into context: the phrases you translate next get the right meaning, gender and tone, and an answer in your own language goes to the language of the context.
 - **Auto-detect language routing** - with *Detect Language* as the source, rules map the detected language to a target (exact match or a `*` wildcard), separately for the main window and Quick Translate.
 - **Alternatives & Word Insights** - other phrasings with reasons, plus inline underlined nuance variants across the main workspace and Quick Translate with optional auto-run, configurable limits, explanation language and an optional model of their own. Hovering an underlined word previews variants in the text, a click inserts exactly what is shown, and the model adjusts the phrase on request.
 - **Back-translation & editing** - back-translate results with version diff highlighting, edit outputs directly and apply one-click variant substitutions.
@@ -136,6 +137,7 @@ Hakata runs one instance per profile; a second launch brings the running window 
 | Shortcut | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | Open Quick Translate (default global hotkey) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>J</kbd> | Take the selected text as context for Quick Translate; with nothing selected, go on to the next reply (default global hotkey; off on Wayland until you choose one in Settings) |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Translate, from anywhere |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Focus the source box |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | New translation |
@@ -150,10 +152,13 @@ Hakata runs one instance per profile; a second launch brings the running window 
 | <kbd>Ctrl</kbd>+Click | Re-render audio (bypass the cache) |
 | <kbd>Alt</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd> | Star a row / clear search in pickers |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> | Open Quick Translate popup |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> in Quick Translate | Use the source text as context for the next translations, or write a context when there is no text; with a context, typed text waits for <kbd>Ctrl</kbd>+<kbd>Enter</kbd> |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> in Quick Translate | Add the source text to the context (the **+ Context** button) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> in Quick Translate | Paste the translation into the app, or copy it when there is no app to paste into |
 | <kbd>Ctrl</kbd>+<kbd>I</kbd> | Key nuances |
 | <kbd>Esc</kbd> | Cancel the run, recording, or playback |
 
-On macOS, press <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>. The one exception is the global hotkey: it is <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>T</kbd>.
+On macOS, press <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>. The exceptions are the two global hotkeys: <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>T</kbd> and <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>J</kbd>.
 
 ## Contributing
 

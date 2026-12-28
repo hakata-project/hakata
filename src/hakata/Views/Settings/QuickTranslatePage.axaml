@@ -145,6 +145,33 @@
               </StackPanel>
             </c:SettingsRow>
 
+            <c:SettingsRow Title="{loc:Tr Settings_Display_ContextShortcut_Title}"
+                           Description="{loc:Tr Settings_Display_ContextShortcut_Desc}"
+                           IsEnabled="{Binding CanEditGlobalHotkey}"
+                           ShowDivider="True">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox x:Name="ContextHotkeyBox"
+                         Width="180"
+                         IsReadOnly="True"
+                         Text="{Binding ContextHotkeyDisplay, Mode=TwoWay}"
+                         PlaceholderText="{loc:Tr Settings_Display_ContextShortcut_Off}"
+                         AutomationProperties.Name="{loc:Tr Settings_Display_ContextShortcut_Title}"/>
+                <c:IconButton x:Name="ClearContextHotkeyButton"
+                              Classes="settings fieldRow"
+                              Icon="Close"
+                              Command="{Binding ClearContextHotkeyCommand}"
+                              ToolTip.Tip="{loc:Tr Settings_Display_ContextShortcut_Clear}"
+                              AutomationProperties.Name="{loc:Tr Settings_Display_ContextShortcut_Clear}"/>
+                <c:IconButton x:Name="RecordContextHotkeyButton"
+                              Classes="settings fieldRow"
+                              Icon="KeyboardOutline"
+                              Label="{loc:Tr Settings_Display_Shortcut_Record}"
+                              Click="OnRecordContextHotkeyClick"
+                              ToolTip.Tip="{loc:Tr Settings_Display_Shortcut_RecordTip}"
+                              AutomationProperties.Name="{loc:Tr Settings_Display_Shortcut_RecordAutoName}"/>
+              </StackPanel>
+            </c:SettingsRow>
+
             <c:SettingsRow Title="{Binding DoubleCopyTitle}"
                            Description="{Binding DoubleCopyDesc}"
                            IsEnabled="{Binding IsDoubleCopySupported}"

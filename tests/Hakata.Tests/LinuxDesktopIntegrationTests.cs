@@ -111,16 +111,14 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
             string member,
             string signature,
             ObjectPath sessionHandle,
-            string shortcutId,
-            string description,
-            string preferredTrigger,
+            IReadOnlyList<PortalShortcutInfo> shortcuts,
             string parentWindow,
             string handleToken,
             TimeSpan responseTimeout,
             CancellationToken ct)
         {
             CallSequence.Add(("GlobalShortcuts.BindShortcuts", ConnectionIdentity));
-            BindPreferredTriggers.Add(preferredTrigger);
+            BindPreferredTriggers.Add(shortcuts[0].TriggerDescription!);
             return Task.FromResult((BindShortcutsResponse, BindShortcutsResults ?? new Dictionary<string, VariantValue>()));
         }
 
@@ -681,6 +679,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
         public int CloseSessionCount { get; private set; }
         public int ListShortcutsCount { get; private set; }
         public int BindShortcutsCount { get; private set; }
+        public List<IReadOnlyList<PortalShortcutInfo>> BoundRequests { get; } = [];
         public int ConfigureShortcutsCount { get; private set; }
         public bool SawDuplicateBindOnSameSession { get; private set; }
 
@@ -719,14 +718,13 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
 
         public Task<(uint Response, IReadOnlyList<PortalShortcutInfo> Shortcuts)> BindShortcutsAsync(
             ObjectPath sessionHandle,
-            string shortcutId,
-            string description,
-            string preferredTrigger,
+            IReadOnlyList<PortalShortcutInfo> shortcuts,
             string parentWindow,
             string handleToken,
             CancellationToken ct = default)
         {
             BindShortcutsCount++;
+            BoundRequests.Add(shortcuts);
             if (!boundSessionHandles.Add(sessionHandle.ToString()))
             {
                 SawDuplicateBindOnSameSession = true;
@@ -735,10 +733,9 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
             }
 
             if (OnBindShortcuts is not null)
-                return Task.FromResult(OnBindShortcuts(sessionHandle, preferredTrigger));
+                return Task.FromResult(OnBindShortcuts(sessionHandle, shortcuts[0].TriggerDescription!));
 
-            return Task.FromResult<(uint, IReadOnlyList<PortalShortcutInfo>)>(
-                (0u, [new PortalShortcutInfo(shortcutId, description, preferredTrigger)]));
+            return Task.FromResult((0u, shortcuts));
         }
 
         public Task<bool> ConfigureShortcutsAsync(ObjectPath sessionHandle, string parentWindow, CancellationToken ct = default)
@@ -1237,6 +1234,251 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
         });
     }
 
+    static GlobalHotkeyBinding ParseHotkey(string hotkey)
+    {
+        Assert.True(GlobalHotkeyParser.TryParse(hotkey, out var binding, out _));
+        return binding!;
+    }
+
+    [Fact]
+    public async Task PortalClient_BindsBothShortcutsInOneRequest_AndKeepsTheMainOneWhenTheContextOneIsRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string mainId = XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId;
+        const string contextId = XdgPortalGlobalShortcutsClient.ContextShortcutId;
+        var (main, context) = (ParseHotkey("Ctrl+Alt+T"), ParseHotkey("Ctrl+Alt+K"));
+
+        var transport = new RecordingShortcutsTransport();
+        await using (var client = new XdgPortalGlobalShortcutsClient(transport, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, contextBinding: context, ct: ct));
+            Assert.Equal([(mainId, "CTRL+ALT+t"), (contextId, "CTRL+ALT+k")],
+                Assert.Single(transport.BoundRequests).Select(s => (s.Id, s.TriggerDescription!)));
+            Assert.Equal(("Ctrl+Alt+T", "Ctrl+Alt+K"), (client.ActiveTriggerCanonical, client.ActiveContextTriggerCanonical));
+            Assert.False(client.ContextShortcutRefused);
+        }
+
+        var refusing = new RecordingShortcutsTransport();
+        refusing.OnBindShortcuts = (_, _) => refusing.BoundRequests[^1].Count == 2 ? (1u, []) : (0u, refusing.BoundRequests[^1]);
+        await using (var client = new XdgPortalGlobalShortcutsClient(refusing, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, contextBinding: context, ct: ct));
+            Assert.True(client.IsBound && client.ContextShortcutRefused);
+            Assert.False(refusing.SawDuplicateBindOnSameSession);
+            Assert.Equal("Ctrl+Alt+T", client.ActiveTriggerCanonical);
+            Assert.Null(client.ActiveContextTriggerCanonical);
+        }
+
+        // the desktop remembers only the main one, so the context one still has to be asked for
+        var remembering = new RecordingShortcutsTransport
+        {
+            OnListShortcuts = _ => (0u, [new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T")]),
+        };
+        await using (var client = new XdgPortalGlobalShortcutsClient(remembering, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, ct: ct));
+            Assert.Equal(0, remembering.BindShortcutsCount);
+        }
+        await using (var client = new XdgPortalGlobalShortcutsClient(remembering, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, contextBinding: context, ct: ct));
+            Assert.Equal(1, remembering.BindShortcutsCount);
+        }
+
+        // adding a context shortcut to an already-bound client without forceRebind still binds it
+        var addingContext = new RecordingShortcutsTransport();
+        await using (var client = new XdgPortalGlobalShortcutsClient(addingContext, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, forceRebind: false, ct: ct));
+            Assert.Equal(1, addingContext.BindShortcutsCount);
+            Assert.True(await client.EnsureRegisteredAsync(main, forceRebind: false, contextBinding: context, ct: ct));
+            Assert.Equal(2, addingContext.BindShortcutsCount);
+            Assert.Equal("Ctrl+Alt+K", client.ActiveContextTriggerCanonical);
+        }
+    }
+
+    [Fact]
+    public async Task PortalClient_RebindsContextShortcut_OnGnomeAndPortalV2_AndLeavesMainHealthyOnV1()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string mainId = XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId;
+        const string contextId = XdgPortalGlobalShortcutsClient.ContextShortcutId;
+        var (main, oldCtx, newCtx) = (ParseHotkey("Ctrl+Alt+T"), ParseHotkey("Ctrl+Alt+K"), ParseHotkey("Ctrl+Alt+J"));
+
+        // 1. GNOME v1: rewrites quick_translate_context in GSettings and rebinds on a fresh session.
+        var gnomeRebinder = new FakeGnomeRebinder
+        {
+            StoredGVariant =
+                "[('quick_translate', {'shortcuts': <['<Control><Alt>t']>, 'description': <'Quick translate'>}), " +
+                "('quick_translate_context', {'shortcuts': <['<Control><Alt>k']>, 'description': <'Context'>})]",
+        };
+        var gnomeTransport = new RecordingShortcutsTransport
+        {
+            PortalVersion = 1,
+            OnBindShortcuts = (_, _) =>
+            {
+                var ctxTrig = gnomeRebinder.StoredGVariant!.Contains("<Control><Alt>j", StringComparison.Ordinal)
+                    ? "Ctrl+Alt+J"
+                    : "Ctrl+Alt+K";
+                return (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", ctxTrig),
+                ]);
+            },
+        };
+        await using (var client = new XdgPortalGlobalShortcutsClient(gnomeTransport, _ => { }, null, gnomeRebinder))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, forceRebind: true, contextBinding: newCtx, ct: ct));
+            Assert.Equal(1, gnomeRebinder.UpdateCalls);
+            Assert.Equal("<Control><Alt>j", gnomeRebinder.LastGtkAccelerator);
+            Assert.Equal(("Ctrl+Alt+T", "Ctrl+Alt+J"), (client.ActiveTriggerCanonical, client.ActiveContextTriggerCanonical));
+            Assert.Equal(PortalRegistrationFailureKind.None, client.FailureKind);
+        }
+
+        // 2. Portal v2: opens native ConfigureShortcuts dialog for both a kept old trigger and a previously cleared ("") trigger.
+        foreach (var existingTrigger in new[] { oldCtx.Canonical, "" })
+        {
+            var v2Transport = new RecordingShortcutsTransport
+            {
+                PortalVersion = 2,
+                OnBindShortcuts = (_, _) => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", existingTrigger),
+                ]),
+            };
+            await using var client = new XdgPortalGlobalShortcutsClient(v2Transport, _ => { });
+            Assert.True(await client.EnsureRegisteredAsync(main, forceRebind: true, contextBinding: newCtx, ct: ct));
+            Assert.Equal(1, v2Transport.ConfigureShortcutsCount);
+            Assert.True(client.ContextRebindPendingViaDialog);
+            Assert.Equal(PortalRegistrationFailureKind.None, client.FailureKind);
+        }
+
+        // 3. Other v1 portal: context-only mismatch does not mark the main shortcut as DesktopKeptExistingShortcut.
+        var v1Transport = new RecordingShortcutsTransport
+        {
+            PortalVersion = 1,
+            OnBindShortcuts = (_, _) => (0u, [
+                new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                new PortalShortcutInfo(contextId, "Context", oldCtx.Canonical),
+            ]),
+        };
+        await using (var client = new XdgPortalGlobalShortcutsClient(v1Transport, _ => { }))
+        {
+            Assert.True(await client.EnsureRegisteredAsync(main, forceRebind: true, contextBinding: newCtx, ct: ct));
+            Assert.Equal(0, v1Transport.ConfigureShortcutsCount);
+            Assert.False(client.ContextRebindPendingViaDialog);
+            Assert.Equal(PortalRegistrationFailureKind.None, client.FailureKind);
+            Assert.Equal("Ctrl+Alt+K", client.ActiveContextTriggerCanonical);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandContextHotkey_BindsOnChange_AndIsTurnedOffWhenRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "",
+            };
+            var settingsService = new SettingsService(settings);
+            var transport = new RecordingShortcutsTransport();
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var service = new GlobalHotkeyService(
+                settingsService,
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(transport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                service.Attach(host);
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+                Assert.Single(Assert.Single(transport.BoundRequests));
+
+                settings.ContextHotkey = "Ctrl+Alt+K";
+                settingsService.Save();
+                await WaitFor(() => transport.BoundRequests.Count == 2);
+                Assert.Equal(2, transport.BoundRequests[1].Count);
+
+                transport.OnBindShortcuts = (_, _) =>
+                    transport.BoundRequests[^1].Count == 2 ? (1u, []) : (0u, transport.BoundRequests[^1]);
+                settings.ContextHotkey = "Ctrl+Alt+J";
+                settingsService.Save();
+                await WaitFor(() => settings.ContextHotkey == "" && service.IsWaylandHotkeyBound);
+                Assert.Equal(Loc.T("Services_Hotkey_ContextRegisterFailed", "Ctrl+Alt+J"), service.RegistrationError);
+
+                var binds = transport.BindShortcutsCount;
+                settingsService.Save();
+                Pump(4);
+                await Task.Delay(50, ct);
+                Assert.Equal(binds, transport.BindShortcutsCount);
+
+                // the desktop agrees, but gives only the main shortcut
+                transport.OnBindShortcuts = (_, _) => (0u, [transport.BoundRequests[^1][0]]);
+                settings.ContextHotkey = "Ctrl+Alt+M";
+                settingsService.Save();
+                await WaitFor(() => settings.ContextHotkey == "" && service.IsWaylandHotkeyBound);
+                Assert.Equal(Loc.T("Services_Hotkey_ContextRegisterFailed", "Ctrl+Alt+M"), service.RegistrationError);
+
+                // the user declines the keys: KDE still answers with the shortcut and an empty trigger, GNOME with none
+                foreach (var (hotkey, trigger) in new[] { ("Ctrl+Alt+N", ""), ("Ctrl+Alt+O", null) })
+                {
+                    transport.OnBindShortcuts = (_, _) =>
+                        (0u, [transport.BoundRequests[^1][0], transport.BoundRequests[^1][1] with { TriggerDescription = trigger }]);
+                    settings.ContextHotkey = hotkey;
+                    settingsService.Save();
+                    await WaitFor(() => service.RegistrationError == Loc.T("Services_Hotkey_WaylandNoContextKeys", hotkey));
+                    Assert.Equal(hotkey, settings.ContextHotkey);
+                }
+
+                // the user assigns keys in the system settings, in a form Hakata cannot read
+                transport.RaiseShortcutsChanged(
+                    new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{transport.CreateSessionCount}"),
+                    [transport.BoundRequests[^1][0], transport.BoundRequests[^1][1] with { TriggerDescription = "Strg+Alt+O" }]);
+                await WaitFor(() => service.RegistrationError is null);
+                Assert.Equal("Ctrl+Alt+O", settings.ContextHotkey);
+
+                // if the desktop reports the same shortcut as the main one, do not corrupt settings with a duplicate
+                transport.RaiseShortcutsChanged(
+                    new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{transport.CreateSessionCount}"),
+                    [transport.BoundRequests[^1][0], transport.BoundRequests[^1][1] with { TriggerDescription = "Ctrl+Alt+T" }]);
+                Pump(4);
+                Assert.Equal("Ctrl+Alt+O", settings.ContextHotkey);
+
+                // swapping main and context shortcuts in the desktop dialog syncs both cleanly
+                transport.RaiseShortcutsChanged(
+                    new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{transport.CreateSessionCount}"),
+                    [
+                        transport.BoundRequests[^1][0] with { TriggerDescription = "Ctrl+Alt+O" },
+                        transport.BoundRequests[^1][1] with { TriggerDescription = "Ctrl+Alt+T" },
+                    ]);
+                await WaitFor(() => settings.GlobalHotkey == "Ctrl+Alt+O" && settings.ContextHotkey == "Ctrl+Alt+T");
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
     [AvaloniaFact]
     public async Task GlobalHotkeyService_WaylandReEnablingAfterDisabledStartup_RebindsPersistedShortcut()
     {
@@ -1249,6 +1491,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
                 OnboardingCompleted = true,
                 GlobalHotkeyEnabled = false,
                 GlobalHotkey = "Ctrl+Alt+X",
+                ContextHotkey = "", // the default on Wayland
             };
             var settingsService = new SettingsService(settings);
 
@@ -1607,9 +1850,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
 
             var (bindResp, _) = await transport.BindShortcutsAsync(
                 session.Value,
-                XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId,
-                "Quick translate",
-                "CTRL+ALT+t",
+                [new PortalShortcutInfo(XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId, "Quick translate", "CTRL+ALT+t")],
                 "",
                 "req_2",
                 ct);
@@ -1634,6 +1875,7 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
                 OnboardingCompleted = true,
                 GlobalHotkeyEnabled = true,
                 GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "", // the default on Wayland
                 Providers =
                 [
                     new ProviderConfig

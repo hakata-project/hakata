@@ -129,6 +129,7 @@ internal sealed class QuickTranslateCoordinator
     }
 
     internal QuickTranslateWindow? QuickPopup => quickPopup;
+    internal QuickStatusToastWindow? QuickToast => quickToast;
 
     internal bool CanOpen =>
         !isClosed() &&
@@ -323,6 +324,17 @@ internal sealed class QuickTranslateCoordinator
             CancelActivePastes();
             quickToast?.Close();
             quickToast = null;
+            if (trigger.AsContext && openPopup.DataContext is QuickTranslateViewModel openVm)
+            {
+                if (openPopup.IsActive && !openVm.HasContext && !string.IsNullOrWhiteSpace(openVm.SourceText))
+                    openVm.UseAsContextCommand.Execute(null);
+                else if (openPopup.IsActive || openVm.IsPinned)
+                {
+                    if (trigger.ShellWindowId is > 0) // Wayland: pressed in another app, so the reply goes there
+                        RememberTarget(openVm, trigger);
+                    openVm.LoadContext("", openVm.TargetWindow, preserveSession: true);
+                }
+            }
             if (!string.IsNullOrWhiteSpace(trigger.ActivationToken))
                 WaylandActivationHelper.ActivateWindow(openPopup, trigger.ActivationToken);
             else
@@ -348,6 +360,7 @@ internal sealed class QuickTranslateCoordinator
             !IsMacOsAccessibilityGranted();
         var waylandClipboardCopyMode = isNativeWayland && trigger.TargetWindow == IntPtr.Zero;
         var usePasteResult =
+            !trigger.AsContext &&
             settingsService.Settings.QuickTranslateAction == QuickTranslateAction.PasteResult &&
             !string.IsNullOrWhiteSpace(trigger.Text) &&
             (trigger.TargetWindow != IntPtr.Zero || (isNativeWayland && trigger.ShellWindowId != 0)) &&
@@ -383,8 +396,18 @@ internal sealed class QuickTranslateCoordinator
         {
             if (usePasteResult)
             {
+                var hasPinnedContext = false;
+                if (TryGetPinnedPopup(out _, out var pinnedWithContext) && pinnedWithContext.HasContext)
+                {
+                    vm.CopyContextFrom(pinnedWithContext);
+                    hasPinnedContext = vm.WillSendContext;
+                }
+                var pastedToastText = hasPinnedContext
+                    ? Loc.T("Quick_ToastPastedWithContext")
+                    : Loc.T("Quick_ToastPasted");
                 toast = OpenToast(
-                    Loc.T("Quick_ToastTranslating"), trigger.CursorPosition, trigger.ShellWindowId, out var toastPlacement);
+                    hasPinnedContext ? Loc.T("Quick_ToastTranslatingWithContext") : Loc.T("Quick_ToastTranslating"),
+                    trigger.CursorPosition, trigger.ShellWindowId, out var toastPlacement);
                 var busyToast = toast;
                 hotkeyService!.KeepOverFullScreenViaShell(toastPlacement, () => busyToast.BusyText);
 
@@ -430,7 +453,7 @@ internal sealed class QuickTranslateCoordinator
                     if (shellPasteResult == ShellPasteResult.Pasted)
                     {
                         keepToast = true;
-                        FinishToast(toast, Loc.T("Quick_ToastPasted"));
+                        FinishToast(toast, pastedToastText);
                         return;
                     }
                     if (shellPasteResult == ShellPasteResult.NotPasted)
@@ -466,7 +489,7 @@ internal sealed class QuickTranslateCoordinator
                                 return;
                             keepToast = true;
                             var toastText = pastedViaShell
-                                ? Loc.T("Quick_ToastPasted")
+                                ? pastedToastText
                                 : isMacOsClipboardCopyMode
                                     ? ResolveMacOsAccessibilityCopiedToast()
                                     : Loc.T("Quick_ToastCopiedWayland");
@@ -494,7 +517,7 @@ internal sealed class QuickTranslateCoordinator
                         if (pasted)
                         {
                             keepToast = true;
-                            FinishToast(toast, Loc.T("Quick_ToastPasted"));
+                            FinishToast(toast, pastedToastText);
                             return;
                         }
                         ReportPasteFailure(vm);
@@ -552,9 +575,17 @@ internal sealed class QuickTranslateCoordinator
         if (!preserveExisting)
         {
             RememberTarget(vm, trigger);
-            vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession: true);
+            LoadTrigger(vm, trigger, preserveSession: true);
         }
         ActivatePopup(popup, trigger.ActivationToken);
+    }
+
+    static void LoadTrigger(QuickTranslateViewModel vm, QuickTranslateTrigger trigger, bool preserveSession)
+    {
+        if (trigger.AsContext)
+            vm.LoadContext(trigger.Text, trigger.TargetWindow, preserveSession);
+        else
+            vm.LoadTrigger(trigger.Text, trigger.TargetWindow, preserveSession);
     }
 
     void RememberTarget(QuickTranslateViewModel vm, QuickTranslateTrigger trigger)
@@ -675,7 +706,7 @@ internal sealed class QuickTranslateCoordinator
         else
             popup.PositionNearCursor(trigger.CursorPosition);
         if (startTranslation)
-            vm.LoadTrigger(trigger.Text, trigger.TargetWindow);
+            LoadTrigger(vm, trigger, preserveSession: false);
         ActivatePopup(popup, trigger.ActivationToken);
     }
 

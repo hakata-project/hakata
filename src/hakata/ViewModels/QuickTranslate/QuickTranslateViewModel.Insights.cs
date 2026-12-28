@@ -70,11 +70,11 @@ public sealed partial class QuickTranslateViewModel
             if (!InsightsVisible && !IsOutputStale && Insights.Count > 0)
             {
                 var edited = Insights.Count(i => i is { CanRevertWord: true });
-                return edited > 0
+                return FormatShortcut(edited > 0
                     ? Loc.T("Workspace_InsightsTipReadyEdited", Insights.Count, edited)
-                    : Loc.T("Workspace_InsightsTipReady", Insights.Count);
+                    : Loc.T("Workspace_InsightsTipReady", Insights.Count));
             }
-            return Loc.T("Workspace_InsightsTipShortcut");
+            return FormatShortcut(Loc.T("Workspace_InsightsTipShortcut"));
         }
     }
 
@@ -346,7 +346,7 @@ public sealed partial class QuickTranslateViewModel
         var entry = lastEntry;
         var isRescan = forceRefresh || hasFullInsightsScan;
         var myGen = ++insightsGen;
-        var reqOptions = BuildQuickInsightOptions(fromIso, toIso, focusPhrase, focusIsFromOutput);
+        var reqOptions = BuildQuickInsightOptions(fromIso, toIso, route, focusPhrase, focusIsFromOutput);
 
         // On a refresh the old insights and the shown word stay until the new ones arrive: the request may fail.
         if (forceRefresh) InsightPick = null;
@@ -360,7 +360,7 @@ public sealed partial class QuickTranslateViewModel
 
         try
         {
-            var fetched = await BilledQuickAsync(entry, source + output, route, onUsage => coordinator.InsightsAsync(
+            var fetched = await BilledQuickAsync(entry, (reqOptions.ReferenceText ?? "") + source + output, route, onUsage => coordinator.InsightsAsync(
                 source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: reqOptions));
 
             if (disposed || myGen != insightsGen) return;
@@ -600,7 +600,7 @@ public sealed partial class QuickTranslateViewModel
         var entry = lastEntry;
         var myGen = ++insightsGen;
         var (fromIso, toIso) = InsightLanguages();
-        var options = InsightVariants.BuildRequest(BuildQuickInsightOptions(fromIso, toIso), insight, steering);
+        var options = InsightVariants.BuildRequest(BuildQuickInsightOptions(fromIso, toIso, route), insight, steering);
         var addedCount = 0;
         Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
         IsError = false;
@@ -608,7 +608,7 @@ public sealed partial class QuickTranslateViewModel
         InsightsBusy = true;
         try
         {
-            var fetched = await BilledQuickAsync(entry, source + output, route, onUsage => coordinator.InsightsAsync(
+            var fetched = await BilledQuickAsync(entry, (options.ReferenceText ?? "") + source + output, route, onUsage => coordinator.InsightsAsync(
                 source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: options));
 
             if (disposed || myGen != insightsGen) return 0;
@@ -708,14 +708,19 @@ public sealed partial class QuickTranslateViewModel
     }
 
     InsightRequestOptions BuildQuickInsightOptions(
-        string from, string to, string? focusPhrase = null, bool focusIsFromOutput = false) => new(
-        MaxWords: settings.InsightsMaxWords,
-        VariantsPerWord: settings.InsightsVariantsPerWord,
-        ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
-            settings.InsightsExplanationLanguage, from, to, Loc.Instance.CurrentCode),
-        FocusPhrase: focusPhrase,
-        FocusIsFromOutput: focusIsFromOutput,
-        StyleContext: Prompts.FormatInsightStyleContext(SelectedPreset?.Options));
+        string from, string to, ProviderRoute route, string? focusPhrase = null, bool focusIsFromOutput = false)
+    {
+        var referenceText = HasContext ? PrepareReferenceTextForRoute(route.BaseUrl, updateNotice: false) : "";
+        return new InsightRequestOptions(
+            MaxWords: settings.InsightsMaxWords,
+            VariantsPerWord: settings.InsightsVariantsPerWord,
+            ExplanationLanguage: Prompts.ResolveInsightExplanationLanguage(
+                settings.InsightsExplanationLanguage, from, to, Loc.Instance.CurrentCode),
+            FocusPhrase: focusPhrase,
+            FocusIsFromOutput: focusIsFromOutput,
+            StyleContext: Prompts.FormatInsightStyleContext(SelectedPreset?.Options),
+            ReferenceText: referenceText.Length > 0 ? referenceText : null);
+    }
 
     Task<T> BilledQuickAsync<T>(HistoryEntry? entry, string sent, ProviderRoute route, Func<Action<TokenUsage>, Task<T>> send) =>
         TranslationCoordinator.BilledAsync(send, _ => TokenUsage.EstimatedFor(sent, ""), usage => BillQuickExtra(entry, usage, route));

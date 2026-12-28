@@ -2,6 +2,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.ViewModels;
 using Material.Icons;
@@ -10,66 +11,91 @@ namespace Hakata.Views.Settings;
 
 public partial class QuickTranslatePage : UserControl
 {
-    bool isRecordingHotkey;
-    bool recordButtonPressed;
+    /// <summary>A hotkey on this page: the box that shows it, its record button and the setting behind them.</summary>
+    sealed record HotkeyField(
+        TextBox Box,
+        IconButton RecordButton,
+        Func<SettingsViewModel, string> Get,
+        Action<SettingsViewModel, string> Set,
+        bool CanType,
+        Func<bool, string> PlaceholderKey);
+
+    readonly HotkeyField globalField;
+    readonly HotkeyField contextField;
+    HotkeyField? recording;
+    HotkeyField? pressedField;
     string? savedHotkeyText;
     SettingsViewModel? recordingVm;
     Window? subscribedWindow;
 
-    internal bool IsRecordingHotkey => isRecordingHotkey;
+    internal bool IsRecordingHotkey => recording is not null;
 
     public QuickTranslatePage()
     {
         InitializeComponent();
-        GlobalHotkeyBox.AddHandler(KeyDownEvent, OnHotkeyBoxKeyDown, RoutingStrategies.Tunnel);
-        RecordHotkeyButton.AddHandler(PointerPressedEvent, (_, _) => recordButtonPressed = true, RoutingStrategies.Tunnel);
-        RecordHotkeyButton.AddHandler(PointerReleasedEvent, (_, _) => recordButtonPressed = false, RoutingStrategies.Tunnel);
-        RecordHotkeyButton.AddHandler(PointerCaptureLostEvent, (_, _) =>
-        {
-            recordButtonPressed = false;
-            if (!isRecordingHotkey) return;
-            if (GlobalHotkeyBox.IsFocused || GlobalHotkeyBox.IsKeyboardFocusWithin) return;
-            // Dragging off the Cancel button releases pointer capture while keeping focus on the button;
-            // restore focus to GlobalHotkeyBox so recording stays responsive to chords and Escape.
-            if (RecordHotkeyButton.IsFocused || RecordHotkeyButton.IsKeyboardFocusWithin)
-            {
-                if (!RecordHotkeyButton.IsPointerOver)
-                    GlobalHotkeyBox.Focus();
-            }
-            else
-            {
-                StopRecording(restorePrevious: true);
-            }
-        }, RoutingStrategies.Tunnel);
-        RecordHotkeyButton.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (isRecordingHotkey && (e.Key == Key.Escape || e.PhysicalKey == PhysicalKey.Escape))
-            {
-                e.Handled = true;
-                StopRecording(restorePrevious: true);
-            }
-        }, RoutingStrategies.Tunnel);
-        RecordHotkeyButton.LostFocus += (_, _) =>
-        {
-            if (isRecordingHotkey && !GlobalHotkeyBox.IsFocused && !GlobalHotkeyBox.IsKeyboardFocusWithin)
-                StopRecording(restorePrevious: true);
-        };
+        globalField = new HotkeyField(GlobalHotkeyBox, RecordHotkeyButton,
+            vm => vm.GlobalHotkey, (vm, hotkey) => vm.GlobalHotkey = hotkey, CanType: true,
+            isMacOs => isMacOs ? "Settings_Display_Shortcut_Placeholder_MacOs" : "Settings_Display_Shortcut_Placeholder");
+        contextField = new HotkeyField(ContextHotkeyBox, RecordContextHotkeyButton,
+            vm => vm.ContextHotkey, (vm, hotkey) => vm.ContextHotkey = hotkey, CanType: false,
+            _ => "Settings_Display_ContextShortcut_Off");
+        AttachRecorder(globalField);
+        AttachRecorder(contextField);
         GlobalHotkeyBox.LostFocus += (_, _) =>
         {
-            if (isRecordingHotkey && !recordButtonPressed &&
-                !RecordHotkeyButton.IsFocused && !RecordHotkeyButton.IsKeyboardFocusWithin)
-                StopRecording(restorePrevious: true);
-            else if (!isRecordingHotkey && DataContext is SettingsViewModel vm)
+            if (recording != globalField && DataContext is SettingsViewModel vm)
                 vm.CommitGlobalHotkeyDisplay();
         };
         AttachedToVisualTree += (_, _) => AttachWindowActivation();
         DetachedFromVisualTree += (_, _) =>
         {
             DetachWindowActivation();
-            if (isRecordingHotkey)
-                StopRecording(restorePrevious: true);
+            StopRecording(restorePrevious: true);
         };
         Loc.SubscribeWeak(this, static p => p.RefreshHotkeyLabels());
+    }
+
+    void AttachRecorder(HotkeyField field)
+    {
+        var (box, button) = (field.Box, field.RecordButton);
+        box.AddHandler(KeyDownEvent, OnHotkeyBoxKeyDown, RoutingStrategies.Tunnel);
+        button.AddHandler(PointerPressedEvent, (_, _) => pressedField = field, RoutingStrategies.Tunnel);
+        button.AddHandler(PointerReleasedEvent, (_, _) => pressedField = null, RoutingStrategies.Tunnel);
+        button.AddHandler(PointerCaptureLostEvent, (_, _) =>
+        {
+            pressedField = null;
+            if (recording != field) return;
+            if (box.IsFocused || box.IsKeyboardFocusWithin) return;
+            // Dragging off the Cancel button releases pointer capture while keeping focus on the button;
+            // restore focus to the box so recording stays responsive to chords and Escape.
+            if (button.IsFocused || button.IsKeyboardFocusWithin)
+            {
+                if (!button.IsPointerOver)
+                    box.Focus();
+            }
+            else
+            {
+                StopRecording(restorePrevious: true);
+            }
+        }, RoutingStrategies.Tunnel);
+        button.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (recording == field && (e.Key == Key.Escape || e.PhysicalKey == PhysicalKey.Escape))
+            {
+                e.Handled = true;
+                StopRecording(restorePrevious: true);
+            }
+        }, RoutingStrategies.Tunnel);
+        button.LostFocus += (_, _) =>
+        {
+            if (recording == field && !box.IsFocused && !box.IsKeyboardFocusWithin)
+                StopRecording(restorePrevious: true);
+        };
+        box.LostFocus += (_, _) =>
+        {
+            if (recording == field && pressedField != field && !button.IsFocused && !button.IsKeyboardFocusWithin)
+                StopRecording(restorePrevious: true);
+        };
     }
 
     void AttachWindowActivation()
@@ -103,75 +129,75 @@ public partial class QuickTranslatePage : UserControl
 
     void RefreshHotkeyLabels()
     {
-        var isMacOs = (DataContext as SettingsViewModel)?.IsMacOs ?? OperatingSystem.IsMacOS();
-        GlobalHotkeyBox.PlaceholderText = isRecordingHotkey
-            ? Loc.T("Settings_Display_Shortcut_Recording")
-            : Loc.T(isMacOs ? "Settings_Display_Shortcut_Placeholder_MacOs" : "Settings_Display_Shortcut_Placeholder");
-        RecordHotkeyButton.Label = isRecordingHotkey
-            ? Loc.T("Common_Cancel")
-            : Loc.T("Settings_Display_Shortcut_Record");
+        RefreshLabels(globalField);
+        RefreshLabels(contextField);
     }
 
-    void OnRecordHotkeyClick(object? sender, RoutedEventArgs e)
+    void RefreshLabels(HotkeyField field)
     {
-        recordButtonPressed = false;
-        if (isRecordingHotkey)
+        var isMacOs = (recordingVm ?? DataContext as SettingsViewModel)?.IsMacOs ?? OperatingSystem.IsMacOS();
+        var isRecording = recording == field;
+        field.Box.PlaceholderText = Loc.T(isRecording ? "Settings_Display_Shortcut_Recording" : field.PlaceholderKey(isMacOs));
+        field.RecordButton.Label = Loc.T(isRecording ? "Common_Cancel" : "Settings_Display_Shortcut_Record");
+        field.RecordButton.Icon = isRecording ? MaterialIconKind.Stop : MaterialIconKind.KeyboardOutline;
+    }
+
+    void OnRecordHotkeyClick(object? sender, RoutedEventArgs e) => ToggleRecording(globalField);
+    void OnRecordContextHotkeyClick(object? sender, RoutedEventArgs e) => ToggleRecording(contextField);
+
+    void ToggleRecording(HotkeyField field)
+    {
+        pressedField = null;
+        if (recording == field)
         {
             StopRecording(restorePrevious: true);
             return;
         }
-        StartRecording();
+        StopRecording(restorePrevious: true);
+        StartRecording(field);
     }
 
-    void StartRecording()
+    void StartRecording(HotkeyField field)
     {
-        isRecordingHotkey = true;
+        recording = field;
         if (DataContext is SettingsViewModel vm)
         {
             recordingVm = vm;
-            savedHotkeyText = vm.GlobalHotkey;
+            savedHotkeyText = field.Get(vm);
             vm.SuspendGlobalHotkey();
         }
         else
         {
-            savedHotkeyText = GlobalHotkeyBox.Text;
+            savedHotkeyText = field.Box.Text;
         }
-        GlobalHotkeyBox.IsReadOnly = true;
-        GlobalHotkeyBox.Text = "";
-        GlobalHotkeyBox.PlaceholderText = Loc.T("Settings_Display_Shortcut_Recording");
-        RecordHotkeyButton.Icon = MaterialIconKind.Stop;
-        RecordHotkeyButton.Label = Loc.T("Common_Cancel");
-        GlobalHotkeyBox.Focus();
+        field.Box.IsReadOnly = true;
+        field.Box.Text = "";
+        RefreshLabels(field);
+        field.Box.Focus();
     }
 
     void StopRecording(bool restorePrevious)
     {
-        var wasRecording = isRecordingHotkey;
+        if (recording is not { } field) return;
         var vm = recordingVm ?? DataContext as SettingsViewModel;
-        var isMacOs = vm?.IsMacOs ?? OperatingSystem.IsMacOS();
-        isRecordingHotkey = false;
-        GlobalHotkeyBox.IsReadOnly = false;
-        GlobalHotkeyBox.PlaceholderText = Loc.T(isMacOs
-            ? "Settings_Display_Shortcut_Placeholder_MacOs"
-            : "Settings_Display_Shortcut_Placeholder");
-        RecordHotkeyButton.Icon = MaterialIconKind.KeyboardOutline;
-        RecordHotkeyButton.Label = Loc.T("Settings_Display_Shortcut_Record");
+        recording = null;
+        field.Box.IsReadOnly = !field.CanType;
+        RefreshLabels(field);
         if (restorePrevious && savedHotkeyText is not null)
         {
             if (vm is not null)
-                vm.GlobalHotkey = savedHotkeyText;
+                field.Set(vm, savedHotkeyText);
             else
-                GlobalHotkeyBox.Text = savedHotkeyText;
+                field.Box.Text = savedHotkeyText;
         }
         savedHotkeyText = null;
         recordingVm = null;
-        if (wasRecording)
-            vm?.ResumeGlobalHotkey();
+        vm?.ResumeGlobalHotkey();
     }
 
     void OnHotkeyBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!isRecordingHotkey) return;
+        if (recording is not { } field) return;
 
         e.Handled = true;
         if (e.Key == Key.Escape || e.PhysicalKey == PhysicalKey.Escape)
@@ -188,9 +214,9 @@ public partial class QuickTranslatePage : UserControl
 
         savedHotkeyText = null;
         if (DataContext is SettingsViewModel vm)
-            vm.GlobalHotkey = canonical;
+            field.Set(vm, canonical);
         else
-            GlobalHotkeyBox.Text = canonical;
+            field.Box.Text = canonical;
         StopRecording(restorePrevious: false);
     }
 

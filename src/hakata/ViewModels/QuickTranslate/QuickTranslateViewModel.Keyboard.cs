@@ -23,13 +23,13 @@ public sealed partial class QuickTranslateViewModel
     {
         if (key == ShortcutKey.Escape) return true;
         if (!TryResolveModifiers(ctrl, alt, meta, isMacOsOverride, out var primary)) return false;
-        if (primary && !shift && key is ShortcutKey.Enter or ShortcutKey.O or ShortcutKey.I
+        if (primary && !shift && key is ShortcutKey.Enter or ShortcutKey.O or ShortcutKey.I or ShortcutKey.K
             or ShortcutKey.Digit0 or ShortcutKey.Digit1 or ShortcutKey.Digit2 or ShortcutKey.Digit3)
             return true;
-        if (primary && shift && key is ShortcutKey.C or ShortcutKey.S)
+        if (primary && shift && key is ShortcutKey.C or ShortcutKey.S or ShortcutKey.Enter or ShortcutKey.K)
             return true;
         if (!primary && !shift && key == ShortcutKey.Enter && allowBareEnter)
-            return !IsBusy && !IsInserting && (CanInsert || HasOutput);
+            return !IsBusy && !IsInserting && (CanInsert || CanCopy);
         return false;
     }
 
@@ -54,6 +54,18 @@ public sealed partial class QuickTranslateViewModel
             return true;
         }
 
+        if (primary && shift && key == ShortcutKey.Enter)
+        {
+            if (!IsBusy && !IsInserting && !IsOutputOfAnotherText)
+            {
+                if (CanInsert)
+                    await InsertCommand.ExecuteAsync(null);
+                else if (CanCopy)
+                    CopyCommand.Execute(null);
+            }
+            return true;
+        }
+
         if (primary && shift && key == ShortcutKey.C)
         {
             if (HasOutput) CopyCommand.Execute(null);
@@ -69,6 +81,19 @@ public sealed partial class QuickTranslateViewModel
         if (primary && !shift && key == ShortcutKey.O)
         {
             if (CanOpenInMain) OpenInMainCommand.Execute(null);
+            return true;
+        }
+
+        if (primary && !shift && key == ShortcutKey.K)
+        {
+            UseAsContextCommand.Execute(null);
+            return true;
+        }
+
+        if (primary && shift && key == ShortcutKey.K)
+        {
+            if (HasContext && HasSource) AppendToContextCommand.Execute(null);
+            else UseAsContextCommand.Execute(null);
             return true;
         }
 
@@ -110,7 +135,7 @@ public sealed partial class QuickTranslateViewModel
                 await InsertCommand.ExecuteAsync(null);
                 return true;
             }
-            if (HasOutput)
+            if (CanCopy)
             {
                 CopyCommand.Execute(null);
                 return true;
