@@ -2097,11 +2097,20 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
     <value>Revenir à Équilibré (0.2)</value>
   </data>
+  <data name="Settings_Models_LocalSplitThreshold_AutoName" xml:space="preserve">
+    <value>Seuil de découpage pour les modèles locaux en caractères</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Desc" xml:space="preserve">
+    <value>S’applique aux modèles de cet ordinateur lorsqu’il est inférieur au seuil général. Ollama ne donne souvent que 4096 tokens de contexte à un modèle ; augmentez-le si le vôtre en a plus.</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Title" xml:space="preserve">
+    <value>Seuil de découpage pour les modèles locaux</value>
+  </data>
   <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
     <value>Seuil de découpage en caractères</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
-    <value>Nombre de caractères au-delà duquel le découpage automatique démarre (à baisser pour les petites fenêtres de contexte locales)</value>
+    <value>Nombre de caractères au-delà duquel le découpage automatique démarre (à baisser pour un modèle à petit contexte sur un autre ordinateur)</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
     <value>Seuil de découpage</value>

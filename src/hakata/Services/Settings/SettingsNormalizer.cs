@@ -116,6 +116,7 @@ internal static class SettingsNormalizer
         settings.Temperature = AppSettings.ClampTemperature(settings.Temperature);
         settings.MaxTokens = Math.Max(0, settings.MaxTokens);
         settings.ChunkThreshold = settings.ChunkThreshold <= 0 ? 0 : Math.Clamp(settings.ChunkThreshold, 500, 1_000_000);
+        settings.LocalChunkThreshold = Math.Clamp(settings.LocalChunkThreshold, 500, 1_000_000);
         settings.ProxyUrl = settings.ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders ??= [];
         settings.CustomHeaders.RemoveAll(h => h is null || string.IsNullOrWhiteSpace(h.Name));

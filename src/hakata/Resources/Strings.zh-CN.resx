@@ -2097,11 +2097,20 @@
   <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
     <value>恢复为“均衡” (0.2)</value>
   </data>
+  <data name="Settings_Models_LocalSplitThreshold_AutoName" xml:space="preserve">
+    <value>本地模型的拆分阈值（字符数）</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Desc" xml:space="preserve">
+    <value>低于通用阈值时，适用于本机上的模型。Ollama 通常只为模型提供 4096 个 token 的上下文；如果您的模型上下文更大，可调高此值。</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Title" xml:space="preserve">
+    <value>本地模型的拆分阈值</value>
+  </data>
   <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
     <value>拆分阈值（字符数）</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
-    <value>超过该字符数后触发自动拆分（本地小上下文窗口模型可调低此值）</value>
+    <value>超过该字符数后触发自动拆分（其他计算机上的小上下文窗口模型可调低此值）</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
     <value>拆分阈值</value>

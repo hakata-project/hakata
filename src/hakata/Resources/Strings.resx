@@ -2097,11 +2097,20 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
     <value>Back to Balanced (0.2)</value>
   </data>
+  <data name="Settings_Models_LocalSplitThreshold_AutoName" xml:space="preserve">
+    <value>Split threshold for local models in characters</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Desc" xml:space="preserve">
+    <value>Applies to models on this computer when it is lower than the general threshold. Ollama often gives a model only 4096 tokens of context; raise this if yours has more.</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Title" xml:space="preserve">
+    <value>Split threshold for local models</value>
+  </data>
   <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
     <value>Split threshold in characters</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
-    <value>Characters above which auto-splitting starts (lower for small local context windows)</value>
+    <value>Characters above which auto-splitting starts (lower for a small-context model on another computer)</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
     <value>Split threshold</value>

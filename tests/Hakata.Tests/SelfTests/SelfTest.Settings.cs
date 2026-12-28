@@ -1615,6 +1615,7 @@ public partial class SelfTest
         vm2.Temperature = null;
         vm2.MaxTokens = null;
         vm2.ChunkThreshold = null;
+        vm2.LocalChunkThreshold = null;
         vm2.SaveCommand.Execute(null);
         Assert.Equal(0, settings.SpeechPricePerMinute);
         Assert.Equal(20, settings.SoundCacheEntries);
@@ -2042,6 +2043,7 @@ public partial class SelfTest
         failVm.Temperature = null;
         failVm.MaxTokens = null;
         failVm.ChunkThreshold = null;
+        failVm.LocalChunkThreshold = null;
         failVm.SidebarWidth = null;
 
         failVm.SaveCommand.Execute(null);
@@ -2056,6 +2058,7 @@ public partial class SelfTest
         Assert.Equal(0.2m, failVm.Temperature);
         Assert.Equal(4096m, failVm.MaxTokens);
         Assert.Equal((decimal)TextChunker.LongInputThreshold, failVm.ChunkThreshold);
+        Assert.Equal((decimal)TextChunker.LocalLongInputThreshold, failVm.LocalChunkThreshold);
         Assert.Equal((decimal)AppSettings.DefaultSidebarWidth, failVm.SidebarWidth);
     });
 
@@ -2226,6 +2229,7 @@ public partial class SelfTest
         boundVm.Temperature = -2m;
         boundVm.MaxTokens = -50m;
         boundVm.ChunkThreshold = 100m;
+        boundVm.LocalChunkThreshold = 100m;
         boundVm.SidebarWidth = 10m;
 
         boundVm.SaveCommand.Execute(null);
@@ -2241,6 +2245,7 @@ public partial class SelfTest
         Assert.Equal(0.0, boundSettings.Temperature);
         Assert.Equal(1, boundSettings.MaxTokens);
         Assert.Equal(500, boundSettings.ChunkThreshold);
+        Assert.Equal(500, boundSettings.LocalChunkThreshold);
         Assert.Equal(AppSettings.MinSidebarWidth, boundSettings.SidebarWidth);
 
         boundVm.SpeechPricePerMinute = decimal.MaxValue;
@@ -2254,6 +2259,7 @@ public partial class SelfTest
         boundVm.Temperature = 999m;
         boundVm.MaxTokens = 99_999_999_999m;
         boundVm.ChunkThreshold = 99_999_999m;
+        boundVm.LocalChunkThreshold = 99_999_999m;
         boundVm.SidebarWidth = 99_999m;
 
         boundVm.SaveCommand.Execute(null);
@@ -2269,6 +2275,7 @@ public partial class SelfTest
         Assert.Equal(2.0, boundSettings.Temperature);
         Assert.Equal(int.MaxValue, boundSettings.MaxTokens);
         Assert.Equal(1_000_000, boundSettings.ChunkThreshold);
+        Assert.Equal(1_000_000, boundSettings.LocalChunkThreshold);
         Assert.Equal(AppSettings.MaxSidebarWidth, boundSettings.SidebarWidth);
         Assert.Equal((decimal)int.MaxValue, boundVm.MaxTokens);
         Assert.Equal(1_000_000m, boundVm.ChunkThreshold);

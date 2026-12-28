@@ -2097,11 +2097,20 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
     <value>Volver a Equilibrado (0.2)</value>
   </data>
+  <data name="Settings_Models_LocalSplitThreshold_AutoName" xml:space="preserve">
+    <value>Umbral de división para modelos locales en caracteres</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Desc" xml:space="preserve">
+    <value>Se aplica a los modelos de este equipo cuando es inferior al umbral general. Ollama suele dar a un modelo solo 4096 tokens de contexto; auméntalo si el tuyo tiene más.</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Title" xml:space="preserve">
+    <value>Umbral de división para modelos locales</value>
+  </data>
   <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
     <value>Umbral de división en caracteres</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
-    <value>Caracteres a partir de los cuales empieza la división automática (bájalo para ventanas de contexto locales pequeñas)</value>
+    <value>Caracteres a partir de los cuales empieza la división automática (bájalo para un modelo de contexto pequeño en otro equipo)</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
     <value>Umbral de división</value>

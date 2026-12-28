@@ -805,7 +805,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
          !string.IsNullOrWhiteSpace(OutputText) && !Speak.IsExporting && HasSoundRoute);
 
     /// <summary>Long inputs are automatically split into chunks with context preserved across parts.</summary>
-    public bool IsLongInput => settings.ChunkThreshold > 0 && (InputText?.Length ?? 0) > settings.ChunkThreshold;
+    public bool IsLongInput =>
+        settings.ChunkThresholdFor(ActiveRoute) is > 0 and var threshold && (InputText?.Length ?? 0) > threshold;
 
     partial void OnInputTextChanged(string? value)
     {

@@ -239,10 +239,16 @@ public partial class SelfTest
         Assert.True(vm.ChunkLongInput);
         Assert.Equal(TextChunker.LongInputThreshold, vm.ChunkThreshold);
 
-        // Lower threshold for local models
         vm.ChunkThreshold = 4000;
         vm.SaveCommand.Execute(null);
         Assert.Equal(4000, settings.ChunkThreshold);
+
+        // Local models have a threshold of their own
+        Assert.Equal(TextChunker.LocalLongInputThreshold, vm.LocalChunkThreshold);
+        vm.LocalChunkThreshold = 3000;
+        Assert.True(vm.IsDirty);
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(3000, settings.LocalChunkThreshold);
 
         // Turn off auto-splitting
         vm.ChunkLongInput = false;
@@ -256,6 +262,60 @@ public partial class SelfTest
         Assert.Equal(TextChunker.LongInputThreshold, vm2.ChunkThreshold);
         vm2.SaveCommand.Execute(null);
         Assert.Equal(TextChunker.LongInputThreshold, settings.ChunkThreshold);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434/v1", TextChunker.LongInputThreshold, 0, 5)]
+    [InlineData("https://api.example/v1", TextChunker.LongInputThreshold, 1, 0)]
+    [InlineData("http://localhost:11434/v1", 0, 1, 0)] // splitting is turned off
+    public async Task Coordinator_SplitsForLocalModelsEarlier(string baseUrl, int chunkThreshold, int wholeRequests, int partRequests)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-chunk-local-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                Providers =
+                [
+                    new ProviderConfig { Name = "default", BaseUrl = "https://default.example/v1", Model = "m" },
+                    new ProviderConfig { Name = "picked", BaseUrl = baseUrl, Model = "m" },
+                ],
+                ChunkThreshold = chunkThreshold,
+            };
+            using var history = new History(Path.Combine(dir, "history.db"));
+            var provider = new SingleChunkOnlyProvider();
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+
+            var source = string.Join("\n\n", Enumerable.Repeat(new string('a', 1000), 5));
+            await coordinator.TranslateAsync(source, "en", "de", QualityTier.Standard, _ => { },
+                routeOverride: settings.RouteFor("picked", "m"));
+
+            Assert.Equal(wholeRequests, provider.SingleCalls);
+            Assert.Equal(partRequests, provider.ChunkCalls);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ChunkThresholdForLocalRoute_IsNeverAboveTheGeneralOne()
+    {
+        var settings = new AppSettings
+        {
+            Providers = [new ProviderConfig { Name = "p", BaseUrl = "http://localhost:11434/v1", Model = "m" }],
+        };
+        var route = settings.Route(QualityTier.Standard);
+        Assert.Equal(TextChunker.LocalLongInputThreshold, settings.ChunkThresholdFor(route));
+
+        settings.ChunkThreshold = 2000; // lowered for a local model before it had a threshold of its own
+        Assert.Equal(2000, settings.ChunkThresholdFor(route));
+
+        settings.ChunkThreshold = TextChunker.LongInputThreshold;
+        settings.LocalChunkThreshold = 10_000; // a model with a larger context
+        Assert.Equal(10_000, settings.ChunkThresholdFor(route));
     }
 
     [Fact]

@@ -2097,11 +2097,20 @@
   <data name="Settings_Models_ResetTemperature_Tip" xml:space="preserve">
     <value>バランス (0.2) に戻す</value>
   </data>
+  <data name="Settings_Models_LocalSplitThreshold_AutoName" xml:space="preserve">
+    <value>ローカルモデルの分割のしきい値（文字数）</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Desc" xml:space="preserve">
+    <value>このコンピューター上のモデルに、全体のしきい値より低い場合に適用されます。Ollama の既定のコンテキストは 4096 トークンしかないことが多いため、お使いのモデルのコンテキストがそれより大きい場合は値を上げてください。</value>
+  </data>
+  <data name="Settings_Models_LocalSplitThreshold_Title" xml:space="preserve">
+    <value>ローカルモデルの分割のしきい値</value>
+  </data>
   <data name="Settings_Models_SplitThreshold_AutoName" xml:space="preserve">
     <value>分割のしきい値（文字数）</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Desc" xml:space="preserve">
-    <value>自動分割を開始する文字数（コンテキスト長が小さいローカルモデルでは低く設定してください）</value>
+    <value>自動分割を開始する文字数（別のコンピューター上のコンテキスト長が小さいモデルでは低く設定してください）</value>
   </data>
   <data name="Settings_Models_SplitThreshold_Title" xml:space="preserve">
     <value>分割のしきい値</value>

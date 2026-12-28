@@ -18,6 +18,10 @@ public sealed record ChunkContext(int Index, int Total, string? PreviousSourceTa
 public static partial class TextChunker
 {
     public const int LongInputThreshold = 20_000;
+    /// <summary>Ollama gives a model 4096 tokens by default on a GPU with less than 24 GB, and /v1 requests cannot ask for more.
+    /// The instructions, the text and its translation share them; what does not fit is dropped without an error.
+    /// Chinese takes the most tokens per character: 2400 characters fit, 3900 do not.</summary>
+    public const int LocalLongInputThreshold = 2_500;
     public const int DefaultMaxChunkChars = 12_000;
     public const int ContextTailChars = 400;
 

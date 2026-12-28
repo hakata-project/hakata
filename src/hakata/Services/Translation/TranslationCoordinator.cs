@@ -250,7 +250,7 @@ public sealed class TranslationCoordinator(
             ct.ThrowIfCancellationRequested();
 
             var effectiveOptions = optionsOverride ?? settings.Options;
-            var threshold = ChunkThreshold ?? settings.ChunkThreshold;
+            var threshold = ChunkThreshold ?? settings.ChunkThresholdFor(mainRoute);
             var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
             var chunks = threshold > 0 && text.Length > threshold
                 ? TextChunker.Split(text, maxChunkChars)

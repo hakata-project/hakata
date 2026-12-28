@@ -60,6 +60,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private decimal? maxTokens;
     [ObservableProperty] private bool chunkLongInput;
     [ObservableProperty] private decimal? chunkThreshold;
+    [ObservableProperty] private decimal? localChunkThreshold;
     [ObservableProperty] private string? proxyUrl;
     [ObservableProperty] private bool globalHotkeyEnabled;
     [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
@@ -255,7 +256,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars),
         nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage),
         nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
-        nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(ProxyUrl),
+        nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(LocalChunkThreshold), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(ContextHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
         nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
         nameof(SelectedQuickTranslateAction), nameof(QuickTranslatePinByDefault),
@@ -863,6 +864,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         maxTokens = Math.Max(0, settings.MaxTokens);
         chunkLongInput = settings.ChunkThreshold > 0;
         chunkThreshold = settings.ChunkThreshold > 0 ? Math.Max(500, settings.ChunkThreshold) : TextChunker.LongInputThreshold;
+        localChunkThreshold = settings.LocalChunkThreshold;
         proxyUrl = settings.ProxyUrl;
         foreach (var header in settings.CustomHeaders ?? [])
             CustomHeaders.Add(new CustomHeaderRow(this, header.Name, header.Value));

@@ -142,6 +142,7 @@ public sealed partial class SettingsViewModel
         settings.Temperature = Math.Clamp((double)(Temperature ?? 0.2m), 0.0, 2.0);
         settings.MaxTokens = LimitMaxTokens ? (int)Math.Clamp(MaxTokens ?? 4096m, 1m, int.MaxValue) : 0;
         settings.ChunkThreshold = ChunkLongInput ? (int)Math.Clamp(ChunkThreshold ?? TextChunker.LongInputThreshold, 500m, 1_000_000m) : 0;
+        settings.LocalChunkThreshold = (int)Math.Clamp(LocalChunkThreshold ?? TextChunker.LocalLongInputThreshold, 500m, 1_000_000m);
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;
@@ -257,6 +258,8 @@ public sealed partial class SettingsViewModel
                 MaxTokens = LimitMaxTokens ? settings.MaxTokens : 0m;
             if (ChunkThreshold is null || (ChunkLongInput && (ChunkThreshold < 500m || ChunkThreshold > 1_000_000m)))
                 ChunkThreshold = ChunkLongInput ? settings.ChunkThreshold : TextChunker.LongInputThreshold;
+            if (LocalChunkThreshold is null || LocalChunkThreshold < 500m || LocalChunkThreshold > 1_000_000m)
+                LocalChunkThreshold = settings.LocalChunkThreshold;
             if (SidebarWidth is null || SidebarWidth < (decimal)AppSettings.MinSidebarWidth || SidebarWidth > (decimal)AppSettings.MaxSidebarWidth)
                 SidebarWidth = (decimal)settings.SidebarWidth;
         }

@@ -240,6 +240,12 @@ public sealed class AppSettings
         double.IsFinite(value) ? Math.Clamp(value, 0.0, 2.0) : DefaultTemperature;
     public int MaxTokens { get; set; }
     public int ChunkThreshold { get; set; } = Services.TextChunker.LongInputThreshold;
+    public int LocalChunkThreshold { get; set; } = Services.TextChunker.LocalLongInputThreshold;
+
+    /// <summary>The length above which a text for <paramref name="route"/> is split, or 0 when splitting is off.</summary>
+    public int ChunkThresholdFor(ProviderRoute route) =>
+        SecretGuard.IsLocalEndpoint(route.BaseUrl) ? Math.Min(ChunkThreshold, LocalChunkThreshold) : ChunkThreshold;
+
     public string ProxyUrl { get; set; } = "";
     public List<CustomHeader> CustomHeaders { get; set; } = [];
 

@@ -80,6 +80,10 @@ public partial class SelfTest
         vm.IsStale = false;
         vm.InputText = new string('a', 20001);
         Assert.True(vm.IsLongInput, "viewmodel: long input is flagged");
+        vm.InputText = new string('a', 4001);
+        Assert.False(vm.IsLongInput, "viewmodel: a cloud model takes this text whole");
+        settings.Providers = [new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", Model = "m" }];
+        Assert.True(vm.IsLongInput, "viewmodel: a local model gets it in parts");
 
         var partial = coordinator.Commit("hi", "halb", "en", "de");
         Assert.True(history.Entries[0] == partial && partial.Output == "halb", "viewmodel: cancelled run keeps its partial output");

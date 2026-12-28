@@ -277,6 +277,16 @@
                              Value="{Binding ChunkThreshold, Mode=TwoWay}"
                              AutomationProperties.Name="{loc:Tr Settings_Models_SplitThreshold_AutoName}"/>
             </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Models_LocalSplitThreshold_Title}"
+                           Description="{loc:Tr Settings_Models_LocalSplitThreshold_Desc}"
+                           IsVisible="{Binding ChunkLongInput}"
+                           ShowDivider="True">
+              <NumericUpDown x:Name="LocalChunkThresholdBox"
+                             Minimum="500" Maximum="1000000" Increment="500" FormatString="0"
+                             Value="{Binding LocalChunkThreshold, Mode=TwoWay}"
+                             AutomationProperties.Name="{loc:Tr Settings_Models_LocalSplitThreshold_AutoName}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
 
