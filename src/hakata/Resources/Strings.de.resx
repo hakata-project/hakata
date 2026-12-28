@@ -3747,13 +3747,13 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Geleert.</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1} s</value>
+    <value>{0:0.0} s</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>Sicher ({0:0.1} s) · Secrets nicht gesendet</value>
+    <value>Sicher ({0:0.0} s) · Secrets nicht gesendet</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>Abgeschnitten ({0:0.1} s)</value>
+    <value>Abgeschnitten ({0:0.0} s)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Zu übersetzenden Text eingeben (Ctrl+Enter).</value>

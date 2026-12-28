@@ -3747,13 +3747,13 @@ If version {0} cannot read the current settings, it starts with the defaults and
     <value>Cleared.</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1}s</value>
+    <value>{0:0.0}s</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>Safe ({0:0.1}s) · secrets not sent</value>
+    <value>Safe ({0:0.0}s) · secrets not sent</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>Truncated ({0:0.1}s)</value>
+    <value>Truncated ({0:0.0}s)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Enter text to translate (Ctrl+Enter).</value>

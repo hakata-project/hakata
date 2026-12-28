@@ -3747,13 +3747,13 @@
     <value>已清空。</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1} 秒</value>
+    <value>{0:0.0} 秒</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>安全完成 ({0:0.1} 秒) · 敏感信息未发送</value>
+    <value>安全完成 ({0:0.0} 秒) · 敏感信息未发送</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>已截断 ({0:0.1} 秒)</value>
+    <value>已截断 ({0:0.0} 秒)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>输入要翻译的文本 (Ctrl+Enter)。</value>

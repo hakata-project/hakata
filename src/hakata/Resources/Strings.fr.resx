@@ -3747,13 +3747,13 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
     <value>Effacé.</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1} s</value>
+    <value>{0:0.0} s</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>Sécurisé ({0:0.1} s) · secrets non envoyés</value>
+    <value>Sécurisé ({0:0.0} s) · secrets non envoyés</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>Tronqué ({0:0.1} s)</value>
+    <value>Tronqué ({0:0.0} s)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Saisissez le texte à traduire (Ctrl+Enter).</value>

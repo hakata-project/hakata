@@ -3747,13 +3747,13 @@
     <value>クリアしました。</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1}秒</value>
+    <value>{0:0.0}秒</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>安全 ({0:0.1}秒) · 機密情報は未送信</value>
+    <value>安全 ({0:0.0}秒) · 機密情報は未送信</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>途中終了 ({0:0.1}秒)</value>
+    <value>途中終了 ({0:0.0}秒)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>翻訳するテキストを入力してください (Ctrl+Enter)。</value>

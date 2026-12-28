@@ -133,6 +133,20 @@ public sealed class LocalizationTests : SelfTestBase
         }
     }
 
+    [Theory]
+    [InlineData("VM_Quick_Done")]
+    [InlineData("VM_Quick_DoneSafe")]
+    [InlineData("VM_Quick_DoneTruncated")]
+    public void QuickTranslateStatus_ShowsTheRealSeconds_InEveryLanguage(string key)
+    {
+        var resDir = Path.Combine(FindRepoRoot(), "src", "hakata", "Resources");
+        foreach (var code in AllCodes)
+        {
+            var map = ReadResx(Path.Combine(resDir, code == "en" ? "Strings.resx" : $"Strings.{code}.resx"));
+            Assert.Contains("2.7", string.Format(CultureInfo.InvariantCulture, map[key], 2.7));
+        }
+    }
+
     [Fact]
     public void Xaml_AllTrExtensionKeys_ExistInNeutralStringsResx()
     {

@@ -3747,13 +3747,13 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
     <value>Limpiado.</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1} s</value>
+    <value>{0:0.0} s</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>Seguro ({0:0.1} s) · secretos no enviados</value>
+    <value>Seguro ({0:0.0} s) · secretos no enviados</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>Truncado ({0:0.1} s)</value>
+    <value>Truncado ({0:0.0} s)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Introduce texto para traducir (Ctrl+Enter).</value>

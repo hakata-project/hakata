@@ -3747,13 +3747,13 @@
     <value>Очищено.</value>
   </data>
   <data name="VM_Quick_Done" xml:space="preserve">
-    <value>{0:0.1} с</value>
+    <value>{0:0.0} с</value>
   </data>
   <data name="VM_Quick_DoneSafe" xml:space="preserve">
-    <value>Безопасно ({0:0.1} с) · секреты не отправлены</value>
+    <value>Безопасно ({0:0.0} с) · секреты не отправлены</value>
   </data>
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
-    <value>Обрезано ({0:0.1} с)</value>
+    <value>Обрезано ({0:0.0} с)</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Введите текст для перевода (Ctrl+Enter).</value>
