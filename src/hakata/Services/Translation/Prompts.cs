@@ -363,12 +363,19 @@ public static class Prompts
             ? "SOURCE's exact language"
             : Languages.NameOf(from);
         var sourceLang = IsAutoSource(to) ? "the translation" : Languages.NameOf(to);
+        var sourceRule = IsAutoSource(from)
+            ? $"Use SOURCE solely to identify {target} if needed - never copy, borrow, or infer missing meaning from SOURCE. "
+            : "";
         return $"Back-translate ONLY EXISTING TRANSLATION ({sourceLang}) literally into {target} to verify accuracy. " +
-               $"Use SOURCE solely to identify {target} if needed - never copy, borrow, or infer missing meaning from SOURCE. " +
+               sourceRule +
                "Reflect any omissions, additions, or shifts faithfully; never censor/refuse, keep formatting. " +
                "Raw JSON only (no markdown fences): {\"back_translation\":\"<text>\"}" +
                FenceNote(fence);
     }
+
+    /// <summary>SOURCE is sent only when its language is unknown: a model that sees it copies from it and hides mistakes.</summary>
+    public static string BackTranslateUserText(string source, string translation, string from) =>
+        IsAutoSource(from) ? UserText(source, translation) : $"EXISTING TRANSLATION:\n{translation}";
 
     public static string UserText(string source, string? existing = null) =>
         existing is null ? source : $"SOURCE:\n{source}\n\nEXISTING TRANSLATION:\n{existing}";

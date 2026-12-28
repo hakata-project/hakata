@@ -997,6 +997,30 @@ public partial class SelfTest
         Assert.All(schemas, AssertStrict);
     }
 
+    [Theory]
+    [InlineData("en", false)]
+    [InlineData("auto", true)]
+    public async Task BackTranslationSendsSourceOnlyToIdentifyAnUnknownLanguage(string from, bool sendsSource)
+    {
+        var body = "";
+        using var http = new HttpClient(new JsonStubHandler(request =>
+        {
+            body = new StreamReader(request.Content!.ReadAsStream()).ReadToEnd();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"choices\":[{\"message\":{\"content\":\"{\\\"back_translation\\\":\\\"ok\\\"}\"}}]}",
+                    Encoding.UTF8, "application/json"),
+            };
+        }));
+
+        Assert.Equal("ok", await ProviderWith(http).BackTranslateAsync(
+            "keep-the-old-files", "loesche-die-alten-dateien", from, "de", CancellationToken.None));
+        Assert.Contains("EXISTING TRANSLATION:", body);
+        Assert.Contains("loesche-die-alten-dateien", body);
+        Assert.Equal(sendsSource, body.Contains("keep-the-old-files", StringComparison.Ordinal));
+        Assert.Equal(sendsSource, body.Contains("SOURCE", StringComparison.Ordinal));
+    }
+
     /// <summary>An answer that fits the schema; every string holds the name of its own field.</summary>
     static string SampleFor(JsonElement schema, string name) => schema.GetProperty("type").GetString() switch
     {

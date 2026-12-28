@@ -409,9 +409,10 @@ public partial class SelfTest : SelfTestBase
         var back = Prompts.BackTranslateSystem("en", "ja", "f-bt");
         Assert.Contains("English", back);
         Assert.Contains("Japanese", back);
-        Assert.Contains("never copy, borrow, or infer", back);
+        Assert.DoesNotContain("SOURCE", back);
         Assert.Contains("no markdown fences", back);
         Assert.Contains("<f-bt>", back);
+        Assert.Contains("never copy, borrow, or infer", Prompts.BackTranslateSystem("auto", "ja", "f-bt"));
 
         var detect = Prompts.DetectSystem("f-det");
         Assert.Contains("ISO-639-3", detect);

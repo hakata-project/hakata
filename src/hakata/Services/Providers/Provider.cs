@@ -414,7 +414,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     {
         var raw = await CompleteFencedWithRouteAsync(routeOverride,
             fence => Prompts.BackTranslateSystem(from, to, fence),
-            Prompts.UserText(source, translation),
+            Prompts.BackTranslateUserText(source, translation, from),
             AnswerSchemas.BackTranslation, Math.Min(ConfiguredTemperature, 0.2), ct, onUsage);
         var parsed = Jsons.TryGet(raw, "back_translation");
         if (parsed is null) WarnUnreadable("back-translation", routeOverride);
