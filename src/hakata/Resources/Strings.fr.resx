@@ -3758,6 +3758,9 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>Tronqué ({0:0.0} s)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>Traduction peut-être incomplète</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Saisissez le texte à traduire (Ctrl+Enter).</value>
   </data>
@@ -3955,6 +3958,9 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>Terminé en {0:0.0} s — limite de sortie atteinte, résultat peut-être incomplet</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>Terminé en {0:0.0} s — bien plus court que le texte source, une partie manque peut-être</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>Compléments en pause ({0}) — possible {1} détecté dans la traduction.</value>

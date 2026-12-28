@@ -3758,6 +3758,9 @@
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>已截断 ({0:0.0} 秒)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>译文可能不完整</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>输入要翻译的文本 (Ctrl+Enter)。</value>
   </data>
@@ -3955,6 +3958,9 @@
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>完成，耗时 {0:0.0} 秒 - 已达输出上限，结果可能不完整</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>完成，耗时 {0:0.0} 秒 - 译文比原文短很多，可能缺少部分内容</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>附加请求已暂停 ({0}) - 译文中检测到疑似 {1}。</value>

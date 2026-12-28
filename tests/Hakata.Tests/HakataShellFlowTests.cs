@@ -318,7 +318,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
         CreateCoordinator(rig, QuickTranslateAction.PasteResult);
 
     static QuickTranslateCoordinator CreateCoordinator(
-        Rig rig, QuickTranslateAction action, TimeSpan translationTime = default)
+        Rig rig, QuickTranslateAction action, TimeSpan translationTime = default, string? answer = null)
     {
         var settings = new AppSettings
         {
@@ -332,7 +332,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
         var settingsService = new SettingsService(settings);
         var history = new History();
         var translationCoord = new TranslationCoordinator(
-            new EchoProviderStub { TranslationTime = translationTime }, settings, history);
+            new EchoProviderStub { TranslationTime = translationTime, Answer = answer }, settings, history);
         return new QuickTranslateCoordinator(
             settingsService,
             rig.Service,
@@ -376,6 +376,26 @@ public sealed class HakataShellFlowTests : SelfTestBase
         Assert.Contains("hello world", await rig.Host.Clipboard!.TryGetTextAsync());
         // A fullscreen window covers the toast, so KWin gets both of its texts too.
         Assert.Equal([Loc.T("Quick_ToastTranslating"), Loc.T("Quick_ToastPasted")], rig.Bridge.FullScreenMessages);
+    }
+
+    [AvaloniaFact]
+    public async Task Kde_PasteResult_WarnsAboutATooShortTranslation()
+    {
+        var transport = new LinuxKdeAndRemoteDesktopTests.FakeRemoteDesktopTransport();
+        using var portal = CreateKdePortal(transport);
+        using var rig = CreateRig(doubleCopy: false, shellBridge: new FakeShellBridge { PastesThroughPortal = true }, remoteDesktop: portal);
+        var coord = CreateCoordinator(rig, QuickTranslateAction.PasteResult, answer: "Hallo.");
+        try
+        {
+            await coord.HandleQuickTranslateAsync(TriggerFrom(42, string.Concat(Enumerable.Repeat("hello world ", 40))));
+            await coord.WhenIdleAsync();
+        }
+        finally
+        {
+            coord.CloseAll();
+        }
+
+        Assert.Equal(Loc.T("Quick_ToastPasted") + "\n" + Loc.T("VM_Quick_TooShort"), rig.Bridge.FullScreenMessages[^1]);
     }
 
     [AvaloniaTheory]
@@ -1084,6 +1104,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
     sealed class EchoProviderStub : StubTranslationProvider
     {
         public TimeSpan TranslationTime;
+        public string? Answer;
 
         public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult("en");
@@ -1100,7 +1121,7 @@ public sealed class HakataShellFlowTests : SelfTestBase
         {
             await Task.Yield();
             await Task.Delay(TranslationTime, ct);
-            yield return $"[{from}->{to}] {text}";
+            yield return Answer ?? $"[{from}->{to}] {text}";
         }
     }
 

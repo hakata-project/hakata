@@ -3758,6 +3758,9 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>Abgeschnitten ({0:0.0} s)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>Übersetzung evtl. unvollständig</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Zu übersetzenden Text eingeben (Ctrl+Enter).</value>
   </data>
@@ -3955,6 +3958,9 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>Fertig in {0:0.0} s – Ausgabelimit erreicht, Ergebnis möglicherweise unvollständig</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>Fertig in {0:0.0} s – viel kürzer als der Ausgangstext, ein Teil fehlt möglicherweise</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>Extras pausiert ({0}) – möglicherweise {1} in Übersetzung erkannt.</value>

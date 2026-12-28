@@ -3758,6 +3758,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>Truncated ({0:0.0}s)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>Possibly incomplete translation</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Enter text to translate (Ctrl+Enter).</value>
   </data>
@@ -3955,6 +3958,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>Done in {0:0.0}s - output limit reached, result may be incomplete</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>Done in {0:0.0}s - much shorter than the source, part of the text may be missing</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>Extras paused ({0}) - possible {1} detected in translation.</value>

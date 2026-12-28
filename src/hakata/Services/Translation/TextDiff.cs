@@ -223,7 +223,7 @@ public static class TextDiff
 
     static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '\'' or '\u2019' or '_';
 
-    static bool IsCjkChar(char c) =>
+    internal static bool IsCjkChar(char c) =>
         c is (>= '\u4E00' and <= '\u9FFF')
           or (>= '\u3400' and <= '\u4DBF')
           or (>= '\u3040' and <= '\u309F')

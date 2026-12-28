@@ -3758,6 +3758,9 @@
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>途中終了 ({0:0.0}秒)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>翻訳が不完全な可能性があります</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>翻訳するテキストを入力してください (Ctrl+Enter)。</value>
   </data>
@@ -3955,6 +3958,9 @@
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>{0:0.0}秒で完了 - 出力上限に達したため結果が不完全な可能性があります</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>{0:0.0}秒で完了 - 原文よりかなり短いため、一部が欠けている可能性があります</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>追加機能を一時停止 ({0}) - 訳文に {1} の可能性があります。</value>

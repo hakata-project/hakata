@@ -8,8 +8,9 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
-/// <summary>A finished translation: the history entry it produced, how long the run took and what it cost.</summary>
-public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false);
+/// <summary>A finished translation: the history entry it produced, how long the run took and what it cost.
+/// <see cref="IsTooShort"/> tells that the text, or a part of a split one, came back much shorter than its source.</summary>
+public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false, bool IsTooShort = false);
 
 /// <summary>Thrown when a multi-chunk translation fails on chunk 2+, carrying the already-billed usage, the partial output
 /// and the history entry it was saved to, if any.</summary>
@@ -263,7 +264,7 @@ public sealed class TranslationCoordinator(
                         : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, onUsage, onCut),
                     text, mainRoute, onText, ct);
                 var entry = Commit(text, output, resolvedFrom, to, usage, saveToHistory, mainRoute);
-                return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated);
+                return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated, TextRules.IsTooShort(text, output));
             }
 
             var key = new LongRunKey(text, resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
@@ -272,6 +273,7 @@ public sealed class TranslationCoordinator(
             var doneChunks = current.DoneChunks;
             var glued = new StringBuilder();
             var completedPrefix = "";
+            var isTooShort = false;
             string? prevSourceTail = null;
             string? prevTranslationTail = null;
 
@@ -309,6 +311,7 @@ public sealed class TranslationCoordinator(
                 }
 
                 var chunkText = doneChunks[i].Text;
+                isTooShort |= TextRules.IsTooShort(chunk.Text, chunkText);
                 prevSourceTail = TextChunker.Tail(chunk.Text);
                 prevTranslationTail = TextChunker.Tail(chunkText);
                 TextChunker.AppendChunk(glued, chunkText, sepBefore);
@@ -319,7 +322,7 @@ public sealed class TranslationCoordinator(
             longRun = null;
             var totalUsage = current.TakeUnbilled();
             var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry);
-            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, totalUsage, doneChunks.Exists(c => c.IsCut));
+            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, totalUsage, doneChunks.Exists(c => c.IsCut), isTooShort);
         }
         catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
         {

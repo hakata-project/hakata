@@ -1378,12 +1378,19 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             saveToHistory: saveToHistory,
             transformOutput: null,
             runningStatus: Loc.T("VM_Translate_Translating"),
-            formatSuccessStatus: outcome => outcome.Truncated
-                ? Loc.T("VM_Quick_DoneTruncated", outcome.Elapsed.TotalSeconds)
-                : Loc.T("VM_Quick_Done", outcome.Elapsed.TotalSeconds));
+            formatSuccessStatus: outcome => DoneStatus(outcome, "VM_Quick_Done"));
+    }
+
+    static string DoneStatus(TranslationOutcome outcome, string doneKey)
+    {
+        if (outcome.Truncated) return Loc.T("VM_Quick_DoneTruncated", outcome.Elapsed.TotalSeconds);
+        if (outcome.IsTooShort) return Loc.T("VM_Quick_TooShort");
+        return Loc.T(doneKey, outcome.Elapsed.TotalSeconds);
     }
 
     internal bool HasExplicitSkipStatus { get; private set; }
+    /// <summary>The last finished translation is much shorter than its source.</summary>
+    internal bool IsOutputTooShort { get; private set; }
     internal bool SkipTransliteration { get; set; }
 
     async Task<bool> TranslateCoreAsync(
@@ -1574,6 +1581,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             OnPropertyChanged(nameof(IsOutputStale));
             RefreshTargetPreview();
             Status = formatSuccessStatus(outcome);
+            IsOutputTooShort = outcome.IsTooShort;
             IsError = false;
             if (!SkipTransliteration && settings.WantsTransliteration(textToSend) && saveToHistory && !string.IsNullOrWhiteSpace(OutputText))
             {
@@ -1972,7 +1980,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             saveToHistory: false,
             transformOutput: session.Restore,
             runningStatus: Loc.T("VM_Translate_TranslatingSafely"),
-            formatSuccessStatus: outcome => Loc.T("VM_Quick_DoneSafe", outcome.Elapsed.TotalSeconds));
+            formatSuccessStatus: outcome => DoneStatus(outcome, "VM_Quick_DoneSafe"));
 
         if (ok && !disposed)
             secretGuard.MarkSafeMasked(source);

@@ -3758,6 +3758,9 @@
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>Обрезано ({0:0.0} с)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>Возможно, перевод неполный</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Введите текст для перевода (Ctrl+Enter).</value>
   </data>
@@ -3955,6 +3958,9 @@
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>Готово за {0:0.0} с — достигнут лимит вывода, результат может быть неполным</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>Готово за {0:0.0} с — перевод намного короче исходного текста, часть могла пропасть</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>Доп. функции приостановлены ({0}) — в переводе обнаружен возможный {1}.</value>

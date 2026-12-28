@@ -278,6 +278,63 @@ public partial class SelfTest
             }, s => { s.Transliteration = false; Chunked(s); });
     }
 
+    const string LongParagraph = "The licenses for most software and other practical works are designed to take away your freedom to share and change the works. " +
+        "By contrast, our General Public Licenses are intended to guarantee your freedom to share and change all versions of a program. " +
+        "When we speak of free software, we are referring to freedom, not price, and this is what our licenses are designed to protect.";
+
+    [Theory]
+    [InlineData("你好。", true)]
+    [InlineData("大多数软件和其他实用作品的许可证旨在剥夺您分享和修改作品的自由。相比之下，我们的通用公共许可证旨在保证您分享和修改程序所有版本的自由。" +
+        "当我们谈论自由软件时，我们指的是自由，而不是价格，这正是我们的许可证所要保护的。", false)]
+    [InlineData("Die Lizenzen für die meisten Programme sollen Ihnen die Freiheit nehmen.", true)]
+    public void TooShortTranslation_IsRecognizedInAnyScript(string translation, bool isTooShort)
+    {
+        Assert.Equal(isTooShort, TextRules.IsTooShort(LongParagraph, translation));
+        Assert.False(TextRules.IsTooShort("Hello, my dear friend!", "Hi"), "a short text is not judged");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TooShortTranslation_IsNamedInTheStatus(bool isMasked) => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Die Lizenzen.") + Stop + UsageLine(1000, 5) + Done)),
+        async (vm, _, history, settings, coordinator) =>
+        {
+            var text = isMasked ? LongParagraph + " sk-1234567890abcdef1234567890abcdef" : LongParagraph;
+            vm.InputText = text;
+            await (isMasked ? vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null) : vm.TranslateAsync());
+            Assert.Contains("much shorter than the source", vm.Status);
+            Assert.False(vm.IsError);
+
+            using var quick = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+            quick.SourceText = text;
+            await (isMasked ? quick.MaskAndTranslateCommand.ExecuteAsync(null) : quick.TranslateAsync());
+            Assert.Contains("Possibly incomplete", quick.Status);
+
+            quick.ContextText = LongParagraph;
+            await quick.TranslateContextAsync();
+            Assert.Contains("Possibly incomplete", quick.ContextTranslationError);
+        }, s => s.Transliteration = false);
+
+    [Fact]
+    public Task TooShortPartOfALongTranslation_IsNamedInTheStatus()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(SseAnswer(Delta(++sent == 2 ? "Die Lizenzen." : LongParagraph) + Stop + UsageLine(1000, 500) + Done)),
+            async (vm, _, _, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = 500;
+                vm.InputText = $"{LongParagraph}\n\n{LongParagraph}\n\n{LongParagraph}";
+                await vm.TranslateAsync();
+                Assert.Equal(3, sent);
+                Assert.Contains("much shorter than the source", vm.Status);
+
+                await vm.TranslateAsync(); // every part is whole this time
+                Assert.Equal(6, sent);
+                Assert.DoesNotContain("much shorter than the source", vm.Status);
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; });
+    }
+
     [Fact]
     public Task Costs_DroppedStreamBeforeAContinuation_IsCounted()
     {

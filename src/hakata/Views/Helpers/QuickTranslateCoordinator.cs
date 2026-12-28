@@ -453,7 +453,7 @@ internal sealed class QuickTranslateCoordinator
                     if (shellPasteResult == ShellPasteResult.Pasted)
                     {
                         keepToast = true;
-                        FinishToast(toast, pastedToastText);
+                        FinishToast(toast, pastedToastText, vm.IsOutputTooShort);
                         return;
                     }
                     if (shellPasteResult == ShellPasteResult.NotPasted)
@@ -493,7 +493,7 @@ internal sealed class QuickTranslateCoordinator
                                 : isMacOsClipboardCopyMode
                                     ? ResolveMacOsAccessibilityCopiedToast()
                                     : Loc.T("Quick_ToastCopiedWayland");
-                            FinishToast(toast, toastText);
+                            FinishToast(toast, toastText, vm.IsOutputTooShort);
                             return;
                         }
                         ReportPasteFailure(vm);
@@ -517,7 +517,7 @@ internal sealed class QuickTranslateCoordinator
                         if (pasted)
                         {
                             keepToast = true;
-                            FinishToast(toast, pastedToastText);
+                            FinishToast(toast, pastedToastText, vm.IsOutputTooShort);
                             return;
                         }
                         ReportPasteFailure(vm);
@@ -732,9 +732,11 @@ internal sealed class QuickTranslateCoordinator
         vm.IsError = true;
     }
 
-    void FinishToast(QuickStatusToastWindow toast, string text)
+    void FinishToast(QuickStatusToastWindow toast, string text, bool isTooShort)
     {
-        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(text));
+        if (isTooShort) text += "\n" + Loc.T("VM_Quick_TooShort");
+        var delayMs = isTooShort ? 3000 : 850; // the warning takes longer to read
+        _ = SafeUi.Guard(() => toast.ShowDoneAndCloseAsync(text, delayMs));
         hotkeyService!.ShowOverFullScreenViaShell(text);
     }
 

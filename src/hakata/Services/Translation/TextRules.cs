@@ -61,6 +61,29 @@ public static class TextRules
         return false;
     }
 
+    /// <summary>True when most of <paramref name="source"/> cannot be in its <paramref name="translation"/>. Complete translations
+    /// start at 0.36 of the source (German to Chinese), answers with missing text seen from a real model were at 0.29 and less.
+    /// Short texts vary more, so they are not judged.</summary>
+    internal static bool IsTooShort(string source, string translation)
+    {
+        const int minSourceLength = 300;
+        const double minShare = 0.35;
+        var sourceLength = ComparableLength(source);
+        return sourceLength >= minSourceLength && ComparableLength(translation) < sourceLength * minShare;
+    }
+
+    /// <summary>The length without whitespace. A Chinese, Japanese or Korean character says about as much as two letters.</summary>
+    static int ComparableLength(string text)
+    {
+        var length = 0;
+        foreach (var c in text)
+        {
+            if (char.IsWhiteSpace(c)) continue;
+            length += TextDiff.IsCjkChar(c) ? 2 : 1;
+        }
+        return length;
+    }
+
     /// <summary>Truncates <paramref name="text"/> to at most <paramref name="maxLength"/> UTF-16 code units
     /// without splitting a surrogate pair.</summary>
     internal static string SafePrefix(string? text, int maxLength)

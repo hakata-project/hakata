@@ -58,6 +58,13 @@ public sealed partial class TranslateViewModel
     string ProviderErrorMessage(string what, Exception ex, ProviderRoute? route = null) =>
         ProviderErrors.StatusMessage(ex, what, ProviderErrors.SafeUrl(() => (route ?? ActiveRoute).BaseUrl));
 
+    static string DoneStatus(TranslationOutcome outcome, string doneKey)
+    {
+        if (outcome.Truncated) return Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds);
+        if (outcome.IsTooShort) return Loc.T("VM_Translate_DoneTooShort", outcome.Elapsed.TotalSeconds);
+        return Loc.T(doneKey, outcome.Elapsed.TotalSeconds);
+    }
+
     // ---- history ---------------------------------------------------------
 
     void Restore(HistoryEntry entry)
@@ -420,9 +427,7 @@ public sealed partial class TranslateViewModel
             if (string.Equals((InputText ?? "").Trim(), source.Trim(), StringComparison.Ordinal))
                 secretGuard.MarkSafeMasked(source);
             Usage.SetUsage(outcome.Entry, outcome.Usage, startedRoute);
-            Status = outcome.Truncated
-                ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
-                : Loc.T("VM_Translate_DoneSafely", outcome.Elapsed.TotalSeconds);
+            Status = DoneStatus(outcome, "VM_Translate_DoneSafely");
         }
         catch (SameLanguageException ex)
         {
@@ -628,9 +633,7 @@ public sealed partial class TranslateViewModel
             // A fresh result is what the panes and the star now show, so a row picked before the run no longer keeps the focus.
             History.ClearSelectionCommand.Execute(null);
             UpdateStaleState("", showStatus: false);
-            Status = outcome.Truncated
-                ? Loc.T("VM_Translate_DoneTruncated", outcome.Elapsed.TotalSeconds)
-                : Loc.T("VM_Translate_Done", outcome.Elapsed.TotalSeconds);
+            Status = DoneStatus(outcome, "VM_Translate_Done");
             Usage.SetUsage(outcome.Entry, outcome.Usage, startedRoute); // live run stays repricable from the footer flyout
             // cosmetic and slower than the translation: it lands beside the finished text, never on the status line
             if (saveToHistory)

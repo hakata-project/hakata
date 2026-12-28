@@ -743,6 +743,7 @@ public sealed partial class QuickTranslateViewModel
             if (myGen != contextTranslateGen || disposed) return false;
             contextTranslationTarget = baseTargetIso;
             ContextTranslation = result;
+            if (TextRules.IsTooShort(textToSend, result)) ContextTranslationError = Loc.T("VM_Quick_TooShort");
             return !string.IsNullOrWhiteSpace(result);
         }
         catch (SameLanguageException ex)

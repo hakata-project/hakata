@@ -3758,6 +3758,9 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="VM_Quick_DoneTruncated" xml:space="preserve">
     <value>Truncado ({0:0.0} s)</value>
   </data>
+  <data name="VM_Quick_TooShort" xml:space="preserve">
+    <value>Traducción quizá incompleta</value>
+  </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
     <value>Introduce texto para traducir (Ctrl+Enter).</value>
   </data>
@@ -3955,6 +3958,9 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="VM_Translate_DoneTruncated" xml:space="preserve">
     <value>Listo en {0:0.0} s: límite de salida alcanzado, el resultado puede estar incompleto</value>
+  </data>
+  <data name="VM_Translate_DoneTooShort" xml:space="preserve">
+    <value>Listo en {0:0.0} s: mucho más corto que el original, puede faltar una parte del texto</value>
   </data>
   <data name="VM_Translate_ExtrasOutputSecretBlocked" xml:space="preserve">
     <value>Extras pausados ({0}): posible detección de {1} en la traducción.</value>
