@@ -928,6 +928,8 @@ public partial class UiTests
             {
                 s.OnboardingCompleted = true;
                 s.TargetLang = "en";
+                // the handler answers with one release; a beta build would ask for the list of releases by default
+                s.UpdateChannel = UpdateChannel.Stable;
                 s.Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }];
             });
 
