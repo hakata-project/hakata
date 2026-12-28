@@ -279,6 +279,9 @@
   <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
     <value>der Anbieter hat leere Audiodaten zurückgegeben</value>
   </data>
+  <data name="Errors_ProviderCutBeforeText" xml:space="preserve">
+    <value>die Antwort brach vor dem ersten Text ab: Ausgabelimit erreicht oder Verbindung unterbrochen</value>
+  </data>
   <data name="Errors_ProviderGeneric" xml:space="preserve">
     <value>{0} fehlgeschlagen: {1}</value>
   </data>

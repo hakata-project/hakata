@@ -279,6 +279,9 @@
   <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
     <value>the provider returned empty audio</value>
   </data>
+  <data name="Errors_ProviderCutBeforeText" xml:space="preserve">
+    <value>the answer was cut off before any text: the output limit was reached or the connection was dropped</value>
+  </data>
   <data name="Errors_ProviderGeneric" xml:space="preserve">
     <value>{0} failed: {1}</value>
   </data>

@@ -234,6 +234,50 @@ public partial class SelfTest
             }, s => { s.Transliteration = false; Chunked(s); });
     }
 
+    [Theory]
+    [InlineData("stop", "Onboarding_Sample_EmptyResponse")]
+    [InlineData("length", "Errors_ProviderCutBeforeText")] // e.g. a reasoning model that spent the whole limit on thinking
+    public Task EmptyAnswer_IsAFailedTranslation(string finish, string reasonKey) => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Stop.Replace("stop", finish) + UsageLine(1000, 1) + Done)),
+        async (vm, http, history, _, coordinator) =>
+        {
+            vm.InputText = "Hello.";
+            await vm.TranslateAsync();
+            Assert.True(vm.IsError);
+            Assert.True(vm.CanRetry);
+            Assert.Contains(Loc.T(reasonKey), vm.Status);
+            Assert.Single(http.Bodies);
+            Assert.Empty(history.Entries);
+            var next = coordinator.Commit("x", "y", "en", "de", new TokenUsage(0, 0, false));
+            Assert.Equal((1000, 1), (next.PromptTokens, next.CompletionTokens));
+        }, s => s.Transliteration = false);
+
+    [Fact]
+    public Task EmptyAnswerToOnePart_StopsTheLongTranslation_AndRetryGoesOn()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 2
+                ? SseAnswer(Stop + UsageLine(10_000, 1) + Done)
+                : SseAnswer(Delta("Satz. ") + Stop + UsageLine(10_000, 5_000) + Done)),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = LongText;
+                await vm.TranslateAsync();
+                Assert.True(vm.IsError);
+                Assert.True(vm.CanRetry);
+                Assert.Contains("2/3", vm.Status);
+                Assert.Equal("Satz.", vm.OutputText.Trim());
+                Assert.Equal(2, http.Bodies.Count);
+
+                await vm.TranslateAsync(); // what the Retry button runs
+                Assert.Equal(4, http.Bodies.Count);
+                Assert.False(vm.IsError);
+                Assert.Equal("Satz.|Satz.|Satz.", string.Join("|", vm.OutputText.Split((char[])[' ', '\n'], StringSplitOptions.RemoveEmptyEntries)));
+                Assert.Single(history.Entries);
+                Assert.Equal(0.055001, history.TotalSpent, 9); // the empty answer is paid too
+            }, s => { s.Transliteration = false; Chunked(s); });
+    }
+
     [Fact]
     public Task Costs_DroppedStreamBeforeAContinuation_IsCounted()
     {

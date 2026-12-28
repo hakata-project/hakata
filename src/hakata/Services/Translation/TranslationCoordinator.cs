@@ -385,6 +385,9 @@ public sealed class TranslationCoordinator(
         {
             await StreamSingleAsync(start(u => reported = u, cut => isCut = cut), buffer, () => onText(buffer.ToString()));
             ct.ThrowIfCancellationRequested();
+            // some local models end the answer at once: without an error the text, or a part of it, would silently be missing
+            if (!string.IsNullOrWhiteSpace(source) && string.IsNullOrWhiteSpace(buffer.ToString()))
+                throw new System.Net.Http.HttpRequestException(Loc.T(isCut ? "Errors_ProviderCutBeforeText" : "Onboarding_Sample_EmptyResponse"));
         }
         catch
         {

@@ -279,6 +279,9 @@
   <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
     <value>提供商返回了空音频</value>
   </data>
+  <data name="Errors_ProviderCutBeforeText" xml:space="preserve">
+    <value>回复在输出文本之前中断：已达到输出上限或连接已断开</value>
+  </data>
   <data name="Errors_ProviderGeneric" xml:space="preserve">
     <value>{0}失败：{1}</value>
   </data>

@@ -279,6 +279,9 @@
   <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
     <value>le fournisseur a renvoyé un flux audio vide</value>
   </data>
+  <data name="Errors_ProviderCutBeforeText" xml:space="preserve">
+    <value>la réponse a été coupée avant tout texte : limite de sortie atteinte ou connexion interrompue</value>
+  </data>
   <data name="Errors_ProviderGeneric" xml:space="preserve">
     <value>Échec de {0} : {1}</value>
   </data>

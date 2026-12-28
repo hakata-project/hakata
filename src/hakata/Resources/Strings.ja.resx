@@ -279,6 +279,9 @@
   <data name="Errors_ProviderEmptyAudio" xml:space="preserve">
     <value>プロバイダーが空の音声を返しました</value>
   </data>
+  <data name="Errors_ProviderCutBeforeText" xml:space="preserve">
+    <value>テキストが届く前に応答が途切れました: 出力上限に達したか、接続が切断されました</value>
+  </data>
   <data name="Errors_ProviderGeneric" xml:space="preserve">
     <value>{0} に失敗しました: {1}</value>
   </data>
