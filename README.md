@@ -59,7 +59,7 @@
 
 ## Requirements
 
-- **An OpenAI-compatible endpoint** - Opper, OpenRouter, a local Ollama or LM Studio, which this build is tested against, or any other `/chat/completions` server you point it at.
+- **An OpenAI-compatible endpoint** - OpenAI, OpenRouter, Gemini, DeepSeek, a local Ollama or LM Studio, which this build is tested against, or any other `/chat/completions` server you point it at.
 - **Windows 10 or newer**, **Linux** (AppImage, X11 and native Wayland), or **macOS 15 or newer** (Apple Silicon and Intel) for prebuilt downloads.
 - **Windows, Linux, or macOS for speech.** On Linux the app reaches PulseAudio and PipeWire through ALSA and needs `libasound2` and `libsndfile1` installed; macOS uses CoreAudio natively.
 
@@ -106,8 +106,10 @@ Anything that speaks `/chat/completions` works. These are the ones Hakata is act
 
 | provider | base URL | model |
 | --- | --- | --- |
-| Opper | `https://api.opper.ai/v3/compat` | `melious/glm-5.3-flash`, `melious/deepseek-v4.1-flash` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-5.4-mini` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `google/gemini-3.8-flash` |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-helium` |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-flash` |
 | Ollama (local) | `http://localhost:11434/v1` | `translategemma:4b` |
 | LM Studio (local) | `http://localhost:1234/v1` | `google/gemma-4-e4b` |
 
