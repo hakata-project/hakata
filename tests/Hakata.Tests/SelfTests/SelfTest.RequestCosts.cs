@@ -112,6 +112,14 @@ public partial class SelfTest
     const string LongText = "First sentence of the text here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
     static void Chunked(AppSettings s) => s.ChunkThreshold = 40;
 
+    // the text of the message with this role; the body itself escapes quotes and non-ASCII characters
+    static string ContentOf(string body, string role)
+    {
+        using var request = JsonDocument.Parse(body);
+        return request.RootElement.GetProperty("messages").EnumerateArray()
+            .Single(m => m.GetProperty("role").GetString() == role).GetProperty("content").GetString()!;
+    }
+
     // translates from "auto" and returns the text the language detection request carried between its fence lines
     static async Task<string> DetectionSampleOf(string text)
     {
@@ -123,9 +131,7 @@ public partial class SelfTest
             async (_, http, _, _, coordinator) =>
             {
                 await coordinator.TranslateAsync(text, "auto", "de", QualityTier.Standard, _ => { });
-                using var request = JsonDocument.Parse(http.Bodies[0]);
-                var fenced = request.RootElement.GetProperty("messages").EnumerateArray()
-                    .Single(m => m.GetProperty("role").GetString() == "user").GetProperty("content").GetString()!;
+                var fenced = ContentOf(http.Bodies[0], "user");
                 sample = fenced[(fenced.IndexOf('\n') + 1)..fenced.LastIndexOf('\n')];
             });
         return sample;
@@ -556,9 +562,145 @@ public partial class SelfTest
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Costs_AnotherModelOrGlossaryAfterAFailedChunk_StartsOver(bool isGlossary)
+    [InlineData("lemon", "I like lemon tea.", true)]
+    [InlineData("API Key", "Paste the api key here.", true)]
+    [InlineData("C++", "He writes C++ daily.", true)]
+    [InlineData("рекомендация", "Я дал ему рекомендацию.", true)]
+    [InlineData("東京", "私は東京に住んでいます。", true)]
+    [InlineData("счёт", "Оплатите счет.", true)]
+    [InlineData("ёлка", "Купили елку.", true)]
+    [InlineData("AI模型", "这个 AI 模型很好", true)]
+    [InlineData("AI 模型", "这个AI模型很好", true)]
+    [InlineData("東京都", "東京\n都", true)]
+    [InlineData("Haus", "Zwei Häuser.", true)]
+    [InlineData("email", "Send an e-mail.", true)]
+    [InlineData("e-mail", "Send an email.", true)]
+    [InlineData("état", "L'e\u0301tat civil.", true)] // the text is decomposed (NFD)
+    [InlineData("iphone", "This is myIPhone.", true)]
+    [InlineData("ως", "ΩΣ ΤΩΡΑ", true)]
+    [InlineData("banana", "I like green tea.", false)]
+    public Task Costs_GlossaryRule_IsSentOnlyWithItsTerm(string term, string text, bool isSent) => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + Done)),
+        async (_, http, _, settings, coordinator) =>
+        {
+            settings.Options.Glossary =
+            [
+                new GlossaryEntry { Source = term, Target = "Ziel" },
+                new GlossaryEntry { Source = "zebra", Target = "Zebra" },
+            ];
+            await coordinator.TranslateAsync(text, "en", "de", QualityTier.Standard, _ => { });
+            var system = ContentOf(http.Bodies[0], "system");
+            Assert.Equal(isSent, system.Contains($"translate \"{term}\" as \"Ziel\""));
+            Assert.Equal(isSent, system.Contains("Glossary"));
+            Assert.DoesNotContain("zebra", system);
+        });
+
+    // A rule is left out only when the term is proven not to be in the text. go, gehen, machen, сон, мыть and Ада are not in
+    // the dictionaries: their rows guard against treating them as known.
+    [Theory]
+    [InlineData("en", "go", "He went home.", true)]
+    [InlineData("en_us", "go", "He went home.", true)]
+    [InlineData("ru", "человек", "Пришли люди.", true)]
+    [InlineData("ru", "сон", "Он не помнит сна.", true)] // Wikidata has another "сон" (соны)
+    [InlineData("ru", "мыть", "Он моет посуду.", true)]
+    [InlineData("ru", "день", "С того дня.", true)]
+    [InlineData("en", "mouse", "Two mice ran.", true)]
+    [InlineData("ru", "Ада", "Он написал Аде.", true)]
+    [InlineData("de", "gehen", "Er ging nach Hause.", true)]
+    [InlineData("de", "machen", "Das hat er gemacht.", true)]
+    [InlineData("fr", "aller", "Il va au marché.", true)]
+    [InlineData("en", "banana", "I like green tea.", false)]
+    [InlineData("en_us", "banana", "I like green tea.", false)]
+    [InlineData("nb", "sitron", "Jeg liker grønn te.", false)]
+    [InlineData("no", "sitron", "Jeg liker grønn te.", false)]
+    [InlineData("en", "flurbix", "I like green tea.", true)] // not in the dictionary
+    [InlineData("en", "green banana", "I like green tea.", false)]
+    [InlineData("en", "flurbix tea", "I like green tea.", true)]
+    [InlineData("sw", "banana", "I like green tea.", true)] // no dictionary of this language
+    [InlineData("auto", "banana", "I like green tea.", true)]
+    [InlineData("zh_cn", "东京", "我住在东京。", true)]
+    [InlineData("zh_cn", "东京", "我住在北京。", false)]
+    [InlineData("ja", "東京", "私は大阪に住んでいます。", false)]
+    [InlineData("ja", "食べる", "昨日寿司を食べた。", true)]
+    [InlineData("ja", "する", "昨日寿司を食べた。", true)] // nothing but hiragana
+    [InlineData("ja", "サーバー", "サーバを再起動した。", true)]
+    // full-width and half-width letters, ligatures and letters that Unicode does not decompose
+    [InlineData("ja", "AI", "最新のＡＩ技術を使う。", true)]
+    [InlineData("ja", "サーバー", "ｻｰﾊﾞｰを再起動した。", true)]
+    [InlineData("en", "file", "Open the ﬁle now.", true)]
+    [InlineData("fr", "cœur", "Une maladie du coeur.", true)]
+    [InlineData("de", "Straße", "HAUPTSTRASSE 5", true)]
+    // function words prove nothing
+    [InlineData("en", "the Client", "A Client may cancel.", true)]
+    [InlineData("da", "at købe", "Jeg købte bogen.", true)]
+    [InlineData("de", "Forschung und Entwicklung", "Forschung & Entwicklung", true)]
+    // texts without umlauts
+    [InlineData("de", "Prüfung", "PRUEFUNG BESTANDEN", true)]
+    [InlineData("de", "Überweisung", "Ihre Ueberweisung ist da.", true)]
+    [InlineData("de", "Einstellung", "Die Kameraeinstellung prüfen.", true)]
+    [InlineData("no", "bønne", "En boenne.", true)]
+    [InlineData("da", "ærlig", "Vær aerlig.", true)]
+    // foreign words inflect in every language; Vietnamese writes i or y
+    [InlineData("zh", "policy", "请更新这些 policies", true)]
+    [InlineData("ja", "mouse", "mice の実験", true)]
+    [InlineData("th", "mouse", "พบ mice", true)]
+    [InlineData("vi", "bác sĩ", "Tôi gặp bác sỹ hôm nay.", true)]
+    [InlineData("vi", "kỹ thuật", "Phòng kĩ thuật.", true)]
+    [InlineData("vi", "bác sĩ", "Tôi gặp y tá hôm nay.", false)]
+    public void Costs_GlossaryRule_IsLeftOutOnlyWhenTheTermIsProvenAbsent(string from, string term, string text, bool isSent)
+    {
+        var options = new TranslationOptions { Glossary = [new GlossaryEntry { Source = term, Target = "Ziel" }] };
+        var system = Prompts.TranslateSystem(from, "es", options, QualityTier.Standard, text: text);
+        Assert.Equal(isSent, system.Contains($"translate \"{term}\" as \"Ziel\""));
+    }
+
+    [Fact]
+    public Task Costs_CaseSensitiveGlossaryRule_IsSentForTheTermInAnotherCase() => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + Done)),
+        async (_, http, _, settings, coordinator) =>
+        {
+            settings.Options.Glossary =
+                [new GlossaryEntry { Source = "Hakata", Kind = GlossaryRuleKind.DoNotTranslate, CaseSensitive = true }];
+            await coordinator.TranslateAsync("We met in hakata.", "en", "de", QualityTier.Standard, _ => { });
+            Assert.Contains("keep \"Hakata\" untranslated (exact case)", ContentOf(http.Bodies[0], "system"));
+        });
+
+    // a text cut inside an emoji has a lone surrogate, which Unicode normalization refuses, as it does U+FFFE
+    [Theory]
+    [InlineData(0xD83D)]
+    [InlineData(0xDE00)]
+    [InlineData(0xFFFE)]
+    public Task Costs_GlossaryAndATextWithAnInvalidCharacter_IsStillTranslated(int invalid) => WithCosts(
+        (_, _) => Task.FromResult(SseAnswer(Delta("Hallo.") + Stop + Done)),
+        async (_, http, _, settings, coordinator) =>
+        {
+            settings.Options.Glossary = [new GlossaryEntry { Source = "état", Target = "Ziel" }];
+            await coordinator.TranslateAsync($"état {(char)invalid} civil", "en", "de", QualityTier.Standard, _ => { });
+            Assert.Contains("translate \"état\"", ContentOf(http.Bodies[0], "system"));
+        });
+
+    [Fact]
+    public Task Costs_ChunkOfASplitText_CarriesOnlyTheGlossaryRulesOfItsTerms() => WithCosts(
+        (_, _) => Task.FromResult(ChunkOk()),
+        async (vm, http, _, settings, _) =>
+        {
+            string[] terms = ["apple", "banana", "pear"];
+            settings.Options.Glossary = [.. terms.Select(t => new GlossaryEntry { Source = t, Target = "x" })];
+            vm.InputText = string.Join("\n\n", terms.Select(t => $"A sentence with one {t} in it."));
+            await vm.TranslateAsync();
+            Assert.Equal(3, http.Bodies.Count);
+            for (var i = 0; i < terms.Length; i++)
+            {
+                var system = ContentOf(http.Bodies[i], "system");
+                Assert.Equal([terms[i]], terms.Where(t => system.Contains($"\"{t}\"")));
+            }
+        }, s => { s.Transliteration = false; Chunked(s); });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("sentence")]
+    [InlineData("zebra")] // not in the text: no request carries the rule, the run still starts over
+    public Task Costs_AnotherModelOrGlossaryAfterAFailedChunk_StartsOver(string? glossaryTerm)
     {
         var sent = 0;
         return WithCosts((_, _) => Task.FromResult(++sent == 3
@@ -568,7 +710,7 @@ public partial class SelfTest
             {
                 vm.InputText = LongText;
                 await vm.TranslateAsync();
-                if (isGlossary) settings.Options.Glossary = [new GlossaryEntry { Source = "sentence", Target = "Satz" }];
+                if (glossaryTerm is not null) settings.Options.Glossary = [new GlossaryEntry { Source = glossaryTerm, Target = "Satz" }];
                 else vm.PickModel(new ModelChoice("p", "dear", "dear", false));
                 await vm.TranslateAsync();
                 Assert.Equal(6, http.Bodies.Count);

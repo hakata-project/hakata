@@ -138,7 +138,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         // the tier decides which provider and model answer (unless a dedicated route override is supplied);
         // the fence is a per-run nonce so a source text that itself carries the closing tag cannot close the fence and speak as instructions
         var fence = NewFence();
-        var system = Prompts.TranslateSystem(from, to, options, tier, fence);
+        var system = Prompts.TranslateSystem(from, to, options, tier, fence, text);
         var route = routeOverride ?? settings.Route(tier);
         var reference = Prompts.ReferenceBlock(options.ReferenceText, fence);
         var usage = SumUsage(onUsage);

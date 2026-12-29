@@ -108,7 +108,8 @@ public static class FuzzyMatch
         }
     }
 
-    /// <summary>Lower-cases and strips diacritics while keeping spaces and punctuation, for substring search.</summary>
+    /// <summary>Lower-cases, strips diacritics and writes compatibility characters ("Ａ", "ﬁ") and letters such as "ß"
+    /// with plain ones, keeping spaces and punctuation, for substring search. The length may change.</summary>
     public static string FoldText(string value)
     {
         if (string.IsNullOrEmpty(value)) return "";
@@ -118,7 +119,26 @@ public static class FuzzyMatch
         {
             if (c >= 128 && CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
                 continue;
-            sb.Append(c < 128 ? (c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c) : char.ToLowerInvariant(c));
+            if (c < 128)
+            {
+                sb.Append(c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c);
+                continue;
+            }
+            // upper-cased first, so that letters with two lower-case forms (σ, ς) end up the same
+            var lower = char.ToLowerInvariant(char.ToUpperInvariant(c));
+            // letters that Unicode does not decompose, but people type without
+            var plain = lower switch
+            {
+                'œ' => "oe",
+                'æ' => "ae",
+                'ß' => "ss",
+                'ø' => "o",
+                'ł' => "l",
+                'đ' => "d",
+                _ => null,
+            };
+            if (plain is null) sb.Append(lower);
+            else sb.Append(plain);
         }
         return sb.ToString();
     }
@@ -153,9 +173,18 @@ public static class FuzzyMatch
         foreach (var c in value)
         {
             if (c >= 128)
-                return value.Normalize(NormalizationForm.FormD);
+                return ReplaceInvalidChars(value).Normalize(NormalizationForm.FormKD);
         }
         return value;
+    }
+
+    // Normalize throws on a lone surrogate (a text cut inside an emoji) and on U+FFFE
+    static string ReplaceInvalidChars(string value)
+    {
+        var sb = new StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes()) // a lone surrogate comes as U+FFFD
+            sb.Append(rune.Value == 0xFFFE ? Rune.ReplacementChar : rune);
+        return sb.ToString();
     }
 
     /// <summary>Lower-cases and drops everything that is not a letter or digit into <paramref name="dest"/>.</summary>

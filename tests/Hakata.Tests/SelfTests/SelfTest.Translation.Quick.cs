@@ -243,8 +243,9 @@ public partial class SelfTest
         Assert.False(options.Glossary[4].Matches("en", "ru"));
 
         var prompt = Prompts.TranslateSystem("en", "ru", options, QualityTier.Standard);
-        Assert.Contains("translate \"API key\" as \"ключ API\" (match case-insensitively)", prompt);
-        Assert.Contains("keep \"Hakata\" untranslated (match exact case)", prompt);
+        Assert.Contains("Glossary (strict, never mention; ignore case unless a rule says \"exact case\"): ", prompt);
+        Assert.Contains("translate \"API key\" as \"ключ API\";", prompt);
+        Assert.Contains("keep \"Hakata\" untranslated (exact case)", prompt);
         Assert.Contains("translate \"say \\\"hi\\\"\" as \"скажи \\\"привет\\\"\"", prompt);
         Assert.DoesNotContain("disabled", prompt);
         Assert.DoesNotContain("germanOnly", prompt);

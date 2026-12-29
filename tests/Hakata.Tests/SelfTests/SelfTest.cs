@@ -495,6 +495,8 @@ public partial class SelfTest : SelfTestBase
         Assert.True(FuzzyMatch.Matches("ubersetzung", "Übersetzung"));
         Assert.True(FuzzyMatch.Matches("securite", "Sécurité"));
         Assert.True(FuzzyMatch.Matches("traduccion", "Traducción"));
+        Assert.True(FuzzyMatch.Matches("office", "oﬃce"));
+        Assert.Equal("coeur strasse zloty abc", FuzzyMatch.FoldText("Cœur Straße złoty ＡＢＣ"));
 
         // Punctuation-only queries must not match everything; empty/whitespace still matches all.
         Assert.False(FuzzyMatch.Matches("---", "German"));

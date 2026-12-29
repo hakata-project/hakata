@@ -175,4 +175,4 @@ Pull requests require agreeing to the short [Contributor License Agreement](CLA.
 
 [AGPLv3](LICENSE) © 2026 [regularentropy](https://github.com/regularentropy) ([website](https://regularentropy.github.io/))
 
-Third-party components keep their own licenses: Avalonia, CommunityToolkit.Mvvm, Material.Icons.Avalonia, Markdown.Avalonia, Microsoft.EntityFrameworkCore.Sqlite, Microsoft.Extensions.DependencyInjection and NAudio are MIT; SQLite itself is public domain. The language detection tables are derived from [Tatoeba](https://tatoeba.org) sentences (CC BY 2.0 FR).
+Third-party components keep their own licenses: Avalonia, CommunityToolkit.Mvvm, Material.Icons.Avalonia, Markdown.Avalonia, Microsoft.EntityFrameworkCore.Sqlite, Microsoft.Extensions.DependencyInjection and NAudio are MIT; SQLite itself is public domain. The language detection tables are derived from [Tatoeba](https://tatoeba.org) sentences (CC BY 2.0 FR). The word forms that decide which glossary rules a text needs are derived from [Wikidata lexemes](https://www.wikidata.org/wiki/Wikidata:Lexicographical_data) (CC0).

@@ -316,8 +316,8 @@ internal static class InsightMatcher
         {
             var matched = 0;
             while (matched < choiceWords.Count &&
-                   HasSameStem(text[words[first + matched].Start..words[first + matched].End],
-                       choice[choiceWords[matched].Start..choiceWords[matched].End]))
+                   HasSameStem(text.AsSpan()[words[first + matched].Start..words[first + matched].End],
+                       choice.AsSpan()[choiceWords[matched].Start..choiceWords[matched].End]))
                 matched++;
             if (matched == choiceWords.Count) found.Add((words[first].Start, words[first + matched - 1].End));
         }
@@ -326,7 +326,7 @@ internal static class InsightMatcher
 
     /// <summary>True when the common beginning is long enough for two forms of one word: "совет" and "совета", but not
     /// "совет" and "совершенно".</summary>
-    internal static bool HasSameStem(string word, string choice)
+    internal static bool HasSameStem(ReadOnlySpan<char> word, ReadOnlySpan<char> choice)
     {
         var shared = 0;
         while (shared < word.Length && shared < choice.Length &&
