@@ -91,7 +91,7 @@ public sealed partial class TranslateViewModel
         shownOptions = CurrentOptionsSnapshot();
         SetOutputSystem(entry.Output);
         outputDirty = false;
-        SetLanguages(entry.From, entry.To);
+        SetLanguages(Languages.CanonicalIso(entry.From) ?? entry.From, Languages.CanonicalIso(entry.To) ?? entry.To);
         ResetResult();
         InputText = entry.Source;
         // extras stored on the entry come back with it, no new request needed

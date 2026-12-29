@@ -66,7 +66,7 @@ public static partial class LocalLanguageDetector
         map["dv"] = new(ScriptFamily.Thaana);
 
         AddGroup(map, ScriptFamily.Devanagari,
-            "hi", "mr", "ne", "sa", "bho", "bh", "mai", "doi", "kok", "ava");
+            "hi", "mr", "ne", "sa", "bho", "mai", "doi", "kok", "awa");
 
         map["ja"] = new(ScriptFamily.Kana);
         map["ko"] = new(ScriptFamily.Hangul);

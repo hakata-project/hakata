@@ -219,11 +219,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         if (code is "cmn") return "zh";
         if (code is "zh_hans" or "zh_chs") return "zh_cn";
         if (code is "zh_hant" or "zh_cht") return "zh_tw";
-        if (Languages.NameOf(code) != code) return code;
-        var sep = code.IndexOf('_');
-        if (sep > 0 && Languages.NameOf(code[..sep]) != code[..sep])
-            return code[..sep];
-        return code;
+        return Languages.CanonicalIso(code) ?? code;
     }
 
     /// <summary>Alternatives for the translation on screen, so they come from the tier that produced it.</summary>

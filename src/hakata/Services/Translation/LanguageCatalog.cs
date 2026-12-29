@@ -12,9 +12,26 @@ public static class LanguageCatalog
     public static List<LangItem> Build(IEnumerable<HistoryEntry> history, bool includeAuto) =>
         Build(history, includeAuto, favorites: null);
 
-    /// <summary>All languages, favorites (in pinned order) first, then most used in history, optionally preceded by "Detect Language".</summary>
-    public static List<LangItem> Build(IEnumerable<HistoryEntry> history, bool includeAuto, IEnumerable<string>? favorites)
+    /// <summary>As above, with the favorites of the settings and every language that they use, even an unlisted one.</summary>
+    public static List<LangItem> Build(IEnumerable<HistoryEntry> history, bool includeAuto, AppSettings settings) =>
+        Build(history, includeAuto, settings.FavoriteLanguages,
+        [
+            settings.SourceLang, settings.TargetLang, settings.QuickTranslateTargetLang, settings.QuickTranslateFallbackLang,
+            .. (settings.LanguageRouteRules ?? []).Where(r => r is not null).SelectMany(r => new[] { r.SourceIso, r.TargetIso }),
+        ]);
+
+    /// <summary>
+    /// All languages, favorites (in pinned order) first, then most used in history, optionally preceded by "Detect Language".
+    /// An unlisted language is added when the user has it among the favorites, in <paramref name="inUse"/> or as a target
+    /// in history, so that they can choose it again.
+    /// </summary>
+    public static List<LangItem> Build(
+        IEnumerable<HistoryEntry> history, bool includeAuto, IEnumerable<string>? favorites, IEnumerable<string?>? inUse = null)
     {
+        var unlisted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var iso in (favorites ?? []).Concat(inUse ?? []))
+            AddUnlisted(iso);
+
         var favRank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         if (favorites is not null)
         {
@@ -32,6 +49,7 @@ public static class LanguageCatalog
             {
                 var toKey = Languages.CanonicalIso(e.To) ?? e.To.Trim();
                 counts[toKey] = counts.GetValueOrDefault(toKey) + 1;
+                AddUnlisted(toKey);
             }
             if (!string.IsNullOrWhiteSpace(e.From) &&
                 !string.Equals(e.From.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
@@ -41,13 +59,16 @@ public static class LanguageCatalog
             }
         }
 
-        var list = new List<LangItem>(Languages.All.Length + (includeAuto ? 1 : 0));
+        var languages = unlisted.Count == 0
+            ? Languages.All
+            : [.. Languages.All, .. unlisted.Select(iso => (iso, Languages.NameOf(iso)))];
+        var list = new List<LangItem>(languages.Length + (includeAuto ? 1 : 0));
         if (includeAuto)
             list.Add(new LangItem("auto", "Detect Language", "Language_Detect"));
-        var items = new (LangItem Item, int FavRank, int Count)[Languages.All.Length];
-        for (var i = 0; i < Languages.All.Length; i++)
+        var items = new (LangItem Item, int FavRank, int Count)[languages.Length];
+        for (var i = 0; i < languages.Length; i++)
         {
-            var (iso, name) = Languages.All[i];
+            var (iso, name) = languages[i];
             var rank = favRank.TryGetValue(iso, out var r) ? r : int.MaxValue;
             items[i] = (new LangItem(iso, name, IsFavorite: rank != int.MaxValue), rank, counts.GetValueOrDefault(iso));
         }
@@ -60,6 +81,11 @@ public static class LanguageCatalog
         });
         foreach (var (item, _, _) in items) list.Add(item);
         return list;
+
+        void AddUnlisted(string? iso)
+        {
+            if (Languages.CanonicalIso(iso) is { } canonical && Languages.IsUnlisted(canonical)) unlisted.Add(canonical);
+        }
     }
 
     /// <summary>
@@ -89,13 +115,9 @@ public static class LanguageCatalog
                 Add(own, iso);
         }
 
-        // "zh_cn" is detected as "zh", "fil" as "tl"
-        static string? DetectorCode(string? iso) => Languages.CanonicalIso(iso) switch
-        {
-            null => null,
-            "fil" => "tl",
-            var canonical => Languages.BaseIso(canonical),
-        };
+        // "zh_cn" is detected as "zh"
+        static string? DetectorCode(string? iso) =>
+            Languages.CanonicalIso(iso) is { } canonical ? Languages.BaseIso(canonical) : null;
 
         static void Add(HashSet<string> own, string? iso)
         {
@@ -105,6 +127,16 @@ public static class LanguageCatalog
             if (iso is "sr" or "bs") own.Add("hr");
         }
     }
+
+    /// <summary>
+    /// The item of a code that the app already uses. A list does not have every unlisted language: the model can detect
+    /// one, history can have it as a source, and it leaves the list when its star is removed.
+    /// </summary>
+    public static LangItem? FindByIso(IReadOnlyList<LangItem> items, string? iso) =>
+        items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase)) ??
+        (Languages.CanonicalIso(iso) is { } canonical && Languages.IsUnlisted(canonical)
+            ? new LangItem(canonical, Languages.NameOf(canonical))
+            : null);
 
     /// <summary>Selected item, else a name or ISO match on the typed text, else the fallback.</summary>
     public static string Resolve(IReadOnlyList<LangItem> items, string? text, LangItem? selected, string fallback)

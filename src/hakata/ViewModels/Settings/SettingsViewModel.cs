@@ -871,7 +871,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         CustomHeaders.CollectionChanged += (_, _) => MarkDirty();
         languageRulesInQuickTranslate = settings.LanguageRulesInQuickTranslate;
         languageRulesInMainWindow = settings.LanguageRulesInMainWindow;
-        RouteRuleLanguages = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
+        RouteRuleLanguages = LanguageCatalog.Build([], includeAuto: false, settings);
         RouteRuleSourceLanguages = BuildRouteRuleSourceLanguages(RouteRuleLanguages);
         foreach (var rule in settings.LanguageRouteRules ?? [])
         {
@@ -898,7 +898,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         skipSecretCheckForLocalProviders = settings.SkipSecretCheckForLocalProviders;
         selectedQuickTranslateAction = QuickTranslateActionChoices.FirstOrDefault(a => a.Value == settings.QuickTranslateAction) ?? QuickTranslateActionChoices[0];
         quickTranslatePinByDefault = settings.QuickTranslatePinByDefault;
-        var langs = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
+        var langs = LanguageCatalog.Build([], includeAuto: false, settings);
         QuickTargetLangChoices = [new LangItem("", "Follow main window", "Settings_Display_QuickTargetFollow"), .. langs];
         QuickFallbackLangChoices = [new LangItem("", "Auto (English / history)", "Settings_Display_QuickFallbackAuto"), .. langs];
         QuickPresetChoices = new(QuickTranslatePresets.BuildChoices(settings));
@@ -1295,8 +1295,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             if (disposed || loading || isSaving || baseline is null) return;
 
             var live = settingsService.Settings;
-            var liveTargetMatch = QuickTargetLangChoices.FirstOrDefault(l =>
-                    string.Equals(l.Iso, live.QuickTranslateTargetLang, StringComparison.OrdinalIgnoreCase))
+            var liveTargetMatch = LanguageCatalog.FindByIso(QuickTargetLangChoices, live.QuickTranslateTargetLang)
                 ?? QuickTargetLangChoices[0];
 
 

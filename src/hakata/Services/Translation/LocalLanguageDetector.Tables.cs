@@ -28,7 +28,7 @@ public static partial class LocalLanguageDetector
 
         /// <summary>
         /// Languages that most texts are in, and Macedonian, which would else be taken for Bulgarian or Serbian. The others
-        /// start with a cost, so that a short Russian phrase is not in doubt because of Tatar or Udmurt; a text of a
+        /// start with a cost, so that a short Russian phrase is not in doubt because of Tatar or Chuvash; a text of a
         /// sentence or two outweighs it.
         /// </summary>
         static readonly HashSet<string> CommonIsos =
@@ -42,7 +42,7 @@ public static partial class LocalLanguageDetector
         /// Never certain. "hr" can as well be Bosnian or Latin Serbian. The tables of the others come from some hundreds
         /// of sentences: enough to keep such a text from its neighbour, but not to recognise the language.
         /// </summary>
-        static readonly HashSet<string> UnsureIsos = ["hr", "haw", "ht", "ltg", "mg", "ps", "sm", "so", "xh", "yo", "zu"];
+        static readonly HashSet<string> UnsureIsos = ["hr", "haw", "ht", "mg", "ps", "sm", "so", "xh", "yo", "zu"];
 
         // read on first use: a text in a script of its own needs none of them
         static readonly Lazy<LanguageTable> LatinTable = new(() => Load(ScriptFamily.Latin));

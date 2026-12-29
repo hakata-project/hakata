@@ -287,7 +287,8 @@ public static partial class LocalLanguageDetector
                 if (Languages.CanonicalIso(entry.To) is { } toCanonical &&
                     !Languages.SameLanguageFamily(toCanonical, detectedIso))
                     return toCanonical;
-                if (Languages.CanonicalIso(entry.From) is { } fromCanonical &&
+                // an unlisted source is most often a wrong guess of an earlier version about a short text
+                if (Languages.CanonicalIso(entry.From) is { } fromCanonical && !Languages.IsUnlisted(fromCanonical) &&
                     !Languages.SameLanguageFamily(fromCanonical, detectedIso))
                     return fromCanonical;
             }

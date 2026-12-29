@@ -100,6 +100,6 @@ internal static class GlossaryTransfer
         var trimmed = value?.Trim();
         return trimmed is null or "*" || string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase)
             ? ""
-            : trimmed;
+            : Languages.CanonicalIso(trimmed) ?? trimmed;
     }
 }

@@ -377,7 +377,7 @@ public sealed partial class OnboardingViewModel : Observable, IDisposable
             Notify(nameof(ExtraModelsHeader), nameof(CanDiscardDraft));
         };
 
-        TargetLangChoices = LanguageCatalog.Build([], includeAuto: false, settings.FavoriteLanguages);
+        TargetLangChoices = LanguageCatalog.Build([], includeAuto: false, settings);
         selectedTargetLang = TargetLangChoices.FirstOrDefault(l =>
                 string.Equals(l.Iso, settings.TargetLang, StringComparison.OrdinalIgnoreCase))
             ?? TargetLangChoices.FirstOrDefault(l => string.Equals(l.Iso, "en", StringComparison.OrdinalIgnoreCase))

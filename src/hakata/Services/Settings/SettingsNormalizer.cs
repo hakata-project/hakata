@@ -77,6 +77,9 @@ internal static class SettingsNormalizer
             string.Equals(settings.SourceLang, "url", StringComparison.OrdinalIgnoreCase))
             settings.SourceLang = "auto";
         if (string.IsNullOrWhiteSpace(settings.TargetLang)) settings.TargetLang = "en";
+        settings.SourceLang = CurrentLang(settings.SourceLang);
+        settings.TargetLang = CurrentLang(settings.TargetLang);
+        UpdateRouteRuleLanguages(settings.LanguageRouteRules ?? []);
         settings.FavoriteLanguages = NormalizeFavoriteLanguages(settings.FavoriteLanguages);
         settings.FavoriteModels = NormalizeFavoriteModels(settings.FavoriteModels);
         // hand-edited json must not carry an undefined tier/theme or absurd geometry/prices into the run
@@ -151,10 +154,36 @@ internal static class SettingsNormalizer
         return result;
     }
 
+    /// <summary>
+    /// Rules for es_mx and es_ar are both for es now, and settings with two enabled rules for one source cannot be saved.
+    /// The rule that had this source before stays enabled, else the first one.
+    /// </summary>
+    static void UpdateRouteRuleLanguages(List<LanguageRouteRule> rules)
+    {
+        var moved = new List<LanguageRouteRule>();
+        var enabledSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in rules)
+        {
+            if (rule is null) continue;
+            var source = CurrentLang(rule.SourceIso);
+            var isMoved = !string.Equals(source, rule.SourceIso?.Trim(), StringComparison.OrdinalIgnoreCase);
+            rule.SourceIso = source;
+            rule.TargetIso = CurrentLang(rule.TargetIso);
+            // es_es -> es_mx has become es -> es, which never applies
+            if (!rule.Enabled || string.Equals(source, rule.TargetIso, StringComparison.OrdinalIgnoreCase)) continue;
+            if (isMoved) moved.Add(rule);
+            else enabledSources.Add(source);
+        }
+        foreach (var rule in moved)
+        {
+            if (!enabledSources.Add(rule.SourceIso)) rule.Enabled = false;
+        }
+    }
+
     static string NormalizeGlossaryLang(string? iso)
     {
         var trimmed = iso?.Trim() ?? "";
-        return string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) || trimmed == "*" ? "" : trimmed;
+        return string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) || trimmed == "*" ? "" : CurrentLang(trimmed);
     }
 
     static string NormalizeQuickLang(string? iso)
@@ -164,8 +193,11 @@ internal static class SettingsNormalizer
             string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(trimmed, "url", StringComparison.OrdinalIgnoreCase))
             return "";
-        return Languages.CanonicalIso(trimmed) ?? trimmed;
+        return CurrentLang(trimmed);
     }
+
+    /// <summary>The code in use today for a code that an earlier version may have saved; an unknown one is kept.</summary>
+    static string CurrentLang(string? iso) => Languages.CanonicalIso(iso) ?? iso ?? "";
 
     internal static double SanitizePrice(double value) =>
         double.IsFinite(value) && value > 0 ? Math.Min(value, 1_000_000_000d) : 0;

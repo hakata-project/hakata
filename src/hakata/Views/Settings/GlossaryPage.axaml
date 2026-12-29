@@ -103,14 +103,14 @@
               <c:SearchablePicker Grid.Column="1" x:Name="FromLangBox" HorizontalAlignment="Stretch"
                                   SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
                                   SearchAutomationName="{loc:Tr Settings_Glossary_FromLang_SearchAutoName}"
-                                  ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
+                                  ItemsSource="{Binding RuleLanguages}"
                                   SelectedItem="{Binding DraftFrom, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Glossary_FromLang_AutoName}"/>
               <TextBlock Grid.Column="2" Text="{loc:Tr Settings_Glossary_To_Label}" Classes="field" VerticalAlignment="Center" Margin="6,0,0,0"/>
               <c:SearchablePicker Grid.Column="3" x:Name="ToLangBox" HorizontalAlignment="Stretch"
                                   SearchPlaceholder="{loc:Tr Settings_Common_SearchLanguage_Placeholder}"
                                   SearchAutomationName="{loc:Tr Settings_Glossary_ToLang_SearchAutoName}"
-                                  ItemsSource="{x:Static vm:GlossaryViewModel.LanguageChoices}"
+                                  ItemsSource="{Binding RuleLanguages}"
                                   SelectedItem="{Binding DraftTo, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr Settings_Glossary_ToLang_AutoName}"/>
               <CheckBox Grid.Column="4" x:Name="CaseSensitiveBox" Content="{loc:Tr Settings_Glossary_CaseSensitive_Label}"

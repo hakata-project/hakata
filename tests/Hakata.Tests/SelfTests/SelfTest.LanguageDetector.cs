@@ -275,7 +275,7 @@ public partial class SelfTest
     }
 
     [Theory]
-    // the official languages of Europe that the checks above leave out, and Cornish
+    // the official languages of Europe that the checks above leave out, and Swiss German
     [InlineData("Õhtuti jalutame koeraga mööda metsarada koduni.", "et")]
     [InlineData("Vakariņās ēdām krējumā sautētas sēnes ar jaunajiem kartupeļiem.", "lv")]
     [InlineData("Vakarais su šunimi vaikštinėjame miško takeliu.", "lt")]
@@ -290,7 +290,7 @@ public partial class SelfTest
     [InlineData("Bihar goizean elkarrekin joango gara herriko azokara erostera.", "eu")]
     [InlineData("Mae'r tywydd yn braf heddiw, felly awn ni am dro i'r mynydd.", "cy")]
     [InlineData("Muer de Moien gi mir zesummen an d'Stad fir Brout ze kafen.", "lb")]
-    [InlineData("Yma an gewer pur deg hedhyw, ytho ni a wra kerdhes dhe'n treth.", "kw")]
+    [InlineData("Mir gönd hüt Abig zäme go ässe, chunsch au mit?", "gsw")]
     public void LocalLanguageDetectorIsConfidentAboutTheLanguagesOfEurope(string text, string expectedIso)
     {
         var result = LocalLanguageDetector.Detect(text);
@@ -324,15 +324,6 @@ public partial class SelfTest
         var result = LocalLanguageDetector.Detect(text);
 
         Assert.False(result is { Iso: "sl", Confidence: >= 0.75 }, $"got {result?.Confidence}");
-    }
-
-    [Fact]
-    public void LocalLanguageDetectorIsNotSureAboutLatgalian()
-    {
-        // it has a table of its own, but one from a few hundred sentences, and is close to Latvian
-        var result = LocalLanguageDetector.Detect("Vacar vakarā mes ilgi staiguojom gar azaru i runuojom par dzeivi.");
-
-        Assert.True(result is null or { Confidence: < 0.75 }, $"got {result?.Iso} {result?.Confidence}");
     }
 
     [Theory]
