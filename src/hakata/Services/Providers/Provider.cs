@@ -61,10 +61,10 @@ public interface ITranslationProvider
             ? ApplyInsightWithRouteAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, routeOverride, ct, onUsage)
             : ApplyInsightAsync(source, existing, sourceWord, currentPhrase, chosenVariant, from, to, ct, onUsage);
 
-    /// <summary>Latin-letter spellings of both sides; empty side means it needs none.</summary>
-    Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
-    Task<(string Source, string Translation)> TransliterationWithRouteAsync(string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-        TransliterationAsync(text, translation, from, to, ct, onUsage);
+    /// <summary>The Latin-letter spelling of one text; empty when it needs none or the answer is unreadable.</summary>
+    Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null);
+    Task<string> TransliterationWithRouteAsync(string text, string language, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        TransliterationAsync(text, language, ct, onUsage);
 
     /// <summary>Translates an existing translation back into the source language to verify meaning.</summary>
     Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null);
@@ -380,24 +380,20 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         return translation ?? "";
     }
 
-    public Task<(string Source, string Translation)> TransliterationAsync(
-        string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-        TransliterationWithRouteAsync(text, translation, from, to, settings.Route(QualityTier.Basic), ct, onUsage);
+    public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+        TransliterationWithRouteAsync(text, language, settings.Route(QualityTier.Basic), ct, onUsage);
 
-    public async Task<(string Source, string Translation)> TransliterationWithRouteAsync(
-        string text, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+    public async Task<string> TransliterationWithRouteAsync(
+        string text, string language, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
     {
         // Latin text has nothing to romanise: skip the round trip entirely
-        if (!TextRules.NeedsRomanisation(text) && !TextRules.NeedsRomanisation(translation)) return ("", "");
-        var fence = NewFence();
-        var raw = await CompleteAsync(routeOverride, Prompts.TransliterationSystem(from, to, fence),
-            Prompts.FencedUserText(Prompts.UserText(text, translation), fence), AnswerSchemas.Transliteration, 0, ct, onUsage);
-        if (Jsons.TryParse(raw) is not { } root)
-        {
-            WarnUnreadable("transliteration", routeOverride);
-            return ("", "");
-        }
-        return (Jsons.Str(root, "source"), Jsons.Str(root, "translation"));
+        if (!TextRules.NeedsRomanisation(text)) return "";
+        var raw = await CompleteFencedWithRouteAsync(routeOverride,
+            fence => Prompts.RomanisationSystem(language, fence),
+            text, AnswerSchemas.Romanisation, 0, ct, onUsage);
+        var romanised = Jsons.TryGet(raw, "romanised");
+        if (romanised is null) WarnUnreadable("transliteration", routeOverride);
+        return romanised ?? "";
     }
 
     /// <summary>Back-translates the current translation into the source language on the active tier.</summary>

@@ -269,7 +269,7 @@ public sealed class AppSettings
     public bool OnboardingCompleted { get; set; } // true once the user completes or skips the first-run wizard
     public QualityTier Tier { get; set; } = QualityTier.Standard;
 
-    // a Latin-letter line under texts in a non-Latin script, one extra request per run
+    // a Latin-letter line under texts in a non-Latin script, one extra request for each such text
     public bool Transliteration { get; set; } = true;
 
     // romanising a long text reads as noise, so the line stops past this many source characters
@@ -277,6 +277,9 @@ public sealed class AppSettings
 
     // false leaves the source pane alone and romanises only the translation
     public bool TransliterationOnSource { get; set; } = true;
+
+    // false spends no request on text in the language of the interface, which the user can read
+    public bool TransliterationOnUiLanguage { get; set; }
 
     /// <summary>Whether this source text gets a transliteration at all.</summary>
     public bool WantsTransliteration(string source) =>

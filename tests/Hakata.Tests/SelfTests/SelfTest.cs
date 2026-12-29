@@ -401,10 +401,14 @@ public partial class SelfTest : SelfTestBase
         Assert.Contains("no markdown fences", apply);
         Assert.Contains("<f-app>", apply);
 
-        var translit = Prompts.TransliterationSystem("ja", "en", "f-tr");
-        Assert.Contains("Never translate meaning", translit);
-        Assert.Contains("no markdown fences", translit);
-        Assert.Contains("<f-tr>", translit);
+        var romanise = Prompts.RomanisationSystem("ja", "f-rom");
+        Assert.Contains("Japanese", romanise);
+        Assert.Contains("Never translate meaning", romanise);
+        Assert.Contains("{\"romanised\":\"...\"}", romanise);
+        Assert.Contains("no markdown fences", romanise);
+        Assert.Contains("<f-rom>", romanise);
+        Assert.DoesNotContain("SOURCE", romanise);
+        Assert.DoesNotContain("auto", Prompts.RomanisationSystem("auto", "f-rom"));
 
         var back = Prompts.BackTranslateSystem("en", "ja", "f-bt");
         Assert.Contains("English", back);

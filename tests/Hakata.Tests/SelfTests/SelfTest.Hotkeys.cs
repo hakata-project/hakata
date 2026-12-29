@@ -2153,11 +2153,11 @@ public partial class SelfTest
             onCut?.Invoke(false);
         }
 
-        public override Task<(string Source, string Translation)> TransliterationAsync(string source, string translation,
-            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override Task<string> TransliterationAsync(string text, string language,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             onUsage?.Invoke(new TokenUsage(500, 500, Estimated: false));
-            return Task.FromResult(("", "konnichiwa"));
+            return Task.FromResult("konnichiwa");
         }
     }
 
@@ -2458,11 +2458,11 @@ public partial class SelfTest
             onCut?.Invoke(false);
         }
 
-        public override Task<(string Source, string Translation)> TransliterationAsync(string text, string translation,
-            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override Task<string> TransliterationAsync(string text, string language,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             onUsage?.Invoke(new TokenUsage(20, 10, Estimated: false));
-            return Task.FromResult(("", "translit"));
+            return Task.FromResult("translit");
         }
     }
 
@@ -2491,11 +2491,11 @@ public partial class SelfTest
             onCut?.Invoke(false);
         }
 
-        public override Task<(string Source, string Translation)> TransliterationAsync(string text, string translation,
-            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override Task<string> TransliterationAsync(string text, string language,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             TranslitCalls++;
-            return Task.FromResult(("", includeTranslit ? "romanized-fallback" : ""));
+            return Task.FromResult(includeTranslit ? "romanized-fallback" : "");
         }
     }
 
@@ -3008,7 +3008,7 @@ public partial class SelfTest
                 isMacOsAccessibilityGrantedOverride: () => true);
             try
             {
-                var longSource = "First long paragraph for fallback test.\n\nSecond long paragraph for fallback test.";
+                var longSource = "Первый длинный абзац для проверки запасного окна.\n\nВторой длинный абзац для проверки запасного окна.";
                 Assert.True(longSource.Length > 70);
                 // Non-existent HWND + dead PID causes PasteToWindowAsync to fail and fall back to popup.
                 await coord.HandleQuickTranslateAsync(

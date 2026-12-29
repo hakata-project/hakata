@@ -129,6 +129,7 @@ public sealed partial class SettingsViewModel
         settings.Transliteration = Transliteration;
         settings.TransliterationMaxChars = (int)Math.Clamp(TransliterationMaxChars ?? 400m, 0m, int.MaxValue);
         settings.TransliterationOnSource = TransliterationOnSource;
+        settings.TransliterationOnUiLanguage = TransliterationOnUiLanguage;
         settings.SaveExtras = SaveExtras;
         settings.Options.AlternativesCount = (int)Math.Clamp(AlternativesCount ?? 3m, 1m, 5m);
         settings.AutoInsights = AutoInsights;

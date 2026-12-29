@@ -1549,7 +1549,7 @@
     <value>グローバルホットキー</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>テーマ: メインウィンドウヘッダーの ☀ ボタンで切り替えられます。ローマ字表記はキリル文字、アラビア文字、CJK、かな、ハングル、インド系文字、タイ文字の下にラテン文字の読みを追加します。翻訳完了後に追加リクエスト1回を実行し、ラテン文字同士の言語ペアでは省略されます。</value>
+    <value>テーマ: メインウィンドウヘッダーの ☀ ボタンで切り替えられます。ローマ字表記はキリル文字、アラビア文字、CJK、かな、ハングル、インド系文字、タイ文字の下にラテン文字の読みを追加します。翻訳完了後に該当するテキストごとに追加リクエストを1回実行し、ラテン文字同士の言語ペアと、既定では表示言語のテキストでは省略されます。</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>履歴とプライバシー</value>
@@ -1769,6 +1769,18 @@
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>原文の下にも表示</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>表示言語のテキストにもローマ字表記を表示</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>オフにすると表示言語のテキストはローマ字表記しません</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>オフにすると表示言語のテキストはローマ字表記しません</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>表示言語にも適用</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>システムトレイ</value>

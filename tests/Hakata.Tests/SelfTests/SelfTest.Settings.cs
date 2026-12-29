@@ -460,6 +460,8 @@ public partial class SelfTest
         Assert.True(s.Options.Presets.Count == 0 && s.Options.ActiveContext == "a restaurant menu",
             "settings: options load without presets");
         Assert.True(s.Transliteration, "settings: a file without the field keeps transliteration on");
+        Assert.True(!s.TransliterationOnUiLanguage,
+            "settings: a file without the field leaves text in the interface language unromanised");
         Assert.True(s.TransliterationMaxChars == 400 && s.WantsTransliteration("short"),
             "settings: a file without the limit gets the default and transliterates short text");
         Assert.True(!s.WantsTransliteration(new string('あ', 401)) && s.WantsTransliteration(new string('あ', 400)),
@@ -509,10 +511,13 @@ public partial class SelfTest
             loaded.Transliteration = false;
             loaded.TransliterationMaxChars = 900;
             loaded.TransliterationOnSource = false;
+            loaded.TransliterationOnUiLanguage = true;
             new SettingsService(loaded).Save();
             var switched = SettingsService.Load();
             Assert.True(!switched.Transliteration && switched.TransliterationMaxChars == 900 && !switched.TransliterationOnSource,
                 "settings: transliteration switch, limit and source toggle survive a save");
+            Assert.True(switched.TransliterationOnUiLanguage,
+                "settings: the interface-language transliteration toggle survives a save");
             Assert.True(switched.SaveExtras, "settings: keeping extras in history defaults to on");
             loaded.SaveExtras = false;
             new SettingsService(loaded).Save();

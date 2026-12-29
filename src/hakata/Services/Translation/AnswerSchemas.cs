@@ -37,7 +37,7 @@ internal static class AnswerSchemas
 
     internal static readonly object AppliedInsight = ObjectOf(new() { ["translation"] = Text });
 
-    internal static readonly object Transliteration = ObjectOf(new() { ["source"] = Text, ["translation"] = Text });
+    internal static readonly object Romanisation = ObjectOf(new() { ["romanised"] = Text });
 
     internal static readonly object BackTranslation = ObjectOf(new() { ["back_translation"] = Text });
 

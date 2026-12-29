@@ -832,13 +832,13 @@ public partial class SelfTest
             onCut?.Invoke(false);
         }
 
-        public override async Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to,
+        public override async Task<string> TransliterationAsync(string text, string language,
             CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             translitStarted?.TrySetResult();
             if (translitRelease is not null)
-                return await translitRelease.Task.WaitAsync(ct);
-            return ("", "");
+                return (await translitRelease.Task.WaitAsync(ct)).Target;
+            return "";
         }
 
         public override async Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing,
@@ -1019,7 +1019,7 @@ public partial class SelfTest
 
     sealed class RoutingDetectStub(
         Func<string, bool, string> onDetect,
-        Func<string, bool, (string, string)>? onTranslit = null) : ITranslationProvider
+        Func<string, bool, string, string>? onTranslit = null) : ITranslationProvider
     {
         public List<string> DetectUrls { get; } = [];
         public List<string> TranslitUrls { get; } = [];
@@ -1062,18 +1062,18 @@ public partial class SelfTest
             string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult(source);
 
-        public Task<(string Source, string Translation)> TransliterationAsync(
-            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             TranslitUrls.Add("basic");
-            return Task.FromResult(onTranslit?.Invoke("basic", false) ?? ("", ""));
+            return Task.FromResult(onTranslit?.Invoke("basic", false, text) ?? "");
         }
 
-        public Task<(string Source, string Translation)> TransliterationWithRouteAsync(
-            string source, string translation, string from, string to, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public Task<string> TransliterationWithRouteAsync(
+            string text, string language, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             TranslitUrls.Add(routeOverride.BaseUrl);
-            return Task.FromResult(onTranslit?.Invoke(routeOverride.BaseUrl, true) ?? ("", ""));
+            return Task.FromResult(onTranslit?.Invoke(routeOverride.BaseUrl, true, text) ?? "");
         }
     }
 
@@ -1107,11 +1107,11 @@ public partial class SelfTest
                     throw new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
                 return "en";
             },
-            onTranslit: (url, isOverride) =>
+            onTranslit: (url, isOverride, text) =>
             {
                 if (!isOverride)
                     throw new HttpRequestException("refused", new System.Net.Sockets.SocketException(10061));
-                return ("privet", "hello");
+                return text == "привет" ? "privet" : "hello";
             });
         using var coordinator = new TranslationCoordinator(stub, settings, new History());
 
@@ -1134,16 +1134,16 @@ public partial class SelfTest
         // 3. Transliteration honors useRouteOverride directly and falls back from unreachable Basic otherwise.
         ProviderRoute? usedDirect = null;
         var directTranslit = await coordinator.TransliterationAsync(
-            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: true, onUsage: (_, route) => usedDirect = route);
-        Assert.Equal(["https://api.opper.ai/v1"], stub.TranslitUrls);
+            "привет", "こんにちは", "ru", "ja", routeOverride: overrideRoute, useRouteOverride: true, onUsage: (_, route) => usedDirect = route);
+        Assert.Equal(["https://api.opper.ai/v1", "https://api.opper.ai/v1"], stub.TranslitUrls);
         Assert.Equal(("privet", "hello"), directTranslit);
         Assert.Equal("https://api.opper.ai/v1", usedDirect?.BaseUrl);
 
         stub.TranslitUrls.Clear();
         ProviderRoute? usedFallback = null;
         var fallbackTranslit = await coordinator.TransliterationAsync(
-            "привет", "hello", "ru", "en", routeOverride: overrideRoute, useRouteOverride: false, onUsage: (_, route) => usedFallback = route);
-        Assert.Equal(["basic", "https://api.opper.ai/v1"], stub.TranslitUrls);
+            "привет", "こんにちは", "ru", "ja", routeOverride: overrideRoute, useRouteOverride: false, onUsage: (_, route) => usedFallback = route);
+        Assert.Equal(["basic", "https://api.opper.ai/v1", "https://api.opper.ai/v1"], stub.TranslitUrls);
         Assert.Equal(("privet", "hello"), fallbackTranslit);
         Assert.Equal("https://api.opper.ai/v1", usedFallback?.BaseUrl);
 
@@ -1243,7 +1243,7 @@ public partial class SelfTest
         public Task<List<WordInsight>> InsightsAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
         public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
         public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
-        public Task<(string Source, string Translation)> TransliterationAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", ""));
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("");
     }
 
     [Fact]
@@ -1389,11 +1389,11 @@ public partial class SelfTest
             yield return "privet";
         }
 
-        public override Task<(string Source, string Translation)> TransliterationAsync(
-            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             TranslitCalls++;
-            return Task.FromResult((text, "translit-" + translation));
+            return Task.FromResult("translit-" + text);
         }
     }
 
@@ -1903,13 +1903,13 @@ public partial class SelfTest
             yield return "привет";
         }
 
-        public override async Task<(string Source, string Translation)> TransliterationAsync(
-            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override async Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             TranslitStarted.TrySetResult();
             await ReleaseTranslit.Task;
             onUsage?.Invoke(new TokenUsage(25, 15, Estimated: false));
-            return ("", "privet-late");
+            return "privet-late";
         }
     }
 

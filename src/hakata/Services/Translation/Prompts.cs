@@ -356,12 +356,13 @@ public static class Prompts
                (IsAutoSource(from) ? "" : $" Source: {Languages.NameOf(from)}.") + FenceNote(fence);
     }
 
-    public static string TransliterationSystem(string from, string to, string? fence = null) =>
-        $"Romanise SOURCE and EXISTING TRANSLATION ({Languages.NameOf(to)}) into standard readable Latin letters (e.g. Hepburn, Pinyin with tones, Revised Romanization). " +
+    /// <summary>One text per request: small models asked for two mixed them up or left one in its own script.
+    /// The example value is "..." because small models copied "&lt;romanised&gt;" into their answer.</summary>
+    public static string RomanisationSystem(string language, string? fence = null) =>
+        "Romanise the text" + (IsAutoSource(language) ? "" : $" ({Languages.NameOf(language)})") +
+        " into standard readable Latin letters (e.g. Hepburn, Pinyin with tones, Revised Romanization). " +
         "Never translate meaning - only convert script/sounds, keeping punctuation and line breaks. " +
-        "Use \"\" for any side already in Latin script. Raw JSON only (no markdown fences): " +
-        "{\"source\":\"<romanised>\",\"translation\":\"<romanised>\"}" +
-        (IsAutoSource(from) ? "" : $" Source: {Languages.NameOf(from)}.") + FenceNote(fence);
+        "Raw JSON only (no markdown fences): {\"romanised\":\"...\"}" + FenceNote(fence);
 
     public static string BackTranslateSystem(string from, string to, string? fence = null)
     {

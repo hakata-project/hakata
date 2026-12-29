@@ -282,7 +282,7 @@ public partial class SelfTest
                 {
                     await romanisationMayAnswer.Task;
                     usage = "\"prompt_tokens\":50,\"completion_tokens\":30";
-                    content = "{\\\"source\\\":\\\"konnichiwa\\\",\\\"translation\\\":\\\"hello\\\"}";
+                    content = "{\\\"romanised\\\":\\\"konnichiwa\\\"}";
                 }
                 ctx.Response.ContentType = "application/json";
                 var json = "{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}],\"usage\":{" + usage + "}}";
@@ -472,7 +472,7 @@ public partial class SelfTest
                 else // the romanisation answer, nothing to bill
                 {
                     usage = "\"prompt_tokens\":0,\"completion_tokens\":0";
-                    content = "{\\\"source\\\":\\\"\\\",\\\"translation\\\":\\\"\\\"}";
+                    content = "{\\\"romanised\\\":\\\"\\\"}";
                 }
                 ctx.Response.ContentType = "application/json";
                 var json = "{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}],\"usage\":{" + usage + "}}";
@@ -555,21 +555,21 @@ public partial class SelfTest
                 var w = new StreamWriter(ctx.Response.OutputStream, new UTF8Encoding(false));
                 try
                 {
-                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Hallo\"}}]}\n\n");
+                    await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"Привет\"}}]}\n\n");
                     await w.FlushAsync();
                     // the slow route holds the last chunk back until after the clear, and keeps the
                     // first two long enough apart for the coalescer to flush them
                     if (path.StartsWith("/slow/", StringComparison.Ordinal))
                     {
                         await Task.Delay(200);
-                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" Welt\"}}]}\n\n");
+                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" мир\"}}]}\n\n");
                         await w.FlushAsync();
                         await Task.Delay(900);
                         await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\"!\"}}]}\n\n");
                     }
                     else
                     {
-                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" Welt\"}}]}\n\n");
+                        await w.WriteAsync("data: {\"choices\":[{\"delta\":{\"content\":\" мир\"}}]}\n\n");
                     }
                     await w.WriteAsync("data: [DONE]\n\n");
                     await w.FlushAsync();
@@ -579,10 +579,11 @@ public partial class SelfTest
                 return;
             }
 
-            // the romanisation answer is held back so the clear lands while it is in flight
-            await Task.Delay(600);
+            // the romanisation answers, one for each pane, are held back so the clear lands while they are in flight
+            await Task.Delay(300);
             ctx.Response.ContentType = "application/json";
-            const string answer = "{\\\"source\\\":\\\"konnichiwa sekai\\\",\\\"translation\\\":\\\"hello world\\\"}";
+            var romanised = ContentOf(body, "user").Contains("こんにちは") ? "konnichiwa sekai" : "hello world";
+            var answer = "{\\\"romanised\\\":\\\"" + romanised + "\\\"}";
             var json = "{\"choices\":[{\"message\":{\"content\":\"" + answer + "\"}}]}";
             try { await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(json)); }
             catch (Exception) { /* the client hung up */ }
@@ -593,7 +594,7 @@ public partial class SelfTest
         var settings = new AppSettings
         {
             Providers = [new ProviderConfig { Name = "p", BaseUrl = prefix + "v1", ApiKey = "test-key", Model = "mock" }],
-            SourceLang = "ja", TargetLang = "en",
+            SourceLang = "ja", TargetLang = "ru",
         };
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         var history = new History(dir);
@@ -605,7 +606,7 @@ public partial class SelfTest
             vm.InputText = "こんにちは世界";
             await vm.TranslateAsync();
             for (var i = 0; i < 60 && !vm.HasTranslitTarget; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
-            Assert.True(vm.OutputText == "Hallo Welt" && vm.HasTranslitSource && vm.HasTranslitTarget,
+            Assert.True(vm.OutputText == "Привет мир" && vm.HasTranslitSource && vm.HasTranslitTarget,
                 $"clear: a finished run shows its transliteration ('{vm.TranslitSource}' / '{vm.TranslitTarget}')");
 
             // the entry keeps it: restoring from history brings the line back instead of paying again
@@ -634,7 +635,7 @@ public partial class SelfTest
             // generous budget: the first chunk must survive server delay + coalescer flush on a loaded machine
             for (var i = 0; i < 300 && vm.OutputText.Length == 0; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
             // the second chunk is painted only with the next one when both arrive within the coalescing window
-            Assert.True(vm.OutputText is "Hallo" or "Hallo Welt", $"clear: the run streams into the pane first ('{vm.OutputText}')");
+            Assert.True(vm.OutputText is "Привет" or "Привет мир", $"clear: the run streams into the pane first ('{vm.OutputText}')");
             vm.ClearInputCommand.Execute(null);
             await running;
             await Task.Delay(1200, TestContext.Current.CancellationToken);
@@ -1386,9 +1387,9 @@ public partial class SelfTest
             CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult(source);
 
-        public Task<(string Source, string Translation)> TransliterationAsync(string source, string translation,
-            string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            Task.FromResult(("", ""));
+        public Task<string> TransliterationAsync(string text, string language,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("");
     }
 
     [Fact]
@@ -1646,9 +1647,9 @@ public partial class SelfTest
             string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult(source);
 
-        public Task<(string Source, string Translation)> TransliterationAsync(
-            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            Task.FromResult(("", ""));
+        public Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("");
     }
 
     [Fact]
@@ -1775,9 +1776,9 @@ public partial class SelfTest
             return "";
         }
 
-        public Task<(string Source, string Translation)> TransliterationAsync(
-            string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            Task.FromResult(("", ""));
+        public Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("");
     }
 
     [Fact]
@@ -1841,7 +1842,7 @@ public partial class SelfTest
         public Func<string, string, string, TranslationOptions, QualityTier, CancellationToken, Action<TokenUsage>?, Action<bool>?, IAsyncEnumerable<string>>? OnTranslate { get; init; }
         public Func<string, string, string, TranslationOptions, QualityTier, ChunkContext, CancellationToken, Action<TokenUsage>?, Action<bool>?, IAsyncEnumerable<string>>? OnTranslateChunk { get; init; }
         public Func<string, CancellationToken, Action<TokenUsage>?, Task<string>>? OnDetect { get; init; }
-        public Func<string, string, string, string, CancellationToken, Action<TokenUsage>?, Task<(string Source, string Translation)>>? OnTransliterate { get; init; }
+        public Func<string, string, CancellationToken, Action<TokenUsage>?, Task<string>>? OnTransliterate { get; init; }
 
         public IAsyncEnumerable<string> TranslateAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
             CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
@@ -1870,9 +1871,9 @@ public partial class SelfTest
             string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult(existing);
 
-        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to,
+        public Task<string> TransliterationAsync(string text, string language,
             CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            OnTransliterate is not null ? OnTransliterate(text, translation, from, to, ct, onUsage) : Task.FromResult(("", ""));
+            OnTransliterate is not null ? OnTransliterate(text, language, ct, onUsage) : Task.FromResult("");
 
         public Task<string> BackTranslateAsync(string source, string translation, string from, string to,
             CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
@@ -1931,7 +1932,7 @@ public partial class SelfTest
             {
                 OnTranslate = (text, _, _, _, _, ct, onUsage, _) => StreamParts(["Привет"], onUsage, ct),
                 OnDetect = (_, _, _) => Task.FromResult("ru"),
-                OnTransliterate = (_, _, _, _, _, _) => Task.FromResult(("hello", "privet")),
+                OnTransliterate = (_, _, _, _) => Task.FromResult("privet"),
             };
             using var coordinator = new TranslationCoordinator(streamingStub, settings, history);
             using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
@@ -2306,7 +2307,7 @@ public partial class SelfTest
             {
                 PersistenceDisabled = true,
                 SourceLang = "ja",
-                TargetLang = "en",
+                TargetLang = "ru",
                 Transliteration = true,
                 Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
             };
@@ -2315,11 +2316,12 @@ public partial class SelfTest
             var translitRelease = new TaskCompletionSource<(string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
             var stub = new AuditTranslationProvider
             {
-                OnTranslate = (_, _, _, _, _, _, onUsage, _) => Yield("Hello", onUsage),
-                OnTransliterate = async (_, _, _, _, _, _) =>
+                OnTranslate = (_, _, _, _, _, _, onUsage, _) => Yield("Привет", onUsage),
+                OnTransliterate = async (text, _, _, _) =>
                 {
                     translitStarted.TrySetResult();
-                    return await translitRelease.Task;
+                    var (source, translation) = await translitRelease.Task;
+                    return text == "こんにちは" ? source : translation;
                 },
             };
             using var coordinator = new TranslationCoordinator(stub, settings, history);
@@ -2416,7 +2418,7 @@ public partial class SelfTest
             {
                 PersistenceDisabled = true,
                 SourceLang = "ja",
-                TargetLang = "en",
+                TargetLang = "ru",
                 Transliteration = true,
                 InputPricePerMTok = 3,
                 OutputPricePerMTok = 15,
@@ -2426,10 +2428,11 @@ public partial class SelfTest
             var stub = new AuditTranslationProvider
             {
                 OnTranslate = (_, _, _, _, _, _, onUsage, _) => YieldWithUsage(1000, 500, onUsage),
-                OnTransliterate = (_, _, _, _, _, onUsage) =>
+                // one request for each side, half of the usage each
+                OnTransliterate = (text, _, _, onUsage) =>
                 {
-                    onUsage?.Invoke(new TokenUsage(1000, 500, Estimated: false));
-                    return Task.FromResult(("konnichiwa", "hello"));
+                    onUsage?.Invoke(new TokenUsage(500, 250, Estimated: false));
+                    return Task.FromResult(text == "こんにちは" ? "konnichiwa" : "hello");
                 },
             };
             using var coordinator = new TranslationCoordinator(stub, settings, history);
@@ -2469,7 +2472,7 @@ public partial class SelfTest
         {
             await Task.Yield();
             onUsage?.Invoke(new TokenUsage(p, c, Estimated: false));
-            yield return "Hello";
+            yield return "Привет";
         }
     }
 

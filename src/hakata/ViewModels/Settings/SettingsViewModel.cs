@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private ThemeChoice selectedTheme;
     [ObservableProperty] private UiLanguageChoice selectedUiLanguage;
     [ObservableProperty] private bool transliterationOnSource;
+    [ObservableProperty] private bool transliterationOnUiLanguage;
     [ObservableProperty] private bool saveExtras;
     [ObservableProperty] private decimal? alternativesCount;
     [ObservableProperty] private bool autoInsights;
@@ -253,6 +254,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SpeechUrl), nameof(SoundVoice), nameof(SoundUrl), nameof(SpeechPricePerMinute),
         nameof(SoundPricePerMChars), nameof(CacheSound), nameof(SoundCacheEntries), nameof(Transliteration),
         nameof(TransliterationMaxChars), nameof(SidebarWidth), nameof(SelectedTheme), nameof(SelectedUiLanguage), nameof(TransliterationOnSource),
+        nameof(TransliterationOnUiLanguage),
         nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars),
         nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage),
         nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
@@ -851,6 +853,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         transliteration = settings.Transliteration;
         transliterationMaxChars = settings.TransliterationMaxChars;
         transliterationOnSource = settings.TransliterationOnSource;
+        transliterationOnUiLanguage = settings.TransliterationOnUiLanguage;
         saveExtras = settings.SaveExtras;
         alternativesCount = settings.Options.AlternativesCount;
         autoInsights = settings.AutoInsights;

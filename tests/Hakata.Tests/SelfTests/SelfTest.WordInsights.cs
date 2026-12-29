@@ -2504,8 +2504,8 @@ public partial class SelfTest
             return Task.FromResult("Значимый совет");
         }
 
-        public Task<(string Source, string Translation)> TransliterationAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
-            Task.FromResult(("", ""));
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("");
 
         public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
             Task.FromResult("");

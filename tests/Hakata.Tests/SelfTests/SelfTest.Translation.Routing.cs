@@ -652,7 +652,7 @@ public partial class SelfTest
         var detectAnswer = "{\"iso\":\"fr\",\"label\":\"French\"}";
         var altAnswer = "{\"original_description\":\"Casual tone.\",\"alternatives\":[{\"text\":\"Salut le monde\",\"explanation\":\"Casual\"},{\"text\":\"Bonjour à tous\",\"explanation\":\"Neutral\"}]}";
         var insightAnswer = "{\"insights\":[{\"word\":\"quick\",\"kind\":\"Speed\",\"alternatives\":[{\"text\":\"rapide\",\"explanation\":\"Neutral\"},{\"text\":\"vif\",\"explanation\":\"Lively\"}]}]}";
-        var translitAnswer = "{\"source\":\"konnichiwa sekai\",\"translation\":\"\"}";
+        var translitAnswer = "{\"romanised\":\"konnichiwa sekai\"}";
         // a bare list instead of the envelope is still read; a body that is no JSON at all is the empty default
         var bareInsightAnswer = "[{\"word\":\"quick\",\"kind\":\"Speed\",\"alternatives\":[{\"text\":\"vif\",\"explanation\":\"Lively\"}]}]";
         var noJsonAnswer = "no json in here";
@@ -674,10 +674,12 @@ public partial class SelfTest
             Assert.True(insights.Count == 1 && insights[0].Word == "quick", "insights: parsed");
             Assert.True(insights[0].Alternatives.Count == 2 && insights[0].Alternatives[1].Text == "vif", "insights: variants");
 
-            var (translitSource, translitTarget) = await provider.TransliterationAsync("こんにちは世界", "Hello world", "ja", "en", TestContext.Current.CancellationToken);
+            var translitSource = await provider.TransliterationAsync("こんにちは世界", "ja", TestContext.Current.CancellationToken);
+            var translitTarget = await provider.TransliterationAsync("Hello world", "en", TestContext.Current.CancellationToken);
             Assert.True(translitSource == "konnichiwa sekai" && translitTarget.Length == 0,
                 "transliteration: fields parsed, empty side stays hidden");
-            Assert.True((await provider.TransliterationAsync("hello", "hallo", "en", "de", TestContext.Current.CancellationToken)) == ("", ""),
+            Assert.True(await provider.TransliterationAsync("hello", "en", TestContext.Current.CancellationToken) == ""
+                && await provider.TransliterationAsync("hallo", "de", TestContext.Current.CancellationToken) == "",
                 "transliteration: latin to latin costs no request");
 
             var (lostDescription, lostItems) = await provider.AlternativesAsync("hello world", "hello world", "en", "fr", TestContext.Current.CancellationToken);
@@ -687,7 +689,7 @@ public partial class SelfTest
             var bareInsights = await provider.InsightsAsync("hello world", "hello world", "en", "fr", TestContext.Current.CancellationToken);
             Assert.True(bareInsights.Count == 1 && bareInsights[0].Word == "quick" && bareInsights[0].Alternatives.Count == 1,
                 "insights: a bare array answer is read without an envelope");
-            Assert.True((await provider.TransliterationAsync("こんにちは世界", "Hello world", "ja", "en", TestContext.Current.CancellationToken)) == ("", ""),
+            Assert.True(await provider.TransliterationAsync("こんにちは世界", "ja", TestContext.Current.CancellationToken) == "",
                 "transliteration: an unparseable answer yields nothing");
         }
         finally
@@ -736,7 +738,7 @@ public partial class SelfTest
             "{\"iso\":\"fr\",\"label\":\"French\"}",
             "{\"original_description\":\"d\",\"alternatives\":[]}",
             "{\"insights\":[]}",
-            "{\"source\":\"s\",\"translation\":\"t\"}");
+            "{\"romanised\":\"s\"}");
         var settings = new AppSettings { Providers = [new ProviderConfig { Name = "p", BaseUrl = baseUrl, Model = "mock" }] };
         using var http = new HttpClient();
         var provider = new OpenAiCompatibleProvider(http, settings);
@@ -745,7 +747,7 @@ public partial class SelfTest
             await provider.DetectAsync("hello", default);
             await provider.AlternativesAsync("hello", "hallo", "en", "fr", default);
             await provider.InsightsAsync("hello", "hallo", "en", "fr", default);
-            await provider.TransliterationAsync("こんにちは", "hello", "ja", "en", default);
+            await provider.TransliterationAsync("こんにちは", "ja", default);
             Assert.True(bodies.Count == 4, $"fence: all four aux calls went out ({bodies.Count})");
 
             var payloads = new[]
@@ -753,7 +755,7 @@ public partial class SelfTest
                 "hello",
                 "SOURCE:\nhello\n\nEXISTING TRANSLATION:\nhallo",
                 "SOURCE:\nhello\n\nEXISTING TRANSLATION:\nhallo",
-                "SOURCE:\nこんにちは\n\nEXISTING TRANSLATION:\nhello",
+                "こんにちは",
             };
             for (var i = 0; i < bodies.Count && i < payloads.Length; i++)
             {
@@ -787,13 +789,13 @@ public partial class SelfTest
             yield return "Hallo";
         }
 
-        public override async Task<(string Source, string Translation)> TransliterationAsync(
-            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override async Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             started?.TrySetResult(); // the request has begun
             gate?.Wait(); // hold it inside the provider before the first await, like the translate request above
             await Task.CompletedTask;
-            return (text, translation);
+            return text;
         }
     }
 
@@ -831,7 +833,7 @@ public partial class SelfTest
             // task before Enter, so idle could read as completed while the request was already in flight
             stub.started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             stub.gate = new ManualResetEventSlim(false);
-            var aux = Task.Run(() => coordinator.TransliterationAsync("hello", "Hallo", "en", "de"));
+            var aux = Task.Run(() => coordinator.TransliterationAsync("こんにちは", "Привет", "ja", "ru"));
             await stub.started.Task; // the aux request is in flight inside the provider now
             Assert.True(!coordinator.WhenIdleAsync().IsCompleted,
                 "idle race: WhenIdleAsync is NOT completed while an aux request is in flight");
@@ -990,10 +992,11 @@ public partial class SelfTest
         Assert.Equal(("word", "current", "kind", "note"), (insight.Word, insight.Current, insight.Kind, insight.Note));
         Assert.Equal("text", Assert.Single(insight.Alternatives).Text);
         Assert.Equal("translation", await provider.ApplyInsightAsync("hello", "hallo", "hello", "hallo", "hi", "en", "de", ct));
-        Assert.Equal(("source", "translation"), await provider.TransliterationAsync("こんにちは", "hello", "ja", "en", ct));
         Assert.Equal("back_translation", await provider.BackTranslateAsync("hello", "hallo", "en", "de", ct));
+        Assert.Equal("romanised", await provider.TransliterationAsync("こんにちは", "ja", ct));
+        Assert.Equal("romanised", await provider.TransliterationAsync("привет", "ru", ct));
 
-        Assert.Equal(6, schemas.Count);
+        Assert.Equal(7, schemas.Count);
         Assert.All(schemas, AssertStrict);
     }
 

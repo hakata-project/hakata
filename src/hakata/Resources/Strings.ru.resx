@@ -1549,7 +1549,7 @@
     <value>Глобальная горячая клавиша</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>Тема: кнопка ☀ в шапке главного окна. Транслитерация добавляет строку латиницей под текстом на кириллице, арабском, CJK, кане, хангыле, индийских письменностях или тайском: это один дополнительный запрос после перевода, а пары латиница→латиница пропускаются.</value>
+    <value>Тема: кнопка ☀ в шапке главного окна. Транслитерация добавляет строку латиницей под текстом на кириллице, арабском, CJK, кане, хангыле, индийских письменностях или тайском: это один дополнительный запрос на каждый такой текст после перевода, а пары латиница→латиница пропускаются, как и (по умолчанию) текст на языке интерфейса.</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>История и приватность</value>
@@ -1769,6 +1769,18 @@
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>Также под оригиналом</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>Показывать транслитерацию для языка интерфейса</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>Если выключено, текст на языке интерфейса не транслитерируется</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>Если выключено, текст на языке интерфейса не транслитерируется</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>Также для языка интерфейса</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>Системный трей</value>

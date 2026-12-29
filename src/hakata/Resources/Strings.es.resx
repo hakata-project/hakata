@@ -1549,7 +1549,7 @@ Más adelante podrás volver a la versión estable, pero es posible que se pierd
     <value>Atajo global</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>Tema: botón ☀ en la barra superior de la ventana principal. La transliteración añade una línea en alfabeto latino bajo textos en cirílico, árabe, CJK, kana, hangul, índico o tailandés: supone una petición adicional tras recibir la traducción y se omite en pares de alfabeto latino.</value>
+    <value>Tema: botón ☀ en la barra superior de la ventana principal. La transliteración añade una línea en alfabeto latino bajo textos en cirílico, árabe, CJK, kana, hangul, índico o tailandés: supone una petición adicional por cada texto de este tipo tras recibir la traducción y se omite en pares de alfabeto latino y, de forma predeterminada, en textos en el idioma de la interfaz.</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>Historial y privacidad</value>
@@ -1769,6 +1769,18 @@ Más adelante podrás volver a la versión estable, pero es posible que se pierd
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>También bajo el original</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>Mostrar transliteración para el idioma de la interfaz</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>Si está desactivado, el texto en el idioma de la interfaz no se romaniza</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>Si está desactivado, el texto en el idioma de la interfaz no se romaniza</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>También para el idioma de la interfaz</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>Bandeja del sistema</value>

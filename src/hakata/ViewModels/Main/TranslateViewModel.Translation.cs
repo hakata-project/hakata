@@ -819,7 +819,7 @@ public sealed partial class TranslateViewModel
         LockDetectedCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Romanises both sides of a finished translation and stores them on its entry; a failure
+    /// <summary>Romanises the shown sides of a finished translation and stores them on its entry; a failure
     /// leaves the panes as they are.</summary>
     async Task LoadTransliterationAsync(HistoryEntry entry, string source, string output, string from, string to, int myRun,
         ProviderRoute startedRoute, bool useRouteOverride)
@@ -832,15 +832,15 @@ public sealed partial class TranslateViewModel
                 var effectiveFrom = from == "auto" && detectedLang.Length > 0 ? detectedLang : from;
                 // the request was paid even when a newer run has superseded this one
                 var (translitSource, translitTarget) = await coordinator.TransliterationAsync(
-                    source, output, effectiveFrom, to, (usage, usedRoute) => { if (!disposed) AddUsage(entry, usage, usedRoute); },
+                    settings.TransliterationOnSource ? source : "", output, effectiveFrom, to,
+                    (usage, usedRoute) => { if (!disposed) AddUsage(entry, usage, usedRoute); },
                     routeOverride: startedRoute, useRouteOverride: useRouteOverride);
                 if (disposed) return;
-                var romanisedSource = settings.TransliterationOnSource ? translitSource : "";
-                History.SaveTransliteration(entry, romanisedSource, translitTarget);
+                History.SaveTransliteration(entry, translitSource, translitTarget);
                 if (myRun != shown || !ReferenceEquals(History.Current, entry) || IsStale ||
                     !string.Equals((OutputText ?? "").Trim(), output.Trim(), StringComparison.Ordinal))
                     return; // the panes moved on, became stale, or output was edited
-                TranslitSource = romanisedSource;
+                TranslitSource = translitSource;
                 TranslitTarget = translitTarget;
             });
         }

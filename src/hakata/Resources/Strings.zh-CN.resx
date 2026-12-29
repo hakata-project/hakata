@@ -1549,7 +1549,7 @@
     <value>全局热键</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>主题：点击主窗口顶部的 ☀ 按钮切换。音译会在西里尔字母、阿拉伯文、中日韩文字、假名、谚文、印度系文字或泰文下方添加一行拉丁字母转写：每次翻译完成后会额外发起一次请求，拉丁字母互译语言对会自动跳过。</value>
+    <value>主题：点击主窗口顶部的 ☀ 按钮切换。音译会在西里尔字母、阿拉伯文、中日韩文字、假名、谚文、印度系文字或泰文下方添加一行拉丁字母转写：翻译完成后会为每段此类文本额外发起一次请求，拉丁字母互译语言对会自动跳过，默认情况下界面语言的文本也会跳过。</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>历史与隐私</value>
@@ -1769,6 +1769,18 @@
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>同时显示原文音译</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>为界面语言显示音译</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>关闭后，界面语言的文本不做音译</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>关闭后，界面语言的文本不做音译</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>界面语言也显示音译</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>系统托盘</value>

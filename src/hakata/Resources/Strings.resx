@@ -1549,7 +1549,7 @@ You can return to the stable version later, but some settings may be lost. If th
     <value>Global hotkey</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>Theme: the ☀ button in the main window header. Transliteration adds a Latin-letter line under texts in Cyrillic, Arabic, CJK, kana, Hangul, Indic or Thai: it is one extra request per run after the translation lands, and Latin-to-Latin pairs are skipped.</value>
+    <value>Theme: the ☀ button in the main window header. Transliteration adds a Latin-letter line under texts in Cyrillic, Arabic, CJK, kana, Hangul, Indic or Thai: it is one extra request for each such text after the translation lands, and Latin-to-Latin pairs are skipped, as is text in the interface language by default.</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>History &amp; privacy</value>
@@ -1769,6 +1769,18 @@ You can return to the stable version later, but some settings may be lost. If th
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>Also under original text</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>Show transliteration for the interface language</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>When off, text in the interface language is not romanised</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>When off, text in the interface language is not romanised</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>Also for the interface language</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>System tray</value>

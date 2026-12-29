@@ -1281,11 +1281,11 @@ public partial class SelfTest
             yield return text;
         }
 
-        public override Task<(string Source, string Translation)> TransliterationAsync(
-            string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        public override Task<string> TransliterationAsync(
+            string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             Interlocked.Increment(ref TransliterationCalls);
-            return Task.FromResult(("src", "tgt"));
+            return Task.FromResult("latin");
         }
     }
 

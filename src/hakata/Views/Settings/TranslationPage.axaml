@@ -319,6 +319,15 @@
                             AutomationProperties.Name="{loc:Tr Settings_Display_TranslitSource_AutoName}"
                             ToolTip.Tip="{loc:Tr Settings_Display_TranslitSource_Tip}"/>
             </c:SettingsRow>
+
+            <c:SettingsRow Title="{loc:Tr Settings_Display_TranslitUiLanguage_Title}"
+                           Description="{loc:Tr Settings_Display_TranslitUiLanguage_Desc}"
+                           IsEnabled="{Binding Transliteration}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="TransliterationUiLanguageToggle" IsChecked="{Binding TransliterationOnUiLanguage, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Display_TranslitUiLanguage_AutoName}"
+                            ToolTip.Tip="{loc:Tr Settings_Display_TranslitUiLanguage_Tip}"/>
+            </c:SettingsRow>
           </StackPanel>
         </c:SettingsSection>
       </StackPanel>

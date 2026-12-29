@@ -254,8 +254,8 @@ namespace Hakata
                 string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
                 throw new NotSupportedException();
 
-            public virtual Task<(string Source, string Translation)> TransliterationAsync(
-                string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            public virtual Task<string> TransliterationAsync(
+                string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
                 throw new NotSupportedException();
 
             public virtual Task<string> BackTranslateAsync(
@@ -303,8 +303,8 @@ namespace Hakata
                 string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
                 throw new NotSupportedException();
 
-            public Task<(string Source, string Translation)> TransliterationAsync(
-                string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            public Task<string> TransliterationAsync(
+                string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
                 throw new NotSupportedException();
 
             public Task<string> BackTranslateAsync(

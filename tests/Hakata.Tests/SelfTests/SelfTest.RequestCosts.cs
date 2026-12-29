@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
@@ -203,6 +204,305 @@ public partial class SelfTest
             var e = history.Entries[0];
             Assert.Equal("1000/500 estimated=False", $"{e.PromptTokens}/{e.CompletionTokens} estimated={e.UsageEstimated}");
         });
+
+    // answers a romanisation request, and a translation with the given text
+    static Func<string, CancellationToken, Task<HttpResponseMessage>> Romanising(string translation) => (body, _) =>
+        Task.FromResult(body.Contains("Romanise")
+            ? JsonAnswer("{\"romanised\":\"one side\"}", "stop", 10, 5)
+            : SseAnswer(Delta(translation) + Stop + Done));
+
+    static string[] AnswerFieldsOf(string body)
+    {
+        using var request = JsonDocument.Parse(body);
+        return [.. request.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema")
+            .GetProperty("properties").EnumerateObject().Select(p => p.Name)];
+    }
+
+    [Theory]
+    [InlineData("en", "ja", "Hello.", "こんにちは。", true, "こんにちは。", "Hello.", "", "one side")]
+    [InlineData("ja", "en", "こんにちは。", "Hello.", true, "こんにちは。", "Hello.", "one side", "")]
+    [InlineData("ja", "ru", "こんにちは。", "Привет.", false, "Привет.", "こんにちは。", "", "one side")]
+    public Task Costs_Transliteration_SendsOnlyTheSideThatIsNeeded(string from, string to, string text, string translation,
+        bool onSource, string sent, string kept, string sourceLine, string targetLine) => WithCosts(
+        Romanising(translation),
+        async (vm, http, _, _, _) =>
+        {
+            vm.InputText = text;
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            Assert.Equal(2, http.Bodies.Count);
+            var user = ContentOf(http.Bodies[1], "user");
+            Assert.Contains(sent, user);
+            Assert.DoesNotContain(kept, user);
+            Assert.Equal(["romanised"], AnswerFieldsOf(http.Bodies[1]));
+            Assert.Equal((sourceLine, targetLine), (vm.TranslitSource, vm.TranslitTarget));
+        }, s => { s.SourceLang = from; s.TargetLang = to; s.TransliterationOnSource = onSource; });
+
+    static HttpResponseMessage Romanised(string text, int p, int c) =>
+        JsonAnswer(JsonSerializer.Serialize(new { romanised = text }), "stop", p, c);
+
+    static HttpResponseMessage RussianTranslation() => SseAnswer(Delta("Привет.") + Stop + UsageLine(1000, 500) + Done);
+
+    // every side has its own answer and price, so that swapped sides and a lost request show
+    static Task<HttpResponseMessage> RomanisingBothSides(string body, CancellationToken ct) => Task.FromResult(
+        !body.Contains("Romanise") ? RussianTranslation()
+        : ContentOf(body, "user").Contains("こんにちは") ? Romanised("konnichiwa", 10, 5)
+        : Romanised("privet", 20, 7));
+
+    static void JapaneseToRussian(AppSettings s) { s.SourceLang = "ja"; s.TargetLang = "ru"; }
+
+    [Fact]
+    public Task Costs_Transliteration_AsksForEachSideOnItsOwn() => WithCosts(
+        RomanisingBothSides,
+        async (vm, http, _, _, _) =>
+        {
+            vm.InputText = "こんにちは。";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            Assert.Equal(3, http.Bodies.Count);
+            var source = ContentOf(http.Bodies[1], "user");
+            var translation = ContentOf(http.Bodies[2], "user");
+            Assert.Contains("こんにちは。", source);
+            Assert.DoesNotContain("Привет.", source);
+            Assert.Contains("Привет.", translation);
+            Assert.DoesNotContain("こんにちは。", translation);
+            Assert.Equal(["romanised"], AnswerFieldsOf(http.Bodies[1]));
+            Assert.Equal(["romanised"], AnswerFieldsOf(http.Bodies[2]));
+            Assert.Equal(("konnichiwa", "privet"), (vm.TranslitSource, vm.TranslitTarget));
+        }, JapaneseToRussian);
+
+    [Fact]
+    public Task Costs_BothRomanisations_AreBilled() => WithCosts(
+        RomanisingBothSides,
+        async (vm, _, history, _, _) =>
+        {
+            vm.InputText = "こんにちは。";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            var e = history.Entries[0];
+            Assert.Equal((1030, 512), (e.PromptTokens, e.CompletionTokens));
+        }, JapaneseToRussian);
+
+    [Fact]
+    public Task Costs_RomanisationRepeatedInAnotherFormat_IsBilledOnce()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent switch
+            {
+                1 => RussianTranslation(),
+                2 => JsonAnswer("", "stop", 100, 50), // the blank answer is paid and asked for again
+                3 => Romanised("konnichiwa", 10, 5),
+                _ => Romanised("privet", 20, 7),
+            }),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = "こんにちは。";
+                await vm.TranslateAsync();
+                await vm.WhenIdleAsync();
+
+                Assert.Equal(4, http.Bodies.Count);
+                var e = history.Entries[0];
+                Assert.Equal((1130, 562), (e.PromptTokens, e.CompletionTokens));
+            }, JapaneseToRussian);
+    }
+
+    [Fact]
+    public Task Costs_FirstRomanisation_IsBilledWhenTheSecondFails()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent switch
+            {
+                1 => RussianTranslation(),
+                2 => Romanised("konnichiwa", 10, 5),
+                _ => new HttpResponseMessage(HttpStatusCode.Unauthorized),
+            }),
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = "こんにちは。";
+                await vm.TranslateAsync();
+                await vm.WhenIdleAsync();
+
+                Assert.Equal(3, http.Bodies.Count);
+                var e = history.Entries[0];
+                Assert.Equal((1010, 505), (e.PromptTokens, e.CompletionTokens));
+                // the source line is paid for, so it is shown and kept
+                Assert.Equal(("konnichiwa", ""), (vm.TranslitSource, vm.TranslitTarget));
+                Assert.Equal(("konnichiwa", ""), (e.TranslitSource, e.TranslitTarget));
+            }, JapaneseToRussian);
+    }
+
+    // the source side of こんにちは。 is answered, the request for its translation hangs until it is cancelled
+    static async Task<HttpResponseMessage> HangingSecondRomanisation(string body, CancellationToken ct, TaskCompletionSource sent)
+    {
+        if (!body.Contains("Romanise") || !ContentOf(body, "user").Contains("Привет.")) return await RomanisingBothSides(body, ct);
+        sent.TrySetResult();
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new InvalidOperationException("the request was not cancelled");
+    }
+
+    [Fact]
+    public Task Costs_FirstRomanisation_IsKeptWhenTheSecondIsStopped()
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return WithCosts((body, ct) => HangingSecondRomanisation(body, ct, sent),
+            async (vm, _, history, _, _) =>
+            {
+                vm.InputText = "こんにちは。";
+                await vm.TranslateAsync();
+                await WithTimeout(sent.Task, "the second romanisation");
+                vm.StopCommand.Execute(null);
+                await vm.WhenIdleAsync();
+
+                var e = history.Entries[0];
+                Assert.Equal((1010, 505), (e.PromptTokens, e.CompletionTokens));
+                Assert.Equal(("konnichiwa", ""), (e.TranslitSource, e.TranslitTarget));
+                Assert.Equal(("konnichiwa", ""), (vm.TranslitSource, vm.TranslitTarget));
+            }, JapaneseToRussian);
+    }
+
+    [Fact]
+    public Task Costs_FirstRomanisation_StaysOnItsEntryWhenANewTranslationStarts()
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // the new text gets no romanisation, so whatever the panes show afterwards came from the old run
+        return WithCosts((body, ct) => body.Contains("Romanise") && ContentOf(body, "user").Contains("さようなら")
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
+                : HangingSecondRomanisation(body, ct, sent),
+            async (vm, _, history, _, _) =>
+            {
+                vm.InputText = "こんにちは。";
+                await vm.TranslateAsync();
+                await WithTimeout(sent.Task, "the second romanisation");
+                vm.InputText = "さようなら。";
+                await vm.TranslateAsync();
+                await vm.WhenIdleAsync();
+
+                var old = history.Entries.Single(e => e.Source == "こんにちは。");
+                Assert.Equal(("konnichiwa", ""), (old.TranslitSource, old.TranslitTarget));
+                Assert.Equal(("", ""), (vm.TranslitSource, vm.TranslitTarget));
+            }, JapaneseToRussian);
+    }
+
+    // the Basic tier, which romanises, has its own host, model and price; the translation runs on "cheap"
+    static void JapaneseToRussianWithOwnBasicRoute(AppSettings s)
+    {
+        JapaneseToRussian(s);
+        var basic = new ProviderConfig { Name = "basic", BaseUrl = "https://basic.example.com/v1", ApiKey = "k", Model = "dear" };
+        basic.SetPrice("dear", 100, 100);
+        s.Providers.Add(basic);
+        s.BasicProvider = "basic";
+        s.StandardProvider = "p";
+    }
+
+    static string ModelOf(string body)
+    {
+        using var request = JsonDocument.Parse(body);
+        return request.RootElement.GetProperty("model").GetString()!;
+    }
+
+    [Fact]
+    public Task Costs_SecondRomanisationFailingOnBasic_DoesNotSendTheFirstAgain() => WithCosts(
+        (body, ct) => ModelOf(body) == "dear" && ContentOf(body, "user").Contains("Привет.")
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            : RomanisingBothSides(body, ct),
+        async (vm, http, history, _, _) =>
+        {
+            vm.InputText = "こんにちは。";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            Assert.Equal(["cheap", "dear", "dear", "cheap"], http.Bodies.Select(ModelOf));
+            Assert.Contains("こんにちは。", ContentOf(http.Bodies[1], "user"));
+            Assert.Contains("Привет.", ContentOf(http.Bodies[2], "user"));
+            Assert.Contains("Привет.", ContentOf(http.Bodies[3], "user"));
+            Assert.Equal(("konnichiwa", "privet"), (vm.TranslitSource, vm.TranslitTarget));
+            var e = history.Entries[0];
+            Assert.Equal((1030, 512), (e.PromptTokens, e.CompletionTokens));
+            // translation 1500 tokens at 1, source 15 at 100, its translation 27 at 1, per million
+            Assert.Equal(0.003027, e.Cost, 9);
+        }, JapaneseToRussianWithOwnBasicRoute);
+
+    [Fact]
+    public Task Costs_AfterTheBasicRouteFailed_TheOtherRomanisationSkipsIt() => WithCosts(
+        (body, ct) => ModelOf(body) == "dear"
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            : RomanisingBothSides(body, ct),
+        async (vm, http, _, _, _) =>
+        {
+            vm.InputText = "こんにちは。";
+            await vm.TranslateAsync();
+            await vm.WhenIdleAsync();
+
+            Assert.Equal(["cheap", "dear", "cheap", "cheap"], http.Bodies.Select(ModelOf));
+            Assert.Equal(("konnichiwa", "privet"), (vm.TranslitSource, vm.TranslitTarget));
+        }, JapaneseToRussianWithOwnBasicRoute);
+
+    [Fact]
+    public Task Costs_BasicRouteChangedBetweenTheRomanisations_BillsTheOneThatAnswered()
+    {
+        AppSettings? live = null;
+        return WithCosts((body, ct) =>
+            {
+                if (ModelOf(body) == "dear") live!.BasicProvider = "p"; // saved in Settings while the source is in flight
+                return RomanisingBothSides(body, ct);
+            },
+            async (vm, http, history, _, _) =>
+            {
+                vm.InputText = "こんにちは。";
+                await vm.TranslateAsync();
+                await vm.WhenIdleAsync();
+
+                Assert.Equal(["cheap", "dear", "cheap"], http.Bodies.Select(ModelOf));
+                // translation 1500 tokens at 1, source 15 at 100, its translation 27 at 1, per million
+                Assert.Equal(0.003027, history.Entries[0].Cost, 9);
+            }, s => { JapaneseToRussianWithOwnBasicRoute(s); live = s; });
+    }
+
+    // switching the interface language updates the controls left by other tests, which only their thread may do
+    [AvaloniaTheory]
+    [InlineData(false, 1)] // the translation alone
+    [InlineData(true, 2)]
+    public async Task Costs_TextInTheInterfaceLanguage_IsRomanisedOnlyOnRequest(bool onUiLanguage, int requests)
+    {
+        var prevLang = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("ru");
+            await WithCosts(
+                Romanising("Привет."),
+                async (vm, http, _, _, _) =>
+                {
+                    vm.InputText = "Hello.";
+                    await vm.TranslateAsync();
+                    await vm.WhenIdleAsync();
+
+                    Assert.Equal(requests, http.Bodies.Count);
+                }, s => { s.TargetLang = "ru"; s.TransliterationOnUiLanguage = onUiLanguage; });
+        }
+        finally
+        {
+            Loc.Instance.Apply(prevLang);
+        }
+    }
+
+    [Fact]
+    public Task Costs_QuickTranslate_DoesNotSendTheSourceForTransliteration() => WithCosts(
+        Romanising("Привет."),
+        async (_, http, history, settings, coordinator) =>
+        {
+            using var quick = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+            quick.SourceText = "こんにちは。";
+            Assert.True(await quick.TranslateAsync(), quick.Status);
+            await coordinator.UntilIdleAsync();
+
+            var romanisation = Assert.Single(http.Bodies, body => body.Contains("Romanise"));
+            Assert.DoesNotContain("こんにちは。", ContentOf(romanisation, "user"));
+            Assert.Equal(["romanised"], AnswerFieldsOf(romanisation));
+            Assert.Equal("one side", quick.TranslitTarget);
+        }, s => s.QuickTranslateTargetLang = "ru");
 
     [Fact]
     public Task Costs_AnswerCutByTheTokenLimit_IsNotPaidThreeTimes() => WithCosts(

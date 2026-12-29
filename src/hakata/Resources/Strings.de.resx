@@ -1549,7 +1549,7 @@ Sie können später zur stabilen Version zurückkehren, dabei können aber einig
     <value>Globales Tastenkürzel</value>
   </data>
   <data name="Settings_Display_Help" xml:space="preserve">
-    <value>Design: die ☀-Schaltfläche in der Kopfzeile des Hauptfensters. Transliteration fügt unter Texten in Kyrillisch, Arabisch, CJK, Kana, Hangul, indischen Schriften oder Thai eine Zeile in lateinischer Schrift hinzu: Sie erfordert eine zusätzliche Anfrage pro Durchlauf nach Eintreffen der Übersetzung; Latein-zu-Latein-Paare werden übersprungen.</value>
+    <value>Design: die ☀-Schaltfläche in der Kopfzeile des Hauptfensters. Transliteration fügt unter Texten in Kyrillisch, Arabisch, CJK, Kana, Hangul, indischen Schriften oder Thai eine Zeile in lateinischer Schrift hinzu: Sie erfordert nach Eintreffen der Übersetzung eine zusätzliche Anfrage je solchem Text; Latein-zu-Latein-Paare werden übersprungen, standardmäßig auch Text in der Oberflächensprache.</value>
   </data>
   <data name="Settings_Display_History_Header" xml:space="preserve">
     <value>Verlauf &amp; Datenschutz</value>
@@ -1769,6 +1769,18 @@ Sie können später zur stabilen Version zurückkehren, dabei können aber einig
   </data>
   <data name="Settings_Display_TranslitSource_Title" xml:space="preserve">
     <value>Auch unter Originaltext</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_AutoName" xml:space="preserve">
+    <value>Transliteration für die Oberflächensprache anzeigen</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Desc" xml:space="preserve">
+    <value>Deaktiviert wird Text in der Oberflächensprache nicht transliteriert</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Tip" xml:space="preserve">
+    <value>Deaktiviert wird Text in der Oberflächensprache nicht transliteriert</value>
+  </data>
+  <data name="Settings_Display_TranslitUiLanguage_Title" xml:space="preserve">
+    <value>Auch für die Oberflächensprache</value>
   </data>
   <data name="Settings_Display_Tray_Header" xml:space="preserve">
     <value>Infobereich</value>

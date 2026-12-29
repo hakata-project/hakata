@@ -494,33 +494,64 @@ public sealed class TranslationCoordinator(
     /// <summary>
     /// Runs beside a finished translation, so it gets its own token: a new run would cancel
     /// a translation the user started meanwhile. <paramref name="onUsage"/> also names the route that answered; it is not
-    /// called when the texts need no romanisation, because then nothing is sent.
+    /// called when the texts need no romanisation, because then nothing is sent. A caller that does not show
+    /// one side passes it empty. Each side is a request of its own, the source first: when the translation's fails or is
+    /// cancelled after the source line has arrived, that line is returned alone, because it is paid for.
     /// </summary>
     public Task<(string Source, string Translation)> TransliterationAsync(
         string source, string output, string from, string to, Action<TokenUsage, ProviderRoute>? onUsage = null,
-        ProviderRoute? routeOverride = null, bool useRouteOverride = false) =>
-        RunExtraAsync("transliteration", auxSlot, routeOverride ?? settings.Route(QualityTier.Basic), async ct =>
-        {
-            if (useRouteOverride && routeOverride is not null)
-                return await SendAsync(routeOverride, report => provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, report));
+        ProviderRoute? routeOverride = null, bool useRouteOverride = false)
+    {
+        // a side that needs no line is blanked here, so it is neither sent nor counted in the estimate
+        if (!NeedsTransliteration(source, from)) source = "";
+        if (!NeedsTransliteration(output, to)) output = "";
 
-            var basicRoute = settings.Route(QualityTier.Basic);
+        return RunExtraAsync("transliteration", auxSlot, routeOverride ?? settings.Route(QualityTier.Basic), async ct =>
+        {
+            // null as long as the Basic route is to be used; after it has failed, the other side does not try it again
+            var runRoute = useRouteOverride ? routeOverride : null;
+
+            var sourceLine = await RomaniseAsync(source, from);
             try
             {
-                return await SendAsync(basicRoute, report => provider.TransliterationAsync(source, output, from, to, ct, report));
+                return (sourceLine, await RomaniseAsync(output, to));
             }
-            catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
-                routeOverride is not null && RoutesDiffer(routeOverride, basicRoute))
+            catch (Exception ex) when (sourceLine.Length > 0)
             {
-                return await SendAsync(routeOverride, report => provider.TransliterationWithRouteAsync(source, output, from, to, routeOverride, ct, report));
+                if (!ct.IsCancellationRequested) LogFailure("transliteration", runRoute ?? settings.Route(QualityTier.Basic), ex);
+                return (sourceLine, "");
             }
 
-            Task<(string Source, string Translation)> SendAsync(ProviderRoute route,
-                Func<Action<TokenUsage>, Task<(string Source, string Translation)>> send) =>
+            async Task<string> RomaniseAsync(string text, string language)
+            {
+                if (text.Length == 0) return "";
+                if (runRoute is null)
+                {
+                    // read for each side, like the provider does: the settings may change between the two requests
+                    var basicRoute = settings.Route(QualityTier.Basic);
+                    try
+                    {
+                        return await SendAsync(text, basicRoute, report => provider.TransliterationAsync(text, language, ct, report));
+                    }
+                    catch (System.Net.Http.HttpRequestException) when (!ct.IsCancellationRequested &&
+                        routeOverride is not null && RoutesDiffer(routeOverride, basicRoute))
+                    {
+                        runRoute = routeOverride;
+                    }
+                }
+                return await SendAsync(text, runRoute, report => provider.TransliterationWithRouteAsync(text, language, runRoute, ct, report));
+            }
+
+            Task<string> SendAsync(string text, ProviderRoute route, Func<Action<TokenUsage>, Task<string>> send) =>
                 BilledAsync(send,
-                    answer => answer is ("", "") ? null : TokenUsage.EstimatedFor(source + output, answer.Source + answer.Translation),
+                    answer => answer.Length == 0 ? null : TokenUsage.EstimatedFor(text, answer),
                     usage => onUsage?.Invoke(usage, route));
         });
+    }
+
+    bool NeedsTransliteration(string text, string language) =>
+        TextRules.NeedsRomanisation(text) &&
+        (settings.TransliterationOnUiLanguage || !Languages.SameLanguageFamily(language, Loc.Instance.CurrentCode));
 
     /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.
     /// Its cost is waiting among the pending ones already.</summary>

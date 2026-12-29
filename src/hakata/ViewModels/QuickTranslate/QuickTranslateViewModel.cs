@@ -1587,7 +1587,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             if (!SkipTransliteration && settings.WantsTransliteration(textToSend) && saveToHistory && !string.IsNullOrWhiteSpace(OutputText))
             {
                 var effectiveFrom = from == "auto" && detectedIso.Length > 0 ? detectedIso : from;
-                _ = LoadTransliterationAsync(myRun, textToSend, OutputText, effectiveFrom, to, lastEntry, startedRoute, hasExplicitOverride);
+                _ = LoadTransliterationAsync(myRun, OutputText, effectiveFrom, to, lastEntry, startedRoute, hasExplicitOverride);
             }
             return !string.IsNullOrWhiteSpace(OutputText);
         }
@@ -1664,7 +1664,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         }
     }
 
-    async Task LoadTransliterationAsync(int myRun, string source, string output, string fromIso, string toIso, HistoryEntry? entry,
+    async Task LoadTransliterationAsync(int myRun, string output, string fromIso, string toIso, HistoryEntry? entry,
         ProviderRoute startedRoute, bool useRouteOverride)
     {
         try
@@ -1672,7 +1672,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             await coordinator.TrackAsync(async () =>
             {
                 var (_, translit) = await coordinator.TransliterationAsync(
-                    source, output, fromIso, toIso, (usage, usedRoute) => BillQuickExtra(entry, usage, usedRoute),
+                    source: "", output, fromIso, toIso, (usage, usedRoute) => BillQuickExtra(entry, usage, usedRoute),
                     routeOverride: startedRoute, useRouteOverride: useRouteOverride);
                 if (myRun != run || disposed) return;
                 if (!string.IsNullOrWhiteSpace(translit))
@@ -1816,7 +1816,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         var to = TargetSelected?.Iso ?? lastTargetIso;
         var startedRoute = ActiveRoute;
         var hasExplicitOverride = sessionModelOverride is not null || IsQuickModelTier;
-        _ = LoadTransliterationAsync(run, trimmedSource, OutputText, effectiveFrom, to, lastEntry, startedRoute, hasExplicitOverride);
+        _ = LoadTransliterationAsync(run, OutputText, effectiveFrom, to, lastEntry, startedRoute, hasExplicitOverride);
     }
 
     /// <summary>Copies the result of a headless PasteResult run that fell back to an already-pinned popup
