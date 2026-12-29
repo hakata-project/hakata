@@ -336,9 +336,30 @@ public sealed class TranslationCoordinator(
         }
     }
 
+    const int DetectionPieces = 5;
+    const int DetectionPieceChars = 100;
+
+    /// <summary>What language detection gets: a short text whole, of a longer one some pieces spread evenly from its start to its end.</summary>
+    static string DetectionSample(string text)
+    {
+        if (text.Length <= DetectionPieces * DetectionPieceChars) return text;
+
+        // code, links, mail headers or footers in another language can stand at either end, so no single part is trusted
+        var pieces = new string[DetectionPieces];
+        for (var i = 0; i < DetectionPieces; i++)
+        {
+            var start = i * (text.Length - DetectionPieceChars) / (DetectionPieces - 1);
+            if (char.IsLowSurrogate(text[start])) start++;
+            // one character more than the piece, so that SafePrefix sees a surrogate pair on its edge
+            var window = text.Substring(start, Math.Min(DetectionPieceChars + 1, text.Length - start));
+            pieces[i] = TextRules.SafePrefix(window, DetectionPieceChars);
+        }
+        return string.Join('\n', pieces);
+    }
+
     async Task<string> DetectAsync(string text, ProviderRoute mainRoute, bool onMainRoute, CancellationToken ct)
     {
-        var sample = TextRules.SafePrefix(text, 4000);
+        var sample = DetectionSample(text);
         if (onMainRoute) return await DetectOnMainRoute();
         var basicRoute = settings.Route(QualityTier.Basic);
         try

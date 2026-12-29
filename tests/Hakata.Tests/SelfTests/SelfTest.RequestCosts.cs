@@ -112,6 +112,57 @@ public partial class SelfTest
     const string LongText = "First sentence of the text here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
     static void Chunked(AppSettings s) => s.ChunkThreshold = 40;
 
+    // translates from "auto" and returns the text the language detection request carried between its fence lines
+    static async Task<string> DetectionSampleOf(string text)
+    {
+        var sample = "";
+        await WithCosts(
+            (body, _) => Task.FromResult(body.Contains("is_mixed")
+                ? JsonAnswer("{\"iso\":\"fr\"}", "stop", 10, 5)
+                : SseAnswer(Delta("Hallo.") + Stop + Done)),
+            async (_, http, _, _, coordinator) =>
+            {
+                await coordinator.TranslateAsync(text, "auto", "de", QualityTier.Standard, _ => { });
+                using var request = JsonDocument.Parse(http.Bodies[0]);
+                var fenced = request.RootElement.GetProperty("messages").EnumerateArray()
+                    .Single(m => m.GetProperty("role").GetString() == "user").GetProperty("content").GetString()!;
+                sample = fenced[(fenced.IndexOf('\n') + 1)..fenced.LastIndexOf('\n')];
+            });
+        return sample;
+    }
+
+    [Fact]
+    public async Task Costs_LanguageDetection_SendsPiecesSpreadOverALongText()
+    {
+        // the same length on both sides puts the middle marker in the middle of the text
+        var filler = string.Concat(Enumerable.Repeat("some words of the text ", 200));
+
+        var sample = await DetectionSampleOf($"START-MARKER {filler}MIDDLE-MARKER{filler} END-MARKER");
+
+        Assert.StartsWith("START-MARKER", sample);
+        Assert.Contains("MIDDLE-MARKER", sample);
+        Assert.EndsWith("END-MARKER", sample);
+        Assert.InRange(sample.Length, 1, 504);
+    }
+
+    [Fact]
+    public async Task Costs_LanguageDetection_DoesNotCutAnEmojiInHalf()
+    {
+        // behind the single letter, pieces of this text would both begin and end inside a surrogate pair
+        var sample = await DetectionSampleOf("x" + string.Concat(Enumerable.Repeat("\U0001F600", 500)));
+
+        // half a pair reads as the replacement character
+        Assert.DoesNotContain(Rune.ReplacementChar, sample.EnumerateRunes());
+    }
+
+    [Fact]
+    public async Task Costs_LanguageDetection_SendsAShortTextWhole()
+    {
+        var text = new string('a', 250) + " " + new string('b', 249);
+
+        Assert.Equal(text, await DetectionSampleOf(text));
+    }
+
     [Fact]
     public Task Costs_LatinTranslation_IsNotBilledForATransliterationThatWasNotSent() => WithCosts(
         (_, _) => Task.FromResult(SseAnswer(Delta("Hallo Welt, wie geht es dir?") + Stop + UsageLine(1000, 500) + Done)),
