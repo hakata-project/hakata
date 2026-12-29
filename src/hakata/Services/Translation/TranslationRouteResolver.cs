@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hakata.Infrastructure;
 using Hakata.Models;
 
@@ -56,7 +57,8 @@ internal static class TranslationRouteResolver
         bool rejectExplicitSameLanguageFirst = false,
         double minLocalConfidence = 0.80,
         Func<string, bool>? canSelectTarget = null,
-        Func<string, string, string?>? resolveFallbackTarget = null)
+        Func<string, string, string?>? resolveFallbackTarget = null,
+        IReadOnlySet<string>? ownLanguages = null)
     {
         if (rejectExplicitSameLanguageFirst &&
             from != "auto" &&
@@ -69,7 +71,7 @@ internal static class TranslationRouteResolver
         LanguageDetectionResult? localDet = null;
         if (!skipMismatch && from != "auto")
         {
-            if (LocalLanguageDetector.CheckScriptAndDetect(detectionText, from, out localDet))
+            if (LocalLanguageDetector.CheckScriptAndDetect(detectionText, from, out localDet, ownLanguages))
             {
                 mismatchedFrom = from;
                 from = "auto";
@@ -77,8 +79,12 @@ internal static class TranslationRouteResolver
         }
         else if (from == "auto")
         {
-            localDet = LocalLanguageDetector.Detect(detectionText);
+            localDet = LocalLanguageDetector.Detect(detectionText, ownLanguages);
         }
+
+        // the target is always a language of the user, so this must not decide that a text needs no translation
+        if (localDet is not null && ownLanguages is not null && Languages.SameLanguageFamily(localDet.Iso, to))
+            localDet = LocalLanguageDetector.Detect(detectionText);
 
         string? localDetectedIso = null;
         if (from == "auto" && localDet is not null && localDet.Confidence >= minLocalConfidence)

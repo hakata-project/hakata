@@ -26,6 +26,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets/*.png" />
     <EmbeddedResource Include="Assets/app.png" LogicalName="hakata.Assets.app.png" />
+    <EmbeddedResource Include="Assets/LanguageTables.txt" LogicalName="hakata.Assets.LanguageTables.txt" />
   </ItemGroup>
 
   <!-- KDE Plasma helper that KWinScriptBridge loads from next to the executable, and the GNOME one that

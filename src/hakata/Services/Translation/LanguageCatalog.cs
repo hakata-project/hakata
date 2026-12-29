@@ -62,6 +62,50 @@ public static class LanguageCatalog
         return list;
     }
 
+    /// <summary>
+    /// The languages the user works with, as <see cref="LocalLanguageDetector"/> names them: favorites, the languages of
+    /// the settings, and those that history has for two different texts, so that one wrong detection does not feed itself.
+    /// </summary>
+    public static HashSet<string> OwnLanguages(AppSettings settings, IEnumerable<HistoryEntry>? history)
+    {
+        var own = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var iso in settings.FavoriteLanguages ?? [])
+            Add(own, DetectorCode(iso));
+        Add(own, DetectorCode(settings.TargetLang));
+        Add(own, DetectorCode(settings.QuickTranslateTargetLang));
+        Add(own, DetectorCode(settings.SourceLang));
+
+        var firstSources = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in history ?? [])
+        {
+            Count(DetectorCode(entry.From), entry.Source);
+            Count(DetectorCode(entry.To), entry.Source);
+        }
+        return own;
+
+        void Count(string? iso, string source)
+        {
+            if (iso is not null && !firstSources.TryAdd(iso, source) && firstSources[iso] != source)
+                Add(own, iso);
+        }
+
+        // "zh_cn" is detected as "zh", "fil" as "tl"
+        static string? DetectorCode(string? iso) => Languages.CanonicalIso(iso) switch
+        {
+            null => null,
+            "fil" => "tl",
+            var canonical => Languages.BaseIso(canonical),
+        };
+
+        static void Add(HashSet<string> own, string? iso)
+        {
+            if (iso is null) return;
+            own.Add(iso);
+            // Latin Serbian and Bosnian are detected as "hr"
+            if (iso is "sr" or "bs") own.Add("hr");
+        }
+    }
+
     /// <summary>Selected item, else a name or ISO match on the typed text, else the fallback.</summary>
     public static string Resolve(IReadOnlyList<LangItem> items, string? text, LangItem? selected, string fallback)
     {

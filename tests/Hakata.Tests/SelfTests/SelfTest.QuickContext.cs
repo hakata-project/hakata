@@ -80,6 +80,28 @@ public partial class SelfTest
     }
 
     [Fact]
+    public async Task QuickContext_TargetPreview_CanRunWhileATranslationEntersHistory()
+    {
+        var settings = new AppSettings { PersistenceDisabled = true, TargetLang = "ru", QuickTranslateTargetLang = "ru" };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(new ContextStub(), settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history);
+        static HistoryEntry Entry() => new() { From = "en", To = "ru", Source = "Hello", Output = "Привет" };
+        // the longer the history, the more of the time it is being read
+        for (var i = 0; i < 100; i++) history.Add(Entry());
+        vm.ContextText = "Where are you going tonight?";
+
+        // a finished translation is saved on another thread
+        var saving = Task.Run(() =>
+        {
+            for (var i = 0; i < 50; i++) history.Add(Entry());
+        });
+        for (var i = 0; !saving.IsCompleted; i++)
+            vm.SourceText = i % 2 == 0 ? "I am going home" : "I am going to work";
+        await saving;
+    }
+
+    [Fact]
     public void QuickContext_Prompt_ChangesOnlyWithAReference()
     {
         const string fence = "source_text-abc123";

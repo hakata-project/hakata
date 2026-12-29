@@ -163,6 +163,28 @@ public partial class SelfTest
         Assert.Equal(text, await DetectionSampleOf(text));
     }
 
+    [Theory]
+    [InlineData(false, 2)] // the detection and the translation
+    [InlineData(true, 1)]
+    public Task Costs_ALanguageThatHistoryHas_NeedsNoPaidDetection(bool isInHistory, int requests) => WithCosts(
+        (body, _) => Task.FromResult(body.Contains("is_mixed")
+            ? JsonAnswer("{\"iso\":\"cs\"}", "stop", 10, 5)
+            : SseAnswer(Delta("Guten Tag, ich habe eine Frage.") + Stop + Done)),
+        async (vm, http, history, _, _) =>
+        {
+            if (isInHistory)
+            {
+                history.Add(new HistoryEntry { From = "cs", To = "de", Source = "Ahoj", Output = "Hallo" });
+                history.Add(new HistoryEntry { From = "cs", To = "de", Source = "Díky", Output = "Danke" });
+            }
+            vm.InputText = "Dobrý den, mám dotaz";
+
+            await vm.TranslateAsync();
+
+            Assert.Equal(requests, http.Bodies.Count);
+        },
+        s => s.SourceLang = "auto");
+
     [Fact]
     public Task Costs_LatinTranslation_IsNotBilledForATransliterationThatWasNotSent() => WithCosts(
         (_, _) => Task.FromResult(SseAnswer(Delta("Hallo Welt, wie geht es dir?") + Stop + UsageLine(1000, 500) + Done)),

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -154,7 +155,8 @@ public sealed partial class QuickTranslateViewModel
                 rejectExplicitSameLanguageFirst: true,
                 minLocalConfidence: MinLocalConfidence,
                 canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
-                resolveFallbackTarget: ResolveFallbackTarget);
+                resolveFallbackTarget: ResolveFallbackTarget,
+                ownLanguages: OwnLanguages);
 
             if (!preflight.IsBlockedSameLanguage)
             {
@@ -686,7 +688,8 @@ public sealed partial class QuickTranslateViewModel
             allowRouteRule: !userPickedTargetManually,
             minLocalConfidence: MinLocalConfidence,
             canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
-            resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.Entries));
+            resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.Entries),
+            ownLanguages: OwnLanguages);
 
         if (preflight.SameLanguageIso is { } sameIso)
         {
@@ -989,6 +992,10 @@ public sealed partial class QuickTranslateViewModel
         var shared = prefix + suffix;
         return shared == 0 || (shared < Math.Min(4, shorter) && shared * 3 < shorter);
     }
+
+    // the preview and the run get the same set, so that the preview does not promise another target;
+    // a snapshot, because a finished translation can enter the history meanwhile
+    IReadOnlySet<string> OwnLanguages => LanguageCatalog.OwnLanguages(settings, history?.SnapshotEntries());
 
     static string DetectLocally(string text) =>
         LocalLanguageDetector.Detect(text) is { Confidence: >= MinLocalConfidence } found ? found.Iso : "";

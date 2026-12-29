@@ -325,7 +325,8 @@ public sealed partial class TranslateViewModel
             ResolveSource("auto"),
             ResolveTarget(settings.TargetLang),
             isQuickTranslate: false,
-            allowRouteRule: allowRouteRule);
+            allowRouteRule: allowRouteRule,
+            ownLanguages: LanguageCatalog.OwnLanguages(settings, historyStore.SnapshotEntries()));
 
         var from = preflight.From;
         var to = preflight.To;
@@ -529,7 +530,8 @@ public sealed partial class TranslateViewModel
             ResolveSource("auto"),
             ResolveTarget(settings.TargetLang),
             isQuickTranslate: false,
-            allowRouteRule: allowRouteRule);
+            allowRouteRule: allowRouteRule,
+            ownLanguages: LanguageCatalog.OwnLanguages(settings, historyStore.SnapshotEntries()));
 
         var from = preflight.From;
         var to = preflight.To;

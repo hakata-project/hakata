@@ -1462,7 +1462,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
                 rejectExplicitSameLanguageFirst: true,
                 minLocalConfidence: MinLocalConfidence,
                 canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
-                resolveFallbackTarget: ResolveFallbackTarget);
+                resolveFallbackTarget: ResolveFallbackTarget,
+                ownLanguages: OwnLanguages);
 
             var mismatchedFrom = preflight.MismatchedFrom;
             if (mismatchedFrom is not null)
