@@ -29,7 +29,10 @@ public partial class SelfTest
 {
     sealed class InsightFixProvider : StubTranslationProvider, ITranslationProvider
     {
+        public string Source = "Important advice";
         public string Translation = "Важный совет";
+        public string? LastSource;
+        public string? LastOutput;
         public int InsightsCalls;
         public Exception? InsightsError;
         public string? LastCurrentPhrase;
@@ -66,6 +69,7 @@ public partial class SelfTest
             InsightRequestOptions options, ProviderRoute? routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             InsightsRoute = routeOverride;
+            (LastSource, LastOutput) = (text, translation);
             return InsightsAsync(text, translation, from, to, ct, onUsage);
         }
 
@@ -73,6 +77,7 @@ public partial class SelfTest
             string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null)
         {
             ApplyCalls++;
+            (LastSource, LastOutput) = (source, existing);
             LastCurrentPhrase = currentPhrase;
             LastChosenVariant = chosenVariant;
             return ApplyGate?.Task ?? Task.FromResult(existing.Replace(currentPhrase, chosenVariant));
@@ -120,7 +125,7 @@ public partial class SelfTest
         var speech = new InsightsTestProvider();
         using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, speech, speech,
             new MicrophoneRecorder(), new FakePlayer());
-        vm.InputText = "Important advice";
+        vm.InputText = stub.Source;
         await vm.TranslateAsync();
         Assert.Equal(stub.Translation, vm.OutputText);
         await body(vm, history);
@@ -138,7 +143,7 @@ public partial class SelfTest
         var history = lastInsightHistory = new History(home);
         using var coordinator = new TranslationCoordinator(stub, settings, history);
         using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history);
-        vm.SourceText = "Important advice";
+        vm.SourceText = stub.Source;
         Assert.True(await vm.TranslateAsync());
         await body(vm, history);
     });
@@ -883,7 +888,8 @@ public partial class SelfTest
     sealed record InsightActions(
         ApplyInsightAction Apply, Func<WordInsight, Task<bool>> Revert,
         Func<string> Text, Action<string> Edit, Func<InsightPick?> Pick, Action<WordInsight[]> Show,
-        Func<Task> Scan, Func<Task> Refresh, Func<string, int, Task> LookUp, Func<List<WordInsight>> Insights);
+        Func<Task> Scan, Func<Task> Refresh, Func<string, int, Task> LookUp, Func<List<WordInsight>> Insights,
+        Func<string, Task> LookUpSource, Func<WordInsight, Task> More, Func<string> Status);
 
     static Task WithInsightActions(bool isQuick, InsightFixProvider stub, Func<InsightActions, Task> body) => isQuick
         ? WithInsightQuick(stub, vm => body(new InsightActions(
@@ -891,13 +897,17 @@ public partial class SelfTest
             insight => vm.RevertInsightWordAsync(insight),
             () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights],
             vm.InsightsAsync, vm.RefreshInsightsAsync,
-            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights)))
+            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights,
+            phrase => vm.InsightsForPhraseAsync(phrase, fromOutput: false), insight => vm.MoreInsightVariantsAsync(insight),
+            () => vm.Status)))
         : WithInsightMain(stub, (vm, _) => body(new InsightActions(
             (insight, text, from, to, useAi) => vm.ApplyInsightVariantAsync(insight, text, useAi, selectionStart: from, selectionEnd: to),
             insight => vm.RevertInsightWordAsync(insight),
             () => vm.OutputText, text => vm.OutputText = text, () => vm.InsightPick, insights => vm.Insights = [.. insights],
             vm.InsightsAsync, vm.RefreshInsightsAsync,
-            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights)));
+            (phrase, start) => vm.InsightsForPhraseAsync(phrase, fromOutput: true, outputStart: start), () => vm.Insights,
+            phrase => vm.InsightsForPhraseAsync(phrase, fromOutput: false), insight => vm.MoreInsightVariantsAsync(insight),
+            () => vm.Status)));
 
     static void AnswerWith(InsightFixProvider stub, string answer)
     {

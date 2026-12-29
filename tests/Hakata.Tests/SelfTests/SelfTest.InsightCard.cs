@@ -876,7 +876,31 @@ public partial class SelfTest
     public void InsightCard_AiAnswerThatOnlyAgreesTheNeighbours_IsAccepted(string text, string current, string variant, string answer)
     {
         var target = InsightAiTarget.For(text, NewInsight("w", current), text.IndexOf(current, StringComparison.Ordinal));
+        Assert.True(target.IsChangedIn(answer, variant, isAdjusting: variant == current));
+    }
+
+    [Theory]
+    [InlineData("Он это сделал.", "сделал", "сделал бы", "Он бы это сделал.")] // the added part stands apart from the word
+    [InlineData("I gave it.", "gave", "gave up", "I gave it up.")]
+    [InlineData("Er ruft mich morgen.", "ruft", "ruft an", "Er ruft mich morgen an.")]
+    [InlineData("Это совет.", "совет", "хороший совет", "Это хороший совет.")]
+    [InlineData("Это, конечно так.", "конечно", "конечно,", "Это, конечно, так.")]
+    [InlineData("这是建议。", "建议", "好建议", "这是好建议。")]
+    [InlineData("请帮我。", "帮", "帮忙", "请帮我个忙。")]
+    [InlineData("他睡了。", "睡", "睡觉", "他睡了一觉。")]
+    public void InsightCard_AiAnswerThatAddsTheRestOfTheVariant_IsAccepted(string text, string current, string variant, string answer)
+    {
+        var target = InsightAiTarget.For(text, NewInsight("w", current), text.IndexOf(current, StringComparison.Ordinal));
         Assert.True(target.IsChangedIn(answer, variant));
+    }
+
+    [Theory]
+    [InlineData("Join the meeting.", "meeting", "call", "Join meeting.")] // only the article is gone
+    [InlineData("Прими совет сейчас.", "совет", "рекомендацию", "Прими совет сейчас")]
+    public void InsightCard_AiAnswerWithoutTheVariant_IsRejected(string text, string current, string variant, string answer)
+    {
+        var target = InsightAiTarget.For(text, NewInsight("w", current), text.IndexOf(current, StringComparison.Ordinal));
+        Assert.False(target.IsChangedIn(answer, variant));
     }
 
     [Theory]

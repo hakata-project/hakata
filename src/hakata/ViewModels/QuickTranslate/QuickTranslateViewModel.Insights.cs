@@ -347,6 +347,9 @@ public sealed partial class QuickTranslateViewModel
         var isRescan = forceRefresh || hasFullInsightsScan;
         var myGen = ++insightsGen;
         var reqOptions = BuildQuickInsightOptions(fromIso, toIso, route, focusPhrase, focusIsFromOutput);
+        var sent = focusPhrase is null
+            ? ParagraphPair.Whole(source, output)
+            : ParagraphPair.ForLookup(source, OutputText ?? "", focusPhrase, focusIsFromOutput, outputStart);
 
         // On a refresh the old insights and the shown word stay until the new ones arrive: the request may fail.
         if (forceRefresh) InsightPick = null;
@@ -360,8 +363,8 @@ public sealed partial class QuickTranslateViewModel
 
         try
         {
-            var fetched = await BilledQuickAsync(entry, (reqOptions.ReferenceText ?? "") + source + output, route, onUsage => coordinator.InsightsAsync(
-                source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: reqOptions));
+            var fetched = await BilledQuickAsync(entry, (reqOptions.ReferenceText ?? "") + sent.Source + sent.Output, route, onUsage => coordinator.InsightsAsync(
+                sent.Source, sent.Output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: reqOptions));
 
             if (disposed || myGen != insightsGen) return;
 
@@ -477,7 +480,8 @@ public sealed partial class QuickTranslateViewModel
             AskWhichWord(insight, text, useAi: true))
             return false;
         if (start >= 0) (selectionStart, selectionEnd) = (start, start + insight!.Current.Trim().Length);
-        var target = InsightAiTarget.For(existing, insight, start);
+        var sent = ParagraphPair.ForRewrite(source, existing, insight, start);
+        var target = InsightAiTarget.For(sent.Output, insight, start - sent.OutputStart);
         var entry = lastEntry;
         var myGen = ++applyInsightGen;
         var (fromIso, toIso) = InsightLanguages();
@@ -496,8 +500,8 @@ public sealed partial class QuickTranslateViewModel
         ShowInCard(fromPopover, Status);
         try
         {
-            var updated = await BilledQuickAsync(entry, source + existing, route, onUsage => coordinator.ApplyInsightAsync(
-                source, existing, insight?.Word ?? "", insight?.Current ?? "", text,
+            var updated = await BilledQuickAsync(entry, sent.Source + sent.Output, route, onUsage => coordinator.ApplyInsightAsync(
+                sent.Source, sent.Output, insight?.Word ?? "", insight?.Current ?? "", text,
                 fromIso, toIso, onUsage, routeOverride: route, targetSpot: target.Spot));
 
             if (disposed || myGen != applyInsightGen) return false;
@@ -508,7 +512,7 @@ public sealed partial class QuickTranslateViewModel
                 return false;
             }
             var trimmedUpdated = updated?.Trim() ?? "";
-            if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
+            if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, sent.Output, StringComparison.Ordinal))
             {
                 if (isAdjusting)
                 {
@@ -518,7 +522,7 @@ public sealed partial class QuickTranslateViewModel
                 }
                 return ApplyInsightVariantLocal(insight, text, selectionStart, selectionEnd, fromPopover);
             }
-            if (!target.IsChangedIn(trimmedUpdated, text) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
+            if (!target.IsChangedIn(trimmedUpdated, text, isAdjusting) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
             {
                 Status = Loc.T("VM_Translate_AiChangedOtherWord");
                 ShowInCard(fromPopover, Status);
@@ -528,8 +532,9 @@ public sealed partial class QuickTranslateViewModel
             var isReverting = TranslateViewModel.IsOriginalPhrase(insight, text);
             var rendered = target.FindRendered(trimmedUpdated, text);
             if (isReverting) rendered = rendered with { Text = text };
+            rendered = rendered with { Start = rendered.Start + sent.OutputStart };
             if (start >= 0) insight!.OutputStart = start; // a revert brings the known place back too
-            ApplyQuickOutputMutation(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
+            ApplyQuickOutputMutation(entry, insight, rendered, sent.PutBack(existing, trimmedUpdated), activeVariant: isReverting ? "" : text);
             Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight!.Word) : Loc.T("VM_Translate_AppliedVariant");
             IsError = false;
             ShowInCard(fromPopover, "");
@@ -601,6 +606,7 @@ public sealed partial class QuickTranslateViewModel
         var myGen = ++insightsGen;
         var (fromIso, toIso) = InsightLanguages();
         var options = InsightVariants.BuildRequest(BuildQuickInsightOptions(fromIso, toIso, route), insight, steering);
+        var sent = ParagraphPair.ForMoreVariants(source, OutputText, insight, options);
         var addedCount = 0;
         Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
         IsError = false;
@@ -608,8 +614,8 @@ public sealed partial class QuickTranslateViewModel
         InsightsBusy = true;
         try
         {
-            var fetched = await BilledQuickAsync(entry, (options.ReferenceText ?? "") + source + output, route, onUsage => coordinator.InsightsAsync(
-                source, output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: options));
+            var fetched = await BilledQuickAsync(entry, (options.ReferenceText ?? "") + sent.Source + sent.Output, route, onUsage => coordinator.InsightsAsync(
+                sent.Source, sent.Output, fromIso, toIso, onUsage, routeOverride: route, insightOptions: options));
 
             if (disposed || myGen != insightsGen) return 0;
 

@@ -54,20 +54,28 @@ internal sealed class InsightAiTarget
     }
 
     /// <summary>False when the model has rewritten words that <paramref name="variant"/> does not concern, left the chosen
-    /// one of identical words as it was, changed the others too, or answered with the marks.</summary>
-    internal bool IsChangedIn(string updated, string variant)
+    /// word as it was, changed identical ones too, or answered with the marks. With <paramref name="isAdjusting"/> the
+    /// variant is already in the text and only the words around it are fitted, so the word may stay.</summary>
+    internal bool IsChangedIn(string updated, string variant, bool isAdjusting = false)
     {
-        if (word.Length > 0 && HasRewrittenOtherWords(updated, variant)) return false;
-        if (Spot.Length == 0) return true;
+        if (word.Length == 0) return true;
+        if (HasRewrittenOtherWords(updated, variant)) return false;
+        CompareWithAnswer(updated, out var isWordChanged, out var isNeighbourChanged);
+        // there is no other word to take for this one
+        if (Spot.Length == 0) return isAdjusting || isWordChanged || HasAddedPartOf(updated, variant);
         if (CountOf(updated, Prompts.SpotOpen) > CountOf(existing, Prompts.SpotOpen) ||
             CountOf(updated, Prompts.SpotClose) > CountOf(existing, Prompts.SpotClose))
             return false;
         var lostWords = InsightTracker.FindAll(existing, word).Count - InsightTracker.FindAll(updated, word).Count;
         if (lostWords > 1) return false;
-        CompareWithAnswer(updated, out var isWordChanged, out var isNeighbourChanged);
         // "совет" → "хороший совет" only adds a word next to it, but then no identical word may be missing.
         return isWordChanged || (isNeighbourChanged && lostWords <= 0);
     }
+
+    /// <summary>A variant may keep the word and add to it, also away from it: "gave" → "gave up", "I gave it up".</summary>
+    bool HasAddedPartOf(string updated, string variant) =>
+        InsightTracker.FindAll(updated, variant.Trim()).Count > InsightTracker.FindAll(existing, variant.Trim()).Count ||
+        WordsOf(variant.Replace(word, " ")).Exists(part => CountForms(updated, part) > CountForms(existing, part));
 
     void CompareWithAnswer(string updated, out bool isWordChanged, out bool isNeighbourChanged)
     {

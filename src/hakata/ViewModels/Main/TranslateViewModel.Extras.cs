@@ -390,7 +390,7 @@ public partial class TranslateViewModel
 
         if (IsBusy || IsExtraBusy) return null;
         var liveRoute = settings.InsightsRoute(ActiveRoute);
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to))
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out _, out var from, out var to))
         {
             PopoverInsight = null;
             PopoverStatus = "";
@@ -415,12 +415,13 @@ public partial class TranslateViewModel
         var effectiveFrom = EffectiveFrom(from);
         var options = BuildInsightOptions(effectiveFrom, to, focusPhrase: trimmed, focusIsFromOutput: fromOutput);
         var askedOutput = OutputText;
+        var sent = ParagraphPair.ForLookup(source, askedOutput, trimmed, fromOutput, outputStart);
         WordInsight? resultInsight = null;
 
         await RunExtraAsync(request, b => { insightsBusy = b; PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
-            var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options, request.Token));
+            var fetched = await BilledAsync(entry, sent.Source, sent.Output, liveRoute,
+                u => coordinator.InsightsAsync(sent.Source, sent.Output, effectiveFrom, to, u, liveRoute, options, request.Token));
             if (disposed) return;
             EnsureOriginalPopulated(fetched);
             var isShown = request.Gen == insightsGen;
@@ -489,13 +490,14 @@ public partial class TranslateViewModel
     {
         if (insight is null || IsBusy || IsExtraBusy) return 0;
         var liveRoute = settings.InsightsRoute(ActiveRoute);
-        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out var output, out var from, out var to)) return 0;
+        if (!NeedTranslation(Loc.T("VM_Translate_ExtrasWhatInsights"), liveRoute, out var source, out _, out var from, out var to)) return 0;
 
         var entry = History.Current;
         var request = StartRequest(entry, isForInsights: true);
         var effectiveFrom = EffectiveFrom(from);
 
         var options = InsightVariants.BuildRequest(BuildInsightOptions(effectiveFrom, to), insight, steering);
+        var sent = ParagraphPair.ForMoreVariants(source, OutputText, insight, options);
 
         var addedCount = 0;
         Status = Loc.T("VM_Translate_AskingMoreVariants", insight.Word);
@@ -507,8 +509,8 @@ public partial class TranslateViewModel
 
         await RunExtraAsync(request, b => { insightsBusy = b; if (fromPopover) PopoverBusy = b; }, () => request.Gen == insightsGen, async () =>
         {
-            var fetched = await BilledAsync(entry, source, output, liveRoute,
-                u => coordinator.InsightsAsync(source, output, effectiveFrom, to, u, liveRoute, options, request.Token));
+            var fetched = await BilledAsync(entry, sent.Source, sent.Output, liveRoute,
+                u => coordinator.InsightsAsync(sent.Source, sent.Output, effectiveFrom, to, u, liveRoute, options, request.Token));
             if (disposed) return;
             if (request.Dismissed) return;
             var isShown = request.Gen == insightsGen;
@@ -899,7 +901,8 @@ public partial class TranslateViewModel
             AskWhichWord(insight, text, useAi: true))
             return false;
         if (start >= 0) (selectionStart, selectionEnd) = (start, start + insight!.Current.Trim().Length);
-        var target = InsightAiTarget.For(existing, insight, start);
+        var sent = ParagraphPair.ForRewrite(source, existing, insight, start);
+        var target = InsightAiTarget.For(sent.Output, insight, start - sent.OutputStart);
 
         var entry = History.Current;
         var myGen = ++applyInsightGen;
@@ -926,8 +929,8 @@ public partial class TranslateViewModel
         {
             await RunExtraAsync(b => { applyInsightBusy = b; if (fromPopover) PopoverBusy = b; }, () => myGen == applyInsightGen, async () =>
             {
-                var updated = await BilledAsync(entry, source, existing, liveRoute,
-                    u => coordinator.ApplyInsightAsync(source, existing, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride, target.Spot));
+                var updated = await BilledAsync(entry, sent.Source, sent.Output, liveRoute,
+                    u => coordinator.ApplyInsightAsync(sent.Source, sent.Output, insight?.Word ?? "", insight?.Current ?? "", text, from, to, u, routeOverride, target.Spot));
                 if (disposed || myGen != applyInsightGen) return;
                 if (OutputText != existing) // Ctrl+Z works even while the box is read-only; keep what the user has now
                 {
@@ -938,7 +941,7 @@ public partial class TranslateViewModel
                 // the automatic scan may have put a new copy of the insight into the list meanwhile
                 if (insight is not null) insight = FindUpdated(ShownInsights(), insight) ?? insight;
                 var trimmedUpdated = updated?.Trim() ?? "";
-                if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, existing.Trim(), StringComparison.Ordinal))
+                if (trimmedUpdated.Length == 0 || string.Equals(trimmedUpdated, sent.Output, StringComparison.Ordinal))
                 {
                     if (isAdjusting)
                     {
@@ -950,7 +953,7 @@ public partial class TranslateViewModel
                     if (applied && fromPopover) PopoverStatus = "";
                     return;
                 }
-                if (!target.IsChangedIn(trimmedUpdated, text) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
+                if (!target.IsChangedIn(trimmedUpdated, text, isAdjusting) || (isAdjusting && target.BringsBack(trimmedUpdated, insight!.Original, text)))
                 {
                     Status = Loc.T("VM_Translate_AiChangedOtherWord");
                     if (fromPopover) PopoverStatus = Status;
@@ -960,8 +963,9 @@ public partial class TranslateViewModel
                 var isReverting = IsOriginalPhrase(insight, text);
                 var rendered = target.FindRendered(trimmedUpdated, text);
                 if (isReverting) rendered = rendered with { Text = text };
+                rendered = rendered with { Start = rendered.Start + sent.OutputStart };
                 if (start >= 0) insight!.OutputStart = start; // a revert brings the known place back too
-                ReplaceInsightWord(entry, insight, rendered, trimmedUpdated, activeVariant: isReverting ? "" : text);
+                ReplaceInsightWord(entry, insight, rendered, sent.PutBack(existing, trimmedUpdated), activeVariant: isReverting ? "" : text);
                 Status = isReverting ? Loc.T("VM_Translate_RevertedWord", insight!.Word) : Loc.T("VM_Translate_AppliedVariant");
                 if (fromPopover) PopoverStatus = "";
                 applied = true;
