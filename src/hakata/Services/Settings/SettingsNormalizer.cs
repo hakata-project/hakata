@@ -73,12 +73,10 @@ internal static class SettingsNormalizer
         settings.BestEffort ??= "";
         settings.IgnoredUpdateTag ??= "";
         settings.LastNotesVersion ??= "";
-        if (string.IsNullOrWhiteSpace(settings.SourceLang) ||
-            string.Equals(settings.SourceLang, "url", StringComparison.OrdinalIgnoreCase))
-            settings.SourceLang = "auto";
-        if (string.IsNullOrWhiteSpace(settings.TargetLang)) settings.TargetLang = "en";
-        settings.SourceLang = CurrentLang(settings.SourceLang);
-        settings.TargetLang = CurrentLang(settings.TargetLang);
+        settings.SourceLang = Languages.CanonicalIso(settings.SourceLang) ?? "auto";
+        settings.TargetLang = Languages.CanonicalIso(settings.TargetLang) ?? "en";
+        // es_mx -> es_ar, or English into a language that the list no longer has
+        if (settings.SourceLang == settings.TargetLang) settings.SourceLang = "auto";
         UpdateRouteRuleLanguages(settings.LanguageRouteRules ?? []);
         settings.FavoriteLanguages = NormalizeFavoriteLanguages(settings.FavoriteLanguages);
         settings.FavoriteModels = NormalizeFavoriteModels(settings.FavoriteModels);
@@ -90,8 +88,8 @@ internal static class SettingsNormalizer
         settings.ContextHotkey ??= AppSettings.DefaultContextHotkey;
         // Someone may have picked the default of the context hotkey for Quick Translate before it existed.
         if (GlobalHotkeyParser.AreSame(settings.GlobalHotkey, settings.ContextHotkey)) settings.ContextHotkey = "";
-        settings.QuickTranslateTargetLang = NormalizeQuickLang(settings.QuickTranslateTargetLang);
-        settings.QuickTranslateFallbackLang = NormalizeQuickLang(settings.QuickTranslateFallbackLang);
+        settings.QuickTranslateTargetLang = Languages.CanonicalIso(settings.QuickTranslateTargetLang) ?? "";
+        settings.QuickTranslateFallbackLang = Languages.CanonicalIso(settings.QuickTranslateFallbackLang) ?? "";
         settings.QuickTranslatePresetId ??= "";
         if (settings.QuickTranslatePresetId.Length > 0 &&
             settings.QuickTranslatePresetId is not (QuickTranslatePresets.ConciseId or QuickTranslatePresets.FormalId or QuickTranslatePresets.CasualId) &&
@@ -156,17 +154,19 @@ internal static class SettingsNormalizer
 
     /// <summary>
     /// Rules for es_mx and es_ar are both for es now, and settings with two enabled rules for one source cannot be saved.
-    /// The rule that had this source before stays enabled, else the first one.
+    /// The rule that had this source before stays enabled, else the first one. A rule for a language that the list no
+    /// longer has is removed: no picker can show it.
     /// </summary>
     static void UpdateRouteRuleLanguages(List<LanguageRouteRule> rules)
     {
+        rules.RemoveAll(r => r is null || !Languages.IsKnown(r.TargetIso) ||
+            (r.SourceIso?.Trim() != AppSettings.AnyOtherLanguageIso && !Languages.IsKnown(r.SourceIso)));
         var moved = new List<LanguageRouteRule>();
         var enabledSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in rules)
         {
-            if (rule is null) continue;
             var source = CurrentLang(rule.SourceIso);
-            var isMoved = !string.Equals(source, rule.SourceIso?.Trim(), StringComparison.OrdinalIgnoreCase);
+            var isMoved = !string.Equals(source, rule.SourceIso.Trim(), StringComparison.OrdinalIgnoreCase);
             rule.SourceIso = source;
             rule.TargetIso = CurrentLang(rule.TargetIso);
             // es_es -> es_mx has become es -> es, which never applies
@@ -184,16 +184,6 @@ internal static class SettingsNormalizer
     {
         var trimmed = iso?.Trim() ?? "";
         return string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) || trimmed == "*" ? "" : CurrentLang(trimmed);
-    }
-
-    static string NormalizeQuickLang(string? iso)
-    {
-        var trimmed = iso?.Trim() ?? "";
-        if (trimmed.Length == 0 ||
-            string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(trimmed, "url", StringComparison.OrdinalIgnoreCase))
-            return "";
-        return CurrentLang(trimmed);
     }
 
     /// <summary>The code in use today for a code that an earlier version may have saved; an unknown one is kept.</summary>

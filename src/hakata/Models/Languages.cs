@@ -173,148 +173,13 @@ public static class Languages
     ];
 
     /// <summary>
-    /// Languages with a name that the pickers do not offer, unless the user has chosen one before: earlier versions
-    /// offered most of them, and the local detector can name the others.
-    /// </summary>
-    static readonly (string Iso, string Name)[] Unlisted =
-    [
-        ("ab", "Abkhazian"),
-        ("ace", "Acehnese"),
-        ("ach", "Acholi"),
-        ("aa", "Afar"),
-        ("alz", "Alur"),
-        ("an", "Aragonese"),
-        ("ast", "Asturian"),
-        ("av", "Avaric"),
-        ("ae", "Avestan"),
-        ("awa", "Awadhi"),
-        ("ban", "Balinese"),
-        ("bal", "Balochi"),
-        ("bci", "Baoulé"),
-        ("btk", "Batak"),
-        ("bar", "Bavarian"),
-        ("bem", "Bemba"),
-        ("bew", "Betawi"),
-        ("bcl", "Bikol"),
-        ("bi", "Bislama"),
-        ("bua", "Buryat"),
-        ("ch", "Chamorro"),
-        ("ce", "Chechen"),
-        ("chr", "Cherokee"),
-        ("cu", "Church Slavonic"),
-        ("chk", "Chuukese"),
-        ("kw", "Cornish"),
-        ("cr", "Cree"),
-        ("din", "Dinka"),
-        ("dov", "Dombe"),
-        ("dyu", "Dyula"),
-        ("dz", "Dzongkha"),
-        ("fj", "Fijian"),
-        ("fon", "Fon"),
-        ("fur", "Friulian"),
-        ("ff", "Fulah"),
-        ("gaa", "Ga"),
-        ("hac", "Gorani (Hawrami)"),
-        ("kl", "Greenlandic"),
-        ("hz", "Herero"),
-        ("hil", "Hiligaynon"),
-        ("ho", "Hiri Motu"),
-        ("hrx", "Hunsrik"),
-        ("iba", "Iban"),
-        ("io", "Ido"),
-        ("ia", "Interlingua"),
-        ("ie", "Interlingue"),
-        ("isv", "Interslavic"),
-        ("iu", "Inuktitut"),
-        ("ik", "Inupiaq"),
-        ("jam", "Jamaican Patois"),
-        ("kac", "Jingpo"),
-        ("kab", "Kabyle"),
-        ("kr", "Kanuri"),
-        ("ks", "Kashmiri"),
-        ("kha", "Khasi"),
-        ("ki", "Kikuyu"),
-        ("rn", "Kirundi"),
-        ("ktu", "Kituba"),
-        ("kv", "Komi"),
-        ("kg", "Kongo"),
-        ("kj", "Kuanyama"),
-        ("sdh", "Kurdish (Xwarin)"),
-        ("ltg", "Latgalian"),
-        ("lij", "Ligurian"),
-        ("li", "Limburgish"),
-        ("lmo", "Lombard"),
-        ("nds", "Low German"),
-        ("lu", "Luba-Katanga"),
-        ("luo", "Luo"),
-        ("mad", "Madurese"),
-        ("mak", "Makassar"),
-        ("ms_arab", "Malay (Jawi)"),
-        ("gv", "Manx Gaelic"),
-        ("mh", "Marshallese"),
-        ("mwr", "Marwari"),
-        ("cnr", "Montenegrin"),
-        ("nhe", "Nahuatl"),
-        ("na", "Nauruan"),
-        ("nv", "Navajo"),
-        ("ndc", "Ndau"),
-        ("ng", "Ndonga"),
-        ("new", "Nepal Bhasa"),
-        ("nqo", "NKo"),
-        ("nd", "North Ndebele"),
-        ("se", "Northern Sami"),
-        ("nus", "Nuer"),
-        ("oj", "Ojibwe"),
-        ("pi", "Pali"),
-        ("pag", "Pangasinan"),
-        ("pap", "Papiamento"),
-        ("kek", "Qʼeqchiʼ"),
-        ("rom", "Romani"),
-        ("rm", "Romansh"),
-        ("sg", "Sango"),
-        ("sat", "Santali"),
-        ("sc", "Sardinian"),
-        ("sco", "Scots"),
-        ("sh", "Serbo-Croatian"),
-        ("shn", "Shan"),
-        ("ii", "Sichuan Yi"),
-        ("scn", "Sicilian"),
-        ("szl", "Silesian"),
-        ("ss", "Siswati"),
-        ("nr", "South Ndebele"),
-        ("sma", "Southern Sami"),
-        ("sus", "Susu"),
-        ("syr", "Syriac"),
-        ("ty", "Tahitian"),
-        ("tet", "Tetum"),
-        ("tiv", "Tiv"),
-        ("tpi", "Tok Pisin"),
-        ("to", "Tongan"),
-        ("tum", "Tumbuka"),
-        ("tyv", "Tuvan"),
-        ("udm", "Udmurt"),
-        ("hsb", "Upper Sorbian"),
-        ("ve", "Venda"),
-        ("vec", "Venetian"),
-        ("vo", "Volapük"),
-        ("vro", "Võro"),
-        ("wa", "Walloon"),
-        ("yua", "Yucatec Maya"),
-        ("zap", "Zapotec"),
-        ("diq", "Zazaki"),
-        ("za", "Zhuang"),
-    ];
-
-    /// <summary>
-    /// Codes of earlier versions that are not in the lists and what replaces them. The other regional codes
+    /// Codes of earlier versions that are not in the list and what replaces them. The other regional codes
     /// (es_ar, de_at) are replaced by their base language, see <see cref="CanonicalIso"/>.
     /// </summary>
     static readonly (string Old, string New)[] Replaced =
     [
         ("ak", "tw"),
-        ("ava", "awa"), // the code of Avaric
         ("bh", "bho"),
-        ("cpe", "kac"), // the code of the English-based creoles
         ("en_au", "en_gb"),
         ("en_ie", "en_gb"),
         ("en_in", "en_gb"),
@@ -323,14 +188,12 @@ public static class Languages
         ("en_za", "en_gb"),
         ("fa_tj", "tg"),
         ("fil", "tl"),
-        ("lim", "li"),
         ("mo", "ro"),
         ("nb", "no"),
         ("ns", "nso"),
         ("pt_ao", "pt_pt"),
         ("pt_cv", "pt_pt"),
         ("pt_mz", "pt_pt"),
-        ("sb", "hsb"),
         ("sx", "st"),
         ("zh_hk", "zh_tw"),
         ("zh_mo", "zh_tw"),
@@ -338,19 +201,13 @@ public static class Languages
     ];
 
     static readonly FrozenDictionary<string, string> ByIso =
-        All.Concat(Unlisted).ToFrozenDictionary(l => l.Iso, l => l.Name, StringComparer.OrdinalIgnoreCase);
+        All.ToFrozenDictionary(l => l.Iso, l => l.Name, StringComparer.OrdinalIgnoreCase);
 
     static readonly FrozenDictionary<string, string> CanonicalByIso =
         ByIso.Keys.Select(iso => (Old: iso, New: iso)).Concat(Replaced)
             .ToFrozenDictionary(c => c.Old, c => c.New, StringComparer.OrdinalIgnoreCase);
 
-    static readonly FrozenSet<string> UnlistedIsos =
-        Unlisted.Select(l => l.Iso).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
     public static bool IsKnown(string? iso) => CanonicalIso(iso) is not null;
-
-    /// <summary>True for a known language that is not in <see cref="All"/>.</summary>
-    public static bool IsUnlisted(string iso) => UnlistedIsos.Contains(iso);
 
     /// <summary>The code in use today for a code of the settings, of history or of a model, or null for an unknown language.</summary>
     public static string? CanonicalIso(string? iso)

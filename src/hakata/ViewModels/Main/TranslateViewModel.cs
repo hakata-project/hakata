@@ -197,8 +197,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
             isError: () => IsError);
 
         var initialHistory = history.SnapshotEntries();
-        SourceLanguages = LanguageCatalog.Build(initialHistory, includeAuto: true, settings);
-        TargetLanguages = LanguageCatalog.Build(initialHistory, includeAuto: false, settings);
+        SourceLanguages = LanguageCatalog.Build(initialHistory, includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(initialHistory, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
         History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
@@ -219,8 +219,8 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
 
         sourceText = LanguageNames.Label(settings.SourceLang);
         targetText = LanguageNames.Label(settings.TargetLang);
-        sourceSelected = LanguageCatalog.FindByIso(SourceLanguages, settings.SourceLang);
-        targetSelected = LanguageCatalog.FindByIso(TargetLanguages, settings.TargetLang);
+        sourceSelected = SourceLanguages.Find(l => string.Equals(l.Iso, settings.SourceLang, StringComparison.OrdinalIgnoreCase));
+        targetSelected = TargetLanguages.Find(l => string.Equals(l.Iso, settings.TargetLang, StringComparison.OrdinalIgnoreCase));
         lastSourceIso = settings.SourceLang;
         lastTargetIso = settings.TargetLang;
         Chrome = new ChromeViewModel(

@@ -321,8 +321,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         this.macOsPermissions = macOsPermissions;
         secretGuard = new SecretGuardViewModel(settings);
         secretGuard.PropertyChanged += OnSecretGuardPropertyChanged;
-        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings);
-        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings);
+        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
         PresetChoices = QuickTranslatePresets.BuildChoices(settings);
         if (speechProvider is not null && speechPlayer is not null && history is not null)
         {
@@ -507,7 +507,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
     }
 
     static LangItem? FindByIso(List<LangItem> items, string iso) =>
-        LanguageCatalog.FindByIso(items, iso);
+        items.FirstOrDefault(l => string.Equals(l.Iso, iso, StringComparison.OrdinalIgnoreCase));
 
     partial void OnOutputTextChanged(string? oldValue, string newValue)
     {
@@ -952,8 +952,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         {
             var prevSourceIso = SourceSelected?.Iso ?? "auto";
             var prevTargetIso = TargetSelected?.Iso ?? QuickTranslatePresets.ResolveDefaultTargetIso(settings);
-            SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings);
-            TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings);
+            SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+            TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
             OnPropertyChanged(nameof(SourceLanguages));
             OnPropertyChanged(nameof(TargetLanguages));
             var nextSourceIso = preserveSession ? prevSourceIso : "auto";
@@ -1305,8 +1305,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         var prevSourceIso = SourceSelected?.Iso ?? "auto";
         var prevTargetIso = TargetSelected?.Iso ?? QuickTranslatePresets.ResolveDefaultTargetIso(settings);
 
-        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings);
-        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings);
+        SourceLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: true, settings.FavoriteLanguages);
+        TargetLanguages = LanguageCatalog.Build(history?.Entries ?? [], includeAuto: false, settings.FavoriteLanguages);
         OnPropertyChanged(nameof(SourceLanguages));
         OnPropertyChanged(nameof(TargetLanguages));
 

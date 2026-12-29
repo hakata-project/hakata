@@ -26,9 +26,6 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     public static IReadOnlyList<LangItem> LanguageChoices { get; } =
         [new("", "Any language", "SettingsVM_Glossary_AnyLanguage"), .. Languages.All.Select(l => new LangItem(l.Iso, l.Name))];
 
-    /// <summary><see cref="LanguageChoices"/> and the unlisted languages that the user works with.</summary>
-    public IReadOnlyList<LangItem> RuleLanguages { get; }
-
     public static IReadOnlyList<LocChoice> RuleKinds { get; } =
         [new LocChoice("SettingsVM_Glossary_KindTranslateAs"), new LocChoice("SettingsVM_Glossary_KindDoNotTranslate")];
 
@@ -41,11 +38,6 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
         this.onSaved = onSaved;
         settings = settingsService.Settings;
         Items = new(settings.Options.Glossary);
-        RuleLanguages =
-        [
-            .. LanguageChoices,
-            .. LanguageCatalog.Build([], includeAuto: false, settings).Where(l => Languages.IsUnlisted(l.Iso)),
-        ];
         foreach (var item in Items)
             item.PropertyChanged += OnEntryPropertyChanged;
         draftFrom = LanguageChoices[0];
@@ -314,7 +306,7 @@ public sealed partial class GlossaryViewModel : Observable, IDisposable
     {
         var code = iso?.Trim() ?? "";
         if (code.Length == 0) return LanguageChoices[0];
-        return LanguageCatalog.FindByIso(LanguageChoices, code)
+        return LanguageChoices.FirstOrDefault(l => string.Equals(l.Iso, code, StringComparison.OrdinalIgnoreCase))
             ?? new LangItem(code, Languages.NameOf(code));
     }
 

@@ -108,10 +108,8 @@ public static class Prompts
         return string.Join(" ", rules);
     }
 
-    static bool IsAutoSource(string? from) =>
-        string.IsNullOrWhiteSpace(from) ||
-        string.Equals(from, "auto", System.StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(from, "url", System.StringComparison.OrdinalIgnoreCase);
+    /// <summary>True also for a detected code without a name: "from to into English" tells the model nothing about Tongan.</summary>
+    static bool IsAutoSource(string? from) => !Languages.IsKnown(from);
 
     internal static string? FormatGlossaryRules(string from, string to, IReadOnlyList<GlossaryEntry>? glossary,
         string? text = null)

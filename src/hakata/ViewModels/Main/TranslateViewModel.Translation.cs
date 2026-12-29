@@ -91,7 +91,11 @@ public sealed partial class TranslateViewModel
         shownOptions = CurrentOptionsSnapshot();
         SetOutputSystem(entry.Output);
         outputDirty = false;
-        SetLanguages(Languages.CanonicalIso(entry.From) ?? entry.From, Languages.CanonicalIso(entry.To) ?? entry.To);
+        // for a language that the list no longer has the box shows what the next request uses, and the result is stale:
+        // alternatives and the other extras would ask for that language and be saved to this entry
+        SetLanguages(Languages.CanonicalIso(entry.From) ?? "auto", Languages.CanonicalIso(entry.To) ?? settings.TargetLang);
+        if (!Languages.IsKnown(entry.To))
+            shownLanguages = shownLanguages with { Target = entry.To };
         ResetResult();
         InputText = entry.Source;
         // extras stored on the entry come back with it, no new request needed
@@ -107,7 +111,7 @@ public sealed partial class TranslateViewModel
         // the romanisation was paid for once: restoring the entry brings it back with the text
         TranslitSource = entry.TranslitSource;
         TranslitTarget = entry.TranslitTarget;
-        IsStale = false; // the restored output matches the restored source (shownSource set above)
+        UpdateStaleState("VM_Translate_StaleLanguagesChanged", showStatus: false);
         NotifyRevertState();
         RefreshSecretDetection();
         Status = wasRecording

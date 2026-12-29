@@ -50,14 +50,14 @@ public static partial class LocalLanguageDetector
             "ro", "hu", "fi", "sv", "da", "no", "nb", "nn", "is", "et", "lv", "lt",
             "tr", "az", "id", "ms", "vi", "tl", "sw", "af", "ca", "gl", "eu", "ga",
             "cy", "mt", "sq", "bs", "la", "eo", "fil", "ceb", "haw", "ht", "jv",
-            "mg", "mi", "sm", "sn", "so", "su", "xh", "yo", "zu", "kw", "ltg");
+            "mg", "mi", "sm", "sn", "so", "su", "xh", "yo", "zu");
 
         AddGroup(map, ScriptFamily.Cyrillic,
             "ru", "uk", "be", "bg", "mk", "kk", "ky", "tg", "mn",
-            "ab", "av", "ba", "bua", "ce", "cu", "cv", "os", "sah", "tt", "tyv");
+            "ba", "cv", "os", "sah", "tt");
 
         AddGroup(map, ScriptFamily.Arabic,
-            "ar", "fa", "ur", "ps", "sd", "ug", "ckb", "bal");
+            "ar", "fa", "ur", "ps", "sd", "ug", "ckb");
 
         // Dual-script languages: Serbian & Uzbek use both Cyrillic and Latin; Kurdish (ku) uses Latin (Kurmanji) or Arabic.
         map["sr"] = new(ScriptFamily.Cyrillic, ScriptFamily.Latin);
@@ -66,7 +66,7 @@ public static partial class LocalLanguageDetector
         map["dv"] = new(ScriptFamily.Thaana);
 
         AddGroup(map, ScriptFamily.Devanagari,
-            "hi", "mr", "ne", "sa", "bho", "mai", "doi", "kok", "awa");
+            "hi", "mr", "ne", "sa", "bho", "mai", "doi", "kok");
 
         map["ja"] = new(ScriptFamily.Kana);
         map["ko"] = new(ScriptFamily.Hangul);
