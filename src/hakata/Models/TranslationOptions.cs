@@ -220,7 +220,7 @@ public sealed class TranslationOptions
         return copy;
     }
 
-    /// <summary>A copy for a request whose text has marker lines.</summary>
+    /// <summary>A copy for a request whose text has code lines.</summary>
     public TranslationOptions WithPartMarks(string example)
     {
         var copy = (TranslationOptions)MemberwiseClone();

@@ -19,29 +19,29 @@ namespace Hakata;
 /// <summary>A later translation takes parts of an earlier one only when their borders are certain.</summary>
 public partial class SelfTest
 {
-    // puts the marker with this number in front of another paragraph
+    // puts the code line of this paragraph in front of another one
     static string MoveMark(string answer, int number, int paragraph)
     {
         var mark = MarkLine(answer, number);
         return answer.Replace(mark + "\n", "").Replace($"de Paragraph {paragraph}.", $"{mark}\nde Paragraph {paragraph}.");
     }
 
-    static string MarkLine(string answer, int number) =>
-        answer.Split('\n').Single(line => IsMarkLine(line) && line.EndsWith($":{number}]]", StringComparison.Ordinal));
+    // every paragraph of ManyParagraphs is a unit with a code line of its own
+    static string MarkLine(string answer, int paragraph) => CodeLine(answer, paragraph - 1);
 
-    // ManyParagraphs(50) is marked into pieces of 7 paragraphs: marker 3 stands in front of paragraph 15
+    // ManyParagraphs(50) is kept in parts of 7 paragraphs: one begins at paragraph 15
     static string Misplaced(string answer, string fault) => fault switch
     {
-        "forward" => MoveMark(answer, 3, 16),
-        "backward" => MoveMark(answer, 3, 14),
-        "two neighbours" => MoveMark(MoveMark(answer, 3, 16), 4, 23),
-        "middle of a line" => answer.Replace(MarkLine(answer, 3) + "\n", "")
-            .Replace("de Paragraph 15. ", $"de Paragraph 15. {MarkLine(answer, 3)} "),
-        "merged lines" => answer.Replace("\n\nde Paragraph 17.", " de Paragraph 17."),
+        "forward" => MoveMark(answer, 15, 16),
+        "backward" => MoveMark(answer, 15, 14),
+        "two neighbours" => MoveMark(MoveMark(answer, 15, 16), 22, 23),
+        "middle of a line" => answer.Replace(MarkLine(answer, 15) + "\n", "")
+            .Replace("de Paragraph 15. ", $"de Paragraph 15. {MarkLine(answer, 15)} "),
+        "merged lines" => answer.Replace($"\n\n{MarkLine(answer, 17)}\nde Paragraph 17.", " de Paragraph 17."),
         "dropped line" => Regex.Replace(answer, @"de Paragraph 17\..*\n\n", ""),
         "added line" => answer.Replace("de Paragraph 17.", "de A note of the model.\n\nde Paragraph 17."),
-        "lost marker" => answer.Replace(MarkLine(answer, 3) + "\n", ""),
-        _ => answer.Replace(MarkLine(answer, 3), MarkLine(answer, 3) + "\n" + MarkLine(answer, 3)),
+        "lost marker" => answer.Replace(MarkLine(answer, 15) + "\n", ""),
+        _ => answer.Replace(MarkLine(answer, 15), MarkLine(answer, 15) + "\n" + MarkLine(answer, 15)),
     };
 
     [Theory]
@@ -57,7 +57,13 @@ public partial class SelfTest
     public Task Costs_Marks_AFaultOfTheModelIsNotKeptByALaterEdit(string fault, int editedParagraph)
     {
         var sent = 0;
-        return WithMarks(Echo(answer => ++sent == 1 ? Misplaced(answer, fault) : answer),
+        return WithMarks(Echo(answer =>
+            {
+                if (++sent > 1) return answer;
+                var spoiled = Misplaced(answer, fault);
+                Assert.NotEqual(answer, spoiled);
+                return spoiled;
+            }),
             async (vm, _, _, _) =>
             {
                 var text = ManyParagraphs(50);
@@ -114,7 +120,7 @@ public partial class SelfTest
     // The words of every sentence, in the order they stand in the text. Marker lines have none.
     static List<List<Match>> SentencesOf(string text)
     {
-        var words = Regex.Matches(text, @"(?<!\[\[[0-9a-f:]*)\w+(?![0-9a-f:]*\]\])").ToList();
+        var words = Regex.Matches(text, @"(?<!\[\[\w*)\w+(?!\w*\]\])").ToList();
         var sentences = new List<List<Match>>();
         text = Regex.Replace(text, "[\u200B\uFEFF]", " "); // a line of them is blank, the places stay
         for (var i = 0; i < words.Count; i++)
@@ -122,7 +128,7 @@ public partial class SelfTest
             var from = i > 0 ? words[i - 1].Index + words[i - 1].Length : 0;
             var between = text[from..words[i].Index];
             var lineStart = from == 0 ? 0 : text.LastIndexOf('\n', from - 1) + 1;
-            if (sentences.Count == 0 || EndsSentenceThere(text[lineStart..from], Regex.Replace(between, @"\[\[\w+:\d+\]\]\n", "")))
+            if (sentences.Count == 0 || EndsSentenceThere(text[lineStart..from], Regex.Replace(between, @"\[\[\w{3}\]\]\n", "")))
                 sentences.Add([]);
             sentences[^1].Add(words[i]);
         }
@@ -900,7 +906,11 @@ public partial class SelfTest
                         while (from > 0 && output[from - 1] is ' ') from--;
                         if (from > 0 && output[from - 1] != '\n') from = at;
                     }
-                    output = output[..from] + replacement + output[(at + translation.Trim().Length)..];
+                    var after = at + translation.Trim().Length;
+                    // behind the tag, which is no Chinese, a join writes a space that the sound answer would not get
+                    if (Regex.IsMatch(translation.TrimEnd(), Tag + "$") && Regex.IsMatch(replacement.TrimEnd(), "[。？！”]$") &&
+                        after < output.Length && output[after] == ' ') after++;
+                    output = output[..from] + replacement + output[after..];
                 }
             }
             var (expected, actual) = (Lines(Translation(text, prefix)), Lines(output));
@@ -944,7 +954,7 @@ public partial class SelfTest
 
         internal static string Translation(string source, char prefix)
         {
-            var words = Regex.Matches(source, @"(?<!\[\[[0-9a-f:]*)\w+(?![0-9a-f:]*\]\])").ToList();
+            var words = Regex.Matches(source, @"(?<!\[\[\w*)\w+(?!\w*\]\])").ToList();
             var plain = Regex.Replace(source, "[\u200B\uFEFF]", " "); // a line of them is blank, the places stay
             var result = new StringBuilder();
             var copied = 0;
@@ -953,7 +963,7 @@ public partial class SelfTest
             var end = 0;
             foreach (var word in words)
             {
-                var between = Regex.Replace(plain[end..word.Index], @"\[\[\w+:\d+\]\]\r?\n", "");
+                var between = Regex.Replace(plain[end..word.Index], @"\[\[\w{3}\]\]\r?\n", "");
                 var its = Regex.Match(word.Value, @"s(\d+)z?$").Groups[1].Value;
                 // a quote and the speech tag on its next line are one sentence
                 var isEnded = between.IndexOfAny(['.', '!', '?', '。', '？']) >= 0 && !Regex.IsMatch(between, @"^\?""\r?\n *$");
@@ -1005,8 +1015,8 @@ public partial class SelfTest
             var spoiled = string.Join('\n', lines);
             if (isFaulty)
             {
-                var source = Regex.Replace(sent.Replace("\r", ""), @"\[\[\w+:\d+\]\]\n", "");
-                faults.Add((source, Regex.Replace(spoiled, @"\[\[\w+:\d+\]\](\n|$)?", ""), Translation(source, prefix)));
+                var source = Regex.Replace(sent.Replace("\r", ""), @"\[\[\w{3}\]\]\n", "");
+                faults.Add((source, Regex.Replace(spoiled, @"\[\[\w{3}\]\](\n|$)?", ""), Translation(source, prefix)));
             }
             return spoiled;
         }
@@ -1035,9 +1045,11 @@ public partial class SelfTest
             if (marks.Count == 0) return;
             var at = marks[random.Next(marks.Count)];
             var mark = lines[at];
-            switch (random.Next(6))
+            switch (random.Next(8))
             {
                 case 0: lines.RemoveAt(at); break;
+                case 6: lines[at] = "[[" + mark[2] + mark[3] + (mark[4] == 'a' ? "b" : "a") + "]]"; break; // mistyped
+                case 7: lines.Insert(random.Next(lines.Count), "[[qqq]]"); break; // made up
                 case 1: lines.Insert(random.Next(lines.Count), mark); break;
                 case 2:
                     var other = marks[random.Next(marks.Count)];

@@ -25,7 +25,7 @@ public static partial class TextChunker
     public const int LocalLongInputThreshold = 2_500;
     public const int DefaultMaxChunkChars = 12_000;
     public const int ContextTailChars = 400;
-    /// <summary>Size of the pieces a longer request is marked into, so that an edit can send one of them.</summary>
+    /// <summary>Size of the parts the translation of a longer request is kept in, so that an edit can send one of them.</summary>
     public const int MarkedPieceChars = 1_500;
 
     /// <summary>Computes a balanced max chunk size for a given <paramref name="threshold"/>.</summary>
@@ -67,7 +67,7 @@ public static partial class TextChunker
 
     // a hyphen, a bullet or a number with its dot or bracket
     [GeneratedRegex(@"^\s*(?:[-*+•‣◦▪●]|\d{1,3}[.)])[ \t]")]
-    private static partial Regex ListItemRegex();
+    internal static partial Regex ListItemRegex();
 
     static bool EndsWithOneOf(string text, string enders, string marks)
     {
@@ -76,8 +76,9 @@ public static partial class TextChunker
     }
 
     /// <summary>Whether a new sentence begins on <paramref name="nextLine"/>: <paramref name="line"/> ends one, not with
-    /// a dot behind a digit, as dates have, and the first letter or digit that follows is no lowercase letter. A quote
-    /// can go on in its speech tag, which a model may put in front of it: behind one, only another quote begins anew.</summary>
+    /// a dot behind a digit, as dates have, unless a list item follows, and the first letter or digit that follows is no
+    /// lowercase letter. A quote can go on in its speech tag, which a model may put in front of it: behind one, only
+    /// another quote begins anew.</summary>
     static bool BeginsNewSentence(string line, string nextLine)
     {
         // at the end of a line “ can only close, elsewhere it also opens a quote
@@ -85,7 +86,7 @@ public static partial class TextChunker
         if (!EndsWithOneOf(line, SentenceEnders, marks)) return false;
 
         var ended = line.AsSpan().TrimEnd().TrimEnd(marks);
-        if (ended is [.., var digit, '.'] && char.IsDigit(digit)) return false;
+        if (ended is [.., var digit, '.'] && char.IsDigit(digit) && !ListItemRegex().IsMatch(nextLine)) return false;
         var closing = line.AsSpan().TrimEnd()[ended.Length..];
         if (closing.ContainsAny(ClosingQuotes) && nextLine.AsSpan().TrimStart().IndexOfAny(OpeningQuotes) != 0) return false;
         return !Rune.IsLower(nextLine.EnumerateRunes().FirstOrDefault(Rune.IsLetterOrDigit));

@@ -34,13 +34,13 @@ public partial class SelfTest
         return user[open..user.IndexOf("\n</source_text-", StringComparison.Ordinal)];
     }
 
-    static bool IsMarkLine(string line) => Regex.IsMatch(line, @"^\[\[[0-9a-f]{5}:\d+\]\]$");
+    static bool IsMarkLine(string line) => Regex.IsMatch(line, @"^\[\[[a-hjkmnp-z2-9]{3}\]\]$");
 
-    // what a model that keeps the markers answers: "de " before the words of every line, behind its indentation
+    // what a model that keeps the markers answers: "de " before the words of every line, behind its indentation and list marker
     static string Translated(string source) => string.Join('\n', source.Split('\n').Select(line =>
-        line.Length == 0 || IsMarkLine(line) ? line : line.Insert(line.Length - line.TrimStart().Length, "de ")));
+        line.Length == 0 || IsMarkLine(line) ? line : line.Insert(Regex.Match(line, @"^\s*(?:(?:-|\d{1,3}\.)[ \t]+)?").Length, "de ")));
 
-    static string WithoutMarkLines(string answer) => Regex.Replace(answer, @"\[\[[0-9a-f]{5}:\d+\]\]\n", "");
+    static string WithoutMarkLines(string answer) => Regex.Replace(answer, @"\[\[[a-hjkmnp-z2-9]{3}\]\]\n", "");
 
     static Func<string, CancellationToken, Task<HttpResponseMessage>> Echo(Func<string, string>? spoil = null) =>
         (body, _) => Task.FromResult(TextAnswer(spoil is null ? Translated(SourceOf(body)) : spoil(Translated(SourceOf(body)))));
@@ -64,8 +64,9 @@ public partial class SelfTest
 
             Assert.Single(http.Bodies);
             var marks = SourceOf(http.Bodies[0]).Split('\n').Where(IsMarkLine).ToList();
-            Assert.InRange(marks.Count, 6, 9);
-            Assert.Contains($"Lines like {marks[0]} mark parts: copy each one unchanged on its own line at the same place. Output only the translation",
+            Assert.Equal(50, marks.Count); // one for every paragraph
+            Assert.Contains($"Each part of the text begins with its own code line, such as {marks[0]}. Copy each code line unchanged " +
+                "on its own line directly before the translation of its part. The codes have no order; never invent, repeat or drop one. Output only the translation",
                 ContentOf(http.Bodies[0], "system"));
             Assert.Equal(Translated(text), outcome.Entry.Output);
             Assert.Empty(progress);
@@ -223,7 +224,7 @@ public partial class SelfTest
             await Translate(vm, edited);
 
             Assert.Equal(2, http.Bodies.Count);
-            Assert.InRange(SourceOf(http.Bodies[1]).Length, 12_000, 18_000);
+            Assert.InRange(WithoutMarkLines(SourceOf(http.Bodies[1])).Length, 12_000, 18_000);
         }, s => s.ChunkThreshold = 0);
 
     [Fact]
@@ -249,7 +250,7 @@ public partial class SelfTest
     }
 
     [Theory]
-    // marker 3, in front of paragraph 15, or it and marker 4 are wrong
+    // the code in front of paragraph 15, or it and that of paragraph 22 are wrong
     [InlineData("lost", 8, 21)]
     [InlineData("repeated", 8, 21)]
     [InlineData("swapped", 8, 28)]
@@ -276,9 +277,9 @@ public partial class SelfTest
         var marks = answer.Split('\n').Where(IsMarkLine).ToList();
         return fault switch
         {
-            "lost" => answer.Replace(marks[1] + "\n", ""),
-            "repeated" => answer.Replace(marks[1], marks[1] + "\n" + marks[1]),
-            _ => answer.Replace(marks[1], "@").Replace(marks[2], marks[1]).Replace("@", marks[2]),
+            "lost" => answer.Replace(marks[14] + "\n", ""),
+            "repeated" => answer.Replace(marks[14], marks[14] + "\n" + marks[14]),
+            _ => answer.Replace(marks[14], "@").Replace(marks[21], marks[14]).Replace("@", marks[21]),
         };
     }
 
@@ -433,7 +434,7 @@ public partial class SelfTest
             await Translate(vm, EditedWord(text.Replace("Paragraph 5. Some", "Paragraph 5. Other")));
 
             var body = Assert.IsType<string>(http.Bodies[0]);
-            Assert.DoesNotContain("mark parts", body);
+            Assert.DoesNotContain("code line", body);
             var user = ContentOf(body, "user");
             var fence = user[1..user.IndexOf('>')];
             Assert.Equal(Prompts.SourceRecord(text, "de", fence), user);
@@ -527,7 +528,7 @@ public partial class SelfTest
         return WithMarks((body, _) =>
             {
                 answer = Translated(SourceOf(body));
-                var mark = answer.Split('\n').First(IsMarkLine);
+                var mark = answer.Split('\n').Where(IsMarkLine).ElementAt(1);
                 answer = answer.Replace("\n\n" + mark, " " + mark);
                 return Task.FromResult(TextAnswer(answer));
             },
@@ -537,7 +538,7 @@ public partial class SelfTest
 
                 var outcome = await coordinator.TranslateAsync(ManyParagraphs(20), "en", "de", QualityTier.Standard, soFar => shown = soFar);
 
-                var mark = Regex.Match(answer, @"\S+ (\[\[\w+:2\]\])").Groups[1].Value;
+                var mark = Regex.Match(answer, @"\S+ (\[\[\w{3}\]\])").Groups[1].Value;
                 Assert.NotEqual("", mark);
                 var expected = WithoutMarkLines(answer.Replace(" " + mark, " "));
                 Assert.Equal(expected, outcome.Entry.Output);

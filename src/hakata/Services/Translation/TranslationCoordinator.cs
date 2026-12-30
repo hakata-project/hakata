@@ -206,7 +206,7 @@ public sealed class TranslationCoordinator(
     /// <summary>A long translation as a later one sees it, whether it is still in memory or read from the history.</summary>
     sealed record PartedRun(string Text, bool IsCompleted, IReadOnlyList<DoneChunk> Parts, HistoryEntry? Entry);
 
-    /// <summary>A translation kept in parts: a text split into chunks, or one with marker lines. Its finished parts are paid,
+    /// <summary>A translation kept in parts: a text split into chunks, or one with code lines. Its finished parts are paid,
     /// so a later run sends only what it cannot take from here.</summary>
     sealed class LongRun(LongRunKey key, string text, string requestedFrom, ProviderRoute route, IReadOnlyList<TextChunk> chunks, HistoryEntry? continued)
     {
@@ -339,7 +339,7 @@ public sealed class TranslationCoordinator(
         }
     }
 
-    /// <summary>The parts an answer holds: one for every marked piece of the chunk, or the whole chunk.</summary>
+    /// <summary>The parts an answer holds: one for every part of a marked chunk that can be told apart, or the whole chunk.</summary>
     static List<DoneChunk> PartsOf(string source, PartMarks? marks, string answer, bool isCut)
     {
         if (marks is null) return [new DoneChunk(source, answer, isCut)];
@@ -452,7 +452,7 @@ public sealed class TranslationCoordinator(
             var threshold = ChunkThreshold ?? settings.ChunkThresholdFor(mainRoute);
             var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
             var mustSplit = threshold > 0 && text.Length > threshold;
-            // small local models drop the marker lines, and their chunks are small already
+            // small local models drop the code lines, and their chunks are small already
             var canMark = !SecretGuard.IsLocalEndpoint(mainRoute.BaseUrl);
             LongRunKey? key = null;
             PartedRun? newestRun = null;
