@@ -249,6 +249,233 @@ public static partial class TextChunker
         }
     }
 
+    /// <summary>Matches <paramref name="previousParts"/> in strictly increasing order to non-overlapping unit spans of
+    /// <paramref name="text"/>, maximizing total matched source characters, and splits the unmatched gaps with
+    /// <see cref="Split"/>. Empty and blank parts are ignored.</summary>
+    /// <returns>The resulting chunks and, for each chunk, the matched index into <paramref name="previousParts"/> or null.</returns>
+    public static (IReadOnlyList<TextChunk> Chunks, int?[] MatchedParts) SplitAroundInOrder(
+        string text, int maxChunkChars, IReadOnlyList<string> previousParts)
+    {
+        var units = new List<TextChunk>();
+        CollectUnits(text, lead: "", maxBlockChars: 0, maxSentenceChars: maxChunkChars, maxChars: int.MaxValue,
+            level: 0, units);
+
+        var activeOld = new List<(int OldIndex, string Text)>(previousParts.Count);
+        for (var i = 0; i < previousParts.Count; i++)
+        {
+            if (previousParts[i].Length > 0 && !TextRules.HasNothingToTranslate(previousParts[i]))
+                activeOld.Add((i, previousParts[i]));
+        }
+
+        var matches = MatchSpansInOrder(text, units, activeOld);
+        var chunks = new List<TextChunk>();
+        var matchedParts = new List<int?>();
+
+        var unitStarts = new int[units.Count];
+        var pos = 0;
+        for (var i = 0; i < units.Count; i++)
+        {
+            unitStarts[i] = pos;
+            pos += units[i].Text.Length + units[i].SeparatorAfter.Length;
+        }
+
+        var gapStart = 0;
+        var gapEnd = 0;
+        var nextUnit = 0;
+        foreach (var (oldIndex, startUnit, endUnit) in matches)
+        {
+            while (nextUnit < startUnit)
+            {
+                gapEnd = unitStarts[nextUnit] + units[nextUnit].Text.Length;
+                nextUnit++;
+            }
+            var spanStart = unitStarts[startUnit];
+            AddGap(separator: text[gapEnd..spanStart]);
+            chunks.Add(new TextChunk(previousParts[oldIndex], units[endUnit].SeparatorAfter));
+            matchedParts.Add(oldIndex);
+            gapStart = gapEnd = spanStart + previousParts[oldIndex].Length + units[endUnit].SeparatorAfter.Length;
+            nextUnit = endUnit + 1;
+        }
+        while (nextUnit < units.Count)
+        {
+            gapEnd = unitStarts[nextUnit] + units[nextUnit].Text.Length;
+            nextUnit++;
+        }
+        AddGap(separator: text[gapEnd..]);
+
+        return (chunks, [.. matchedParts]);
+
+        void AddGap(string separator)
+        {
+            if (gapEnd == gapStart) return;
+            var lineStart = gapStart == 0 ? 0 : text.LastIndexOf('\n', gapStart - 1) + 1;
+            var gapChunks = Split(text[gapStart..gapEnd], maxChunkChars, lead: text[lineStart..gapStart]);
+            foreach (var gapChunk in gapChunks)
+            {
+                chunks.Add(gapChunk);
+                matchedParts.Add(null);
+            }
+            chunks[^1] = chunks[^1] with { SeparatorAfter = chunks[^1].SeparatorAfter + separator };
+        }
+    }
+
+    /// <summary>Total non-blank source characters of <paramref name="previousParts"/> matched in order inside
+    /// <paramref name="text"/>.</summary>
+    public static int MatchedCharsInOrder(string text, int maxChunkChars, IReadOnlyList<string> previousParts)
+    {
+        var (chunks, matchedParts) = SplitAroundInOrder(text, maxChunkChars, previousParts);
+        var total = 0;
+        for (var i = 0; i < chunks.Count; i++)
+        {
+            if (matchedParts[i] is not null && !TextRules.HasNothingToTranslate(chunks[i].Text))
+                total += chunks[i].Text.Length;
+        }
+        return total;
+    }
+
+    /// <summary>Optimal strictly-increasing assignment of <paramref name="activeOld"/> items to non-overlapping unit spans
+    /// of <paramref name="units"/>, maximizing total matched character length.</summary>
+    static List<(int OldIndex, int StartUnit, int EndUnit)> MatchSpansInOrder(
+        string text, List<TextChunk> units, List<(int OldIndex, string Text)> activeOld)
+    {
+        if (units.Count == 0 || activeOld.Count == 0) return [];
+
+        var unitStarts = new int[units.Count];
+        var unitEnds = new int[units.Count];
+        var pos = 0;
+        for (var i = 0; i < units.Count; i++)
+        {
+            unitStarts[i] = pos;
+            unitEnds[i] = pos + units[i].Text.Length;
+            pos = unitEnds[i] + units[i].SeparatorAfter.Length;
+        }
+
+        // fast path only when the entire sequence matches 1-to-1 (greedy prefix/suffix trimming could block a longer multi-unit span)
+        if (activeOld.Count == units.Count)
+        {
+            var allEqual = true;
+            for (var i = 0; i < units.Count; i++)
+            {
+                if (activeOld[i].Text != units[i].Text)
+                {
+                    allEqual = false;
+                    break;
+                }
+            }
+            if (allEqual)
+                return [.. Enumerable.Range(0, units.Count).Select(i => (activeOld[i].OldIndex, i, i))];
+        }
+
+        var oldHead = 0;
+        var newHead = 0;
+        var oldEnd = activeOld.Count;
+        var newEnd = units.Count;
+
+        var innerNewCount = newEnd - newHead;
+        var innerOldCount = oldEnd - oldHead;
+        var innerCharStart = unitStarts[newHead];
+        var innerCharEnd = unitEnds[newEnd - 1];
+
+        var unitByStart = new Dictionary<int, int>(innerNewCount);
+        var unitByEnd = new Dictionary<int, int>(innerNewCount);
+        for (var u = newHead; u < newEnd; u++)
+        {
+            unitByStart[unitStarts[u]] = u;
+            unitByEnd[unitEnds[u]] = u;
+        }
+
+        // Fenwick tree storing best (Weight, NodeIndex) ending at or before inner index [0..innerNewCount-1]
+        var bitWeight = new int[innerNewCount + 1];
+        var bitNode = new int[innerNewCount + 1];
+        Array.Fill(bitNode, -1);
+
+        var nodes = new List<(int OldIndex, int StartUnit, int EndUnit, int PrevNode)>();
+        var bestWeight = 0;
+        var bestNode = -1;
+
+        const int MaxSpansPerPart = 64;
+        var candidateSpans = new List<(int StartUnit, int EndUnit)>();
+        var pendingUpdates = new List<(int EndInner, int Weight, int NodeIndex)>();
+
+        for (var k = oldHead; k < oldEnd; k++)
+        {
+            var (oldIndex, partText) = activeOld[k];
+            if (partText.Length > innerCharEnd - innerCharStart) continue;
+
+            candidateSpans.Clear();
+            var searchFrom = innerCharStart;
+            var maxSearchLen = innerCharEnd - searchFrom;
+            while (maxSearchLen >= partText.Length)
+            {
+                var at = text.IndexOf(partText, searchFrom, maxSearchLen, StringComparison.Ordinal);
+                if (at < 0) break;
+                if (unitByStart.TryGetValue(at, out var s) &&
+                    unitByEnd.TryGetValue(at + partText.Length, out var e) &&
+                    s <= e)
+                {
+                    candidateSpans.Add((s, e));
+                }
+                searchFrom = at + 1;
+                maxSearchLen = innerCharEnd - searchFrom;
+            }
+            if (candidateSpans.Count == 0) continue;
+
+            if (candidateSpans.Count > MaxSpansPerPart)
+            {
+                var target = newHead + (int)((long)(k - oldHead) * innerNewCount / Math.Max(1, innerOldCount));
+                candidateSpans.Sort((a, b) => Math.Abs(a.StartUnit - target).CompareTo(Math.Abs(b.StartUnit - target)));
+                candidateSpans.RemoveRange(MaxSpansPerPart, candidateSpans.Count - MaxSpansPerPart);
+            }
+
+            // query all spans before updating the tree so one old part can match at most once
+            pendingUpdates.Clear();
+            foreach (var (s, e) in candidateSpans)
+            {
+                var prevWeight = 0;
+                var prevNode = -1;
+                for (var idx = s - newHead; idx > 0; idx -= idx & -idx)
+                {
+                    if (bitWeight[idx] > prevWeight)
+                    {
+                        prevWeight = bitWeight[idx];
+                        prevNode = bitNode[idx];
+                    }
+                }
+                var weight = prevWeight + partText.Length;
+                var nodeIndex = nodes.Count;
+                nodes.Add((oldIndex, s, e, prevNode));
+                pendingUpdates.Add((e - newHead + 1, weight, nodeIndex));
+                if (weight > bestWeight)
+                {
+                    bestWeight = weight;
+                    bestNode = nodeIndex;
+                }
+            }
+
+            foreach (var (endInner, weight, nodeIndex) in pendingUpdates)
+            {
+                for (var idx = endInner; idx <= innerNewCount; idx += idx & -idx)
+                {
+                    if (weight > bitWeight[idx])
+                    {
+                        bitWeight[idx] = weight;
+                        bitNode[idx] = nodeIndex;
+                    }
+                }
+            }
+        }
+
+        var inner = new List<(int OldIndex, int StartUnit, int EndUnit)>();
+        for (var cur = bestNode; cur >= 0; cur = nodes[cur].PrevNode)
+        {
+            var n = nodes[cur];
+            inner.Add((n.OldIndex, n.StartUnit, n.EndUnit));
+        }
+        inner.Reverse();
+
+        return inner;
+    }
+
     /// <summary>
     /// Finds the first of <paramref name="unusedTexts"/> that starts with the unit <paramref name="firstUnit"/>
     /// and ends where that or a later unit ends. The found text is removed from the list.

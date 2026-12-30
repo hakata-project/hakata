@@ -215,11 +215,11 @@ public partial class SelfTest
     public Task Costs_Marks_WithSplittingOffTheGapsAreNotSplit() => WithMarks(Echo(),
         async (vm, http, _, _) =>
         {
-            var text = ManyParagraphs(120);
-            await Translate(vm, text);
-            // the first 80 paragraphs change: more than a chunk of 12,000 characters
+            var text = ManyParagraphs(140);
+            // the first 65 paragraphs change: under 50% of the text, yet more than a chunk of 12,000 characters
             var edited = string.Join("\n\n", text.Split("\n\n")
-                .Select((paragraph, i) => i < 80 ? paragraph.Replace("Some", "More") : paragraph));
+                .Select((paragraph, i) => i < 65 ? paragraph.Replace("Some", "More") : paragraph));
+            await Translate(vm, text);
 
             await Translate(vm, edited);
 
@@ -251,9 +251,9 @@ public partial class SelfTest
 
     [Theory]
     // the code in front of paragraph 15, or it and that of paragraph 22 are wrong
-    [InlineData("lost", 8, 21)]
-    [InlineData("repeated", 8, 21)]
-    [InlineData("swapped", 8, 28)]
+    [InlineData("lost", 14, 15)]
+    [InlineData("repeated", 14, 15)]
+    [InlineData("swapped", 14, 22)]
     public Task Costs_Marks_WrongMarkersAreRemovedAndTheirPiecesAreOnePart(string fault, int first, int last) => WithMarks(Echo(answer => Spoil(answer, fault)),
         async (vm, http, _, _) =>
         {
@@ -263,7 +263,7 @@ public partial class SelfTest
             Assert.DoesNotContain("[[", vm.OutputText);
             Assert.Equal(Translated(text), vm.OutputText);
 
-            await Translate(vm, EditedWord(text));
+            await Translate(vm, text.Replace("Paragraph 15. Some words", "Paragraph 15. Other words"));
 
             Assert.Equal(2, http.Bodies.Count);
             var sent = WithoutMarkLines(SourceOf(http.Bodies[1]));

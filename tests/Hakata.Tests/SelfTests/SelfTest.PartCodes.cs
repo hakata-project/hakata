@@ -100,7 +100,7 @@ public partial class SelfTest
         Assert.InRange(codes.Count, 200, 961);
         Assert.Equal(codes.Count, codes.Distinct().Count());
         Assert.Equal(text, string.Join('\n', marks.Text.Split('\n').Where(line => !IsMarkLine(line))));
-        Assert.Equal(TextChunker.SplitAtLines(text, TextChunker.MarkedPieceChars), cut.Select(part => part.Piece));
+        Assert.Equal(marks.Units, cut.Select(part => part.Piece));
     }
 
     [Theory]
@@ -154,7 +154,7 @@ public partial class SelfTest
 
         var cut = marks.Cut(answer);
 
-        Assert.Equal([1, 8, 15, 22, 29], FirstParagraphs(cut));
+        Assert.Equal(Enumerable.Range(1, 30), FirstParagraphs(cut));
         Assert.Equal(text, Rejoined(cut));
         Assert.Equal(Translated(text), marks.Show(answer));
     }
@@ -168,7 +168,7 @@ public partial class SelfTest
         answer = Regex.Replace(answer, @"\[\[(\w{3})\]\]",
             mark => string.Format(form, mark.Groups[1].Value, mark.Groups[1].Value.ToUpperInvariant()));
 
-        Assert.Equal(5, marks.Cut(answer).Count);
+        Assert.Equal(30, marks.Cut(answer).Count);
         Assert.Equal(Translated(text), marks.Show(answer));
     }
 
@@ -187,7 +187,7 @@ public partial class SelfTest
         if (wrong == code) wrong = "a" + code[1..2] + (code[2] == 'a' ? 'b' : 'a');
         answer = answer.Replace($"[[{code}]]", $"[[{wrong}]]");
 
-        Assert.Equal([1, 8, 22, 29], FirstParagraphs(marks.Cut(answer)));
+        Assert.Equal(Enumerable.Range(1, 30).Except([unit, unit + 1, unit + 2]), FirstParagraphs(marks.Cut(answer)));
         Assert.Equal(Translated(text), marks.Show(answer));
     }
 
@@ -278,13 +278,12 @@ public partial class SelfTest
         var border = sound[1].Piece.Text.Split('\n')[0];
         Assert.True(sound.Count > 2);
 
-        // the first item of the list behind the border
+        // the first list item behind the border
         var answer = Translated(marks.Text);
-        var heading = answer.IndexOf(Translated(border) + "\n", StringComparison.Ordinal);
-        var line = answer.IndexOf("\n1. ", heading, StringComparison.Ordinal) + 1;
-        var lineEnd = answer.IndexOf('\n', line);
-        var changed = Regex.Replace(answer[line..lineEnd], @"^\d\. |^(?=de )", marker);
-        answer = answer[..line] + changed + answer[lineEnd..];
+        var lineStart = answer.IndexOf(Translated(border), StringComparison.Ordinal);
+        var lineEnd = answer.IndexOf('\n', lineStart);
+        var changed = Regex.Replace(answer[lineStart..lineEnd], @"^\d\. |^(?=de )", marker);
+        answer = answer[..lineStart] + changed + answer[lineEnd..];
         Assert.NotEqual(Translated(marks.Text), answer);
 
         Assert.DoesNotContain(border, marks.Cut(answer).Select(part => part.Piece.Text.Split('\n')[0]));
@@ -340,7 +339,7 @@ public partial class SelfTest
         Assert.Equal(expected, marks.Show(answer));
         Assert.Equal(expected, string.Concat(cut.Select(part => part.Translation + part.Gap)));
         Assert.Equal(text, Rejoined(cut));
-        Assert.Equal(5, cut.Count);
+        Assert.Equal(30, cut.Count);
     }
 
     // the model may translate the words in the brackets: in a text that has brackets, an unknown code can be that
@@ -354,11 +353,11 @@ public partial class SelfTest
         var cut = marks.Cut(answer);
 
         Assert.Equal(Translated(text).Replace("[[Katze]]", "[[cat]]"), marks.Show(answer));
-        Assert.Equal([1, 8, 15, 22, 29], FirstParagraphs(cut));
+        Assert.Equal(Enumerable.Range(1, 30).Except([16, 17]), FirstParagraphs(cut));
 
         // in the unit behind a border, it can as well be its code, mistyped
         var besideTheBorder = Translated(marks.Text).Replace("de Paragraph 15. ", "de Paragraph 15. [[cat]] ");
-        Assert.Equal([1, 8, 22, 29], FirstParagraphs(marks.Cut(besideTheBorder)));
+        Assert.Equal(Enumerable.Range(1, 30).Except([15, 16]), FirstParagraphs(marks.Cut(besideTheBorder)));
         Assert.Contains("[[cat]]", marks.Show(besideTheBorder));
     }
 
@@ -410,7 +409,7 @@ public partial class SelfTest
         Assert.Equal(source, marks.Show(marks.Text));
         Assert.Equal(source, string.Concat(cut.Select(part => part.Translation + part.Gap)));
         Assert.Equal(text, Rejoined(cut));
-        Assert.Equal(TextChunker.SplitAtLines(text, TextChunker.MarkedPieceChars), cut.Select(part => part.Piece));
+        Assert.Equal(marks.Units, cut.Select(part => part.Piece));
     }
 
     // ---- random answers ---------------------
@@ -429,7 +428,7 @@ public partial class SelfTest
 
             var lines = Regex.Replace(marks.Text.Replace("\r", ""), @"(#\d+#)", "de $1").Split('\n').ToList();
             var sound = string.Join('\n', lines);
-            var parts = TextChunker.SplitAtLines(text, TextChunker.MarkedPieceChars);
+            var parts = marks.Units;
             Assert.True(parts.SequenceEqual(marks.Cut(sound).Select(part => part.Piece)), $"seed {seed}: a sound answer is not cut");
 
             var fault = random.Next(3) == 0 ? random.Next(1, 4) : 0;
@@ -547,7 +546,7 @@ public partial class SelfTest
             var entry = Assert.Single(first.History.Entries);
             var output = entry.OriginalOutput;
 
-            // paragraphs 3 to 14 as one part, and a part that begins and ends inside words
+            // paragraphs 3 to 20 as one part (>= 50% of the text), and a part that begins and ends inside words
             TranslationPart Place(string from, string to)
             {
                 var sourceStart = text.IndexOf(from, StringComparison.Ordinal);
@@ -556,18 +555,20 @@ public partial class SelfTest
                 var outputEnd = output.IndexOf("de " + to, StringComparison.Ordinal);
                 return new(sourceStart, sourceEnd - 2 - sourceStart, outputStart, outputEnd - 2 - outputStart, IsCut: false);
             }
-            var places = new List<TranslationPart> { Place("Paragraph 3.", "Paragraph 15."), new(1_005, 500, 7, 90, IsCut: false) };
+            var places = new List<TranslationPart> { Place("Paragraph 3.", "Paragraph 20."), new(1_005, 500, 7, 90, IsCut: false) };
             first.History.Remove([entry]);
             first.History.Add(entry with { Parts = entry.Parts! with { Places = places } });
             var second = start();
             second.Coordinator.MaxChunkChars = null;
-            var edited = text.Replace("Paragraph 20. Some", "Paragraph 20. Other");
+            var edited = text.Replace("Paragraph 25. Some", "Paragraph 25. Other");
 
             await Translate(second.Vm, edited);
 
             Assert.False(second.Vm.IsError);
             Assert.Equal(Translated(edited), second.Vm.OutputText);
-            Assert.DoesNotContain("Paragraph 3. ", SourceOf(http.Bodies[^1]));
-            Assert.Contains("Paragraph 15. ", SourceOf(http.Bodies[^1]));
+            var sent = string.Join("\n\n", http.Bodies.Skip(1).Select(SourceOf));
+            Assert.DoesNotContain("Paragraph 3. ", sent);
+            Assert.Contains("Paragraph 20. ", sent);
+            Assert.Contains("Paragraph 25. Other", sent);
         });
 }

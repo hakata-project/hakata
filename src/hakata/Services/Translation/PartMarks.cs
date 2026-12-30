@@ -15,18 +15,15 @@ sealed partial class PartMarks
     const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
 
     readonly IReadOnlyList<TextChunk> units;
-    /// <summary>For every unit, whether a part may begin with it.</summary>
-    readonly bool[] beginsPart;
     readonly string[] codes;
     readonly Dictionary<string, int> unitsByCode;
     /// <summary>What the text itself has in double brackets that looks like a code.</summary>
     readonly HashSet<string> codesOfText;
     readonly bool textHasBrackets;
 
-    PartMarks(string text, IReadOnlyList<TextChunk> units, bool[] beginsPart, string[] codes)
+    PartMarks(string text, IReadOnlyList<TextChunk> units, string[] codes)
     {
         this.units = units;
-        this.beginsPart = beginsPart;
         this.codes = codes;
         unitsByCode = Enumerable.Range(0, codes.Length).ToDictionary(i => codes[i], StringComparer.OrdinalIgnoreCase);
         codesOfText = CodeRegex().Matches(text).Select(CodeOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +40,9 @@ sealed partial class PartMarks
 
     /// <summary>What the request carries: the units with a code line before each.</summary>
     public string Text { get; }
+
+    /// <summary>The units that each code line marks.</summary>
+    internal IReadOnlyList<TextChunk> Units => units;
 
     /// <summary>The code line the instructions show.</summary>
     public string Example => Mark(codes[0]);
@@ -69,30 +69,19 @@ sealed partial class PartMarks
     /// and <paramref name="lead"/> what stands in front of it on its first line.</summary>
     public static PartMarks? For(string text, string lead = "")
     {
-        var parts = TextChunker.SplitAtLines(text, TextChunker.MarkedPieceChars, lead);
-        if (parts.Count < 2) return null;
+        if (TextChunker.SplitAtLines(text, TextChunker.MarkedPieceChars, lead).Count < 2) return null;
 
         var codes = AllCodes().Where(code => !text.Contains(code, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (codes.Length == 0) return null;
+        if (codes.Length < 2) return null;
         Random.Shared.Shuffle(codes);
 
         // a unit is what has no border inside; when there are more of them than codes, short neighbours are joined
         for (var maxUnitChars = 1; ; maxUnitChars *= 2)
         {
-            if (maxUnitChars > TextChunker.MarkedPieceChars) parts = TextChunker.SplitAtLines(text, maxUnitChars, lead);
-            var units = new List<TextChunk>();
-            var partStarts = new List<int>();
-            for (var i = 0; i < parts.Count; i++)
-            {
-                partStarts.Add(units.Count);
-                units.AddRange(TextChunker.SplitAtLines(parts[i].Text, maxUnitChars, i == 0 ? lead : ""));
-                units[^1] = units[^1] with { SeparatorAfter = units[^1].SeparatorAfter + parts[i].SeparatorAfter };
-            }
+            var units = TextChunker.SplitAtLines(text, maxUnitChars, lead);
             if (units.Count > codes.Length) continue;
 
-            var beginsPart = new bool[units.Count];
-            foreach (var start in partStarts) beginsPart[start] = true;
-            return new PartMarks(text, units, beginsPart, codes[..units.Count]);
+            return new PartMarks(text, units, codes[..units.Count]);
         }
     }
 
@@ -140,7 +129,7 @@ sealed partial class PartMarks
             // only lower units in front and higher ones behind: the code stands once, and no unit has crossed it
             var isInOrder = highest < unit && lowestFrom[i + 1] > unit;
             highest = Math.Max(highest, unit);
-            if (unit == 0 || !beginsPart[unit] || !isInOrder || !StandsAlone(answer, match)) continue;
+            if (unit == 0 || !isInOrder || !StandsAlone(answer, match)) continue;
 
             lines += LinesToTranslate(WithoutCodes(answer[read..match.Index]));
             read = match.Index;

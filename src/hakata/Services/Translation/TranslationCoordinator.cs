@@ -204,13 +204,20 @@ public sealed class TranslationCoordinator(
     }
 
     /// <summary>A long translation as a later one sees it, whether it is still in memory or read from the history.</summary>
-    sealed record PartedRun(string Text, bool IsCompleted, IReadOnlyList<DoneChunk> Parts, HistoryEntry? Entry);
+    sealed record PartedRun(
+        string Text,
+        string Output,
+        bool IsCompleted,
+        IReadOnlyList<DoneChunk> Parts,
+        HistoryEntry? Entry,
+        TranslationParts? StoredParts);
 
     /// <summary>A translation kept in parts: a text split into chunks, or one with code lines. Its finished parts are paid,
     /// so a later run sends only what it cannot take from here.</summary>
-    sealed class LongRun(LongRunKey key, string text, string requestedFrom, ProviderRoute route, IReadOnlyList<TextChunk> chunks, HistoryEntry? continued)
+    sealed class LongRun(LongRunKey key, string text, string requestedFrom, ProviderRoute route, IReadOnlyList<TextChunk> chunks, HistoryEntry? continued, TranslationParts? restoredParts = null)
     {
         TokenUsage unbilled = new(0, 0, Estimated: false);
+        readonly TranslationParts? restoredParts = restoredParts;
 
         public LongRunKey Key { get; } = key;
         public string Text { get; } = text;
@@ -231,16 +238,14 @@ public sealed class TranslationCoordinator(
         /// <summary>Holds the unfinished text until the whole one replaces it.</summary>
         public HistoryEntry? Entry { get; set; } = continued;
 
-        /// <summary>Puts each of <paramref name="reusable"/> into the slot of one chunk with the same source.</summary>
-        public void Reuse(List<DoneChunk> reusable)
+        /// <summary>Puts each matched item of <paramref name="reusable"/> into its slot by position.</summary>
+        public void Reuse(IReadOnlyList<DoneChunk> reusable, int?[] matchedParts)
         {
             for (var i = 0; i < chunks.Count; i++)
             {
-                var found = reusable.FindIndex(done => done.Source == chunks[i].Text);
-                if (found < 0) continue;
+                if (matchedParts[i] is not { } found) continue;
                 // the chunk has its own separator, and the part is joined to another answer now
                 DoneChunks[i] = [reusable[found] with { SeparatorAfter = "", TranslationGap = "" }];
-                reusable.RemoveAt(found);
             }
         }
 
@@ -256,14 +261,19 @@ public sealed class TranslationCoordinator(
         }
 
         /// <summary>Whether a run of <paramref name="laterText"/> is a later version of this one, which then needs no entry
-        /// of its own: under the same key, with at least half of its finished parts. One shared paragraph does not make
-        /// another document a version of this one.</summary>
+        /// of its own: under the same key, with at least half of its finished text by characters matched in order.</summary>
         public bool IsReplacedBy(LongRunKey laterKey, string laterText)
         {
+            if (laterKey != Key) return false;
+            if (Text == laterText) return true;
             var finished = DoneChunks.SelectMany(parts => parts ?? [])
-                .Where(part => !TextRules.HasNothingToTranslate(part.Source)).ToList();
-            return laterKey == Key &&
-                finished.Count(part => laterText.Contains(part.Source, StringComparison.Ordinal)) * 2 >= finished.Count;
+                .Where(part => !TextRules.HasNothingToTranslate(part.Source))
+                .Select(part => part.Source)
+                .ToList();
+            var finishedChars = finished.Sum(source => (long)source.Length);
+            if (finishedChars == 0) return false;
+            var matchedChars = TextChunker.MatchedCharsInOrder(laterText, Key.MaxChunkChars, finished);
+            return (long)matchedChars * 2 >= finishedChars;
         }
 
         public void AddChunk(int index, IReadOnlyList<DoneChunk> parts, TokenUsage usage)
@@ -299,6 +309,7 @@ public sealed class TranslationCoordinator(
         /// <summary>What the history keeps of the parts that <paramref name="output"/> holds; null when it holds none.</summary>
         public TranslationParts? PartsIn(string output)
         {
+            if (restoredParts is not null && output == FinishedOutput) return restoredParts;
             var glued = new StringBuilder();
             var places = new List<TranslationPart>();
             var sourceStart = 0;
@@ -365,7 +376,7 @@ public sealed class TranslationCoordinator(
         var entries = history.SnapshotEntries();
         var last = lastLongRun?.Key == key ? lastLongRun : null;
         var lastRun = last is null ? null
-            : new PartedRun(last.Text, last.IsCompleted, [.. last.DoneChunks.SelectMany(parts => parts ?? [])], last.Entry);
+            : new PartedRun(last.Text, last.FinishedOutput, last.IsCompleted, [.. last.DoneChunks.SelectMany(parts => parts ?? [])], last.Entry, last.PartsIn(last.FinishedOutput));
         if (lastRun is not null && !Array.Exists(entries, entry => ReferenceEquals(entry, lastRun.Entry)))
             runs.Add(lastRun);
 
@@ -382,31 +393,81 @@ public sealed class TranslationCoordinator(
                 entry.Source.Substring(place.SourceStart, place.SourceLength),
                 entry.OriginalOutput.Substring(place.OutputStart, place.OutputLength),
                 place.IsCut));
-            runs.Add(new PartedRun(entry.Source, parts.IsCompleted, done, entry));
+            runs.Add(new PartedRun(entry.Source, entry.OriginalOutput, parts.IsCompleted, done, entry, parts));
         }
         return runs;
     }
 
-    /// <summary>The newest run of this document: of the same text, or of one that shares a finished part with it.
-    /// Translations of other documents may be newer.</summary>
-    static PartedRun? NewestRunOfDocument(List<PartedRun> runs, string text) =>
-        runs.Find(run => run.Text == text || run.Parts.Any(part =>
-            !TextRules.HasNothingToTranslate(part.Source) && text.Contains(part.Source, StringComparison.Ordinal)));
+    /// <summary>The newest run of this document: of the same text, or matching at least half of its finished text by
+    /// characters in order. Translations of other documents may be newer.</summary>
+    static PartedRun? NewestRunOfDocument(List<PartedRun> runs, string text, int maxChunkChars) =>
+        runs.Find(run =>
+        {
+            if (run.Text == text) return true;
+            var finished = run.Parts
+                .Where(part => !TextRules.HasNothingToTranslate(part.Source))
+                .Select(part => part.Source)
+                .ToList();
+            var finishedChars = finished.Sum(source => (long)source.Length);
+            if (finishedChars == 0) return false;
+            var matchedChars = TextChunker.MatchedCharsInOrder(text, maxChunkChars, finished);
+            return (long)matchedChars * 2 >= finishedChars;
+        });
 
-    /// <summary>The parts of <paramref name="runs"/> that need not be sent again for this text.</summary>
-    /// <param name="newest">The newest run of this document.</param>
-    static List<DoneChunk> ReusableChunks(List<PartedRun> runs, PartedRun? newest, string text)
+    /// <summary>The parts of the newest run of this document that can be reused for this text.</summary>
+    static List<DoneChunk> ReusableFromNewest(PartedRun? newest, string text)
     {
-        var isSameText = newest?.Text == text;
-        // translating a completed text again asks for another version of it
-        if (isSameText && newest!.IsCompleted) return [];
+        if (newest is null) return [];
+        if (newest.Text == text)
+        {
+            // translating a completed text again asks for another version of it
+            return newest.IsCompleted ? [] : [.. newest.Parts];
+        }
+        // an edited text: reuse only complete parts from the latest version
+        return [.. newest.Parts.Where(part => part.IsComplete)];
+    }
 
-        // an unfinished run goes on with all it has, and takes nothing from another version of the same text
-        List<DoneChunk> reusable = isSameText ? [.. newest!.Parts] : [];
-        var others = isSameText ? runs.Where(run => run.Text != text) : runs;
-        // an edited text: a part that came back incomplete gets another try
-        reusable.AddRange(others.SelectMany(run => run.Parts).Where(part => part.IsComplete));
-        return reusable;
+    /// <summary>True when every stored place sits inside its text in non-overlapping source and output order and
+    /// leaves no translatable text uncovered.</summary>
+    static bool AreOrderedPlaces(string text, string output, IReadOnlyList<TranslationPart> places)
+    {
+        var sourceEnd = 0;
+        var outputEnd = 0;
+        foreach (var place in places)
+        {
+            if (place.SourceStart < sourceEnd || place.SourceLength < 0 || place.SourceStart > text.Length - place.SourceLength)
+                return false;
+            if (place.OutputStart < outputEnd || place.OutputLength < 0 || place.OutputStart > output.Length - place.OutputLength)
+                return false;
+            if (!TextRules.HasNothingToTranslate(text.Substring(sourceEnd, place.SourceStart - sourceEnd)))
+                return false;
+            if (!TextRules.HasNothingToTranslate(output.Substring(outputEnd, place.OutputStart - outputEnd)))
+                return false;
+            sourceEnd = place.SourceStart + place.SourceLength;
+            outputEnd = place.OutputStart + place.OutputLength;
+        }
+        return TextRules.HasNothingToTranslate(text[sourceEnd..]) &&
+               TextRules.HasNothingToTranslate(output[outputEnd..]);
+    }
+
+    /// <summary>Reconstructs chunks and done parts from an exact earlier completed run so it can become the newest run.</summary>
+    static (List<TextChunk> Chunks, List<DoneChunk> Done) RestoreChunks(string text, string output, TranslationParts parts)
+    {
+        var chunks = new List<TextChunk>(parts.Places.Count);
+        var done = new List<DoneChunk>(parts.Places.Count);
+        for (var i = 0; i < parts.Places.Count; i++)
+        {
+            var place = parts.Places[i];
+            var nextSourceStart = i + 1 < parts.Places.Count ? parts.Places[i + 1].SourceStart : text.Length;
+            var nextOutputStart = i + 1 < parts.Places.Count ? parts.Places[i + 1].OutputStart : output.Length;
+            var sourceText = text.Substring(place.SourceStart, place.SourceLength);
+            var sepAfter = text.Substring(place.SourceStart + place.SourceLength, nextSourceStart - (place.SourceStart + place.SourceLength));
+            var outputText = output.Substring(place.OutputStart, place.OutputLength);
+            var gapAfter = output.Substring(place.OutputStart + place.OutputLength, nextOutputStart - (place.OutputStart + place.OutputLength));
+            chunks.Add(new TextChunk(sourceText, sepAfter));
+            done.Add(new DoneChunk(sourceText, outputText, place.IsCut) { SeparatorAfter = sepAfter, TranslationGap = gapAfter });
+        }
+        return (chunks, done);
     }
 
     static bool RoutesDiffer(ProviderRoute a, ProviderRoute b) =>
@@ -458,6 +519,7 @@ public sealed class TranslationCoordinator(
             PartedRun? newestRun = null;
             List<DoneChunk> reusable = [];
             IReadOnlyList<TextChunk> chunks = [new TextChunk(text, "")];
+            int?[] matchedParts = [null];
             if (mustSplit || canMark && text.Length > TextChunker.MarkedPieceChars)
             {
                 key = new LongRunKey(resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
@@ -466,12 +528,50 @@ public sealed class TranslationCoordinator(
                     mainRoute.Effort.Length > 0 ? null : AppSettings.ClampTemperature(settings.Temperature),
                     settings.MaxTokens, maxChunkChars);
                 var runs = RunsUnder(key);
-                newestRun = NewestRunOfDocument(runs, text);
-                reusable = ReusableChunks(runs, newestRun, text);
+                newestRun = NewestRunOfDocument(runs, text, maxChunkChars);
+
+                // if the user went back to an earlier completed version of the text, restore it without a request
+                if (newestRun?.Text != text)
+                {
+                    var exact = runs.Find(run =>
+                        run.IsCompleted &&
+                        run.Text == text &&
+                        run.Output.Length > 0 &&
+                        run.StoredParts is { IsCompleted: true } stored &&
+                        run.Parts.Count > 0 &&
+                        AreOrderedPlaces(text, run.Output, stored.Places) &&
+                        run.Parts.All(part => part.IsComplete) &&
+                        !TextRules.IsTooShort(text, run.Output) &&
+                        SecretGuard.KeepsPlaceholders(text, run.Output));
+                    if (exact is not null)
+                    {
+                        var storedParts = exact.StoredParts!;
+                        var (restoredChunks, restoredDone) = RestoreChunks(text, exact.Output, storedParts);
+                        onText(exact.Output);
+                        var zeroUsage = new TokenUsage(0, 0, Estimated: false);
+                        var restoredEntry = Commit(text, exact.Output, resolvedFrom, to, zeroUsage, saveToHistory, mainRoute, continued: null, parts: storedParts);
+                        var restoredRun = new LongRun(key, text, from, mainRoute, restoredChunks, continued: null, restoredParts: storedParts)
+                        {
+                            SavesToHistory = saveToHistory,
+                            DeletionsAtStart = deletionsAtStart,
+                            IsCompleted = true,
+                            FinishedOutput = exact.Output,
+                            Entry = saveToHistory ? restoredEntry : null,
+                        };
+                        for (var i = 0; i < restoredDone.Count; i++)
+                            restoredRun.DoneChunks[i] = [restoredDone[i]];
+                        if (lastLongRun is { IsCompleted: false } older && !older.IsReplacedBy(key, text))
+                            SaveLeaving(older);
+                        lastLongRun = restoredRun;
+                        return new TranslationOutcome(restoredEntry, DateTime.UtcNow - started, zeroUsage, Truncated: false, IsTooShort: false);
+                    }
+                }
+
+                reusable = ReusableFromNewest(newestRun, text);
 
                 // the gaps of a text that fits one request fit one request too
                 var gapChars = mustSplit ? maxChunkChars : text.Length;
-                chunks = TextChunker.SplitAround(text, gapChars, reusable.ConvertAll(done => done.Source));
+                (chunks, matchedParts) = TextChunker.SplitAroundInOrder(text, gapChars, reusable.ConvertAll(done => done.Source));
             }
 
             // every request takes the route of the start: the settings can change during a long run
@@ -493,13 +593,19 @@ public sealed class TranslationCoordinator(
                 : null;
             LongRun NewRun(IReadOnlyList<TextChunk> of) => new(key, text, from, mainRoute, of, continued) { SavesToHistory = saveToHistory, DeletionsAtStart = deletionsAtStart };
             var current = NewRun(chunks);
-            current.Reuse(reusable); // before the first request, so that a failure keeps the parts behind it too
-            // a text that fits one request goes whole unless what is left around the finished parts takes fewer characters
+            current.Reuse(reusable, matchedParts); // before the first request, so that a failure keeps the parts behind it too
+            // a text that fits one request goes whole when half or more changed, or when reuse would not save characters
             if (!mustSplit)
             {
                 IReadOnlyList<TextChunk> wholeText = [new TextChunk(text, "")];
                 var whole = NewRun(wholeText);
-                if (whole.CharsToSend() <= current.CharsToSend()) (chunks, current) = (wholeText, whole);
+                long matchedSourceChars = 0;
+                for (var i = 0; i < chunks.Count; i++)
+                    if (matchedParts[i] is not null && !TextRules.HasNothingToTranslate(chunks[i].Text))
+                        matchedSourceChars += chunks[i].Text.Length;
+                long largerChars = newestRun is null ? text.Length : Math.Max(newestRun.Text.Length, text.Length);
+                var tooMuchChanged = newestRun is not null && newestRun.Text != text && matchedSourceChars * 2 < largerChars;
+                if (tooMuchChanged || whole.CharsToSend() <= current.CharsToSend()) (chunks, current) = (wholeText, whole);
             }
             longRun = current;
             var glued = new StringBuilder();
