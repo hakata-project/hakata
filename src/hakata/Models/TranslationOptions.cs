@@ -34,6 +34,8 @@ public sealed class TranslationPreset : INotifyPropertyChanged
 
     public override string ToString() => Name;
 
+    internal TranslationPreset Copy() => (TranslationPreset)MemberwiseClone();
+
     bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) =>
         ModelNotify.Set(this, PropertyChanged, ref field, value, propertyName);
 }
@@ -150,6 +152,8 @@ public sealed class GlossaryEntry : INotifyPropertyChanged
     void Notify(params string[] names) => ModelNotify.Notify(this, PropertyChanged, names);
 
     public void RefreshLocalizedLabels() => Notify(nameof(RuleSummary), nameof(PairLabel));
+
+    internal GlossaryEntry Copy() => (GlossaryEntry)MemberwiseClone();
 }
 
 /// <summary>Per-request translation options.</summary>
@@ -195,11 +199,32 @@ public sealed class TranslationOptions
     [JsonIgnore]
     public string ReferenceText { get; private set; } = "";
 
+    /// <summary>One of the marker lines in the text being sent; empty when it has none.</summary>
+    [JsonIgnore]
+    public string PartMarkExample { get; private set; } = "";
+
+    /// <summary>A copy that keeps its values while the original, its presets and its glossary are edited.</summary>
+    public TranslationOptions Snapshot()
+    {
+        var copy = (TranslationOptions)MemberwiseClone();
+        copy.presets = presets.ConvertAll(preset => preset.Copy());
+        copy.glossary = glossary.ConvertAll(entry => entry.Copy());
+        return copy;
+    }
+
     /// <summary>A copy with a reference text; the original may be shared with a preset.</summary>
     public TranslationOptions WithReferenceText(string referenceText)
     {
         var copy = (TranslationOptions)MemberwiseClone();
         copy.ReferenceText = referenceText;
+        return copy;
+    }
+
+    /// <summary>A copy for a request whose text has marker lines.</summary>
+    public TranslationOptions WithPartMarks(string example)
+    {
+        var copy = (TranslationOptions)MemberwiseClone();
+        copy.PartMarkExample = example;
         return copy;
     }
 }

@@ -53,6 +53,135 @@ public partial class SelfTest
         Assert.Equal(unbroken, string.Concat(hardChunks.Select(c => c.Text + c.SeparatorAfter)));
     }
 
+    // One paragraph per letter; a lowercase letter stands for an edited paragraph.
+    static string Paragraphs(string letters, string newLine = "\n") =>
+        string.Join(newLine + newLine, letters.Select(letter => $"Paragraph {letter} is here."));
+
+    static string Reconstruct(IReadOnlyList<TextChunk> chunks) =>
+        string.Concat(chunks.Select(c => c.Text + c.SeparatorAfter));
+
+    // The original text is split into the parts AB, CD and E.
+    [Theory]
+    [InlineData("ABcDE", "AB,E", "\n")]
+    [InlineData("XABCDE", "AB,CD,E", "\n")]
+    [InlineData("ABCDEF", "AB,CD,E", "\n")]
+    [InlineData("ACDE", "CD,E", "\n")]
+    [InlineData("aBCDe", "CD", "\n")]
+    [InlineData("XABcDE", "AB,E", "\r\n")]
+    public void Split_KeepsFinishedPartsOfAnEditedText(string editedLetters, string keptParts, string newLine)
+    {
+        var finished = TextChunker.Split(Paragraphs("ABCDE", newLine), 45).Select(c => c.Text).ToList();
+        Assert.Equal(["AB", "CD", "E"], finished.Select(part => PartName(part)));
+
+        var edited = Paragraphs(editedLetters, newLine);
+        var chunks = TextChunker.SplitAround(edited, 45, finished);
+
+        var kept = chunks.Select(c => c.Text).Where(finished.Contains).Select(PartName);
+        Assert.Equal(keptParts.Split(','), kept);
+        Assert.Equal(edited, Reconstruct(chunks));
+
+        static string PartName(string part) =>
+            string.Concat(part.Split("Paragraph ").Skip(1).Select(rest => rest[0]));
+    }
+
+    [Fact]
+    public void Split_IgnoresFinishedTextsThatDoNotMatchWholeUnits()
+    {
+        var text = "Intro words. Middle part here.\n\nTail paragraph of the text.";
+
+        // The first does not start at a paragraph, the second does not end with one.
+        var chunks = TextChunker.SplitAround(text, 40, ["Middle part here.", "Tail paragraph", ""]);
+
+        Assert.Equal(TextChunker.Split(text, 40), chunks);
+    }
+
+    [Fact]
+    public void Split_DoesNotMakeAChunkOfWhitespaceBetweenFinishedTexts()
+    {
+        // text pasted from Word or a web page often has paragraphs of a non-breaking space
+        var edited = "Paragraph A is here.\n\n\u00A0\n\nParagraph B is here.";
+
+        var chunks = TextChunker.SplitAround(edited, 25, ["Paragraph A is here.", "Paragraph B is here."]);
+
+        Assert.Equal(["Paragraph A is here.", "Paragraph B is here."], chunks.Select(c => c.Text));
+        Assert.Equal(edited, Reconstruct(chunks));
+    }
+
+    [Fact]
+    public void Split_TreatsALineOfANonBreakingSpaceAsBlank()
+    {
+        var text = "Paragraph A is here.\n\n\u00A0\n\nParagraph B is here.";
+
+        // a paragraph almost fills a part, so the line would not fit beside either of them
+        var chunks = TextChunker.Split(text, 21);
+
+        Assert.Equal(["Paragraph A is here.", "Paragraph B is here."], chunks.Select(c => c.Text));
+        Assert.Equal(text, Reconstruct(chunks));
+        Assert.Equal("PARAGRAPH A IS HERE.\n\n\u00A0\n\nPARAGRAPH B IS HERE.",
+            TextChunker.Join(chunks.Select(c => c.Text.ToUpperInvariant()).ToList(), chunks));
+    }
+
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\uFEFF")]
+    [InlineData(" \u200B\u00A0\u2060")]
+    public void Split_TreatsALineWithNothingToTranslateAsBlank(string line)
+    {
+        var text = $"Paragraph A is here.\n\n{line}\n\nParagraph B is here.";
+
+        var chunks = TextChunker.Split(text, 21);
+
+        Assert.Equal(["Paragraph A is here.", "Paragraph B is here."], chunks.Select(c => c.Text));
+        Assert.Equal(text, Reconstruct(chunks));
+    }
+
+    [Fact]
+    public void ParagraphBreak_IsNotFoundInALongRunOfBlankCharactersWithoutALineBreak()
+    {
+        // vertical tabs are both whitespace and hidden characters, so two ways to match them would never finish
+        var text = "a\n" + string.Concat(Enumerable.Repeat("\u000B\u200B\u00A0", 100_000)) + "b";
+
+        Assert.DoesNotMatch(TextChunker.ParagraphBreakRegex(), text);
+    }
+
+    [Fact]
+    public void Split_UsesEveryFinishedTextOnce()
+    {
+        var text = string.Join("\n\n", Enumerable.Repeat("Same paragraph here.", 3));
+
+        var chunks = TextChunker.SplitAround(text, 45, ["Same paragraph here."]);
+
+        Assert.Equal(["Same paragraph here.", "Same paragraph here.\n\nSame paragraph here."], chunks.Select(c => c.Text));
+        Assert.Equal(text, Reconstruct(chunks));
+    }
+
+    [Fact]
+    public void Split_KeepsFinishedSentencesOfALongParagraph()
+    {
+        var original = "First sentence is here. Second sentence follows. Third sentence ends it. Fourth one closes.";
+        var finished = TextChunker.Split(original, 50).Select(c => c.Text).ToList();
+        var edited = original.Replace("First sentence is here.", "First sentence is much longer than it was before.");
+
+        var chunks = TextChunker.SplitAround(edited, 50, finished);
+
+        Assert.Equal(
+            ["First sentence is much longer than it was before.", "Second sentence follows.",
+                "Third sentence ends it. Fourth one closes."],
+            chunks.Select(c => c.Text));
+        Assert.Equal(edited, Reconstruct(chunks));
+    }
+
+    [Fact]
+    public void Split_OfAnUnfinishedTextIsTheSameAsTheFirstOne()
+    {
+        var text = Paragraphs("ABCDE");
+        var firstSplit = TextChunker.Split(text, 45);
+
+        var chunks = TextChunker.SplitAround(text, 45, firstSplit.Take(2).Select(c => c.Text).ToList());
+
+        Assert.Equal(firstSplit, chunks);
+    }
+
     [Fact]
     public void TextChunker_JoinsWithoutDuplicateWhitespace()
     {

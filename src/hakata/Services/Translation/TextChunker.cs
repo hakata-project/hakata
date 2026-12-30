@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -24,38 +25,150 @@ public static partial class TextChunker
     public const int LocalLongInputThreshold = 2_500;
     public const int DefaultMaxChunkChars = 12_000;
     public const int ContextTailChars = 400;
+    /// <summary>Size of the pieces a longer request is marked into, so that an edit can send one of them.</summary>
+    public const int MarkedPieceChars = 1_500;
 
     /// <summary>Computes a balanced max chunk size for a given <paramref name="threshold"/>.</summary>
     public static int MaxChunkCharsFor(int threshold) =>
         threshold <= 0 ? DefaultMaxChunkChars : Math.Clamp((int)Math.Round(threshold * 0.6), 500, threshold);
 
-    [GeneratedRegex(@"\r?\n(?:[ \t]*\r?\n)+")]
-    private static partial Regex ParagraphBreakRegex();
+    // one class, not an alternation: some characters are both whitespace and hidden, and backtracking would explode
+    const string BlankLineCharacter = @"[\s" + TextRules.HiddenCharacters + @"-[\r\n]]";
+
+    /// <summary>A line is blank when nothing of it is left to translate: it holds only whitespace (pasted texts have
+    /// non-breaking spaces) and characters that are stripped from every translation.</summary>
+    [GeneratedRegex(@"\r?\n(?:" + BlankLineCharacter + @"*\r?\n)+")]
+    internal static partial Regex ParagraphBreakRegex();
 
     [GeneratedRegex(@"\r?\n")]
     private static partial Regex LineBreakRegex();
 
-    // Sentence enders: Latin/Cyrillic punctuation followed by whitespace, or CJK enders with optional whitespace.
-    [GeneratedRegex(@"(?:(?<=[.!?…])\s+|(?<=[。！？])\s*)")]
+
+    // A sentence ends with one of these, followed by any marks that close a quote, a bracket or bold text.
+    const string CjkSentenceEnders = "。！？";
+    internal const string SentenceEnders = ".!?…؟۔।" + CjkSentenceEnders;
+    // ']' is apart: inside a regex class it needs a backslash
+    const string ClosingMarks = "”’»)」』）】";
+    // these also open a quote or bold text, which Chinese writes right behind the previous sentence
+    const string AmbiguousMarks = "\"'*_";
+    // closing marks and punctuation that Latin and Chinese text share: they say nothing about the script
+    const string SharedPunctuation = ".,:;!?…\u2014";
+    const string SharedMarks = "”’»)]" + SharedPunctuation + AmbiguousMarks;
+    // “ closes a German quote; the closing quotes are only looked for at the end of a line
+    const string ClosingQuotes = "“”’»」』\"'";
+    const string OpeningQuotes = "“‘«„「『\"'";
+
+    // Latin/Cyrillic sentences are followed by whitespace. Chinese ones need none, but with an ambiguous mark behind
+    // them it is not known where the next sentence begins, so there is no border then.
+    // What follows is tested first: looking back at every place of a long run of marks would take quadratic time.
+    [GeneratedRegex(@"(?=\s)(?<=[" + SentenceEnders + @"][" + ClosingMarks + @"\]" + AmbiguousMarks + @"]*)\s+|" +
+        "(?![" + SentenceEnders + ClosingMarks + @"\]" + AmbiguousMarks + "])(?<=[" + CjkSentenceEnders + "][" + ClosingMarks + @"\]]*)")]
     private static partial Regex SentenceBreakRegex();
+
+    // a hyphen, a bullet or a number with its dot or bracket
+    [GeneratedRegex(@"^\s*(?:[-*+•‣◦▪●]|\d{1,3}[.)])[ \t]")]
+    private static partial Regex ListItemRegex();
+
+    static bool EndsWithOneOf(string text, string enders, string marks)
+    {
+        var rest = text.AsSpan().TrimEnd().TrimEnd(marks);
+        return rest.Length > 0 && enders.Contains(rest[^1]);
+    }
+
+    /// <summary>Whether a new sentence begins on <paramref name="nextLine"/>: <paramref name="line"/> ends one, not with
+    /// a dot behind a digit, as dates have, and the first letter or digit that follows is no lowercase letter. A quote
+    /// can go on in its speech tag, which a model may put in front of it: behind one, only another quote begins anew.</summary>
+    static bool BeginsNewSentence(string line, string nextLine)
+    {
+        // at the end of a line “ can only close, elsewhere it also opens a quote
+        const string marks = ClosingMarks + "“]" + AmbiguousMarks;
+        if (!EndsWithOneOf(line, SentenceEnders, marks)) return false;
+
+        var ended = line.AsSpan().TrimEnd().TrimEnd(marks);
+        if (ended is [.., var digit, '.'] && char.IsDigit(digit)) return false;
+        var closing = line.AsSpan().TrimEnd()[ended.Length..];
+        if (closing.ContainsAny(ClosingQuotes) && nextLine.AsSpan().TrimStart().IndexOfAny(OpeningQuotes) != 0) return false;
+        return !Rune.IsLower(nextLine.EnumerateRunes().FirstOrDefault(Rune.IsLetterOrDigit));
+    }
 
     [GeneratedRegex(@"[ \t]+")]
     private static partial Regex WordBreakRegex();
 
     /// <summary>
     /// Splits <paramref name="text"/> into chunks of at most <paramref name="maxChunkChars"/> characters,
-    /// preferring paragraph boundaries, then line breaks, sentences, words, and finally hard character splits.
+    /// preferring paragraph boundaries, then lines that begin a sentence or a list item, sentences, any line break,
+    /// words, and finally hard character splits.
     /// Concatenating <c>chunk.Text + chunk.SeparatorAfter</c> reconstructs <paramref name="text"/>.
     /// </summary>
-    public static IReadOnlyList<TextChunk> Split(string text, int maxChunkChars = DefaultMaxChunkChars)
+    public static IReadOnlyList<TextChunk> Split(string text, int maxChunkChars = DefaultMaxChunkChars) =>
+        Split(text, maxChunkChars, lead: "");
+
+    /// <param name="lead">What stands in front of <paramref name="text"/> on its first line: the text can be the rest of
+    /// one that was cut inside a line, and whether a line is a list item or ends a sentence is read from all of it.
+    /// </param>
+    static IReadOnlyList<TextChunk> Split(string text, int maxChunkChars, string lead)
     {
         if (maxChunkChars <= 0) throw new ArgumentOutOfRangeException(nameof(maxChunkChars));
         if (string.IsNullOrEmpty(text)) return [];
         if (text.Length <= maxChunkChars) return [new TextChunk(text, "")];
 
         var units = new List<TextChunk>();
-        CollectUnits(text, maxChunkChars, level: 0, units);
+        CollectUnits(text, lead, maxChunkChars, maxChunkChars, maxChunkChars, level: 0, units);
+        return Pack(units, maxChunkChars);
+    }
 
+    /// <summary>Like <see cref="Split"/>, but cuts only at a blank line or at a line break that begins a sentence or a
+    /// list item. What has no such place stays together, also when it is longer than <paramref name="maxChunkChars"/>.
+    /// </summary>
+    public static IReadOnlyList<TextChunk> SplitAtLines(string text, int maxChunkChars, string lead = "")
+    {
+        var units = new List<TextChunk>();
+        CollectUnits(text, lead, maxChunkChars, maxSentenceChars: int.MaxValue, maxChars: int.MaxValue, level: 0, units);
+        return Pack(units, maxChunkChars);
+    }
+
+    /// <summary>What stands in front of the chunk <paramref name="index"/> on its first line.</summary>
+    public static string LeadOf(IReadOnlyList<TextChunk> chunks, int index)
+    {
+        var lead = "";
+        for (var i = index - 1; i >= 0; i--)
+        {
+            var before = chunks[i].Text + chunks[i].SeparatorAfter;
+            var lineStart = before.LastIndexOf('\n') + 1;
+            lead = before[lineStart..] + lead;
+            if (lineStart > 0) break;
+        }
+        return lead;
+    }
+
+    /// <summary>A model orders the words of a sentence in its own way across the lines it is wrapped on, so a line break
+    /// inside a sentence is no border: what stands on its two sides is one unit.</summary>
+    static List<TextChunk> SplitBetweenSentences(string text, string lead)
+    {
+        var units = SplitWithSeparators(text, LineBreakRegex());
+        var result = new List<TextChunk>();
+        var start = 0;
+        var position = 0;
+        for (var i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            var line = i == 0 ? lead + unit.Text : unit.Text;
+            var end = position + unit.Text.Length;
+            position = end + unit.SeparatorAfter.Length;
+            var isBorder = i == units.Count - 1
+                || unit.SeparatorAfter.AsSpan().Count('\n') > 1 // a blank line
+                || BeginsNewSentence(line, units[i + 1].Text)
+                || ListItemRegex().IsMatch(line) && ListItemRegex().IsMatch(units[i + 1].Text);
+            if (!isBorder) continue;
+
+            result.Add(new TextChunk(text[start..end], unit.SeparatorAfter));
+            start = position;
+        }
+        return result;
+    }
+
+    static List<TextChunk> Pack(List<TextChunk> units, int maxChunkChars)
+    {
         var result = new List<TextChunk>();
         var current = new StringBuilder();
         var pendingSep = "";
@@ -90,24 +203,96 @@ public static partial class TextChunker
         return result;
     }
 
-    static void CollectUnits(string text, int maxChunkChars, int level, List<TextChunk> output)
+    /// <summary>
+    /// Splits around <paramref name="finishedTexts"/>, the sources of already translated parts. Each one the text still
+    /// holds between two ends of sentences or lines stays a chunk of its own, used once. What lies between them is split
+    /// as usual: a chunk that was cut inside a sentence is not looked for, the same split makes it again.
+    /// </summary>
+    public static IReadOnlyList<TextChunk> SplitAround(string text, int maxChunkChars, IReadOnlyList<string> finishedTexts)
     {
+        var units = new List<TextChunk>();
+        // no border inside a sentence: the same few words there are not the same part
+        CollectUnits(text, lead: "", maxBlockChars: 0, maxSentenceChars: maxChunkChars, maxChars: int.MaxValue,
+            level: 0, units);
+        var unusedTexts = finishedTexts.Where(finished => finished.Length > 0).ToList();
+
+        var result = new List<TextChunk>();
+        var unitStart = 0;
+        var gapStart = 0;
+        var gapEnd = 0; // behind the last unit of the gap, before its separator
+        for (var i = 0; i < units.Count; i++)
+        {
+            if (TakeFinishedText(text, unitStart, units, i, unusedTexts, out var lastCovered) is { } finishedText)
+            {
+                AddGap(separator: text[gapEnd..unitStart]);
+                var separator = units[lastCovered].SeparatorAfter;
+                result.Add(new TextChunk(finishedText, separator));
+                unitStart += finishedText.Length + separator.Length;
+                gapStart = gapEnd = unitStart;
+                i = lastCovered;
+                continue;
+            }
+
+            gapEnd = unitStart + units[i].Text.Length;
+            unitStart = gapEnd + units[i].SeparatorAfter.Length;
+        }
+        AddGap(separator: text[gapEnd..]);
+        return result;
+
+        void AddGap(string separator)
+        {
+            if (gapEnd == gapStart) return;
+            var lineStart = gapStart == 0 ? 0 : text.LastIndexOf('\n', gapStart - 1) + 1;
+            result.AddRange(Split(text[gapStart..gapEnd], maxChunkChars, lead: text[lineStart..gapStart]));
+            result[^1] = result[^1] with { SeparatorAfter = result[^1].SeparatorAfter + separator };
+        }
+    }
+
+    /// <summary>
+    /// Finds the first of <paramref name="unusedTexts"/> that starts with the unit <paramref name="firstUnit"/>
+    /// and ends where that or a later unit ends. The found text is removed from the list.
+    /// </summary>
+    static string? TakeFinishedText(string text, int unitStart, List<TextChunk> units, int firstUnit,
+        List<string> unusedTexts, out int lastUnit)
+    {
+        for (var candidate = 0; candidate < unusedTexts.Count; candidate++)
+        {
+            var finished = unusedTexts[candidate];
+            if (string.CompareOrdinal(text, unitStart, finished, 0, finished.Length) != 0) continue;
+
+            var finishedEnd = unitStart + finished.Length;
+            var position = unitStart;
+            for (lastUnit = firstUnit; lastUnit < units.Count; lastUnit++)
+            {
+                var unitEnd = position + units[lastUnit].Text.Length;
+                if (unitEnd > finishedEnd) break;
+                if (unitEnd == finishedEnd)
+                {
+                    unusedTexts.RemoveAt(candidate);
+                    return finished;
+                }
+                position = unitEnd + units[lastUnit].SeparatorAfter.Length;
+            }
+        }
+
+        lastUnit = firstUnit;
+        return null;
+    }
+
+    /// <summary>Cuts into paragraphs and then at the lines that begin a sentence or a list item while longer than
+    /// <paramref name="maxBlockChars"/>, at the ends of sentences while longer than <paramref name="maxSentenceChars"/>,
+    /// and further only while longer than <paramref name="maxChars"/>.</summary>
+    static void CollectUnits(string text, string lead, int maxBlockChars, int maxSentenceChars, int maxChars, int level,
+        List<TextChunk> output)
+    {
+        var maxChunkChars = level < 2 ? maxBlockChars : level == 2 ? maxSentenceChars : maxChars;
         if (text.Length <= maxChunkChars)
         {
             output.Add(new TextChunk(text, ""));
             return;
         }
 
-        Regex? regex = level switch
-        {
-            0 => ParagraphBreakRegex(),
-            1 => LineBreakRegex(),
-            2 => SentenceBreakRegex(),
-            3 => WordBreakRegex(),
-            _ => null,
-        };
-
-        if (regex is null)
+        if (level > 4)
         {
             // Hard split when a single unbroken token exceeds maxChunkChars, never splitting a surrogate pair.
             for (var i = 0; i < text.Length;)
@@ -122,15 +307,24 @@ public static partial class TextChunker
             return;
         }
 
-        var segments = SplitWithSeparators(text, regex);
-        if (segments.Count <= 1)
+        var segments = level switch
         {
-            CollectUnits(text, maxChunkChars, level + 1, output);
+            0 => SplitWithSeparators(text, ParagraphBreakRegex()),
+            1 => SplitBetweenSentences(text, lead),
+            2 => SplitWithSeparators(text, SentenceBreakRegex()),
+            3 => SplitWithSeparators(text, LineBreakRegex()),
+            _ => SplitWithSeparators(text, WordBreakRegex()),
+        };
+        // a single segment with a separator behind it has been cut: the line break at the end of a text
+        if (segments is [] or [{ SeparatorAfter: "" }])
+        {
+            CollectUnits(text, lead, maxBlockChars, maxSentenceChars, maxChars, level + 1, output);
             return;
         }
 
-        foreach (var seg in segments)
+        for (var index = 0; index < segments.Count; index++)
         {
+            var seg = segments[index];
             if (seg.Text.Length <= maxChunkChars)
             {
                 output.Add(seg);
@@ -138,7 +332,8 @@ public static partial class TextChunker
             }
 
             var sub = new List<TextChunk>();
-            CollectUnits(seg.Text, maxChunkChars, level + 1, sub);
+            // only the first segment begins where the text does, behind the same lead
+            CollectUnits(seg.Text, index == 0 ? lead : "", maxBlockChars, maxSentenceChars, maxChars, level + 1, sub);
             if (sub.Count > 0)
             {
                 for (var i = 0; i < sub.Count - 1; i++)
@@ -155,9 +350,14 @@ public static partial class TextChunker
         var pos = 0;
         foreach (Match match in regex.Matches(text))
         {
+            // whitespace in front of the first unit stays in its text: a unit without text is lost when parts are joined
+            if (match.Index == 0) continue;
             var seg = text[pos..match.Index];
-            var sep = match.Value;
-            if (seg.Length > 0 || list.Count == 0)
+            // spaces at the end of a line belong to the separator, so that a part has the same text at any border
+            var words = seg.TrimEnd();
+            if (words.Length > 0 || list.Count > 0) seg = words;
+            var sep = text[(pos + seg.Length)..(match.Index + match.Length)];
+            if (seg.Length > 0)
                 list.Add(new TextChunk(seg, sep));
             else
                 list[^1] = list[^1] with { SeparatorAfter = list[^1].SeparatorAfter + sep };
@@ -170,26 +370,74 @@ public static partial class TextChunker
         return list;
     }
 
-    /// <summary>Appends a translated chunk onto <paramref name="target"/> using the separator that followed the previous chunk.</summary>
-    public static void AppendChunk(StringBuilder target, string translatedChunk, string separatorBefore)
+    /// <summary>Appends a translated chunk onto <paramref name="target"/> using the separator that followed the previous chunk.
+    /// Returns where the chunk begins in <paramref name="target"/> and how long the separator written before it is.
+    /// Whitespace a model puts around an answer is dropped, but a chunk whose <paramref name="source"/> is indented keeps
+    /// the indentation of its translation.</summary>
+    public static (int Start, int SeparatorLength) AppendChunk(StringBuilder target, string translatedChunk,
+        string separatorBefore, string sourceBefore, string source)
     {
-        if (target.Length == 0)
+        // an empty target can still be followed by a separator: a blank line before the first translated chunk
+        if (target.Length == 0 && separatorBefore.Length == 0)
         {
             target.Append(translatedChunk);
-            return;
+            return (0, 0);
         }
 
-        if (separatorBefore.Length > 0)
+        var separator = TargetSeparator(target, translatedChunk, separatorBefore, sourceBefore, source);
+        // a blank line of the source can hold hidden characters, which no translation may have
+        if (separator is not null) separator = TextRules.StripHidden(separator);
+        string appended;
+        if (separator is not null)
         {
             TrimEndWhitespace(target);
-            target.Append(separatorBefore);
-            target.Append(translatedChunk.TrimStart());
+            target.Append(separator);
+            var leading = translatedChunk.Length - translatedChunk.AsSpan().TrimStart().Length;
+            appended = source.Length > 0 && char.IsWhiteSpace(source[0])
+                ? translatedChunk[(translatedChunk.AsSpan(0, leading).LastIndexOf('\n') + 1)..] // only blank lines go
+                : translatedChunk[leading..];
         }
         else
         {
             TrimEndNewlines(target);
-            target.Append(translatedChunk.TrimStart('\r', '\n'));
+            appended = translatedChunk.TrimStart('\r', '\n');
         }
+        target.Append(appended);
+        return (target.Length - appended.Length, separator?.Length ?? 0);
+    }
+
+    /// <summary>The source's separator, except inside a line: there the translation's language decides about the space,
+    /// as Chinese and Japanese put none behind their sentences or words. Null when the cut is inside a word, which nothing
+    /// may separate.</summary>
+    static string? TargetSeparator(StringBuilder target, string translatedChunk, string separatorBefore,
+        string sourceBefore, string source)
+    {
+        if (separatorBefore.AsSpan().ContainsAny('\r', '\n')) return separatorBefore;
+        // without a separator the line was cut in Chinese or Japanese text or in the middle of a word
+        // (a cut inside a word can follow a Latin full stop, as in an address)
+        Rune.DecodeLastFromUtf16(sourceBefore.AsSpan().TrimEnd(SharedMarks), out var ended, out _);
+        Rune.DecodeFromUtf16(source, out var begun, out _);
+        if (separatorBefore.Length == 0 &&
+            !TextRules.IsWrittenWithoutSpaces(ended) && !TextRules.IsWrittenWithoutSpaces(begun)) return null;
+
+        var end = target.Length;
+        var isAfterSharedPunctuation = false;
+        while (end > 0 && (char.IsWhiteSpace(target[end - 1]) || SharedMarks.Contains(target[end - 1])))
+            isAfterSharedPunctuation |= SharedPunctuation.Contains(target[--end]);
+        var next = translatedChunk.AsSpan().TrimStart();
+        if (end == 0 || next.IsEmpty) return separatorBefore;
+
+        // two characters, so that a surrogate pair is read whole
+        Span<char> last = stackalloc char[Math.Min(2, end)];
+        for (var i = 0; i < last.Length; i++) last[i] = target[end - last.Length + i];
+        Rune.DecodeLastFromUtf16(last, out var before, out _);
+
+        // Chinese can put a Latin mark behind its sentence, but Latin text can also end one behind a Chinese word:
+        // there the next word tells which of the two goes on
+        Rune.DecodeFromUtf16(next.TrimStart(SharedMarks + "“‘«„(["), out var following, out _);
+        if (TextRules.IsWrittenWithoutSpaces(before) &&
+            (!isAfterSharedPunctuation || TextRules.IsWrittenWithoutSpaces(following))) return "";
+        return separatorBefore.Length > 0 ? separatorBefore : " ";
     }
 
     /// <summary>Joins all translated chunks using the separators from <paramref name="sourceChunks"/>.</summary>
@@ -200,17 +448,18 @@ public static partial class TextChunker
         for (var i = 0; i < translatedChunks.Count; i++)
         {
             var sep = i > 0 && i - 1 < sourceChunks.Count ? sourceChunks[i - 1].SeparatorAfter : "";
-            AppendChunk(sb, translatedChunks[i], sep);
+            var before = i > 0 && i - 1 < sourceChunks.Count ? sourceChunks[i - 1].Text : "";
+            AppendChunk(sb, translatedChunks[i], sep, before, i < sourceChunks.Count ? sourceChunks[i].Text : "");
         }
         return sb.ToString();
     }
 
     /// <summary>Formats the in-progress glued preview while chunk <paramref name="chunkIndex"/> is streaming.</summary>
-    public static string FormatProgress(string completedPrefix, string currentChunkText, string separatorBefore)
+    public static string FormatProgress(string completedPrefix, string currentChunkText, string separatorBefore,
+        string sourceBefore, string source)
     {
-        if (completedPrefix.Length == 0) return currentChunkText;
         var sb = new StringBuilder(completedPrefix);
-        AppendChunk(sb, currentChunkText, separatorBefore);
+        AppendChunk(sb, currentChunkText, separatorBefore, sourceBefore, source);
         return sb.ToString();
     }
 

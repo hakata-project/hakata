@@ -103,6 +103,8 @@ public static class Prompts
         rules.Add(Faithful);
         // the fence tag is a per-run nonce at the end so the static prefix stays cacheable
         rules.Add($"Source is inside <{tag}>...</{tag}>; translate only between tags.");
+        if (o.PartMarkExample.Length > 0)
+            rules.Add($"Lines like {o.PartMarkExample} mark parts: copy each one unchanged on its own line at the same place.");
         rules.Add(OnlyOutput);
 
         return string.Join(" ", rules);

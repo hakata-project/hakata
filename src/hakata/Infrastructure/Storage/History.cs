@@ -97,6 +97,9 @@ public sealed class History : IDisposable
 
     double unlistedCost;
 
+    /// <summary>How often the user has deleted entries or cleared the history.</summary>
+    public int Deletions { get; private set; }
+
     /// <summary>Everything that has been paid, also for entries that were deleted or pushed out of the list.</summary>
     public double TotalSpent
     {
@@ -347,7 +350,7 @@ public sealed class History : IDisposable
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) existing.Add(reader.GetString(1));
         }
-        foreach (var column in new[] { nameof(HistoryEntry.OriginalOutput), nameof(HistoryEntry.InsightVersionsJson) })
+        foreach (var column in new[] { nameof(HistoryEntry.OriginalOutput), nameof(HistoryEntry.InsightVersionsJson), nameof(HistoryEntry.PartsJson) })
         {
             if (existing.Contains(column)) continue;
             using var alter = conn.CreateCommand();
@@ -437,6 +440,7 @@ public sealed class History : IDisposable
         {
             unlistedCost += CostOf(Entries);
             Entries.Clear();
+            Deletions++;
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();
@@ -456,6 +460,7 @@ public sealed class History : IDisposable
                 removed = true;
             }
             if (!removed) return;
+            Deletions++;
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();

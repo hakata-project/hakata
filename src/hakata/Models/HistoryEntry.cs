@@ -12,6 +12,13 @@ using Hakata.Services;
 
 namespace Hakata.Models;
 
+/// <summary>The finished parts of a long translation, kept so that a later run need not send them again.</summary>
+/// <param name="KeyHash">Stands for everything that decided the translation of the parts.</param>
+public sealed record TranslationParts(string KeyHash, bool IsCompleted, List<TranslationPart> Places);
+
+/// <summary>Where a part stands in <see cref="HistoryEntry.Source"/> and in <see cref="HistoryEntry.OriginalOutput"/>.</summary>
+public sealed record TranslationPart(int SourceStart, int SourceLength, int OutputStart, int OutputLength, bool IsCut);
+
 public sealed record HistoryEntry : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -75,6 +82,30 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     public string AlternativesJson { get; set; } = "";
     public string InsightsJson { get; set; } = "";
     public string InsightVersionsJson { get; set; } = "";
+    public string PartsJson { get; init; } = "";
+
+    /// <summary>Null when the entry has no parts, or its places do not fit its texts.</summary>
+    [NotMapped, JsonIgnore]
+    public TranslationParts? Parts
+    {
+        get
+        {
+            if (PartsJson.Length == 0) return null;
+            try
+            {
+                var parts = JsonSerializer.Deserialize<TranslationParts>(PartsJson);
+                var isValid = parts?.Places is { } places && places.TrueForAll(place => place is not null &&
+                    IsInside(Source, place.SourceStart, place.SourceLength) &&
+                    IsInside(OriginalOutput, place.OutputStart, place.OutputLength));
+                return isValid ? parts : null;
+            }
+            catch (JsonException) { return null; }
+        }
+        init => PartsJson = value is null ? "" : JsonSerializer.Serialize(value);
+    }
+
+    static bool IsInside(string text, int start, int length) =>
+        start >= 0 && length >= 0 && start <= text.Length - length;
 
     [NotMapped, JsonIgnore]
     public List<Alternative> Alternatives

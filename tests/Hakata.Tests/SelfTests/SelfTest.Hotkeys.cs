@@ -1716,14 +1716,14 @@ public partial class SelfTest
         Assert.Equal("fast-lite", recorder.LastRoute?.Model);
         Assert.Equal("none", recorder.LastRoute?.Effort);
 
-        // Switching to Best overrides Quick and routes through Best tier (no route override).
+        // Switching to Best overrides Quick and routes through Best tier.
         vm.SelectBestTierCommand.Execute(null);
         Assert.False(vm.IsQuickModelTier);
         Assert.True(vm.IsBestTier);
         Assert.Equal("main-best", vm.ModelLabel);
         for (var i = 0; i < 40 && (vm.IsBusy || recorder.Calls < 2); i++)
             await Task.Delay(15, TestContext.Current.CancellationToken);
-        Assert.Null(recorder.LastRoute);
+        Assert.Equal("main-best", recorder.LastRoute?.Model);
 
         // Switching back to Quick restores the dedicated model override.
         vm.SelectQuickModelTierCommand.Execute(null);

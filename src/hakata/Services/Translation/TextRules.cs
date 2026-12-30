@@ -8,8 +8,8 @@ namespace Hakata.Services;
 /// never belong in a translation, and the scripts that ask for a romanised spelling.</summary>
 public static class TextRules
 {
-    // SIMD-accelerated lookup for all characters dropped by StripHidden.
-    static readonly SearchValues<char> HiddenChars = SearchValues.Create(
+    /// <summary>All characters dropped by <see cref="StripHidden"/>. None is special inside a regex character class.</summary>
+    internal const string HiddenCharacters =
         // C0 terminal escapes, keeping the three real whitespace controls (\t, \n, \r)
         "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000B\u000C\u000E\u000F" +
         "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F" +
@@ -20,7 +20,10 @@ public static class TextRules
         "\u202A\u202B\u202C\u202D\u202E" +                                 // bidi embedding and overrides
         "\u2060\u2061\u2062\u2063\u2064" +                                 // invisible separators and plus signs
         "\u2066\u2067\u2068\u2069\u206A\u206B\u206C\u206D\u206E\u206F" +   // bidi isolates
-        "\uFEFF");                                                         // BOM / zero-width no-break space
+        "\uFEFF";                                                          // BOM / zero-width no-break space
+
+    // SIMD-accelerated lookup
+    static readonly SearchValues<char> HiddenChars = SearchValues.Create(HiddenCharacters);
 
     /// <summary>
     /// Drops the characters a translation never needs: bidi controls display in a different order than
@@ -44,6 +47,21 @@ public static class TextRules
         if (!span.IsEmpty) cleaned.Append(span);
         return cleaned.ToString();
     }
+
+    /// <summary>True when only whitespace and characters that <see cref="StripHidden"/> drops are left: a model has
+    /// nothing to answer to it.</summary>
+    internal static bool HasNothingToTranslate(string text) => string.IsNullOrWhiteSpace(StripHidden(text));
+
+    /// <summary>True for the characters of Chinese and Japanese and their full-width punctuation: no space stands next
+    /// to them. Korean is written with spaces.</summary>
+    internal static bool IsWrittenWithoutSpaces(Rune c) =>
+        c.Value is (>= 0x3000 and <= 0x30FF) // CJK punctuation, kana
+            or (>= 0x31F0 and <= 0x31FF)
+            or (>= 0x3400 and <= 0x4DBF)
+            or (>= 0x4E00 and <= 0x9FFF)
+            or (>= 0xF900 and <= 0xFAFF)
+            or (>= 0xFF01 and <= 0xFF9F) // full-width forms, half-width kana
+            or (>= 0x20000 and <= 0x3FFFF);
 
     /// <summary>True when the text holds letters of a script that is normally romanised. Accented Latin is not one.</summary>
     public static bool NeedsRomanisation(string text)

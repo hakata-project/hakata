@@ -1097,7 +1097,7 @@ public partial class SelfTest
         Assert.DoesNotContain("lQOYBFExampleBodyLine1", pgpMasked, StringComparison.Ordinal);
         Assert.DoesNotContain("lQOYBFExampleBodyLine2", pgpMasked, StringComparison.Ordinal);
 
-        // Round-trip session uses random nonce placeholders and single-pass non-cascading restore.
+        // Round-trip session keeps a placeholder of the input apart from its own and restores in a single non-cascading pass.
         var k1 = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
         var k2 = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
         var input = $"Use {k1} and ⟪SECRET_1⟫ with {k2}";
@@ -1118,6 +1118,48 @@ public partial class SelfTest
 
         // Strict mode catches standalone high-entropy passwords with common symbols.
         Assert.NotNull(SecretGuard.Detect("P@ssw0rd!9xK#2mQ$7vL", SecretGuardOptions.Strict));
+    }
+
+    [Fact]
+    public void SecretPlaceholders_EqualSecretsGetDifferentOnesThatStayTheSame()
+    {
+        var key = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var text = $"Use {key} here and {key} there.";
+
+        var session = SecretGuard.MaskForRoundTrip(text);
+
+        Assert.Equal(2, session.Entries.Count);
+        Assert.NotEqual(session.Entries[0].Placeholder, session.Entries[1].Placeholder);
+        Assert.Equal(text, session.Restore(session.MaskedText));
+        Assert.Equal(session.MaskedText, SecretGuard.MaskForRoundTrip(text).MaskedText);
+    }
+
+    [Fact]
+    public void SecretPlaceholders_AreKeptWhenAnotherSecretIsInsertedBefore()
+    {
+        var oldKey = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var newKey = Tok("sk-", "proj-", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var old = Assert.Single(SecretGuard.MaskForRoundTrip($"Use {oldKey} now.").Entries);
+        var text = $"Use {newKey} first. Use {oldKey} now.";
+
+        var session = SecretGuard.MaskForRoundTrip(text);
+
+        Assert.Equal(2, session.Entries.Count);
+        Assert.Equal(old.Placeholder, session.Entries[1].Placeholder);
+        Assert.Equal(text, session.Restore(session.MaskedText));
+    }
+
+    [Fact]
+    public void SecretPlaceholders_SkipTheOneTheTextAlreadyHolds()
+    {
+        var key = Tok("ghp", "_", "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890");
+        var taken = Assert.Single(SecretGuard.MaskForRoundTrip($"Use {key} now.").Entries).Placeholder;
+        var text = $"The text says {taken}. Use {key} now.";
+
+        var session = SecretGuard.MaskForRoundTrip(text);
+
+        Assert.Equal(taken.Replace("_1⟫", "_2⟫"), Assert.Single(session.Entries).Placeholder);
+        Assert.Equal(text, session.Restore(session.MaskedText));
     }
 
     [Fact]
@@ -2014,5 +2056,33 @@ public partial class SelfTest
         {
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
+    }
+
+    [Theory]
+    [InlineData(0)] // the model loses the placeholder
+    [InlineData(2)] // the model writes it twice
+    public async Task SecretPlaceholders_APartThatDoesNotKeepThemIsSentAgain(int copies)
+    {
+        const string secret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var sent = 0;
+        await WithCosts((body, _) =>
+        {
+            var source = SourceOf(body);
+            var placeholder = System.Text.RegularExpressions.Regex.Match(source, "⟪SECRET_[^⟫]*⟫").Value;
+            return Task.FromResult(TextAnswer(++sent == 1
+                ? "Der Schluessel ist hier: " + string.Concat(Enumerable.Repeat(placeholder, copies))
+                : source));
+        }, async (vm, http, _, _, _) =>
+        {
+            var text = $"The key {secret} is here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
+            vm.InputText = text;
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            var edited = text.Replace("Third", "Other");
+            vm.InputText = edited;
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+
+            Assert.Equal(edited, vm.OutputText);
+            Assert.Equal(5, http.Bodies.Count);
+        }, s => { s.Transliteration = false; s.ChunkThreshold = 40; });
     }
 }

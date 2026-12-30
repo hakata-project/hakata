@@ -1563,21 +1563,19 @@ public partial class SelfTest
     }
 
     [Fact]
-    public void Costs_MaskPlaceholders_AreKeptOnlyWhileTheTextStays()
+    public void Costs_MaskPlaceholders_StayWhenTheTextChanges()
     {
         const string text = "The key is ghp_16C7e42F292c6912E7710c838347Ae178B4a here.";
         var guard = new SecretGuardViewModel(new AppSettings { PersistenceDisabled = true });
-        string Mask()
+        string Mask(string value)
         {
-            Refresh(text);
-            return guard.CreateRoundTripSession(text)!.MaskedText;
+            guard.RefreshSecretDetection(value, isQuickTranslate: false, "https://api.example.com/v1", mayUseBasic: false);
+            return guard.CreateRoundTripSession(value)!.MaskedText;
         }
-        void Refresh(string value) => guard.RefreshSecretDetection(value, isQuickTranslate: false, "https://api.example.com/v1", mayUseBasic: false);
 
-        var first = Mask();
-        Assert.Equal(first, Mask());
-        Refresh("Something else.");
-        Assert.NotEqual(first, Mask());
+        var first = Mask(text);
+        Assert.Equal(first, Mask(text));
+        Assert.Equal("Now. " + first, Mask("Now. " + text));
     }
 
     [Theory]
@@ -1664,6 +1662,226 @@ public partial class SelfTest
         }, s => { s.Transliteration = false; s.AutoInsights = true; });
     }
 
+    // every answer is different, so that the output shows which part came from which request
+    static Func<string, CancellationToken, Task<HttpResponseMessage>> Numbered()
+    {
+        var sent = 0;
+        return (_, _) => Task.FromResult(TextAnswer($"Satz{++sent}."));
+    }
+
+    static void LongTranslations(AppSettings s) { s.Transliteration = false; Chunked(s); }
+
+    static async Task Translate(TranslateViewModel vm, string text)
+    {
+        vm.InputText = text;
+        await vm.TranslateAsync();
+    }
+
+    static readonly string EditedSecondPart = LongText.Replace("Second sentence", "Another sentence");
+
+    [Fact]
+    public Task Costs_EditedPartOfALongText_IsTheOnlyOneSent() => WithCosts(
+        Numbered(),
+        async (vm, http, history, _, _) =>
+        {
+            await Translate(vm, LongText);
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(4, http.Bodies.Count);
+            var user = ContentOf(http.Bodies[3], "user");
+            Assert.Contains("Another sentence of the text here.", user);
+            Assert.Contains("Previous source tail: First sentence of the text here.", user);
+            Assert.Contains("Previous translation tail: Satz1.", user);
+            Assert.DoesNotContain("Third sentence", user);
+            Assert.Equal("Satz1.\n\nSatz4.\n\nSatz3.", vm.OutputText);
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(0.015, history.Entries[0].Cost, 9);
+            Assert.Equal(0.06, history.TotalSpent, 9);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_ParagraphInsertedIntoALongText_IsTheOnlyOneSent() => WithCosts(
+        Numbered(),
+        async (vm, http, _, _, _) =>
+        {
+            await Translate(vm, LongText);
+            await Translate(vm, "A new first sentence of the text.\n\n" + LongText);
+
+            Assert.Equal(4, http.Bodies.Count);
+            var user = ContentOf(http.Bodies[3], "user");
+            Assert.Contains("A new first sentence of the text.", user);
+            Assert.DoesNotContain("sentence of the text here.", user);
+            Assert.Equal("Satz4.\n\nSatz1.\n\nSatz2.\n\nSatz3.", vm.OutputText);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_PartDeletedFromALongText_SendsNothing() => WithCosts(
+        Numbered(),
+        async (vm, http, history, _, _) =>
+        {
+            await Translate(vm, LongText);
+            await Translate(vm, LongText.Replace("Second sentence of the text here.\n\n", ""));
+
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz3.", vm.OutputText);
+            Assert.False(vm.IsError);
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(0, history.Entries[0].Cost);
+            Assert.Equal(0.045, history.TotalSpent, 9);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_RetryOfAnEditedLongText_DoesNotSendTheFinishedPartsBehindTheFailedOne()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 4
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : TextAnswer($"Satz{sent}.")),
+            async (vm, http, history, _, _) =>
+            {
+                await Translate(vm, LongText);
+                await Translate(vm, LongText.Replace("First sentence", "Another sentence"));
+                Assert.True(vm.IsError);
+                await vm.TranslateAsync(); // what the Retry button runs
+
+                Assert.Equal(5, http.Bodies.Count);
+                Assert.Contains("Another sentence of the text here.", ContentOf(http.Bodies[4], "user"));
+                Assert.DoesNotContain("Second sentence", ContentOf(http.Bodies[4], "user"));
+                Assert.Equal("Satz5.\n\nSatz2.\n\nSatz3.", vm.OutputText);
+                Assert.Equal(0.06, history.TotalSpent, 9);
+            }, LongTranslations);
+    }
+
+    [Fact]
+    public Task Costs_AnotherVersionThatFailsAtOnce_KeepsThePaidParts()
+    {
+        var sent = 0;
+        return WithCosts((_, _) => Task.FromResult(++sent == 4
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : TextAnswer($"Satz{sent}.")),
+            async (vm, http, _, _, _) =>
+            {
+                await Translate(vm, LongText);
+                await vm.TranslateAsync(); // another version of the same text
+                Assert.True(vm.IsError);
+
+                await Translate(vm, EditedSecondPart);
+
+                Assert.Equal(5, http.Bodies.Count);
+                Assert.Equal("Satz1.\n\nSatz5.\n\nSatz3.", vm.OutputText);
+            }, LongTranslations);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the short translation is stopped while it streams
+    public Task Costs_ShortTranslationBetweenLongOnes_KeepsTheParts(bool isStopped)
+    {
+        var sent = 0;
+        return WithCosts(async (_, ct) =>
+            {
+                if (++sent != 4 || !isStopped) return TextAnswer($"Satz{sent}.");
+                await Task.Delay(100, ct); // lets the first delta be shown at once
+                return HangingSse(Delta("Halb"));
+            },
+            async (vm, http, history, _, _) =>
+            {
+                await Translate(vm, LongText);
+                var longEntry = history.Entries[0];
+                var longOutput = longEntry.Output;
+
+                vm.InputText = "Hello.";
+                var shortRun = vm.TranslateAsync();
+                if (isStopped)
+                {
+                    await UntilTrue(() => vm.OutputText == "Halb");
+                    vm.StopCommand.Execute(null);
+                }
+                await shortRun;
+                await vm.WhenIdleAsync();
+                Assert.Equal(2, history.Entries.Count);
+                Assert.Same(longEntry, history.Entries[1]);
+                Assert.Equal(longOutput, longEntry.Output);
+
+                await Translate(vm, EditedSecondPart);
+                Assert.Equal(5, http.Bodies.Count);
+                Assert.Equal("Satz1.\n\nSatz5.\n\nSatz3.", vm.OutputText);
+            }, LongTranslations);
+    }
+
+    [Theory]
+    [InlineData(true)] // cut by the output limit
+    [InlineData(false)] // much shorter than its source
+    public Task Costs_IncompletePart_IsSentAgainAfterAnEditElsewhere(bool isCut)
+    {
+        var isSecondPartIncomplete = true;
+        return WithCosts((body, _) => Task.FromResult(
+                !isSecondPartIncomplete || !body.Contains("Two.") || body.Contains("Three.") ? TextAnswer(LongParagraph)
+                : isCut ? TextAnswer(LongParagraph, "length")
+                : TextAnswer("Die Lizenzen.")),
+            async (vm, http, _, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = 500;
+                var text = $"One. {LongParagraph}\n\nTwo. {LongParagraph}\n\nThree. {LongParagraph}";
+                await Translate(vm, text);
+                var before = http.Bodies.Count;
+                isSecondPartIncomplete = false;
+
+                await Translate(vm, text.Replace("One.", "Edited."));
+
+                Assert.Equal(before + 2, http.Bodies.Count);
+                Assert.Contains("Edited.", ContentOf(http.Bodies[before], "user"));
+                Assert.Contains("Two.", ContentOf(http.Bodies[before + 1], "user"));
+                Assert.DoesNotContain("Three.", ContentOf(http.Bodies[before + 1], "user"));
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; });
+    }
+
+    [Theory]
+    [InlineData(null)] // another model
+    [InlineData("zebra")] // a new glossary rule, even one whose term is not in the text
+    public Task Costs_AnotherModelOrGlossaryWithAnEdit_SendsEveryPart(string? glossaryTerm) => WithCosts(
+        Numbered(),
+        async (vm, http, _, settings, _) =>
+        {
+            await Translate(vm, LongText);
+            if (glossaryTerm is not null) settings.Options.Glossary = [new GlossaryEntry { Source = glossaryTerm, Target = "Satz" }];
+            else vm.PickModel(new ModelChoice("p", "dear", "dear", false));
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(6, http.Bodies.Count);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_EditedMaskedText_SendsOnlyTheEditedPart()
+    {
+        const string secret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var sent = 0;
+        return WithCosts((body, _) =>
+        {
+            var number = ++sent;
+            var user = ContentOf(body, "user");
+            var at = user.LastIndexOf('⟪');
+            var isMaskedPart = at >= 0 && !user.Contains("Second");
+            return Task.FromResult(TextAnswer(isMaskedPart ? "Der " + user[at..(user.IndexOf('⟫', at) + 1)] : $"Satz{number}."));
+        }, async (vm, http, _, _, _) =>
+        {
+            var text = $"The key {secret} is here.\n\nSecond sentence of the text here.\n\nThird sentence of the text here.";
+            vm.InputText = text;
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            var before = http.Bodies.Count;
+
+            vm.InputText = text.Replace("Third sentence", "Another sentence");
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+
+            // the secret keeps its placeholder, so the part that holds it has not changed
+            Assert.Equal(before + 1, http.Bodies.Count);
+            Assert.Contains("Another sentence", ContentOf(http.Bodies[before], "user"));
+            Assert.All(http.Bodies, body => Assert.DoesNotContain(secret, body));
+            Assert.Contains(secret, vm.OutputText);
+            Assert.DoesNotContain("SECRET_", vm.OutputText);
+        }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+    }
+
     [Theory]
     [InlineData("control")]
     [InlineData("fragment")]
@@ -1693,5 +1911,758 @@ public partial class SelfTest
             Assert.True(pickKept && json == 2 && again!.Alternatives.Any(a => a.Text == "Blick"),
                 $"pickKept={pickKept} requests={json} status='{vm.Status}' variants={string.Join(",", again?.Alternatives.Select(a => a.Text) ?? [])}");
         }, s => { s.Transliteration = false; s.AutoInsights = true; });
+    }
+
+    // ---- the parts of a long translation stay in the history ---------------------
+
+    sealed record Launch(TranslateViewModel Vm, History History, TranslationCoordinator Coordinator) : IDisposable
+    {
+        public void Dispose()
+        {
+            Vm.Dispose();
+            Coordinator.Dispose();
+            History.Dispose();
+        }
+    }
+
+    // every call of start exits the running program, if any, and starts it again on the same data directory
+    static async Task WithRestarts(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
+        Func<Func<Launch>, CostsHandler, AppSettings, Task> body)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        Launch? running = null;
+        try
+        {
+            var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
+            provider.SetPrice("cheap", 1, 1);
+            provider.SetPrice("dear", 100, 100);
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider] };
+            LongTranslations(settings);
+            var handler = new CostsHandler(answer);
+            using var http = new HttpClient(handler);
+            var api = new OpenAiCompatibleProvider(http, settings);
+            await body(() =>
+            {
+                running?.Dispose();
+                var history = new History(dir);
+                history.Load();
+                var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 };
+                var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, api, new FakeRecorder(), new FakePlayer());
+                return running = new Launch(vm, history, coordinator);
+            }, handler, settings);
+        }
+        finally
+        {
+            running?.Dispose();
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    // like Numbered, with the whitespace that models put around their answers
+    static Func<string, CancellationToken, Task<HttpResponseMessage>> NumberedLines()
+    {
+        var sent = 0;
+        return (_, _) => Task.FromResult(TextAnswer($" Satz{++sent}.\n"));
+    }
+
+    const string OtherLongText = "A dog runs in the park this morning.\n\nThe cat sleeps on the warm roof.\n\nBirds sing in the garden at dawn.";
+
+    [Fact]
+    public Task Costs_EditAfterARestart_SendsOnlyTheEditedPart() => WithRestarts(
+        NumberedLines(),
+        async (start, http, _) =>
+        {
+            await Translate(start().Vm, LongText);
+            var vm = start().Vm;
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(4, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz4.\n\nSatz3.", vm.OutputText.Trim());
+        });
+
+    [Theory]
+    [InlineData(false)] // a part failed
+    [InlineData(true)] // stopped by the user
+    public Task Costs_UnfinishedLongText_GoesOnAfterARestart(bool isStopped)
+    {
+        var sent = 0;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent != 3) return TextAnswer($"Satz{sent}.\n");
+            if (!isStopped) return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("only the stop ends this request");
+        }, async (start, http, _) =>
+        {
+            var first = start().Vm;
+            first.InputText = LongText;
+            var run = first.TranslateAsync();
+            if (isStopped)
+            {
+                await UntilTrue(() => sent == 3);
+                first.StopCommand.Execute(null);
+            }
+            await run;
+
+            var second = start();
+            Assert.Single(second.History.Entries);
+            await Translate(second.Vm, LongText);
+
+            Assert.Equal(4, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz2.\n\nSatz4.", second.Vm.OutputText.Trim());
+            var entry = Assert.Single(second.History.Entries);
+            Assert.Equal(0.045, entry.Cost, 9);
+            Assert.Equal(0.045, second.History.TotalSpent, 9);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // with a restart before the retry
+    public Task Costs_RetryOfAnotherVersion_DoesNotTakeThePartsOfTheFirstOne(bool isRestarted)
+    {
+        var sent = 0;
+        return WithRestarts((_, _) => Task.FromResult(++sent == 5
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : TextAnswer($"Satz{sent}.")),
+            async (start, http, _) =>
+            {
+                var launch = start();
+                await Translate(launch.Vm, LongText);
+                await launch.Vm.TranslateAsync(); // another version, fails on its second part
+                if (isRestarted) launch = start();
+                await Translate(launch.Vm, LongText);
+
+                Assert.Equal(7, http.Bodies.Count);
+                Assert.Equal("Satz4.\n\nSatz6.\n\nSatz7.", launch.Vm.OutputText);
+            });
+    }
+
+    [Fact]
+    public Task Costs_EditedTextAfterAnotherLongOne_SendsOnlyTheEditedPart() => WithCosts(
+        Numbered(),
+        async (vm, http, _, _, _) =>
+        {
+            await Translate(vm, LongText);
+            await Translate(vm, OtherLongText);
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(7, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz7.\n\nSatz3.", vm.OutputText);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_CompletedTextAfterARestart_IsSentWhole() => WithRestarts(
+        NumberedLines(),
+        async (start, http, _) =>
+        {
+            await Translate(start().Vm, LongText);
+            await Translate(start().Vm, LongText);
+
+            Assert.Equal(6, http.Bodies.Count);
+        });
+
+    [Theory]
+    [InlineData(null)] // another model
+    [InlineData("zebra")] // a new glossary rule
+    public Task Costs_AnotherModelOrGlossaryAfterARestart_SendsEveryPart(string? glossaryTerm) => WithRestarts(
+        NumberedLines(),
+        async (start, http, settings) =>
+        {
+            await Translate(start().Vm, LongText);
+            var vm = start().Vm;
+            if (glossaryTerm is not null) settings.Options.Glossary = [new GlossaryEntry { Source = glossaryTerm, Target = "Satz" }];
+            else vm.PickModel(new ModelChoice("p", "dear", "dear", false));
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(6, http.Bodies.Count);
+        });
+
+    [Fact]
+    public Task Costs_TranslationEditedByTheUser_StillGivesTheOriginalParts() => WithRestarts(
+        NumberedLines(),
+        async (start, http, _) =>
+        {
+            var first = start();
+            await Translate(first.Vm, LongText);
+            first.History.SaveOutput(first.History.Entries[0], "Changed by hand.");
+            var vm = start().Vm;
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(4, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz4.\n\nSatz3.", vm.OutputText.Trim());
+        });
+
+    [Fact]
+    public Task Costs_CutPart_IsSentAgainAfterARestartAndAnEdit()
+    {
+        var sent = 0;
+        return WithRestarts((_, _) => Task.FromResult(++sent is >= 2 and <= 5 // the second part and its continuations
+                ? TextAnswer("Halb", "length")
+                : TextAnswer($"Satz{sent}.")),
+            async (start, http, _) =>
+            {
+                await Translate(start().Vm, LongText);
+                Assert.Equal(6, http.Bodies.Count);
+
+                await Translate(start().Vm, LongText.Replace("First sentence", "Another sentence"));
+
+                Assert.Equal(8, http.Bodies.Count);
+                Assert.Contains("Second sentence", ContentOf(http.Bodies[7], "user"));
+            });
+    }
+
+    [Fact]
+    public Task Costs_MaskedText_LeavesNothingInTheHistory() => WithRestarts(
+        NumberedLines(),
+        async (start, http, _) =>
+        {
+            var vm = start().Vm;
+            vm.InputText = "The key is ghp_16C7e42F292c6912E7710c838347Ae178B4a.\n\n" + LongText;
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+
+            Assert.True(http.Bodies.Count > 1);
+            Assert.Empty(start().History.Entries);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // with a restart before the text comes back
+    public Task Costs_CompletedTextAfterAnotherLongOne_IsSentWhole(bool isRestarted) => WithRestarts(
+        NumberedLines(),
+        async (start, http, _) =>
+        {
+            var launch = start();
+            await Translate(launch.Vm, LongText);
+            await Translate(launch.Vm, OtherLongText);
+            if (isRestarted) launch = start();
+            await Translate(launch.Vm, LongText);
+
+            Assert.Equal(9, http.Bodies.Count);
+            Assert.Equal("Satz7.\n\nSatz8.\n\nSatz9.", launch.Vm.OutputText.Trim());
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Costs_UnfinishedTextAfterAnotherLongOne_GoesOn(bool isRestarted)
+    {
+        var sent = 0;
+        return WithRestarts((_, _) => Task.FromResult(++sent == 3
+                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                : TextAnswer($"Satz{sent}.")),
+            async (start, http, _) =>
+            {
+                var launch = start();
+                await Translate(launch.Vm, LongText);
+                await Translate(launch.Vm, OtherLongText);
+                if (isRestarted) launch = start();
+                await Translate(launch.Vm, LongText);
+
+                Assert.Equal(7, http.Bodies.Count);
+                Assert.Equal("Satz1.\n\nSatz2.\n\nSatz7.", launch.Vm.OutputText);
+                Assert.Equal(2, launch.History.Entries.Count);
+                var entry = Assert.Single(launch.History.Entries, e => e.Source == LongText);
+                Assert.Equal(0.045, entry.Cost, 9);
+            });
+    }
+
+    // going back to a text is an edit of the last version, its parts are all still there
+    [Fact]
+    public Task Costs_EditTakenBack_SendsNothing() => WithCosts(
+        Numbered(),
+        async (vm, http, _, _, _) =>
+        {
+            await Translate(vm, LongText);
+            await Translate(vm, EditedSecondPart);
+            await Translate(vm, LongText);
+
+            Assert.Equal(4, http.Bodies.Count);
+            Assert.Equal("Satz1.\n\nSatz2.\n\nSatz3.", vm.OutputText);
+        }, LongTranslations);
+
+    [Fact]
+    public Task Costs_DeletedParagraphAboveAZeroWidthLine_SendsNothing()
+    {
+        var sent = 0;
+        // a model has nothing to answer to a zero-width space, what it returns is stripped
+        return WithCosts((body, _) => Task.FromResult(ContentOf(body, "user").Contains(">\n\u200B\n</")
+                ? TextAnswer("\u200B")
+                : TextAnswer($"Satz{++sent}.")),
+            async (vm, http, _, _, _) =>
+            {
+                const string above = "First sentence of the text here.";
+                const string below = "Second sentence of the text here.";
+                await Translate(vm, $"{above}\n\nShort one.\n\n\u200B\n\n{below}");
+                var before = http.Bodies.Count;
+
+                await Translate(vm, $"{above}\n\n\u200B\n\n{below}");
+
+                Assert.False(vm.IsError, vm.Status);
+                Assert.Equal(before, http.Bodies.Count);
+                Assert.Equal("Satz1.\n\n\n\nSatz3.", vm.OutputText);
+            }, LongTranslations);
+    }
+
+    // the main window and Quick Translate each have a coordinator, and both write to one history
+    [Fact]
+    public Task Costs_TextCompletedByTheOtherWindow_IsSentWhole() => WithCosts(
+        Numbered(),
+        async (vm, http, history, settings, _) =>
+        {
+            using var client = new HttpClient(http, disposeHandler: false);
+            using var other = new TranslationCoordinator(new OpenAiCompatibleProvider(client, settings), settings, history) { MaxChunkChars = 40 };
+            await Translate(vm, LongText);
+            await other.TranslateAsync(EditedSecondPart, "en", "de", QualityTier.Standard, _ => { });
+            await Translate(vm, EditedSecondPart);
+
+            Assert.Equal(7, http.Bodies.Count);
+            Assert.Equal("Satz5.\n\nSatz6.\n\nSatz7.", vm.OutputText);
+        }, LongTranslations);
+
+    [Theory]
+    [InlineData("{broken")]
+    [InlineData("{}")]
+    [InlineData("""{"KeyHash":"x","IsCompleted":true,"Places":[null]}""")]
+    [InlineData("""{"KeyHash":"x","IsCompleted":true,"Places":[{"SourceStart":0,"SourceLength":4,"OutputStart":1,"OutputLength":2147483647}]}""")]
+    public void Costs_UnreadableParts_AreNoParts(string json)
+    {
+        var entry = new HistoryEntry { Source = "Source", OriginalOutput = "Output", PartsJson = json };
+
+        Assert.Null(entry.Parts);
+    }
+
+    [Fact]
+    public void Costs_HistoryWithoutThePartsColumn_Opens()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "old.db");
+            using (var db = new HistoryDbContext(path)) db.Database.EnsureCreated();
+            using (var raw = new SqliteConnection(HistoryDbContext.ConnectionString(path)))
+            {
+                raw.Open();
+                using var drop = raw.CreateCommand();
+                drop.CommandText = "ALTER TABLE \"Entries\" DROP COLUMN \"PartsJson\";";
+                drop.ExecuteNonQuery();
+            }
+            using (var db = new HistoryDbContext(path))
+            {
+                History.EnsureColumns(db);
+                Assert.Empty(db.Entries.ToList());
+            }
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Theory]
+    [InlineData("tone")]
+    [InlineData("context")]
+    [InlineData("preset")]
+    [InlineData("new rule")]
+    [InlineData("edited rule")]
+    public Task Costs_OptionChangedDuringARun_AppliesFromTheNextRun(string what)
+    {
+        TranslateViewModel? vm = null;
+        AppSettings? settings = null;
+        var rule = new GlossaryEntry { Source = "sentence", Target = "Satz" };
+        var preset = new TranslationPreset { Name = "p", Context = "an old letter" };
+        void Change()
+        {
+            if (what == "tone") vm!.Chrome.FormalityIndex = (int)Formality.Formal;
+            else if (what == "context") vm!.Presets.Context = "a CHANGED text";
+            else if (what == "preset") preset.Context = "a CHANGED text";
+            else if (what == "new rule") settings!.Options.Glossary.Add(new GlossaryEntry { Source = "text", Target = "CHANGED" });
+            else rule.Target = "CHANGED";
+        }
+        var sent = 0;
+        return WithRestarts((_, _) =>
+        {
+            if (++sent == 1) Change();
+            return Task.FromResult(TextAnswer($"Satz{sent}."));
+        }, async (start, http, s) =>
+        {
+            settings = s;
+            if (what == "edited rule") s.Options.Glossary.Add(rule);
+            if (what == "preset") { s.Options.Presets.Add(preset); s.Options.Preset = preset.Id; }
+            vm = start().Vm;
+            await Translate(vm, LongText);
+
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.All(http.Bodies, body => Assert.DoesNotContain(what == "tone" ? "formal register" : "CHANGED", ContentOf(body, "system")));
+            // the window's notice does not follow the glossary
+            Assert.Equal(!what.EndsWith("rule"), vm.IsStale);
+            // the stored parts are those of the options at the start, so the changed ones send every part again
+            await Translate(vm, EditedSecondPart);
+            Assert.Equal(6, http.Bodies.Count);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the text is edited before it is translated again
+    public Task Costs_ExitDuringARun_KeepsTheFinishedParts(bool isEdited)
+    {
+        var sent = 0;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent == 3) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{sent}.");
+        }, async (start, http, _) =>
+        {
+            var vm = start().Vm;
+            vm.InputText = LongText;
+            var run = vm.TranslateAsync();
+            await UntilTrue(() => sent == 3);
+
+            var second = start();
+            await run;
+
+            var saved = Assert.Single(second.History.Entries);
+            Assert.Equal("Satz1.\n\nSatz2.", saved.Output.Trim());
+            Assert.Equal(0.03, second.History.TotalSpent, 9);
+            await Translate(second.Vm, isEdited ? LongText.Replace("First sentence", "Another sentence") : LongText);
+            Assert.Equal(isEdited ? 5 : 4, http.Bodies.Count);
+            Assert.Equal(isEdited ? "Satz4.\n\nSatz2.\n\nSatz5." : "Satz1.\n\nSatz2.\n\nSatz4.", second.Vm.OutputText.Trim());
+        });
+    }
+
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("nothing")] // closed while the run goes on
+    [InlineData("stop, then a short text")]
+    public Task Costs_QuickClosedDuringARun_KeepsTheFinishedParts(string before)
+    {
+        var sent = 0;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent == 3) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{sent}.");
+        }, async (start, http, settings) =>
+        {
+            var history = start().History;
+            using var client = new HttpClient(http, disposeHandler: false);
+            var api = new OpenAiCompatibleProvider(client, settings);
+            QuickTranslateViewModel Popup() => new(new SettingsService(settings),
+                new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 }, history, ownsCoordinator: true);
+            settings.QuickTranslateTargetLang = "de";
+            var first = Popup();
+            first.SourceText = LongText;
+            var run = first.TranslateAsync();
+            await UntilTrue(() => sent == 3);
+            if (before != "nothing")
+            {
+                first.CancelCommand.Execute(null);
+                await run;
+            }
+            if (before == "stop, then a short text")
+            {
+                first.SourceText = "A dog runs in the park this morning.";
+                Assert.True(await first.TranslateAsync(), first.Status);
+            }
+            first.Dispose();
+            await run;
+
+            var saved = Assert.Single(history.Entries, e => e.Source == LongText);
+            Assert.Equal("Satz1.\n\nSatz2.", saved.Output.Trim());
+            var requests = http.Bodies.Count;
+            using var second = Popup();
+            second.SourceText = LongText;
+            Assert.True(await second.TranslateAsync(), second.Status);
+            Assert.Equal(requests + 1, http.Bodies.Count);
+        });
+    }
+
+    [Theory]
+    [InlineData("stopped")] // and so saved already
+    [InlineData("failed")] // and so saved already
+    [InlineData("no part yet")]
+    [InlineData("private")]
+    public Task Costs_ExitAfterARunWithNothingToStore_AddsNoEntry(string run)
+    {
+        var sent = 0;
+        var last = run == "no part yet" ? 1 : 3;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent != last) return TextAnswer($"Satz{sent}.");
+            if (run == "failed") return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("only a cancel ends this request");
+        }, async (start, _, _) =>
+        {
+            var vm = start().Vm;
+            vm.InputText = run == "private" ? "The key is ghp_16C7e42F292c6912E7710c838347Ae178B4a.\n\n" + LongText : LongText;
+            var translating = run == "private" ? vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null) : vm.TranslateAsync();
+            await UntilTrue(() => sent == last);
+            if (run == "stopped") vm.StopCommand.Execute(null);
+            if (run is "stopped" or "failed") await translating;
+
+            var second = start();
+            await translating;
+
+            Assert.Equal(run is "stopped" or "failed" ? 1 : 0, second.History.Entries.Count);
+            Assert.Equal((last - 1) * 0.015, second.History.TotalSpent, 9);
+        });
+    }
+
+    [Fact]
+    public async Task Costs_RunThatEndsAfterTheExit_IsStoredOnce()
+    {
+        var sent = 0;
+        var release = new TaskCompletionSource();
+        await WithRestarts(async (_, _) =>
+        {
+            if (++sent != 3) return TextAnswer($"Satz{sent}.");
+            await release.Task;
+            throw new HttpRequestException("the connection broke");
+        }, async (start, _, _) =>
+        {
+            var launch = start();
+            var run = Task.Run(() => launch.Coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { }));
+            await UntilTrue(() => sent == 3);
+
+            var second = start();
+            release.SetResult();
+            await Assert.ThrowsAnyAsync<Exception>(() => run);
+
+            Assert.Single(second.History.Entries);
+            Assert.Equal(0.03, second.History.TotalSpent, 9);
+            var third = start();
+            Assert.Single(third.History.Entries);
+            Assert.Equal(0.03, third.History.TotalSpent, 9);
+        });
+    }
+
+    [Theory]
+    [InlineData("popup")] // the history is cleared between Stop and closing Quick Translate
+    [InlineData("exit")] // the history is cleared, then the app exits
+    [InlineData("entry")] // the entry of a failed run, which was continued and stopped, is deleted
+    public Task Costs_DeletedFromTheHistory_DoesNotComeBack(string how)
+    {
+        var sent = 0;
+        var last = how == "entry" ? 4 : 3;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent == 2 && how == "entry") return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            if (sent == last) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{sent}.");
+        }, async (start, _, _) =>
+        {
+            var (_, history, coordinator) = start();
+            Task Run() => coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+            if (how == "entry") await Assert.ThrowsAsync<ChunkTranslationException>(Run);
+            var run = Run();
+            await UntilTrue(() => sent == last);
+            coordinator.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+            if (how == "entry") history.Remove([.. history.Entries]);
+            else history.Clear();
+            if (how == "popup") coordinator.Dispose();
+            var after = start().History;
+
+            Assert.Empty(after.Entries);
+            Assert.Equal(0.03, after.TotalSpent, 9);
+        });
+    }
+
+    [Fact]
+    public Task Costs_RunStartedAfterADeletion_IsStoredAtExit()
+    {
+        var sent = 0;
+        return WithRestarts(async (_, ct) =>
+        {
+            if (++sent == 3) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{sent}.");
+        }, async (start, _, _) =>
+        {
+            var launch = start();
+            launch.History.Clear();
+            var run = launch.Coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+            await UntilTrue(() => sent == 3);
+
+            var after = start().History;
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            Assert.Single(after.Entries);
+        });
+    }
+
+    // ---- an unfinished run that leaves memory is stored ---------------------
+
+    static readonly string EightParts = string.Join("\n\n", Enumerable.Range(1, 8).Select(i => $"Sentence number {i} of the long text."));
+
+    static string Satz(params int[] numbers) => string.Join("\n\n", numbers.Select(i => $"Satz{i}."));
+
+    // the fourth request hangs, so a run of EightParts has three parts when it is stopped
+    static Func<string, CancellationToken, Task<HttpResponseMessage>> HangingFourth(Action onRequest)
+    {
+        var sent = 0;
+        return async (_, ct) =>
+        {
+            var number = ++sent;
+            onRequest();
+            if (number == 4) await Task.Delay(Timeout.Infinite, ct);
+            return TextAnswer($"Satz{number}.");
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // with a restart before the text comes back
+    public Task Costs_PinnedQuickWithAnotherLongText_KeepsThePartsOfAStoppedRun(bool isRestarted)
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, http, settings) =>
+        {
+            using var client = new HttpClient(http, disposeHandler: false);
+            var api = new OpenAiCompatibleProvider(client, settings);
+            var history = start().History;
+            QuickTranslateViewModel Popup() => new(new SettingsService(settings),
+                new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 }, history, ownsCoordinator: true);
+            settings.QuickTranslateTargetLang = "de";
+            var popup = Popup();
+            popup.SourceText = EightParts;
+            var run = popup.TranslateAsync();
+            await UntilTrue(() => sent == 4);
+            popup.CancelCommand.Execute(null);
+            await run;
+
+            popup.LoadTrigger(OtherLongText, IntPtr.Zero);
+            await UntilTrue(() => history.Entries.Any(e => e.Source == OtherLongText));
+
+            // the newest translation stays on top
+            Assert.Equal([OtherLongText, EightParts], history.Entries.Select(e => e.Source));
+            Assert.Equal(Satz(1, 2, 3), history.Entries[1].Output.Trim());
+            Assert.Equal(0.045, history.Entries[1].Cost, 9);
+            if (isRestarted)
+            {
+                popup.Dispose();
+                history = start().History;
+                popup = Popup();
+            }
+            var before = http.Bodies.Count;
+            popup.LoadTrigger(EightParts, IntPtr.Zero);
+            await UntilTrue(() => popup.OutputText.Contains("Satz12."));
+
+            Assert.Equal(before + 5, http.Bodies.Count);
+            Assert.Equal(Satz(1, 2, 3, 8, 9, 10, 11, 12), popup.OutputText);
+            await UntilTrue(() => history.Entries.Count == 2 && history.Entries[0].Source == EightParts);
+            Assert.Equal(8 * 0.015, history.Entries[0].Cost, 9);
+            Assert.Equal(11 * 0.015, history.TotalSpent, 9);
+            popup.Dispose();
+        });
+    }
+
+    [Fact]
+    public Task Costs_TargetChangedAndBack_KeepsThePartsOfAStoppedRun()
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, http, _) =>
+        {
+            var (_, history, coordinator) = start();
+            Task<TranslationOutcome> Run(string to) => coordinator.TranslateAsync(EightParts, "en", to, QualityTier.Standard, _ => { });
+            var run = Run("de");
+            await UntilTrue(() => sent == 4);
+            coordinator.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            await Run("fr");
+            var before = http.Bodies.Count;
+
+            var back = await Run("de");
+
+            Assert.Equal(before + 5, http.Bodies.Count);
+            Assert.Equal(Satz(1, 2, 3, 13, 14, 15, 16, 17), back.Entry.Output);
+            Assert.Equal(["de", "fr"], history.Entries.Select(e => e.To));
+            Assert.Equal(16 * 0.015, history.TotalSpent, 9);
+        });
+    }
+
+    [Fact]
+    public Task Costs_ClearedInputThenAnotherLongText_KeepsThePartsOfAStoppedRun()
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, http, _) =>
+        {
+            var (vm, history, _) = start();
+            vm.InputText = EightParts;
+            var run = vm.TranslateAsync();
+            await UntilTrue(() => sent == 4);
+            vm.ClearAllCommand.Execute(null);
+            await run;
+            await Translate(vm, OtherLongText);
+            var before = http.Bodies.Count;
+
+            await Translate(vm, EightParts);
+
+            Assert.Equal(before + 5, http.Bodies.Count);
+            Assert.Equal(Satz(1, 2, 3, 8, 9, 10, 11, 12), vm.OutputText);
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(11 * 0.015, history.TotalSpent, 9);
+        });
+    }
+
+    [Fact]
+    public Task Costs_TextEditedDuringARun_AddsNoEntryForTheOlderVersion()
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, _, _) =>
+        {
+            var (_, history, coordinator) = start();
+            Task<TranslationOutcome> Run(string text) => coordinator.TranslateAsync(text, "en", "de", QualityTier.Standard, _ => { });
+            var older = Run(EightParts);
+            await UntilTrue(() => sent == 4);
+            var edited = EightParts.Replace("number 2", "number two");
+
+            await Run(edited);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => older);
+            Assert.Equal(edited, Assert.Single(history.Entries).Source);
+            Assert.Equal(9 * 0.015, history.TotalSpent, 9);
+        });
+    }
+
+    [Fact]
+    public Task Costs_AnotherTextWithOneSharedParagraph_KeepsThePartsOfAStoppedRun()
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, _, _) =>
+        {
+            var (_, history, coordinator) = start();
+            var run = coordinator.TranslateAsync(EightParts, "en", "de", QualityTier.Standard, _ => { });
+            await UntilTrue(() => sent == 4);
+            coordinator.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            var other = "Sentence number 1 of the long text.\n\n" + OtherLongText;
+
+            await coordinator.TranslateAsync(other, "en", "de", QualityTier.Standard, _ => { });
+
+            Assert.Equal([other, EightParts], history.Entries.Select(e => e.Source));
+        });
+    }
+
+    [Theory]
+    [InlineData("cleared")] // the history is cleared between Stop and the other text
+    [InlineData("private")]
+    public Task Costs_StoppedRunThatMustNotBeStored_LeavesOnlyItsCost(string why)
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, _, _) =>
+        {
+            var (_, history, coordinator) = start();
+            var run = coordinator.TranslateAsync(EightParts, "en", "de", QualityTier.Standard, _ => { }, saveToHistory: why != "private");
+            await UntilTrue(() => sent == 4);
+            coordinator.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            if (why == "cleared") history.Clear();
+
+            await coordinator.TranslateAsync(OtherLongText, "en", "de", QualityTier.Standard, _ => { });
+
+            Assert.Equal(OtherLongText, Assert.Single(history.Entries).Source);
+            Assert.Equal(6 * 0.015, history.TotalSpent, 9);
+        });
     }
 }

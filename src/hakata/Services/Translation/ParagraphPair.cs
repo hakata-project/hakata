@@ -15,11 +15,8 @@ internal readonly partial record struct ParagraphPair(string Source, string Outp
     /// not know what the line is about, and in a text this short the rest costs little.</summary>
     const int MaxShortTextLength = 800;
 
-    [GeneratedRegex(@"\r?\n(?:[ \t]*\r?\n)+")]
-    private static partial Regex BlankLineRegex();
-
     /// <summary>A line break after a sentence. A line wrapped inside a sentence is not a border.</summary>
-    [GeneratedRegex("""(?<=[.!?…。！？؟۔।]["'”“’»›)\]」』）】]?[ \t]*)\r?\n""")]
+    [GeneratedRegex("(?<=[" + TextChunker.SentenceEnders + """]["'”“’»›)\]」』）】]?[ \t]*)\r?\n""")]
     private static partial Regex SentenceLineRegex();
 
     internal static ParagraphPair Whole(string source, string output) =>
@@ -71,7 +68,7 @@ internal readonly partial record struct ParagraphPair(string Source, string Outp
         string source, string output, string? sourcePhrase, IReadOnlyList<int> places, int length, string sourceWord)
     {
         var whole = Whole(source, output);
-        if (Inside(whole, BlankLineRegex(), isSameLinesRequired: false) is not { } block) return whole;
+        if (Inside(whole, TextChunker.ParagraphBreakRegex(), isSameLinesRequired: false) is not { } block) return whole;
         return Inside(block, SentenceLineRegex(), isSameLinesRequired: true) ?? block;
 
         // Null when the paragraphs of the two texts cannot be paired or the phrase is not in one of them.

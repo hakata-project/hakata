@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Hakata.Infrastructure;
@@ -112,8 +115,8 @@ public sealed class TranslationCoordinator(
     {
         Cancel();
         CancelContextTranslation();
-        // when the app quits, the cancelled run does not get to bill its finished chunks any more
-        if (longRun is { } run) history.Pending.AddUsage(run.TakeUnbilled(), run.Route);
+        // when the app quits or a popup closes, the cancelled run does not get to bill or store its finished parts any more
+        if (lastLongRun is { IsCompleted: false } run) SaveLeaving(run);
         history.SavePending();
     }
 
@@ -180,25 +183,110 @@ public sealed class TranslationCoordinator(
         bool saveToHistory = true, ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false) =>
         TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride));
 
-    /// <summary>What decides the result of a long translation. Only a run with the same key may go on from an unfinished one.</summary>
-    sealed record LongRunKey(string Text, string From, string To, string Instructions, string ReferenceText, string BaseUrl, string Model, string Effort, int MaxTokens, int MaxChunkChars);
+    /// <summary>What decides the translation of a part of a long text. Parts are reused only under the same key.</summary>
+    sealed record LongRunKey(string From, string To, string Instructions, string ReferenceText, string BaseUrl, string Model, string Effort, double? Temperature, int MaxTokens, int MaxChunkChars)
+    {
+        /// <summary>What the history keeps of the key.</summary>
+        public string Hash() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this)));
+    }
 
-    /// <summary>A long translation. Its finished chunks are paid, so when it fails or is stopped, a repeat goes on from them.</summary>
-    sealed class LongRun(LongRunKey key, string requestedFrom, ProviderRoute route, LongRun? continued)
+    /// <summary>A translated part of a long text.</summary>
+    sealed record DoneChunk(string Source, string Translation, bool IsCut)
+    {
+        /// <summary>What separates its source from that of the next part of the same chunk.</summary>
+        public string SeparatorAfter { get; init; } = "";
+        /// <summary>What the answer had between its translation and the next part of the same answer.</summary>
+        public string TranslationGap { get; init; } = "";
+        /// <summary>Paid for, and in no history entry yet.</summary>
+        public bool IsUnsaved { get; set; }
+
+        public bool IsComplete => !IsCut && !TextRules.IsTooShort(Source, Translation) && SecretGuard.KeepsPlaceholders(Source, Translation);
+    }
+
+    /// <summary>A long translation as a later one sees it, whether it is still in memory or read from the history.</summary>
+    sealed record PartedRun(string Text, bool IsCompleted, IReadOnlyList<DoneChunk> Parts, HistoryEntry? Entry);
+
+    /// <summary>A translation kept in parts: a text split into chunks, or one with marker lines. Its finished parts are paid,
+    /// so a later run sends only what it cannot take from here.</summary>
+    sealed class LongRun(LongRunKey key, string text, string requestedFrom, ProviderRoute route, IReadOnlyList<TextChunk> chunks, HistoryEntry? continued)
     {
         TokenUsage unbilled = new(0, 0, Estimated: false);
 
         public LongRunKey Key { get; } = key;
+        public string Text { get; } = text;
         public string RequestedFrom { get; } = requestedFrom;
         public ProviderRoute Route { get; } = route;
-        public List<(string Text, bool IsCut)> DoneChunks { get; } = [.. continued?.DoneChunks ?? []];
+        /// <summary>One slot for every chunk of the text with its translated parts, null until it is translated.
+        /// A chunk with nothing to translate is never sent: it is its own translation.</summary>
+        public IReadOnlyList<DoneChunk>?[] DoneChunks { get; } = [.. chunks.Select(chunk => TextRules.HasNothingToTranslate(chunk.Text)
+            ? (IReadOnlyList<DoneChunk>)[new DoneChunk(chunk.Text, TextRules.StripHidden(chunk.Text), IsCut: false)]
+            : null)];
+        public bool IsCompleted { get; set; }
+        /// <summary>False for a text that is kept out of the history.</summary>
+        public bool SavesToHistory { get; init; }
+        /// <summary><see cref="History.Deletions"/> when the run started.</summary>
+        public int DeletionsAtStart { get; init; }
+        /// <summary>The translation up to the first missing chunk.</summary>
+        public string FinishedOutput { get; set; } = "";
         /// <summary>Holds the unfinished text until the whole one replaces it.</summary>
-        public HistoryEntry? Entry { get; set; } = continued?.Entry;
+        public HistoryEntry? Entry { get; set; } = continued;
 
-        public void AddChunk(string text, bool isCut, TokenUsage usage)
+        /// <summary>Puts each of <paramref name="reusable"/> into the slot of one chunk with the same source.</summary>
+        public void Reuse(List<DoneChunk> reusable)
         {
-            DoneChunks.Add((text, isCut));
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                var found = reusable.FindIndex(done => done.Source == chunks[i].Text);
+                if (found < 0) continue;
+                // the chunk has its own separator, and the part is joined to another answer now
+                DoneChunks[i] = [reusable[found] with { SeparatorAfter = "", TranslationGap = "" }];
+                reusable.RemoveAt(found);
+            }
+        }
+
+        /// <summary>The parts up to the first missing chunk: those an entry of the unfinished text holds.</summary>
+        IEnumerable<DoneChunk> FinishedPrefix => DoneChunks.TakeWhile(parts => parts is not null).SelectMany(parts => parts!);
+
+        /// <summary>Whether an entry would hold a part that no entry has yet: of this run, or of an earlier one that wrote none.</summary>
+        public bool HasUnsavedParts => FinishedPrefix.Any(part => part.IsUnsaved);
+
+        public void MarkSaved()
+        {
+            foreach (var part in FinishedPrefix) part.IsUnsaved = false;
+        }
+
+        /// <summary>Whether a run of <paramref name="laterText"/> is a later version of this one, which then needs no entry
+        /// of its own: under the same key, with at least half of its finished parts. One shared paragraph does not make
+        /// another document a version of this one.</summary>
+        public bool IsReplacedBy(LongRunKey laterKey, string laterText)
+        {
+            var finished = DoneChunks.SelectMany(parts => parts ?? [])
+                .Where(part => !TextRules.HasNothingToTranslate(part.Source)).ToList();
+            return laterKey == Key &&
+                finished.Count(part => laterText.Contains(part.Source, StringComparison.Ordinal)) * 2 >= finished.Count;
+        }
+
+        public void AddChunk(int index, IReadOnlyList<DoneChunk> parts, TokenUsage usage)
+        {
+            foreach (var part in parts) part.IsUnsaved = true;
+            DoneChunks[index] = parts;
             unbilled = unbilled.Add(usage);
+        }
+
+        /// <summary>The characters the chunks still to be sent take: the instructions, the text and the context before it.</summary>
+        public int CharsToSend()
+        {
+            var chars = 0;
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                if (DoneChunks[i] is not null) continue;
+                chars += Key.Instructions.Length + Key.ReferenceText.Length + chunks[i].Text.Length;
+                if (i == 0) continue;
+                var sourceTail = TextChunker.Tail(chunks[i - 1].Text).Length;
+                // a chunk still to be sent has no translation yet: it counts as long as its source
+                chars += sourceTail + (DoneChunks[i - 1] is { } before ? TextChunker.Tail(before[^1].Translation).Length : sourceTail);
+            }
+            return chars;
         }
 
         public TokenUsage TakeUnbilled()
@@ -207,10 +295,119 @@ public sealed class TranslationCoordinator(
             unbilled = new(0, 0, Estimated: false);
             return usage;
         }
+
+        /// <summary>What the history keeps of the parts that <paramref name="output"/> holds; null when it holds none.</summary>
+        public TranslationParts? PartsIn(string output)
+        {
+            var glued = new StringBuilder();
+            var places = new List<TranslationPart>();
+            var sourceStart = 0;
+            var separator = "";
+            // the parts before the first missing one, glued as for the screen: whitespace is trimmed where chunks join
+            for (var i = 0; i < chunks.Count && DoneChunks[i] is { } parts; i++)
+            {
+                for (var j = 0; j < parts.Count; j++)
+                {
+                    var done = parts[j];
+                    int start;
+                    if (j == 0)
+                    {
+                        // the separator written into the translation can differ from the one of the source
+                        (start, var written) = TextChunker.AppendChunk(glued, done.Translation, separator,
+                            i > 0 ? chunks[i - 1].Text : "", done.Source);
+                        if (places.Count > 0) places[^1] = places[^1] with { OutputLength = Math.Max(0, start - written - places[^1].OutputStart) };
+                    }
+                    else
+                    {
+                        glued.Append(parts[j - 1].TranslationGap);
+                        start = glued.Length;
+                        glued.Append(done.Translation);
+                    }
+                    places.Add(new TranslationPart(sourceStart, done.Source.Length, start, glued.Length - start, done.IsCut));
+                    separator = j < parts.Count - 1 ? done.SeparatorAfter : done.SeparatorAfter + chunks[i].SeparatorAfter;
+                    sourceStart += done.Source.Length + separator.Length;
+                }
+            }
+
+            var finished = glued.ToString();
+            // while the next part streams in, the whitespace at the end of the finished ones is already gone
+            var kept = finished.TrimEnd();
+            if (TextRules.HasNothingToTranslate(finished) || !output.StartsWith(kept, StringComparison.Ordinal)) return null;
+            if (!output.StartsWith(finished, StringComparison.Ordinal))
+                places[^1] = places[^1] with { OutputLength = Math.Max(0, kept.Length - places[^1].OutputStart) };
+            return new TranslationParts(Key.Hash(), IsCompleted, places);
+        }
+    }
+
+    /// <summary>The parts an answer holds: one for every marked piece of the chunk, or the whole chunk.</summary>
+    static List<DoneChunk> PartsOf(string source, PartMarks? marks, string answer, bool isCut)
+    {
+        if (marks is null) return [new DoneChunk(source, answer, isCut)];
+        var cut = marks.Cut(answer, isCut);
+        return cut.Select((part, i) => new DoneChunk(part.Piece.Text, part.Translation, isCut && i == cut.Count - 1)
+        {
+            SeparatorAfter = part.Piece.SeparatorAfter,
+            TranslationGap = part.Gap,
+        }).ToList();
     }
 
     /// <summary>The last run, when it was a long one and has not been completed.</summary>
     LongRun? longRun;
+    /// <summary>The last long run that got a part, completed or not. Short runs leave it, so its parts stay for the next long one.</summary>
+    LongRun? lastLongRun;
+
+    /// <summary>The long runs under <paramref name="key"/> that have parts, newest first. The last run of this coordinator
+    /// is taken from memory, where it has all its parts, and stands where its entry stands in the history. Without an entry
+    /// there (a text that is kept out of the history, or a deleted one) it goes first.</summary>
+    List<PartedRun> RunsUnder(LongRunKey key)
+    {
+        var runs = new List<PartedRun>();
+        var entries = history.SnapshotEntries();
+        var last = lastLongRun?.Key == key ? lastLongRun : null;
+        var lastRun = last is null ? null
+            : new PartedRun(last.Text, last.IsCompleted, [.. last.DoneChunks.SelectMany(parts => parts ?? [])], last.Entry);
+        if (lastRun is not null && !Array.Exists(entries, entry => ReferenceEquals(entry, lastRun.Entry)))
+            runs.Add(lastRun);
+
+        var keyHash = key.Hash();
+        foreach (var entry in entries)
+        {
+            if (ReferenceEquals(entry, lastRun?.Entry))
+            {
+                runs.Add(lastRun!);
+                continue;
+            }
+            if (entry.Parts is not { } parts || parts.KeyHash != keyHash) continue;
+            var done = parts.Places.ConvertAll(place => new DoneChunk(
+                entry.Source.Substring(place.SourceStart, place.SourceLength),
+                entry.OriginalOutput.Substring(place.OutputStart, place.OutputLength),
+                place.IsCut));
+            runs.Add(new PartedRun(entry.Source, parts.IsCompleted, done, entry));
+        }
+        return runs;
+    }
+
+    /// <summary>The newest run of this document: of the same text, or of one that shares a finished part with it.
+    /// Translations of other documents may be newer.</summary>
+    static PartedRun? NewestRunOfDocument(List<PartedRun> runs, string text) =>
+        runs.Find(run => run.Text == text || run.Parts.Any(part =>
+            !TextRules.HasNothingToTranslate(part.Source) && text.Contains(part.Source, StringComparison.Ordinal)));
+
+    /// <summary>The parts of <paramref name="runs"/> that need not be sent again for this text.</summary>
+    /// <param name="newest">The newest run of this document.</param>
+    static List<DoneChunk> ReusableChunks(List<PartedRun> runs, PartedRun? newest, string text)
+    {
+        var isSameText = newest?.Text == text;
+        // translating a completed text again asks for another version of it
+        if (isSameText && newest!.IsCompleted) return [];
+
+        // an unfinished run goes on with all it has, and takes nothing from another version of the same text
+        List<DoneChunk> reusable = isSameText ? [.. newest!.Parts] : [];
+        var others = isSameText ? runs.Where(run => run.Text != text) : runs;
+        // an edited text: a part that came back incomplete gets another try
+        reusable.AddRange(others.SelectMany(run => run.Parts).Where(part => part.IsComplete));
+        return reusable;
+    }
 
     static bool RoutesDiffer(ProviderRoute a, ProviderRoute b) =>
         !string.Equals(a.BaseUrl, b.BaseUrl, StringComparison.OrdinalIgnoreCase) ||
@@ -230,11 +427,14 @@ public sealed class TranslationCoordinator(
         {
             var ct = runCts.Token;
             var started = DateTime.UtcNow;
+            var deletionsAtStart = history.Deletions;
             var resolvedFrom = from;
             var mainRoute = routeOverride ?? settings.Route(tier);
+            // like the route, the options are those of the start: the user can change them while the run goes on
+            var effectiveOptions = (optionsOverride ?? settings.Options).Snapshot();
             if (from == "auto")
             {
-                var iso = previous is not null && previous.RequestedFrom == from && previous.Key.Text == text
+                var iso = previous is not null && previous.RequestedFrom == from && previous.Text == text
                     ? previous.Key.From
                     : await DetectAsync(text, mainRoute, detectOnRouteOverride && routeOverride is not null, ct);
                 ct.ThrowIfCancellationRequested();
@@ -249,31 +449,63 @@ public sealed class TranslationCoordinator(
 
             ct.ThrowIfCancellationRequested();
 
-            var effectiveOptions = optionsOverride ?? settings.Options;
             var threshold = ChunkThreshold ?? settings.ChunkThresholdFor(mainRoute);
             var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
-            var chunks = threshold > 0 && text.Length > threshold
-                ? TextChunker.Split(text, maxChunkChars)
-                : [new TextChunk(text, "")];
+            var mustSplit = threshold > 0 && text.Length > threshold;
+            // small local models drop the marker lines, and their chunks are small already
+            var canMark = !SecretGuard.IsLocalEndpoint(mainRoute.BaseUrl);
+            LongRunKey? key = null;
+            PartedRun? newestRun = null;
+            List<DoneChunk> reusable = [];
+            IReadOnlyList<TextChunk> chunks = [new TextChunk(text, "")];
+            if (mustSplit || canMark && text.Length > TextChunker.MarkedPieceChars)
+            {
+                key = new LongRunKey(resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
+                    effectiveOptions.ReferenceText, mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort,
+                    // a request with an effort carries no temperature
+                    mainRoute.Effort.Length > 0 ? null : AppSettings.ClampTemperature(settings.Temperature),
+                    settings.MaxTokens, maxChunkChars);
+                var runs = RunsUnder(key);
+                newestRun = NewestRunOfDocument(runs, text);
+                reusable = ReusableChunks(runs, newestRun, text);
 
-            if (chunks.Count <= 1)
+                // the gaps of a text that fits one request fit one request too
+                var gapChars = mustSplit ? maxChunkChars : text.Length;
+                chunks = TextChunker.SplitAround(text, gapChars, reusable.ConvertAll(done => done.Source));
+            }
+
+            // every request takes the route of the start: the settings can change during a long run
+            IAsyncEnumerable<string> SendWhole(string sent, TranslationOptions options, Action<TokenUsage> onUsage, Action<bool> onCut) =>
+                provider.TranslateWithRouteAsync(sent, resolvedFrom, to, options, tier, mainRoute, ct, onUsage, onCut);
+
+            if (key is null)
             {
                 var (output, usage, truncated) = await StreamBilledAsync(
-                    (onUsage, onCut) => routeOverride is not null
-                        ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, onUsage, onCut)
-                        : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, onUsage, onCut),
+                    (onUsage, onCut) => SendWhole(text, effectiveOptions, onUsage, onCut),
                     text, mainRoute, onText, ct);
                 var entry = Commit(text, output, resolvedFrom, to, usage, saveToHistory, mainRoute);
                 return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated, TextRules.IsTooShort(text, output));
             }
 
-            var key = new LongRunKey(text, resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
-                effectiveOptions.ReferenceText, mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort, settings.MaxTokens, maxChunkChars);
-            var current = longRun = new LongRun(key, from, mainRoute, previous?.Key == key ? previous : null);
-            var doneChunks = current.DoneChunks;
+            // after a restart the unfinished run is known by its entry only
+            var continued = previous?.Text == text && previous.Key == key ? previous.Entry
+                : newestRun is { IsCompleted: false } && newestRun.Text == text ? newestRun.Entry
+                : null;
+            LongRun NewRun(IReadOnlyList<TextChunk> of) => new(key, text, from, mainRoute, of, continued) { SavesToHistory = saveToHistory, DeletionsAtStart = deletionsAtStart };
+            var current = NewRun(chunks);
+            current.Reuse(reusable); // before the first request, so that a failure keeps the parts behind it too
+            // a text that fits one request goes whole unless what is left around the finished parts takes fewer characters
+            if (!mustSplit)
+            {
+                IReadOnlyList<TextChunk> wholeText = [new TextChunk(text, "")];
+                var whole = NewRun(wholeText);
+                if (whole.CharsToSend() <= current.CharsToSend()) (chunks, current) = (wholeText, whole);
+            }
+            longRun = current;
             var glued = new StringBuilder();
             var completedPrefix = "";
             var isTooShort = false;
+            var isAnyCut = false;
             string? prevSourceTail = null;
             string? prevTranslationTail = null;
 
@@ -281,26 +513,31 @@ public sealed class TranslationCoordinator(
             {
                 var chunk = chunks[i];
                 var sepBefore = i > 0 ? chunks[i - 1].SeparatorAfter : "";
-                if (i == doneChunks.Count)
+                var sourceBefore = i > 0 ? chunks[i - 1].Text : "";
+                var parts = current.DoneChunks[i];
+                if (parts is null)
                 {
                     try
                     {
                         ct.ThrowIfCancellationRequested();
                         if (i > 0) onText(completedPrefix); // chunks taken from the previous run are not on screen yet
-                        onProgress?.Invoke(i + 1, chunks.Count);
+                        if (chunks.Count > 1) onProgress?.Invoke(i + 1, chunks.Count);
                         var context = new ChunkContext(i, chunks.Count, prevSourceTail, prevTranslationTail);
+                        var marks = canMark ? PartMarks.For(chunk.Text, TextChunker.LeadOf(chunks, i)) : null;
+                        var sent = marks?.Text ?? chunk.Text;
+                        var options = marks is null ? effectiveOptions : effectiveOptions.WithPartMarks(marks.Example);
                         var (output, usage, isCut) = await StreamBilledAsync(
-                            (onUsage, onCut) => routeOverride is not null
-                                ? provider.TranslateChunkWithRouteAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, routeOverride, ct, onUsage, onCut)
-                                : provider.TranslateChunkAsync(chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, ct, onUsage, onCut),
-                            chunk.Text, mainRoute, soFar => onText(TextChunker.FormatProgress(completedPrefix, soFar, sepBefore)), ct);
-                        current.AddChunk(output, isCut, usage);
+                            (onUsage, onCut) => chunks.Count == 1 ? SendWhole(sent, options, onUsage, onCut)
+                                : provider.TranslateChunkWithRouteAsync(sent, resolvedFrom, to, options, tier, context, mainRoute, ct, onUsage, onCut),
+                            sent, mainRoute, soFar => onText(TextChunker.FormatProgress(completedPrefix, soFar, sepBefore, sourceBefore, chunk.Text)), ct, marks);
+                        parts = PartsOf(chunk.Text, marks, output, isCut);
+                        current.AddChunk(i, parts, usage);
                     }
-                    catch (Exception ex) when (i > 0 && ex is not OperationCanceledException)
+                    // blank as long as nothing is translated: then the failure is that of the first request
+                    catch (Exception ex) when (!TextRules.HasNothingToTranslate(completedPrefix) && ex is not OperationCanceledException)
                     {
                         var billed = current.TakeUnbilled();
-                        if (saveToHistory) current.Entry = Commit(text, completedPrefix, resolvedFrom, to, billed, saveToHistory, mainRoute, current.Entry);
-                        else history.Pending.AddUsage(billed, mainRoute);
+                        SaveUnfinished(current, billed);
                         throw new ChunkTranslationException(i + 1, chunks.Count, completedPrefix, billed, current.Entry, ex);
                     }
                     catch
@@ -310,19 +547,32 @@ public sealed class TranslationCoordinator(
                     }
                 }
 
-                var chunkText = doneChunks[i].Text;
-                isTooShort |= TextRules.IsTooShort(chunk.Text, chunkText);
+                var chunkText = string.Concat(parts.Select(part => part.Translation + part.TranslationGap));
+                isAnyCut |= parts.Any(part => part.IsCut);
+                isTooShort |= parts.Any(part => TextRules.IsTooShort(part.Source, part.Translation));
+                TextChunker.AppendChunk(glued, chunkText, sepBefore, sourceBefore, chunk.Text);
+                current.FinishedOutput = completedPrefix = glued.ToString();
+                if (TextRules.HasNothingToTranslate(chunk.Text)) continue;
+
+                // only a run that has a part replaces the older one, so a failure before the first keeps the paid parts
+                if (lastLongRun is { IsCompleted: false } older && older != current && !older.IsReplacedBy(key, text))
+                    SaveLeaving(older);
+                lastLongRun = current;
                 prevSourceTail = TextChunker.Tail(chunk.Text);
                 prevTranslationTail = TextChunker.Tail(chunkText);
-                TextChunker.AppendChunk(glued, chunkText, sepBefore);
-                completedPrefix = glued.ToString();
             }
 
             onText(completedPrefix);
             longRun = null;
+            current.IsCompleted = true;
             var totalUsage = current.TakeUnbilled();
-            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry);
-            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, totalUsage, doneChunks.Exists(c => c.IsCut), isTooShort);
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry, current.PartsIn(completedPrefix));
+            if (saveToHistory)
+            {
+                current.Entry = finalEntry; // so that RunsUnder does not list this run twice
+                current.MarkSaved();
+            }
+            return new TranslationOutcome(finalEntry, DateTime.UtcNow - started, totalUsage, isAnyCut, isTooShort);
         }
         catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
         {
@@ -334,6 +584,29 @@ public sealed class TranslationCoordinator(
             EndSlot(mainSlot, runCts);
             history.SavePending(); // a run that ended without an entry may have been paid for all the same
         }
+    }
+
+    /// <summary>For an unfinished run that is about to leave memory: its paid parts are kept in the history.</summary>
+    void SaveLeaving(LongRun run)
+    {
+        // text that the user has deleted since the run started must not come back
+        if (run.DeletionsAtStart == history.Deletions) SaveUnfinished(run, run.TakeUnbilled());
+        else history.Pending.AddUsage(run.TakeUnbilled(), run.Route);
+    }
+
+    /// <summary>Stores the finished parts of an unfinished run in an entry. A run that is kept out of the history, or has no
+    /// new part for it, leaves only its cost.</summary>
+    void SaveUnfinished(LongRun run, TokenUsage billed)
+    {
+        // nothing to add when every finished part is in the history already
+        if (!run.SavesToHistory || !run.HasUnsavedParts)
+        {
+            history.Pending.AddUsage(billed, run.Route);
+            return;
+        }
+        var output = run.FinishedOutput;
+        run.Entry = Commit(run.Text, output, run.Key.From, run.Key.To, billed, route: run.Route, continued: run.Entry, parts: run.PartsIn(output));
+        run.MarkSaved();
     }
 
     const int DetectionPieces = 5;
@@ -400,17 +673,18 @@ public sealed class TranslationCoordinator(
     /// <summary>Collects one stream. When it breaks off or is cancelled, what it has cost so far waits for the next entry.</summary>
     async Task<(string Output, TokenUsage Usage, bool IsCut)> StreamBilledAsync(
         Func<Action<TokenUsage>, Action<bool>, IAsyncEnumerable<string>> start, string source, ProviderRoute route,
-        Action<string> onText, CancellationToken ct)
+        Action<string> onText, CancellationToken ct, PartMarks? marks = null)
     {
         var buffer = new StringBuilder();
+        string Shown() => marks?.Show(buffer.ToString()) ?? buffer.ToString();
         TokenUsage? reported = null;
         var isCut = false;
         try
         {
-            await StreamSingleAsync(start(u => reported = u, cut => isCut = cut), buffer, () => onText(buffer.ToString()));
+            await StreamSingleAsync(start(u => reported = u, cut => isCut = cut), buffer, () => onText(Shown()));
             ct.ThrowIfCancellationRequested();
             // some local models end the answer at once: without an error the text, or a part of it, would silently be missing
-            if (!string.IsNullOrWhiteSpace(source) && string.IsNullOrWhiteSpace(buffer.ToString()))
+            if (!string.IsNullOrWhiteSpace(source) && string.IsNullOrWhiteSpace(Shown()))
                 throw new System.Net.Http.HttpRequestException(Loc.T(isCut ? "Errors_ProviderCutBeforeText" : "Onboarding_Sample_EmptyResponse"));
         }
         catch
@@ -557,17 +831,23 @@ public sealed class TranslationCoordinator(
     /// Its cost is waiting among the pending ones already.</summary>
     public HistoryEntry CommitCancelled(string text, string output, string from, string to, ProviderRoute route)
     {
-        var entry = Commit(text, output, from, to, new TokenUsage(0, 0, Estimated: false), route: route, continued: longRun?.Entry);
-        if (longRun is not null) longRun.Entry = entry;
+        var parts = longRun?.Text == text ? longRun.PartsIn(output) : null;
+        var entry = Commit(text, output, from, to, new TokenUsage(0, 0, Estimated: false), route: route, continued: longRun?.Entry, parts: parts);
+        if (longRun is not null)
+        {
+            longRun.Entry = entry;
+            if (parts is not null) longRun.MarkSaved();
+        }
         return entry;
     }
 
     /// <param name="continued">The entry of the unfinished run that this one has completed.</param>
+    /// <param name="parts">The finished parts of a long translation.</param>
     public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true,
-        ProviderRoute? route = null, HistoryEntry? continued = null)
+        ProviderRoute? route = null, HistoryEntry? continued = null, TranslationParts? parts = null)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
-        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory);
+        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory, parts);
         if (saveToHistory) history.Add(entry, continued);
         else history.AddUnlistedCost(entry.Cost);
         return entry;
@@ -587,7 +867,7 @@ public sealed class TranslationCoordinator(
         history.SavePending();
     }
 
-    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending)
+    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending, TranslationParts? parts)
     {
         // the detect (and any other unplaced extra) rides the run's own tokens only when saved to History
         double extraCost = 0;
@@ -607,6 +887,7 @@ public sealed class TranslationCoordinator(
             Source = text,
             Output = output,
             OriginalOutput = output,
+            Parts = parts,
             At = DateTime.UtcNow,
             PromptTokens = total.PromptTokens,
             CompletionTokens = total.CompletionTokens,

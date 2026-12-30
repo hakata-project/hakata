@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Hakata.Infrastructure;
 
 namespace Hakata.Services;
@@ -113,6 +115,9 @@ public static partial class SecretGuard
     const int MaxScanChars = 262_144;
     const int MaxMatches = 64;
     public const string MaskText = "[REDACTED]";
+
+    /// <summary>Lives only in memory, so a placeholder cannot be used to guess its secret.</summary>
+    static readonly byte[] PlaceholderKey = RandomNumberGenerator.GetBytes(32);
 
     /// <summary>
     /// Returns true when <paramref name="url"/> points to a local loopback host (Ollama, LM Studio, local proxy),
@@ -274,8 +279,9 @@ public static partial class SecretGuard
     }
 
     /// <summary>
-    /// Replaces detected secret spans with unique indexed placeholders (<c>⟪SECRET_1⟫</c>, <c>⟪SECRET_2⟫</c>, …)
-    /// so text can be translated without sending secrets to the provider and restored locally afterward.
+    /// Replaces detected secret spans with unique placeholders (<c>⟪SECRET_1a2b3c4d_1⟫</c>) so text can be translated
+    /// without sending secrets to the provider and restored locally afterward. A secret keeps its placeholder while the
+    /// text around it is edited, so the finished parts of a long translation are not sent again.
     /// </summary>
     public static SecretMaskSession MaskForRoundTrip(string text, SecretDetection? detection = null, SecretGuardOptions? options = null)
     {
@@ -287,11 +293,10 @@ public static partial class SecretGuard
             return new SecretMaskSession(text, [], HasTranslatableText: !string.IsNullOrWhiteSpace(text));
 
         var ordered = MergeSpans(spans);
-        var nonce = GenerateSessionNonce(text);
         var sb = new StringBuilder(text.Length);
         var entries = new List<SecretMaskEntry>(ordered.Count);
+        var numberByTag = new Dictionary<string, int>(StringComparer.Ordinal);
         var cursor = 0;
-        var index = 0;
         var hasTranslatable = false;
         foreach (var span in ordered)
         {
@@ -301,7 +306,7 @@ public static partial class SecretGuard
             if (!hasTranslatable && ContainsTranslatableChar(text.AsSpan(cursor, span.Start - cursor)))
                 hasTranslatable = true;
             var original = text.Substring(span.Start, end - span.Start);
-            var placeholder = $"⟪SECRET_{nonce}_{++index}⟫";
+            var placeholder = NextPlaceholder(original, text, numberByTag);
             sb.Append(text, cursor, span.Start - cursor);
             sb.Append(placeholder);
             entries.Add(new SecretMaskEntry(placeholder, original, span.Kind));
@@ -313,15 +318,30 @@ public static partial class SecretGuard
         return new SecretMaskSession(sb.ToString(), entries, hasTranslatable);
     }
 
-    static string GenerateSessionNonce(string text)
+    /// <summary>Whether <paramref name="translation"/> has the placeholders of <paramref name="source"/>, each as often and
+    /// no other: only those are restored.</summary>
+    internal static bool KeepsPlaceholders(string source, string translation) =>
+        PlaceholdersIn(source).SequenceEqual(PlaceholdersIn(translation));
+
+    static IEnumerable<string> PlaceholdersIn(string text) =>
+        PlaceholderRegex().Matches(text).Select(match => match.Value).Order(StringComparer.Ordinal);
+
+    // the form NextPlaceholder writes
+    [GeneratedRegex(@"⟪SECRET_[0-9a-f]{8}_[0-9]+⟫")]
+    private static partial Regex PlaceholderRegex();
+
+    /// <summary>A keyed hash of the secret and a number that tells apart the placeholders with the same hash. A number
+    /// whose placeholder the text already holds is skipped.</summary>
+    static string NextPlaceholder(string secret, string text, Dictionary<string, int> numberByTag)
     {
-        for (var attempt = 0; attempt < 16; attempt++)
-        {
-            var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
-            if (!text.Contains($"⟪SECRET_{nonce}_", StringComparison.Ordinal))
-                return nonce;
-        }
-        return Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        var hash = HMACSHA256.HashData(PlaceholderKey, Encoding.UTF8.GetBytes(secret));
+        var tag = Convert.ToHexString(hash, 0, 4).ToLowerInvariant();
+        var number = numberByTag.GetValueOrDefault(tag);
+        string placeholder;
+        do placeholder = $"⟪SECRET_{tag}_{++number}⟫";
+        while (text.Contains(placeholder, StringComparison.Ordinal));
+        numberByTag[tag] = number;
+        return placeholder;
     }
 
     /// <summary>
