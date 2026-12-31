@@ -86,7 +86,7 @@
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
     </Style>
-    <Style Selector="c|DisclosureToggle">
+    <Style Selector="c|DisclosureToggle:not(.caption)">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
@@ -192,11 +192,13 @@
         </Setter>
     </Style>
     <!-- settings help: a muted ? that shows the explanation on hover, on click and to a screen
-         reader. A button, not a bare glyph, so the keyboard can reach it too. -->
-    <Style Selector="c|HelpDot">
+         reader. A button, not a bare glyph, so the keyboard can reach it too.
+         :not(.caption) matches the specificity of :is(Button):not(.caption) in BaseControls.axaml. -->
+    <Style Selector="c|HelpDot:not(.caption)">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>

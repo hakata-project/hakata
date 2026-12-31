@@ -13,7 +13,7 @@
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
-    <Style Selector="ToggleButton">
+    <Style Selector="ToggleButton:not(.caption)">
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         <Setter Property="Padding" Value="10,4"/>
     </Style>
@@ -102,6 +102,11 @@
         <Setter Property="Height" Value="NaN"/>
         <Setter Property="VerticalContentAlignment" Value="Top"/>
     </Style>
+    <!-- Multi-line TextBoxes align text to the top, but inner action buttons live in template
+         ContentPresenters and should stay vertically centered instead of hugging the top border. -->
+    <Style Selector="TextBox[AcceptsReturn=True] /template/ ContentPresenter">
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
     <!-- Bare editor pane: the Fluent theme re-adds a 2px accent border on focus,
          which made the source box look like a heavy framed block next to the plain result text. -->
     <Style Selector="TextBox.bare">
@@ -152,7 +157,7 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Background" Value="Transparent"/>
     </Style>
-    <Style Selector="NumericUpDown RepeatButton">
+    <Style Selector="NumericUpDown RepeatButton:not(.caption)">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="CornerRadius" Value="0"/>
@@ -162,10 +167,10 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="CornerRadius" Value="0"/>
     </Style>
-    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton">
+    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton:not(.caption)">
         <Setter Property="CornerRadius" Value="0,5,5,0"/>
     </Style>
-    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="NumericUpDown RepeatButton#PART_DecreaseButton:not(.caption) /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="CornerRadius" Value="0,5,5,0"/>
     </Style>
     <!-- Match SearchablePicker/LanguagePicker popup chrome across all Flyouts (Model, Profiles, Shortcuts, Price, Preset) -->

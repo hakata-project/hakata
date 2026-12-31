@@ -263,7 +263,7 @@
               <c:HelpDot Explanation="{loc:Tr Options_ContextTip}"/>
             </StackPanel>
             <TextBox Grid.Column="1" x:Name="ContextBox" AcceptsReturn="True"
-                     MinHeight="32" MaxHeight="76" Padding="10,5" TextWrapping="Wrap"
+                     MinHeight="32" MaxHeight="76" Padding="10,7" TextWrapping="Wrap"
                      VerticalAlignment="Center"
                      PlaceholderText="{loc:Tr Options_ContextPlaceholder}"
                      AutomationProperties.Name="{loc:Tr Options_ContextName}"
@@ -271,9 +271,8 @@
                      Text="{Binding Presets.Context, Mode=TwoWay}">
               <TextBox.InnerRightContent>
                 <c:IconButton x:Name="ClearContextButton" Icon="Close" IconSize="13"
-                              Padding="4,0" Margin="0,0,4,0" MinHeight="0"
-                              VerticalAlignment="Center"
-                              Classes="quiet" IsVisible="{Binding Presets.HasContext}"
+                              Margin="0,0,4,0" VerticalAlignment="Center"
+                              Classes="pickerAction" IsVisible="{Binding Presets.HasContext}"
                               Command="{Binding Presets.ClearContextCommand}"
                               ToolTip.Tip="{loc:Tr Options_ClearContextTip}"
                               AutomationProperties.Name="{loc:Tr Options_ClearContextName}"/>

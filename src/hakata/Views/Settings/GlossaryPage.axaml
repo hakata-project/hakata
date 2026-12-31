@@ -46,7 +46,7 @@
                   <Setter Property="Padding" Value="10,7"/>
                   <Setter Property="MinHeight" Value="0"/>
                 </Style>
-                <Style Selector="CheckBox">
+                <Style Selector="CheckBox:not(.caption)">
                   <Setter Property="MinHeight" Value="0"/>
                   <Setter Property="Padding" Value="0"/>
                 </Style>
