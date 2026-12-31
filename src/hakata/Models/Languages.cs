@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace Hakata.Models;
@@ -207,7 +208,13 @@ public static class Languages
         ByIso.Keys.Select(iso => (Old: iso, New: iso)).Concat(Replaced)
             .ToFrozenDictionary(c => c.Old, c => c.New, StringComparer.OrdinalIgnoreCase);
 
+    static readonly FrozenDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> CanonicalByIsoLookup =
+        CanonicalByIso.GetAlternateLookup<ReadOnlySpan<char>>();
+
     public static bool IsKnown(string? iso) => CanonicalIso(iso) is not null;
+
+    internal static bool TryExactCanonicalIso(ReadOnlySpan<char> iso, [NotNullWhen(true)] out string? canonical) =>
+        CanonicalByIsoLookup.TryGetValue(iso, out canonical);
 
     /// <summary>The code in use today for a code of the settings, of history or of a model, or null for an unknown language.</summary>
     public static string? CanonicalIso(string? iso)
@@ -225,28 +232,41 @@ public static class Languages
         return CanonicalIso(iso) is { } canonical ? ByIso[canonical] : iso.Trim();
     }
 
-    /// <summary>Base language code for matching generic vs regional ISO codes (e.g. zh_cn -> zh, nb -> no).</summary>
+    static string NormalizeCode(string? iso) =>
+        string.IsNullOrWhiteSpace(iso) ? "" : iso.Trim().ToLowerInvariant().Replace('-', '_');
+
+    static string BaseIsoNormalized(string normalized)
+    {
+        if (CanonicalByIso.TryGetValue(normalized, out var canonical))
+            normalized = canonical;
+        var sep = normalized.IndexOf('_');
+        var baseCode = sep > 0 ? normalized[..sep] : normalized;
+        if (CanonicalByIso.TryGetValue(baseCode, out var canonicalBase))
+            baseCode = canonicalBase;
+        return baseCode == "nn" ? "no" : baseCode;
+    }
+
+    /// <summary>Base language code for matching generic vs regional ISO codes (e.g. zh_cn -> zh, nb -> no, fa_tj -> tg).</summary>
     public static string BaseIso(string? iso)
     {
-        if (string.IsNullOrWhiteSpace(iso)) return "";
-        var normalized = iso.Trim().ToLowerInvariant().Replace('-', '_');
-        if (normalized is "nb" or "nn") return "no";
-        var sep = normalized.IndexOf('_');
-        return sep > 0 ? normalized[..sep] : normalized;
+        var normalized = NormalizeCode(iso);
+        return normalized.Length == 0 ? "" : BaseIsoNormalized(normalized);
     }
 
     /// <summary>True when two codes refer to the same language, or when one is a generic base code and the other is a
     /// regional/script variant of it (e.g. zh vs zh_cn, en vs en_us, no vs nb), while still allowing explicit
-    /// variant-to-variant pairs such as zh_cn -> zh_tw or en_us -> en_gb.</summary>
+    /// variant-to-variant pairs such as zh_cn -> zh_tw, zh_hans -> zh_hant, or en_us -> en_gb.</summary>
     public static bool SameLanguageFamily(string? a, string? b)
     {
-        var na = a?.Trim().ToLowerInvariant().Replace('-', '_') ?? "";
-        var nb = b?.Trim().ToLowerInvariant().Replace('-', '_') ?? "";
+        var na = NormalizeCode(a);
+        var nb = NormalizeCode(b);
         if (na.Length == 0 || nb.Length == 0) return false;
+        na = CanonicalByIso.GetValueOrDefault(na, na);
+        nb = CanonicalByIso.GetValueOrDefault(nb, nb);
         if (string.Equals(na, nb, StringComparison.Ordinal)) return true;
-        var aIsBase = na.IndexOf('_') < 0 && na is not ("nb" or "nn");
-        var bIsBase = nb.IndexOf('_') < 0 && nb is not ("nb" or "nn");
+        var aIsBase = na.IndexOf('_') < 0;
+        var bIsBase = nb.IndexOf('_') < 0;
         if (!aIsBase && !bIsBase) return false;
-        return string.Equals(BaseIso(na), BaseIso(nb), StringComparison.Ordinal);
+        return string.Equals(BaseIsoNormalized(na), BaseIsoNormalized(nb), StringComparison.Ordinal);
     }
 }

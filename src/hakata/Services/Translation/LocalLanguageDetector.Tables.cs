@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -133,57 +134,135 @@ public static partial class LocalLanguageDetector
             return key;
         }
 
+        static char FoldLetter(char c) => c == '\u0130' ? 'i' : char.ToLowerInvariant(c);
+
+        static bool TryMarkSeen(Span<ulong> seen, ulong key)
+        {
+            const int maxProbes = 8;
+            var mask = seen.Length - 1;
+            var start = (int)(key & (ulong)mask);
+            for (var p = 0; p < maxProbes; p++)
+            {
+                var slot = (start + p) & mask;
+                var existing = seen[slot];
+                if (existing == key)
+                    return false;
+                if (existing == 0)
+                {
+                    seen[slot] = key;
+                    return true;
+                }
+            }
+            seen[start] = key;
+            return true;
+        }
+
         /// <summary>
-        /// Adds the cost of every trigram and word in <paramref name="token"/> to the sum of each language, and counts the
-        /// words that each of them lists. Returns whether one of the words is typical of some language.
+        /// Adds the cost of every trigram and word in <paramref name="token"/> to the per-piece and whole-text sums of each
+        /// language, and counts the words that each of them lists. Returns whether one of the words is typical of some language.
         /// </summary>
         /// <remarks>
         /// Only the differences between the sums count, so a trigram adds nothing to the languages that do not list it, and
         /// takes from the others what they save.
         /// </remarks>
-        public bool AddCosts(ReadOnlySpan<char> token, Span<int> sums, Span<int> listedWords, ref int wordCount)
+        public bool AddCosts(
+            ReadOnlySpan<char> token,
+            Span<int> pieceSums,
+            Span<int> totalSums,
+            Span<int> listedWords,
+            Span<ulong> seenPiece,
+            Span<ulong> seenTotal,
+            ref int wordCount,
+            out bool scoredAny)
         {
-            var wordKey = EmptyWordKey;
-            var firstLetter = WordEdge;
             var hasSureWord = false;
-            var beforePrevious = WordEdge;
-            var previous = WordEdge;
-            for (var i = 0; i <= token.Length; i++)
+            scoredAny = false;
+            var i = 0;
+            while (i < token.Length)
             {
-                var current = i < token.Length && char.IsLetter(token[i]) ? char.ToLowerInvariant(token[i]) : WordEdge;
-                if (previous != WordEdge)
+                while (i < token.Length && !char.IsLetter(token[i]))
+                    i++;
+                if (i >= token.Length) break;
+
+                var wordStart = i;
+                var wordKey = EmptyWordKey;
+                var firstLetter = FoldLetter(token[i]);
+                while (i < token.Length)
                 {
-                    foreach (var listed in trigrams[Key(beforePrevious, previous, current)])
-                        sums[listed.Language] += listed.Cost - UnseenTrigramCost;
+                    var c = token[i];
+                    if (IsNonSpacingMark(c))
+                    {
+                        i++;
+                        continue;
+                    }
+                    if (!char.IsLetter(c)) break;
+                    wordKey = AddToWordKey(wordKey, FoldLetter(c));
+                    i++;
+                }
+                var wordEnd = i;
+                var seenKey = wordKey == 0 ? 1UL : wordKey;
+                var addToPiece = TryMarkSeen(seenPiece, seenKey);
+                var addToTotal = TryMarkSeen(seenTotal, seenKey);
+                if (addToPiece)
+                    scoredAny = true;
+
+                if (addToPiece || addToTotal)
+                {
+                    var beforePrevious = WordEdge;
+                    var previous = WordEdge;
+                    for (var j = wordStart; j < wordEnd; j++)
+                    {
+                        var c = token[j];
+                        if (IsNonSpacingMark(c))
+                            continue;
+                        var current = FoldLetter(c);
+                        if (previous != WordEdge)
+                        {
+                            foreach (var listed in trigrams[Key(beforePrevious, previous, current)])
+                            {
+                                var delta = listed.Cost - UnseenTrigramCost;
+                                if (addToPiece) pieceSums[listed.Language] += delta;
+                                if (addToTotal) totalSums[listed.Language] += delta;
+                            }
+                        }
+                        beforePrevious = previous;
+                        previous = current;
+                    }
+                    if (previous != WordEdge)
+                    {
+                        foreach (var listed in trigrams[Key(beforePrevious, previous, WordEdge)])
+                        {
+                            var delta = listed.Cost - UnseenTrigramCost;
+                            if (addToPiece) pieceSums[listed.Language] += delta;
+                            if (addToTotal) totalSums[listed.Language] += delta;
+                        }
+                    }
                 }
 
-                if (current != WordEdge)
+                // names in another script do not count
+                if (Classify(new Rune(firstLetter)) == script) wordCount++;
+                var costs = words[wordKey];
+                if ((addToPiece || addToTotal) && !costs.IsEmpty)
                 {
-                    if (firstLetter == WordEdge) firstLetter = current;
-                    wordKey = AddToWordKey(wordKey, current);
-                }
-                else if (firstLetter != WordEdge)
-                {
-                    // names in another script do not count
-                    if (Classify(new Rune(firstLetter)) == script) wordCount++;
-                    var costs = words[wordKey];
-                    if (!costs.IsEmpty)
+                    for (var language = 0; language < pieceSums.Length; language++)
                     {
-                        for (var language = 0; language < sums.Length; language++)
-                            sums[language] += unseenWordCosts[language];
+                        var unseen = unseenWordCosts[language];
+                        if (addToPiece) pieceSums[language] += unseen;
+                        if (addToTotal) totalSums[language] += unseen;
                     }
-                    foreach (var listed in costs)
+                }
+                foreach (var listed in costs)
+                {
+                    var unseen = unseenWordCosts[listed.Language];
+                    if (addToPiece || addToTotal)
                     {
-                        var unseen = unseenWordCosts[listed.Language];
-                        sums[listed.Language] += listed.Cost - unseen;
-                        if (listed.Cost < unseen) listedWords[listed.Language]++;
+                        var delta = listed.Cost - unseen;
+                        if (addToPiece) pieceSums[listed.Language] += delta;
+                        if (addToTotal) totalSums[listed.Language] += delta;
                         hasSureWord |= listed.Cost <= SureWordCost;
                     }
-                    wordKey = EmptyWordKey;
-                    firstLetter = WordEdge;
+                    if (listed.Cost < unseen) listedWords[listed.Language]++;
                 }
-                beforePrevious = previous;
-                previous = current;
             }
             return hasSureWord;
         }
@@ -326,6 +405,8 @@ public static partial class LocalLanguageDetector
         Span<int> piece = stackalloc int[table.Isos.Length];
         Span<int> listedWords = stackalloc int[table.Isos.Length];
         Span<int> gaps = stackalloc int[table.Isos.Length];
+        Span<ulong> seenTotal = stackalloc ulong[512];
+        Span<ulong> seenPiece = stackalloc ulong[256];
         var wordCount = 0;
 
         // of a very long text only the beginning of each piece is read, and the last piece is its very end
@@ -334,18 +415,26 @@ public static partial class LocalLanguageDetector
             ? text.Length / pieceCount
             : (text.Length - MaxReadChars) / (pieceCount - 1);
         var pieceIndex = 0;
+        var pieceSplitAt = -1;
+        var pieceHasScore = false;
         var hasPlainWord = false;
 
         var pos = 0;
         var previousEnd = 0;
-        while (TryNextToken(text, ref pos, out var token))
+        while (TryNextToken(text, ref pos, out var token, out var start))
         {
-            var start = pos - token.Length;
-            var index = Math.Min(start / pieceStep, pieceCount - 1);
-            if (index != pieceIndex || text[previousEnd..start].Contains('\n'))
+            var index = pieceCount > 1 ? Math.Min(start / pieceStep, pieceCount - 1) : 0;
+            var hasNewline = text[previousEnd..start].Contains('\n');
+            var splitLongSingleLine = pieceHasScore && pieceSplitAt >= 0 && start >= pieceSplitAt;
+            if (index != pieceIndex || hasNewline || splitLongSingleLine)
             {
-                ClosePiece(table, piece, total, gaps);
+                if (pieceHasScore)
+                {
+                    ClosePiece(table, piece, gaps, seenPiece);
+                    pieceHasScore = false;
+                }
                 pieceIndex = index;
+                pieceSplitAt = splitLongSingleLine ? int.MaxValue : -1;
             }
             previousEnd = pos;
 
@@ -354,12 +443,41 @@ public static partial class LocalLanguageDetector
                 pos = (index + 1) * pieceStep;
                 continue;
             }
+
+            var endsSentence = EndsSentence(token);
             // a key, a version or a code with digits falls into letters that are short words of some language
-            if (IsUrlOrEmail(token) || HasDigit(token)) continue;
-            var hasSureWord = table.AddCosts(token[..Math.Min(token.Length, PieceChars)], piece, listedWords, ref wordCount);
-            hasPlainWord = hasPlainWord || hasSureWord || IsPlainWord(token);
+            if (!IsIgnoredToken(token) && !HasDigit(token))
+            {
+                var len = Math.Min(token.Length, PieceChars);
+                if (len < token.Length && len > 0 && char.IsHighSurrogate(token[len - 1]))
+                    len--;
+                var workToken = token[..len];
+                if (NeedsFormC(workToken))
+                    workToken = workToken.ToString().Normalize(NormalizationForm.FormC).AsSpan();
+                var hasSureWord = table.AddCosts(workToken, piece, total, listedWords, seenPiece, seenTotal, ref wordCount, out var scoredAny);
+                if (scoredAny)
+                {
+                    if (pieceSplitAt < 0 && !endsSentence)
+                    {
+                        var pieceLimit = index < pieceCount - 1
+                            ? Math.Min((index + 1) * pieceStep, index * pieceStep + MaxReadChars)
+                            : text.Length;
+                        pieceSplitAt = FindUnpunctuatedSplitPoint(text, start, pieceLimit);
+                    }
+                    pieceHasScore = true;
+                }
+                hasPlainWord = hasPlainWord || hasSureWord || IsPlainWord(workToken);
+            }
+
+            if (endsSentence && pieceHasScore)
+            {
+                ClosePiece(table, piece, gaps, seenPiece);
+                pieceHasScore = false;
+                pieceSplitAt = -1;
+            }
         }
-        ClosePiece(table, piece, total, gaps);
+        if (pieceHasScore)
+            ClosePiece(table, piece, gaps, seenPiece);
 
         var (language, lead) = table.Best(total);
         iso = string.Empty;
@@ -375,6 +493,85 @@ public static partial class LocalLanguageDetector
         isMixed |= gaps[table.FirstLine(language)] >= ForeignPieceGap;
         if (isMixed || isUnknown || table.IsUnsure(language)) confidence = Math.Min(confidence, UnsureConfidence);
         return true;
+    }
+
+    static int FindUnpunctuatedSplitPoint(ReadOnlySpan<char> text, int segmentStart, int limit)
+    {
+        Span<int> tokenStarts = stackalloc int[200];
+        Span<int> tokenOffsets = stackalloc int[200];
+        var tokenCount = 0;
+        var pos = segmentStart;
+        var prevEnd = segmentStart;
+        var proseChars = 0;
+        while (TryNextToken(text, ref pos, out var token, out var start))
+        {
+            if (start >= limit)
+                break;
+            if (start > prevEnd && text[prevEnd..start].Contains('\n'))
+                break;
+            prevEnd = pos;
+
+            if (!IsIgnoredToken(token) && !HasDigit(token))
+            {
+                if (tokenCount < tokenStarts.Length)
+                {
+                    tokenStarts[tokenCount] = start;
+                    tokenOffsets[tokenCount] = proseChars;
+                    tokenCount++;
+                }
+                proseChars += (proseChars > 0 ? 1 : 0) + Math.Min(token.Length, PieceChars);
+            }
+
+            if (EndsSentence(token))
+                break;
+        }
+        if (proseChars < 100)
+            return int.MaxValue;
+
+        var target = proseChars / 2;
+        for (var i = 1; i < tokenCount; i++)
+        {
+            if (tokenOffsets[i] >= target)
+                return tokenStarts[i];
+        }
+        return int.MaxValue;
+    }
+
+    static bool IsNonSpacingMark(char c) =>
+        c >= '\u0300' && CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
+
+    static bool NeedsFormC(ReadOnlySpan<char> token)
+    {
+        var hasComposableMark = false;
+        for (var i = 0; i < token.Length; i++)
+        {
+            var c = token[i];
+            if (char.IsSurrogate(c))
+            {
+                if (char.IsHighSurrogate(c) && i + 1 < token.Length && char.IsLowSurrogate(token[i + 1]))
+                    i++;
+                else
+                    return false;
+                continue;
+            }
+            if (c is '\uFFFE' or '\uFFFF')
+                return false;
+            if (hasComposableMark) continue;
+            // Arabic tashkeel (vowel/cantillation marks other than U+0653..U+0655 maddah/hamza) never compose in FormC.
+            if (c is (>= '\u064B' and <= '\u0652') or (>= '\u0656' and <= '\u065F') or '\u0670')
+                continue;
+            if (IsNonSpacingMark(c))
+                hasComposableMark = true;
+        }
+        return hasComposableMark;
+    }
+
+    static bool EndsSentence(ReadOnlySpan<char> token)
+    {
+        var end = token.Length - 1;
+        while (end >= 0 && token[end] is '"' or '\'' or ')' or ']' or '}' or '»' or '”' or '“' or '’' or '‘')
+            end--;
+        return end >= 0 && token[end] is '.' or '!' or '?' or ';' or '؟' or '؛' or '۔' or '…';
     }
 
     static bool HasDigit(ReadOnlySpan<char> token)
@@ -398,11 +595,10 @@ public static partial class LocalLanguageDetector
         return hasLetter;
     }
 
-    static void ClosePiece(LanguageTable table, Span<int> piece, Span<int> total, Span<int> gaps)
+    static void ClosePiece(LanguageTable table, Span<int> piece, Span<int> gaps, Span<ulong> seenPiece)
     {
         table.KeepGaps(piece, table.Best(piece).Language, gaps);
-        for (var i = 0; i < piece.Length; i++)
-            total[i] += piece[i];
         piece.Clear();
+        seenPiece.Clear();
     }
 }
