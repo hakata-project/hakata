@@ -92,7 +92,7 @@ public sealed partial class QuickTranslateViewModel
 
         if (primary && shift && key == ShortcutKey.K)
         {
-            if (HasContext && HasSource) AppendToContextCommand.Execute(null);
+            if (HasContext && HasNonBlankSource) AppendToContextCommand.Execute(null);
             else UseAsContextCommand.Execute(null);
             return true;
         }

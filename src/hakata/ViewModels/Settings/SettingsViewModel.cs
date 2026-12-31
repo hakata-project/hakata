@@ -555,56 +555,79 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     string? globalHotkeyDisplayDraft;
     bool settingGlobalHotkeyDisplay;
+    string? contextHotkeyDisplayDraft;
+    bool settingContextHotkeyDisplay;
+
+    string FormatHotkeyDisplay(string? draft, string canonical) =>
+        draft ?? (IsMacOs ? GlobalHotkeyParser.FormatDisplay(canonical, isMacOs: true) : canonical);
+
+    void SetHotkeyDisplay(
+        string? value,
+        string currentCanonical,
+        Action<string> setCanonical,
+        ref string? draft,
+        ref bool setting,
+        string displayPropertyName)
+    {
+        var raw = value ?? "";
+        var parsedCanonical = IsMacOs && GlobalHotkeyParser.TryParse(raw, out var binding, out _) && binding is not null
+            ? binding.Canonical
+            : raw;
+        if (string.Equals(FormatHotkeyDisplay(draft, currentCanonical), raw, StringComparison.Ordinal) &&
+            string.Equals(currentCanonical, parsedCanonical, StringComparison.Ordinal))
+            return;
+
+        setting = true;
+        try
+        {
+            draft = raw;
+            setCanonical(parsedCanonical);
+        }
+        finally
+        {
+            setting = false;
+        }
+        OnPropertyChanged(displayPropertyName);
+    }
+
+    void CommitHotkeyDisplay(ref string? draft, string displayPropertyName)
+    {
+        if (draft is null)
+            return;
+        draft = null;
+        OnPropertyChanged(displayPropertyName);
+    }
+
+    void HandleCanonicalHotkeyChanged(ref string? draft, bool setting, string displayPropertyName)
+    {
+        if (!setting)
+            draft = null;
+        OnPropertyChanged(displayPropertyName);
+    }
 
     public string GlobalHotkeyDisplay
     {
-        get => globalHotkeyDisplayDraft ?? (IsMacOs ? GlobalHotkeyParser.FormatDisplay(GlobalHotkey, isMacOs: true) : GlobalHotkey);
-        set
-        {
-            var raw = value ?? "";
-            var parsedCanonical = IsMacOs && GlobalHotkeyParser.TryParse(raw, out var binding, out _) && binding is not null
-                ? binding.Canonical
-                : raw;
-            if (string.Equals(GlobalHotkeyDisplay, raw, StringComparison.Ordinal) &&
-                string.Equals(GlobalHotkey, parsedCanonical, StringComparison.Ordinal))
-                return;
-
-            settingGlobalHotkeyDisplay = true;
-            try
-            {
-                globalHotkeyDisplayDraft = raw;
-                GlobalHotkey = parsedCanonical;
-            }
-            finally
-            {
-                settingGlobalHotkeyDisplay = false;
-            }
-            OnPropertyChanged(nameof(GlobalHotkeyDisplay));
-        }
+        get => FormatHotkeyDisplay(globalHotkeyDisplayDraft, GlobalHotkey);
+        set => SetHotkeyDisplay(value, GlobalHotkey, v => GlobalHotkey = v, ref globalHotkeyDisplayDraft, ref settingGlobalHotkeyDisplay, nameof(GlobalHotkeyDisplay));
     }
 
-    internal void CommitGlobalHotkeyDisplay()
-    {
-        if (globalHotkeyDisplayDraft is null)
-            return;
-        globalHotkeyDisplayDraft = null;
-        OnPropertyChanged(nameof(GlobalHotkeyDisplay));
-    }
+    internal void CommitGlobalHotkeyDisplay() =>
+        CommitHotkeyDisplay(ref globalHotkeyDisplayDraft, nameof(GlobalHotkeyDisplay));
 
-    partial void OnGlobalHotkeyChanged(string value)
-    {
-        if (!settingGlobalHotkeyDisplay)
-            globalHotkeyDisplayDraft = null;
-        OnPropertyChanged(nameof(GlobalHotkeyDisplay));
-    }
+    partial void OnGlobalHotkeyChanged(string value) =>
+        HandleCanonicalHotkeyChanged(ref globalHotkeyDisplayDraft, settingGlobalHotkeyDisplay, nameof(GlobalHotkeyDisplay));
 
     public string ContextHotkeyDisplay
     {
-        get => GlobalHotkeyParser.FormatDisplay(ContextHotkey, IsMacOs);
-        set => ContextHotkey = value ?? "";
+        get => FormatHotkeyDisplay(contextHotkeyDisplayDraft, ContextHotkey);
+        set => SetHotkeyDisplay(value, ContextHotkey, v => ContextHotkey = v, ref contextHotkeyDisplayDraft, ref settingContextHotkeyDisplay, nameof(ContextHotkeyDisplay));
     }
 
-    partial void OnContextHotkeyChanged(string value) => OnPropertyChanged(nameof(ContextHotkeyDisplay));
+    internal void CommitContextHotkeyDisplay() =>
+        CommitHotkeyDisplay(ref contextHotkeyDisplayDraft, nameof(ContextHotkeyDisplay));
+
+    partial void OnContextHotkeyChanged(string value) =>
+        HandleCanonicalHotkeyChanged(ref contextHotkeyDisplayDraft, settingContextHotkeyDisplay, nameof(ContextHotkeyDisplay));
 
     [RelayCommand]
     void ClearContextHotkey() => ContextHotkey = "";

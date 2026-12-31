@@ -220,10 +220,13 @@
       </Border>
 
       <!-- Compact editable source -->
-      <Border Grid.Row="2"
+      <Border x:Name="SourceSectionBorder" Grid.Row="2"
               BorderBrush="{DynamicResource LineSoft}"
               BorderThickness="0,0,0,1"
               Padding="12,8">
+        <ScrollViewer x:Name="SourceSectionScroll"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
         <Grid RowDefinitions="Auto,Auto,Auto">
           <!-- The text the source belongs to; goes to the model with every translation -->
           <Border x:Name="ContextRow" Grid.Row="0"
@@ -239,6 +242,7 @@
                              Grid.Column="1"
                              Text="{Binding ContextLanguageLabel}"
                              IsVisible="{Binding HasContextLanguage}"
+                             Background="{DynamicResource PageBg}"
                              Foreground="{DynamicResource TextMuted}"
                              Margin="6,0,0,0"
                              VerticalAlignment="Center"/>
@@ -359,7 +363,8 @@
                              IsVisible="{Binding ShowContextTranslatingPlaceholder}"
                              FontSize="11" FontStyle="Italic"
                              Foreground="{DynamicResource TextFaint}"/>
-                  <ScrollViewer MaxHeight="72"
+                  <ScrollViewer x:Name="ContextTranslationScroll"
+                                MaxHeight="72"
                                 HorizontalScrollBarVisibility="Disabled"
                                 IsVisible="{Binding ShowContextTranslationBody}">
                     <SelectableTextBlock x:Name="ContextTranslationText"
@@ -462,6 +467,7 @@
                          Foreground="{DynamicResource AccentForeground}"/>
           </WrapPanel>
         </Grid>
+        </ScrollViewer>
       </Border>
 
       <!-- Secret / token protection banner -->

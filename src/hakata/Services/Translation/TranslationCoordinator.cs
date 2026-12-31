@@ -15,6 +15,9 @@ namespace Hakata.Services;
 /// <see cref="IsTooShort"/> tells that the text, or a part of a split one, came back much shorter than its source.</summary>
 public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false, bool IsTooShort = false);
 
+/// <summary>A finished context translation with truncation, short-answer, and resolved target metadata.</summary>
+public sealed record ContextTranslationOutcome(string Output, TimeSpan Elapsed, bool Truncated = false, bool IsTooShort = false, string TargetIso = "");
+
 /// <summary>Thrown when a multi-chunk translation fails on chunk 2+, carrying the already-billed usage, the partial output
 /// and the history entry it was saved to, if any.</summary>
 public sealed class ChunkTranslationException(
@@ -124,7 +127,7 @@ public sealed class TranslationCoordinator(
     internal int? MaxChunkChars { get; set; }
     internal bool? IsMidnight { get; set; }
 
-    public Task<string> TranslateContextAsync(
+    public Task<ContextTranslationOutcome> TranslateContextAsync(
         string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected = null,
         Func<string, string>? resolveTarget = null,
@@ -137,6 +140,13 @@ public sealed class TranslationCoordinator(
             try
             {
                 var ct = runCts.Token;
+                var started = DateTime.UtcNow;
+                var runTemperature = AppSettings.ClampTemperature(settings.Temperature);
+                var runMaxTokens = settings.MaxTokens;
+                var effectiveOptions = (optionsOverride ?? settings.Options).Snapshot().WithLimits(runTemperature, runMaxTokens);
+                if (effectiveOptions.ReferenceText.Length > 0)
+                    effectiveOptions = effectiveOptions.WithReferenceText("");
+
                 var resolvedFrom = from;
                 if (from == "auto")
                 {
@@ -153,17 +163,73 @@ public sealed class TranslationCoordinator(
 
                 ct.ThrowIfCancellationRequested();
 
-                var effectiveOptions = optionsOverride ?? settings.Options;
-                if (effectiveOptions.ReferenceText.Length > 0)
-                    effectiveOptions = effectiveOptions.WithReferenceText("");
+                var threshold = ChunkThreshold ?? settings.ChunkThresholdFor(mainRoute);
+                var isLocal = SecretGuard.IsLocalEndpoint(mainRoute.BaseUrl);
+                var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold, text, isLocal);
+                IReadOnlyList<TextChunk> chunks = threshold > 0 && text.Length > threshold
+                    ? TextChunker.Split(text, maxChunkChars)
+                    : [new TextChunk(text, "")];
 
-                var (output, usage, _) = await StreamBilledAsync(
-                    (onUsage, onCut) => routeOverride is not null
-                        ? provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, routeOverride, ct, onUsage, onCut)
-                        : provider.TranslateAsync(text, resolvedFrom, to, effectiveOptions, tier, ct, onUsage, onCut),
-                    text, mainRoute, onText, ct);
-                Commit(text, output, resolvedFrom, to, usage, saveToHistory: false, route: mainRoute);
-                return output;
+                if (chunks.Count == 1)
+                {
+                    var (output, usage, isCut) = await StreamBilledAsync(
+                        (onUsage, onCut) => provider.TranslateWithRouteAsync(text, resolvedFrom, to, effectiveOptions, tier, mainRoute, ct, onUsage, onCut),
+                        text, mainRoute, onText, ct);
+                    Commit(text, output, resolvedFrom, to, usage, saveToHistory: false, route: mainRoute);
+                    return new ContextTranslationOutcome(output, DateTime.UtcNow - started, isCut, TextRules.IsTooShort(text, output), to);
+                }
+
+                var glued = new StringBuilder();
+                var completedPrefix = "";
+                var isAnyCut = false;
+                var isTooShort = false;
+                var totalUsage = new TokenUsage(0, 0, Estimated: false);
+                var hasCompletedUsage = false;
+                string? prevSourceTail = null;
+                string? prevTranslationTail = null;
+                try
+                {
+                    for (var i = 0; i < chunks.Count; i++)
+                    {
+                        var chunk = chunks[i];
+                        var sepBefore = i > 0 ? chunks[i - 1].SeparatorAfter : "";
+                        var sourceBefore = i > 0 ? chunks[i - 1].Text : "";
+                        if (TextRules.HasNothingToTranslate(chunk.Text))
+                        {
+                            var passthrough = TextRules.StripHidden(chunk.Text);
+                            TextChunker.AppendChunk(glued, passthrough, sepBefore, sourceBefore, chunk.Text);
+                            completedPrefix = glued.ToString();
+                            continue;
+                        }
+
+                        ct.ThrowIfCancellationRequested();
+                        var context = new ChunkContext(i, chunks.Count, prevSourceTail, prevTranslationTail);
+                        var (chunkOutput, chunkUsage, chunkCut) = await StreamBilledAsync(
+                            (onUsage, onCut) => provider.TranslateChunkWithRouteAsync(
+                                chunk.Text, resolvedFrom, to, effectiveOptions, tier, context, mainRoute, ct, onUsage, onCut),
+                            chunk.Text, mainRoute,
+                            soFar => onText(TextChunker.FormatProgress(completedPrefix, soFar, sepBefore, sourceBefore, chunk.Text)),
+                            ct);
+                        totalUsage = totalUsage.Add(chunkUsage);
+                        hasCompletedUsage = true;
+                        isAnyCut |= chunkCut;
+                        isTooShort |= TextRules.IsTooShort(chunk.Text, chunkOutput);
+                        TextChunker.AppendChunk(glued, chunkOutput, sepBefore, sourceBefore, chunk.Text);
+                        completedPrefix = glued.ToString();
+                        prevSourceTail = TextChunker.Tail(chunk.Text);
+                        prevTranslationTail = TextChunker.Tail(chunkOutput);
+                    }
+                }
+                catch
+                {
+                    if (hasCompletedUsage)
+                        history.Pending.AddUsage(totalUsage, mainRoute);
+                    throw;
+                }
+
+                onText(completedPrefix);
+                Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory: false, route: mainRoute);
+                return new ContextTranslationOutcome(completedPrefix, DateTime.UtcNow - started, isAnyCut, isTooShort, to);
             }
             catch (Exception ex) when (ex is not SameLanguageException && !runCts.IsCancellationRequested)
             {

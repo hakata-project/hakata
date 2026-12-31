@@ -3033,4 +3033,69 @@ public partial class SelfTest
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [AvaloniaFact]
+    public void GlobalHotkeyService_DualHotkeyFailure_JoinsBothErrorsAndDetachesFailedX11ContextBackend()
+    {
+        var mainBackend = new LinuxX11Tests.FakeX11Backend { GrabResult = false };
+        var ctxBackend1 = new LinuxX11Tests.FakeX11Backend { GrabResult = false };
+        var settings = new AppSettings
+        {
+            PersistenceDisabled = true,
+            OnboardingCompleted = true,
+            GlobalHotkeyEnabled = true,
+            GlobalHotkey = "Ctrl+Alt+T",
+            ContextHotkey = "Ctrl+Alt+J",
+        };
+        var host = new Window { Width = 200, Height = 120 };
+        host.Show();
+        try
+        {
+            var created = 0;
+            using var service = new GlobalHotkeyService(
+                new SettingsService(settings),
+                macOsPermissions: null,
+                isNativeWaylandOverride: () => false,
+                createWaylandDataControl: null,
+                createPortalClient: null,
+                desktopIntegration: null,
+                shellBridge: null,
+                createX11Backend: () => created++ == 0 ? mainBackend : ctxBackend1,
+                isX11Override: () => true);
+
+            service.Attach(host);
+            Assert.NotNull(service.RegistrationError);
+            Assert.Contains("Ctrl+Alt+T", service.RegistrationError);
+            Assert.Contains("Ctrl+Alt+J", service.RegistrationError);
+            Assert.True(ctxBackend1.Disposed);
+
+            // Successful grab keeps context backend alive; invalid ContextHotkey detaches it cleanly.
+            var mainBackend2 = new LinuxX11Tests.FakeX11Backend { GrabResult = true };
+            var ctxBackend2 = new LinuxX11Tests.FakeX11Backend { GrabResult = true };
+            var created2 = 0;
+            using var service2 = new GlobalHotkeyService(
+                new SettingsService(settings),
+                macOsPermissions: null,
+                isNativeWaylandOverride: () => false,
+                createWaylandDataControl: null,
+                createPortalClient: null,
+                desktopIntegration: null,
+                shellBridge: null,
+                createX11Backend: () => created2++ == 0 ? mainBackend2 : ctxBackend2,
+                isX11Override: () => true);
+
+            service2.Attach(host);
+            Assert.Null(service2.RegistrationError);
+            Assert.False(ctxBackend2.Disposed);
+
+            settings.ContextHotkey = "NotAValidShortcut";
+            service2.ApplySettings();
+            Assert.True(ctxBackend2.Disposed);
+            Assert.False(string.IsNullOrWhiteSpace(service2.RegistrationError));
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
 }

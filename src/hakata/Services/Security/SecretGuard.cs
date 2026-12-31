@@ -253,17 +253,24 @@ public static partial class SecretGuard
     }
 
     /// <summary>Replaces detected secret spans in <paramref name="text"/> with <see cref="MaskText"/>.</summary>
-    public static string Mask(string text, SecretDetection? detection = null, SecretGuardOptions? options = null)
+    public static string Mask(string text, SecretDetection? detection = null, SecretGuardOptions? options = null) =>
+        MaskWithLocations(text, detection, options).MaskedText;
+
+    /// <summary>Replaces detected secret spans in <paramref name="text"/> with <see cref="MaskText"/>,
+    /// returning the masked text together with the start index of each inserted mask token.</summary>
+    internal static (string MaskedText, IReadOnlyList<int> MaskStarts) MaskWithLocations(
+        string text, SecretDetection? detection = null, SecretGuardOptions? options = null)
     {
         if (string.IsNullOrEmpty(text))
-            return text ?? "";
+            return (text ?? "", []);
 
         detection ??= Detect(text, options);
         if (detection?.Spans is not { Count: > 0 } spans)
-            return text;
+            return (text, []);
 
         var ordered = MergeSpans(spans);
         var sb = new StringBuilder(text.Length);
+        var maskStarts = new List<int>(ordered.Count);
         var cursor = 0;
         foreach (var span in ordered)
         {
@@ -271,11 +278,12 @@ public static partial class SecretGuard
                 continue;
             var end = Math.Min(text.Length, span.Start + span.Length);
             sb.Append(text, cursor, span.Start - cursor);
+            maskStarts.Add(sb.Length);
             sb.Append(MaskText);
             cursor = end;
         }
         sb.Append(text, cursor, text.Length - cursor);
-        return sb.ToString();
+        return (sb.ToString(), maskStarts);
     }
 
     /// <summary>

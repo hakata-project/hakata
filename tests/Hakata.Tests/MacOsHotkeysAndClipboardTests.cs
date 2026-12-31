@@ -655,4 +655,36 @@ public sealed class MacOsHotkeysAndClipboardTests : SelfTestBase
         public Task<bool> TriggerInsightsShortcutAsync() { TriggerInsightsCalls++; return Task.FromResult(true); }
         public Task OpenSettingsAsync() { OpenSettingsCalls++; return Task.CompletedTask; }
     }
+
+    [Fact]
+    public void SettingsViewModel_ContextHotkeyDisplay_CanonicalizesMacOsModifiers()
+    {
+        WithTempHome(_ =>
+        {
+            var settingsService = new SettingsService(SettingsService.Load());
+            using var http = new System.Net.Http.HttpClient();
+            using var vm = new SettingsViewModel(settingsService, http, isMacOsOverride: true);
+
+            vm.ContextHotkeyDisplay = "Cmd+Option+J";
+            Assert.Equal("Cmd+Option+J", vm.ContextHotkeyDisplay);
+            Assert.Equal("Alt+Win+J", vm.ContextHotkey);
+            vm.CommitContextHotkeyDisplay();
+            Assert.Equal(GlobalHotkeyParser.FormatDisplay("Alt+Win+J", isMacOs: true), vm.ContextHotkeyDisplay);
+
+            // External canonical assignment clears any pending display draft.
+            vm.ContextHotkeyDisplay = "cmd+k";
+            Assert.Equal("cmd+k", vm.ContextHotkeyDisplay);
+            vm.ContextHotkey = "Ctrl+Alt+K";
+            Assert.Equal(GlobalHotkeyParser.FormatDisplay("Ctrl+Alt+K", isMacOs: true), vm.ContextHotkeyDisplay);
+            vm.CommitContextHotkeyDisplay(); // no-op when draft is already null
+            Assert.Equal(GlobalHotkeyParser.FormatDisplay("Ctrl+Alt+K", isMacOs: true), vm.ContextHotkeyDisplay);
+
+            using var nonMacVm = new SettingsViewModel(settingsService, http, isMacOsOverride: false);
+            nonMacVm.ContextHotkeyDisplay = "Ctrl+Alt+J";
+            Assert.Equal("Ctrl+Alt+J", nonMacVm.ContextHotkey);
+            Assert.Equal("Ctrl+Alt+J", nonMacVm.ContextHotkeyDisplay);
+            nonMacVm.CommitContextHotkeyDisplay();
+            Assert.Equal("Ctrl+Alt+J", nonMacVm.ContextHotkeyDisplay);
+        });
+    }
 }

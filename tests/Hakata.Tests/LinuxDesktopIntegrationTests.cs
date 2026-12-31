@@ -1480,6 +1480,404 @@ public sealed class LinuxDesktopIntegrationTests : SelfTestBase
     }
 
     [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandShortcutsChanged_HandlesContextRemovalAndDuplicateCollision()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "Ctrl+Alt+J",
+            };
+            var settingsService = new SettingsService(settings);
+            var transport = new RecordingShortcutsTransport();
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var service = new GlobalHotkeyService(
+                settingsService,
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(transport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                service.Attach(host);
+                await WaitFor(() => service.IsWaylandHotkeyBound && service.ActiveWaylandContextHotkey == "Ctrl+Alt+J");
+
+                var sessionPath = new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{transport.CreateSessionCount}");
+
+                // Case A: Desktop unassigns context shortcut (empty trigger description).
+                transport.RaiseShortcutsChanged(sessionPath, [
+                    transport.BoundRequests[^1][0],
+                    transport.BoundRequests[^1][1] with { TriggerDescription = "" },
+                ]);
+                await WaitFor(() => service.RegistrationError == Loc.T("Services_Hotkey_WaylandNoContextKeys", "Ctrl+Alt+J"));
+                Assert.True(service.NeedsWaylandContextRebind(settings.ContextHotkey));
+
+                // Case B: Desktop binds context shortcut to the same key as main shortcut -> must report collision, not clear error.
+                transport.RaiseShortcutsChanged(sessionPath, [
+                    transport.BoundRequests[^1][0] with { TriggerDescription = "Ctrl+Alt+T" },
+                    transport.BoundRequests[^1][1] with { TriggerDescription = "Ctrl+Alt+T" },
+                ]);
+                await WaitFor(() => service.RegistrationError == Loc.T("Services_Hotkey_WaylandDesktopKeptShortcut", "Ctrl+Alt+T", "Ctrl+Alt+J"));
+                Assert.Equal("Ctrl+Alt+J", settings.ContextHotkey);
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandNeedsRebindOnEmptyTrigger_AndSuspendResumePreservesContextWarning()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "Ctrl+Alt+J",
+            };
+            var settingsService = new SettingsService(settings);
+            var mainId = XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId;
+            var contextId = XdgPortalGlobalShortcutsClient.ContextShortcutId;
+            var transport = new RecordingShortcutsTransport
+            {
+                PortalVersion = 2,
+                OnListShortcuts = _ => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", ""),
+                ]),
+                OnBindShortcuts = (_, _) => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", ""),
+                ]),
+            };
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var service = new GlobalHotkeyService(
+                settingsService,
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(transport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                service.Attach(host);
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+
+                // Even before any forceRebind error, an explicit empty context trigger "" must require rebind.
+                Assert.Null(service.RegistrationError);
+                Assert.True(service.NeedsWaylandContextRebind("Ctrl+Alt+J"));
+
+                // Force a context rebind on Portal v2 -> sets ContextRebindPendingViaDialog = true.
+                service.RequestWaylandRebind();
+                service.ApplySettings();
+                await WaitFor(() => transport.ConfigureShortcutsCount >= 1 && service.NeedsWaylandContextRebind("Ctrl+Alt+J"));
+
+                // Suspend (e.g. open hotkey recorder) and Resume (press Esc without changing) must NOT lose pending rebind.
+                service.SuspendHotkey();
+                await WaitFor(() => !service.IsWaylandHotkeyBound);
+                service.ResumeHotkey();
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+                Assert.True(service.NeedsWaylandContextRebind("Ctrl+Alt+J"));
+
+                // Also verify Suspend -> Resume preserves waylandContextError when keys remain unassigned on v1 portal.
+                transport.PortalVersion = 1;
+                service.RequestWaylandRebind();
+                service.ApplySettings();
+                await WaitFor(() => service.RegistrationError == Loc.T("Services_Hotkey_WaylandNoContextKeys", "Ctrl+Alt+J"));
+
+                service.SuspendHotkey();
+                await WaitFor(() => !service.IsWaylandHotkeyBound);
+                service.ResumeHotkey();
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+                await WaitFor(() => service.RegistrationError == Loc.T("Services_Hotkey_WaylandNoContextKeys", "Ctrl+Alt+J"));
+
+                // Portal v2 with a mismatched context trigger ("Ctrl+Alt+X" vs requested "Ctrl+Alt+J"):
+                // Suspend -> Resume while ContextRebindPendingViaDialog is active must NOT overwrite settings.ContextHotkey.
+                transport.PortalVersion = 2;
+                transport.OnListShortcuts = _ => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", "Ctrl+Alt+X"),
+                ]);
+                transport.OnBindShortcuts = (_, _) => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                    new PortalShortcutInfo(contextId, "Context", "Ctrl+Alt+X"),
+                ]);
+                service.RequestWaylandRebind();
+                service.ApplySettings();
+                await WaitFor(() => service.IsWaylandHotkeyBound && service.ActiveWaylandContextHotkey == "Ctrl+Alt+X");
+                Assert.Equal("Ctrl+Alt+J", settings.ContextHotkey);
+
+                service.SuspendHotkey();
+                await WaitFor(() => !service.IsWaylandHotkeyBound);
+                service.ResumeHotkey();
+                await WaitFor(() => service.IsWaylandHotkeyBound && service.ActiveWaylandContextHotkey == "Ctrl+Alt+X");
+                Assert.Equal("Ctrl+Alt+J", settings.ContextHotkey);
+                Assert.True(service.NeedsWaylandContextRebind(settings.ContextHotkey));
+
+                // A second Suspend -> Resume cycle must STILL preserve ContextRebindPendingViaDialog and not overwrite ContextHotkey.
+                service.SuspendHotkey();
+                await WaitFor(() => !service.IsWaylandHotkeyBound);
+                service.ResumeHotkey();
+                await WaitFor(() => service.IsWaylandHotkeyBound && service.ActiveWaylandContextHotkey == "Ctrl+Alt+X");
+                Assert.Equal("Ctrl+Alt+J", settings.ContextHotkey);
+                Assert.True(service.NeedsWaylandContextRebind(settings.ContextHotkey));
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandShortcutsChanged_PreservesHyprlandNullTriggersAndInvalidParseError()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var mainId = XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId;
+            var contextId = XdgPortalGlobalShortcutsClient.ContextShortcutId;
+
+            // Case 1: Hyprland omits TriggerDescription (null) for both shortcuts -> must not raise a false missing-keys error.
+            var hyprSettings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "Ctrl+Alt+J",
+            };
+            var hyprTransport = new RecordingShortcutsTransport
+            {
+                OnListShortcuts = _ => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", null),
+                    new PortalShortcutInfo(contextId, "Context", null),
+                ]),
+                OnBindShortcuts = (_, _) => (0u, [
+                    new PortalShortcutInfo(mainId, "Quick translate", null),
+                    new PortalShortcutInfo(contextId, "Context", null),
+                ]),
+            };
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var hyprService = new GlobalHotkeyService(
+                new SettingsService(hyprSettings),
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(hyprTransport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                hyprService.Attach(host);
+                await WaitFor(() => hyprService.IsWaylandHotkeyBound);
+                Assert.Null(hyprService.RegistrationError);
+
+                var hyprSession = new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{hyprTransport.CreateSessionCount}");
+                hyprTransport.RaiseShortcutsChanged(hyprSession, [
+                    new PortalShortcutInfo(mainId, "Quick translate", null),
+                    new PortalShortcutInfo(contextId, "Context", null),
+                ]);
+                Pump(4);
+                await Task.Delay(30, ct);
+                Pump(4);
+                Assert.Null(hyprService.RegistrationError);
+
+                // Case 2: Invalid ContextHotkey parse error must NOT be overwritten by WaylandNoContextKeys on ShortcutsChanged.
+                var invalidSettings = new AppSettings
+                {
+                    PersistenceDisabled = false,
+                    OnboardingCompleted = true,
+                    GlobalHotkeyEnabled = true,
+                    GlobalHotkey = "Ctrl+Alt+T",
+                    ContextHotkey = "NotAValidShortcut",
+                };
+                var invalidTransport = new RecordingShortcutsTransport();
+                using var invalidService = new GlobalHotkeyService(
+                    new SettingsService(invalidSettings),
+                    isNativeWaylandOverride: () => true,
+                    createWaylandDataControl: CreateDummyWaylandDataControl,
+                    createPortalClient: () => new XdgPortalGlobalShortcutsClient(invalidTransport, _ => { }));
+
+                invalidService.Attach(host);
+                await WaitFor(() => invalidService.IsWaylandHotkeyBound && !string.IsNullOrEmpty(invalidService.RegistrationError));
+                var expectedParseError = invalidService.RegistrationError!;
+                Assert.NotEqual(Loc.T("Services_Hotkey_WaylandNoContextKeys", "NotAValidShortcut"), expectedParseError);
+
+                var invalidSession = new ObjectPath($"/org/freedesktop/portal/desktop/session/_1_99/sess_{invalidTransport.CreateSessionCount}");
+                invalidTransport.RaiseShortcutsChanged(invalidSession, [
+                    new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+T"),
+                ]);
+                Pump(4);
+                await Task.Delay(30, ct);
+                Pump(4);
+                Assert.Equal(expectedParseError, invalidService.RegistrationError);
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandDualDesktopKeptAndContextError_JoinsBothErrors()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var mainId = XdgPortalGlobalShortcutsClient.QuickTranslateShortcutId;
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "NotAValidShortcut",
+            };
+            var settingsService = new SettingsService(settings);
+            var transport = new RecordingShortcutsTransport
+            {
+                PortalVersion = 1,
+                OnListShortcuts = _ => (0u, [new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+X")]),
+                OnBindShortcuts = (_, _) => (0u, [new PortalShortcutInfo(mainId, "Quick translate", "Ctrl+Alt+X")]),
+            };
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var service = new GlobalHotkeyService(
+                settingsService,
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(transport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                service.Attach(host);
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+
+                // Force rebind to a new main shortcut that v1 portal refuses to change -> DesktopKeptExistingShortcut
+                // while ContextHotkey is invalid -> RegistrationError must join BOTH errors.
+                settings.GlobalHotkey = "Ctrl+Alt+Y";
+                service.RequestWaylandRebind();
+                service.ApplySettings();
+                await WaitFor(() => service.WaylandPortalFailureKind == PortalRegistrationFailureKind.DesktopKeptExistingShortcut);
+
+                Assert.NotNull(service.RegistrationError);
+                Assert.Contains("Ctrl+Alt+Y", service.RegistrationError);
+                Assert.Contains("\n", service.RegistrationError);
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task GlobalHotkeyService_WaylandInvalidContextHotkey_SurfacesParseError()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await WithTempHomeAsync(async _ =>
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = false,
+                OnboardingCompleted = true,
+                GlobalHotkeyEnabled = true,
+                GlobalHotkey = "Ctrl+Alt+T",
+                ContextHotkey = "NotAValidShortcut",
+            };
+            var settingsService = new SettingsService(settings);
+            var transport = new RecordingShortcutsTransport();
+            var host = new Window { Width = 200, Height = 120 };
+            host.Show();
+            Pump(4);
+            using var service = new GlobalHotkeyService(
+                settingsService,
+                isNativeWaylandOverride: () => true,
+                createWaylandDataControl: CreateDummyWaylandDataControl,
+                createPortalClient: () => new XdgPortalGlobalShortcutsClient(transport, _ => { }));
+
+            async Task WaitFor(Func<bool> condition)
+            {
+                for (var i = 0; i < 300 && !condition(); i++)
+                {
+                    Pump(1);
+                    await Task.Delay(10, ct);
+                }
+                Assert.True(condition());
+            }
+
+            try
+            {
+                service.Attach(host);
+                await WaitFor(() => service.IsWaylandHotkeyBound);
+                await WaitFor(() => !string.IsNullOrEmpty(service.RegistrationError));
+                Assert.False(string.IsNullOrWhiteSpace(service.RegistrationError));
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [AvaloniaFact]
     public async Task GlobalHotkeyService_WaylandReEnablingAfterDisabledStartup_RebindsPersistedShortcut()
     {
         var ct = TestContext.Current.CancellationToken;

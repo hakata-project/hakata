@@ -283,6 +283,8 @@ public sealed class XdgPortalGlobalShortcutsClient : IAsyncDisposable, IDisposab
     /// <summary>A portal v2 dialog was opened so the user can change the context shortcut there.</summary>
     public bool ContextRebindPendingViaDialog { get; private set; }
 
+    internal void RestoreContextRebindPendingViaDialog() => ContextRebindPendingViaDialog = true;
+
     /// <summary>The desktop names keys for the context shortcut. KDE and GNOME answer without them
     /// when the user has declined the keys in their dialog.</summary>
     public bool HasContextKeys =>

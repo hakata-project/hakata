@@ -324,16 +324,19 @@ internal sealed class QuickTranslateCoordinator
             CancelActivePastes();
             quickToast?.Close();
             quickToast = null;
-            if (trigger.AsContext && openPopup.DataContext is QuickTranslateViewModel openVm)
+            if (openPopup.DataContext is QuickTranslateViewModel openVm)
             {
-                if (openPopup.IsActive && !openVm.HasContext && !string.IsNullOrWhiteSpace(openVm.SourceText))
-                    openVm.UseAsContextCommand.Execute(null);
-                else if (openPopup.IsActive || openVm.IsPinned)
+                if (trigger.ShellWindowId is > 0 && openVm.IsPinned) // Wayland: pressed in another app, so the reply goes there
+                    RememberTarget(openVm, trigger);
+                if (trigger.AsContext)
                 {
-                    if (trigger.ShellWindowId is > 0) // Wayland: pressed in another app, so the reply goes there
-                        RememberTarget(openVm, trigger);
-                    openVm.LoadContext("", openVm.TargetWindow, preserveSession: true);
+                    if (openPopup.IsActive && !openVm.HasContext && !string.IsNullOrWhiteSpace(openVm.SourceText))
+                        openVm.UseAsContextCommand.Execute(null);
+                    else if (openPopup.IsActive || openVm.IsPinned)
+                        openVm.LoadContext("", openVm.TargetWindow, preserveSession: true);
                 }
+                if (trigger.ShellWindowId is > 0 || (trigger.ShellWindowId is null && !openPopup.IsActive))
+                    ApplyWaylandEmptySelectionHintIfNeeded(openVm, trigger, IsNativeWayland);
             }
             if (!string.IsNullOrWhiteSpace(trigger.ActivationToken))
                 WaylandActivationHelper.ActivateWindow(openPopup, trigger.ActivationToken);

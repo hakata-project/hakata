@@ -830,17 +830,30 @@ public static partial class TextChunker
     /// <summary>Returns up to <paramref name="maxChars"/> from the end of <paramref name="text"/>, aligned to a word boundary when possible.</summary>
     public static string Tail(string text, int maxChars = ContextTailChars)
     {
-        if (string.IsNullOrEmpty(text) || text.Length <= maxChars) return text;
+        var cut = TailStart(text, maxChars);
+        return cut == 0 ? text : text[cut..];
+    }
+
+    /// <summary>Returns the character offset in <paramref name="text"/> where <see cref="Tail"/> begins.</summary>
+    internal static int TailStart(string text, int maxChars = ContextTailChars)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length <= maxChars) return 0;
         var start = text.Length - maxChars;
         if (start > 0 && char.IsLowSurrogate(text[start]) && char.IsHighSurrogate(text[start - 1]))
             start++;
         var limit = Math.Min(text.Length, start + maxChars / 2);
+        var cut = start;
         for (var i = start; i < limit; i++)
         {
             if (char.IsWhiteSpace(text[i]))
-                return text[(i + 1)..].TrimStart();
+            {
+                cut = i + 1;
+                break;
+            }
         }
-        return text[start..].TrimStart();
+        while (cut < text.Length && char.IsWhiteSpace(text[cut]))
+            cut++;
+        return cut;
     }
 
     static void TrimEndWhitespace(StringBuilder sb)

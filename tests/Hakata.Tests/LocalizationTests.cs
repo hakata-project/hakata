@@ -973,4 +973,19 @@ public sealed class LocalizationTests : SelfTestBase
             host.Close();
         }
     }
+
+    [Fact]
+    public void Resx_GermanQuickTranslateModifiers_UseStrgConsistently()
+    {
+        var root = FindRepoRoot();
+        var de = ReadResx(Path.Combine(root, "src", "hakata", "Resources", "Strings.de.resx"));
+
+        var mixedCtrlKeys = de
+            .Where(kv => (kv.Key.StartsWith("Quick_", StringComparison.Ordinal) || kv.Key.StartsWith("VM_Quick_", StringComparison.Ordinal)) &&
+                         kv.Value.Contains("Ctrl+", StringComparison.Ordinal))
+            .Select(kv => kv.Key)
+            .ToList();
+
+        Assert.Empty(mixedCtrlKeys);
+    }
 }

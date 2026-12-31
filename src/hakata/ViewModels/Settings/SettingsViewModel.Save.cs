@@ -228,6 +228,7 @@ public sealed partial class SettingsViewModel
         savedUiLanguage = settings.UiLanguage;
         foreach (var row in Providers.Rows) row.CommitPriceBaseline();
         CommitGlobalHotkeyDisplay();
+        CommitContextHotkeyDisplay();
         baseline = CaptureSnapshot();
         IsDirty = false;
         CloseRequested?.Invoke(this, EventArgs.Empty);

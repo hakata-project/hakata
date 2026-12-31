@@ -13,13 +13,16 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Controls;
 using Hakata.Infrastructure;
 using Hakata.Models;
 using Hakata.Services;
 using Hakata.ViewModels;
 using Hakata.Views;
+using Material.Icons;
 using Xunit;
 
 namespace Hakata;
@@ -2578,4 +2581,1712 @@ public partial class SelfTest
             clipHost.Close();
         }
     }
+
+    sealed class RecordingContextProvider : ITranslationProvider
+    {
+        public readonly List<(string Text, string From, string To, TranslationOptions Options, ProviderRoute? Route, ChunkContext? Chunk)> Calls = [];
+        public int UnroutedTranslateCalls;
+        public Func<string, CancellationToken, Task<string>>? OnDetect;
+        public Func<string, string, string, TranslationOptions, ProviderRoute?, ChunkContext?, int, (string Output, bool Cut, TokenUsage? Usage, Exception? Error)>? OnTranslate;
+
+        int callIndex;
+
+        public IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            UnroutedTranslateCalls++;
+            return RunTranslate(text, from, to, options, routeOverride: null, chunk: null, ct, onUsage, onCut);
+        }
+
+        public IAsyncEnumerable<string> TranslateWithRouteAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ProviderRoute routeOverride, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+            RunTranslate(text, from, to, options, routeOverride, chunk: null, ct, onUsage, onCut);
+
+        public IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            UnroutedTranslateCalls++;
+            return RunTranslate(text, from, to, options, routeOverride: null, chunk: context, ct, onUsage, onCut);
+        }
+
+        public IAsyncEnumerable<string> TranslateChunkWithRouteAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, ChunkContext context, ProviderRoute routeOverride, CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+            RunTranslate(text, from, to, options, routeOverride, chunk: context, ct, onUsage, onCut);
+
+        async IAsyncEnumerable<string> RunTranslate(string text, string from, string to,
+            TranslationOptions options, ProviderRoute? routeOverride, ChunkContext? chunk,
+            [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage, Action<bool>? onCut)
+        {
+            var idx = ++callIndex;
+            Calls.Add((text, from, to, options, routeOverride, chunk));
+            await Task.Yield();
+            ct.ThrowIfCancellationRequested();
+
+            var (output, cut, usage, error) = OnTranslate is not null
+                ? OnTranslate(text, from, to, options, routeOverride, chunk, idx)
+                : ($"tr:{text}", false, new TokenUsage(10, 5, Estimated: false), null);
+
+            if (error is not null)
+                throw error;
+
+            if (usage is not null)
+                onUsage?.Invoke(usage);
+            if (cut)
+                onCut?.Invoke(true);
+            yield return output;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            OnDetect is not null ? OnDetect(text, ct) : Task.FromResult("ja");
+
+        public Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            OnDetect is not null ? OnDetect(text, ct) : Task.FromResult("ja");
+
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            throw new NotSupportedException();
+
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            throw new NotSupportedException();
+
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            throw new NotSupportedException();
+
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            throw new NotSupportedException();
+
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            throw new NotSupportedException();
+    }
+
+    sealed class InsightsCapableContextProvider(
+        TaskCompletionSource started,
+        TaskCompletionSource<List<WordInsight>> gate) : StubTranslationProvider
+    {
+        public override Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
+            Task.FromResult("ru");
+
+        public override async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier, [EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            yield return "明日七時に駅で会いましょう";
+        }
+
+        public override async Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to,
+            CancellationToken ct, Action<TokenUsage>? onUsage = null)
+        {
+            started.TrySetResult();
+            return await gate.Task.WaitAsync(ct);
+        }
+    }
+
+    static AppSettings QuickContextSettings(string? baseUrl = null) => new()
+    {
+        PersistenceDisabled = true,
+        Providers = [new ProviderConfig
+        {
+            Name = "P",
+            BaseUrl = baseUrl ?? "https://p.example.com/v1",
+            ApiKey = "k",
+            Model = "m-initial",
+            ModelPrices = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["m-initial"] = new ModelPrice { Input = 1.0, Output = 2.0 },
+            },
+        }],
+        TargetLang = "ru",
+        QuickTranslateTargetLang = "ru",
+        Transliteration = false,
+    };
+
+    [Fact]
+    public async Task QuickContext_TruncatedContextTranslation_WarnsAndKeepsRetryButton()
+    {
+        var settings = QuickContextSettings();
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, _, _, _, _, idx) => idx == 1
+                ? ("Частичный перевод контекста", true, new TokenUsage(100, 40, Estimated: false), null)
+                : ("Полный перевод всего контекста без обрыва", false, new TokenUsage(100, 80, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+
+        Assert.True(await vm.TranslateContextAsync());
+        Assert.Equal("Частичный перевод контекста", vm.ContextTranslation);
+        Assert.True(vm.HasContextTranslationError);
+        Assert.DoesNotContain("{0", vm.ContextTranslationError);
+        Assert.Contains("s)", vm.ContextTranslationError);
+        Assert.True(vm.ShowTranslateContextButton);
+        Assert.Equal(MaterialIconKind.Refresh, vm.TranslateContextIcon);
+        Assert.False(vm.ShowToggleContextTranslationButton);
+
+        Assert.True(await vm.TranslateContextAsync());
+        Assert.Equal("", vm.ContextTranslationError);
+        Assert.False(vm.ShowTranslateContextButton);
+        Assert.True(vm.ShowToggleContextTranslationButton);
+    }
+
+    [Fact]
+    public async Task QuickContext_TooShortContextTranslation_KeepsRetryButtonVisible()
+    {
+        var settings = QuickContextSettings();
+        var longContext = string.Join("\n\n", Enumerable.Repeat(
+            "This is a detailed paragraph explaining all the scheduling constraints and requirements for tomorrow's release.", 4));
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, _, _, _, _, idx) => idx == 1
+                ? ("Ок.", false, new TokenUsage(120, 4, Estimated: false), null)
+                : (string.Join("\n\n", Enumerable.Repeat(
+                    "Это подробный абзац, объясняющий все ограничения расписания и требования к завтрашнему релизу.", 4)),
+                   false, new TokenUsage(120, 120, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(longContext, IntPtr.Zero, preserveSession: false);
+
+        Assert.True(await vm.TranslateContextAsync());
+        Assert.Equal(Loc.T("VM_Quick_TooShort"), vm.ContextTranslationError);
+        Assert.True(vm.ShowTranslateContextButton);
+        Assert.Equal(MaterialIconKind.Refresh, vm.TranslateContextIcon);
+        Assert.False(vm.ShowToggleContextTranslationButton);
+
+        Assert.True(await vm.TranslateContextAsync());
+        Assert.Equal("", vm.ContextTranslationError);
+        Assert.False(vm.ShowTranslateContextButton);
+        Assert.True(vm.ShowToggleContextTranslationButton);
+    }
+
+    [Fact]
+    public async Task QuickContext_LongLocalCjkContext_ChunksWithinLocalWindow()
+    {
+        var settings = QuickContextSettings("http://localhost:11434/v1");
+        var paragraph = new string('あ', 450) + "。";
+        var longJaContext = string.Join("\n\n", Enumerable.Range(1, 6).Select(i => $"段落{i}：{paragraph}"));
+        Assert.InRange(longJaContext.Length, TextChunker.LocalLongInputThreshold + 1, QuickTranslateViewModel.MaxContextChars);
+
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (chunkText, _, _, _, _, _, idx) =>
+                ($"[RU#{idx}:{chunkText.Length}]", false, new TokenUsage(50, 25, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(longJaContext, IntPtr.Zero, preserveSession: false);
+
+        Assert.True(await vm.TranslateContextAsync());
+        Assert.True(provider.Calls.Count >= 4, $"Expected local CJK context ({longJaContext.Length} chars) to split into >=4 chunks, got {provider.Calls.Count}");
+        Assert.All(provider.Calls, c =>
+        {
+            Assert.NotNull(c.Chunk);
+            Assert.NotNull(c.Route);
+            Assert.True(c.Text.Length <= 800, $"Expected chunk <= 800 chars for local CJK, got {c.Text.Length}");
+        });
+        Assert.Equal(0, provider.UnroutedTranslateCalls);
+        Assert.Contains("[RU#1:", vm.ContextTranslation);
+        Assert.Contains($"[RU#{provider.Calls.Count}:", vm.ContextTranslation);
+    }
+
+    [Fact]
+    public async Task QuickContext_ChunkedContext_PropagatesCutTooShortAndBillsPartialFailure()
+    {
+        var settings = QuickContextSettings("https://p.example.com/v1");
+        var partA = "First paragraph with enough English prose to exceed the custom threshold cleanly and check truncation behavior.";
+        var partB = "Second paragraph with enough English prose to form a separate chunk and verify partial error accounting.";
+        var text = $"{partA}\r\n\r\n{partB}";
+
+        {
+            var provider = new RecordingContextProvider
+            {
+                OnTranslate = (t, _, _, _, _, _, idx) => (t, idx == 2, new TokenUsage(40, 20, Estimated: false), null),
+            };
+            var history = new History();
+            using var coordinator = new TranslationCoordinator(provider, settings, history) { ChunkThreshold = 120, MaxChunkChars = 120 };
+            using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+            vm.LoadContext(text, IntPtr.Zero, preserveSession: false);
+
+            Assert.True(await vm.TranslateContextAsync());
+            Assert.Equal(2, provider.Calls.Count);
+            Assert.True(vm.HasContextTranslationError);
+            Assert.True(vm.ShowTranslateContextButton);
+        }
+
+        {
+            var longA = string.Join(" ", Enumerable.Repeat("Detailed technical discussion about deployment milestones.", 6));
+            var longB = string.Join(" ", Enumerable.Repeat("Further engineering requirements for database migrations.", 6));
+            var longText = $"{longA}\n\n{longB}";
+            var provider = new RecordingContextProvider
+            {
+                OnTranslate = (t, _, _, _, _, _, idx) => (idx == 2 ? "Да." : t, false, new TokenUsage(60, 30, Estimated: false), null),
+            };
+            var history = new History();
+            using var coordinator = new TranslationCoordinator(provider, settings, history) { ChunkThreshold = 400, MaxChunkChars = 400 };
+            using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+            vm.LoadContext(longText, IntPtr.Zero, preserveSession: false);
+
+            Assert.True(await vm.TranslateContextAsync());
+            Assert.Equal(2, provider.Calls.Count);
+            Assert.Equal(Loc.T("VM_Quick_TooShort"), vm.ContextTranslationError);
+            Assert.True(vm.ShowTranslateContextButton);
+        }
+
+        {
+            var provider = new RecordingContextProvider
+            {
+                OnTranslate = (t, _, _, _, _, _, idx) => idx == 1
+                    ? (t, false, new TokenUsage(1000, 500, Estimated: false), null)
+                    : ("", false, null, new HttpRequestException("chunk 2 boom")),
+            };
+            var history = new History();
+            using var coordinator = new TranslationCoordinator(provider, settings, history) { ChunkThreshold = 120, MaxChunkChars = 120 };
+            using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+            vm.LoadContext(text, IntPtr.Zero, preserveSession: false);
+
+            Assert.False(await vm.TranslateContextAsync());
+            Assert.Equal(2, provider.Calls.Count);
+            Assert.True(vm.HasContextTranslationError);
+            Assert.True(vm.ShowTranslateContextButton);
+            var (pendingUsage, pendingCost) = history.Pending.Drain();
+            Assert.NotNull(pendingUsage);
+            Assert.Equal(1000, pendingUsage!.PromptTokens);
+            Assert.Equal(500, pendingUsage.CompletionTokens);
+            Assert.True(pendingCost > 0);
+        }
+    }
+
+    [Fact]
+    public async Task QuickContext_TranslateContext_SnapshotsOptionsLimitsAndPinsRoute()
+    {
+        var settings = QuickContextSettings("https://p.example.com/v1");
+        settings.Temperature = 0.25;
+        settings.MaxTokens = 2048;
+        settings.Options.Glossary.Add(new GlossaryEntry { Source = "Hakata", Target = "Хаката" });
+
+        var detectStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowDetect = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var provider = new RecordingContextProvider
+        {
+            OnDetect = async (_, ct) =>
+            {
+                detectStarted.TrySetResult();
+                return await allowDetect.Task.WaitAsync(ct);
+            },
+            OnTranslate = (_, _, _, opts, _, _, _) =>
+                ($"ok:{opts.Glossary.Count}", false, new TokenUsage(10, 5, Estimated: false), null),
+        };
+
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+
+        var task = coordinator.TranslateContextAsync(
+            "Hakata context text",
+            from: "auto",
+            to: "ru",
+            tier: QualityTier.Standard,
+            onText: _ => { });
+
+        await detectStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        settings.Options.Glossary.Add(new GlossaryEntry { Source = "NewTerm", Target = "Новый" });
+        settings.Temperature = 1.4;
+        settings.MaxTokens = 9999;
+        settings.Providers[0].Model = "m-mutated";
+
+        allowDetect.TrySetResult("en");
+        await task;
+
+        Assert.Equal(0, provider.UnroutedTranslateCalls);
+        Assert.Single(provider.Calls);
+        var call = provider.Calls[0];
+        Assert.NotNull(call.Route);
+        Assert.Equal("m-initial", call.Route!.Model);
+        Assert.Equal(0.25, call.Options.TemperatureOverride);
+        Assert.Equal(2048, call.Options.MaxTokensOverride);
+        Assert.Single(call.Options.Glossary);
+        Assert.Equal("Hakata", call.Options.Glossary[0].Source);
+    }
+
+    [Fact]
+    public async Task QuickContext_PrepareReferenceText_LiteralRedactedInTailDoesNotMiscountDroppedHeadSecret()
+    {
+        await WithQuickContext((vm, _, _) =>
+        {
+            var headSecret = "key=sk-1234567890abcdef1234567890abcdef ";
+            var tailWithLiteral = "status: [REDACTED] " + new string('a', QuickTranslateViewModel.MaxContextChars - 25);
+            var full = headSecret + new string('b', 400) + " " + tailWithLiteral;
+            Assert.True(full.Length > QuickTranslateViewModel.MaxContextChars);
+
+            vm.ContextText = full;
+            var prepared = vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true);
+
+            Assert.DoesNotContain("sk-1234567890", prepared);
+            Assert.Contains("[REDACTED]", prepared);
+            Assert.Equal(Loc.T("VM_Quick_ContextTooLong", QuickTranslateViewModel.MaxContextChars), vm.ContextNotice);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_PrepareReferenceText_SecretInTailPlusLiteralRedactedCountsOnlyInsertedMasks()
+    {
+        await WithQuickContext((vm, _, _) =>
+        {
+            var head = "old=sk-1234567890abcdef1234567890abcdef " + new string('x', 500) + " ";
+            var tailBody = "literal [REDACTED] token=sk-abcdef1234567890abcdef1234567890 " +
+                           new string('y', QuickTranslateViewModel.MaxContextChars - 120);
+            vm.ContextText = head + tailBody;
+
+            var prepared = vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true);
+            Assert.DoesNotContain("sk-1234567890", prepared);
+            Assert.DoesNotContain("sk-abcdef1234", prepared);
+            var expected = $"{Loc.T("VM_Quick_ContextSecretsMasked", 1)} {Loc.T("VM_Quick_ContextTooLong", QuickTranslateViewModel.MaxContextChars)}";
+            Assert.Equal(expected, vm.ContextNotice);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_PrepareReferenceText_TailCutInsideInsertedMaskDoesNotSliceMidRedacted()
+    {
+        await WithQuickContext((vm, _, _) =>
+        {
+            const string secret = "sk-1234567890abcdef1234567890abcdef";
+            var suffixLen = QuickTranslateViewModel.MaxContextChars - 7;
+            var context = "前文:" + secret + "、" + new string('あ', suffixLen);
+
+            vm.ContextText = context;
+            var prepared = vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true);
+
+            Assert.True(prepared.Length <= QuickTranslateViewModel.MaxContextChars);
+            Assert.DoesNotContain("sk-1234567890", prepared);
+            Assert.DoesNotContain("ACTED]", prepared);
+            Assert.DoesNotContain("REDACT", prepared);
+            Assert.StartsWith("、ああ", prepared);
+            Assert.Equal(Loc.T("VM_Quick_ContextTooLong", QuickTranslateViewModel.MaxContextChars), vm.ContextNotice);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_PrepareReferenceText_Boundaries_MaxMinus1_Exact_Plus1_SurrogateAndRtl()
+    {
+        await WithQuickContext((vm, _, _) =>
+        {
+            var minus1 = new string('a', QuickTranslateViewModel.MaxContextChars - 1);
+            vm.ContextText = minus1;
+            Assert.Equal(minus1, vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true));
+            Assert.Equal("", vm.ContextNotice);
+
+            var exact = new string('a', QuickTranslateViewModel.MaxContextChars);
+            vm.ContextText = exact;
+            Assert.Equal(exact, vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true));
+            Assert.Equal("", vm.ContextNotice);
+
+            var emojiTail = "😀" + new string('ش', QuickTranslateViewModel.MaxContextChars - 1);
+            vm.ContextText = emojiTail;
+            var prepared = vm.PrepareReferenceTextForRoute("https://p.example.com/v1", updateNotice: true);
+            Assert.True(prepared.Length <= QuickTranslateViewModel.MaxContextChars);
+            Assert.False(char.IsLowSurrogate(prepared[0]));
+            Assert.Equal(Loc.T("VM_Quick_ContextTooLong", QuickTranslateViewModel.MaxContextChars), vm.ContextNotice);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_LockDetectedOrExplicitSource_DoesNotRestoreSameLanguageRuleBaseTarget()
+    {
+        await WithQuickContext(async (vm, stub, _) =>
+        {
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            await TranslateQuick(vm, RussianAnswer);
+            Assert.Equal("ja", vm.TargetSelected?.Iso);
+            Assert.True(vm.CanLockDetected);
+
+            vm.LockDetectedCommand.Execute(null);
+            Assert.Equal("ru", vm.SourceSelected?.Iso);
+            Assert.Equal("ja", vm.TargetSelected?.Iso);
+
+            vm.SourceText = "Хорошо, увидимся завтра!";
+            Assert.True(await vm.TranslateAsync(), vm.Status);
+            Assert.Equal("ja", vm.TargetSelected?.Iso);
+            Assert.Equal("ja", stub.Sent[^1].To);
+            Assert.False(vm.HasExplicitSkipStatus);
+
+            vm.ClearSourceCommand.Execute(null);
+            Assert.Equal("ru", vm.SourceSelected?.Iso);
+            Assert.Equal("ja", vm.TargetSelected?.Iso);
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_UnsureContextIso_RefreshesOnEditAndLocalPreflight()
+    {
+        await WithQuickContext(async (vm, stub, _) =>
+        {
+            vm.LoadContext("設定画面", IntPtr.Zero, preserveSession: false);
+            Assert.Equal(LanguageNames.Label("zh"), vm.ContextLanguageLabel);
+
+            vm.ContextText = "設定画面を開いてください";
+            Assert.Equal(LanguageNames.Label("ja"), vm.ContextLanguageLabel);
+
+            await TranslateQuick(vm, RussianAnswer);
+            Assert.Equal("ja", stub.Sent[^1].To);
+        });
+
+        var settings = QuickContextSettings();
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, _, _, _, _, _) => ("Откройте экран настроек, пожалуйста.", false, new TokenUsage(20, 10, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm2 = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm2.LoadContext("設定画面", IntPtr.Zero, preserveSession: false);
+        Assert.Equal(LanguageNames.Label("zh"), vm2.ContextLanguageLabel);
+        var confidentField = typeof(QuickTranslateViewModel).GetField("contextIsoConfident", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var isoField = typeof(QuickTranslateViewModel).GetField("contextIso", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        vm2.ContextText = "設定画面を開いてください";
+        isoField.SetValue(vm2, "zh");
+        confidentField.SetValue(vm2, false);
+
+        Assert.True(await vm2.TranslateContextAsync(), vm2.ContextTranslationError);
+        Assert.Equal(LanguageNames.Label("ja"), vm2.ContextLanguageLabel);
+    }
+
+    [Fact]
+    public async Task QuickContext_ContextTranslationTarget_TracksResolvedTargetAndAppendLanguageMatch()
+    {
+        var settings = QuickContextSettings();
+        settings.LanguageRouteRules.Add(new LanguageRouteRule { SourceIso = "ja", TargetIso = "en" });
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, to, _, _, _, _) => ($"Translated into {to} with sufficient length for check.", false, new TokenUsage(20, 15, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        Assert.True(await vm.TranslateContextAsync(), vm.ContextTranslationError);
+        Assert.False(vm.CanTranslateContextAgain);
+
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "de");
+        Assert.True(vm.CanTranslateContextAgain);
+
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "en");
+        Assert.False(vm.CanTranslateContextAgain);
+
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "ru");
+        Assert.True(vm.CanTranslateContextAgain);
+
+        var settings2 = QuickContextSettings();
+        settings2.LanguageRouteRules.Add(new LanguageRouteRule { SourceIso = "ja", TargetIso = "en" });
+        var provider2 = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, to, _, _, _, _) => ($"Output in {to}", false, new TokenUsage(10, 10, Estimated: false), null),
+        };
+        var history2 = new History();
+        using var coordinator2 = new TranslationCoordinator(provider2, settings2, history2);
+        using var vm2 = new QuickTranslateViewModel(new SettingsService(settings2), coordinator2, history2) { AutoRetranslateDelayMs = 0 };
+
+        vm2.SourceText = JapaneseChat;
+        Assert.True(await vm2.TranslateAsync(), vm2.Status);
+        Assert.Equal("en", vm2.TargetSelected?.Iso);
+        vm2.UseAsContextCommand.Execute(null);
+        Assert.False(vm2.CanTranslateContextAgain);
+        vm2.TargetSelected = vm2.TargetLanguages.First(l => l.Iso == "de");
+        Assert.True(vm2.CanTranslateContextAgain);
+        vm2.TargetSelected = vm2.TargetLanguages.First(l => l.Iso == "en");
+        Assert.False(vm2.CanTranslateContextAgain);
+        vm2.TargetSelected = vm2.TargetLanguages.First(l => l.Iso == "ru");
+        Assert.True(vm2.CanTranslateContextAgain);
+
+        await WithQuickContext(async (vm3, _, _) =>
+        {
+            vm3.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            Assert.True(await vm3.TranslateContextAsync(), vm3.ContextTranslationError);
+
+            vm3.TargetSelected = vm3.TargetLanguages.First(l => l.Iso == "de");
+            await TranslateQuick(vm3, "See you tomorrow at the station");
+            vm3.AppendToContextCommand.Execute(null);
+            Assert.Equal("", vm3.ContextTranslation);
+            Assert.True(vm3.ShowTranslateContextButton);
+
+            vm3.TargetSelected = vm3.TargetLanguages.First(l => l.Iso == "ru");
+            Assert.True(await vm3.TranslateContextAsync(), vm3.ContextTranslationError);
+            Assert.Equal("translated", vm3.ContextTranslation);
+
+            vm3.TargetSelected = vm3.TargetLanguages.First(l => l.Iso == "ja");
+            await TranslateQuick(vm3, "See you tomorrow at seven by the station");
+            Assert.True(vm3.CanAppendOutputToContext);
+            vm3.AppendOutputToContextCommand.Execute(null);
+            Assert.Equal("", vm3.ContextTranslation);
+            Assert.True(vm3.ShowTranslateContextButton);
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_ConcurrentHistoryAddDuringTranslateContext_DoesNotThrow()
+    {
+        var settings = QuickContextSettings();
+        var history = new History();
+        for (var i = 0; i < 60; i++)
+            history.Add(new HistoryEntry { From = "en", To = "ru", Source = $"s{i}", Output = $"o{i}" });
+
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, _, _, _, _, _) => ("Перевод контекста достаточно длинный", false, new TokenUsage(10, 10, Estimated: false), null),
+        };
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+        vm.ContextText = "Hello world from context";
+
+        using var stop = new CancellationTokenSource();
+        var writer = Task.Run(() =>
+        {
+            for (var i = 0; !stop.IsCancellationRequested && i < 400; i++)
+                history.Add(new HistoryEntry { From = "en", To = "ru", Source = $"w{i}", Output = $"o{i}" });
+        }, TestContext.Current.CancellationToken);
+
+        for (var i = 0; i < 15; i++)
+        {
+            vm.SourceText = i % 2 == 0 ? "Привет как дела" : "Хорошо, до встречи";
+            await vm.TranslateContextAsync();
+        }
+
+        stop.Cancel();
+        await writer;
+    }
+
+    [Fact]
+    public async Task QuickContext_EditingContext_ClearsOpenAndInFlightInsights()
+    {
+        var settings = QuickContextSettings();
+        var insightsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var insightsGate = new TaskCompletionSource<List<WordInsight>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new InsightsCapableContextProvider(insightsStarted, insightsGate);
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        vm.SourceText = RussianAnswer;
+        Assert.True(await vm.TranslateAsync(), vm.Status);
+
+        var insightsTask = vm.InsightsCommand.ExecuteAsync(null);
+        await insightsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.True(vm.InsightsBusy);
+
+        vm.ContextText = JapaneseChat + "\nゆい: 了解！";
+        Assert.False(vm.InsightsBusy);
+        Assert.False(vm.InsightsVisible);
+        Assert.Empty(vm.Insights);
+
+        insightsGate.TrySetResult([new WordInsight { Word = "駅", Current = "станция", Note = "note" }]);
+        await insightsTask;
+        Assert.False(vm.InsightsVisible);
+        Assert.Empty(vm.Insights);
+    }
+
+    [Fact]
+    public async Task QuickContext_ClearContextAndBackspaceEmptySource_RestoreTemporaryTargets()
+    {
+        await WithQuickContext(async (vm, _, _) =>
+        {
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            await TranslateQuick(vm, RussianAnswer);
+            Assert.Equal("ja", vm.TargetSelected?.Iso);
+
+            vm.ClearContextCommand.Execute(null);
+            Assert.Equal("ru", vm.TargetSelected?.Iso);
+        });
+
+        var settings = QuickContextSettings();
+        settings.TargetLang = "en";
+        settings.QuickTranslateTargetLang = "en";
+        var stub = new ContextStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "ru");
+        await TranslateQuick(vm, RussianAnswer);
+        Assert.Equal("ja", vm.TargetSelected?.Iso);
+
+        vm.SourceText = "";
+        vm.ClearContextCommand.Execute(null);
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+
+        settings.LanguageRouteRules.Add(new LanguageRouteRule { SourceIso = "ja", TargetIso = "de" });
+        vm.ClearSourceCommand.Execute(null);
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+        await TranslateQuick(vm, JapaneseChat);
+        Assert.Equal("de", vm.TargetSelected?.Iso);
+        vm.SourceText = "";
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+    }
+
+    [Fact]
+    public async Task QuickContext_ReplacedContextWithSharedTimestampPrefix_RedetectsLanguage()
+    {
+        await WithQuickContext(async (vm, stub, _) =>
+        {
+            vm.LoadContext("[14:20] Hello, are you coming to the meeting today?", IntPtr.Zero, preserveSession: false);
+            Assert.Equal(LanguageNames.Label("en"), vm.ContextLanguageLabel);
+
+            vm.ContextText = "[14:25] Bonjour, comment allez-vous aujourd'hui?";
+            Assert.Equal(LanguageNames.Label("fr"), vm.ContextLanguageLabel);
+
+            await TranslateQuick(vm, RussianAnswer);
+            Assert.Equal("fr", stub.Sent[^1].To);
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_UseAsContext_PreservesPickedTargetWhenSourceWasLockedToIt()
+    {
+        var settings = QuickContextSettings();
+        settings.TargetLang = "en";
+        settings.QuickTranslateTargetLang = "en";
+        var stub = new ContextStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "ru");
+        await TranslateQuick(vm, RussianAnswer);
+        Assert.Equal("ja", vm.TargetSelected?.Iso);
+
+        vm.LockDetectedCommand.Execute(null);
+        Assert.Equal("ru", vm.SourceSelected?.Iso);
+
+        vm.UseAsContextCommand.Execute(null);
+        Assert.Equal("auto", vm.SourceSelected?.Iso);
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+    }
+
+    [Fact]
+    public async Task QuickContext_ContextEditedDuringDetectAsync_UsesStartContextSnapshot()
+    {
+        var settings = QuickContextSettings();
+        var detectStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowDetect = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new RecordingContextProvider
+        {
+            OnDetect = async (_, ct) =>
+            {
+                detectStarted.TrySetResult();
+                return await allowDetect.Task.WaitAsync(ct);
+            },
+            OnTranslate = (_, _, _, _, _, _, _) => ("ok", false, new TokenUsage(10, 5, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        vm.SourceText = "ok";
+        var translateTask = vm.TranslateAsync();
+
+        await detectStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        vm.ContextText = "Können Sie mir bitte bis morgen die Rechnung schicken?";
+        allowDetect.TrySetResult("ru");
+
+        Assert.True(await translateTask, vm.Status);
+        Assert.Single(provider.Calls);
+        Assert.Equal(JapaneseChat, provider.Calls[0].Options.ReferenceText);
+        Assert.Equal("ja", provider.Calls[0].To);
+    }
+
+    [Fact]
+    public async Task QuickContext_LoadContextEmptyWithNoExistingContext_FocusesContextBox()
+    {
+        await WithQuickContext((vm, _, _) =>
+        {
+            var sourceFocus = 0;
+            var contextFocus = 0;
+            vm.SourceFocusRequested += (_, _) => sourceFocus++;
+            vm.ContextFocusRequested += (_, _) => contextFocus++;
+
+            vm.LoadContext("", IntPtr.Zero, preserveSession: false);
+            Assert.Equal(1, contextFocus);
+            Assert.Equal(0, sourceFocus);
+
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: true);
+            contextFocus = 0;
+            sourceFocus = 0;
+            vm.LoadContext("", IntPtr.Zero, preserveSession: true);
+            Assert.Equal(0, contextFocus);
+            Assert.Equal(1, sourceFocus);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_UndoContextAfterAppendOutputToContext_PreservesLastEntry()
+    {
+        var settings = QuickContextSettings();
+        var stub = new ContextStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        await TranslateQuick(vm, RussianAnswer);
+        var entry = Assert.Single(history.Entries);
+        Assert.True(vm.CanAppendOutputToContext);
+
+        vm.AppendOutputToContextCommand.Execute(null);
+        vm.UndoContextCommand.Execute(null);
+        Assert.False(vm.IsOutputStale);
+
+        vm.OutputText = "edited output";
+        vm.CommitOutputEdit();
+        Assert.Equal("edited output", entry.Output);
+    }
+
+    [Fact]
+    public async Task QuickContext_CopyContextFromAndPrepareFallbackPopup_PreservesTranslationAndAutoPin()
+    {
+        var settings = QuickContextSettings();
+        var stub = new ContextStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var sourceVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+        using var fallbackVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        sourceVm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        Assert.True(await sourceVm.TranslateContextAsync(), sourceVm.ContextTranslationError);
+        sourceVm.ToggleContextTranslationCommand.Execute(null);
+        Assert.False(sourceVm.IsContextTranslationExpanded);
+
+        fallbackVm.CopyContextFrom(sourceVm);
+        Assert.Equal(JapaneseChat, fallbackVm.ContextText);
+        Assert.Equal("translated", fallbackVm.ContextTranslation);
+        Assert.False(fallbackVm.IsContextTranslationExpanded);
+        Assert.False(fallbackVm.ShowTranslateContextButton);
+        Assert.True(fallbackVm.ShowToggleContextTranslationButton);
+
+        fallbackVm.PrepareFallbackPopup();
+        Assert.True(fallbackVm.IsPinned);
+    }
+
+    [Fact]
+    public async Task QuickContext_ChangingOptionsWhileDraftingUntranslatedReply_DoesNotAutoSendToApi()
+    {
+        await WithQuickContext(async (vm, stub, _) =>
+        {
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            vm.SourceText = "Я думаю завтра пойти";
+
+            vm.SelectedPreset = vm.PresetChoices[^1];
+            vm.Tier = QualityTier.Best;
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "ru");
+            vm.TargetSelected = vm.TargetLanguages.First(l => l.Iso == "en");
+
+            await AssertNoRequests(stub);
+
+            Assert.True(await vm.TranslateAsync(), vm.Status);
+            Assert.Single(stub.Sent);
+            vm.SelectedPreset = vm.PresetChoices[0];
+            await vm.WhenIdleAsync();
+            Assert.Equal(2, stub.Sent.Count);
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_RuleBadgeHidesWhenTargetPreviewActive_PlaceholderAndCanTranslateAgainUpdate()
+    {
+        await WithQuickContext(async (vm, _, settings) =>
+        {
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            await TranslateQuick(vm, RussianAnswer);
+            Assert.True(vm.HasRuleBadge);
+            Assert.False(vm.HasTargetPreview);
+
+            vm.SourceText = "Where should we meet tomorrow?";
+            Assert.True(vm.HasTargetPreview);
+            Assert.False(vm.HasRuleBadge);
+
+            settings.LanguageRouteRules.Add(new LanguageRouteRule { SourceIso = "ru", TargetIso = "ja" });
+            vm.ClearSourceCommand.Execute(null);
+            Assert.Equal(Loc.T("Quick_SourceAnswerPlaceholder", LanguageNames.Label("ja")), vm.SourcePlaceholder);
+
+            settings.LanguageRouteRules[0].TargetIso = "de";
+            Assert.Equal(Loc.T("Quick_SourcePhrasePlaceholder"), vm.SourcePlaceholder);
+
+            var notified = new List<string>();
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName is not null) notified.Add(e.PropertyName); };
+            vm.SourceSelected = vm.SourceLanguages.First(l => l.Iso == "en");
+            Assert.Contains(nameof(vm.CanTranslateContextAgain), notified);
+        });
+    }
+
+    [Fact]
+    public async Task QuickContext_ApplyFallbackFrom_RefreshesContextNoticeForRestoredRoute()
+    {
+        var settings = QuickContextSettings("https://p.example.com/v1");
+        settings.SkipSecretCheckForLocalProviders = true;
+        settings.Providers.Add(new ProviderConfig { Name = "Local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "llama" });
+        settings.BasicProvider = "Local";
+        settings.StandardProvider = "P";
+
+        var stub = new ContextStub();
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(stub, settings, history);
+        using var pinnedVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+        using var headlessVm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        pinnedVm.LoadContext("token=sk-1234567890abcdef1234567890abcdef hello", IntPtr.Zero, preserveSession: false);
+        pinnedVm.Tier = QualityTier.Basic;
+        Assert.Equal("", pinnedVm.ContextNotice);
+
+        headlessVm.Tier = QualityTier.Standard;
+        headlessVm.SourceText = "hello";
+        pinnedVm.ApplyFallbackFrom(headlessVm, IntPtr.Zero);
+
+        Assert.Equal(QualityTier.Standard, pinnedVm.Tier);
+        Assert.Equal(Loc.T("VM_Quick_ContextSecretsMasked", 1), pinnedVm.ContextNotice);
+    }
+
+    [Fact]
+    public async Task QuickContext_WhitespaceOnlySource_HidesAddToContextAndDisablesReplace()
+    {
+        await WithQuickContext(async (vm, _, _) =>
+        {
+            vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+            vm.SourceText = "   \t\r\n  ";
+
+            Assert.False(vm.ShowAddToContextButton);
+            Assert.False(vm.CanReplaceContext);
+            Assert.Equal(Loc.T("Quick_OpenContextTip"), vm.AddToContextTip);
+
+            var before = vm.ContextText;
+            Assert.True(await vm.HandleShortcutForPlatformAsync(ShortcutKey.K, ctrl: true, shift: true, isMacOsOverride: false));
+            Assert.Equal(before, vm.ContextText);
+        });
+    }
+
+    [AvaloniaFact]
+    public Task QuickContext_TallPopupWithNoticesAndSecretBanner_KeepsOutputAndFooterVisible() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+
+            popup.Width = popup.MinWidth;
+            popup.MaxHeight = 480;
+            vm.LoadContext(string.Join("\n", Enumerable.Repeat("Speaker A: Please check every single detail of this long meeting agenda before tomorrow morning.", 10)), new IntPtr(7), preserveSession: false);
+            vm.ContextTranslation = string.Join("\n", Enumerable.Repeat("Translation line covering the meeting agenda details and timing requirements for tomorrow.", 10));
+            vm.ContextNotice = Loc.T("VM_Quick_ContextTooLong", QuickTranslateViewModel.MaxContextChars);
+            vm.ContextTranslationError = Loc.T("VM_Quick_TooShort");
+            vm.SourceText = "token=sk-1234567890abcdef1234567890abcdef\n" +
+                            string.Join("\n", Enumerable.Repeat("Multi-line reply draft with additional scheduling notes and questions.", 10));
+            vm.OutputText = "Line 1 of translation\nLine 2 of translation\nLine 3 of translation";
+            Assert.True(vm.HasSecretWarning);
+
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            var outputScroll = popup.FindControl<ScrollViewer>("OutputScroll")!;
+            var footerRow = popup.FindControl<Grid>("FooterRow1Grid")!;
+            var resizeGrip = popup.FindControl<Border>("ResizeGrip")!;
+            var popupGrid = popup.FindControl<Grid>("PopupGrid")!;
+            var rowHeights = string.Join(",", popupGrid.RowDefinitions.Select(r => $"{r.ActualHeight:F0}"));
+
+            Assert.True(outputScroll.Bounds.Height >= 60, $"Expected OutputScroll >= 60 px, got {outputScroll.Bounds.Height:F1} px (popup {popup.Bounds.Height:F1}, rows=[{rowHeights}])");
+            Assert.True(popup.Bounds.Height <= popup.MaxHeight + 1, $"Popup exceeded MaxHeight: bounds={popup.Bounds.Height:F1}, max={popup.MaxHeight:F1}, rows=[{rowHeights}]");
+            var footerBottom = footerRow.TranslatePoint(new Point(0, footerRow.Bounds.Height), popup)!.Value.Y;
+            Assert.True(footerBottom <= popup.Bounds.Height + 1, $"Footer clipped below popup: footerBottom={footerBottom:F1}, popupHeight={popup.Bounds.Height:F1}, rows=[{rowHeights}]");
+            var gripBottom = resizeGrip.TranslatePoint(new Point(0, resizeGrip.Bounds.Height), popup)!.Value.Y;
+            Assert.True(gripBottom <= popup.Bounds.Height + 1, $"ResizeGrip clipped below popup: gripBottom={gripBottom:F1}, popupHeight={popup.Bounds.Height:F1}, rows=[{rowHeights}]");
+
+            // Also verify SizeToContent.Manual at compact height keeps OutputScroll >= 60 and Footer inside bounds.
+            popup.MaxHeight = 450;
+            popup.SizeToContent = SizeToContent.Manual;
+            popup.Height = 450;
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            var rowHeights2 = string.Join(",", popupGrid.RowDefinitions.Select(r => $"{r.ActualHeight:F0}"));
+            Assert.True(outputScroll.Bounds.Height >= 60, $"Manual mode OutputScroll collapsed to {outputScroll.Bounds.Height:F1} px (popup {popup.Bounds.Height:F1}, rows=[{rowHeights2}])");
+            var footerBottom2 = footerRow.TranslatePoint(new Point(0, footerRow.Bounds.Height), popup)!.Value.Y;
+            Assert.True(footerBottom2 <= popup.Bounds.Height + 1, $"Manual mode Footer clipped: footerBottom={footerBottom2:F1}, popupHeight={popup.Bounds.Height:F1}, rows=[{rowHeights2}]");
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_ScheduleInitialFocus_DoesNotStealFocusFromContextBox() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            Dispatcher.UIThread.RunJobs();
+
+            vm.LoadTrigger("Hello world", new IntPtr(7), preserveSession: true);
+            var contextBox = popup.FindControl<TextBox>("ContextBox")!;
+            contextBox.Focus();
+            Assert.True(contextBox.IsKeyboardFocusWithin);
+
+            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs(DispatcherPriority.SystemIdle);
+            Assert.True(contextBox.IsKeyboardFocusWithin, $"ContextBox lost focus (popup.IsFocused={popup.IsFocused})");
+            Assert.False(popup.IsFocused);
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_ContextToolbarButtonWhileDrafting_AndEmptyContextFocus() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            var contextBox = popup.FindControl<TextBox>("ContextBox")!;
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+
+            vm.LoadContext("", new IntPtr(7), preserveSession: false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(contextBox.IsKeyboardFocusWithin);
+
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: true);
+            vm.SourceText = "Я думаю завтра";
+            Dispatcher.UIThread.RunJobs();
+            sourceBox.Focus();
+            Assert.True(sourceBox.IsKeyboardFocusWithin);
+
+            var collapseBtn = popup.FindControl<Button>("CollapseContextButton")!;
+            var pt = collapseBtn.TranslatePoint(new Point(collapseBtn.Bounds.Width / 2, collapseBtn.Bounds.Height / 2), popup)!.Value;
+            popup.MouseDown(pt, MouseButton.Left);
+            popup.MouseUp(pt, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(vm.IsContextCollapsed);
+            Assert.True(sourceBox.IsKeyboardFocusWithin);
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_TakeSentReplySelection_SelectsAllOutsideTextPresenterAndSkipsScrollBar() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            await TranslateQuick(vm, "Да");
+            vm.CopyCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+            Assert.True(sourceBox.Bounds.Height >= 30);
+
+            sourceBox.SelectionStart = 0;
+            sourceBox.SelectionEnd = 0;
+            var scrollViewer = sourceBox.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var pointer = new Avalonia.Input.Pointer(1, PointerType.Mouse, isPrimary: true);
+            var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased);
+            scrollViewer.RaiseEvent(new PointerReleasedEventArgs(
+                scrollViewer, pointer, popup, new Point(10, 30), 0, props, KeyModifiers.None, MouseButton.Left));
+            Assert.Equal("Да", sourceBox.SelectedText);
+
+            vm.CopyCommand.Execute(null);
+            sourceBox.SelectionStart = 0;
+            sourceBox.SelectionEnd = 0;
+            var scrollBar = sourceBox.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().First();
+            scrollBar.RaiseEvent(new PointerReleasedEventArgs(
+                scrollBar, pointer, popup, new Point(2, 2), 0, props, KeyModifiers.None, MouseButton.Left));
+            Assert.Equal("", sourceBox.SelectedText);
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_UpdateStatusLayout_PromotesUndoLinkWhenStatusIsEmpty() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            vm.ClearContextCommand.Execute(null);
+            Assert.True(vm.ShowUndoContextInStatus);
+
+            popup.Width = popup.MinWidth;
+            vm.Status = "";
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            var footerRow = popup.FindControl<Grid>("FooterRow1Grid")!;
+            var footerButtons = popup.FindControl<WrapPanel>("FooterButtonsPanel")!;
+            var undoButton = popup.FindControl<Button>("UndoContextLinkButton")!;
+            var statusArea = popup.FindControl<Grid>("StatusArea")!;
+
+            footerButtons.MinWidth = Math.Max(0, footerRow.Bounds.Width - undoButton.Bounds.Width + 10);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(0, Grid.GetRow(statusArea));
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_ContextLanguageChip_ContrastsAgainstContextRowBackground() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            var contextRow = popup.FindControl<Border>("ContextRow")!;
+            var chip = popup.FindControl<ChipBadge>("ContextLanguageChip")!;
+
+            var rowBrush = Assert.IsAssignableFrom<ISolidColorBrush>(contextRow.Background);
+            var chipBrush = Assert.IsAssignableFrom<ISolidColorBrush>(chip.Background);
+            Assert.NotEqual(rowBrush.Color, chipBrush.Color);
+        }, QuickTranslateAction.ShowPopup);
+
+    [Fact]
+    public Task QuickContext_InvalidContextHotkey_IsOmittedFromContextPlaceholder() => WithQuickContext((vm, _, settings) =>
+    {
+        settings.GlobalHotkeyEnabled = true;
+        settings.ContextHotkey = "NotAValidShortcut";
+        Assert.Equal(Loc.T("Quick_ContextPlaceholder"), vm.ContextPlaceholder);
+        return Task.CompletedTask;
+    });
+
+    [AvaloniaFact]
+    public async Task QuickContext_WaylandOpenPinnedPopup_UpdatesTargetAndEmptySelectionHintOnMainHotkey()
+    {
+        var savedCaps = LinuxSession.CurrentCapabilities;
+        try
+        {
+            LinuxSession.RefreshFromEnvironment(
+                isLinuxOverride: () => true,
+                getEnv: k => k switch
+                {
+                    "XDG_SESSION_TYPE" => "wayland",
+                    "WAYLAND_DISPLAY" => "wayland-0",
+                    _ => null,
+                });
+
+            var settings = QuickContextSettings();
+            settings.QuickTranslateAction = QuickTranslateAction.ShowPopup;
+            var settingsService = new SettingsService(settings);
+            var history = new History();
+            var stub = new ContextStub();
+            using var translation = new TranslationCoordinator(stub, settings, history);
+            using var hotkeys = new GlobalHotkeyService(settingsService, isNativeWaylandOverride: () => true);
+            var clipHost = new Window();
+            clipHost.Show();
+            var coordinator = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeys,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translation, history) { AutoRetranslateDelayMs = 0 }),
+                () => clipHost.Clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _, _, _, _, _) => { },
+                openSettings: _ => { },
+                isNativeWaylandOverride: () => true);
+
+            try
+            {
+                await coordinator.HandleQuickTranslateAsync(new QuickTranslateTrigger(
+                    JapaneseChat, IntPtr.Zero, default, FromDoubleCopy: false, AsContext: true,
+                    ShellWindowId: 42, ShellAppName: "App A"));
+                Dispatcher.UIThread.RunJobs();
+
+                var popup = coordinator.QuickPopup!;
+                var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+                Assert.True(vm.IsPinned);
+                Assert.Equal("App A", vm.ShellTargetAppName);
+
+                // Press main GlobalHotkey (AsContext = false) in App B (ShellWindowId = 99) with no selection.
+                await coordinator.HandleQuickTranslateAsync(new QuickTranslateTrigger(
+                    "", IntPtr.Zero, default, FromDoubleCopy: false, AsContext: false,
+                    ShellWindowId: 99, ShellAppName: "App B"));
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal("App B", vm.ShellTargetAppName);
+                Assert.Equal(Loc.T("Quick_WaylandSelectionUnavailable"), vm.Status);
+            }
+            finally
+            {
+                coordinator.CloseAll();
+                clipHost.Close();
+            }
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+            _ = savedCaps;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QuickContext_WaylandActivePopupContextHotkeyWithoutExtension_DoesNotClobberStatusWithMissingSelectionHint()
+    {
+        try
+        {
+            LinuxSession.RefreshFromEnvironment(
+                isLinuxOverride: () => true,
+                getEnv: k => k switch
+                {
+                    "XDG_SESSION_TYPE" => "wayland",
+                    "WAYLAND_DISPLAY" => "wayland-0",
+                    _ => null,
+                });
+
+            var settings = QuickContextSettings();
+            settings.QuickTranslateAction = QuickTranslateAction.ShowPopup;
+            var settingsService = new SettingsService(settings);
+            var history = new History();
+            var stub = new ContextStub();
+            using var translation = new TranslationCoordinator(stub, settings, history);
+            using var hotkeys = new GlobalHotkeyService(settingsService, isNativeWaylandOverride: () => true);
+            var clipHost = new Window();
+            clipHost.Show();
+            var coordinator = new QuickTranslateCoordinator(
+                settingsService,
+                hotkeys,
+                () => new QuickTranslateWindow(new QuickTranslateViewModel(settingsService, translation, history) { AutoRetranslateDelayMs = 0 }),
+                () => clipHost.Clipboard,
+                isClosed: () => false,
+                openInMain: (_, _, _, _, _, _, _, _) => { },
+                openSettings: _ => { },
+                isNativeWaylandOverride: () => true);
+
+            try
+            {
+                await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+                var popup = coordinator.QuickPopup!;
+                var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+                vm.SourceText = "Hello from inside popup";
+                popup.Activate();
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(popup.IsActive);
+
+                // Wayland without shell extension reports ShellWindowId = null; pressing ContextHotkey inside the active popup
+                // must move SourceText to Context without overwriting Status with the external selection-unavailable hint.
+                await coordinator.HandleQuickTranslateAsync(new QuickTranslateTrigger(
+                    "", IntPtr.Zero, default, FromDoubleCopy: false, AsContext: true, ShellWindowId: null));
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal("Hello from inside popup", vm.ContextText);
+                Assert.NotEqual(Loc.T("Quick_WaylandSelectionUnavailable"), vm.Status);
+                Assert.False(vm.IsError);
+            }
+            finally
+            {
+                coordinator.CloseAll();
+                clipHost.Close();
+            }
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
+
+    [AvaloniaFact]
+    public Task QuickContext_ComboDropDownClosedWhileDraftingReply_ReturnsFocusToSourceBox() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+            var targetCombo = popup.FindControl<LanguagePicker>("TargetLangCombo")!;
+
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            vm.SourceText = "Я думаю завтра пойти";
+            popup.Activate();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(popup.IsActive);
+            Assert.True(vm.IsTranslatePrimary);
+
+            targetCombo.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            targetCombo.IsDropDownOpen = false;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(sourceBox.IsKeyboardFocusWithin, $"Expected SourceBox focus after closing dropdown while drafting (popup.IsFocused={popup.IsFocused})");
+        }, QuickTranslateAction.ShowPopup);
+
+    [Fact]
+    public async Task QuickContext_EmptyContextTranslationOutput_DoesNotStampContextTranslationTarget()
+    {
+        var settings = QuickContextSettings();
+        var provider = new RecordingContextProvider
+        {
+            OnTranslate = (_, _, _, _, _, _, _) => ("   ", false, new TokenUsage(10, 0, Estimated: false), null),
+        };
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext("OK", IntPtr.Zero, preserveSession: false);
+        Assert.False(await vm.TranslateContextAsync());
+        Assert.True(vm.ShowTranslateContextButton);
+
+        var targetField = typeof(QuickTranslateViewModel).GetField("contextTranslationTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.Null(targetField.GetValue(vm));
+    }
+
+    [Fact]
+    public void QuickContext_TailPreservingMasksAndIsReplacedContext_PropertyTests_TenThousandSeeds()
+    {
+        const int seeds = 10_000;
+        var pieces = new[]
+        {
+            "hello", "world", " ", "\r\n", "\n", "\t", "設定画面", "日本語テスト",
+            "مرحبا", "שלום", "😀", "🚀", "\u200B", "[REDACTED]", "token:",
+        };
+        var secretDelims = new[] { " ", "\n", "\r\n", "=", ":", "、" };
+        var maskLen = SecretGuard.MaskText.Length;
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var rng = new Random(seed + 100_000);
+
+            // 1. Build random text containing ASCII, CRLF, CJK, RTL, emoji surrogates, zero-width chars,
+            // literal "[REDACTED]", and real API-key-like secrets.
+            var sb = new System.Text.StringBuilder();
+            var tokenCount = rng.Next(4, 24);
+            var rawSecrets = new List<string>();
+            for (var i = 0; i < tokenCount; i++)
+            {
+                if (rng.Next(6) == 0)
+                {
+                    var secret = $"sk-test{seed:D5}{i:D2}abcdef1234567890abcdef123456";
+                    rawSecrets.Add(secret);
+                    sb.Append(secretDelims[rng.Next(secretDelims.Length)]);
+                    sb.Append(secret);
+                    sb.Append(secretDelims[rng.Next(secretDelims.Length)]);
+                }
+                else
+                {
+                    sb.Append(pieces[rng.Next(pieces.Length)]);
+                }
+            }
+            var raw = sb.ToString();
+            var maxChars = rng.Next(1, Math.Max(2, raw.Length + 16));
+
+            // Invariant A: TextChunker.TailStart matches TextChunker.Tail and never splits a UTF-16 surrogate pair.
+            var tailStart = TextChunker.TailStart(raw, maxChars);
+            var tail = TextChunker.Tail(raw, maxChars);
+            Assert.Equal(tailStart == 0 ? raw : raw[tailStart..], tail);
+            Assert.True(tail.Length <= maxChars, $"Seed {seed}: tail length {tail.Length} > maxChars {maxChars}");
+            if (tail.Length > 0)
+                Assert.False(char.IsLowSurrogate(tail[0]), $"Seed {seed}: tail starts with orphaned low surrogate");
+
+            // Invariant B: SecretGuard.MaskWithLocations + TailPreservingMasks never leaks secrets,
+            // never cuts inside an inserted [REDACTED], and counts only retained inserted masks.
+            var (masked, maskStarts) = SecretGuard.MaskWithLocations(raw);
+            foreach (var secret in rawSecrets)
+                Assert.DoesNotContain(secret, masked, StringComparison.Ordinal);
+            foreach (var start in maskStarts)
+                Assert.Equal(SecretGuard.MaskText, masked.Substring(start, maskLen));
+
+            var (alignedTail, retained) = QuickTranslateViewModel.TailPreservingMasks(masked, maskStarts, maxChars);
+            Assert.True(alignedTail.Length <= maxChars, $"Seed {seed}: alignedTail length {alignedTail.Length} > {maxChars}");
+            if (alignedTail.Length > 0)
+                Assert.False(char.IsLowSurrogate(alignedTail[0]), $"Seed {seed}: alignedTail starts with orphaned low surrogate");
+
+            var cutOffset = masked.Length - alignedTail.Length;
+            var expectedRetained = 0;
+            foreach (var start in maskStarts)
+            {
+                Assert.False(start < cutOffset && cutOffset < start + maskLen,
+                    $"Seed {seed}: cutOffset {cutOffset} landed inside inserted mask [{start}..{start + maskLen})");
+                if (start >= cutOffset)
+                    expectedRetained++;
+            }
+            Assert.Equal(expectedRetained, retained);
+
+            // Invariant C: IsReplacedContext symmetry, edit stability, and disjoint/shared-prefix replacement.
+            var baseText = $"[{seed % 24:D2}:{(seed / 24) % 60:D2}] " + pieces[seed % pieces.Length] + " alpha beta gamma";
+            var smallEdit = baseText + "!";
+            var replaced = $"[{seed % 24:D2}:{(seed / 24) % 60:D2}] COMPLETELY DIFFERENT MESSAGE {seed}";
+            Assert.Equal(
+                QuickTranslateViewModel.IsReplacedContext(baseText, replaced),
+                QuickTranslateViewModel.IsReplacedContext(replaced, baseText));
+            Assert.False(QuickTranslateViewModel.IsReplacedContext(baseText, smallEdit), $"Seed {seed}: small edit marked replaced");
+            Assert.True(QuickTranslateViewModel.IsReplacedContext(baseText, replaced), $"Seed {seed}: disjoint replacement with timestamp prefix missed");
+        }
+    }
+
+    [AvaloniaFact]
+    public Task QuickContext_KeepOutputVisible_IgnoresHiddenContextControls_WhenClosedOrCollapsed() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+
+            popup.Width = popup.MinWidth;
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            var popupGrid = popup.FindControl<Grid>("PopupGrid")!;
+            var popupBorder = popup.FindControl<Border>("PopupBorder")!;
+            var sourceSectionBorder = popup.FindControl<Border>("SourceSectionBorder")!;
+            var contextRow = popup.FindControl<Border>("ContextRow")!;
+            var contextBox = popup.FindControl<TextBox>("ContextBox")!;
+            var contextTrArea = popup.FindControl<Border>("ContextTranslationArea")!;
+            var contextTrScroll = popup.FindControl<ScrollViewer>("ContextTranslationScroll")!;
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+
+            double ComputeMaxHeightForRow2Content(double targetRow2Content)
+            {
+                var rows = popupGrid.RowDefinitions;
+                var fixedAutoRows = rows[0].ActualHeight + rows[1].ActualHeight + rows[3].ActualHeight + rows[5].ActualHeight;
+                var border = popupBorder.BorderThickness.Top + popupBorder.BorderThickness.Bottom;
+                var row2Chrome = sourceSectionBorder.Padding.Top + sourceSectionBorder.Padding.Bottom +
+                                 sourceSectionBorder.BorderThickness.Top + sourceSectionBorder.BorderThickness.Bottom;
+                return Math.Ceiling(border + fixedAutoRows + 64 + row2Chrome + targetRow2Content);
+            }
+
+            // 1. Context closed: ContextBox.IsVisible is still locally true, but ContextRow is hidden.
+            Assert.False(contextRow.IsVisible);
+            Assert.True(contextBox.IsVisible);
+            popup.MaxHeight = ComputeMaxHeightForRow2Content(150);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            Assert.Equal(126, sourceBox.MaxHeight);
+
+            // 2. Context collapsed with an expanded context translation: ContextTranslationScroll.IsVisible stays locally true,
+            //    while ContextTranslationArea is hidden.
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            vm.ContextTranslation = "Translated context";
+            vm.IsContextTranslationExpanded = true;
+            vm.IsContextCollapsed = true;
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            Assert.True(contextRow.IsVisible);
+            Assert.False(contextBox.IsVisible);
+            Assert.False(contextTrArea.IsVisible);
+            Assert.True(contextTrScroll.IsVisible);
+
+            popup.MaxHeight = ComputeMaxHeightForRow2Content(180);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            Assert.Equal(126, sourceBox.MaxHeight);
+
+            // 3. Collapsed context without translation also uses compact collapsed chrome rather than expanded chrome (70).
+            vm.ContextTranslation = "";
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            popup.MaxHeight = ComputeMaxHeightForRow2Content(180);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            Assert.Equal(126, sourceBox.MaxHeight);
+
+            // 4. Collapsed context with a multi-line notice under tight MaxHeight still protects MinOutputHeight (64) and footer.
+            vm.ContextNotice = new string('w', 240);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            popup.MaxHeight = ComputeMaxHeightForRow2Content(120);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            Assert.True(popupGrid.RowDefinitions[4].ActualHeight >= 64,
+                $"Expected output row >= 64 under tight MaxHeight with collapsed ContextNotice, got {popupGrid.RowDefinitions[4].ActualHeight}");
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_ClearAndUndoButtonClicks_ApplyFocusAfterCommandExecutes() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            var contextBox = popup.FindControl<TextBox>("ContextBox")!;
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+            var clearBtn = popup.FindControl<Button>("ClearContextButton")!;
+            var undoBtn = popup.FindControl<Button>("UndoContextLinkButton")!;
+
+            void ClickControl(Control target)
+            {
+                Dispatcher.UIThread.RunJobs();
+                popup.UpdateLayout();
+                var pt = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), popup)!.Value;
+                popup.MouseDown(pt, MouseButton.Left);
+                popup.MouseUp(pt, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            // Scenario A: empty context open, clicking ClearContextButton hides ContextRow and moves focus to SourceBox.
+            vm.LoadContext("", new IntPtr(7), preserveSession: false);
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+            Assert.True(vm.IsContextVisible);
+            Assert.False(vm.HasContext);
+            Assert.True(contextBox.IsFocused);
+
+            ClickControl(clearBtn);
+            Assert.False(vm.IsContextVisible);
+            Assert.True(sourceBox.IsFocused, $"Expected SourceBox focus after clearing empty context (popup.IsFocused={popup.IsFocused})");
+
+            // Scenario B: context with untranslated draft cleared, then restored via footer UndoContextLinkButton.
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            vm.SourceText = "Привет";
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            ClickControl(clearBtn);
+            Assert.False(vm.IsContextVisible);
+            Assert.True(vm.ShowUndoContextInStatus);
+            Assert.False(vm.IsTranslatePrimary);
+            Assert.True(undoBtn.IsVisible);
+
+            ClickControl(undoBtn);
+            Assert.True(vm.IsContextVisible);
+            Assert.True(vm.HasContext);
+            Assert.True(vm.IsTranslatePrimary);
+            Assert.True(sourceBox.IsFocused, $"Expected SourceBox focus after undoing cleared context with draft (popup.IsFocused={popup.IsFocused})");
+        }, QuickTranslateAction.ShowPopup);
+
+    [AvaloniaFact]
+    public Task QuickContext_ContextMenuClosed_RespectsDropdownsDeactivation_AndMenuItemClicks() =>
+        WithPasteResultCoordinator(async (coordinator, _) =>
+        {
+            await coordinator.HandleTrayQuickTranslateAsync(fromClipboard: false);
+            var popup = coordinator.QuickPopup!;
+            var vm = Assert.IsType<QuickTranslateViewModel>(popup.DataContext);
+            var sourceBox = popup.FindControl<TextBox>("SourceBox")!;
+            var sourceLangCombo = popup.FindControl<LanguagePicker>("SourceLangCombo")!;
+            var menuButton = popup.FindControl<Button>("ContextMenuButton")!;
+            var menu = Assert.IsType<MenuFlyout>(menuButton.Flyout);
+            MenuItem Item(string name) => menu.Items.OfType<MenuItem>().Single(item => item.Name == name);
+
+            popup.Activate();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(popup.IsActive);
+
+            // 1. Clicking ReplaceContextItem via real MenuItem ClickEvent -> Command + Flyout close focuses SourceBox.
+            vm.LoadContext(JapaneseChat, new IntPtr(7), preserveSession: false);
+            vm.SourceText = "Привет";
+            Dispatcher.UIThread.RunJobs();
+            popup.UpdateLayout();
+
+            menu.ShowAt(menuButton);
+            Dispatcher.UIThread.RunJobs();
+            var replaceItem = Item("ReplaceContextItem");
+            Assert.True(replaceItem.IsEffectivelyEnabled);
+            var menuClickMethod = typeof(MenuItem).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            menuClickMethod.Invoke(replaceItem, [new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent)]);
+            menu.Hide();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("Привет", vm.ContextText);
+            Assert.Equal("", vm.SourceText);
+            Assert.True(sourceBox.IsFocused, $"Expected SourceBox focus after ReplaceContextItem click (popup.IsFocused={popup.IsFocused})");
+
+            // 1b. Clicking UndoContextItem restores previous context and returns focus to SourceBox.
+            menu.ShowAt(menuButton);
+            Dispatcher.UIThread.RunJobs();
+            var undoItem = Item("UndoContextItem");
+            Assert.True(undoItem.IsEffectivelyEnabled);
+            menuClickMethod.Invoke(undoItem, [new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent)]);
+            menu.Hide();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(JapaneseChat, vm.ContextText);
+            Assert.Equal("Привет", vm.SourceText);
+            Assert.True(vm.IsTranslatePrimary);
+            Assert.True(sourceBox.IsFocused, $"Expected SourceBox focus after UndoContextItem click (popup.IsFocused={popup.IsFocused})");
+
+            // 2. If another dropdown opens while MenuFlyout closes, PostInitialFocus must not steal focus to SourceBox.
+            menu.ShowAt(menuButton);
+            Dispatcher.UIThread.RunJobs();
+            menuButton.Focus();
+            sourceLangCombo.IsDropDownOpen = true;
+            menu.Hide();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(sourceLangCombo.IsDropDownOpen);
+            Assert.False(sourceBox.IsFocused, "PostInitialFocus should not steal focus while another dropdown is open");
+            sourceLangCombo.IsDropDownOpen = false;
+            Dispatcher.UIThread.RunJobs();
+
+            // 3. If the window deactivates (user clicked another app) and the menu closes, OnContextMenuClosed must not re-focus SourceBox.
+            menu.ShowAt(menuButton);
+            Dispatcher.UIThread.RunJobs();
+            menuButton.Focus();
+            typeof(WindowBase).GetMethod("HandleDeactivated", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(popup, null);
+            Assert.False(popup.IsActive);
+            menu.Hide();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(sourceBox.IsFocused, "OnContextMenuClosed should not re-focus SourceBox after window deactivation");
+        }, QuickTranslateAction.ShowPopup);
+
+    [Fact]
+    public async Task QuickContext_ClearContextAfterFailedOrCancelledReply_ClearsRuleBadgeText()
+    {
+        // 1. Cancelled reply translation (default target restored via RestoreRuleBaseTarget).
+        var settings = QuickContextSettings();
+        settings.TargetLang = "ru";
+        settings.QuickTranslateTargetLang = "ru";
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new BlockingCancelProvider(started);
+        var history = new History();
+        using var coordinator = new TranslationCoordinator(provider, settings, history);
+        using var vm = new QuickTranslateViewModel(new SettingsService(settings), coordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        vm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        vm.SourceText = RussianAnswer;
+        var run = vm.TranslateAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("ja", vm.TargetSelected?.Iso);
+        Assert.NotEmpty(vm.RuleBadgeText);
+        Assert.True(vm.HasRuleBadge);
+
+        vm.CancelCommand.Execute(null);
+        Assert.False(await run);
+        Assert.False(vm.IsBusy);
+
+        vm.ClearContextCommand.Execute(null);
+        Assert.Equal("ru", vm.TargetSelected?.Iso);
+        Assert.Equal("", vm.RuleBadgeText);
+        Assert.False(vm.HasRuleBadge);
+
+        // 2. Failed reply translation (manually picked target restored via RestorePickedTarget).
+        var manualSettings = QuickContextSettings();
+        manualSettings.TargetLang = "en";
+        manualSettings.QuickTranslateTargetLang = "en";
+        var failingProvider = new FailingQuickProvider();
+        using var failCoordinator = new TranslationCoordinator(failingProvider, manualSettings, history);
+        using var failVm = new QuickTranslateViewModel(new SettingsService(manualSettings), failCoordinator, history) { AutoRetranslateDelayMs = 0 };
+
+        failVm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        failVm.TargetSelected = failVm.TargetLanguages.First(l => l.Iso == "ru"); // changes from "en" -> sets userPickedTargetManually = true
+        failVm.SourceText = RussianAnswer;
+        Assert.False(await failVm.TranslateAsync());
+
+        Assert.True(failVm.IsError);
+        Assert.Equal("ja", failVm.TargetSelected?.Iso);
+        Assert.NotEmpty(failVm.RuleBadgeText);
+        Assert.True(failVm.HasRuleBadge);
+
+        failVm.ClearContextCommand.Execute(null);
+        Assert.Equal("ru", failVm.TargetSelected?.Iso);
+        Assert.Equal("", failVm.RuleBadgeText);
+        Assert.False(failVm.HasRuleBadge);
+
+        // 3. When SourceSelected was locked to the base target language, ClearContext keeps TargetSelected on "ja"
+        //    so RuleBadgeText stays aligned with the unchanged target.
+        using var lockedVm = new QuickTranslateViewModel(new SettingsService(settings), failCoordinator, history) { AutoRetranslateDelayMs = 0 };
+        lockedVm.LoadContext(JapaneseChat, IntPtr.Zero, preserveSession: false);
+        lockedVm.SourceText = RussianAnswer;
+        Assert.False(await lockedVm.TranslateAsync());
+        Assert.Equal("ja", lockedVm.TargetSelected?.Iso);
+        Assert.NotEmpty(lockedVm.RuleBadgeText);
+        Assert.True(lockedVm.CanLockDetected);
+
+        lockedVm.LockDetectedCommand.Execute(null);
+        Assert.Equal("ru", lockedVm.SourceSelected?.Iso);
+        lockedVm.ClearContextCommand.Execute(null);
+        Assert.Equal("ja", lockedVm.TargetSelected?.Iso);
+        Assert.NotEmpty(lockedVm.RuleBadgeText);
+        Assert.True(lockedVm.HasRuleBadge);
+    }
+
+    sealed class BlockingCancelProvider(TaskCompletionSource started) : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("ru");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("");
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+    }
+
+    sealed class FailingQuickProvider : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to,
+            TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+            Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            throw new System.Net.Http.HttpRequestException("simulated failure");
+#pragma warning disable CS0162
+            yield break;
+#pragma warning restore CS0162
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("ru");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("");
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(source);
+    }
+
+    [Fact]
+    public Task QuickContext_EditingUnsureContextToUndetectableText_ClearsStaleLanguage() => WithQuickContext((vm, _, _) =>
+    {
+        vm.LoadContext("123456 設定画面", IntPtr.Zero, preserveSession: false);
+        Assert.True(vm.HasContextLanguage);
+        Assert.Equal(LanguageNames.Label("zh"), vm.ContextLanguageLabel);
+
+        // Editing down to digits/punctuation is not a full replacement, and no language can be detected.
+        vm.ContextText = "123456";
+        Assert.False(vm.HasContextLanguage);
+        Assert.Equal("", vm.ContextLanguageLabel);
+
+        // Adding Kana afterward still upgrades to confident Japanese.
+        vm.ContextText = "123456 設定画面です";
+        Assert.True(vm.HasContextLanguage);
+        Assert.Equal(LanguageNames.Label("ja"), vm.ContextLanguageLabel);
+        return Task.CompletedTask;
+    });
 }

@@ -68,8 +68,8 @@ public sealed partial class QuickTranslateViewModel
         ? BuildContextCollapsedSummary(ContextText)
         : "";
     public bool ShowContextCollapsedSummary => HasContext && IsContextCollapsed;
-    public bool ShowAddToContextButton => HasSource || !IsContextVisible;
-    public bool CanReplaceContext => HasContext && HasSource;
+    public bool ShowAddToContextButton => HasNonBlankSource || !IsContextVisible;
+    public bool CanReplaceContext => HasContext && HasNonBlankSource;
     public bool CanAppendOutputToContext => HasContext && HasOutput && !IsBusy && !IsOutputStale && !IsReplyNotTranslated && !ContextEndsWith(OutputText);
     public bool CanUndoContext => previousContext is not null;
     public bool ShowContextMenuButton => HasContext || CanUndoContext;
@@ -87,10 +87,23 @@ public sealed partial class QuickTranslateViewModel
     {
         get
         {
-            var target = EffectivePreviewBaseTargetIso();
+            var target = EffectiveContextTranslationTargetIso();
             // The user picks the language of the context to write an answer, not to read the context in it.
-            return target != contextTranslationTarget && !Languages.SameLanguageFamily(target, EffectiveContextIso);
+            return !Languages.SameLanguageFamily(target, contextTranslationTarget) &&
+                   !Languages.SameLanguageFamily(target, EffectiveContextIso);
         }
+    }
+
+    string EffectiveContextTranslationTargetIso()
+    {
+        var baseTarget = EffectivePreviewBaseTargetIso();
+        if (!userPickedTargetManually && EffectiveContextIso is { Length: > 0 } ctxIso &&
+            settings.ResolveLanguageRouteRule(ctxIso) is { Length: > 0 } ruledTarget &&
+            FindByIso(TargetLanguages, ruledTarget) is not null)
+        {
+            return ruledTarget;
+        }
+        return baseTarget;
     }
 
     public MaterialIconKind TranslateContextIcon => HasContextTranslation ? MaterialIconKind.Refresh : MaterialIconKind.Translate;
@@ -124,6 +137,7 @@ public sealed partial class QuickTranslateViewModel
         OnPropertyChanged(nameof(ContextLanguageLabel));
         OnPropertyChanged(nameof(HasContextLanguage));
         OnPropertyChanged(nameof(SourcePlaceholder));
+        OnPropertyChanged(nameof(CanTranslateContextAgain));
         RefreshTargetPreview();
     }
 
@@ -131,7 +145,8 @@ public sealed partial class QuickTranslateViewModel
     {
         if (pickedTargetIso is { } picked && !Languages.SameLanguageFamily(picked, SourceSelected?.Iso))
             return picked;
-        if (!userPickedTargetManually && ruleBaseTargetIso is { } ruledBase)
+        if (!userPickedTargetManually && ruleBaseTargetIso is { } ruledBase &&
+            !Languages.SameLanguageFamily(ruledBase, SourceSelected?.Iso))
             return ruledBase;
         return TargetSelected?.Iso ?? QuickTranslatePresets.ResolveDefaultTargetIso(settings);
     }
@@ -165,7 +180,7 @@ public sealed partial class QuickTranslateViewModel
                                        EffectiveContextIso.Length > 0 &&
                                        Languages.SameLanguageFamily(preflight.To, EffectiveContextIso);
                 var differsFromHeader = !string.Equals(preflight.To, currentTargetIso, StringComparison.OrdinalIgnoreCase);
-                if (differsFromHeader || (isReplyToContext && !HasRuleBadge))
+                if (differsFromHeader || (isReplyToContext && RuleBadgeText.Length == 0))
                 {
                     nextIso = preflight.To;
                     nextIsReply = isReplyToContext;
@@ -179,6 +194,7 @@ public sealed partial class QuickTranslateViewModel
         predictedTargetIsReply = nextIsReply;
         OnPropertyChanged(nameof(TargetPreviewText));
         OnPropertyChanged(nameof(HasTargetPreview));
+        OnPropertyChanged(nameof(HasRuleBadge));
         OnPropertyChanged(nameof(HasDetectedOrRuleBadge));
     }
 
@@ -280,10 +296,12 @@ public sealed partial class QuickTranslateViewModel
         {
             if (!HasContext) return FormatShortcut(Loc.T("Quick_SourcePlaceholder"));
             var iso = EffectiveContextIso;
-            var answerIso = ruleBaseTargetIso ?? TargetSelected?.Iso;
+            var answerIso = EffectivePreviewBaseTargetIso();
+            var ruledTarget = !userPickedTargetManually ? settings.ResolveLanguageRouteRule(answerIso) : null;
+            var ruledElsewhere = ruledTarget is { Length: > 0 } && !Languages.SameLanguageFamily(ruledTarget, iso);
             var answerGoesToContextLanguage = iso.Length > 0 && !userPickedTargetManually &&
                 !Languages.SameLanguageFamily(iso, answerIso) &&
-                settings.ResolveLanguageRouteRule(answerIso) is null;
+                !ruledElsewhere;
             return answerGoesToContextLanguage
                 ? Loc.T("Quick_SourceAnswerPlaceholder", LanguageNames.Label(iso))
                 : Loc.T("Quick_SourcePhrasePlaceholder");
@@ -342,11 +360,12 @@ public sealed partial class QuickTranslateViewModel
                 contextIso = DetectLocally(newTrimmed);
                 contextIsoConfident = contextIso.Length > 0;
             }
-            else if (contextIso.Length == 0)
+            else if (!contextIsoConfident)
             {
-                // An edit keeps the language: a note the user adds in their own one must not change it.
-                contextIso = DetectLocally(newTrimmed);
-                contextIsoConfident = contextIso.Length > 0;
+                // An edit keeps a confident language, but an unsure guess refreshes until confident.
+                var guess = LocalLanguageDetector.Detect(newTrimmed);
+                contextIso = guess?.Iso ?? "";
+                contextIsoConfident = guess is { Iso.Length: > 0, Confidence: >= MinLocalConfidence };
             }
         }
         PrepareReferenceText();
@@ -370,6 +389,7 @@ public sealed partial class QuickTranslateViewModel
 
         CommitOutputEdit();
         lastEntry = null;
+        ClearInsights();
         OnPropertyChanged(nameof(IsOutputStale));
         NotifyQuickInsightsCanExecute();
         CancelDebounce();
@@ -378,8 +398,11 @@ public sealed partial class QuickTranslateViewModel
             ScheduleDebouncedRetranslate(); // with a context everything waits for Ctrl+Enter
     }
 
-    /// <summary>Empty when the hotkey is off.</summary>
-    string ContextHotkeyLabel => settings.GlobalHotkeyEnabled ? GlobalHotkeyParser.FormatDisplay(settings.ContextHotkey) : "";
+    /// <summary>Empty when the hotkey is off or invalid.</summary>
+    string ContextHotkeyLabel => settings.GlobalHotkeyEnabled &&
+        GlobalHotkeyParser.TryParse(settings.ContextHotkey, out var parsed, out _) && parsed is not null
+        ? GlobalHotkeyParser.FormatDisplay(parsed.Canonical)
+        : "";
 
     public string ContextPlaceholder => ContextHotkeyLabel is { Length: > 0 } hotkey
         ? $"{Loc.T("Quick_ContextPlaceholder")}\n{Loc.T("Quick_ContextHotkeyHint", hotkey)}"
@@ -405,9 +428,9 @@ public sealed partial class QuickTranslateViewModel
     }
 
     /// <summary>An answer goes to the language of the context instead of the one the user picked, but only that one text.</summary>
-    void RememberPickedTarget(string picked, string newTarget)
+    void RememberPickedTarget(string picked, string newTarget, bool hadContext, string contextIsoForRun)
     {
-        if (userPickedTargetManually && HasContext && newTarget == EffectiveContextIso)
+        if (userPickedTargetManually && hadContext && newTarget == contextIsoForRun)
             pickedTargetIso = picked;
     }
 
@@ -415,8 +438,21 @@ public sealed partial class QuickTranslateViewModel
     {
         // The user may have set the source to the picked language since, and a text is not translated into its own.
         if (pickedTargetIso is { } iso && !Languages.SameLanguageFamily(iso, SourceSelected?.Iso))
+        {
             SetTargetSelection(iso);
+            RuleBadgeText = "";
+        }
         pickedTargetIso = null;
+    }
+
+    void RestoreRuleBaseTarget()
+    {
+        if (ruleBaseTargetIso is { } iso && !Languages.SameLanguageFamily(iso, SourceSelected?.Iso))
+        {
+            SetTargetSelection(iso);
+            RuleBadgeText = "";
+        }
+        ruleBaseTargetIso = null;
     }
 
     [RelayCommand]
@@ -438,15 +474,28 @@ public sealed partial class QuickTranslateViewModel
                                    string.Equals(text, lastTranslatedSource, StringComparison.Ordinal)
             ? OutputText.Trim()
             : "";
+        var preservedTranslationTarget = preservedTranslation.Length > 0
+            ? (!string.IsNullOrEmpty(lastEntry?.To) ? lastEntry.To : (TargetSelected?.Iso ?? lastTargetIso))
+            : null;
 
+        // Reset SourceSelected to auto before ClearSource so RestorePickedTarget is not blocked by the old locked source.
+        suppressAutoRetranslate = true;
+        try
+        {
+            SourceSelected = FindByIso(SourceLanguages, "auto") ?? SourceLanguages[0];
+        }
+        finally
+        {
+            suppressAutoRetranslate = false;
+        }
         ClearSource();
         userPickedTargetManually = hadPickedTarget;
         IsContextCollapsed = false;
         SetContext(text, iso is "auto" ? "" : iso);
         ShowContext();
-        if (preservedTranslation.Length > 0)
+        if (preservedTranslation.Length > 0 && preservedTranslationTarget is { Length: > 0 })
         {
-            contextTranslationTarget = EffectivePreviewBaseTargetIso();
+            contextTranslationTarget = preservedTranslationTarget;
             ContextTranslation = preservedTranslation;
             IsContextTranslationExpanded = true;
         }
@@ -472,6 +521,9 @@ public sealed partial class QuickTranslateViewModel
                           string.Equals(text, lastTranslatedSource, StringComparison.Ordinal)
             ? OutputText.Trim()
             : "";
+        var freshOutputTarget = freshOutput.Length > 0
+            ? (!string.IsNullOrEmpty(lastEntry?.To) ? lastEntry.To : (TargetSelected?.Iso ?? lastTargetIso))
+            : null;
         var prevTranslation = ContextTranslation.Trim();
         var prevTranslationTarget = contextTranslationTarget;
         var prevExpanded = IsContextTranslationExpanded;
@@ -502,7 +554,9 @@ public sealed partial class QuickTranslateViewModel
         {
             settingContext = false;
         }
-        if (prevTranslation.Length > 0 && freshOutput.Length > 0)
+        if (prevTranslation.Length > 0 && prevTranslationTarget is not null &&
+            freshOutput.Length > 0 && freshOutputTarget is not null &&
+            Languages.SameLanguageFamily(prevTranslationTarget, freshOutputTarget))
         {
             contextTranslationTarget = prevTranslationTarget;
             ContextTranslation = prevTranslation + "\n" + freshOutput;
@@ -517,6 +571,11 @@ public sealed partial class QuickTranslateViewModel
         if (disposed || !CanAppendOutputToContext) return;
         var reply = OutputText.Trim();
         var src = (SourceText ?? "").Trim();
+        var srcIso = EffectiveSwapSource();
+        if (string.IsNullOrEmpty(srcIso) || srcIso == "auto")
+            srcIso = !string.IsNullOrEmpty(lastEntry?.From) && lastEntry.From != "auto"
+                ? lastEntry.From
+                : LocalLanguageDetector.Detect(src)?.Iso ?? "";
         var prevTranslation = ContextTranslation.Trim();
         var prevTranslationTarget = contextTranslationTarget;
         var prevExpanded = IsContextTranslationExpanded;
@@ -546,7 +605,9 @@ public sealed partial class QuickTranslateViewModel
             suppressAutoRetranslate = false;
             settingContext = false;
         }
-        if (prevTranslation.Length > 0 && src.Length > 0)
+        if (prevTranslation.Length > 0 && prevTranslationTarget is not null &&
+            src.Length > 0 && srcIso.Length > 0 &&
+            Languages.SameLanguageFamily(prevTranslationTarget, srcIso))
         {
             contextTranslationTarget = prevTranslationTarget;
             ContextTranslation = prevTranslation + "\n" + src;
@@ -589,15 +650,19 @@ public sealed partial class QuickTranslateViewModel
 
         SetPreviousContext(null);
         IsContextCollapsed = false;
-        if (snap.AppendedOutputContext is { } appendedCtx &&
+        var isUndoingAppendedOutput = snap.AppendedOutputContext is { } appendedCtx &&
             string.Equals(outputContext, appendedCtx, StringComparison.Ordinal) &&
-            string.Equals(outputSource, snap.AppendedSource, StringComparison.Ordinal))
+            string.Equals(outputSource, snap.AppendedSource, StringComparison.Ordinal);
+        if (isUndoingAppendedOutput)
         {
             outputContext = snap.PrevOutputContext ?? "";
             lastTranslatedContext = snap.PrevLastTranslatedContext ?? "";
         }
         var wasCleared = activeStatusPrompt == StatusPromptKind.ContextCleared;
         settingContext = true;
+        var prevSuppress = suppressAutoRetranslate;
+        if (isUndoingAppendedOutput)
+            suppressAutoRetranslate = true;
         var unchanged = string.Equals(ContextText, snap.Text, StringComparison.Ordinal);
         try
         {
@@ -607,8 +672,11 @@ public sealed partial class QuickTranslateViewModel
         }
         finally
         {
+            suppressAutoRetranslate = prevSuppress;
             settingContext = false;
         }
+        if (isUndoingAppendedOutput)
+            CancelDebounce();
         if (unchanged)
         {
             ClearContextTranslationState();
@@ -688,8 +756,15 @@ public sealed partial class QuickTranslateViewModel
             allowRouteRule: !userPickedTargetManually,
             minLocalConfidence: MinLocalConfidence,
             canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
-            resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.Entries),
+            resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.SnapshotEntries()),
             ownLanguages: OwnLanguages);
+
+        if (!contextIsoConfident && preflight.LocalDetectedIso is { Length: > 0 } localIso && localIso != "auto")
+        {
+            contextIso = localIso;
+            contextIsoConfident = true;
+            NotifyContextLanguageChanged();
+        }
 
         if (preflight.SameLanguageIso is { } sameIso)
         {
@@ -710,7 +785,7 @@ public sealed partial class QuickTranslateViewModel
 
         try
         {
-            var result = await coordinator.TranslateContextAsync(
+            var outcome = await coordinator.TranslateContextAsync(
                 textToSend,
                 preflight.From,
                 preflight.To,
@@ -738,16 +813,20 @@ public sealed partial class QuickTranslateViewModel
                     isQuickTranslate: true,
                     allowRouteRule: !userPickedTargetManually,
                     canSelectTarget: iso => FindByIso(TargetLanguages, iso) is not null,
-                    resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.Entries)).Target,
+                    resolveFallbackTarget: (det, cur) => QuickTranslatePresets.ResolveFallbackTargetIso(det, cur, settings, history?.SnapshotEntries())).Target,
                 optionsOverride: options,
                 routeOverride: startedRoute,
                 detectOnRouteOverride: detectOnStartedRoute);
 
             if (myGen != contextTranslateGen || disposed) return false;
-            contextTranslationTarget = baseTargetIso;
-            ContextTranslation = result;
-            if (TextRules.IsTooShort(textToSend, result)) ContextTranslationError = Loc.T("VM_Quick_TooShort");
-            return !string.IsNullOrWhiteSpace(result);
+            ContextTranslation = outcome.Output;
+            if (outcome.Truncated)
+                ContextTranslationError = Loc.T("VM_Quick_DoneTruncated", outcome.Elapsed.TotalSeconds);
+            else if (outcome.IsTooShort)
+                ContextTranslationError = Loc.T("VM_Quick_TooShort");
+            else if (!string.IsNullOrWhiteSpace(outcome.Output))
+                contextTranslationTarget = outcome.TargetIso.Length > 0 ? outcome.TargetIso : preflight.To;
+            return !string.IsNullOrWhiteSpace(outcome.Output);
         }
         catch (SameLanguageException ex)
         {
@@ -795,7 +874,10 @@ public sealed partial class QuickTranslateViewModel
             SetContext(trimmed, iso: "");
         }
         ShowContext();
-        SourceFocusRequested?.Invoke(this, EventArgs.Empty);
+        if (!HasContext)
+            ContextFocusRequested?.Invoke(this, EventArgs.Empty);
+        else
+            SourceFocusRequested?.Invoke(this, EventArgs.Empty);
         if (!hasText && HasContext && source.Length > 0 && source == replaceableSource)
         {
             isSentReplyShown = false;
@@ -876,6 +958,12 @@ public sealed partial class QuickTranslateViewModel
         IsContextVisible = false;
         IsContextCollapsed = false;
         ContextText = "";
+        if (!IsBusy)
+        {
+            RestorePickedTarget();
+            if (!userPickedTargetManually)
+                RestoreRuleBaseTarget();
+        }
         if (autoPinnedForContext)
         {
             autoPinnedForContext = false;
@@ -897,6 +985,9 @@ public sealed partial class QuickTranslateViewModel
             contextIsoConfident = other.contextIsoConfident;
             ContextText = other.ContextText;
             IsContextVisible = other.IsContextVisible;
+            contextTranslationTarget = other.contextTranslationTarget;
+            ContextTranslation = other.ContextTranslation;
+            IsContextTranslationExpanded = other.IsContextTranslationExpanded;
         }
         finally
         {
@@ -916,6 +1007,7 @@ public sealed partial class QuickTranslateViewModel
         if (updateNotice) ContextNotice = "";
         var text = ContextText.Trim();
         var maskedCount = 0;
+        IReadOnlyList<int> maskStarts = [];
         var protectSecrets = settings.ShouldProtectSecrets(isQuickTranslate: true, routeBaseUrl) ||
             (includeBasicTier && settings.ShouldProtectSecrets(isQuickTranslate: true, settings.Route(QualityTier.Basic).BaseUrl));
         if (protectSecrets)
@@ -928,16 +1020,16 @@ public sealed partial class QuickTranslateViewModel
                     if (updateNotice) ContextNotice = Loc.T("VM_Quick_ContextNotChecked");
                     return "";
                 }
-                text = SecretGuard.Mask(text, detection, options);
+                (text, maskStarts) = SecretGuard.MaskWithLocations(text, detection, options);
                 maskedCount = detection.Count;
             }
         }
         var truncated = text.Length > MaxContextChars;
         if (truncated)
         {
-            var tail = TextChunker.Tail(text, MaxContextChars);
-            if (maskedCount > 0)
-                maskedCount = Math.Min(maskedCount, CountOccurrences(tail, SecretGuard.MaskText));
+            var (tail, retained) = TailPreservingMasks(text, maskStarts, MaxContextChars);
+            if (maskStarts.Count > 0)
+                maskedCount = retained == maskStarts.Count ? maskedCount : retained;
             text = tail;
         }
         if (updateNotice)
@@ -953,31 +1045,46 @@ public sealed partial class QuickTranslateViewModel
         return text;
     }
 
-    static int CountOccurrences(string text, string value)
-    {
-        var count = 0;
-        var index = 0;
-        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += value.Length;
-        }
-        return count;
-    }
-
     /// <summary>A text already in the target language is most likely an answer, so it goes to the language of the context.</summary>
-    string? ResolveFallbackTarget(string detected, string currentTo)
-    {
-        var iso = EffectiveContextIso;
-        return HasContext &&
-               iso.Length > 0 &&
-               !Languages.SameLanguageFamily(iso, detected) &&
-               FindByIso(TargetLanguages, iso) is not null
+    string? ResolveFallbackTarget(string detected, string currentTo) =>
+        ResolveFallbackTargetForContext(detected, currentTo, HasContext, EffectiveContextIso);
+
+    string? ResolveFallbackTargetForContext(string detected, string currentTo, bool hadContext, string iso) =>
+        hadContext &&
+        iso.Length > 0 &&
+        !Languages.SameLanguageFamily(iso, detected) &&
+        FindByIso(TargetLanguages, iso) is not null
             ? iso
-            : QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.Entries);
+            : QuickTranslatePresets.ResolveFallbackTargetIso(detected, currentTo, settings, history?.SnapshotEntries());
+
+    internal static (string Tail, int RetainedMasks) TailPreservingMasks(
+        string text, IReadOnlyList<int> maskStarts, int maxChars)
+    {
+        var cut = TextChunker.TailStart(text, maxChars);
+        var retained = 0;
+        if (maskStarts.Count > 0)
+        {
+            var maskLen = SecretGuard.MaskText.Length;
+            foreach (var start in maskStarts)
+            {
+                if (start < cut && cut < start + maskLen)
+                {
+                    cut = start + maskLen;
+                    while (cut < text.Length && char.IsWhiteSpace(text[cut]))
+                        cut++;
+                    break;
+                }
+            }
+            foreach (var start in maskStarts)
+            {
+                if (start >= cut)
+                    retained++;
+            }
+        }
+        return (cut == 0 ? text : text[cut..], retained);
     }
 
-    static bool IsReplacedContext(string oldTrimmed, string newTrimmed)
+    internal static bool IsReplacedContext(string oldTrimmed, string newTrimmed)
     {
         if (oldTrimmed.Length == 0 || newTrimmed.Length == 0) return true;
         var shorter = Math.Min(oldTrimmed.Length, newTrimmed.Length);
@@ -990,7 +1097,7 @@ public sealed partial class QuickTranslateViewModel
                oldTrimmed[oldTrimmed.Length - 1 - suffix] == newTrimmed[newTrimmed.Length - 1 - suffix])
             suffix++;
         var shared = prefix + suffix;
-        return shared == 0 || (shared < Math.Min(4, shorter) && shared * 3 < shorter);
+        return shared == 0 || shared * 2 < shorter;
     }
 
     // the preview and the run get the same set, so that the preview does not promise another target;

@@ -116,18 +116,28 @@ public sealed partial class GlobalHotkeyService
             return;
 
         backend.UngrabHotkey();
-        if (!settingsService.Settings.GlobalHotkeyEnabled || string.IsNullOrWhiteSpace(settingsService.Settings.ContextHotkey))
+        var settings = settingsService.Settings;
+        var hasValidContextHotkey = settings.GlobalHotkeyEnabled && !hotkeySuspended &&
+            !string.IsNullOrWhiteSpace(settings.ContextHotkey) &&
+            GlobalHotkeyParser.TryParse(settings.ContextHotkey, out _, out _);
+        if (!hasValidContextHotkey)
             DetachX11Context(); // its thread polls the X server
         else
             x11Context?.UngrabHotkey();
         doubleCopy.Reset();
-        backend.MonitorClipboard = settingsService.Settings.DoubleCopyEnabled;
+        backend.MonitorClipboard = settings.DoubleCopyEnabled;
 
+        var contextGrabbed = false;
         RegisterHotkeys((binding, asContext) =>
         {
             var target = asContext ? GetOrCreateX11ContextBackend() : backend;
-            return target?.TryGrabHotkey(binding) == true ? null : "the X server refused it, another app may use it";
+            var grabbed = target?.TryGrabHotkey(binding) == true;
+            if (asContext) contextGrabbed = grabbed;
+            return grabbed ? null : "the X server refused it, another app may use it";
         });
+
+        if (hasValidContextHotkey && !contextGrabbed)
+            DetachX11Context();
     }
 
     IX11Backend? GetOrCreateX11ContextBackend()

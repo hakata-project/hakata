@@ -46,6 +46,11 @@ public partial class QuickTranslatePage : UserControl
             if (recording != globalField && DataContext is SettingsViewModel vm)
                 vm.CommitGlobalHotkeyDisplay();
         };
+        ContextHotkeyBox.LostFocus += (_, _) =>
+        {
+            if (recording != contextField && DataContext is SettingsViewModel vm)
+                vm.CommitContextHotkeyDisplay();
+        };
         AttachedToVisualTree += (_, _) => AttachWindowActivation();
         DetachedFromVisualTree += (_, _) =>
         {

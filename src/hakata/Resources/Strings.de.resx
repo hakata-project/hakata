@@ -847,7 +847,7 @@
     <value>Kopieren</value>
   </data>
   <data name="Quick_CopyTip" xml:space="preserve">
-    <value>Übersetzung kopieren und schließen (Ctrl+Shift+C)</value>
+    <value>Übersetzung kopieren und schließen (Strg+Shift+C)</value>
   </data>
   <data name="Quick_DetectedBadge" xml:space="preserve">
     <value>Erkannt: {0}</value>
@@ -856,7 +856,7 @@
     <value>In Hakata öffnen</value>
   </data>
   <data name="Quick_OpenInMainTip" xml:space="preserve">
-    <value>Text und Übersetzung im Hakata-Hauptfenster öffnen (Ctrl+O)</value>
+    <value>Text und Übersetzung im Hakata-Hauptfenster öffnen (Strg+O)</value>
   </data>
   <data name="Quick_PasteToApp" xml:space="preserve">
     <value>In App einfügen</value>
@@ -880,16 +880,16 @@
     <value>Schnellqualität: Standard</value>
   </data>
   <data name="Quick_RetranslateTip" xml:space="preserve">
-    <value>Erneut übersetzen (Ctrl+Enter)</value>
+    <value>Erneut übersetzen (Strg+Enter)</value>
   </data>
   <data name="Quick_SourceName" xml:space="preserve">
     <value>Quelltext</value>
   </data>
   <data name="Quick_SourcePlaceholder" xml:space="preserve">
-    <value>Zu übersetzender Text (Ctrl+Enter zum Ausführen)…</value>
+    <value>Zu übersetzender Text (Strg+Enter zum Ausführen)…</value>
   </data>
   <data name="Quick_SwapLanguagesTip" xml:space="preserve">
-    <value>Sprachen tauschen (Ctrl+Shift+S)</value>
+    <value>Sprachen tauschen (Strg+Shift+S)</value>
   </data>
   <data name="Quick_Title" xml:space="preserve">
     <value>Schnellübersetzung</value>
@@ -3786,7 +3786,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Übersetzung evtl. unvollständig</value>
   </data>
   <data name="VM_Quick_EnterTextPrompt" xml:space="preserve">
-    <value>Zu übersetzenden Text eingeben (Ctrl+Enter).</value>
+    <value>Zu übersetzenden Text eingeben (Strg+Enter).</value>
   </data>
   <data name="VM_Quick_LanguageFallback" xml:space="preserve">
     <value>Sprache</value>
@@ -3810,10 +3810,10 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Einfügen in die Ziel-App fehlgeschlagen. Verwenden Sie stattdessen „Kopieren“.</value>
   </data>
   <data name="VM_Quick_PasteIntoActive" xml:space="preserve">
-    <value>Übersetzung in aktive App einfügen (Enter / Ctrl+Shift+Enter)</value>
+    <value>Übersetzung in aktive App einfügen (Enter / Strg+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_PasteIntoApp" xml:space="preserve">
-    <value>Übersetzung in {0} einfügen (Enter / Ctrl+Shift+Enter)</value>
+    <value>Übersetzung in {0} einfügen (Enter / Strg+Shift+Enter)</value>
   </data>
   <data name="VM_Quick_Pasting" xml:space="preserve">
     <value>Füge ein…</value>
@@ -4989,7 +4989,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Alle löschen ({0})?</value>
   </data>
   <data name="Quick_CopyTipPinned" xml:space="preserve">
-    <value>Übersetzung in die Zwischenablage kopieren (Ctrl+Shift+C)</value>
+    <value>Übersetzung in die Zwischenablage kopieren (Strg+Shift+C)</value>
   </data>
   <data name="Quick_ClipboardEmpty" xml:space="preserve">
     <value>Zwischenablage enthält keinen Text</value>
@@ -5562,7 +5562,7 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
     <value>Ihre Desktop-Umgebung hat dem Tastenkürzel für Kontext {0} keine Tasten zugewiesen. Weisen Sie sie in den Systemeinstellungen für Tastenkürzel zu.</value>
   </data>
   <data name="VM_Quick_TranslateReplyPrompt" xml:space="preserve">
-    <value>Ctrl+Enter zum Übersetzen</value>
+    <value>Strg+Enter zum Übersetzen</value>
   </data>
   <data name="Quick_NextReplyStatus" xml:space="preserve">
     <value>{0}. Weiter: {1}</value>

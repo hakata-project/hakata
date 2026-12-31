@@ -27,6 +27,10 @@ public partial class QuickTranslateWindow : Window
 {
     const double MaxPopupHeight = 720;
     const double MinOutputHeight = 64; // two lines of the translation
+    const double DefaultContextBoxMaxHeight = 98;
+    const double DefaultContextTranslationMaxHeight = 72;
+    const double DefaultSourceBoxMaxHeight = 126;
+    const double CollapsedSourceBoxMaxHeight = 36;
 
     readonly AutoScrollPin outputScrollPin;
     bool hasBeenActivated;
@@ -81,7 +85,7 @@ public partial class QuickTranslateWindow : Window
             {
                 if (!isClosed) UpdatePresetBarLayout();
             }, DispatcherPriority.Loaded);
-            ScheduleInitialFocus();
+            ScheduleInitialFocus(forTriggerLoad: true);
         }
         void OnSourceFocusRequested(object? sender, EventArgs e)
         {
@@ -94,7 +98,11 @@ public partial class QuickTranslateWindow : Window
             SourceBox.SelectAll();
             sourceToSelectOnActivation = IsActive ? null : SourceBox.Text;
         }
-        void OnContextFocusRequested(object? sender, EventArgs e) => ContextBox.Focus();
+        void OnContextFocusRequested(object? sender, EventArgs e)
+        {
+            userInteractedWithSource = true;
+            ContextBox.Focus();
+        }
         void OnContextTailScrollRequested(object? sender, EventArgs e)
         {
             Dispatcher.UIThread.Post(() =>
@@ -241,6 +249,8 @@ public partial class QuickTranslateWindow : Window
         };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         PositionChanged += (_, _) => InsightCard.HandleHostWindowPositionChanged();
+        ContextBox.AddHandler(PointerPressedEvent, (_, _) => userInteractedWithSource = true, RoutingStrategies.Tunnel);
+        ContextBox.AddHandler(KeyDownEvent, (_, _) => userInteractedWithSource = true, RoutingStrategies.Tunnel);
         SourceBox.AddHandler(PointerPressedEvent, (_, _) =>
         {
             userInteractedWithSource = true;
@@ -254,7 +264,9 @@ public partial class QuickTranslateWindow : Window
         // On release, because a press places the caret and removes the selection.
         SourceBox.AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (e.InitialPressMouseButton == MouseButton.Left && e.Source is TextPresenter && viewModel.TakeSentReplySelection() &&
+            if (e.InitialPressMouseButton == MouseButton.Left &&
+                (e.Source as Visual)?.FindAncestorOfType<ScrollBar>(includeSelf: true) is null &&
+                viewModel.TakeSentReplySelection() &&
                 SourceBox.SelectionStart == SourceBox.SelectionEnd)
                 SourceBox.SelectAll();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -278,6 +290,7 @@ public partial class QuickTranslateWindow : Window
 
         Opened += (_, _) =>
         {
+            LimitHeightToCurrentScreen();
             if (OperatingSystem.IsMacOS())
                 MacOsInput.ConfigureQuickTranslatePopupWindow(this);
             ScheduleInitialFocus();
@@ -315,10 +328,22 @@ public partial class QuickTranslateWindow : Window
         OutputTranslit.ContextFlyout?.IsOpen == true || StatusText.ContextFlyout?.IsOpen == true ||
         InsightCard.IsMenuOpen;
 
-    // The clicked button disappears, and with the focus gone Enter would no longer paste.
-    void OnClearContextClick(object? sender, RoutedEventArgs e) => ApplyInitialFocus();
-    void OnContextActionButtonClick(object? sender, RoutedEventArgs e) => ApplyInitialFocus();
-    void OnContextMenuClosed(object? sender, EventArgs e) => ApplyInitialFocus();
+    // The clicked button may disappear or change context state in its Command (which runs after Click),
+    // so re-focus after the command finishes; otherwise focus can be dropped or routed using stale state.
+    void PostInitialFocus() =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!isClosed && IsVisible && !IsAnyDropDownOpen)
+                ApplyInitialFocus();
+        }, DispatcherPriority.Input);
+
+    void OnClearContextClick(object? sender, RoutedEventArgs e) => PostInitialFocus();
+    void OnContextActionButtonClick(object? sender, RoutedEventArgs e) => PostInitialFocus();
+    void OnContextMenuClosed(object? sender, EventArgs e)
+    {
+        if (IsActive)
+            PostInitialFocus();
+    }
 
     void OnModelButtonClick(object? sender, RoutedEventArgs e)
     {
@@ -454,9 +479,10 @@ public partial class QuickTranslateWindow : Window
 
     void ApplySourceCollapsedHeight(bool collapsed)
     {
-        SourceBox.MaxHeight = collapsed ? 36 : 126;
+        SourceBox.MaxHeight = collapsed ? CollapsedSourceBoxMaxHeight : DefaultSourceBoxMaxHeight;
         ScrollViewer.SetVerticalScrollBarVisibility(SourceBox,
             collapsed ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
+        KeepOutputVisible();
     }
 
     void UpdatePresetBarLayout()
@@ -498,7 +524,7 @@ public partial class QuickTranslateWindow : Window
 
         var status = vm.Status ?? "";
         var promote = false;
-        if (!string.IsNullOrEmpty(status))
+        if (!string.IsNullOrEmpty(status) || vm.ShowUndoContextInStatus || vm.HasStatusSettingsTab)
         {
             if (vm.IsError)
             {
@@ -507,19 +533,23 @@ public partial class QuickTranslateWindow : Window
             else if (FooterRow1Grid.Bounds.Width > 0)
             {
                 var availableRow1Width = FooterRow1Grid.Bounds.Width - FooterButtonsPanel.Bounds.Width - 16;
-                var typeface = new Typeface(StatusText.FontFamily, StatusText.FontStyle, StatusText.FontWeight);
-                var formatted = new FormattedText(
-                    status,
-                    CultureInfo.CurrentCulture,
-                    FlowDirection.LeftToRight,
-                    typeface,
-                    StatusText.FontSize,
-                    Brushes.Black);
-                var measuredWidth = formatted.Width;
+                var measuredWidth = 0d;
+                if (!string.IsNullOrEmpty(status))
+                {
+                    var typeface = new Typeface(StatusText.FontFamily, StatusText.FontStyle, StatusText.FontWeight);
+                    var formatted = new FormattedText(
+                        status,
+                        CultureInfo.CurrentCulture,
+                        FlowDirection.LeftToRight,
+                        typeface,
+                        StatusText.FontSize,
+                        Brushes.Black);
+                    measuredWidth = formatted.Width;
+                }
                 if (vm.HasStatusSettingsTab && StatusSettingsButton.Bounds.Width > 0)
-                    measuredWidth += StatusSettingsButton.Bounds.Width + 6;
+                    measuredWidth += StatusSettingsButton.Bounds.Width + (measuredWidth > 0 ? 6 : 0);
                 if (vm.ShowUndoContextInStatus && UndoContextLinkButton.Bounds.Width > 0)
-                    measuredWidth += UndoContextLinkButton.Bounds.Width + 6;
+                    measuredWidth += UndoContextLinkButton.Bounds.Width + (measuredWidth > 0 ? 6 : 0);
                 if (measuredWidth > availableRow1Width)
                     promote = true;
             }
@@ -576,27 +606,32 @@ public partial class QuickTranslateWindow : Window
         Close();
     }
 
-    void ScheduleInitialFocus()
+    static bool ShouldFocusSourceForDraft(QuickTranslateViewModel vm) =>
+        string.IsNullOrWhiteSpace(vm.SourceText) || vm.IsTranslatePrimary;
+
+    void ScheduleInitialFocus(bool forTriggerLoad = false)
     {
-        ApplyInitialFocus();
+        ApplyInitialFocus(forTriggerLoad);
         if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
         {
             // Re-apply after activation/layout so Enter pastes instead of typing into SourceBox,
-            // without stealing focus if the user already interacted with SourceBox or a picker.
+            // without stealing focus if the user already interacted with ContextBox, SourceBox, or a picker.
             Dispatcher.UIThread.Post(() =>
             {
                 if (isClosed || !IsVisible || userInteractedWithSource) return;
-                if (SourceBox.IsKeyboardFocusWithin || OutputBox.IsKeyboardFocusWithin || IsAnyDropDownOpen) return;
-                if (!string.IsNullOrWhiteSpace(vm.SourceText))
+                if (ContextBox.IsKeyboardFocusWithin || SourceBox.IsKeyboardFocusWithin || OutputBox.IsKeyboardFocusWithin || IsAnyDropDownOpen) return;
+                if (!ShouldFocusSourceForDraft(vm))
                     Focus();
             }, DispatcherPriority.Background);
         }
     }
 
-    void ApplyInitialFocus()
+    void ApplyInitialFocus(bool forTriggerLoad = false)
     {
         if (DataContext is not QuickTranslateViewModel vm) return;
-        if (string.IsNullOrWhiteSpace(vm.SourceText))
+        if (vm.IsContextVisible && !vm.HasContext && string.IsNullOrWhiteSpace(vm.SourceText))
+            ContextBox.Focus();
+        else if (forTriggerLoad ? string.IsNullOrWhiteSpace(vm.SourceText) : ShouldFocusSourceForDraft(vm))
             SourceBox.Focus();
         else
             Focus();
@@ -607,7 +642,12 @@ public partial class QuickTranslateWindow : Window
         if (IsActive)
         {
             if (DataContext is QuickTranslateViewModel vm && !string.IsNullOrWhiteSpace(vm.SourceText))
-                Focus();
+            {
+                if (vm.IsTranslatePrimary)
+                    SourceBox.Focus();
+                else
+                    Focus();
+            }
             return;
         }
         ScheduleDeactivationCheck();
@@ -623,7 +663,12 @@ public partial class QuickTranslateWindow : Window
     {
         if (e.WidthChanged)
             UpdatePresetBarLayout();
-        if (LinuxSession.IsNativeWayland) return; // the KWin script and the GNOME extension do this
+        if (LinuxSession.IsNativeWayland)
+        {
+            if (e.HeightChanged || e.WidthChanged)
+                LimitHeightToCurrentScreen();
+            return; // the KWin script and the GNOME extension handle positioning
+        }
         if (!e.HeightChanged) return;
         if (InsightCard.IsPreviewing)
         {
@@ -634,14 +679,63 @@ public partial class QuickTranslateWindow : Window
         MoveToFit(e.NewSize);
     }
 
-    /// <summary>A popup resized by the user or by a Linux window manager no longer grows with its content, and the
-    /// output row gets only what the other rows leave: without a minimum it shrinks to nothing and the footer ends up
-    /// below the window. The popup gets its height back when the content no longer needs more.</summary>
+    /// <summary>Keeps the output row at least <see cref="MinOutputHeight"/> tall and the footer inside
+    /// <see cref="Window.MaxHeight"/> in both automatic and manual height modes by capping the source/context
+    /// section when its combined rows would starve the output row.</summary>
     void KeepOutputVisible()
     {
+        if (isClosed) return;
+        var isCollapsed = DataContext is QuickTranslateViewModel { IsSourceCollapsed: true };
+        var border = PopupBorder.BorderThickness.Top + PopupBorder.BorderThickness.Bottom;
+        var rows = PopupGrid.RowDefinitions;
+        if (rows.Count >= 6)
+        {
+            var fixedAutoRows = rows[0].ActualHeight + rows[1].ActualHeight + rows[3].ActualHeight + rows[5].ActualHeight;
+            var effectiveLimit = MaxHeight;
+            if (!double.IsNaN(effectiveLimit) && !double.IsInfinity(effectiveLimit) && effectiveLimit > 0 && fixedAutoRows > 0)
+            {
+                var row2Chrome = SourceSectionBorder.Padding.Top + SourceSectionBorder.Padding.Bottom +
+                                 SourceSectionBorder.BorderThickness.Top + SourceSectionBorder.BorderThickness.Bottom;
+                var maxRow2Content = Math.Max(64, Math.Floor(effectiveLimit - border - fixedAutoRows - MinOutputHeight - row2Chrome));
+                if (Math.Abs(SourceSectionScroll.MaxHeight - maxRow2Content) >= 1)
+                    SourceSectionScroll.MaxHeight = maxRow2Content;
+
+                var contextBoxVisible = ContextRow.IsVisible && ContextBox.IsVisible;
+                var contextTrVisible = ContextRow.IsVisible && ContextTranslationArea.IsVisible && ContextTranslationScroll.IsVisible;
+                var baseSource = isCollapsed ? CollapsedSourceBoxMaxHeight : DefaultSourceBoxMaxHeight;
+                var baseContext = contextBoxVisible ? DefaultContextBoxMaxHeight : 0;
+                var baseContextTr = contextTrVisible ? DefaultContextTranslationMaxHeight : 0;
+                var sumBase = baseSource + baseContext + baseContextTr;
+                var innerChrome = !ContextRow.IsVisible ? 12
+                    : (contextBoxVisible || contextTrVisible) ? 70 : 48;
+                var availForBoxes = Math.Max(0, maxRow2Content - innerChrome);
+
+                var nextSource = baseSource;
+                var nextContext = DefaultContextBoxMaxHeight;
+                var nextContextTr = DefaultContextTranslationMaxHeight;
+                if (sumBase > 0 && availForBoxes < sumBase)
+                {
+                    var scale = availForBoxes / sumBase;
+                    nextSource = isCollapsed
+                        ? CollapsedSourceBoxMaxHeight
+                        : Math.Max(CollapsedSourceBoxMaxHeight, Math.Floor(baseSource * scale));
+                    if (contextBoxVisible)
+                        nextContext = Math.Max(28, Math.Floor(baseContext * scale));
+                    if (contextTrVisible)
+                        nextContextTr = Math.Max(28, Math.Floor(baseContextTr * scale));
+                }
+
+                if (Math.Abs(SourceBox.MaxHeight - nextSource) >= 1)
+                    SourceBox.MaxHeight = nextSource;
+                if (Math.Abs(ContextBox.MaxHeight - nextContext) >= 1)
+                    ContextBox.MaxHeight = nextContext;
+                if (Math.Abs(ContextTranslationScroll.MaxHeight - nextContextTr) >= 1)
+                    ContextTranslationScroll.MaxHeight = nextContextTr;
+            }
+        }
+
         if (SizeToContent != SizeToContent.Manual) return;
         var otherRows = PopupGrid.RowDefinitions.Where(row => row.Height.IsAuto).Sum(row => row.ActualHeight);
-        var border = PopupBorder.BorderThickness.Top + PopupBorder.BorderThickness.Bottom;
         var needed = Math.Min(Math.Ceiling(otherRows + MinOutputHeight + border), MaxHeight);
         if (needed == neededHeight) return;
         if (Math.Abs(Height - neededHeight) >= 1) heightBeforeGrowth = null; // resized from outside since then
@@ -659,8 +753,19 @@ public partial class QuickTranslateWindow : Window
         }
     }
 
-    void LimitHeightTo(Screen screen) => // a taller popup would hide its footer
+    void LimitHeightToCurrentScreen()
+    {
+        var screen = (anchorCursor is { } c ? Screens.ScreenFromPoint(c) : null)
+            ?? Screens.ScreenFromWindow(this)
+            ?? Screens.Primary;
+        if (screen is not null) LimitHeightTo(screen);
+    }
+
+    void LimitHeightTo(Screen screen) // a taller popup would hide its footer
+    {
+        if (screen.WorkingArea.Height <= 0) return;
         MaxHeight = Math.Min(MaxPopupHeight, screen.WorkingArea.Height / (screen.Scaling > 0 ? screen.Scaling : 1.0));
+    }
 
     /// <summary>Keeps a window of this size on the screen, next to the cursor it was opened at.</summary>
     void MoveToFit(Size size)

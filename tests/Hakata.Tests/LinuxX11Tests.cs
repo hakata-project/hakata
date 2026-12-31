@@ -1114,4 +1114,37 @@ public sealed class LinuxX11Tests : SelfTestBase
         Assert.Equal(LinuxDisplayServer.Headless, headless.DisplayServer);
         Assert.True(SettingsViewModel.ComputeShowPlatformHotkeyNotice(headless));
     }
+
+    [AvaloniaFact]
+    public void DualHotkeyFailure_JoinsBothErrors_AndFailedOrInvalidContextDetachesX11ContextBackend()
+    {
+        try
+        {
+            UseX11Session();
+            var mainBackend = new FakeX11Backend { GrabResult = false };
+            using var rig = CreateRig(mainBackend, hotkey: "Ctrl+Alt+T", contextHotkey: "Ctrl+Alt+J", attach: false);
+            rig.ContextBackend.GrabResult = false;
+            rig.Service.Attach(rig.Host);
+
+            // Both main and context failed to grab -> RegistrationError must include both messages, not hide contextError.
+            Assert.NotNull(rig.Service.RegistrationError);
+            Assert.Contains("Ctrl+Alt+T", rig.Service.RegistrationError);
+            Assert.Contains("Ctrl+Alt+J", rig.Service.RegistrationError);
+            // Failed context grab must detach/dispose the second X11 display connection instead of leaking its polling thread.
+            Assert.True(rig.ContextBackend.Disposed);
+
+            // Valid grab keeps context backend alive; switching to an invalid ContextHotkey detaches/disposes it cleanly.
+            var main2 = new FakeX11Backend { GrabResult = true };
+            using var rig2 = CreateRig(main2, hotkey: "Ctrl+Alt+T", contextHotkey: "Ctrl+Alt+J");
+            Assert.False(rig2.ContextBackend.Disposed);
+            rig2.Settings.ContextHotkey = "NotAValidShortcut";
+            rig2.Service.ApplySettings();
+            Assert.True(rig2.ContextBackend.Disposed);
+            Assert.False(string.IsNullOrWhiteSpace(rig2.Service.RegistrationError));
+        }
+        finally
+        {
+            LinuxSession.RefreshFromEnvironment();
+        }
+    }
 }
