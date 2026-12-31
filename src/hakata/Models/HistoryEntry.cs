@@ -91,15 +91,24 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         get
         {
             if (PartsJson.Length == 0) return null;
+            var orig = OriginalOutput;
+            var cache = searchCaches.GetOrCreateValue(this);
+            if (cache.Parts is { } snap && ReferenceEquals(snap.OriginalOutput, orig))
+                return snap.Value;
+
+            TranslationParts? result = null;
             try
             {
                 var parts = JsonSerializer.Deserialize<TranslationParts>(PartsJson);
-                var isValid = parts?.Places is { } places && places.TrueForAll(place => place is not null &&
-                    IsInside(Source, place.SourceStart, place.SourceLength) &&
-                    IsInside(OriginalOutput, place.OutputStart, place.OutputLength));
-                return isValid ? parts : null;
+                var isValid = parts is { KeyHash.Length: > 0, Places.Count: > 0 }
+                    && parts.Places.TrueForAll(place => place is not null &&
+                        IsInside(Source, place.SourceStart, place.SourceLength) &&
+                        IsInside(orig, place.OutputStart, place.OutputLength));
+                if (isValid) result = parts;
             }
-            catch (JsonException) { return null; }
+            catch (JsonException) { }
+            cache.Parts = new PartsCache(orig, result);
+            return result;
         }
         init => PartsJson = value is null ? "" : JsonSerializer.Serialize(value);
     }
@@ -162,12 +171,15 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     // Side-table search cache so record value equality and EF Core mapping stay untouched.
     static readonly ConditionalWeakTable<HistoryEntry, SearchCache> searchCaches = new();
 
+    sealed record PartsCache(string OriginalOutput, TranslationParts? Value);
+
     sealed class SearchCache
     {
         public string? Route;
         public string? ExtrasForAltsJson;
         public string? ExtrasForInsJson;
         public string ExtrasText = "";
+        public volatile PartsCache? Parts;
     }
 
     internal string CachedRoute =>

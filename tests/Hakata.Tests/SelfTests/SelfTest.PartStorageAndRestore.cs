@@ -387,7 +387,8 @@ public partial class SelfTest
 
                 Assert.Single(history.Entries);
                 Assert.Equal(v2, second.Entry.Source);
-                Assert.Contains("T2:", second.Entry.Output);
+                // Unfinished cloud runs above MarkedPieceChars do not perform blind chunk reuse without B1+R4
+                Assert.DoesNotContain("T2:", second.Entry.Output);
             }, s => { s.Transliteration = false; s.ChunkThreshold = 60; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
@@ -1273,6 +1274,710 @@ public partial class SelfTest
                     Assert.True(cut[i].Translation.StartsWith(srcIndent, StringComparison.Ordinal),
                         $"seed {seed}: cut[{i}] lost indentation");
             }
+        }
+    }
+
+    // ---- 13. Regression tests for audit findings F1, F2, F10, F11, CJK cap, Parts validation, RestoreChunks, Level 3-5 property test ----
+
+    [Fact]
+    public void SplitAroundInOrder_Level3To5Blocks_MatchesPaidChunks()
+    {
+        // Level 3: log lines with no blank lines and no sentence-ending punctuation
+        var logText = string.Join('\n', Enumerable.Range(1, 80).Select(i => $"Line {i} without any ending punctuation here"));
+        var logSplit = TextChunker.Split(logText, 1_500);
+        Assert.True(logSplit.Count >= 3);
+        var paidLogs = logSplit.Take(2).Select(c => c.Text).ToList();
+        var (logChunks, logMatched) = TextChunker.SplitAroundInOrder(logText, 1_500, paidLogs);
+        Assert.Equal(logText, string.Concat(logChunks.Select(c => c.Text + c.SeparatorAfter)));
+        Assert.Equal(2, logMatched.Count(m => m is not null));
+        Assert.Equal(paidLogs.Sum(p => p.Length), TextChunker.MatchedCharsInOrder(logText, 1_500, paidLogs));
+
+        // Level 4: single long line with spaces, no sentence enders
+        var wordsText = string.Join(' ', Enumerable.Range(1, 400).Select(i => $"token{i}"));
+        var wordsSplit = TextChunker.Split(wordsText, 1_000);
+        Assert.True(wordsSplit.Count >= 3);
+        var paidWords = wordsSplit.Take(2).Select(c => c.Text).ToList();
+        var (wordChunks, wordMatched) = TextChunker.SplitAroundInOrder(wordsText, 1_000, paidWords);
+        Assert.Equal(wordsText, string.Concat(wordChunks.Select(c => c.Text + c.SeparatorAfter)));
+        Assert.Equal(2, wordMatched.Count(m => m is not null));
+
+        // Level 5: single unbroken token (with surrogate-pair emojis) exceeding maxChunkChars
+        var hardText = string.Concat(Enumerable.Repeat("😀x", 1_100)); // 3300 UTF-16 chars
+        var hardSplit = TextChunker.Split(hardText, 1_000);
+        Assert.True(hardSplit.Count >= 3);
+        var paidHard = hardSplit.Take(2).Select(c => c.Text).ToList();
+        var (hardChunks, hardMatched) = TextChunker.SplitAroundInOrder(hardText, 1_000, paidHard);
+        Assert.Equal(hardText, string.Concat(hardChunks.Select(c => c.Text + c.SeparatorAfter)));
+        Assert.Equal(2, hardMatched.Count(m => m is not null));
+    }
+
+    [Fact]
+    public Task TwoChunkLocalDoc_EditInChunk0ReusesChunk1AndUndoRestoresWithZeroRequests() => WithCosts(
+        Echo(),
+        async (vm, http, _, _, coordinator) =>
+        {
+            coordinator.MaxChunkChars = null;
+            var paras = Enumerable.Range(1, 13).Select(i => $"Paragraph {i}: " + new string((char)('a' + (i % 26)), 186) + ".").ToArray();
+            var v1 = string.Join("\n\n", paras); // ~2624 chars -> 2 chunks at LocalChunkThreshold=2500 (max 1500)
+            var v2 = v1.Replace("Paragraph 1:", "Paragraph ONE:");
+
+            await Translate(vm, v1);
+            Assert.Equal(2, http.Bodies.Count);
+
+            await Translate(vm, v2);
+            Assert.Equal(3, http.Bodies.Count); // only Chunk 0 re-translated, Chunk 1 reused!
+            Assert.Equal(Translated(v2), vm.OutputText);
+
+            await Translate(vm, v1);
+            Assert.Equal(3, http.Bodies.Count); // exact undo: 0 requests!
+            Assert.Equal(Translated(v1), vm.OutputText);
+        },
+        s =>
+        {
+            s.Transliteration = false;
+            s.Providers[0].BaseUrl = LocalUrl;
+            s.ChunkThreshold = 20_000;
+            s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+            s.TranslateOnlyChangedLocal = true;
+        }, isMidnight: true);
+
+    [Fact]
+    public Task TwoChunkLocalLogDoc_EditLineInChunk0ReusesChunk1() => WithCosts(
+        Echo(),
+        async (vm, http, _, _, coordinator) =>
+        {
+            coordinator.MaxChunkChars = null;
+            var lines = Enumerable.Range(1, 65).Select(i => $"2026-12-31 INFO worker-{i:D2} processed batch payload alpha beta gamma").ToArray();
+            var v1 = string.Join('\n', lines); // ~4400 chars, no blank lines, no periods
+            var v2 = v1.Replace("worker-01", "worker-ONE");
+
+            await Translate(vm, v1);
+            var v1Calls = http.Bodies.Count;
+            Assert.True(v1Calls >= 3);
+
+            await Translate(vm, v2);
+            Assert.Equal(v1Calls + 1, http.Bodies.Count); // only the first chunk resent!
+            Assert.Equal(Translated(v2), vm.OutputText);
+        },
+        s =>
+        {
+            s.Transliteration = false;
+            s.Providers[0].BaseUrl = LocalUrl;
+            s.ChunkThreshold = 20_000;
+            s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+            s.TranslateOnlyChangedLocal = true;
+        }, isMidnight: true);
+
+    [Fact]
+    public Task LocalDoc_Crossing2500DownwardAndBack_RestoresWithZeroRequests() => WithCosts(
+        Echo(),
+        async (vm, http, _, _, coordinator) =>
+        {
+            coordinator.MaxChunkChars = null;
+            var paras = Enumerable.Range(1, 13).Select(i => $"Paragraph {i:D2}: " + new string('b', 190) + ".").ToArray();
+            var v1 = string.Join("\n\n", paras); // ~2689c (> 2500)
+            var v2 = string.Join("\n\n", paras.Take(11)); // ~2275c (< 2500, > 1500)
+
+            await Translate(vm, v1);
+            var afterV1 = http.Bodies.Count;
+            Assert.Equal(2, afterV1);
+
+            await Translate(vm, v2);
+            var afterV2 = http.Bodies.Count;
+            Assert.Equal(Translated(v2), vm.OutputText);
+
+            await Translate(vm, v1);
+            Assert.Equal(afterV2, http.Bodies.Count); // exact restore: 0 requests!
+            Assert.Equal(Translated(v1), vm.OutputText);
+        },
+        s =>
+        {
+            s.Transliteration = false;
+            s.Providers[0].BaseUrl = LocalUrl;
+            s.ChunkThreshold = 20_000;
+            s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+            s.TranslateOnlyChangedLocal = true;
+        }, isMidnight: true);
+
+    [Fact]
+    public Task LocalReuse_CancelBeforeNewTokens_DoesNotShadowV1OrDropTrailingChunk()
+    {
+        var cancelNext = false;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return WithRestarts(
+            async (body, ct) =>
+            {
+                if (cancelNext)
+                {
+                    started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                return TextAnswer(Translated(SourceOf(body)));
+            },
+            async (start, http, settings) =>
+            {
+                settings.Providers[0].BaseUrl = LocalUrl;
+                settings.ChunkThreshold = 20_000;
+                settings.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+                settings.TranslateOnlyChangedCloud = false;
+                settings.TranslateOnlyChangedLocal = true;
+
+                var paras = Enumerable.Range(1, 18).Select(i => $"Paragraph {i:D2}: " + new string('c', 180) + ".").ToArray();
+                var v1 = string.Join("\n\n", paras); // ~3500c -> 3 chunks
+                var v2 = v1.Replace("Paragraph 10", "Paragraph TEN");
+
+                var first = start();
+                first.Coordinator.MaxChunkChars = null;
+                await Translate(first.Vm, v1);
+                Assert.Equal(3, http.Bodies.Count);
+
+                // Cancel Chunk 1 before any tokens arrive (Chunk 0 was reused and emitted via onText)
+                cancelNext = true;
+                first.Vm.InputText = v2;
+                var run = first.Vm.TranslateAsync();
+                await WithTimeout(started.Task, "Chunk 1 start");
+                first.Vm.StopCommand.Execute(null);
+                await run;
+                await first.Vm.WhenIdleAsync();
+
+                // Restart and resume v2: Chunk 0 AND Chunk 2 must both be reused (only 1 request!)
+                cancelNext = false;
+                var second = start();
+                second.Coordinator.MaxChunkChars = null;
+                Assert.Single(second.History.Entries); // no $0 incomplete v2 shadowing v1!
+                var beforeResume = http.Bodies.Count;
+                await Translate(second.Vm, v2);
+                Assert.Equal(beforeResume + 1, http.Bodies.Count);
+                Assert.Equal(Translated(v2), second.Vm.OutputText);
+            });
+    }
+
+    [Fact]
+    public Task LocalCjkDoc_CapsMaxChunkCharsToFitContextWindow() => WithCosts(
+        Echo(),
+        async (vm, http, _, _, coordinator) =>
+        {
+            coordinator.MaxChunkChars = null;
+            var jaParas = Enumerable.Range(1, 14).Select(i => $"第{i}段落：" + new string('あ', 180) + "。").ToArray();
+            var jaText = string.Join("\n\n", jaParas); // ~2600 Japanese chars
+
+            await Translate(vm, jaText);
+
+            Assert.True(http.Bodies.Count >= 4, $"Expected >= 4 chunks for ~2600 CJK chars on local model, got {http.Bodies.Count}");
+            Assert.All(http.Bodies, b => Assert.True(SourceOf(b).Length <= 800, $"CJK local chunk exceeded 800 chars: {SourceOf(b).Length}"));
+            Assert.Equal(Translated(jaText), vm.OutputText);
+        },
+        s =>
+        {
+            s.Transliteration = false;
+            s.Providers[0].BaseUrl = LocalUrl;
+            s.ChunkThreshold = 20_000;
+            s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+            s.TranslateOnlyChangedLocal = true;
+        }, isMidnight: true);
+
+    [Fact]
+    public void HistoryEntry_Parts_RejectsEmptyPlacesAndEmptyKeyHashAndCachesCleanly()
+    {
+        var emptyPlaces = new HistoryEntry
+        {
+            Source = "Hello",
+            Output = "Hallo",
+            OriginalOutput = "Hallo",
+            Parts = new TranslationParts("ABC123", true, []),
+        };
+        Assert.Null(emptyPlaces.Parts);
+
+        var emptyKey = new HistoryEntry
+        {
+            Source = "Hello",
+            Output = "Hallo",
+            OriginalOutput = "Hallo",
+            Parts = new TranslationParts("", true, [new TranslationPart(0, 5, 0, 5, false)]),
+        };
+        Assert.Null(emptyKey.Parts);
+
+        var valid = new HistoryEntry
+        {
+            Source = "Hello",
+            Output = "Hallo",
+            OriginalOutput = "",
+            Parts = new TranslationParts("ABC123", true, [new TranslationPart(0, 5, 0, 5, false)]),
+        };
+        Assert.Null(valid.Parts); // OriginalOutput empty -> out of bounds
+        valid.OriginalOutput = "Hallo";
+        var first = valid.Parts;
+        var second = valid.Parts;
+        Assert.NotNull(first);
+        Assert.Same(first, second); // cached!
+    }
+
+    [Fact]
+    public Task VersionRestore_LeadingBlankLines_PreservesPrefixAcrossFollowUpEdit() => WithMarks(
+        Echo(),
+        async (_, http, history, coordinator) =>
+        {
+            var body = ManyParagraphs(10);
+            var v1 = "\n\n" + body;
+            var v2 = v1.Replace("Paragraph 5. Some words", "Paragraph 5. Edited words");
+            var v3 = v1.Replace("Paragraph 6. Some words", "Paragraph 6. Third words");
+
+            var out1 = await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+            Assert.StartsWith("\n\n", out1.Entry.Output);
+            // Force a stored entry whose first place starts AFTER the leading blank prefix (SourceStart == 2, OutputStart == 2)
+            var v1Entry = history.Entries[0];
+            var bodyStart = v1.IndexOf("Paragraph 1.", StringComparison.Ordinal);
+            var outBodyStart = out1.Entry.OriginalOutput.IndexOf("de Paragraph 1.", StringComparison.Ordinal);
+            Assert.True(bodyStart == 2 && outBodyStart == 2);
+            var trimmedPlaces = v1Entry.Parts!.Places.Select((p, idx) => idx == 0
+                ? new TranslationPart(bodyStart, p.SourceLength - bodyStart, outBodyStart, p.OutputLength - outBodyStart, p.IsCut)
+                : p).ToList();
+            history.Remove([v1Entry]);
+            history.Add(v1Entry with { Parts = v1Entry.Parts with { Places = trimmedPlaces } });
+
+            await coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { });
+            var beforeUndo = http.Bodies.Count;
+
+            var restored = await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+            Assert.Equal(beforeUndo, http.Bodies.Count);
+            Assert.StartsWith("\n\n", restored.Entry.Output);
+
+            var out3 = await coordinator.TranslateAsync(v3, "en", "de", QualityTier.Standard, _ => { });
+            Assert.StartsWith("\n\n", out3.Entry.Output);
+            Assert.Equal(Translated(v3), out3.Entry.Output);
+        });
+
+    [Fact]
+    public void SplitAroundInOrder_Level3To5PropertyTest()
+    {
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("HAKATA_LEVEL35_SEEDS"), out var wanted) ? wanted : 10_000;
+        var words = new[] { "alpha", "beta", "gamma", "delta", "日本語", "สวัสดี", "مرحبا", "😀🎉", "\u200Btok", "line" };
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var rng = new Random(seed);
+            var nl = rng.Next(4) == 0 ? "\r\n" : "\n";
+            var mode = rng.Next(3); // 0 = level-3 lines, 1 = level-4 words, 2 = level-5 unbroken token
+            var maxChunk = rng.Next(40, 120);
+            string text = mode switch
+            {
+                0 => string.Join(nl, Enumerable.Range(0, rng.Next(8, 25)).Select(i =>
+                    $"{words[rng.Next(words.Length)]}_{i} {words[rng.Next(words.Length)]} {words[rng.Next(words.Length)]}")),
+                1 => string.Join(' ', Enumerable.Range(0, rng.Next(15, 50)).Select(i =>
+                    $"{words[rng.Next(words.Length)]}{i}")),
+                _ => string.Concat(Enumerable.Range(0, rng.Next(60, 160)).Select(_ =>
+                    rng.Next(5) == 0 ? "😀" : ((char)('a' + rng.Next(26))).ToString())),
+            };
+
+            var split = TextChunker.Split(text, maxChunk);
+            if (split.Count < 2) continue;
+
+            // Pick a random subset of chunks (e.g. paid chunks before failure) in order
+            var paid = new List<string>();
+            for (var i = 0; i < split.Count; i++)
+                if (rng.Next(2) == 0) paid.Add(split[i].Text);
+            if (paid.Count == 0) paid.Add(split[0].Text);
+
+            var (chunks, matched) = TextChunker.SplitAroundInOrder(text, maxChunk, paid);
+
+            Assert.True(text == string.Concat(chunks.Select(c => c.Text + c.SeparatorAfter)),
+                $"seed {seed} mode {mode}: reconstruction mismatch");
+            Assert.Equal(chunks.Count, matched.Length);
+
+            var lastIdx = -1;
+            var matchedCount = 0;
+            var matchedChars = 0;
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                if (matched[i] is not { } idx) continue;
+                Assert.True(idx > lastIdx, $"seed {seed}: non-monotonic match {idx} <= {lastIdx}");
+                Assert.Equal(paid[idx], chunks[i].Text);
+                lastIdx = idx;
+                matchedCount++;
+                if (!TextRules.HasNothingToTranslate(chunks[i].Text))
+                    matchedChars += chunks[i].Text.Length;
+            }
+            var nonBlankPaid = paid.Count(p => !TextRules.HasNothingToTranslate(p));
+            Assert.True(matchedCount == nonBlankPaid,
+                $"seed {seed} mode {mode}: expected {nonBlankPaid} matched chunks, got {matchedCount}");
+            Assert.Equal(matchedChars, TextChunker.MatchedCharsInOrder(text, maxChunk, paid));
+        }
+    }
+
+    [Fact]
+    public Task LocalReuse_FirstEditedChunkFailureAndCancel_ThrowsRawExceptionAndDoesNotShadowV1InMemory()
+    {
+        var mode = "normal";
+        var v2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return WithCosts(
+            async (body, ct) =>
+            {
+                if (mode == "fail500")
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                if (mode == "hang")
+                {
+                    v2Started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                return TextAnswer(Translated(SourceOf(body)));
+            },
+            async (vm, http, history, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = null;
+                var paras = Enumerable.Range(1, 18).Select(i => $"Paragraph {i:D2}: " + new string('c', 180) + ".").ToArray();
+                var v1 = string.Join("\n\n", paras); // ~3500c -> 3 chunks (C0, C1, C2)
+                var v2 = v1.Replace("Paragraph 09:", "Paragraph 09 EDITED:"); // edits C1 only
+                var v3 = v1.Replace("Paragraph 02:", "Paragraph 02 EDITED:"); // edits C0 only (C1 & C2 match v1!)
+
+                await Translate(vm, v1);
+                Assert.Equal(3, http.Bodies.Count);
+
+                // Case A: HTTP 500 on first edited chunk (C1) must throw raw HttpRequestException, NOT ChunkTranslationException
+                mode = "fail500";
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                    coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { }));
+                Assert.IsNotType<ChunkTranslationException>(ex);
+                Assert.Single(history.Entries);
+                Assert.Equal(v1, history.Entries[0].Source);
+
+                // Case B: cancel v2 before any tokens arrive on C1 via ViewModel (triggers CommitCancelled -> null)
+                mode = "hang";
+                vm.InputText = v2;
+                var runV2 = vm.TranslateAsync();
+                await WithTimeout(v2Started.Task, "v2 chunk 1 start");
+                vm.StopCommand.Execute(null);
+                await runV2;
+                await vm.WhenIdleAsync();
+
+                Assert.Single(history.Entries);
+                Assert.Equal(v1, history.Entries[0].Source);
+                // Zero new tokens arrived: footer must NOT show a bogus estimated token count for the reused prefix
+                Assert.Equal("", vm.Usage.UsageLabel);
+
+                // Now edit C0 in the SAME coordinator (no restart!): v1 must still be lastLongRun so C1 & C2 are BOTH reused (only 1 call)
+                mode = "normal";
+                var beforeV3 = http.Bodies.Count;
+                await Translate(vm, v3);
+                Assert.Equal(1, http.Bodies.Count - beforeV3);
+                Assert.Equal(Translated(v3), vm.OutputText);
+            },
+            s =>
+            {
+                s.Transliteration = false;
+                s.Providers[0].BaseUrl = "http://localhost:11434/v1";
+                s.ChunkThreshold = 20_000;
+                s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+                s.TranslateOnlyChangedCloud = false;
+                s.TranslateOnlyChangedLocal = true;
+            },
+            isMidnight: true);
+    }
+
+    [Fact]
+    public Task UnfinishedOneChunkLogDoc_MatchesHalfOfFinished_ReplacesOldEntryOnSingleLineEdit()
+    {
+        var chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hangChunk2 = true;
+        return WithCosts(
+            async (body, ct) =>
+            {
+                var src = SourceOf(body);
+                if (hangChunk2 && src.Contains("line_35 ", StringComparison.Ordinal))
+                {
+                    chunk2Started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                return TextAnswer(Translated(src));
+            },
+            async (_, _, history, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = null;
+                var lines = Enumerable.Range(1, 52).Select(i => $"2026-12-31 INFO line_{i:D2} " + new string('x', 25)).ToArray();
+                var v1 = string.Join("\n", lines); // ~2600c -> 2 chunks (chunk 0 = ~1499c <= 1500c!)
+                var v2 = v1.Replace("line_10 ", "line_10_edited "); // 1 line edited inside chunk 0 (29/30 lines still match!)
+
+                // Run v1 until Chunk 0 finishes and Chunk 1 is in flight, then cancel (unsaved in lastLongRun)
+                var run1 = coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "v1 chunk 2 start");
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run1);
+                Assert.Empty(history.Entries);
+
+                // Translating v2 must recognize v1 as replaced (IsReplacedBy == true), so SaveLeaving does NOT write a duplicate v1 entry
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { });
+
+                Assert.Equal(v2, Assert.Single(history.Entries).Source);
+            },
+            s =>
+            {
+                s.Transliteration = false;
+                s.Providers[0].BaseUrl = "http://localhost:11434/v1";
+                s.ChunkThreshold = 20_000;
+                s.LocalChunkThreshold = TextChunker.LocalLongInputThreshold;
+                s.TranslateOnlyChangedCloud = false;
+                s.TranslateOnlyChangedLocal = true;
+            },
+            isMidnight: true);
+    }
+
+    [Fact]
+    public Task RestoreChunks_LeadingSpacesWithoutNewline_DoesNotDoubleLeadingSpaces() => WithMarks(
+        Echo(),
+        async (_, http, history, coordinator) =>
+        {
+            var body = ManyParagraphs(10);
+            var v1 = "   " + body;
+            var v2 = v1.Replace("Paragraph 5. Some words", "Paragraph 5. Edited words");
+
+            var out1 = await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+            var v1Entry = history.Entries[0];
+            var bodyStart = v1.IndexOf("Paragraph 1.", StringComparison.Ordinal);
+            var outBodyStart = out1.Entry.OriginalOutput.IndexOf("de Paragraph 1.", StringComparison.Ordinal);
+            Assert.Equal(3, bodyStart);
+            Assert.Equal(3, outBodyStart);
+            var trimmedPlaces = v1Entry.Parts!.Places.Select((p, idx) => idx == 0
+                ? new TranslationPart(bodyStart, p.SourceLength - bodyStart, outBodyStart, p.OutputLength - outBodyStart, p.IsCut)
+                : p).ToList();
+            history.Remove([v1Entry]);
+            history.Add(v1Entry with { Parts = v1Entry.Parts with { Places = trimmedPlaces } });
+
+            await coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { });
+            var beforeUndo = http.Bodies.Count;
+
+            var restored = await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+            Assert.Equal(beforeUndo, http.Bodies.Count);
+            Assert.StartsWith("   de Paragraph 1.", restored.Entry.Output);
+            Assert.DoesNotContain("      de Paragraph 1.", restored.Entry.Output);
+
+            // Follow-up edit from the restored run must NOT double the leading spaces either
+            var v3 = v1.Replace("Paragraph 6. Some words", "Paragraph 6. Third words");
+            var out3 = await coordinator.TranslateAsync(v3, "en", "de", QualityTier.Standard, _ => { });
+            Assert.StartsWith("   de Paragraph 1.", out3.Entry.Output);
+            Assert.DoesNotContain("      de Paragraph 1.", out3.Entry.Output);
+        });
+
+    [Fact]
+    public Task MatchesHalfOfFinished_LineStructuredDocs_HandlesCloudOneBlock_MultiBlock_AndBlankLineToggle()
+    {
+        var chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hangChunk2 = true;
+        var chunk0Finished = 0;
+
+        // Trigger (a): 1-block cloud log (1,501..12,000c, single block <= maxChunkChars = 12,000)
+        // Trigger (b): multi-block log where each block <= maxChunkChars, 1 line edited in every block
+        // Trigger (c): inserting or removing a blank line inside a log file
+        return WithCosts(
+            async (body, ct) =>
+            {
+                var src = SourceOf(body);
+                if (hangChunk2 && src.Contains("TAIL_HANG_MARKER", StringComparison.Ordinal))
+                {
+                    chunk2Started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                Interlocked.Increment(ref chunk0Finished);
+                return TextAnswer(Translated(src));
+            },
+            async (_, http, history, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = null;
+
+                // Trigger (a): 1-block cloud log (~11,960c <= maxChunkChars 12,000c) as Chunk 0 of a 2-chunk doc;
+                // Chunk 0 finishes, Chunk 1 hangs. Editing 1 line in the 1-block <=12,000c log must match via IsReplacedBy.
+                var cloudBlock = string.Join("\n", Enumerable.Range(1, 230).Select(i => $"2026-12-31 INFO event_{i:D3} " + new string('x', 25))); // 230*52-1 = 11,959c (1 block <= 12,000)
+                var cloudTail = string.Join("\n", Enumerable.Range(1, 250).Select(i => $"2026-12-31 INFO TAIL_HANG_MARKER_{i:D3} " + new string('y', 16))); // ~12,500c -> forces >20k cloud split
+                var cloudV1 = cloudBlock + "\n\n" + cloudTail;
+                var cloudV2 = cloudBlock.Replace("event_010 ", "event_010_ed "); // 11,962c <= 12,000c (1-block cloud doc!)
+
+                chunk0Finished = 0;
+                var runCloud1 = coordinator.TranslateAsync(cloudV1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "cloud chunk 2 start");
+                Assert.Equal(1, chunk0Finished);
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runCloud1);
+                Assert.Empty(history.Entries);
+
+                // cloudV2 matches 229/230 lines of cloudV1's finished Chunk 0 -> IsReplacedBy MUST be true (no duplicate cloudV1 entry!)
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(cloudV2, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(cloudV2, Assert.Single(history.Entries).Source);
+
+                // Trigger (a2): completed 1-block cloud log (3,000c <= 12,000c) edited by 1 line, then undone back to v1:
+                // NewestRunOfDocument must recognize smallLog2 as a newer version of smallLog1 so reverting restores smallLog1 with 0 API calls
+                history.Clear();
+                var smallLog1 = string.Join("\n", Enumerable.Range(1, 60).Select(i => $"2026-12-31 INFO row_{i:D2} " + new string('k', 26))); // ~3000c
+                var smallLog2 = smallLog1.Replace("row_10 ", "row_10_edited ");
+                await coordinator.TranslateAsync(smallLog1, "en", "de", QualityTier.Standard, _ => { });
+                await coordinator.TranslateAsync(smallLog2, "en", "de", QualityTier.Standard, _ => { });
+                var callsBeforeUndo = http.Bodies.Count;
+                var undone = await coordinator.TranslateAsync(smallLog1, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(callsBeforeUndo, http.Bodies.Count);
+                Assert.Equal(Translated(smallLog1), undone.Entry.Output);
+
+                // Trigger (b): multi-block log where each block <= maxChunkChars (1500c), 1 line edited in BOTH blocks
+                history.Clear();
+                coordinator.MaxChunkChars = 1500;
+                chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                hangChunk2 = true;
+                chunk0Finished = 0;
+                var mbA = string.Join("\n", Enumerable.Range(1, 16).Select(i => $"INFO alpha_{i:D2} " + new string('a', 31))); // 16*46-1 = 735c
+                var mbB = string.Join("\n", Enumerable.Range(1, 16).Select(i => $"INFO beta_{i:D2} " + new string('b', 32)));  // 16*46-1 = 735c -> mbA + \n\n + mbB = 1472c <= 1500c
+                var mbTail = string.Join("\n", Enumerable.Range(1, 500).Select(i => $"INFO TAIL_HANG_MARKER_{i:D3} " + new string('z', 20)));
+                var mbV1 = mbA + "\n\n" + mbB + "\n\n" + mbTail; // Chunk 0 = mbA + \n\n + mbB (1472c <= 1500c), Chunk 1 = mbTail
+                var mbV2 = mbA.Replace("alpha_05 ", "alpha_05_ed ") + "\n\n" + mbB.Replace("beta_05 ", "beta_05_ed ") + "\n\n" + mbTail;
+
+                var runMb1 = coordinator.TranslateAsync(mbV1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "multi-block chunk 2 start");
+                Assert.Equal(1, chunk0Finished);
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runMb1);
+                Assert.Empty(history.Entries);
+
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(mbV2, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(mbV2, Assert.Single(history.Entries).Source);
+
+                // Trigger (c): inserting a blank line inside a 1-block log AND removing a blank line from a 2-block log
+                history.Clear();
+                chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                hangChunk2 = true;
+                chunk0Finished = 0;
+                var logLines = Enumerable.Range(1, 32).Select(i => $"INFO row_{i:D2} " + new string('q', 33)).ToArray(); // 32*46-1 = 1471c <= 1500c
+                var singleBlock = string.Join("\n", logLines);
+                var splitWithBlank = string.Join("\n", logLines[..16]) + "\n\n" + string.Join("\n", logLines[16..]);
+                var c1Tail = string.Join("\n", Enumerable.Range(1, 500).Select(i => $"INFO TAIL_HANG_MARKER_C1_{i:D3} " + new string('m', 17)));
+                var c1V1 = singleBlock + "\n\n" + c1Tail;
+                var c1V2 = splitWithBlank + "\n\n" + c1Tail;
+
+                var runC1 = coordinator.TranslateAsync(c1V1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "blank-insert chunk 2 start");
+                Assert.Equal(1, chunk0Finished);
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runC1);
+
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(c1V2, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(c1V2, Assert.Single(history.Entries).Source);
+
+                // Reverse direction of trigger (c): removing a blank line from a 2-block log
+                history.Clear();
+                chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                hangChunk2 = true;
+                chunk0Finished = 0;
+                var c2Tail = string.Join("\n", Enumerable.Range(1, 500).Select(i => $"INFO TAIL_HANG_MARKER_C2_{i:D3} " + new string('n', 17)));
+                var c2V1 = splitWithBlank + "\n\n" + c2Tail;
+                var c2V2 = singleBlock + "\n\n" + c2Tail;
+
+                var runC2 = coordinator.TranslateAsync(c2V1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "blank-remove chunk 2 start");
+                Assert.Equal(1, chunk0Finished);
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runC2);
+
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(c2V2, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(c2V2, Assert.Single(history.Entries).Source);
+
+                // Trigger (d): multi-line log with ". " mid-line whose finished span > maxChunkChars (1800c),
+                // edited by inserting a blank line (dropping each block <= 1800c) OR deleting lines (dropping <= 1800c, > 1500c).
+                // CollectIdentityUnits must split lines BEFORE sentence splitting so crossing maxChunkChars stays consistent.
+                history.Clear();
+                coordinator.MaxChunkChars = 1800;
+                chunk2Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                hangChunk2 = true;
+                var dottedLines = Enumerable.Range(1, 20)
+                    .Select(i => $"2026-12-31 INFO Request {i:D2} done. Latency {10 + i}ms " + new string('p', 110))
+                    .ToArray(); // 20 lines * 156c = 3,139c > 1,800c (Chunk 0 + Chunk 1 both finish -> glued span > 1800c)
+                var dottedBlock = string.Join("\n", dottedLines);
+                var dottedWithBlank = string.Join("\n", dottedLines[..10]) + "\n\n" + string.Join("\n", dottedLines[10..]); // two 1,569c blocks <= 1,800c
+                var dottedShortened = string.Join("\n", dottedLines[..11]); // 1,726c in (1500, 1800]
+                var dottedTail = string.Join("\n\n", Enumerable.Range(1, 25).Select(i => $"INFO TAIL_HANG_MARKER_D_{i:D3} " + new string('r', 900)));
+                var dottedV1 = dottedBlock + "\n\n" + dottedTail;
+
+                // Unfinished dottedV1: Chunk 0 + Chunk 1 finish (glued span = dottedBlock = 3,139c > 1,800c), Chunk 2 hangs
+                var runD1 = coordinator.TranslateAsync(dottedV1, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(chunk2Started.Task, "dotted chunk hang start");
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runD1);
+                Assert.Empty(history.Entries);
+
+                // dottedWithBlank has two 1,569c blocks (each <= 1,800c) -> IsReplacedBy MUST match all 20 lines (no duplicate dottedV1 entry!)
+                hangChunk2 = false;
+                await coordinator.TranslateAsync(dottedWithBlank, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(dottedWithBlank, Assert.Single(history.Entries).Source);
+
+                // Completed dottedBlock (3,139c > 1,800c) -> dottedShortened (1,726c <= 1,800c, > 1,500c) -> undo restores dottedBlock with 0 API calls
+                history.Clear();
+                await coordinator.TranslateAsync(dottedBlock, "en", "de", QualityTier.Standard, _ => { });
+                await coordinator.TranslateAsync(dottedShortened, "en", "de", QualityTier.Standard, _ => { });
+                var callsBeforeShortUndo = http.Bodies.Count;
+                var dottedRestored = await coordinator.TranslateAsync(dottedBlock, "en", "de", QualityTier.Standard, _ => { });
+                Assert.Equal(callsBeforeShortUndo, http.Bodies.Count);
+                Assert.Equal(Translated(dottedBlock), dottedRestored.Entry.Output);
+            },
+            s =>
+            {
+                s.Transliteration = false;
+                s.ChunkThreshold = 20_000;
+                s.TranslateOnlyChangedCloud = true;
+                s.TranslateOnlyChangedLocal = true;
+            },
+            isMidnight: true);
+    }
+
+    [Fact]
+    public void CollectIdentityUnits_PropertyTest()
+    {
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("HAKATA_IDENTITY_SEEDS"), out var wanted) ? wanted : 10_000;
+        var sampleLines = new[]
+        {
+            "2026-12-31 INFO Request done. Latency 12ms",
+            "Alpha sentence. Beta follow-up",
+            "😀🎉 Emoji line. Next part",
+            "中文日志条目。状态正常",
+            "نص عربي. سطر ثاني",
+            "\u200BHidden prefix. Visible text",
+            "plain_csv_row,123,ok",
+            "   ",
+            "",
+        };
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var rng = new Random(seed);
+            var nl = rng.Next(4) == 0 ? "\r\n" : "\n";
+            var lineCount = rng.Next(0, 12);
+            var lines = new List<string>(lineCount);
+            for (var i = 0; i < lineCount; i++)
+            {
+                var line = sampleLines[rng.Next(sampleLines.Length)];
+                if (rng.Next(12) == 0 && line.Length > 0) line += " " + new string('z', rng.Next(30, 80));
+                lines.Add(line);
+            }
+            var text = string.Join(nl, lines);
+            var maxChunk = rng.Next(25, 120);
+
+            var units = TranslationCoordinator.CollectIdentityUnits(text, maxChunk);
+            Assert.True(text == string.Concat(units.Select(u => u.Text + u.SeparatorAfter)),
+                $"seed {seed}: reconstruction mismatch");
+
+            // Blank-line toggle invariance: for non-empty lines all <= maxChunk, toggling \n <-> \n\n
+            // between them must produce identical non-blank unit texts even when total length > maxChunk.
+            var shortCount = rng.Next(2, 10);
+            var shortLines = Enumerable.Range(0, shortCount)
+                .Select(i => $"Row {i}. Value {rng.Next(100)} " + (i % 2 == 0 ? "ok. Done" : "中文。テスト"))
+                .ToList();
+            var tightMax = shortLines.Max(l => l.Length) + 1;
+            var singleBlock = string.Join(nl, shortLines);
+            var splitAt = rng.Next(1, shortCount);
+            var withBlank = string.Join(nl, shortLines.Take(splitAt)) + nl + nl + string.Join(nl, shortLines.Skip(splitAt));
+
+            var u1 = TranslationCoordinator.CollectIdentityUnits(singleBlock, tightMax)
+                .Where(u => !TextRules.HasNothingToTranslate(u.Text)).Select(u => u.Text).ToList();
+            var u2 = TranslationCoordinator.CollectIdentityUnits(withBlank, tightMax)
+                .Where(u => !TextRules.HasNothingToTranslate(u.Text)).Select(u => u.Text).ToList();
+            Assert.True(u1.SequenceEqual(u2), $"seed {seed}: blank-line toggle changed identity units");
         }
     }
 }

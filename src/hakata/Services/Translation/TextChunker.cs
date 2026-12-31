@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -30,7 +31,31 @@ public static partial class TextChunker
 
     /// <summary>Computes a balanced max chunk size for a given <paramref name="threshold"/>.</summary>
     public static int MaxChunkCharsFor(int threshold) =>
-        threshold <= 0 ? DefaultMaxChunkChars : Math.Clamp((int)Math.Round(threshold * 0.6), 500, threshold);
+        threshold <= 0 ? DefaultMaxChunkChars : Math.Clamp((int)Math.Round(threshold * 0.6), Math.Min(500, threshold), threshold);
+
+    /// <summary>Computes a balanced max chunk size for <paramref name="threshold"/>, scaling predominantly CJK text
+    /// proportionally on local endpoints (800 at the default 2500 threshold) so multi-chunk context plus output fits
+    /// inside the model's context window while still scaling up when the user raises <c>LocalChunkThreshold</c>.</summary>
+    public static int MaxChunkCharsFor(int threshold, string text, bool isLocal)
+    {
+        var max = MaxChunkCharsFor(threshold);
+        if (!isLocal || threshold <= 0 || !IsPredominantlyCjk(text)) return max;
+        return Math.Clamp((int)Math.Round(threshold * 0.32), Math.Min(500, max), max);
+    }
+
+    /// <summary>True when at least half of non-whitespace characters are CJK ideographs, kana, or Hangul.</summary>
+    internal static bool IsPredominantlyCjk(string text)
+    {
+        var cjk = 0;
+        var total = 0;
+        foreach (var c in text)
+        {
+            if (char.IsWhiteSpace(c)) continue;
+            total++;
+            if (TextDiff.IsCjkChar(c)) cjk++;
+        }
+        return total > 0 && cjk * 2 >= total;
+    }
 
     // one class, not an alternation: some characters are both whitespace and hidden, and backtracking would explode
     const string BlankLineCharacter = @"[\s" + TextRules.HiddenCharacters + @"-[\r\n]]";
@@ -68,6 +93,79 @@ public static partial class TextChunker
     // a hyphen, a bullet or a number with its dot or bracket
     [GeneratedRegex(@"^\s*(?:[-*+•‣◦▪●]|\d{1,3}[.)])[ \t]")]
     internal static partial Regex ListItemRegex();
+
+    // list/dialogue markers accepted across target scripts: ASCII dash, typographic dialogue dashes (–, —, ―),
+    // bullets, or numbers with . / ) / 、 / ． / ） and any horizontal whitespace (including NBSP and ideographic space);
+    // negative lookahead after [、．] avoids matching CJK decimals (3．5キロ) or ranges (3、4日) at line start
+    [GeneratedRegex(@"^\s*(?:(?<dash>-)[^\S\r\n]|(?<dialogue>[–—―])[^\S\r\n]|(?<bullet>[*+•‣◦▪●])[^\S\r\n]|(?<num>\d{1,3})(?:[.)][^\S\r\n]|[、．](?!\d)[^\S\r\n]?|）[^\S\r\n]?))")]
+    private static partial Regex CanonicalMarkerRegex();
+
+    static string CanonicalizeDigits(string digits)
+    {
+        Span<char> buf = stackalloc char[digits.Length + 1];
+        for (var i = 0; i < digits.Length; i++)
+        {
+            var d = CharUnicodeInfo.GetDigitValue(digits[i]);
+            buf[i] = d >= 0 ? (char)('0' + d) : digits[i];
+        }
+        buf[digits.Length] = '.';
+        return new string(buf);
+    }
+
+    /// <summary>Extracts canonicalized list and dialogue markers at line starts. Typographic dialogue dashes
+    /// (<c>–</c>, <c>—</c>, <c>―</c>) are tagged optional on both sides so translating between quotation-mark dialogue
+    /// and em-dash dialogue is accepted in either direction while ASCII dashes, bullets, and numbered lists stay strict.</summary>
+    static List<(string Token, bool Optional)> ExtractMarkers(string text)
+    {
+        var markers = new List<(string Token, bool Optional)>();
+        foreach (var line in text.Split('\n'))
+        {
+            var m = CanonicalMarkerRegex().Match(line);
+            if (!m.Success) continue;
+            if (m.Groups["dash"].Success) markers.Add(("-", false));
+            else if (m.Groups["dialogue"].Success) markers.Add(("-", true));
+            else if (m.Groups["bullet"].Success) markers.Add((m.Groups["bullet"].Value, false));
+            else markers.Add((CanonicalizeDigits(m.Groups["num"].Value), false));
+        }
+        return markers;
+    }
+
+    /// <summary>True when <paramref name="translation"/> preserves every required list/ASCII-dash marker of
+    /// <paramref name="source"/> in order without inventing extra required markers; typographic dialogue dashes
+    /// (<c>–</c>, <c>—</c>, <c>―</c>) are optional on both source and translation sides.</summary>
+    internal static bool MarkersMatch(string source, string translation)
+    {
+        var src = ExtractMarkers(source);
+        var dst = ExtractMarkers(translation);
+
+        static void PropagateOptionalDst(bool[] row, List<(string Token, bool Optional)> dstMarkers)
+        {
+            for (var j = 0; j < dstMarkers.Count; j++)
+                if (row[j] && dstMarkers[j].Optional) row[j + 1] = true;
+        }
+
+        // dp[j] = whether src[..i] can match dst[..j]
+        var dp = new bool[dst.Count + 1];
+        dp[0] = true;
+        PropagateOptionalDst(dp, dst);
+        for (var i = 0; i < src.Count; i++)
+        {
+            var (token, optional) = src[i];
+            var next = new bool[dst.Count + 1];
+            for (var j = 0; j <= dst.Count; j++)
+            {
+                if (!dp[j]) continue;
+                if (optional) next[j] = true;
+                if (j < dst.Count && dst[j].Token == token) next[j + 1] = true;
+            }
+            PropagateOptionalDst(next, dst);
+            dp = next;
+        }
+        return dp[dst.Count];
+    }
+
+    /// <summary>Splits <paramref name="text"/> at every line break while preserving exact separators.</summary>
+    internal static List<TextChunk> SplitLines(string text) => SplitWithSeparators(text, LineBreakRegex());
 
     static bool EndsWithOneOf(string text, string enders, string marks)
     {
@@ -272,6 +370,35 @@ public static partial class TextChunker
         }
     }
 
+    /// <summary>Collects the atomic match units for <see cref="SplitAroundInOrder"/> and <see cref="MatchedCharsInOrder"/>:
+    /// paragraphs, sentence/list lines, sentences, and (when a block still exceeds <paramref name="maxChunkChars"/>)
+    /// line/word/character units matching <see cref="Split"/>.</summary>
+    internal static List<TextChunk> CollectMatchUnits(string text, int maxChunkChars)
+    {
+        if (maxChunkChars <= 0) throw new ArgumentOutOfRangeException(nameof(maxChunkChars));
+        var units = new List<TextChunk>();
+        if (string.IsNullOrEmpty(text)) return units;
+        CollectUnits(text, lead: "", maxBlockChars: 0, maxSentenceChars: maxChunkChars, maxChars: maxChunkChars,
+            level: 0, units);
+        return units;
+    }
+
+    /// <summary>Packs adjacent <paramref name="units"/> with their original separators until at most <paramref name="maxUnits"/>
+    /// remain, preserving unit boundaries for span matching.</summary>
+    internal static List<TextChunk> PackUnitsAtMost(List<TextChunk> units, int maxUnits)
+    {
+        if (maxUnits < 1) throw new ArgumentOutOfRangeException(nameof(maxUnits));
+        if (units.Count <= maxUnits) return units;
+        var totalChars = 0;
+        foreach (var u in units) totalChars += u.Text.Length + u.SeparatorAfter.Length;
+        var startBudget = Math.Max(1, totalChars / maxUnits);
+        for (var budget = startBudget; ; budget = budget > totalChars / 2 ? totalChars : budget * 2)
+        {
+            var packed = Pack(units, budget);
+            if (packed.Count <= maxUnits || budget >= totalChars) return packed;
+        }
+    }
+
     /// <summary>Matches <paramref name="previousParts"/> in strictly increasing order to non-overlapping unit spans of
     /// <paramref name="text"/>, maximizing total matched source characters, and splits the unmatched gaps with
     /// <see cref="Split"/>. Empty and blank parts are ignored.</summary>
@@ -279,9 +406,7 @@ public static partial class TextChunker
     public static (IReadOnlyList<TextChunk> Chunks, int?[] MatchedParts) SplitAroundInOrder(
         string text, int maxChunkChars, IReadOnlyList<string> previousParts)
     {
-        var units = new List<TextChunk>();
-        CollectUnits(text, lead: "", maxBlockChars: 0, maxSentenceChars: maxChunkChars, maxChars: int.MaxValue,
-            level: 0, units);
+        var units = CollectMatchUnits(text, maxChunkChars);
 
         var activeOld = new List<(int OldIndex, string Text)>(previousParts.Count);
         for (var i = 0; i < previousParts.Count; i++)
@@ -344,15 +469,24 @@ public static partial class TextChunker
 
     /// <summary>Total non-blank source characters of <paramref name="previousParts"/> matched in order inside
     /// <paramref name="text"/>.</summary>
-    public static int MatchedCharsInOrder(string text, int maxChunkChars, IReadOnlyList<string> previousParts)
+    public static int MatchedCharsInOrder(string text, int maxChunkChars, IReadOnlyList<string> previousParts) =>
+        MatchedCharsInOrder(text, CollectMatchUnits(text, maxChunkChars), previousParts);
+
+    /// <summary>Total non-blank source characters of <paramref name="previousParts"/> matched in order against
+    /// pre-collected <paramref name="units"/> of <paramref name="text"/> without splitting unmatched gaps.</summary>
+    internal static int MatchedCharsInOrder(string text, List<TextChunk> units, IReadOnlyList<string> previousParts)
     {
-        var (chunks, matchedParts) = SplitAroundInOrder(text, maxChunkChars, previousParts);
-        var total = 0;
-        for (var i = 0; i < chunks.Count; i++)
+        if (units.Count == 0 || previousParts.Count == 0) return 0;
+        var activeOld = new List<(int OldIndex, string Text)>(previousParts.Count);
+        for (var i = 0; i < previousParts.Count; i++)
         {
-            if (matchedParts[i] is not null && !TextRules.HasNothingToTranslate(chunks[i].Text))
-                total += chunks[i].Text.Length;
+            if (previousParts[i].Length > 0 && !TextRules.HasNothingToTranslate(previousParts[i]))
+                activeOld.Add((i, previousParts[i]));
         }
+        var matches = MatchSpansInOrder(text, units, activeOld);
+        var total = 0;
+        foreach (var (oldIndex, _, _) in matches)
+            total += previousParts[oldIndex].Length;
         return total;
     }
 

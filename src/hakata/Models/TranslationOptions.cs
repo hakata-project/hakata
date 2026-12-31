@@ -207,12 +207,29 @@ public sealed class TranslationOptions
     [JsonIgnore]
     public bool PartMarksForEdit { get; private set; }
 
+    /// <summary>Snapshotted sampling temperature for one run; null falls back to live settings.</summary>
+    [JsonIgnore]
+    public double? TemperatureOverride { get; private set; }
+
+    /// <summary>Snapshotted max output tokens for one run; null falls back to live settings.</summary>
+    [JsonIgnore]
+    public int? MaxTokensOverride { get; private set; }
+
     /// <summary>A copy that keeps its values while the original, its presets and its glossary are edited.</summary>
     public TranslationOptions Snapshot()
     {
         var copy = (TranslationOptions)MemberwiseClone();
         copy.presets = presets.ConvertAll(preset => preset.Copy());
         copy.glossary = glossary.ConvertAll(entry => entry.Copy());
+        return copy;
+    }
+
+    /// <summary>A copy with snapshotted temperature and max-tokens limits for one run.</summary>
+    public TranslationOptions WithLimits(double temperature, int maxTokens)
+    {
+        var copy = (TranslationOptions)MemberwiseClone();
+        copy.TemperatureOverride = temperature;
+        copy.MaxTokensOverride = maxTokens;
         return copy;
     }
 

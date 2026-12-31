@@ -661,9 +661,9 @@ public sealed partial class TranslateViewModel
         catch (OperationCanceledException)
         {
             if (disposed || myRun != run) return;
-            if (streamed.Trim().Length > 0 && saveToHistory)
+            if (streamed.Trim().Length > 0 && saveToHistory &&
+                coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute) is { } entry)
             {
-                var entry = coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute);
                 History.Refresh(); // the partial is in the list even if the user moved on
                 if (myRun != shown)
                 {
@@ -689,7 +689,8 @@ public sealed partial class TranslateViewModel
                 if (streamed.Trim().Length > 0)
                 {
                     UpdateStaleState("", showStatus: false);
-                    Usage.SetUsage(TokenUsage.EstimatedFor(text, streamed), startedRoute); // no entry exists, so the footer keeps the bare estimate
+                    if (!saveToHistory)
+                        Usage.SetUsage(TokenUsage.EstimatedFor(text, streamed), startedRoute); // no entry exists, so the footer keeps the bare estimate
                 }
                 Status = Loc.T("VM_Translate_Cancelled");
             }

@@ -65,9 +65,13 @@ public static class Prompts
         var rules = new List<string>
         {
             "You are a translation engine.",
-            IsAutoSource(from)
-                ? $"Detect the language of the record, then translate it into {target}."
-                : $"Translate the record from {Languages.NameOf(from)} into {target}.",
+            o.PartMarksForEdit
+                ? (IsAutoSource(from)
+                    ? $"You update an existing {target} translation after the source text was edited."
+                    : $"You update an existing {target} translation of a {Languages.NameOf(from)} text after the source text was edited.")
+                : (IsAutoSource(from)
+                    ? $"Detect the language of the record, then translate it into {target}."
+                    : $"Translate the record from {Languages.NameOf(from)} into {target}."),
         };
 
         switch (o.Formality)
@@ -102,7 +106,11 @@ public static class Prompts
             rules.Add("Be fast and direct.");
         rules.Add(Faithful);
         // the fence tag is a per-run nonce at the end so the static prefix stays cacheable
-        rules.Add($"Source is inside <{tag}>...</{tag}>; translate only between tags.");
+        rules.Add(o.PartMarksForEdit
+            ? $"Source is inside <{tag}>...</{tag}>. " +
+                "Update only the parts requested in the user message; omit every unchanged part. " +
+                "If no part needs output, answer NONE."
+            : $"Source is inside <{tag}>...</{tag}>; translate only between tags.");
         if (o.PartMarkExample.Length > 0)
             rules.Add(o.PartMarksForEdit
                 ? $"Each part of the text begins with its own code line, such as {o.PartMarkExample}. " +
@@ -111,7 +119,9 @@ public static class Prompts
                 : $"Each part of the text begins with its own code line, such as {o.PartMarkExample}. " +
                     "Copy each code line unchanged on its own line directly before the translation of its part. " +
                     "The codes have no order; never invent, repeat or drop one.");
-        rules.Add(OnlyOutput);
+        rules.Add(o.PartMarksForEdit
+            ? "Output only the requested part code lines and their translations, or NONE: no tags, preamble, quotes, or markdown fences."
+            : OnlyOutput);
 
         return string.Join(" ", rules);
     }

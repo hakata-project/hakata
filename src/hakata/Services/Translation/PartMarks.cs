@@ -190,13 +190,9 @@ sealed partial class PartMarks
     {
         var source = SourceOf(first, end);
         var translation = WithoutCodes(segment);
-        return ListMarkers(source).SequenceEqual(ListMarkers(translation)) &&
+        return TextChunker.MarkersMatch(source, translation) &&
             (LinesToTranslate(source) == 0 || LinesToTranslate(translation) > 0);
     }
-
-    static IEnumerable<string> ListMarkers(string text) => text.Split('\n')
-        .Select(line => TextChunker.ListItemRegex().Match(line).Value.Trim())
-        .Where(marker => marker.Length > 0);
 
     static int LinesToTranslate(string text) => text.Split('\n').Count(line => !TextRules.HasNothingToTranslate(line));
 

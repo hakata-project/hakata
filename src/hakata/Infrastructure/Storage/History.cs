@@ -97,8 +97,8 @@ public sealed class History : IDisposable
 
     double unlistedCost;
 
-    /// <summary>How often the user has deleted entries or cleared the history.</summary>
-    public int Deletions { get; private set; }
+    /// <summary>How often the user has cleared the entire history.</summary>
+    public int Clears { get; private set; }
 
     /// <summary>Everything that has been paid, also for entries that were deleted or pushed out of the list.</summary>
     public double TotalSpent
@@ -440,7 +440,7 @@ public sealed class History : IDisposable
         {
             unlistedCost += CostOf(Entries);
             Entries.Clear();
-            Deletions++;
+            Clears++;
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();
@@ -460,7 +460,6 @@ public sealed class History : IDisposable
                 removed = true;
             }
             if (!removed) return;
-            Deletions++;
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();
@@ -469,6 +468,11 @@ public sealed class History : IDisposable
     internal HistoryEntry[] SnapshotEntries()
     {
         lock (gate) return [.. Entries];
+    }
+
+    internal bool Contains(HistoryEntry entry)
+    {
+        lock (gate) return Entries.Contains(entry);
     }
 
     /// <summary>

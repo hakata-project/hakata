@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Hakata.Controls;
@@ -65,7 +66,7 @@ public static class SettingsSearchIndex
         var scored = new List<(int Score, SettingsSearchEntry Entry)>();
         foreach (var entry in entries)
         {
-            if (!entry.Tab.IsVisible) continue;
+            if (!IsEntryVisible(entry)) continue;
 
             var score = ScoreEntry(entry, q, foldedQuery);
             if (score >= 0) scored.Add((score, entry));
@@ -83,6 +84,37 @@ public static class SettingsSearchIndex
         foreach (var (_, entry) in scored)
             results.Add(entry);
         return results;
+    }
+
+    static bool IsVisibilityGated(Control control) =>
+        control is SettingsRow or SettingsSection or TierRoutingRow
+        && control.Name != "ProfileInspectorSection";
+
+    static bool IsEntryVisible(SettingsSearchEntry entry)
+    {
+        if (!entry.Tab.IsVisible) return false;
+        for (ILogical? node = entry.Target; node is not null && !ReferenceEquals(node, entry.Tab); node = node.LogicalParent)
+        {
+            if (node is Control { IsVisible: false } hidden &&
+                IsVisibilityGated(hidden) &&
+                !SiblingDisclosureToggles(hidden).Any())
+                return false;
+        }
+        return true;
+    }
+
+    internal static IEnumerable<DisclosureToggle> SiblingDisclosureToggles(Control control)
+    {
+        if (control.Parent is not Panel parentPanel) yield break;
+        foreach (var sibling in parentPanel.Children)
+        {
+            if (ReferenceEquals(sibling, control)) continue;
+            if (sibling is DisclosureToggle directToggle)
+                yield return directToggle;
+            foreach (var descendant in sibling.GetLogicalDescendants())
+                if (descendant is DisclosureToggle toggle)
+                    yield return toggle;
+        }
     }
 
     static int ScoreEntry(SettingsSearchEntry entry, string query, string foldedQuery)

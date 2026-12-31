@@ -142,11 +142,12 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
     {
         var reference = Prompts.ReferenceBlock(options.ReferenceText, fence);
+        var temperature = options.TemperatureOverride ?? ConfiguredTemperature;
         var receivedChars = 0;
         var cut = false;
         try
         {
-            await foreach (var delta in StreamAsync(routeOverride, system, reference + user, ConfiguredTemperature, ct, onUsage, c => cut = c))
+            await foreach (var delta in StreamAsync(routeOverride, system, reference + user, temperature, ct, onUsage, c => cut = c, options.MaxTokensOverride))
             {
                 receivedChars += delta.Length;
                 if (receivedChars > MaxTranslation) { cut = true; yield break; }
@@ -175,6 +176,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         var system = Prompts.TranslateSystem(from, to, options, tier, fence, text);
         var route = routeOverride ?? settings.Route(tier);
         var reference = Prompts.ReferenceBlock(options.ReferenceText, fence);
+        var temperature = options.TemperatureOverride ?? ConfiguredTemperature;
         var usage = SumUsage(onUsage);
         var soFar = new StringBuilder();
         var cut = false;
@@ -189,7 +191,7 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
                         ? Prompts.SourceRecord(text, to, fence)
                         : Prompts.ChunkUser(text, to, context, fence))
                     : Prompts.ContinuationUser(text, soFar.ToString(), to, fence);
-                await foreach (var delta in StreamAsync(route, system, reference + user, ConfiguredTemperature, ct, usage, c => cut = c))
+                await foreach (var delta in StreamAsync(route, system, reference + user, temperature, ct, usage, c => cut = c, options.MaxTokensOverride))
                 {
                     soFar.Append(delta);
                     if (soFar.Length > MaxTranslation) { cut = true; yield break; }
@@ -454,9 +456,10 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     // ---- transport -------------------------------------------------------
 
     async IAsyncEnumerable<string> StreamAsync(ProviderRoute route, string system, string user, double temperature,
-        [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        [EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null,
+        int? maxTokensOverride = null)
     {
-        using var res = await SendPayloadAsync(route, system, user, temperature, stream: true, ct);
+        using var res = await SendPayloadAsync(route, system, user, temperature, stream: true, ct, maxTokensOverride: maxTokensOverride);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(StreamDeadline);
 
@@ -649,16 +652,17 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
     double ConfiguredTemperature => AppSettings.ClampTemperature(settings.Temperature);
 
     Task<HttpResponseMessage> SendPayloadAsync(ProviderRoute route, string system, string user, double temperature, bool stream, CancellationToken ct,
-        object? responseFormat = null)
+        object? responseFormat = null, int? maxTokensOverride = null)
     {
         // reasoning models reject a custom temperature, so an effort request leaves it at the provider default
         var wantsEffort = route.Effort.Length > 0;
+        var effectiveMaxTokens = maxTokensOverride ?? settings.MaxTokens;
         var payload = new
         {
             model = route.Model,
             stream,
             temperature = wantsEffort ? (double?)null : temperature,
-            max_tokens = settings.MaxTokens > 0 ? settings.MaxTokens : (int?)null,
+            max_tokens = effectiveMaxTokens > 0 ? effectiveMaxTokens : (int?)null,
             reasoning_effort = wantsEffort ? route.Effort : null,
             response_format = responseFormat,
             // ask for the final usage chunk; servers that do not know the knob ignore it

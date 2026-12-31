@@ -485,6 +485,30 @@ public partial class SelfTest
         Assert.Equal(whitespaceOnly, string.Concat(wsChunks.Select(c => c.Text + c.SeparatorAfter)));
     }
 
+    [Fact]
+    public void MaxChunkCharsFor_LocalCjkScalesProportionallyWithThreshold()
+    {
+        var cjk = new string('中', 100);
+        var latin = new string('a', 100);
+
+        // Default local threshold (2500) -> 800 for local CJK, 1500 for local Latin
+        Assert.Equal(800, TextChunker.MaxChunkCharsFor(TextChunker.LocalLongInputThreshold, cjk, isLocal: true));
+        Assert.Equal(1500, TextChunker.MaxChunkCharsFor(TextChunker.LocalLongInputThreshold, latin, isLocal: true));
+
+        // Raised local threshold scales proportionally instead of staying capped at 800
+        Assert.Equal(1600, TextChunker.MaxChunkCharsFor(5_000, cjk, isLocal: true));
+        Assert.Equal(3200, TextChunker.MaxChunkCharsFor(10_000, cjk, isLocal: true));
+
+        // Lowered local threshold clamps to minimum 500 (and below 500 never throws ArgumentException)
+        Assert.Equal(500, TextChunker.MaxChunkCharsFor(1_000, cjk, isLocal: true));
+        Assert.Equal(300, TextChunker.MaxChunkCharsFor(300));
+        Assert.Equal(300, TextChunker.MaxChunkCharsFor(300, cjk, isLocal: true));
+        Assert.Equal(300, TextChunker.MaxChunkCharsFor(300, latin, isLocal: false));
+
+        // Cloud CJK is unaffected by the local CJK ratio
+        Assert.Equal(12_000, TextChunker.MaxChunkCharsFor(20_000, cjk, isLocal: false));
+    }
+
     sealed class SingleChunkOnlyProvider : StubTranslationProvider
     {
         public int SingleCalls { get; private set; }

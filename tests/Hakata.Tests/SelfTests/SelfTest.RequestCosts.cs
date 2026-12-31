@@ -2666,4 +2666,137 @@ public partial class SelfTest
             Assert.Equal(6 * 0.015, history.TotalSpent, 9);
         });
     }
+
+    [Fact]
+    public Task Costs_SameTextRetry_RetranslatesIncompleteChunk()
+    {
+        var attempt = 0;
+        return WithCosts(
+            (body, _) =>
+            {
+                var n = ++attempt;
+                if (n == 1) return Task.FromResult(TextAnswer("short.")); // chunk 0 is too short (>300c source)!
+                if (n == 2) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                return Task.FromResult(TextAnswer(LongParagraph));
+            },
+            async (vm, http, _, _, coordinator) =>
+            {
+                coordinator.MaxChunkChars = 500;
+                var text = $"One. {LongParagraph}\n\nTwo. {LongParagraph}\n\nThree. {LongParagraph}";
+                await Translate(vm, text);
+                Assert.True(vm.IsError);
+                var beforeRetry = http.Bodies.Count;
+
+                await Translate(vm, text);
+
+                Assert.False(vm.IsError);
+                // Chunk 0 was too short so it must be re-translated (all 3 chunks sent, not just 2)!
+                Assert.Equal(beforeRetry + 3, http.Bodies.Count);
+                Assert.Contains("One.", SourceOf(http.Bodies[beforeRetry]));
+                Assert.DoesNotContain("short.", vm.OutputText);
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; });
+    }
+
+    [Fact]
+    public Task Costs_MidRunTemperatureAndMaxTokensChange_DoesNotLeakIntoRemainingChunks()
+    {
+        AppSettings? live = null;
+        var sent = 0;
+        return WithCosts(
+            (body, _) =>
+            {
+                if (++sent == 1)
+                {
+                    live!.Temperature = 0.9;
+                    live!.MaxTokens = 999;
+                }
+                return Task.FromResult(TextAnswer($"Satz{sent}."));
+            },
+            async (vm, http, _, _, _) =>
+            {
+                await Translate(vm, LongText);
+                Assert.Equal(3, http.Bodies.Count);
+                foreach (var body in http.Bodies)
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    Assert.Equal(0.2, doc.RootElement.GetProperty("temperature").GetDouble(), 3);
+                    Assert.Equal(1234, doc.RootElement.GetProperty("max_tokens").GetInt32());
+                }
+            },
+            s =>
+            {
+                live = s;
+                s.Transliteration = false;
+                Chunked(s);
+                s.Temperature = 0.2;
+                s.MaxTokens = 1234;
+            });
+    }
+
+    [Fact]
+    public Task Costs_DeletingUnrelatedEntryDuringLongRun_StillSavesPaidPartsOnLeaving()
+    {
+        var sent = 0;
+        return WithRestarts(HangingFourth(() => sent++), async (start, _, _) =>
+        {
+            var (_, history, coordinator) = start();
+            var unrelated = new HistoryEntry { From = "en", To = "de", Source = "Unrelated", Output = "Unverbunden", OriginalOutput = "Unverbunden" };
+            history.Add(unrelated);
+
+            var run = coordinator.TranslateAsync(EightParts, "en", "de", QualityTier.Standard, _ => { });
+            await UntilTrue(() => sent == 4);
+            coordinator.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+            // Deleting an unrelated history entry must NOT prevent EightParts's paid parts from being saved
+            history.Remove([unrelated]);
+
+            await coordinator.TranslateAsync(OtherLongText, "en", "de", QualityTier.Standard, _ => { });
+
+            Assert.Equal([OtherLongText, EightParts], history.Entries.Select(e => e.Source));
+        });
+    }
+
+    [Fact]
+    public async Task Costs_ConcurrentDisposeAndCancel_NeverDoubleCountsSpend()
+    {
+        for (var iter = 0; iter < 25; iter++)
+        {
+            var sent = 0;
+            var hitThird = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dir = Path.Combine(Path.GetTempPath(), "hakata-race-" + Guid.NewGuid().ToString("n"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
+                provider.SetPrice("cheap", 1, 1);
+                var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 40 };
+                using var history = new History(dir);
+                using var handler = new CostsHandler(async (_, ct) =>
+                {
+                    var n = Interlocked.Increment(ref sent);
+                    if (n == 3)
+                    {
+                        hitThird.TrySetResult();
+                        await Task.Delay(Timeout.Infinite, ct);
+                    }
+                    return SseAnswer(Delta($"Satz{n}.") + Stop + UsageLine(10_000, 5_000) + Done);
+                });
+                using var http = new HttpClient(handler);
+                var api = new OpenAiCompatibleProvider(http, settings);
+                using var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 };
+
+                var run = coordinator.TranslateAsync(LongText, "en", "de", QualityTier.Standard, _ => { });
+                await WithTimeout(hitThird.Task, "chunk 3");
+                // Race Dispose() concurrently with cancel/unwind
+                var disposeTask = Task.Run(coordinator.Dispose, TestContext.Current.CancellationToken);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                await disposeTask;
+
+                // Exactly 2 chunks completed: 2 * (10,000 + 5,000) tokens at $1/M = $0.030
+                Assert.Equal(0.03, history.TotalSpent, 9);
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+    }
 }

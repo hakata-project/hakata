@@ -1236,4 +1236,162 @@ public partial class SelfTest
             },
             s => { s.Transliteration = false; s.ChunkThreshold = 20_000; }, isMidnight: true);
     }
+
+    // ---- 14. SettingsSearchIndex hides invisible rows (TranslateOnlyChangedLocalRow when ChunkLongInput is OFF) ----
+
+    [AvaloniaFact]
+    public void TranslateOnlyChanged_SettingsSearch_HidesLocalRowWhenAutoSplitOff() => WithTempHome(dir =>
+    {
+        Loc.Instance.Apply("en");
+        try
+        {
+            var midnightMeta = new AppMetadata { Version = Velopack.SemanticVersion.Parse("1.6.0-beta.1") };
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "OpenAI", BaseUrl = "https://api.example.com/v1", Model = "gpt-4o" }],
+                SettingsTab = 0, // start on another tab so unselected-tab visibility is also verified
+            };
+            using var http = new HttpClient();
+            using var history = new History(dir);
+            var svc = new SettingsService(settings);
+            var vm = new SettingsViewModel(svc, http, midnightMeta);
+            var window = new SettingsWindow(vm, history, svc);
+            window.Show();
+            Pump(15);
+            try
+            {
+                var tabs = window.FindControl<TabControl>("Tabs")!;
+                var page = window.FindControl<ExperimentalPage>("ExperimentalPageView")!;
+                var cloudRow = page.FindControl<SettingsRow>("TranslateOnlyChangedCloudRow")!;
+                var localRow = page.FindControl<SettingsRow>("TranslateOnlyChangedLocalRow")!;
+                var index = SettingsSearchIndex.Build(tabs);
+
+                // Auto-split ON (even while viewing another tab): both cloud and local rows appear
+                Assert.True(vm.ChunkLongInput);
+                var onResults = SettingsSearchIndex.Search(index, "Translate only changes");
+                Assert.Contains(onResults, e => ReferenceEquals(e.Target, cloudRow));
+                Assert.Contains(onResults, e => ReferenceEquals(e.Target, localRow));
+
+                // Auto-split OFF: local row is hidden and excluded from search results, cloud row stays
+                vm.ChunkLongInput = false;
+                Pump(8);
+                var offResults = SettingsSearchIndex.Search(index, "Translate only changes");
+                Assert.Contains(offResults, e => ReferenceEquals(e.Target, cloudRow));
+                Assert.DoesNotContain(offResults, e => ReferenceEquals(e.Target, localRow));
+
+                // Collapsed DisclosureToggle sections (e.g. Custom headers on ProvidersPage) must remain searchable
+                var disclosureResults = SettingsSearchIndex.Search(index, "Custom headers");
+                Assert.Contains(disclosureResults, e => e.Title.Contains("Custom headers", StringComparison.OrdinalIgnoreCase));
+
+                // Turning auto-split back ON restores local row in search results
+                vm.ChunkLongInput = true;
+                Pump(8);
+                var backOnResults = SettingsSearchIndex.Search(index, "Translate only changes");
+                Assert.Contains(backOnResults, e => ReferenceEquals(e.Target, localRow));
+
+                // Contextual ProfilesPage action buttons remain searchable even when currently hidden,
+                // and remain searchable during multi-select when ProfileInspectorSection is hidden
+                var profilesPage = window.FindControl<ProfilesPage>("ProfilesPageView")!;
+                var switchBtn = profilesPage.FindControl<IconButton>("SwitchProfileButton")!;
+                var focusBtn = profilesPage.FindControl<IconButton>("FocusProfileButton")!;
+                var resetBtn = profilesPage.FindControl<IconButton>("ResetProfileButton")!;
+                var inspector = profilesPage.FindControl<Border>("ProfileInspectorSection")!;
+                switchBtn.IsVisible = false;
+                focusBtn.IsVisible = false;
+                resetBtn.IsVisible = false;
+                Assert.Contains(SettingsSearchIndex.Search(index, "Switch profile"), e => ReferenceEquals(e.Target, switchBtn));
+                Assert.Contains(SettingsSearchIndex.Search(index, "Focus profile"), e => ReferenceEquals(e.Target, focusBtn));
+                Assert.Contains(SettingsSearchIndex.Search(index, "Reset profile"), e => ReferenceEquals(e.Target, resetBtn));
+
+                inspector.IsVisible = false;
+                Assert.Contains(SettingsSearchIndex.Search(index, "Delete profile"), e => e.Target.Name == "DeleteProfileButton");
+                Assert.Contains(SettingsSearchIndex.Search(index, "Open profile folder"), e => e.Target.Name == "OpenFolderButton");
+                Assert.Contains(SettingsSearchIndex.Search(index, "Switch profile"), e => ReferenceEquals(e.Target, switchBtn));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Loc.Instance.Apply("en");
+        }
+    });
+
+    [Fact]
+    public async Task TranslateOnlyChanged_LocalAutoSplitOff_DoesNotChunkOrBlindlyReuse()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-local-nosplit-" + Guid.NewGuid().ToString("n")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Providers = [new ProviderConfig { Name = "Local", BaseUrl = LocalUrl, Model = "m" }],
+                StandardProvider = "Local",
+                StandardModel = "m",
+                ChunkThreshold = 0, // Auto-split OFF (TranslateOnlyChangedLocalRow is hidden)
+                LocalChunkThreshold = 2500,
+                TranslateOnlyChangedLocal = true, // left true from before Auto-split was turned OFF
+            };
+            var sentTexts = new List<string>();
+            var chunkCalls = 0;
+            var provider = new RecordingProvider(
+                onTranslate: (text, _, _) => { sentTexts.Add(text); return "TR:" + text; },
+                onChunk: (text, _, _, _) => { chunkCalls++; sentTexts.Add(text); return "TR:" + text; });
+            using var history = new History(dir);
+            using var coordinator = new TranslationCoordinator(provider, settings, history) { IsMidnight = true };
+
+            // > MarkedPieceChars (1500), local endpoint, auto-split OFF -> must never split or blindly reuse
+            var v1 = string.Join("\n\n", Enumerable.Range(1, 10).Select(i => $"Paragraph {i}: " + new string('a', 155) + "."));
+            var v2 = v1 + "\n\nAppended paragraph with new context.";
+
+            await coordinator.TranslateAsync(v1, "en", "ru", QualityTier.Standard, _ => { });
+            await coordinator.TranslateAsync(v2, "en", "ru", QualityTier.Standard, _ => { });
+
+            Assert.Equal(0, chunkCalls);
+            Assert.Equal(2, sentTexts.Count);
+            Assert.Equal(v1, sentTexts[0]);
+            Assert.Equal(v2, sentTexts[1]);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    sealed class RecordingProvider(
+        Func<string, string, string, string> onTranslate,
+        Func<string, string, string, ChunkContext, string> onChunk) : ITranslationProvider
+    {
+        public async IAsyncEnumerable<string> TranslateAsync(string text, string from, string to, TranslationOptions options, QualityTier tier,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            var res = onTranslate(text, from, to);
+            onUsage?.Invoke(TokenUsage.EstimatedFor(text, res));
+            onCut?.Invoke(false);
+            yield return res;
+        }
+
+        public async IAsyncEnumerable<string> TranslateChunkAsync(string text, string from, string to, TranslationOptions options, QualityTier tier, ChunkContext context,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct, Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+        {
+            await Task.Yield();
+            var res = onChunk(text, from, to, context);
+            onUsage?.Invoke(TokenUsage.EstimatedFor(text, res));
+            onCut?.Invoke(false);
+            yield return res;
+        }
+
+        public Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("en");
+        public Task<(string Description, List<Alternative> Items)> AlternativesAsync(string text, string existing, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(("", new List<Alternative>()));
+        public Task<List<WordInsight>> InsightsAsync(string text, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(new List<WordInsight>());
+        public Task<string> ApplyInsightAsync(string source, string existing, string sourceWord, string currentPhrase, string chosenVariant, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult(existing);
+        public Task<string> TransliterationAsync(string text, string language, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("");
+        public Task<string> BackTranslateAsync(string source, string translation, string from, string to, CancellationToken ct, Action<TokenUsage>? onUsage = null) => Task.FromResult("");
+    }
 }

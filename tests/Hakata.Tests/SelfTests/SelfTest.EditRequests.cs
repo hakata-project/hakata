@@ -22,7 +22,7 @@ public partial class SelfTest
         ContentOf(body, "user").Contains("Answer with these, each behind its code line:", StringComparison.Ordinal);
 
     static bool IsEditSecondRequest(string body) =>
-        ContentOf(body, "user").Contains("Go through every", StringComparison.Ordinal);
+        ContentOf(body, "user").Contains("<changes-", StringComparison.Ordinal);
 
     static string NonceOfRequest(string body)
     {
@@ -152,7 +152,7 @@ public partial class SelfTest
             Assert.Contains("Priya Nair", changes);
             Assert.Contains("Rohan Patel", changes);
             Assert.DoesNotContain(oldP2Trans, r4User);
-            Assert.Contains("Go through every other part and output, behind its code line", r4User);
+            Assert.Contains("Check every other part and output ONLY the parts whose translation actually needs to change", r4User);
             Assert.Equal(Translated(v2), vm.OutputText);
         });
 
@@ -521,18 +521,18 @@ public partial class SelfTest
             });
     }
 
-    // ---- 6. Combined half-threshold across B1 + R4 (each unit counted once) ---------------------
+    // ---- 6. Valid B1 + R4 updates are kept without 50% fallback (Decision #1) ---------------------
 
     [Theory]
-    [InlineData(9, 2, new[] { 3 }, new[] { 4 }, false)]          // 2/8 unchanged modified -> keep
-    [InlineData(9, 2, new[] { 3 }, new[] { 4, 5 }, false)]       // 3/8 -> keep
-    [InlineData(9, 2, new[] { 3 }, new[] { 4, 5, 6 }, true)]     // 4/8 -> fallback
-    [InlineData(10, 2, new[] { 3, 4 }, new[] { 5, 6 }, false)]   // 4/9 -> keep
-    [InlineData(10, 2, new[] { 3, 4 }, new[] { 5, 6, 7 }, true)] // 5/9 -> fallback
-    [InlineData(9, 2, new[] { 3, 4 }, new[] { 3, 4 }, false)]    // same 2 units in B1+R4 = 2/8 -> keep
-    [InlineData(9, 2, new[] { 3, 4 }, new[] { 5, 6 }, true)]     // 2 + 2 distinct = 4/8 -> fallback
-    public Task EditFlow_CombinedHalfThreshold_CountsDistinctUneditedUnitsAcrossB1AndR4(
-        int totalParagraphs, int editedNumber, int[] b1Touch, int[] r4Touch, bool expectsFallback)
+    [InlineData(9, 2, new[] { 3 }, new[] { 4 })]          // 2/8 unchanged modified -> keep
+    [InlineData(9, 2, new[] { 3 }, new[] { 4, 5 })]       // 3/8 -> keep
+    [InlineData(9, 2, new[] { 3 }, new[] { 4, 5, 6 })]    // 4/8 (>= 50%) -> still keep (no half-threshold fallback)
+    [InlineData(10, 2, new[] { 3, 4 }, new[] { 5, 6 })]   // 4/9 -> keep
+    [InlineData(10, 2, new[] { 3, 4 }, new[] { 5, 6, 7 })]// 5/9 (>= 50%) -> still keep
+    [InlineData(9, 2, new[] { 3, 4 }, new[] { 3, 4 })]    // same 2 units in B1+R4 -> keep
+    [InlineData(9, 2, new[] { 3, 4 }, new[] { 5, 6 })]    // 2 + 2 distinct = 4/8 -> still keep
+    public Task EditFlow_CombinedB1AndR4Updates_KeptWithoutHalfThresholdFallback(
+        int totalParagraphs, int editedNumber, int[] b1Touch, int[] r4Touch)
     {
         var p = Enumerable.Range(1, totalParagraphs).Select(i => NumberedParagraph(i)).ToArray();
         var v1 = ParagraphList(p);
@@ -573,17 +573,9 @@ public partial class SelfTest
                 await Translate(vm, v1);
                 await Translate(vm, v2);
 
-                Assert.Equal(expectsFallback ? 4 : 3, http.Bodies.Count);
-                if (expectsFallback)
-                {
-                    Assert.Contains("Paragraph 1.", SourceOf(http.Bodies[3]));
-                    Assert.Equal(Translated(v2), vm.OutputText);
-                }
-                else
-                {
-                    foreach (var n in r4Touch)
-                        Assert.Contains($"R4_{n} ", vm.OutputText);
-                }
+                Assert.Equal(3, http.Bodies.Count);
+                foreach (var n in r4Touch)
+                    Assert.Contains($"R4_{n} ", vm.OutputText);
             });
     }
 
@@ -862,12 +854,11 @@ public partial class SelfTest
         List<EditDone> afterFirst = units.Select(u => new EditDone(u.Source, u.Separator, u.Previous ?? "Правка.")).ToList();
         var echoed = string.Join("\n\n", units.Skip(1).Select(u => $"[[{u.Code}]]\n  {u.Previous}  "));
         var parsed = EditTranslation.ReadAnswer(echoed, units, []);
-        var modified = new HashSet<int>();
 
-        var outcome = EditTranslation.TryApplySecond(parsed, isCut: false, units, afterFirst, new HashSet<string>(), modified);
+        var outcome = EditTranslation.TryApplySecond(parsed, isCut: false, units, afterFirst, new HashSet<string>());
 
         Assert.False(outcome.Fallback);
-        Assert.Empty(modified);
+        Assert.Equal(afterFirst.Select(d => d.Translation), outcome.Final!.Select(d => d.Translation));
     }
 
     [Fact]
@@ -945,19 +936,19 @@ public partial class SelfTest
 
         // R4 inline commentary is ignored
         var r4Inline = EditTranslation.ReadAnswer($"Note: [[{codes[2]}]] stays unchanged.", units, []);
-        var r4InlineOut = EditTranslation.TryApplySecond(r4Inline, isCut: false, units, afterFirst, new HashSet<string>(), []);
+        var r4InlineOut = EditTranslation.TryApplySecond(r4Inline, isCut: false, units, afterFirst, new HashSet<string>());
         Assert.False(r4InlineOut.Fallback);
         Assert.Equal("Обычный абзац.", r4InlineOut.Final![2].Translation);
 
         // R4 case-changed user bracket [[FOO]] does not split the segment (1/3 unedited < 50%)
         var r4Bracket = EditTranslation.ReadAnswer($"[[{codes[1]}]]\nТут есть [[FOO]] внутри.", units, []);
-        var r4BracketOut = EditTranslation.TryApplySecond(r4Bracket, isCut: false, units, afterFirst, new HashSet<string>(), []);
+        var r4BracketOut = EditTranslation.TryApplySecond(r4Bracket, isCut: false, units, afterFirst, new HashSet<string>());
         Assert.False(r4BracketOut.Fallback);
         Assert.Equal("Тут есть [[FOO]] внутри.", r4BracketOut.Final![1].Translation);
 
         // R4 unknown marker following a known segment rejects the truncated segment
         var r4Trunc = EditTranslation.ReadAnswer($"[[{codes[2]}]]\nНачало [[zzz]] хвост.", units, []);
-        var r4TruncOut = EditTranslation.TryApplySecond(r4Trunc, isCut: false, units, afterFirst, new HashSet<string>(), []);
+        var r4TruncOut = EditTranslation.TryApplySecond(r4Trunc, isCut: false, units, afterFirst, new HashSet<string>());
         Assert.False(r4TruncOut.Fallback);
         Assert.Equal("Обычный абзац.", r4TruncOut.Final![2].Translation);
     }
@@ -1166,20 +1157,14 @@ public partial class SelfTest
             }
             var r4Answer = r4Parts.Count == 0 ? "NONE" : string.Join("\n\n", r4Parts);
             var r4Parsed = EditTranslation.ReadAnswer(r4Answer, units, []);
-            var beforeR4Modified = new HashSet<int>(b1Outcome.ModifiedUnedited);
-            var r4Outcome = EditTranslation.TryApplySecond(r4Parsed, isCut: false, units, b1Outcome.Merged, standingCodes, b1Outcome.ModifiedUnedited);
+            var r4Outcome = EditTranslation.TryApplySecond(r4Parsed, isCut: false, units, b1Outcome.Merged, standingCodes);
 
-            if (!r4Outcome.Fallback)
+            Assert.False(r4Outcome.Fallback, $"seed {seed}: unexpected fallback");
+            Assert.NotNull(r4Outcome.Final);
+            for (var i = 0; i < count; i++)
             {
-                Assert.NotNull(r4Outcome.Final);
-                for (var i = 0; i < count; i++)
-                {
-                    if (units[i].Previous is null || standingCodes.Contains(units[i].Code))
-                        Assert.Equal(b1Outcome.Merged[i].Translation, r4Outcome.Final![i].Translation);
-                }
-                var uneditedCount = units.Count(u => u.Previous is not null && !TextRules.HasNothingToTranslate(u.Source));
-                Assert.True(uneditedCount == 0 || b1Outcome.ModifiedUnedited.Count * 2 < uneditedCount,
-                    $"seed {seed}: accepted despite half threshold");
+                if (units[i].Previous is null || standingCodes.Contains(units[i].Code))
+                    Assert.Equal(b1Outcome.Merged[i].Translation, r4Outcome.Final![i].Translation);
             }
         }
     }
@@ -1697,6 +1682,7 @@ public partial class SelfTest
                 if (cancelFallback && src.Contains("Edited words", StringComparison.Ordinal))
                 {
                     fallbackStarted.TrySetResult();
+                    await Task.Delay(100, ct); // lets the first delta be shown at once past StreamSingleAsync's 60ms coalesce window
                     return HangingSse(Delta("de Paragraph 36."));
                 }
                 return SseAnswer(Delta(Translated(src)) + Stop + UsageLine(150, 75) + Done);
@@ -1710,6 +1696,7 @@ public partial class SelfTest
                 vm.InputText = v2;
                 var run = vm.TranslateAsync();
                 await WithTimeout(fallbackStarted.Task, "Window 0 fallback start");
+                await UntilTrue(() => vm.OutputText.EndsWith("de Paragraph 36.", StringComparison.Ordinal));
                 vm.StopCommand.Execute(null);
                 await run;
                 await vm.WhenIdleAsync();
@@ -1785,6 +1772,7 @@ public partial class SelfTest
                 if (src.Contains("Edited words", StringComparison.Ordinal))
                 {
                     v2FallbackStarted.TrySetResult();
+                    await Task.Delay(100, ct); // lets the first delta be shown at once past StreamSingleAsync's 60ms coalesce window
                     return HangingSse(Delta("de Paragraph 36."));
                 }
                 return SseAnswer(Delta(Translated(src)) + Stop + UsageLine(10, 5) + Done);
@@ -1803,6 +1791,7 @@ public partial class SelfTest
                 var runV2 = vm.TranslateAsync();
                 await runA;
                 await WithTimeout(v2FallbackStarted.Task, "v2 fallback start");
+                await UntilTrue(() => vm.OutputText.EndsWith("de Paragraph 36.", StringComparison.Ordinal));
                 vm.StopCommand.Execute(null);
                 await runV2;
                 await vm.WhenIdleAsync();
@@ -1814,5 +1803,863 @@ public partial class SelfTest
                 Assert.Equal((0, 0), (history.Entries[1].PromptTokens, history.Entries[1].CompletionTokens)); // must not drain v2's pending usage
                 Assert.Equal(v1, history.Entries[2].Source);
             });
+    }
+
+    // ---- 12. Regression tests for audit findings F3, F4, F5, F7, F8, F9, prompt conflict, half-threshold removal, Thai/Lao, unfinished cloud bypass ----
+
+    [Fact]
+    public void Prompts_EditMode_DoesNotInstructFullDocumentTranslation()
+    {
+        var opts = new TranslationOptions().WithEditPartMarks("[[abc]]");
+        var sys = Prompts.TranslateSystem("en", "ru", opts, QualityTier.Standard, "source_text-123456");
+
+        Assert.DoesNotContain("Translate the record", sys);
+        Assert.DoesNotContain("translate only between tags", sys);
+        Assert.Contains("omit every unchanged part", sys, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("NONE", sys);
+        Assert.Contains("Before every translation you output, copy the code line of its part unchanged on its own line. The codes have no order; never invent or repeat one.", sys);
+    }
+
+    [Fact]
+    public void EditTranslation_BuildSecond_ExplicitlyForbidsEchoingUnchangedParts()
+    {
+        List<EditDone> basis = [new("Hello world.", "\n\n", "Привет мир."), new("Stay same.", "", "Остаться.")];
+        List<EditUnit> units = [new("abc", "Hello earth.", "\n\n", null), new("def", "Stay same.", "", "Остаться.")];
+        List<EditDone> afterFirst = [new("Hello earth.", "\n\n", "Привет земля."), new("Stay same.", "", "Остаться.")];
+
+        var req = EditTranslation.BuildSecond("sys", "source_text-123456", basis, units, afterFirst, "ru");
+
+        Assert.Contains("ONLY", req.User);
+        Assert.Contains("Never echo", req.User, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public Task EditFlow_PropagationUpdatingAllUneditedParagraphs_KeptWithoutFallback()
+    {
+        var p = Enumerable.Range(1, 8).Select(i => NumberedParagraph(i)).ToArray();
+        var v1 = ParagraphList(p);
+        var v2 = v1.Replace("Paragraph 1. Some words", "Paragraph 1. Edited words");
+
+        return WithMarks(
+            EditFlowEcho(
+                r4Override: body =>
+                {
+                    var user = ContentOf(body, "user");
+                    var nonce = NonceOfRequest(body);
+                    var srcUnits = ParseCodeBlocks(ExtractTagBlock(user, $"source_text-{nonce}"));
+                    // Update 7 of 7 (100%) unedited paragraphs (e.g., gender or register propagation)
+                    var lines = srcUnits.Where(kv => !kv.Value.Contains("Edited words"))
+                        .Select(kv => $"[[{kv.Key}]]\nPROPAGATED " + Translated(kv.Value));
+                    return string.Join("\n\n", lines);
+                }),
+            async (vm, http, _, _) =>
+            {
+                await Translate(vm, v1);
+                await Translate(vm, v2);
+
+                Assert.Equal(3, http.Bodies.Count); // whole + B1 + R4 (NO 4th fallback request!)
+                for (var i = 2; i <= 8; i++)
+                    Assert.Contains($"PROPAGATED de Paragraph {i}.", vm.OutputText);
+            });
+    }
+
+    [Fact]
+    public void EditFlow_StandingStopWordAndMultipleChanges_DoNotBlockValidR4Fixes()
+    {
+        // F3 reproducer: "Priya" -> "Rohan" AND "a" -> "the"
+        List<EditDone> basis =
+        [
+            new("Priya works on a project for the northern site.", "\n\n", "Прия работает над проектом для северного участка."),
+            new("Yesterday she signed a handover sheet for the manager.", "\n\n", "Вчера она подписала акт передачи для менеджера."),
+            new("Later the director met a contractor who reports to Priya.", "", "Позже директор встретился с подрядчиком, который отчитывается перед Прией."),
+        ];
+        List<EditUnit> units =
+        [
+            new("aaa", "Rohan works on the project for the northern site.", "\n\n", null),
+            new("bbb", "Yesterday she signed a handover sheet for the manager.", "\n\n", basis[1].Translation),
+            new("ccc", "Later the director met a contractor who reports to Priya.", "", basis[2].Translation),
+        ];
+        List<EditDone> afterFirst =
+        [
+            new(units[0].Source, units[0].Separator, "Рохан работает над проектом для северного участка."),
+            basis[1],
+            basis[2],
+        ];
+
+        var r4Req = EditTranslation.BuildSecond("sys", "source_text-123456", basis, units, afterFirst, "ru");
+        Assert.DoesNotContain("bbb", r4Req.StandingCodes);
+        Assert.Contains("ccc", r4Req.StandingCodes); // ccc still literally says "Priya"
+
+        var r4Out = "[[bbb]]\nВчера он подписал акт передачи для менеджера.\n\n[[ccc]]\nПозже директор встретился с подрядчиком, который отчитывается перед Роханом.";
+        var parsed = EditTranslation.ReadAnswer(r4Out, units, []);
+        var outcome = EditTranslation.TryApplySecond(parsed, false, units, afterFirst, r4Req.StandingCodes);
+        Assert.False(outcome.Fallback);
+        Assert.Contains("подписал", outcome.Final![1].Translation);
+        Assert.Contains("Прией", outcome.Final![2].Translation);
+
+        // Case-insensitive Standing: "She" matches lowercase "she"
+        List<EditDone> caseBasis =
+        [
+            new("She told me to lock the harbour gate.", "\n\n", "Она сказала мне запереть ворота."),
+            new("Later she checked the ledger inside.", "", "Позже она проверила книгу."),
+        ];
+        List<EditUnit> caseUnits =
+        [
+            new("aaa", "He told me to lock the harbour gate.", "\n\n", null),
+            new("bbb", "Later she checked the ledger inside.", "", caseBasis[1].Translation),
+        ];
+        var caseLines = EditChanges.Lines(caseBasis, caseUnits, inContext: true, standing: true, unquoted: true);
+        Assert.Contains(caseLines, l => l.StandsIn.Contains("bbb"));
+
+        // Two non-trivial edits: unit standing for only one of them must NOT be blocked in R4
+        List<EditDone> twoBasis =
+        [
+            new("Priya manages the Vault server.", "\n\n", "Прия управляет сервером Vault."),
+            new("Yesterday she restarted the Vault service.", "", "Вчера она перезапустила сервис Vault."),
+        ];
+        List<EditUnit> twoUnits =
+        [
+            new("aaa", "Rohan manages the Keyring server.", "\n\n", null),
+            new("bbb", "Yesterday she restarted the Vault service.", "", twoBasis[1].Translation),
+        ];
+        var twoReq = EditTranslation.BuildSecond("sys", "source_text-123456", twoBasis, twoUnits,
+            [new(twoUnits[0].Source, twoUnits[0].Separator, "Рохан управляет сервером Keyring."), twoBasis[1]], "ru");
+        Assert.DoesNotContain("bbb", twoReq.StandingCodes);
+    }
+
+    [Fact]
+    public void EditTranslation_ReadAnswer_UnwrapsOuterFenceAndTagAndRejectsStrayClosings()
+    {
+        List<EditUnit> units = [new("abc", "Hello world.", "", null)];
+        List<EditDone> afterFirst = [new("Hello world.", "", "Старый.")];
+        List<EditUnit> r4Units = [new("abc", "Hello world.", "", "Старый.")];
+
+        // Outer markdown fence unwrapped cleanly
+        var pFence = EditTranslation.ReadAnswer("```\n[[abc]]\nПривет мир.\n```", units, ["abc"]);
+        var oFence = EditTranslation.TryApplyFirst(pFence, false, units);
+        Assert.NotNull(oFence.Merged);
+        Assert.Equal("Привет мир.", oFence.Merged![0].Translation);
+
+        // Outer <translation-nonce> tag unwrapped cleanly
+        var pTag = EditTranslation.ReadAnswer("<translation-a1b2c3>\n[[abc]]\nПривет мир.\n</translation-a1b2c3>", units, ["abc"]);
+        var oTag = EditTranslation.TryApplyFirst(pTag, false, units);
+        Assert.NotNull(oTag.Merged);
+        Assert.Equal("Привет мир.", oTag.Merged![0].Translation);
+
+        // Stray closing </translation-nonce> without opener must be rejected
+        var pStrayTag = EditTranslation.ReadAnswer("[[abc]]\nПривет мир.\n</translation-a1b2c3>", units, ["abc"]);
+        Assert.Null(EditTranslation.TryApplyFirst(pStrayTag, false, units).Merged);
+        var oR4StrayTag = EditTranslation.TryApplySecond(EditTranslation.ReadAnswer("[[abc]]\nПривет мир.\n</translation-a1b2c3>", r4Units, []),
+            false, r4Units, afterFirst, new HashSet<string>());
+        Assert.Equal("Старый.", oR4StrayTag.Final![0].Translation);
+
+        // Stray closing markdown fence when source has none must be rejected
+        var pStrayFence = EditTranslation.ReadAnswer("[[abc]]\nПривет мир.\n```", units, ["abc"]);
+        Assert.Null(EditTranslation.TryApplyFirst(pStrayFence, false, units).Merged);
+
+        // Source legitimately containing a markdown code fence must be preserved
+        List<EditUnit> codeUnits = [new("abc", "Code:\n```\nfoo()\n```", "", null)];
+        var pCode = EditTranslation.ReadAnswer("[[abc]]\nКод:\n```\nfoo()\n```", codeUnits, ["abc"]);
+        var oCode = EditTranslation.TryApplyFirst(pCode, false, codeUnits);
+        Assert.NotNull(oCode.Merged);
+        Assert.Equal("Код:\n```\nfoo()\n```", oCode.Merged![0].Translation);
+    }
+
+    [Fact]
+    public void EditTranslation_ReadAnswer_AllowsTranslatedInlineBracketsAndRejectsStandaloneUnknown()
+    {
+        var u1 = new EditUnit("abc", "The [[Katze]] sat on the mat.", "\n\n", null);
+        var u2 = new EditUnit("def", "She saw the [[Katze]] again.", "", "Она снова увидела [[cat]].");
+
+        // B1: translated inline [[cat]] when source contains [[
+        var pB1 = EditTranslation.ReadAnswer("[[abc]]\n[[cat]] сидела на коврике.", [u1, u2], ["abc"]);
+        var oB1 = EditTranslation.TryApplyFirst(pB1, false, [u1, u2]);
+        Assert.Null(oB1.FailureReason);
+        Assert.NotNull(oB1.Merged);
+        Assert.Equal("[[cat]] сидела на коврике.", oB1.Merged![0].Translation);
+
+        // R4: [[cat]] present in u2.Previous and inline
+        var afterFirst = new List<EditDone> { new(u1.Source, u1.Separator, oB1.Merged[0].Translation), new(u2.Source, u2.Separator, u2.Previous!) };
+        var pR4 = EditTranslation.ReadAnswer("[[def]]\nОн снова увидел [[cat]].", [u1, u2], []);
+        Assert.Empty(pR4.TruncatedByUnknown);
+        var oR4 = EditTranslation.TryApplySecond(pR4, false, [u1, u2], afterFirst, new HashSet<string>());
+        Assert.Equal("Он снова увидел [[cat]].", oR4.Final![1].Translation);
+
+        // Standalone unknown code line must STILL be flagged as unknown even when source contains [[
+        var pStandaloneUnknown = EditTranslation.ReadAnswer("[[abc]]\n[[cat]] сидела.\n\n[[zzz]]\nExtra", [u1, u2], ["abc"]);
+        Assert.Contains("zzz", pStandaloneUnknown.Unknown);
+        Assert.Null(EditTranslation.TryApplyFirst(pStandaloneUnknown, false, [u1, u2]).Merged);
+
+        // Multiline [[ \n abc \n ]] must not match as a code line
+        var pMultiline = EditTranslation.ReadAnswer("[[\nabc\n]]\nПривет.", [u1], ["abc"]);
+        Assert.Contains("abc", pMultiline.Missing);
+    }
+
+    [Fact]
+    public void EditTranslation_ReadAnswer_AcceptsDialogueDashesAndCjkNumberedLists()
+    {
+        var uDash = new EditUnit("abc", "- Hello, she said.", "\n\n", null);
+        var uCjk = new EditUnit("def", "1. First item", "", null);
+
+        Assert.Empty(EditTranslation.ReadAnswer("[[abc]]\n— Привет, сказала она.", [uDash], ["abc"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[abc]]\n– Привет, сказала она.", [uDash], ["abc"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[abc]]\n― こんにちは。", [uDash], ["abc"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[def]]\n1、第一项", [uCjk], ["def"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[def]]\n1．第一项", [uCjk], ["def"]).WrongMarkers);
+
+        // Dropping marker or changing list number must STILL fail
+        Assert.Contains("abc", EditTranslation.ReadAnswer("[[abc]]\nПривет, сказала она.", [uDash], ["abc"]).WrongMarkers);
+        Assert.Contains("def", EditTranslation.ReadAnswer("[[def]]\n2、第一项", [uCjk], ["def"]).WrongMarkers);
+    }
+
+    [Fact]
+    public void EditChanges_LongCjkParagraphWithMidEdit_EmitsSpecificDiff()
+    {
+        var cjkOld = new string('中', 525) + "他" + new string('文', 525);
+        var cjkNew = new string('中', 525) + "她" + new string('文', 525);
+        var lines = EditChanges.Lines([new EditDone(cjkOld, "", "He")], [new EditUnit("abc", cjkNew, "", null)],
+            inContext: true, standing: true, unquoted: true);
+
+        var single = Assert.Single(lines);
+        Assert.Contains("\"他\" is now \"她\"", single.Text);
+    }
+
+    [Fact]
+    public void EditChanges_Words_TokenizesThaiLaoKhmerMyanmarPerCluster()
+    {
+        // Thai: "สวัสดีครับโลก" vs "สวัสดีค่ะโลก"
+        var thaiWords = EditChanges.Words("สวัสดีครับโลก");
+        Assert.True(thaiWords.Count > 5, $"Expected per-cluster Thai tokenization, got {thaiWords.Count}");
+        var thaiLines = EditChanges.Lines(
+            [new EditDone("วันนี้สวัสดีครับเพื่อนทุกคนในห้องนี้", "", "Old")],
+            [new EditUnit("aaa", "วันนี้สวัสดีค่ะเพื่อนทุกคนในห้องนี้", "", null)],
+            inContext: true, standing: true, unquoted: true);
+        Assert.DoesNotContain("new or rewritten", Assert.Single(thaiLines).Text);
+
+        // Lao, Khmer, Myanmar each tokenize into multiple clusters
+        Assert.True(EditChanges.Words("ສະບາຍດີໂລກ").Count > 3);
+        Assert.True(EditChanges.Words("សួស្តីពិភពលោក").Count > 3);
+        Assert.True(EditChanges.Words("မင်္ဂလာပါကမ္ဘာ").Count > 3);
+    }
+
+    [Fact]
+    public void EditChanges_Match_CapsLargeUnmatchedInputsWithoutOom()
+    {
+        var oldItems = Enumerable.Range(0, 1_500).Select(i => $"old_{i}").ToList();
+        var newItems = Enumerable.Range(0, 1_500).Select(i => $"new_{i}").ToList();
+        // Put one equal item in the middle: without the MaxLcsCells cap, DP would match index 750
+        oldItems[750] = "MIDDLE_ONLY";
+        newItems[750] = "MIDDLE_ONLY";
+        // 1500 * 1500 = 2,250,000 > MaxLcsCells (1,000,000) -> DP skipped, returns all-null
+        var match = EditChanges.Match(oldItems, newItems);
+        Assert.Equal(1_500, match.Length);
+        Assert.All(match, m => Assert.Null(m));
+
+        // Common prefix/suffix with small middle still matches all equal items even above 1,500!
+        var shared = Enumerable.Range(0, 1_500).Select(i => $"same_{i}").ToList();
+        var edited = shared.ToList();
+        edited[750] = "changed_750";
+        var matchShared = EditChanges.Match(shared, edited);
+        Assert.Equal(1_499, matchShared.Count(m => m is not null));
+        Assert.Null(matchShared[750]);
+    }
+
+    [Fact]
+    public void EditChanges_Places_UsesExplicitBasisIndexWhenProvided()
+    {
+        // Long paragraph moved across two repeated short lines "Да.":
+        // count-weighted Match would match ["Да.", "Да."], while char-weighted AlignDocument matches longPara (BasisIndex = 0)
+        var longPara = "Long anchor paragraph with many words to outweigh short lines.";
+        List<EditDone> basis =
+        [
+            new(longPara, "\n\n", "T_long"),
+            new("Да.", "\n\n", "Yes1."),
+            new("Да.", "", "Yes2."),
+        ];
+        List<EditUnit> units =
+        [
+            new("aaa", "Да.", "\n\n", null, BasisIndex: null),
+            new("bbb", "Да.", "\n\n", null, BasisIndex: null),
+            new("ccc", longPara, "", "T_long", BasisIndex: 0),
+        ];
+
+        var places = EditChanges.Places(basis, units);
+
+        // With explicit BasisIndex=0, ccc is matched (unchanged) and aaa/bbb + gone Yes1/Yes2 are the changed places
+        Assert.DoesNotContain(places, p => p.Now.Any(u => u.Code == "ccc"));
+        Assert.Contains(places, p => p.Now.Any(u => u.Code == "aaa"));
+        Assert.Contains(places, p => p.Gone.Any(g => g.Source == "Да."));
+    }
+
+    [Fact]
+    public void EditTranslation_TryCodes_ReturnsNullWhenCodeSpaceExhausted()
+    {
+        // 4-char checksummed space has 31^3 = 29,791 codes; requesting 29,792 must return null cleanly
+        Assert.Null(EditTranslation.TryCodes(29_792, ""));
+        Assert.Throws<InvalidOperationException>(() => EditTranslation.Codes(29_792, ""));
+    }
+
+    [Fact]
+    public void EditTranslation_AlignReadAnswerAndChanges_PropertyTest()
+    {
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("HAKATA_ALIGN_READ_SEEDS"), out var wanted) ? wanted : 10_000;
+        var vocab = new[]
+        {
+            "Priya", "Rohan", "she", "he", "a", "the", "Vault", "Keyring", "[[Katze]]",
+            "- Hello", "1. Item", "他", "她", "สวัสดี", "مرحبا", "😀", "\u200Bword",
+        };
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var rng = new Random(seed);
+            var nl = rng.Next(4) == 0 ? "\r\n" : "\n";
+            var sep = nl + nl;
+            var oldCount = rng.Next(3, 9);
+            var oldParas = Enumerable.Range(0, oldCount).Select(i =>
+                $"{(rng.Next(4) == 0 ? "- " : rng.Next(4) == 0 ? $"{i + 1}. " : "")}{vocab[rng.Next(vocab.Length)]} {vocab[rng.Next(vocab.Length)]} {i}.").ToList();
+            var basis = oldParas.Select((s, i) => new EditDone(s, i < oldCount - 1 ? sep : "", "T:" + s.Replace("[[Katze]]", "[[cat]]"))).ToList();
+
+            var newParas = new List<string>(oldParas);
+            var editAt = rng.Next(newParas.Count);
+            newParas[editAt] = newParas[editAt] + " " + vocab[rng.Next(vocab.Length)];
+            if (rng.Next(3) == 0 && newParas.Count > 2)
+                newParas.RemoveAt(rng.Next(newParas.Count));
+            var newSource = (rng.Next(5) == 0 ? nl : "") + string.Join(sep, newParas) + (rng.Next(5) == 0 ? nl : "");
+
+            var (aligned, nonBlankBasis) = EditTranslation.AlignDocument(newSource, basis, maxChunkChars: 12_000, mustSplit: false);
+            Assert.True(newSource == string.Concat(aligned.Select(u => u.Text + u.SeparatorAfter)),
+                $"seed {seed}: AlignDocument reconstruction failed");
+
+            var nonBlank = aligned.Where(u => !u.IsBlank).ToList();
+            if (nonBlank.Count == 0) continue;
+            var codes = EditTranslation.Codes(nonBlank.Count, newSource);
+            var units = nonBlank.Select((u, k) => new EditUnit(codes[k], u.Text, k < nonBlank.Count - 1 ? u.SeparatorAfter : "", u.PreviousTranslation, u.BasisIndex)).ToList();
+            var required = units.Where(u => u.Previous is null).Select(u => u.Code).ToList();
+
+            // Build B1 answer with occasional outer markdown fence, outer tag, dialogue dash, CJK list, and [[cat]]
+            var b1Segs = new List<string>();
+            foreach (var u in units.Where(u => u.Previous is null))
+            {
+                var tr = u.Source.Replace("[[Katze]]", "[[cat]]");
+                if (tr.StartsWith("- ", StringComparison.Ordinal))
+                    tr = (rng.Next(2) == 0 ? "— " : "- ") + "T:" + tr[2..];
+                else if (Regex.IsMatch(tr, @"^\d+\. "))
+                    tr = Regex.Replace(tr, @"^(\d+)\. ", rng.Next(2) == 0 ? "$1、T:" : "$1. T:");
+                else
+                    tr = "T:" + tr;
+                b1Segs.Add($"[[{u.Code}]]\n{tr}");
+            }
+            var rawB1 = b1Segs.Count == 0 ? "NONE" : string.Join("\n\n", b1Segs);
+            if (rng.Next(4) == 0) rawB1 = "```\n" + rawB1 + "\n```";
+            else if (rng.Next(4) == 0) rawB1 = "<translation-a1b2c3>\n" + rawB1 + "\n</translation-a1b2c3>";
+
+            var parsed = EditTranslation.ReadAnswer(rawB1, units, required);
+            var outcome = EditTranslation.TryApplyFirst(parsed, isCut: false, units);
+            Assert.True(outcome.Merged is not null, $"seed {seed}: B1 rejected: {outcome.FailureReason}");
+            Assert.Empty(parsed.LeakedWrapper);
+            Assert.All(outcome.Merged!, d =>
+            {
+                Assert.DoesNotContain("</translation-a1b2c3>", d.Translation);
+                Assert.DoesNotContain("```", d.Translation);
+            });
+
+            var lines = EditChanges.Lines(nonBlankBasis, units, inContext: true, standing: true, unquoted: true);
+            foreach (var line in lines)
+                Assert.False(string.IsNullOrWhiteSpace(line.Text), $"seed {seed}: empty change line");
+        }
+    }
+
+    [Fact]
+    public Task EditFlow_Over20k_Window0FirstRequestFailure_ThrowsRawExceptionNotChunkException() => WithMarks(
+        (body, _) =>
+        {
+            if (IsEditFirstRequest(body))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+            return Task.FromResult(TextAnswer(Translated(SourceOf(body))));
+        },
+        async (_, _, history, coordinator) =>
+        {
+            var v1 = ManyParagraphs(120);
+            var v2 = v1.Replace("Paragraph 60. Some words", "Paragraph 60. Edited words");
+            await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { }));
+            Assert.IsNotType<ChunkTranslationException>(ex);
+            Assert.Single(history.Entries);
+            Assert.Equal(v1, history.Entries[0].Source);
+        });
+
+    [Fact]
+    public Task EditFlow_UnfinishedCloudPartMarksRun_EditDoesNotBlindReuseWithoutR4()
+    {
+        var failSecondChunk = true;
+        return WithMarks(
+            (body, _) =>
+            {
+                if (IsEditFirstRequest(body) || IsEditSecondRequest(body))
+                    throw new InvalidOperationException("Unfinished basis must not run B1/R4");
+                var src = SourceOf(body);
+                if (failSecondChunk && src.Contains("Paragraph 65.", StringComparison.Ordinal))
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                return Task.FromResult(TextAnswer(Translated(src)));
+            },
+            async (_, http, _, coordinator) =>
+            {
+                var v1 = ManyParagraphs(120); // ~24k -> 2 chunks
+                var v2 = v1.Replace("Paragraph 5. Some words", "Paragraph 5. Edited words");
+
+                await Assert.ThrowsAsync<ChunkTranslationException>(() =>
+                    coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { }));
+                failSecondChunk = false;
+                var beforeV2 = http.Bodies.Count;
+
+                var outcome = await coordinator.TranslateAsync(v2, "en", "de", QualityTier.Standard, _ => { });
+
+                // Must re-translate full v2 (including Paragraph 1) rather than blindly reusing Chunk 0 paragraphs without R4!
+                var sentV2 = string.Join("\n", http.Bodies.Skip(beforeV2).Select(SourceOf));
+                Assert.Contains("Paragraph 1. Some words", sentV2);
+                Assert.Contains("Paragraph 5. Edited words", sentV2);
+                Assert.Equal(Translated(v2), outcome.Entry.Output);
+            });
+    }
+
+    [Fact]
+    public void EditTranslation_ReadAnswer_AndPartMarks_AllowEmDashDialogueTranslatedToQuotesAndNbsp()
+    {
+        // RU->EN: em-dash dialogue translated into English quotation marks must NOT fail WrongMarkers in B1/R4 or PartMarks
+        var uRuDialogue = new EditUnit("abc", "— Привет, — сказал он.\n— Как дела?", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[abc]]\n\"Hello,\" he said.\n\"How are you?\"", [uRuDialogue], ["abc"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[abc]]\n— Hello, he said.\n— How are you?", [uRuDialogue], ["abc"]).WrongMarkers);
+
+        // PartMarks.Cut must also keep RU->EN em-dash dialogue translated to quotes
+        var marksSource = "— Привет, — сказал он. " + new string('а', 800) + "\n\n— Как дела? " + new string('б', 800);
+        var marks = PartMarks.For(marksSource)!;
+        var markCodes = Regex.Matches(marks.Text, @"\[\[([a-z0-9]+)\]\]").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(2, markCodes.Count);
+        var cut = marks.Cut($"[[{markCodes[0]}]]\n\"Hello,\" he said. " + new string('a', 800) + $"\n\n[[{markCodes[1]}]]\n\"How are you?\" " + new string('b', 800), isCut: false);
+        Assert.Equal(markCodes.Count, cut.Count);
+
+        // Mixed dialogue dash + numbered list: dropping dialogue dash is allowed, dropping numbered list is rejected
+        var uMixed = new EditUnit("mxd", "— Привет.\n1. Первый пункт", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[mxd]]\n\"Hello.\"\n1. First item", [uMixed], ["mxd"]).WrongMarkers);
+        Assert.Contains("mxd", EditTranslation.ReadAnswer("[[mxd]]\n\"Hello.\"\nFirst item", [uMixed], ["mxd"]).WrongMarkers);
+
+        // Horizontal whitespace (NBSP \u00A0, ideographic space \u3000) and full-width CJK closing paren ）
+        var uNbsp = new EditUnit("nbs", "- Hello, she said.", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[nbs]]\n—\u00A0Привет, сказала она.", [uNbsp], ["nbs"]).WrongMarkers);
+        var uCjkList = new EditUnit("cjk", "1. First item\n2. Second item", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[cjk]]\n1.\u3000第一項\n2）第二项", [uCjkList], ["cjk"]).WrongMarkers);
+
+        // Plain prose inventing a strict list marker (ASCII dash, bullet, or number) must still fail;
+        // typographic dialogue dash (—) is optional on both sides so quoted dialogue -> em-dash dialogue passes
+        var uPlain = new EditUnit("pln", "Hello world.", "", null);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n- Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n• Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n1. Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[pln]]\n— Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+    }
+
+    [Fact]
+    public void EditTranslation_ReadAnswer_UnwrapsSingleLineNonceTagAndRejectsLeakedOpeningFence()
+    {
+        List<EditUnit> units = [new("abc", "Hello world.", "", "Старый.")];
+        List<EditDone> afterFirst = [new("Hello world.", "", "Старый.")];
+
+        // Single-line <translation-nonce>NONE</translation-nonce> unwraps to NONE
+        var pNone = EditTranslation.ReadAnswer("<translation-a1b2c3>NONE</translation-a1b2c3>", units, []);
+        Assert.True(pNone.IsNone);
+        var oNone = EditTranslation.TryApplySecond(pNone, false, units, afterFirst, new HashSet<string>());
+        Assert.False(oNone.Fallback);
+
+        // Leaked opening fence with language tag (no closing bare ```) must be rejected when source has no fences
+        var pOpenFence = EditTranslation.ReadAnswer("[[abc]]\n```markdown\nПривет мир.", units, ["abc"]);
+        Assert.Contains("abc", pOpenFence.LeakedWrapper);
+        Assert.Null(EditTranslation.TryApplyFirst(pOpenFence, false, units).Merged);
+        var oR4OpenFence = EditTranslation.TryApplySecond(pOpenFence, false, units, afterFirst, new HashSet<string>());
+        Assert.Equal("Старый.", oR4OpenFence.Final![0].Translation);
+    }
+
+    [Fact]
+    public void EditChanges_LongCjkSplitParagraph_GroupsBothHalvesWithoutRewritten()
+    {
+        var firstHalf = new string('中', 550);
+        var secondHalf = new string('文', 550);
+        var oldPara = firstHalf + "他" + secondHalf;
+        var basis = new List<EditDone> { new(oldPara, "", "Old") };
+        var units = new List<EditUnit>
+        {
+            new("aaa", firstHalf + "她", "\n\n", null),
+            new("bbb", secondHalf, "", null),
+        };
+
+        var lines = EditChanges.Lines(basis, units, inContext: true, standing: true, unquoted: true);
+
+        var single = Assert.Single(lines);
+        Assert.Contains("[[aaa]], [[bbb]]", single.Text);
+        Assert.Contains("他", single.Text);
+        Assert.Contains("她", single.Text);
+        Assert.DoesNotContain("new", single.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EditChanges_Standing_PreservesSingleLetterPronounsIAndYa()
+    {
+        // English 1-letter pronoun "I" -> "She" while paragraph 2 still says "I"
+        List<EditDone> enBasis =
+        [
+            new("I opened the gate at dawn.", "\n\n", "Я открыл ворота на рассвете."),
+            new("Later I walked back to the dock.", "", "Позже я вернулся к причалу."),
+        ];
+        List<EditUnit> enUnits =
+        [
+            new("aaa", "She opened the gate at dawn.", "\n\n", null),
+            new("bbb", "Later I walked back to the dock.", "", enBasis[1].Translation),
+        ];
+        var enLines = EditChanges.Lines(enBasis, enUnits, inContext: true, standing: true, unquoted: true);
+        Assert.Contains(enLines, l => l.StandsIn.Contains("bbb"));
+
+        // Russian 1-letter pronoun "Я" -> "Она" while paragraph 2 still says "я"
+        List<EditDone> ruBasis =
+        [
+            new("Я открыл ворота на рассвете.", "\n\n", "I opened the gate at dawn."),
+            new("Позже я вернулся к причалу.", "", "Later I walked back to the dock."),
+        ];
+        List<EditUnit> ruUnits =
+        [
+            new("aaa", "Она открыл ворота на рассвете.", "\n\n", null),
+            new("bbb", "Позже я вернулся к причалу.", "", ruBasis[1].Translation),
+        ];
+        var ruLines = EditChanges.Lines(ruBasis, ruUnits, inContext: true, standing: true, unquoted: true);
+        Assert.Contains(ruLines, l => l.StandsIn.Contains("bbb"));
+    }
+
+    [Fact]
+    public void EditTranslation_MarkersMatch_QuotedToEmDashDialogue_CjkDecimals_AndUnicodeDigits()
+    {
+        // Quoted English dialogue translated to Russian/French/Spanish em-dash dialogue must pass MarkersMatch
+        var uEnRu = new EditUnit("dlg", "\"Wait,\" said Anna.\n\"Come back!\"", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[dlg]]\n— Подожди, — сказала Анна.\n— Вернись!", [uEnRu], ["dlg"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[dlg]]\n— Attends, dit Anna.\n— Reviens !", [uEnRu], ["dlg"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[dlg]]\n— Espera, dijo Anna.\n— ¡Vuelve!", [uEnRu], ["dlg"]).WrongMarkers);
+
+        // Plain prose inventing ASCII dash, bullet, or numbered list must STILL fail
+        var uPlain = new EditUnit("pln", "Hello world.", "", null);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n- Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n• Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+        Assert.Contains("pln", EditTranslation.ReadAnswer("[[pln]]\n1. Привет мир.", [uPlain], ["pln"]).WrongMarkers);
+
+        // ASCII dash -> em-dash still matches; ASCII dash dropped still fails
+        var uAsciiDash = new EditUnit("dsh", "- First item", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[dsh]]\n— Первый пункт", [uAsciiDash], ["dsh"]).WrongMarkers);
+        Assert.Contains("dsh", EditTranslation.ReadAnswer("[[dsh]]\nПервый пункт", [uAsciiDash], ["dsh"]).WrongMarkers);
+
+        // Mixed numbered list + quoted dialogue translated to numbered list + em-dash dialogue passes,
+        // while dropping the numbered list fails
+        var uMixed = new EditUnit("mix", "1. Intro\n\"Wait,\" said Anna.", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[mix]]\n1. Введение\n— Подожди, — сказала Анна.", [uMixed], ["mix"]).WrongMarkers);
+        Assert.Contains("mix", EditTranslation.ReadAnswer("[[mix]]\nВведение\n— Подожди, — сказала Анна.", [uMixed], ["mix"]).WrongMarkers);
+
+        // CJK decimal numbers and ranges at line start must NOT be parsed as numbered list markers
+        var uCjkDecimal = new EditUnit("dec", "3．5キロ歩いた。\n3、4日かかる。\n３、４日で終わる。", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[dec]]\nWalked 3.5 km.\nTakes 3 or 4 days.\nFinishes in 3 to 4 days.", [uCjkDecimal], ["dec"]).WrongMarkers);
+        var uEnDecimal = new EditUnit("edc", "Walked 3.5 km.\nTakes 3 or 4 days.", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[edc]]\n3．5キロ歩いた。\n3、4日かかる。", [uEnDecimal], ["edc"]).WrongMarkers);
+
+        // Unicode decimal digits (fullwidth Japanese, Arabic-Indic) canonicalize to ASCII digits
+        var uNumList = new EditUnit("num", "1. First item\n2. Second item\n12. Twelfth item", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[num]]\n１．第一項\n２．第二項\n１２．第十二項", [uNumList], ["num"]).WrongMarkers);
+        Assert.Empty(EditTranslation.ReadAnswer("[[num]]\n١. العنصر الأول\n٢. العنصر الثاني\n١٢. العنصر الثاني عشر", [uNumList], ["num"]).WrongMarkers);
+        // Wrong numbering in fullwidth digits must still fail
+        Assert.Contains("num", EditTranslation.ReadAnswer("[[num]]\n２．第一項\n１．第二項\n１２．第十二項", [uNumList], ["num"]).WrongMarkers);
+        // Fullwidth paren with year/digits after it is still a real list item
+        var uYearList = new EditUnit("yr1", "1. 2026 plan", "", null);
+        Assert.Empty(EditTranslation.ReadAnswer("[[yr1]]\n１）2026年の予定", [uYearList], ["yr1"]).WrongMarkers);
+
+        // Edge cases: empty, CRLF, mixed optional + invented required marker, optional dialogue on both sides at different lines
+        Assert.True(TextChunker.MarkersMatch("", ""));
+        Assert.True(TextChunker.MarkersMatch("1. First\r\n2. Second", "１．第一項\r\n２．第二項"));
+        Assert.False(TextChunker.MarkersMatch("Plain prose.", "— Dialogue.\n1. Invented list."));
+        Assert.True(TextChunker.MarkersMatch("— Привет.\n1. Пункт\n\"Пока.\"", "\"Hello.\"\n1. Item\n— Bye."));
+    }
+
+    [Fact]
+    public void EditChanges_KoreanSingleSyllable_SingleLetterIdentifiers_AndNegationWords()
+    {
+        // 1-syllable Korean Hangul words ("나", "너", "그", "집") are NOT trivial and participate in Standing
+        List<EditDone> koBasis =
+        [
+            new("나 는 그 집 으로 갔다.", "\n\n", "I went to that house."),
+            new("나 는 문을 열었다.", "", "I opened the door."),
+        ];
+        List<EditUnit> koUnits =
+        [
+            new("aaa", "너 는 그 방 으로 갔다.", "\n\n", null),
+            new("bbb", "나 는 문을 열었다.", "", koBasis[1].Translation),
+        ];
+        var koLines = EditChanges.Lines(koBasis, koUnits, inContext: true, standing: true, unquoted: true);
+        Assert.DoesNotContain(koLines, l => l.IsTrivial);
+        Assert.Contains(koLines, l => l.StandsIn.Contains("bbb"));
+
+        // Single-letter identifiers ("Vitamin C" -> "Vitamin D", "Model X" -> "Model Y") are NOT trivial
+        List<EditDone> idBasis =
+        [
+            new("Take Vitamin C with Model X daily.", "\n\n", "Принимайте витамин C с моделью X ежедневно."),
+            new("Keep Vitamin C away from heat.", "", "Держите витамин C вдали от тепла."),
+        ];
+        List<EditUnit> idUnits =
+        [
+            new("aaa", "Take Vitamin D with Model Y daily.", "\n\n", null),
+            new("bbb", "Keep Vitamin C away from heat.", "", idBasis[1].Translation),
+        ];
+        var idLines = EditChanges.Lines(idBasis, idUnits, inContext: true, standing: true, unquoted: true);
+        Assert.DoesNotContain(idLines, l => l.IsTrivial);
+        Assert.Contains(idLines, l => l.StandsIn.Contains("bbb"));
+
+        // Negation words: excluded from Standing (no noisy StandsIn on "not"/"не"),
+        // yet NOT trivial (simultaneous name + negation edit must NOT leave a unit blocked in standingCodes)
+        List<EditDone> negBasis =
+        [
+            new("Tom quietly will agree with the plan.", "\n\n", "Том тихо согласится с планом."),
+            new("Tom quietly did not leave the room.", "", "Том тихо не вышел из комнаты."),
+        ];
+        List<EditUnit> negUnits =
+        [
+            new("aaa", "Anna quietly will not agree with the plan.", "\n\n", null),
+            new("bbb", "Tom quietly did not leave the room.", "", negBasis[1].Translation),
+        ];
+        var negAfterFirst = negUnits.Select(u => new EditDone(u.Source, u.Separator, u.Previous ?? "Анна тихо не согласится с планом.")).ToList();
+        var negReq = EditTranslation.BuildSecond("sys", "source_text-123456", negBasis, negUnits, negAfterFirst, "ru");
+        // bbb stands for "Tom" in line 1, but line 2 is a non-trivial negation flip ("not") with empty StandsIn -> bbb must NOT be blocked
+        Assert.DoesNotContain("bbb", negReq.StandingCodes);
+        Assert.Contains(negReq.ChangeLines, l => l.Text.Contains("not", StringComparison.OrdinalIgnoreCase) && !l.IsTrivial && l.StandsIn.Count == 0);
+
+        // Removing a negation ("did not agree" -> "did agree") must NOT cause noisy StandsIn on another unit containing "not"
+        List<EditDone> rmNegBasis =
+        [
+            new("She did not agree with the decision.", "\n\n", "Она не согласилась с решением."),
+            new("He did not complain.", "", "Он не жаловался."),
+        ];
+        List<EditUnit> rmNegUnits =
+        [
+            new("aaa", "She did agree with the decision.", "\n\n", null),
+            new("bbb", "He did not complain.", "", rmNegBasis[1].Translation),
+        ];
+        var rmNegLines = EditChanges.Lines(rmNegBasis, rmNegUnits, inContext: true, standing: true, unquoted: true);
+        var rmLine = Assert.Single(rmNegLines);
+        Assert.False(rmLine.IsTrivial);
+        Assert.Empty(rmLine.StandsIn);
+
+        // Russian negation "не" behaves identically; German "nicht" and French "pas" likewise
+        List<EditDone> ruNegBasis =
+        [
+            new("Она не согласилась с решением.", "\n\n", "She did not agree with the decision."),
+            new("Он не жаловался.", "", "He did not complain."),
+        ];
+        List<EditUnit> ruNegUnits =
+        [
+            new("aaa", "Она согласилась с решением.", "\n\n", null),
+            new("bbb", "Он не жаловался.", "", ruNegBasis[1].Translation),
+        ];
+        var ruNegLines = EditChanges.Lines(ruNegBasis, ruNegUnits, inContext: true, standing: true, unquoted: true);
+        var ruNegLine = Assert.Single(ruNegLines);
+        Assert.False(ruNegLine.IsTrivial);
+        Assert.Empty(ruNegLine.StandsIn);
+
+        // Single-letter function words ("a", "в") remain trivial stop words
+        List<EditDone> stopBasis =
+        [
+            new("Saw a bright lantern on the pier.", "\n\n", "Увидел яркий фонарь на пирсе."),
+            new("Carried a heavy bag.", "", "Нёс тяжёлую сумку."),
+        ];
+        List<EditUnit> stopUnits =
+        [
+            new("aaa", "Saw the bright lantern on the pier.", "\n\n", null),
+            new("bbb", "Carried a heavy bag.", "", stopBasis[1].Translation),
+        ];
+        var stopLine = Assert.Single(EditChanges.Lines(stopBasis, stopUnits, inContext: true, standing: true, unquoted: true));
+        Assert.True(stopLine.IsTrivial);
+        Assert.Empty(stopLine.StandsIn);
+    }
+
+    [Fact]
+    public Task EditFlow_Over20k_FallbackCancelledBeforeNewChunkTokens_DoesNotShadowV1AndKeepsB1Spend()
+    {
+        var fallbackStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var v1 = ManyParagraphs(120);
+        var v2 = v1.Replace("Paragraph 60. Some words", "Paragraph 60. Edited words");
+
+        return WithMarks(
+            async (body, ct) =>
+            {
+                if (IsEditFirstRequest(body))
+                    return SseAnswer(Delta(EditFirstEchoAnswer(body)) + Stop + UsageLine(100, 50) + Done);
+                if (IsEditSecondRequest(body))
+                    return SseAnswer(Delta("GARBAGE") + Stop + UsageLine(200, 60) + Done);
+                var src = SourceOf(body);
+                if (src.Contains("Edited words", StringComparison.Ordinal))
+                {
+                    fallbackStarted.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                return SseAnswer(Delta(Translated(src)) + Stop + UsageLine(10, 5) + Done);
+            },
+            async (vm, _, history, _) =>
+            {
+                await Translate(vm, v1);
+                var spentAfterV1 = history.TotalSpent;
+                Assert.Single(history.Entries);
+
+                vm.InputText = v2;
+                var runV2 = vm.TranslateAsync();
+                await WithTimeout(fallbackStarted.Task, "v2 fallback chunk start");
+                vm.StopCommand.Execute(null);
+                await runV2;
+                await vm.WhenIdleAsync();
+
+                // No partial v2 entry shadowing v1; B1+R4 spend is preserved in history.Pending / TotalSpent
+                Assert.Single(history.Entries);
+                Assert.Equal(v1, history.Entries[0].Source);
+                var (pendingUsage, _) = history.Pending.TakeForSave();
+                Assert.Equal((300, 110), (pendingUsage?.PromptTokens, pendingUsage?.CompletionTokens));
+                Assert.True(history.TotalSpent > spentAfterV1);
+            });
+    }
+
+    [Fact]
+    public void TextChunker_MarkersMatch_PropertyTest()
+    {
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("HAKATA_MARKER_SEEDS"), out var wanted) ? wanted : 10_000;
+        (string Line, string? Token, bool Optional)[] templates =
+        [
+            ("- Required dash", "-", false),
+            ("  -\tIndented dash", "-", false),
+            ("— Russian dialogue", "-", true),
+            ("– En-dash dialogue", "-", true),
+            ("―\u00A0Nbsp bar dialogue", "-", true),
+            ("• Bullet point", "•", false),
+            ("* Star bullet", "*", false),
+            ("1. First ASCII", "1.", false),
+            ("1) Paren ASCII", "1.", false),
+            ("１．第一項", "1.", false),
+            ("١. الأول", "1.", false),
+            ("۱. مورد اول", "1.", false),
+            ("2. Second ASCII", "2.", false),
+            ("２）2026年の予定", "2.", false),
+            ("12. Twelfth", "12.", false),
+            ("１２．第十二項", "12.", false),
+            ("١٢. الثاني عشر", "12.", false),
+            ("3．5キロ歩いた。", null, false),
+            ("３．５キロ歩いた。", null, false),
+            ("3、4日かかる。", null, false),
+            ("３、４日で終わる。", null, false),
+            ("\"Quoted dialogue,\" she said.", null, false),
+            ("Plain prose line.", null, false),
+            ("", null, false),
+        ];
+
+        static bool ReferenceMatch(List<(string Token, bool Optional)> src, List<(string Token, bool Optional)> dst)
+        {
+            var memo = new int[src.Count + 1, dst.Count + 1]; // 0 = unknown, 1 = false, 2 = true
+            bool Solve(int i, int j)
+            {
+                if (memo[i, j] != 0) return memo[i, j] == 2;
+                bool ok;
+                if (i == src.Count && j == dst.Count) ok = true;
+                else
+                {
+                    ok = false;
+                    if (i < src.Count && src[i].Optional && Solve(i + 1, j)) ok = true;
+                    else if (j < dst.Count && dst[j].Optional && Solve(i, j + 1)) ok = true;
+                    else if (i < src.Count && j < dst.Count && src[i].Token == dst[j].Token && Solve(i + 1, j + 1)) ok = true;
+                }
+                memo[i, j] = ok ? 2 : 1;
+                return ok;
+            }
+            return Solve(0, 0);
+        }
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var rng = new Random(seed);
+            var nl = rng.Next(3) == 0 ? "\r\n" : "\n";
+            var srcLines = new List<string>();
+            var dstLines = new List<string>();
+            var srcExpected = new List<(string Token, bool Optional)>();
+            var dstExpected = new List<(string Token, bool Optional)>();
+
+            var srcCount = rng.Next(0, 9);
+            for (var k = 0; k < srcCount; k++)
+            {
+                var t = templates[rng.Next(templates.Length)];
+                srcLines.Add(t.Line);
+                if (t.Token is not null) srcExpected.Add((t.Token, t.Optional));
+            }
+
+            // Half the time derive dst by mutating src (to exercise near-matches heavily), half independent
+            if (rng.Next(2) == 0)
+            {
+                for (var k = 0; k < srcLines.Count; k++)
+                {
+                    var op = rng.Next(5);
+                    if (op == 0)
+                    {
+                        var t = templates[rng.Next(templates.Length)];
+                        dstLines.Add(t.Line);
+                        if (t.Token is not null) dstExpected.Add((t.Token, t.Optional));
+                    }
+                    else if (op == 1)
+                    {
+                        // drop line
+                    }
+                    else
+                    {
+                        dstLines.Add(srcLines[k]);
+                        var idx = Array.FindIndex(templates, x => x.Line == srcLines[k]);
+                        if (templates[idx].Token is not null) dstExpected.Add((templates[idx].Token!, templates[idx].Optional));
+                        if (op == 2)
+                        {
+                            var extra = templates[rng.Next(templates.Length)];
+                            dstLines.Add(extra.Line);
+                            if (extra.Token is not null) dstExpected.Add((extra.Token, extra.Optional));
+                        }
+                    }
+                }
+            }
+            else
+            {
+                var dstCount = rng.Next(0, 9);
+                for (var k = 0; k < dstCount; k++)
+                {
+                    var t = templates[rng.Next(templates.Length)];
+                    dstLines.Add(t.Line);
+                    if (t.Token is not null) dstExpected.Add((t.Token, t.Optional));
+                }
+            }
+
+            var srcText = string.Join(nl, srcLines);
+            var dstText = string.Join(nl, dstLines);
+            var expected = ReferenceMatch(srcExpected, dstExpected);
+            var actual = TextChunker.MarkersMatch(srcText, dstText);
+            Assert.True(expected == actual, $"seed {seed}: expected {expected}, actual {actual}\nSRC:\n{srcText}\nDST:\n{dstText}");
+        }
+    }
+
+    [Fact]
+    public void ReadAnswer_UnwrapsAndRejectsReferenceNonceTags()
+    {
+        var units = new List<EditUnit> { new("abc", "Hello world.", "", null) };
+
+        // Whole answer wrapped in echoed <reference-nonce>...</reference-nonce> unwraps cleanly
+        var wrapped = EditTranslation.ReadAnswer("<reference-a1b2c3>\n[[abc]]\nПривет мир.\n</reference-a1b2c3>", units, ["abc"]);
+        var wrappedOutcome = EditTranslation.TryApplyFirst(wrapped, false, units);
+        Assert.NotNull(wrappedOutcome.Merged);
+        Assert.Equal("Привет мир.", wrappedOutcome.Merged![0].Translation);
+
+        // Stray closing </reference-nonce> inside a segment is rejected via LeakedWrapper
+        var leaked = EditTranslation.ReadAnswer("[[abc]]\nПривет мир.\n</reference-a1b2c3>", units, ["abc"]);
+        Assert.Contains("abc", leaked.LeakedWrapper);
+        var leakedOutcome = EditTranslation.TryApplyFirst(leaked, false, units);
+        Assert.Null(leakedOutcome.Merged);
     }
 }

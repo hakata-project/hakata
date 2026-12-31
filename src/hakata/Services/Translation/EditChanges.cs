@@ -8,8 +8,9 @@ using System.Text.RegularExpressions;
 namespace Hakata.Services;
 
 /// <summary>One unit of a post-edit request. <paramref name="Previous"/> is its finished translation, null when the
-/// request has none for it.</summary>
-internal sealed record EditUnit(string Code, string Source, string Separator, string? Previous);
+/// request has none for it. <paramref name="BasisIndex"/> is its index in the window basis when aligned by
+/// <see cref="EditTranslation.AlignDocument"/>.</summary>
+internal sealed record EditUnit(string Code, string Source, string Separator, string? Previous, int? BasisIndex = null);
 
 /// <summary>A translated unit of a base translation or edit outcome.</summary>
 internal sealed record EditDone(string Source, string Separator, string Translation);
@@ -22,6 +23,8 @@ internal sealed record EditChangeLine(EditUnit? Unit, string Former, string Text
 {
     /// <summary>The codes of the unedited units in which the former wording of the line still stands.</summary>
     public List<string> StandsIn { get; init; } = [];
+    /// <summary>True for whitespace-only or pure stop-word edits that should not block R4 propagation.</summary>
+    public bool IsTrivial { get; init; }
 }
 
 /// <summary>Describes what changed between an earlier translation basis and an edited text, ported verbatim from
@@ -76,28 +79,87 @@ internal static class EditChanges
         return (long)(a.Count - head - tail) * (b.Count - head - tail) > MaxLcsCells;
     }
 
-    /// <summary>Which new item is which old one: the longest common subsequence of equal items, in order.</summary>
+    /// <summary>Which new item is which old one: the longest common subsequence of equal items, in order.
+    /// Trims common prefix/suffix first and caps the remaining DP table at <see cref="MaxLcsCells"/>.</summary>
     public static int?[] Match(IReadOnlyList<string> old, IReadOnlyList<string> changed)
     {
-        var length = new int[old.Count + 1, changed.Count + 1];
-        for (var i = old.Count - 1; i >= 0; i--)
-            for (var j = changed.Count - 1; j >= 0; j--)
-                length[i, j] = old[i] == changed[j] ? length[i + 1, j + 1] + 1 : Math.Max(length[i + 1, j], length[i, j + 1]);
+        var head = 0;
+        while (head < old.Count && head < changed.Count && old[head] == changed[head]) head++;
+        var tail = 0;
+        while (tail < old.Count - head && tail < changed.Count - head && old[^(tail + 1)] == changed[^(tail + 1)]) tail++;
 
         var match = new int?[changed.Count];
-        for (int i = 0, j = 0; i < old.Count && j < changed.Count;)
+        for (var i = 0; i < head; i++) match[i] = i;
+        for (var i = 0; i < tail; i++) match[changed.Count - 1 - i] = old.Count - 1 - i;
+
+        var midOld = old.Count - head - tail;
+        var midChanged = changed.Count - head - tail;
+        if (midOld == 0 || midChanged == 0 || (long)midOld * midChanged > MaxLcsCells)
+            return match;
+
+        var length = new int[midOld + 1, midChanged + 1];
+        for (var i = midOld - 1; i >= 0; i--)
+            for (var j = midChanged - 1; j >= 0; j--)
+                length[i, j] = old[head + i] == changed[head + j]
+                    ? length[i + 1, j + 1] + 1
+                    : Math.Max(length[i + 1, j], length[i, j + 1]);
+
+        for (int i = 0, j = 0; i < midOld && j < midChanged;)
         {
-            if (old[i] == changed[j]) match[j++] = i++;
+            if (old[head + i] == changed[head + j]) match[head + j++] = head + i++;
             else if (length[i + 1, j] >= length[i, j + 1]) i++;
             else j++;
         }
         return match;
     }
 
+    static int?[]? TryExplicitMatch(IReadOnlyList<EditDone> basis, IReadOnlyList<EditUnit> units)
+    {
+        var hasExplicit = false;
+        var match = new int?[units.Count];
+        var lastBasis = -1;
+        for (var j = 0; j < units.Count; j++)
+        {
+            if (units[j].BasisIndex is not { } idx) continue;
+            hasExplicit = true;
+            if (idx <= lastBasis || idx < 0 || idx >= basis.Count
+                || units[j].Previous is null
+                || basis[idx].Source != units[j].Source)
+                return null;
+            match[j] = idx;
+            lastBasis = idx;
+        }
+        return hasExplicit ? match : null;
+    }
+
     /// <summary>The changed places, from the gaps between the units that are matched.</summary>
     public static List<EditPlace> Places(IReadOnlyList<EditDone> basis, IReadOnlyList<EditUnit> units)
     {
-        var match = Match(basis.Select(d => d.Source).ToList(), units.Select(u => u.Source).ToList());
+        var match = TryExplicitMatch(basis, units);
+        if (match is null)
+        {
+            var hasMatchedPrev = units.Any(u => u.Previous is not null);
+            var hasEdited = units.Any(u => u.Previous is null);
+            if (hasMatchedPrev && hasEdited)
+            {
+                var keptIndices = new List<int>(units.Count);
+                var keptSources = new List<string>(units.Count);
+                for (var j = 0; j < units.Count; j++)
+                {
+                    if (units[j].Previous is null) continue;
+                    keptIndices.Add(j);
+                    keptSources.Add(units[j].Source);
+                }
+                var subMatch = Match(basis.Select(d => d.Source).ToList(), keptSources);
+                match = new int?[units.Count];
+                for (var k = 0; k < subMatch.Length; k++)
+                    match[keptIndices[k]] = subMatch[k];
+            }
+            else
+            {
+                match = Match(basis.Select(d => d.Source).ToList(), units.Select(u => u.Source).ToList());
+            }
+        }
         var places = new List<EditPlace>();
         var (old, now) = (0, 0);
         for (var j = 0; j <= units.Count; j++)
@@ -124,7 +186,7 @@ internal static class EditChanges
         {
             var element = elements.GetTextElement();
             Rune.DecodeFromUtf16(element, out var first, out _);
-            var runs = Rune.IsLetterOrDigit(first) && !IsCjk(first);
+            var runs = Rune.IsLetterOrDigit(first) && !IsUnspacedScript(first);
             if (runs && inRun) words[^1] = words[^1] with { Text = words[^1].Text + element };
             else if (!Rune.IsWhiteSpace(first)) words.Add(new Word(element, elements.ElementIndex));
             inRun = runs;
@@ -132,8 +194,20 @@ internal static class EditChanges
         return words;
     }
 
-    static bool IsCjk(Rune c) => c.Value is >= 0x3040 and <= 0x30FF or >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF
-        or >= 0xF900 and <= 0xFAFF or >= 0xFF66 and <= 0xFF9F or >= 0x20000 and <= 0x3FFFF;
+    /// <summary>Scripts written without spaces between words (CJK, Thai, Lao, Myanmar, Khmer): tokenize per grapheme cluster.</summary>
+    static bool IsUnspacedScript(Rune c) => c.Value is
+        (>= 0x0E00 and <= 0x0EFF) // Thai, Lao
+        or (>= 0x1000 and <= 0x109F) // Myanmar
+        or (>= 0x1780 and <= 0x17FF) // Khmer
+        or (>= 0x19E0 and <= 0x19FF) // Khmer Symbols
+        or (>= 0x3040 and <= 0x30FF) // Hiragana, Katakana
+        or (>= 0x3400 and <= 0x4DBF) // CJK Extension A
+        or (>= 0x4E00 and <= 0x9FFF) // CJK Unified Ideographs
+        or (>= 0xA9E0 and <= 0xA9FF) // Myanmar Extended-B
+        or (>= 0xAA60 and <= 0xAA7F) // Myanmar Extended-A
+        or (>= 0xF900 and <= 0xFAFF) // CJK Compatibility
+        or (>= 0xFF66 and <= 0xFF9F) // Halfwidth Katakana
+        or (>= 0x20000 and <= 0x3FFFF);
 
     public static List<Difference> Differences(string old, string changed)
     {
@@ -172,13 +246,16 @@ internal static class EditChanges
 
     public static string OneLine(string text) => Regex.Replace(text, @"\s+", " ").Trim();
 
-    static List<(string Former, string Now, string Core)>? Unambiguous(string old, string changed)
+    static List<(string Former, string Now, string Core, string NowCore)>? Unambiguous(string old, string changed)
     {
         var (a, b) = (Words(old), Words(changed));
         var ranges = Ranges(a, b);
-        var differing = ranges.Where(r => r.OldTo > r.OldFrom).ToList();
-        string Core(Range pair) => differing.Where(r => r.OldFrom >= pair.OldFrom && r.OldTo <= pair.OldTo).ToList() is { Count: > 0 } held
+        var differingOld = ranges.Where(r => r.OldTo > r.OldFrom).ToList();
+        var differingNow = ranges.Where(r => r.To > r.From).ToList();
+        string Core(Range pair) => differingOld.Where(r => r.OldFrom >= pair.OldFrom && r.OldTo <= pair.OldTo).ToList() is { Count: > 0 } held
             ? Between(old, a, held.Min(r => r.OldFrom), held.Max(r => r.OldTo)) : "";
+        string NowCore(Range pair) => differingNow.Where(r => r.From >= pair.From && r.To <= pair.To).ToList() is { Count: > 0 } held
+            ? Between(changed, b, held.Min(r => r.From), held.Max(r => r.To)) : "";
         var common = Enumerable.Range(0, a.Count).Where(i => !ranges.Any(r => i >= r.OldFrom && i < r.OldTo))
             .Zip(Enumerable.Range(0, b.Count).Where(j => !ranges.Any(r => j >= r.From && j < r.To)))
             .ToList();
@@ -211,7 +288,7 @@ internal static class EditChanges
                 }
             }
             if (grew) continue;
-            return ambiguous ? null : [.. ranges.Select(r => (Between(old, a, r.OldFrom, r.OldTo), Between(changed, b, r.From, r.To), Core(r)))];
+            return ambiguous ? null : [.. ranges.Select(r => (Between(old, a, r.OldFrom, r.OldTo), Between(changed, b, r.From, r.To), Core(r), NowCore(r)))];
         }
     }
 
@@ -237,7 +314,52 @@ internal static class EditChanges
     static bool Stands(string phrase, string text)
     {
         var (wanted, words) = (Words(phrase).Select(w => w.Text).ToList(), Words(text).Select(w => w.Text).ToList());
-        return Enumerable.Range(0, Math.Max(0, words.Count - wanted.Count + 1)).Any(at => words.Skip(at).Take(wanted.Count).SequenceEqual(wanted));
+        return wanted.Count > 0 && Enumerable.Range(0, Math.Max(0, words.Count - wanted.Count + 1))
+            .Any(at => words.Skip(at).Take(wanted.Count).SequenceEqual(wanted, StringComparer.OrdinalIgnoreCase));
+    }
+
+    // Function words (articles, prepositions, conjunctions, auxiliaries) that carry no entity, gender, or register
+    // identity; pronouns (he/she/you/I/он/она/вы/ты/я/er/sie/du/il/elle/tu/él) and negations are deliberately excluded.
+    static readonly HashSet<string> TrivialStopWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // English
+        "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "or", "and", "but", "nor", "so", "as", "if",
+        "is", "am", "are", "was", "were", "be", "been", "being", "with", "from", "into", "onto", "that", "this",
+        "these", "those", "than", "then", "do", "does", "did", "has", "have", "had",
+        // Russian
+        "в", "во", "на", "с", "со", "к", "ко", "по", "и", "а", "но", "из", "от", "до", "за", "о", "об", "обо",
+        "у", "же", "бы", "ли", "для", "при", "про", "как", "что", "или", "без", "под", "над", "через",
+        // German
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einem", "einen", "einer", "eines", "und", "oder",
+        "aber", "mit", "von", "vom", "zu", "zum", "zur", "für", "auf", "an", "am", "im", "aus", "bei", "nach",
+        "über", "unter", "ist", "sind", "war",
+        // French
+        "le", "la", "les", "un", "une", "des", "de", "et", "ou", "mais", "à", "au", "aux", "en", "par", "pour",
+        "avec", "sur", "dans", "sous", "est", "sont",
+        // Spanish
+        "el", "los", "las", "una", "unos", "unas", "y", "e", "o", "u", "pero", "con", "para", "sin", "sobre",
+        "entre", "es", "son",
+    };
+
+    // Polarity-flipping negations: excluded from Standing (so "not" does not produce stop-word StandsIn noise),
+    // but never treated as trivial edits so simultaneous name + negation edits do not block R4 propagation.
+    static readonly HashSet<string> NegationStopWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "not", "no", "не", "ни", "nicht", "ne", "pas",
+    };
+
+    static bool IsTrivialWord(string word) => TrivialStopWords.Contains(word);
+
+    static bool IsTrivialPhrase(string phrase)
+    {
+        var words = Words(phrase).Where(w => w.IsWord).ToList();
+        return words.Count == 0 || words.All(w => IsTrivialWord(w.Text));
+    }
+
+    static bool IsStandingStopPhrase(string phrase)
+    {
+        var words = Words(phrase).Where(w => w.IsWord).ToList();
+        return words.Count == 0 || words.All(w => TrivialStopWords.Contains(w.Text) || NegationStopWords.Contains(w.Text));
     }
 
     static string Between(string text, List<Word> words, int from, int to) => from == to ? "" : text[words[from].Start..words[to - 1].End];
@@ -302,8 +424,7 @@ internal static class EditChanges
 
     static List<string> RealWords(string text) => [.. Words(text).Where(w => w.IsWord).Select(w => w.Text)];
 
-    static int Common(List<string> a, List<string> b) =>
-        (long)a.Count * b.Count > MaxLcsCells ? 0 : Match(a, b).Count(m => m is not null);
+    static int Common(List<string> a, List<string> b) => Match(a, b).Count(m => m is not null);
 
     static List<Group> Groups(List<FormerUnit> former, List<EditUnit> now)
     {
@@ -341,7 +462,6 @@ internal static class EditChanges
     {
         var left = RealWords(other);
         var ownWords = RealWords(own);
-        if ((long)ownWords.Count * left.Count > MaxLcsCells) return;
         foreach (var at in Match(ownWords, left).Select((match, i) => (match, i)).Where(x => x.match is not null).Reverse().ToList())
             left.RemoveAt(at.i);
 
@@ -409,13 +529,13 @@ internal static class EditChanges
 
     static string Unlisted(string text) => string.Join('\n', text.Split('\n').Select(l => TextChunker.ListItemRegex().Replace(l, "")));
 
-    static EditChangeLine Standing(EditChangeLine line, (string Former, string Now, string Core) pair, Group group, IReadOnlyList<EditUnit> units)
+    static EditChangeLine Standing(EditChangeLine line, (string Former, string Now, string Core, string NowCore) pair, Group group, IReadOnlyList<EditUnit> units)
     {
-        if (!Words(pair.Core).Any(w => w.IsWord)) return line;
+        if (IsStandingStopPhrase(pair.Core)) return line;
         var phrase = Stands(pair.Core, Unlisted(group.New)) ? pair.Former : pair.Core;
         var old = Unlisted(group.Old);
         if (!Stands(phrase, old)) phrase = Unlisted(phrase);
-        if (!Stands(phrase, old)) return line;
+        if (!Stands(phrase, old) || IsStandingStopPhrase(phrase)) return line;
         var codes = units.Where(u => u.Previous is not null && Stands(phrase, Unlisted(u.Source))).Select(u => u.Code).ToList();
         if (codes.Count == 0) return line;
         var quoted = Quote(phrase);
@@ -437,7 +557,7 @@ internal static class EditChanges
 
         var codes = string.Join(", ", (group?.Now ?? [unit]).Select(u => $"[[{u.Code}]]"));
         var (old, now) = (OneLine(group?.Old ?? replaced!.Source), OneLine(group?.New ?? unit.Source));
-        if (old == now) return [new EditChangeLine(unit, old, $"In {codes}: only the line breaks or spaces changed.", [])];
+        if (old == now) return [new EditChangeLine(unit, old, $"In {codes}: only the line breaks or spaces changed.", []) { IsTrivial = true }];
 
         var rewritten = group is null || ExceedsLcsBudget(old, now)
             || Differences(old, now).Sum(d => Math.Max(Length(d.Old), Length(d.Now))) * 2 > Length(now);
@@ -445,7 +565,8 @@ internal static class EditChanges
             return pairs.Select(pair =>
             {
                 var (former, present) = (Quote(pair.Former), Quote(pair.Now));
-                var line = new EditChangeLine(unit, old, $"In {codes}: {former} is now {present}.", [former, present]);
+                var trivial = IsTrivialPhrase(pair.Core) && IsTrivialPhrase(pair.NowCore);
+                var line = new EditChangeLine(unit, old, $"In {codes}: {former} is now {present}.", [former, present]) { IsTrivial = trivial };
                 return units is null ? line : Standing(line, pair, group!, units);
             });
 

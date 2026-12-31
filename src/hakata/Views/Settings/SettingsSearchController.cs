@@ -245,17 +245,11 @@ internal sealed class SettingsSearchController : IDisposable
     {
         for (Control? cur = target; cur is not null; cur = cur.Parent as Control)
         {
-            if (cur.IsVisible || cur.Parent is not Panel parentPanel) continue;
-            foreach (var sibling in parentPanel.Children)
+            if (cur.IsVisible) continue;
+            foreach (var toggle in SettingsSearchIndex.SiblingDisclosureToggles(cur))
             {
-                if (ReferenceEquals(sibling, cur)) continue;
-                if (sibling is DisclosureToggle { IsChecked: false } directToggle)
-                    directToggle.IsChecked = true;
-                foreach (var descendant in sibling.GetLogicalDescendants())
-                {
-                    if (descendant is DisclosureToggle { IsChecked: false } toggle)
-                        toggle.IsChecked = true;
-                }
+                if (toggle.IsChecked == false)
+                    toggle.IsChecked = true;
             }
         }
     }
