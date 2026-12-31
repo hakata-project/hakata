@@ -35,6 +35,15 @@ public interface ITranslationProvider
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
         TranslateChunkAsync(text, from, to, options, tier, context, ct, onUsage, onCut);
 
+    /// <summary>True when this provider supports single-turn post-edit prompts (<see cref="SendEditPromptAsync"/>).</summary>
+    bool SupportsEditPrompts => false;
+
+    /// <summary>Streams a single-turn post-edit prompt (B1 or R4) with no continuation retry.</summary>
+    IAsyncEnumerable<string> SendEditPromptAsync(string system, string user, string fence,
+        TranslationOptions options, QualityTier tier, ProviderRoute routeOverride, CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
+        throw new NotSupportedException("This provider does not support edit prompts.");
+
     Task<string> DetectAsync(string text, CancellationToken ct, Action<TokenUsage>? onUsage = null);
     Task<string> DetectWithRouteAsync(string text, ProviderRoute routeOverride, CancellationToken ct, Action<TokenUsage>? onUsage = null) =>
         DetectAsync(text, ct, onUsage);
@@ -124,6 +133,31 @@ public sealed partial class OpenAiCompatibleProvider(HttpClient http, AppSetting
         TranslationOptions options, QualityTier tier, ChunkContext context, CancellationToken ct,
         Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null) =>
         TranslateCoreAsync(text, from, to, options, tier, context, routeOverride: null, ct, onUsage, onCut);
+
+    public bool SupportsEditPrompts => true;
+
+    public async IAsyncEnumerable<string> SendEditPromptAsync(string system, string user, string fence,
+        TranslationOptions options, QualityTier tier, ProviderRoute routeOverride,
+        [EnumeratorCancellation] CancellationToken ct,
+        Action<TokenUsage>? onUsage = null, Action<bool>? onCut = null)
+    {
+        var reference = Prompts.ReferenceBlock(options.ReferenceText, fence);
+        var receivedChars = 0;
+        var cut = false;
+        try
+        {
+            await foreach (var delta in StreamAsync(routeOverride, system, reference + user, ConfiguredTemperature, ct, onUsage, c => cut = c))
+            {
+                receivedChars += delta.Length;
+                if (receivedChars > MaxTranslation) { cut = true; yield break; }
+                yield return delta;
+            }
+        }
+        finally
+        {
+            onCut?.Invoke(cut);
+        }
+    }
 
     public IAsyncEnumerable<string> TranslateChunkWithRouteAsync(string text, string from, string to,
         TranslationOptions options, QualityTier tier, ChunkContext context, ProviderRoute routeOverride, CancellationToken ct,

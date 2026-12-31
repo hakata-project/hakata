@@ -566,7 +566,8 @@ public partial class SelfTest
 
             Assert.False(second.Vm.IsError);
             Assert.Equal(Translated(edited), second.Vm.OutputText);
-            var sent = string.Join("\n\n", http.Bodies.Skip(1).Select(SourceOf));
+            Assert.Equal(3, http.Bodies.Count);
+            var sent = MissingTextOf(http.Bodies[1]);
             Assert.DoesNotContain("Paragraph 3. ", sent);
             Assert.Contains("Paragraph 20. ", sent);
             Assert.Contains("Paragraph 25. Other", sent);

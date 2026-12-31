@@ -117,7 +117,7 @@ sealed partial class PartMarks
             linesBefore[i + 1] = linesBefore[i] + LinesToTranslate(units[i].Text);
         var total = LinesToTranslate(WithoutCodes(answer));
 
-        var cut = new List<(TextChunk, string, string)>();
+        var cut = new List<(TextChunk Piece, string Translation, string Gap)>();
         var first = 0; // the first unit of the part
         var start = 0; // where its translation begins in the answer
         var lines = 0; // the lines to translate in front of the place "read"
@@ -152,10 +152,33 @@ sealed partial class PartMarks
         void Add(int end, int answerEnd)
         {
             var segment = WithoutCodes(answer[start..answerEnd]);
+            if (cut.Count > 0)
+            {
+                var lead = LeadingBlankLines(segment);
+                if (lead > 0)
+                {
+                    cut[^1] = cut[^1] with { Gap = cut[^1].Gap + segment[..lead] };
+                    segment = segment[lead..];
+                }
+            }
             var translation = end == units.Count ? segment : segment.TrimEnd();
             cut.Add((new TextChunk(SourceOf(first, end), units[end - 1].SeparatorAfter), translation, segment[translation.Length..]));
             first = end;
         }
+    }
+
+    /// <summary>Length of any blank lines (lines containing only whitespace up to their line break) at the start of
+    /// <paramref name="text"/>, keeping the indentation of the first non-blank line.</summary>
+    internal static int LeadingBlankLines(string text)
+    {
+        var cut = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c == '\n') cut = i + 1;
+            else if (!char.IsWhiteSpace(c)) break;
+        }
+        return cut;
     }
 
     string SourceOf(int first, int end)

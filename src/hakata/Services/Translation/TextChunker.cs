@@ -366,28 +366,18 @@ public static partial class TextChunker
                 return [.. Enumerable.Range(0, units.Count).Select(i => (activeOld[i].OldIndex, i, i))];
         }
 
-        var oldHead = 0;
-        var newHead = 0;
-        var oldEnd = activeOld.Count;
-        var newEnd = units.Count;
-
-        var innerNewCount = newEnd - newHead;
-        var innerOldCount = oldEnd - oldHead;
-        var innerCharStart = unitStarts[newHead];
-        var innerCharEnd = unitEnds[newEnd - 1];
-
-        var unitByStart = new Dictionary<int, int>(innerNewCount);
-        var unitByEnd = new Dictionary<int, int>(innerNewCount);
-        for (var u = newHead; u < newEnd; u++)
+        var unitByStart = new Dictionary<int, int>(units.Count);
+        var unitByEnd = new Dictionary<int, int>(units.Count);
+        for (var u = 0; u < units.Count; u++)
         {
             unitByStart[unitStarts[u]] = u;
             unitByEnd[unitEnds[u]] = u;
         }
 
-        // Fenwick tree storing best (Weight, NodeIndex) ending at or before inner index [0..innerNewCount-1]
-        var bitWeight = new int[innerNewCount + 1];
-        var bitNode = new int[innerNewCount + 1];
-        Array.Fill(bitNode, -1);
+        // prefix-max arrays storing the best (Weight, NodeIndex) ending strictly before unit index [0..units.Count]
+        var prefixWeight = new int[units.Count + 1];
+        var prefixNode = new int[units.Count + 1];
+        Array.Fill(prefixNode, -1);
 
         var nodes = new List<(int OldIndex, int StartUnit, int EndUnit, int PrevNode)>();
         var bestWeight = 0;
@@ -395,16 +385,16 @@ public static partial class TextChunker
 
         const int MaxSpansPerPart = 64;
         var candidateSpans = new List<(int StartUnit, int EndUnit)>();
-        var pendingUpdates = new List<(int EndInner, int Weight, int NodeIndex)>();
+        var pendingUpdates = new List<(int EndIndex, int Weight, int NodeIndex)>();
 
-        for (var k = oldHead; k < oldEnd; k++)
+        for (var k = 0; k < activeOld.Count; k++)
         {
             var (oldIndex, partText) = activeOld[k];
-            if (partText.Length > innerCharEnd - innerCharStart) continue;
+            if (partText.Length > unitEnds[^1] - unitStarts[0]) continue;
 
             candidateSpans.Clear();
-            var searchFrom = innerCharStart;
-            var maxSearchLen = innerCharEnd - searchFrom;
+            var searchFrom = unitStarts[0];
+            var maxSearchLen = unitEnds[^1] - searchFrom;
             while (maxSearchLen >= partText.Length)
             {
                 var at = text.IndexOf(partText, searchFrom, maxSearchLen, StringComparison.Ordinal);
@@ -416,35 +406,25 @@ public static partial class TextChunker
                     candidateSpans.Add((s, e));
                 }
                 searchFrom = at + 1;
-                maxSearchLen = innerCharEnd - searchFrom;
+                maxSearchLen = unitEnds[^1] - searchFrom;
             }
             if (candidateSpans.Count == 0) continue;
 
             if (candidateSpans.Count > MaxSpansPerPart)
             {
-                var target = newHead + (int)((long)(k - oldHead) * innerNewCount / Math.Max(1, innerOldCount));
+                var target = (int)((long)k * units.Count / Math.Max(1, activeOld.Count));
                 candidateSpans.Sort((a, b) => Math.Abs(a.StartUnit - target).CompareTo(Math.Abs(b.StartUnit - target)));
                 candidateSpans.RemoveRange(MaxSpansPerPart, candidateSpans.Count - MaxSpansPerPart);
             }
 
-            // query all spans before updating the tree so one old part can match at most once
+            // query all spans before updating the arrays so one old part can match at most once
             pendingUpdates.Clear();
             foreach (var (s, e) in candidateSpans)
             {
-                var prevWeight = 0;
-                var prevNode = -1;
-                for (var idx = s - newHead; idx > 0; idx -= idx & -idx)
-                {
-                    if (bitWeight[idx] > prevWeight)
-                    {
-                        prevWeight = bitWeight[idx];
-                        prevNode = bitNode[idx];
-                    }
-                }
-                var weight = prevWeight + partText.Length;
+                var weight = prefixWeight[s] + partText.Length;
                 var nodeIndex = nodes.Count;
-                nodes.Add((oldIndex, s, e, prevNode));
-                pendingUpdates.Add((e - newHead + 1, weight, nodeIndex));
+                nodes.Add((oldIndex, s, e, prefixNode[s]));
+                pendingUpdates.Add((e + 1, weight, nodeIndex));
                 if (weight > bestWeight)
                 {
                     bestWeight = weight;
@@ -452,28 +432,25 @@ public static partial class TextChunker
                 }
             }
 
-            foreach (var (endInner, weight, nodeIndex) in pendingUpdates)
+            foreach (var (endIndex, weight, nodeIndex) in pendingUpdates)
             {
-                for (var idx = endInner; idx <= innerNewCount; idx += idx & -idx)
+                for (var idx = endIndex; idx <= units.Count && weight > prefixWeight[idx]; idx++)
                 {
-                    if (weight > bitWeight[idx])
-                    {
-                        bitWeight[idx] = weight;
-                        bitNode[idx] = nodeIndex;
-                    }
+                    prefixWeight[idx] = weight;
+                    prefixNode[idx] = nodeIndex;
                 }
             }
         }
 
-        var inner = new List<(int OldIndex, int StartUnit, int EndUnit)>();
+        var result = new List<(int OldIndex, int StartUnit, int EndUnit)>();
         for (var cur = bestNode; cur >= 0; cur = nodes[cur].PrevNode)
         {
             var n = nodes[cur];
-            inner.Add((n.OldIndex, n.StartUnit, n.EndUnit));
+            result.Add((n.OldIndex, n.StartUnit, n.EndUnit));
         }
-        inner.Reverse();
+        result.Reverse();
 
-        return inner;
+        return result;
     }
 
     /// <summary>

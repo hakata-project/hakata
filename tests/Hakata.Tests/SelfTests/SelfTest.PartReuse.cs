@@ -160,12 +160,27 @@ public partial class SelfTest
         return string.Join('\n', words.Chunk(7).Select(line => string.Join(' ', line)));
     }
 
+    static Func<string, CancellationToken, Task<HttpResponseMessage>> ScrambledHandler() =>
+        (body, _) =>
+        {
+            if (IsEditSecondRequest(body)) return Task.FromResult(TextAnswer("NONE"));
+            if (IsEditFirstRequest(body))
+            {
+                var user = ContentOf(body, "user");
+                var nonce = NonceOfRequest(body);
+                var srcUnits = ParseCodeBlocks(ExtractTagBlock(user, $"source_text-{nonce}"));
+                var missing = MissingCodesOf(user);
+                return Task.FromResult(TextAnswer(string.Join("\n\n", missing.Select(code => $"[[{code}]]\n" + Scrambled(srcUnits[code])))));
+            }
+            return Task.FromResult(TextAnswer(Scrambled(SourceOf(body))));
+        };
+
     [Theory]
     [InlineData("w3x4")]
     [InlineData("w45x4")]
     [InlineData("w88x4")]
     public Task Costs_Marks_ASentenceAcrossLinesStaysInOnePart(string edited) => WithMarks(
-        (body, _) => Task.FromResult(TextAnswer(Scrambled(SourceOf(body)))),
+        ScrambledHandler(),
         async (vm, http, _, _) =>
         {
             var text = HardWrapped();
@@ -176,7 +191,7 @@ public partial class SelfTest
             await Translate(vm, changed);
 
             Assert.Equal(Scrambled(changed), vm.OutputText);
-            Assert.InRange(SourceOf(http.Bodies[^1]).Length, 1, 1_800);
+            Assert.InRange(MissingTextOf(http.Bodies[^2]).Length, 1, 1_800);
         });
 
     // like HardWrapped, but no line ends where a sentence does
@@ -191,7 +206,7 @@ public partial class SelfTest
     [InlineData(false, 20_000)] // parts of one marked request
     [InlineData(true, 2_000)] // no line of the block ends a sentence, and it is longer than one request
     public Task Costs_Marks_APageAddedInsideASentenceIsTranslatedWithIt(bool isUnbroken, int threshold) => WithMarks(
-        (body, _) => Task.FromResult(TextAnswer(Scrambled(SourceOf(body)))),
+        ScrambledHandler(),
         async (vm, _, _, _) =>
         {
             var lines = (isUnbroken ? WrappedOffTheSentences() : HardWrapped()).Split('\n');
@@ -989,9 +1004,48 @@ public partial class SelfTest
 
         Task<HttpResponseMessage> Answer(string body, CancellationToken ct)
         {
+            var isFirstEdit = IsEditFirstRequest(body);
+            var isSecondEdit = IsEditSecondRequest(body);
+            var prefix = Prefix(JsonDocument.Parse(body).RootElement.GetProperty("temperature").GetDouble());
+
+            if (isSecondEdit)
+            {
+                if (requestsUntilTrouble >= 0 && requestsUntilTrouble-- == 0)
+                {
+                    isTroubled = true;
+                    return Task.FromResult(isStop
+                        ? HangingSse(Delta("NO"))
+                        : new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                }
+                return Task.FromResult(random.Next(10) switch
+                {
+                    0 => TextAnswer("GARBAGE"),
+                    1 => TextAnswer("[[zzz]]\nUnknown."),
+                    2 => TextAnswer("NONE."),
+                    _ => TextAnswer("NONE"),
+                });
+            }
+
+            if (isFirstEdit)
+            {
+                var user = ContentOf(body, "user");
+                var nonce = NonceOfRequest(body);
+                var srcUnits = ParseCodeBlocks(ExtractTagBlock(user, $"source_text-{nonce}"));
+                var missing = MissingCodesOf(user);
+                var b1Answer = string.Join("\n\n", missing.Select(code => $"[[{code}]]\n" + Translation(srcUnits[code], prefix)));
+                if (requestsUntilTrouble >= 0 && requestsUntilTrouble-- == 0)
+                {
+                    isTroubled = true;
+                    return Task.FromResult(isStop
+                        ? HangingSse(Delta(b1Answer[..random.Next(Math.Max(1, b1Answer.Length))]))
+                        : new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                }
+                if (missing.Count > 0 && random.Next(8) == 0) b1Answer = "NONE"; // exercise B1 validation fallback
+                return Task.FromResult(TextAnswer(b1Answer));
+            }
+
             var sent = SourceOf(body);
             Assert.False(TextRules.HasNothingToTranslate(sent), "a request with nothing to translate");
-            var prefix = Prefix(JsonDocument.Parse(body).RootElement.GetProperty("temperature").GetDouble());
             var answer = Translation(sent, prefix);
             if (requestsUntilTrouble >= 0 && requestsUntilTrouble-- == 0)
             {
@@ -1145,7 +1199,78 @@ public partial class SelfTest
             var lines = Layout();
             for (var i = random.Next(8); i > 0; i--)
                 lines.Insert(random.Next(lines.Count + 1), Pick("Thankss0z yous0z.", "Resultss0z", "Yess0z."));
+            KeepSentencesWithinChunks(lines);
             return lines;
+        }
+
+        // Keeps multi-line sentences (quote + speech tag, wrapped lines) separated from neighboring unended lines so
+        // ordinary chunking does not have to cut inside a sentence when local chunk thresholds are small.
+        static void KeepSentencesWithinChunks(List<string> lines)
+        {
+            static bool EndsSentence(string line)
+            {
+                var t = line.TrimEnd();
+                return t.Length > 0 && ".!?。？".Contains(t[^1]) && !(t.Length >= 2 && t[^1] == '.' && char.IsDigit(t[^2]));
+            }
+
+            static bool IsWrapped(string line) => Regex.IsMatch(line, @"\b[wW]\d+s\d+z?\b");
+
+            static string SentenceAt(string line, bool last)
+            {
+                var matches = Regex.Matches(line, @"s(\d+)z?");
+                if (matches.Count == 0) return "";
+                return (last ? matches[^1] : matches[0]).Groups[1].Value;
+            }
+
+            // 1. Keep quote + "John asked." pairs separated from an unended line before or a lowercase line after
+            for (var i = 0; i + 1 < lines.Count; i++)
+            {
+                if (!lines[i].TrimEnd().EndsWith("?\"", StringComparison.Ordinal)) continue;
+                if (!Regex.IsMatch(lines[i + 1].Trim(), @"^Johns(\d+)z askeds\1z\.$")) continue;
+
+                if (i > 0 && !TextRules.HasNothingToTranslate(lines[i - 1]) && !EndsSentence(lines[i - 1]))
+                {
+                    lines.Insert(i, "");
+                    i++;
+                }
+                if (i + 2 < lines.Count && !TextRules.HasNothingToTranslate(lines[i + 2]))
+                {
+                    var first = lines[i + 2].EnumerateRunes().FirstOrDefault(Rune.IsLetterOrDigit);
+                    if (Rune.IsLower(first))
+                        lines.Insert(i + 2, "");
+                }
+            }
+
+            // 2. Break before a new sentence when the previous unended run switches wrapped/unwrapped style or gets long
+            var unendedChars = 0;
+            var prevLastSentence = "";
+            var prevWrapped = false;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (TextRules.HasNothingToTranslate(lines[i]))
+                {
+                    unendedChars = 0;
+                    prevLastSentence = "";
+                    continue;
+                }
+                var curFirst = SentenceAt(lines[i], last: false);
+                var curWrapped = IsWrapped(lines[i]);
+                if (unendedChars > 0 && prevLastSentence.Length > 0 && curFirst.Length > 0 && prevLastSentence != curFirst &&
+                    (curWrapped != prevWrapped || unendedChars + lines[i].Length > 350))
+                {
+                    lines.Insert(i, "");
+                    unendedChars = 0;
+                    prevLastSentence = "";
+                    continue;
+                }
+                var endAt = lines[i].LastIndexOfAny(['.', '!', '?', '。', '？']);
+                if (endAt >= 0 && !(lines[i][endAt] == '.' && endAt > 0 && char.IsDigit(lines[i][endAt - 1])))
+                    unendedChars = lines[i].Length - 1 - endAt;
+                else
+                    unendedChars += lines[i].Length + 1;
+                prevLastSentence = SentenceAt(lines[i], last: true);
+                prevWrapped = curWrapped;
+            }
         }
 
         // lines of one text: blank ones are empty, so that edits can move them like the others
@@ -1242,6 +1367,7 @@ public partial class SelfTest
                     document.Lines = [.. document.Versions[random.Next(document.Versions.Count)]];
                     break;
             }
+            KeepSentencesWithinChunks(document.Lines);
         }
     }
 }

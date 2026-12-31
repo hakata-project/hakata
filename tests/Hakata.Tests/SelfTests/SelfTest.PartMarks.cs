@@ -42,8 +42,25 @@ public partial class SelfTest
 
     static string WithoutMarkLines(string answer) => Regex.Replace(answer, @"\[\[[a-hjkmnp-z2-9]{3}\]\]\n", "");
 
+    static string MissingTextOf(string body)
+    {
+        var user = ContentOf(body, "user");
+        var nonce = NonceOfRequest(body);
+        var srcUnits = ParseCodeBlocks(ExtractTagBlock(user, $"source_text-{nonce}"));
+        var missing = MissingCodesOf(user);
+        return string.Join("\n\n", missing.Select(code => srcUnits[code]));
+    }
+
     static Func<string, CancellationToken, Task<HttpResponseMessage>> Echo(Func<string, string>? spoil = null) =>
-        (body, _) => Task.FromResult(TextAnswer(spoil is null ? Translated(SourceOf(body)) : spoil(Translated(SourceOf(body)))));
+        (body, _) =>
+        {
+            if (IsEditFirstRequest(body))
+                return Task.FromResult(TextAnswer(EditFirstEchoAnswer(body)));
+            if (IsEditSecondRequest(body))
+                return Task.FromResult(TextAnswer("NONE"));
+            var ans = Translated(SourceOf(body));
+            return Task.FromResult(TextAnswer(spoil is null ? ans : spoil(ans)));
+        };
 
     static Task WithMarks(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
         Func<TranslateViewModel, CostsHandler, History, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null) =>
@@ -85,8 +102,8 @@ public partial class SelfTest
 
             await Translate(vm, EditedWord(text));
 
-            Assert.Equal(first + 1, http.Bodies.Count);
-            var sent = SourceOf(http.Bodies[^1]);
+            Assert.Equal(first + 2, http.Bodies.Count);
+            var sent = MissingTextOf(http.Bodies[^2]);
             Assert.Contains("Paragraph 20. Other words", sent);
             Assert.InRange(sent.Length, 1, 1500);
             Assert.DoesNotContain("[[", sent);
@@ -158,8 +175,8 @@ public partial class SelfTest
 
             await Translate(second.Vm, edited);
 
-            Assert.Equal(2, http.Bodies.Count);
-            Assert.InRange(SourceOf(http.Bodies[1]).Length, 1, 1500);
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.InRange(MissingTextOf(http.Bodies[1]).Length, 1, 1500);
             Assert.Equal(Translated(edited), second.Vm.OutputText);
         });
 
@@ -208,7 +225,7 @@ public partial class SelfTest
 
             await Translate(vm, EditedWord(text));
 
-            Assert.InRange(SourceOf(http.Bodies[1]).Length, 1, 1500);
+            Assert.InRange(MissingTextOf(http.Bodies[1]).Length, 1, 1500);
         });
 
     [Fact]
@@ -223,8 +240,8 @@ public partial class SelfTest
 
             await Translate(vm, edited);
 
-            Assert.Equal(2, http.Bodies.Count);
-            Assert.InRange(WithoutMarkLines(SourceOf(http.Bodies[1])).Length, 12_000, 18_000);
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.InRange(MissingTextOf(http.Bodies[1]).Length, 12_000, 18_000);
         }, s => s.ChunkThreshold = 0);
 
     [Fact]
@@ -265,8 +282,8 @@ public partial class SelfTest
 
             await Translate(vm, text.Replace("Paragraph 15. Some words", "Paragraph 15. Other words"));
 
-            Assert.Equal(2, http.Bodies.Count);
-            var sent = WithoutMarkLines(SourceOf(http.Bodies[1]));
+            Assert.Equal(3, http.Bodies.Count);
+            var sent = MissingTextOf(http.Bodies[1]);
             Assert.StartsWith($"Paragraph {first}. ", sent);
             Assert.Contains($"Paragraph {last}. ", sent);
             Assert.DoesNotContain($"Paragraph {last + 1}. ", sent);
@@ -391,8 +408,8 @@ public partial class SelfTest
 
                 await Translate(vm, EditedWord(text));
 
-                Assert.Equal(3, http.Bodies.Count);
-                Assert.InRange(SourceOf(http.Bodies[2]).Length, 1, 1500);
+                Assert.Equal(4, http.Bodies.Count);
+                Assert.InRange(MissingTextOf(http.Bodies[2]).Length, 1, 1500);
                 Assert.Equal(Translated(EditedWord(text)), vm.OutputText);
             });
     }
@@ -455,8 +472,8 @@ public partial class SelfTest
 
             await Translate(second.Vm, EditedWord(text));
 
-            Assert.Equal(2, http.Bodies.Count);
-            Assert.InRange(SourceOf(http.Bodies[1]).Length, 1, 1500);
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.InRange(MissingTextOf(http.Bodies[1]).Length, 1, 1500);
             Assert.Equal(Translated(EditedWord(text)), second.Vm.OutputText);
         });
 
@@ -482,8 +499,8 @@ public partial class SelfTest
 
             await Translate(vm, edited);
 
-            Assert.Equal(2, http.Bodies.Count);
-            Assert.InRange(SourceOf(http.Bodies[1]).Length, 1, 1500);
+            Assert.Equal(3, http.Bodies.Count);
+            Assert.InRange(MissingTextOf(http.Bodies[1]).Length, 1, 1500);
             Assert.Equal(Translated(edited), vm.OutputText);
         });
 
@@ -513,12 +530,12 @@ public partial class SelfTest
             var first = http.Bodies.Count;
 
             await Translate(vm, EditedWord(text));
-            Assert.Equal(first + 1, http.Bodies.Count);
-            Assert.InRange(SourceOf(http.Bodies[^1]).Length, 1, 1500);
+            Assert.Equal(first + 2, http.Bodies.Count);
+            Assert.InRange(MissingTextOf(http.Bodies[^2]).Length, 1, 1500);
 
             await Translate(vm, EditedWord(text).Replace(line, line + " One more sentence."));
-            Assert.Equal(first + 2, http.Bodies.Count);
-            Assert.Equal("One more sentence.", SourceOf(http.Bodies[^1]));
+            Assert.Equal(first + 4, http.Bodies.Count);
+            Assert.Equal("One more sentence.", MissingTextOf(http.Bodies[^2]));
         });
 
     [Fact]

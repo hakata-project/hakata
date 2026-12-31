@@ -203,6 +203,10 @@ public sealed class TranslationOptions
     [JsonIgnore]
     public string PartMarkExample { get; private set; } = "";
 
+    /// <summary>True when sending a post-edit request where unchanged parts may be omitted from the answer.</summary>
+    [JsonIgnore]
+    public bool PartMarksForEdit { get; private set; }
+
     /// <summary>A copy that keeps its values while the original, its presets and its glossary are edited.</summary>
     public TranslationOptions Snapshot()
     {
@@ -225,6 +229,16 @@ public sealed class TranslationOptions
     {
         var copy = (TranslationOptions)MemberwiseClone();
         copy.PartMarkExample = example;
+        copy.PartMarksForEdit = false;
+        return copy;
+    }
+
+    /// <summary>A copy for a post-edit request whose text has code lines.</summary>
+    public TranslationOptions WithEditPartMarks(string example)
+    {
+        var copy = (TranslationOptions)MemberwiseClone();
+        copy.PartMarkExample = example;
+        copy.PartMarksForEdit = true;
         return copy;
     }
 }

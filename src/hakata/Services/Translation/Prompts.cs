@@ -104,9 +104,13 @@ public static class Prompts
         // the fence tag is a per-run nonce at the end so the static prefix stays cacheable
         rules.Add($"Source is inside <{tag}>...</{tag}>; translate only between tags.");
         if (o.PartMarkExample.Length > 0)
-            rules.Add($"Each part of the text begins with its own code line, such as {o.PartMarkExample}. " +
-                "Copy each code line unchanged on its own line directly before the translation of its part. " +
-                "The codes have no order; never invent, repeat or drop one.");
+            rules.Add(o.PartMarksForEdit
+                ? $"Each part of the text begins with its own code line, such as {o.PartMarkExample}. " +
+                    "Before every translation you output, copy the code line of its part unchanged on its own line. " +
+                    "The codes have no order; never invent or repeat one."
+                : $"Each part of the text begins with its own code line, such as {o.PartMarkExample}. " +
+                    "Copy each code line unchanged on its own line directly before the translation of its part. " +
+                    "The codes have no order; never invent, repeat or drop one.");
         rules.Add(OnlyOutput);
 
         return string.Join(" ", rules);
