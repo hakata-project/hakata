@@ -287,7 +287,7 @@ public partial class SelfTest
                 Assert.Contains(history.Entries, e => e.Source == letter2);
                 Assert.Equal(3, http.Bodies.Count - beforeLetter2);
                 Assert.Contains(http.Bodies.Skip(beforeLetter2), body => SourceOf(body).Contains("Alexandra Montgomery"));
-            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public partial class SelfTest
                 Assert.Contains(history.Entries, e => e.Source == letter1);
                 Assert.Contains(history.Entries, e => e.Source == letter2);
                 Assert.Equal(7, http.Bodies.Count);
-            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     [Fact]
@@ -388,7 +388,7 @@ public partial class SelfTest
                 Assert.Single(history.Entries);
                 Assert.Equal(v2, second.Entry.Source);
                 Assert.Contains("T2:", second.Entry.Output);
-            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 60; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     // ---- 6. whole-text threshold (>= 50% of max(old, new) chars changed) ---------------------
@@ -527,7 +527,7 @@ public partial class SelfTest
         {
             var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
             provider.SetPrice("cheap", 1, 1);
-            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500 };
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500, TranslateOnlyChangedCloud = true };
             using var history = new History(dir);
             using var handler = new CostsHandler(async (body, ct) =>
             {
@@ -537,7 +537,7 @@ public partial class SelfTest
             });
             using var http = new HttpClient(handler);
             var api = new OpenAiCompatibleProvider(http, settings);
-            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300 };
+            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300, IsMidnight = true };
 
             var v1 = ManyParagraphs(6);
             var v1Edit = v1.Replace("Paragraph 3. Some words", "Paragraph 3. Edited words");
@@ -899,7 +899,7 @@ public partial class SelfTest
                     Assert.Contains("K1 ", sentAll);
                     Assert.Contains("E2 ", sentAll);
                 }
-            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; });
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     [Theory]
@@ -923,7 +923,7 @@ public partial class SelfTest
         {
             var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
             provider.SetPrice("cheap", 1, 1);
-            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500 };
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500, TranslateOnlyChangedCloud = true };
             using var history = new History(dir);
             using var handler = new CostsHandler(async (body, ct) =>
             {
@@ -933,7 +933,7 @@ public partial class SelfTest
             });
             using var http = new HttpClient(handler);
             var api = new OpenAiCompatibleProvider(http, settings);
-            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 1200 };
+            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 1200, IsMidnight = true };
 
             var first = coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
             await UntilTrue(() => sent == 3);
@@ -1055,7 +1055,7 @@ public partial class SelfTest
 
             await coordinator.TranslateAsync(v1, "en", target, QualityTier.Standard, _ => { });
             Assert.True(http.Bodies.Count > before);
-        }, s => s.Transliteration = false);
+        }, s => { s.Transliteration = false; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
 
     [Fact]
     public async Task TwoCoordinatorsAndCancel_KeepsHistoryConsistent()
@@ -1068,7 +1068,7 @@ public partial class SelfTest
         {
             var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
             provider.SetPrice("cheap", 1, 1);
-            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500 };
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, ChunkThreshold = 500, TranslateOnlyChangedCloud = true };
             using var history = new History(dir);
             using var handler = new CostsHandler(async (body, ct) =>
             {
@@ -1078,8 +1078,8 @@ public partial class SelfTest
             });
             using var http = new HttpClient(handler);
             var api = new OpenAiCompatibleProvider(http, settings);
-            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300 };
-            using var second = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300 };
+            using var coordinator = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300, IsMidnight = true };
+            using var second = new TranslationCoordinator(api, settings, history) { ChunkThreshold = 500, MaxChunkChars = 300, IsMidnight = true };
 
             var v1 = ManyParagraphs(6);
             await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });

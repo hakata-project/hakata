@@ -3000,6 +3000,9 @@
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Голос</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>Эксперименты</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>О программе</value>
   </data>
@@ -4810,6 +4813,27 @@
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>Автоматическое разбиение длинных текстов на части для стабильного перевода.</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>Экспериментальные функции</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Нестабильные функции на проверке, доступные только в Hakata Midnight. По умолчанию выключены, могут измениться или исчезнуть. Используйте на свой страх и риск.</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Функции на проверке, доступные только в сборках Hakata Midnight. При возврате на стабильный выпуск они отключаются автоматически.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>Переводить только изменённое: облачные модели</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>Экономит токены после правки. Если модель не справляется с таким запросом, весь текст переводится заново, и эта правка обходится дороже.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>Переводить только изменённое: локальные модели</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>Быстрее, но остальной текст остаётся в старом переводе: могут не совпасть род героев, обращение на «ты» или «вы» и термины.</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>Правило: {0} → {1}</value>

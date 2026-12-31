@@ -687,11 +687,11 @@ public partial class SelfTest
         try
         {
             var provider = new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "cheap" };
-            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false };
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de", Providers = [provider], Transliteration = false, TranslateOnlyChangedCloud = true };
             using var history = new History(dir);
             var stub = new NoEditPromptsProvider();
             Assert.False(((ITranslationProvider)stub).SupportsEditPrompts);
-            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var coordinator = new TranslationCoordinator(stub, settings, history) { IsMidnight = true };
 
             var v1 = ManyParagraphs(12);
             var v2 = v1.Replace("Paragraph 2. Some words", "Paragraph 2. Edited words");
@@ -731,7 +731,7 @@ public partial class SelfTest
             await Translate(vm, text.Replace("Paragraph 2. Some", "Paragraph 2. Other"));
 
             Assert.All(http.Bodies, b => Assert.False(IsEditFirstRequest(b) || IsEditSecondRequest(b)));
-        }, s => { s.Providers[0].BaseUrl = LocalUrl; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; });
+        }, s => { s.Providers[0].BaseUrl = LocalUrl; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; s.TranslateOnlyChangedLocal = true; });
 
     // ---- 9. ReferenceText, Unicode, brackets, closing tags, codes > 961 ---------------------
 

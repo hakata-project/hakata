@@ -32,6 +32,9 @@ internal sealed class AppMetadata
     /// <summary>True for a Hakata Midnight (beta) build.</summary>
     public bool IsBeta => Version.IsPrerelease;
 
+    /// <summary>True when the running build is Hakata Midnight (a pre-release version).</summary>
+    public static bool IsCurrentBeta { get; } = new AppMetadata().IsBeta;
+
     /// <summary>Repository home page; empty disables the link on the About page.</summary>
     public string RepositoryLink { get; init; }
 

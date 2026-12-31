@@ -3000,6 +3000,9 @@ If version {0} cannot read the current settings, it starts with the defaults and
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Voice</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>Experimental</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>About</value>
   </data>
@@ -4810,6 +4813,27 @@ If version {0} cannot read the current settings, it starts with the defaults and
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>Automatically split long inputs into chunks so translations stay fast and complete.</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>Experimental</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Unstable features under testing, available only in Hakata Midnight. Off by default, may change or be removed. Use at your own risk.</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Features in testing, available only in Hakata Midnight builds. They turn off automatically if you switch back to a stable release.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>Translate only changes: cloud models</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>Saves tokens after an edit. If the model cannot handle this request, the whole text is translated again, so that edit costs more.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>Translate only changes: local models</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>Faster, but the rest of the text keeps its old translation: character gender, formal or informal address, and terms may not match.</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>Rule: {0} → {1}</value>

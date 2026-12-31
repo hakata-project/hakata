@@ -82,7 +82,8 @@ public partial class SelfTest
     };
 
     static async Task WithCosts(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
-        Func<TranslateViewModel, CostsHandler, History, AppSettings, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null)
+        Func<TranslateViewModel, CostsHandler, History, AppSettings, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null,
+        bool? isMidnight = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(dir);
@@ -97,7 +98,7 @@ public partial class SelfTest
             var handler = new CostsHandler(answer);
             using var http = new HttpClient(handler);
             var api = new OpenAiCompatibleProvider(http, settings);
-            using var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 };
+            using var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40, IsMidnight = isMidnight };
             using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, api, new FakeRecorder(), new FakePlayer());
             await body(vm, handler, history, settings, coordinator);
         }
@@ -1669,7 +1670,7 @@ public partial class SelfTest
         return (_, _) => Task.FromResult(TextAnswer($"Satz{++sent}."));
     }
 
-    static void LongTranslations(AppSettings s) { s.Transliteration = false; Chunked(s); }
+    static void LongTranslations(AppSettings s) { s.Transliteration = false; Chunked(s); s.TranslateOnlyChangedCloud = true; }
 
     static async Task Translate(TranslateViewModel vm, string text)
     {
@@ -1697,7 +1698,7 @@ public partial class SelfTest
             Assert.Equal(2, history.Entries.Count);
             Assert.Equal(0.015, history.Entries[0].Cost, 9);
             Assert.Equal(0.06, history.TotalSpent, 9);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_ParagraphInsertedIntoALongText_IsTheOnlyOneSent() => WithCosts(
@@ -1712,7 +1713,7 @@ public partial class SelfTest
             Assert.Contains("A new first sentence of the text.", user);
             Assert.DoesNotContain("sentence of the text here.", user);
             Assert.Equal("Satz4.\n\nSatz1.\n\nSatz2.\n\nSatz3.", vm.OutputText);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_PartDeletedFromALongText_SendsNothing() => WithCosts(
@@ -1728,7 +1729,7 @@ public partial class SelfTest
             Assert.Equal(2, history.Entries.Count);
             Assert.Equal(0, history.Entries[0].Cost);
             Assert.Equal(0.045, history.TotalSpent, 9);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_RetryOfAnEditedLongText_DoesNotSendTheFinishedPartsBehindTheFailedOne()
@@ -1749,7 +1750,7 @@ public partial class SelfTest
                 Assert.DoesNotContain("Second sentence", ContentOf(http.Bodies[4], "user"));
                 Assert.Equal("Satz5.\n\nSatz2.\n\nSatz3.", vm.OutputText);
                 Assert.Equal(0.06, history.TotalSpent, 9);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Fact]
@@ -1769,7 +1770,7 @@ public partial class SelfTest
 
                 Assert.Equal(5, http.Bodies.Count);
                 Assert.Equal("Satz1.\n\nSatz5.\n\nSatz3.", vm.OutputText);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Theory]
@@ -1806,7 +1807,7 @@ public partial class SelfTest
                 await Translate(vm, EditedSecondPart);
                 Assert.Equal(5, http.Bodies.Count);
                 Assert.Equal("Satz1.\n\nSatz5.\n\nSatz3.", vm.OutputText);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Theory]
@@ -1833,7 +1834,7 @@ public partial class SelfTest
                 Assert.Contains("Edited.", ContentOf(http.Bodies[before], "user"));
                 Assert.Contains("Two.", ContentOf(http.Bodies[before + 1], "user"));
                 Assert.DoesNotContain("Three.", ContentOf(http.Bodies[before + 1], "user"));
-            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; });
+            }, s => { s.Transliteration = false; s.ChunkThreshold = 500; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     [Theory]
@@ -1849,7 +1850,7 @@ public partial class SelfTest
             await Translate(vm, EditedSecondPart);
 
             Assert.Equal(6, http.Bodies.Count);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_EditedMaskedText_SendsOnlyTheEditedPart()
@@ -1879,7 +1880,7 @@ public partial class SelfTest
             Assert.All(http.Bodies, body => Assert.DoesNotContain(secret, body));
             Assert.Contains(secret, vm.OutputText);
             Assert.DoesNotContain("SECRET_", vm.OutputText);
-        }, s => { s.Transliteration = false; s.ChunkThreshold = 60; });
+        }, s => { s.Transliteration = false; s.ChunkThreshold = 60; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 
     [Theory]
@@ -1927,7 +1928,7 @@ public partial class SelfTest
 
     // every call of start exits the running program, if any, and starts it again on the same data directory
     static async Task WithRestarts(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
-        Func<Func<Launch>, CostsHandler, AppSettings, Task> body)
+        Func<Func<Launch>, CostsHandler, AppSettings, Task> body, bool? isMidnight = true)
     {
         var dir = Path.Combine(Path.GetTempPath(), "hakata-test-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(dir);
@@ -1947,7 +1948,7 @@ public partial class SelfTest
                 running?.Dispose();
                 var history = new History(dir);
                 history.Load();
-                var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40 };
+                var coordinator = new TranslationCoordinator(api, settings, history) { MaxChunkChars = 40, IsMidnight = isMidnight };
                 var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator, api, new FakeRecorder(), new FakePlayer());
                 return running = new Launch(vm, history, coordinator);
             }, handler, settings);
@@ -2050,7 +2051,7 @@ public partial class SelfTest
 
             Assert.Equal(7, http.Bodies.Count);
             Assert.Equal("Satz1.\n\nSatz7.\n\nSatz3.", vm.OutputText);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_CompletedTextAfterARestart_IsSentWhole() => WithRestarts(
@@ -2180,7 +2181,7 @@ public partial class SelfTest
 
             Assert.Equal(4, http.Bodies.Count);
             Assert.Equal("Satz1.\n\nSatz2.\n\nSatz3.", vm.OutputText);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_DeletedParagraphAboveAZeroWidthLine_SendsNothing()
@@ -2202,7 +2203,7 @@ public partial class SelfTest
                 Assert.False(vm.IsError, vm.Status);
                 Assert.Equal(before, http.Bodies.Count);
                 Assert.Equal("Satz1.\n\n\n\nSatz3.", vm.OutputText);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     // the main window and Quick Translate each have a coordinator, and both write to one history
@@ -2212,14 +2213,14 @@ public partial class SelfTest
         async (vm, http, history, settings, _) =>
         {
             using var client = new HttpClient(http, disposeHandler: false);
-            using var other = new TranslationCoordinator(new OpenAiCompatibleProvider(client, settings), settings, history) { MaxChunkChars = 40 };
+            using var other = new TranslationCoordinator(new OpenAiCompatibleProvider(client, settings), settings, history) { MaxChunkChars = 40, IsMidnight = true };
             await Translate(vm, LongText);
             await other.TranslateAsync(EditedSecondPart, "en", "de", QualityTier.Standard, _ => { });
             await Translate(vm, EditedSecondPart);
 
             Assert.Equal(7, http.Bodies.Count);
             Assert.Equal("Satz5.\n\nSatz6.\n\nSatz7.", vm.OutputText);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Theory]
     [InlineData("{broken")]

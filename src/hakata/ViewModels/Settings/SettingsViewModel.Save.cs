@@ -144,6 +144,8 @@ public sealed partial class SettingsViewModel
         settings.MaxTokens = LimitMaxTokens ? (int)Math.Clamp(MaxTokens ?? 4096m, 1m, int.MaxValue) : 0;
         settings.ChunkThreshold = ChunkLongInput ? (int)Math.Clamp(ChunkThreshold ?? TextChunker.LongInputThreshold, 500m, 1_000_000m) : 0;
         settings.LocalChunkThreshold = (int)Math.Clamp(LocalChunkThreshold ?? TextChunker.LocalLongInputThreshold, 500m, 1_000_000m);
+        settings.TranslateOnlyChangedCloud = TranslateOnlyChangedCloud;
+        settings.TranslateOnlyChangedLocal = TranslateOnlyChangedLocal;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.CustomHeaders = BuildCustomHeaders();
         settings.CheckUpdatesOnLaunch = About.AutoCheck;

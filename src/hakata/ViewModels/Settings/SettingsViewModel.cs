@@ -62,6 +62,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
     [ObservableProperty] private bool chunkLongInput;
     [ObservableProperty] private decimal? chunkThreshold;
     [ObservableProperty] private decimal? localChunkThreshold;
+    [ObservableProperty] private bool translateOnlyChangedCloud;
+    [ObservableProperty] private bool translateOnlyChangedLocal;
     [ObservableProperty] private string? proxyUrl;
     [ObservableProperty] private bool globalHotkeyEnabled;
     [ObservableProperty] private string globalHotkey = AppSettings.DefaultGlobalHotkey;
@@ -258,7 +260,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         nameof(SaveExtras), nameof(AlternativesCount), nameof(AutoInsights), nameof(AutoInsightsMaxChars),
         nameof(InsightsMaxWords), nameof(InsightsVariantsPerWord), nameof(SelectedInsightExplanationLanguage),
         nameof(Temperature), nameof(LimitMaxTokens), nameof(MaxTokens),
-        nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(LocalChunkThreshold), nameof(ProxyUrl),
+        nameof(ChunkLongInput), nameof(ChunkThreshold), nameof(LocalChunkThreshold),
+        nameof(TranslateOnlyChangedCloud), nameof(TranslateOnlyChangedLocal), nameof(ProxyUrl),
         nameof(GlobalHotkeyEnabled), nameof(GlobalHotkey), nameof(ContextHotkey), nameof(DoubleCopyEnabled), nameof(QuickTranslateProtectSecrets),
         nameof(ProtectSecretsInMainWindow), nameof(SelectedSecretProtectionLevel), nameof(SkipSecretCheckForLocalProviders),
         nameof(SelectedQuickTranslateAction), nameof(QuickTranslatePinByDefault),
@@ -487,6 +490,9 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
 
     /// <summary>No provider on file: the dialog presents itself as first-run setup.</summary>
     public bool IsFirstRun { get; }
+
+    /// <summary>True when the Experimental tab is visible: exclusively in Hakata Midnight builds, after first-run setup.</summary>
+    public bool ShowExperimentalTab => About.IsBeta && !IsFirstRun;
 
     public string WindowTitle => IsFirstRun ? Loc.T("Settings_Title_FirstRun") : Loc.T("Settings_Title");
     public string CancelText => IsFirstRun ? Loc.T("Settings_Cancel_FirstRun") : Loc.T("Settings_Cancel");
@@ -778,11 +784,16 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         : this(settingsService, http, ownsHttp: false, themeApplier, profileSwitcher, languageApplier,
             hotkeyService, getCapabilities, macOsPermissions, isMacOsOverride, desktopIntegration) { }
 
+    internal SettingsViewModel(SettingsService settingsService, HttpClient http, AppMetadata metadata)
+        : this(settingsService, http, ownsHttp: false, themeApplier: null, profileSwitcher: null,
+            languageApplier: null, hotkeyService: null, getCapabilities: null, macOsPermissions: null,
+            isMacOsOverride: null, desktopIntegration: null, appMetadata: metadata) { }
+
     SettingsViewModel(SettingsService settingsService, HttpClient http, bool ownsHttp,
         IThemeApplier? themeApplier, IProfileSwitcher? profileSwitcher, ILanguageApplier? languageApplier,
         GlobalHotkeyService? hotkeyService, Func<LinuxDesktopCapabilities>? getCapabilities,
         IMacOsPermissionService? macOsPermissions, bool? isMacOsOverride,
-        ILinuxDesktopIntegration? desktopIntegration)
+        ILinuxDesktopIntegration? desktopIntegration, AppMetadata? appMetadata = null)
     {
         loading = true;
         this.settingsService = settingsService;
@@ -868,6 +879,8 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         chunkLongInput = settings.ChunkThreshold > 0;
         chunkThreshold = settings.ChunkThreshold > 0 ? Math.Max(500, settings.ChunkThreshold) : TextChunker.LongInputThreshold;
         localChunkThreshold = settings.LocalChunkThreshold;
+        translateOnlyChangedCloud = settings.TranslateOnlyChangedCloud;
+        translateOnlyChangedLocal = settings.TranslateOnlyChangedLocal;
         proxyUrl = settings.ProxyUrl;
         foreach (var header in settings.CustomHeaders ?? [])
             CustomHeaders.Add(new CustomHeaderRow(this, header.Name, header.Value));
@@ -921,7 +934,7 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
         Presets.Items.CollectionChanged += (_, _) => RefreshQuickPresetChoices();
         Presets.PresetCommitted += RefreshQuickPresetChoices;
         Glossary = new GlossaryViewModel(settingsService, m => Say(m), onSaved: ClearFooterError);
-        var metadata = new AppMetadata();
+        var metadata = appMetadata ?? new AppMetadata();
         var initialUpdate = metadata.APILink.Length > 0 &&
                             settingsService.DiscoveredUpdate is { } discovered &&
                             !AboutViewModel.IsSameTag(discovered.Tag, settings.IgnoredUpdateTag)
@@ -935,8 +948,12 @@ public sealed partial class SettingsViewModel : Observable, IDisposable
             SyncDiscoveredUpdate,
             SaveUpdateChannel);
         IsFirstRun = !settings.HasProvider;
-        // first run is provider setup and the About tab is hidden then, so it always opens on Providers
-        settingsTab = IsFirstRun ? 0 : Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+        // first run is provider setup and the About/Experimental tabs are hidden then, so it always opens on Providers
+        var tab = IsFirstRun ? 0 : Math.Clamp(settings.SettingsTab, 0, AppSettings.SettingsTabCount - 1);
+        // ExperimentalTab is hidden outside Hakata Midnight; map index 10 to AboutTab (which held index 10 before ExperimentalTab existed).
+        if (!ShowExperimentalTab && tab == AppSettings.ExperimentalTabIndex)
+            tab = AppSettings.AboutTabIndex;
+        settingsTab = tab;
         // slot picker and update-toggle edits mark the dialog dirty; profiles and presets act and
         // persist immediately, so they never do
         Slots.PropertyChanged += (_, e) =>

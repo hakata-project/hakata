@@ -3000,6 +3000,9 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Voix</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>Expérimental</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>À propos</value>
   </data>
@@ -4810,6 +4813,27 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>Découper automatiquement les textes longs en segments.</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>Fonctionnalités expérimentales</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Fonctionnalités instables en test, disponibles uniquement dans Hakata Midnight. Désactivées par défaut, elles peuvent changer ou disparaître. À utiliser à vos risques et périls.</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Fonctionnalités en test, disponibles uniquement dans les versions Hakata Midnight. Elles se désactivent automatiquement lors du retour à une version stable.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>Traduire uniquement les modifications : modèles cloud</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>Économise des jetons après une modification. Si le modèle ne gère pas cette requête, tout le texte est retraduit et cette modification coûte plus cher.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>Traduire uniquement les modifications : modèles locaux</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>Plus rapide, mais le reste du texte garde son ancienne traduction : le genre des personnages, le tutoiement ou le vouvoiement et les termes peuvent ne plus correspondre.</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>Règle : {0} → {1}</value>

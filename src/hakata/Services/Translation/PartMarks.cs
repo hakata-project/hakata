@@ -76,13 +76,8 @@ sealed partial class PartMarks
         Random.Shared.Shuffle(codes);
 
         // a unit is what has no border inside; when there are more of them than codes, short neighbours are joined
-        for (var maxUnitChars = 1; ; maxUnitChars *= 2)
-        {
-            var units = TextChunker.SplitAtLines(text, maxUnitChars, lead);
-            if (units.Count > codes.Length) continue;
-
-            return new PartMarks(text, units, codes[..units.Count]);
-        }
+        var units = TextChunker.SplitAtLinesAtMost(text, codes.Length, lead);
+        return new PartMarks(text, units, codes[..units.Count]);
     }
 
     /// <summary>The answer so far as the user sees it: as the model wrote it, without the code lines.</summary>

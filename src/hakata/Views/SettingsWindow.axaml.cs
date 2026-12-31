@@ -69,6 +69,7 @@ public partial class SettingsWindow : Window
         viewModel.DiscoveredUpdateChanged += OnDiscoveredUpdateChanged;
         // first run is "Set up your provider": what the build is can wait until a provider is on file
         AboutTab.IsVisible = !viewModel.IsFirstRun;
+        ExperimentalTab.IsVisible = viewModel.ShowExperimentalTab;
         // profiles can change while the dialog is closed (another instance, the picker): reload on
         // open and on subsequent activations off the UI thread; skip the initial Activated that
         // immediately follows Opened so the first open doesn't probe twice
@@ -138,6 +139,7 @@ public partial class SettingsWindow : Window
         ProfilesPageView.DataContext = null;
         PresetsPageView.DataContext = null;
         GlossaryPageView.DataContext = null;
+        ExperimentalPageView.DataContext = null;
         AboutPageView.DataContext = null;
         Content = null;
         if (Application.Current is App { IsTransitioning: true })

@@ -241,10 +241,16 @@ public sealed class AppSettings
     public int MaxTokens { get; set; }
     public int ChunkThreshold { get; set; } = Services.TextChunker.LongInputThreshold;
     public int LocalChunkThreshold { get; set; } = Services.TextChunker.LocalLongInputThreshold;
+    public bool TranslateOnlyChangedCloud { get; set; }
+    public bool TranslateOnlyChangedLocal { get; set; }
 
     /// <summary>The length above which a text for <paramref name="route"/> is split, or 0 when splitting is off.</summary>
     public int ChunkThresholdFor(ProviderRoute route) =>
         SecretGuard.IsLocalEndpoint(route.BaseUrl) ? Math.Min(ChunkThreshold, LocalChunkThreshold) : ChunkThreshold;
+
+    /// <summary>Whether an edited text for <paramref name="route"/> reuses unchanged parts of the previous translation.</summary>
+    public bool TranslateOnlyChangedFor(ProviderRoute route) =>
+        SecretGuard.IsLocalEndpoint(route.BaseUrl) ? TranslateOnlyChangedLocal : TranslateOnlyChangedCloud;
 
     public string ProxyUrl { get; set; } = "";
     public List<CustomHeader> CustomHeaders { get; set; } = [];
@@ -263,7 +269,9 @@ public sealed class AppSettings
     public const double MinSidebarWidth = 150; // the splitter and the settings input clamp to these
     public const double MaxSidebarWidth = 420;
     public double SidebarWidth { get; set; } = DefaultSidebarWidth; // dragged width of the history sidebar
-    public const int SettingsTabCount = 11; // the TabItems of SettingsWindow.axaml
+    public const int ExperimentalTabIndex = 10; // hidden outside Hakata Midnight
+    public const int AboutTabIndex = 11;
+    public const int SettingsTabCount = 12; // the TabItems of SettingsWindow.axaml
     public const string AnyOtherLanguageIso = "*";
     public int SettingsTab { get; set; } // the tab the settings dialog opens on, remembered across runs
     public bool OnboardingCompleted { get; set; } // true once the user completes or skips the first-run wizard

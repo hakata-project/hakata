@@ -122,6 +122,7 @@ public sealed class TranslationCoordinator(
 
     internal int? ChunkThreshold { get; set; }
     internal int? MaxChunkChars { get; set; }
+    internal bool? IsMidnight { get; set; }
 
     public Task<string> TranslateContextAsync(
         string text, string from, string to, QualityTier tier,
@@ -433,6 +434,16 @@ public sealed class TranslationCoordinator(
             .Where(part => !TextRules.HasNothingToTranslate(part.Source))
             .Select(part => part.Source)
             .ToList();
+        // A whole-text unsplit run (e.g. cloud edit reuse off) stores one part covering previousText;
+        // split it into bounded line units so a later version still recognizes it as the newest run of the document.
+        if (finished.Count == 1 && finished[0] == previousText)
+        {
+            var units = TextChunker.SplitAtLinesAtMost(previousText, maxUnits: 128)
+                .Select(unit => unit.Text)
+                .Where(unit => !TextRules.HasNothingToTranslate(unit))
+                .ToList();
+            if (units.Count > 1) finished = units;
+        }
         var finishedChars = finished.Sum(source => (long)source.Length);
         if (finishedChars == 0) return false;
         var matchedChars = TextChunker.MatchedCharsInOrder(text, maxChunkChars, finished);
@@ -445,7 +456,7 @@ public sealed class TranslationCoordinator(
         runs.Find(run => MatchesHalfOfFinished(run.Text, run.Parts, text, maxChunkChars));
 
     /// <summary>The parts of the newest run of this document that can be reused for this text.</summary>
-    static List<DoneChunk> ReusableFromNewest(PartedRun? newest, string text)
+    static List<DoneChunk> ReusableFromNewest(PartedRun? newest, string text, bool reuseEdited)
     {
         if (newest is null) return [];
         if (newest.Text == text)
@@ -453,8 +464,8 @@ public sealed class TranslationCoordinator(
             // translating a completed text again asks for another version of it
             return newest.IsCompleted ? [] : [.. newest.Parts];
         }
-        // an edited text: reuse only complete parts from the latest version
-        return [.. newest.Parts.Where(part => part.IsComplete)];
+        // an edited text: reuse only complete parts from the latest version, when enabled
+        return reuseEdited ? [.. newest.Parts.Where(part => part.IsComplete)] : [];
     }
 
     /// <summary>True when every stored place sits inside its text in non-overlapping source and output order and
@@ -543,14 +554,19 @@ public sealed class TranslationCoordinator(
             var threshold = ChunkThreshold ?? settings.ChunkThresholdFor(mainRoute);
             var maxChunkChars = MaxChunkChars ?? TextChunker.MaxChunkCharsFor(threshold);
             var mustSplit = threshold > 0 && text.Length > threshold;
-            // small local models drop the code lines, and their chunks are small already
-            var canMark = !SecretGuard.IsLocalEndpoint(mainRoute.BaseUrl);
+            var isLocal = SecretGuard.IsLocalEndpoint(mainRoute.BaseUrl);
+            var isMidnight = IsMidnight ?? AppMetadata.IsCurrentBeta;
+            // captured at the start of the run, like route and options; experimental reuse runs only in Hakata Midnight
+            var reuseEdited = isMidnight && settings.TranslateOnlyChangedFor(mainRoute);
+            // small local models drop the code lines, and their chunks are small already;
+            // when edit reuse is off, cloud models send plain unmarked requests too
+            var canMark = reuseEdited && !isLocal;
             LongRunKey? key = null;
             PartedRun? newestRun = null;
             List<DoneChunk> reusable = [];
             IReadOnlyList<TextChunk> chunks = [new TextChunk(text, "")];
             int?[] matchedParts = [null];
-            if (mustSplit || canMark && text.Length > TextChunker.MarkedPieceChars)
+            if (mustSplit || !isLocal && text.Length > TextChunker.MarkedPieceChars)
             {
                 key = new LongRunKey(resolvedFrom, to, Prompts.TranslateSystem(resolvedFrom, to, effectiveOptions, tier),
                     effectiveOptions.ReferenceText, mainRoute.BaseUrl, mainRoute.Model, mainRoute.Effort,
@@ -597,11 +613,14 @@ public sealed class TranslationCoordinator(
                     }
                 }
 
-                reusable = ReusableFromNewest(newestRun, text);
+                reusable = ReusableFromNewest(newestRun, text, reuseEdited);
 
-                // the gaps of a text that fits one request fit one request too
-                var gapChars = mustSplit ? maxChunkChars : text.Length;
-                (chunks, matchedParts) = TextChunker.SplitAroundInOrder(text, gapChars, reusable.ConvertAll(done => done.Source));
+                if (mustSplit || reusable.Count > 0)
+                {
+                    // the gaps of a text that fits one request fit one request too
+                    var gapChars = mustSplit ? maxChunkChars : text.Length;
+                    (chunks, matchedParts) = TextChunker.SplitAroundInOrder(text, gapChars, reusable.ConvertAll(done => done.Source));
+                }
             }
 
             // every request takes the route of the start: the settings can change during a long run

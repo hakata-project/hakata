@@ -3000,6 +3000,9 @@
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>音色</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>实验性功能</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>关于</value>
   </data>
@@ -4810,6 +4813,27 @@
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>自动将较长文本分段翻译以保证速度和完整性。</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>实验性功能</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>仅在 Hakata Midnight 中可用的不稳定测试功能。默认关闭，可能会调整或移除。请自行承担使用风险。</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>仅在 Hakata Midnight 构建中可用的测试功能。切换回稳定版时会自动关闭。</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>仅翻译修改部分：云端模型</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>修改后可节省 token。如果模型无法处理这类请求，会重新翻译整段文本，该次修改的费用会更高。</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>仅翻译修改部分：本地模型</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>速度更快，但其余内容仍保留旧译文：人物性别、称呼敬语和术语可能前后不一致。</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>规则：{0} → {1}</value>

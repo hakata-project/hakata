@@ -3000,6 +3000,9 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Stimme</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>Experimentell</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>Über</value>
   </data>
@@ -4810,6 +4813,27 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>Lange Eingaben automatisch in Abschnitte aufteilen.</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>Experimentelle Funktionen</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Instabile Funktionen im Test, nur in Hakata Midnight verfügbar. Standardmäßig aus, können sich ändern oder entfallen. Nutzung auf eigene Gefahr.</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Funktionen in der Erprobung, die nur in Hakata-Midnight-Builds verfügbar sind. Bei der Rückkehr zu einer stabilen Version werden sie automatisch deaktiviert.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>Nur Änderungen übersetzen: Cloud-Modelle</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>Spart Tokens nach einer Bearbeitung. Wenn das Modell mit einer solchen Anfrage nicht zurechtkommt, wird der gesamte Text neu übersetzt, und diese Bearbeitung wird teurer.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>Nur Änderungen übersetzen: lokale Modelle</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>Schneller, aber der übrige Text bleibt in der alten Übersetzung: Geschlecht von Figuren, Anrede mit „du“ oder „Sie“ und Begriffe stimmen möglicherweise nicht überein.</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>Regel: {0} → {1}</value>

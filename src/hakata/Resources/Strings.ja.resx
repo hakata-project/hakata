@@ -3000,6 +3000,9 @@
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>音声 (ボイス)</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>実験的機能</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>情報</value>
   </data>
@@ -4810,6 +4813,27 @@
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>長いテキストを自動的に分割して翻訳します。</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>実験的機能</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Hakata Midnight でのみ使えるテスト中の不安定な機能です。既定ではオフで、変更または削除される場合があります。自己責任でご利用ください。</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Hakata Midnight ビルドでのみ利用できる試験中の機能です。安定版に戻すと自動的にオフになります。</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>変更箇所のみ翻訳: クラウドモデル</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>編集後のトークン消費を抑えます。モデルがこのリクエストに対応できない場合、全文を翻訳し直すため、その編集のコストは高くなります。</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>変更箇所のみ翻訳: ローカルモデル</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>高速ですが、他の部分は前の翻訳のまま残るため、登場人物の性別、敬称や口調、用語が一致しなくなる場合があります。</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>ルール: {0} → {1}</value>

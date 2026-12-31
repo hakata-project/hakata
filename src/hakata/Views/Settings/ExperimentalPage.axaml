@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Hakata.Controls"
+             xmlns:loc="using:Hakata.Infrastructure"
+             xmlns:vm="using:Hakata.ViewModels"
+             x:Class="Hakata.Views.Settings.ExperimentalPage"
+             x:DataType="vm:SettingsViewModel"
+             x:CompileBindings="True">
+  <Grid RowDefinitions="Auto,*">
+    <c:SettingsPageHeader Grid.Row="0"
+                          Title="{loc:Tr Settings_Experimental_Title}"
+                          Subtitle="{loc:Tr Settings_Experimental_Subtitle}"
+                          HelpExplanation="{loc:Tr Settings_Experimental_Help}"/>
+
+    <ScrollViewer Grid.Row="1" Classes="page">
+      <StackPanel Spacing="12">
+        <c:SettingsSection Icon="TextBoxMultipleOutline"
+                           Header="{loc:Tr Settings_Translation_LongTexts_Header}"
+                           Spacing="10">
+          <StackPanel Spacing="10">
+            <c:SettingsRow x:Name="TranslateOnlyChangedCloudRow"
+                           Title="{loc:Tr Settings_Translation_OnlyChangedCloud_Title}"
+                           Description="{loc:Tr Settings_Translation_OnlyChangedCloud_Desc}">
+              <ToggleSwitch x:Name="TranslateOnlyChangedCloudToggle"
+                            IsChecked="{Binding TranslateOnlyChangedCloud, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Translation_OnlyChangedCloud_Title}"/>
+            </c:SettingsRow>
+
+            <c:SettingsRow x:Name="TranslateOnlyChangedLocalRow"
+                           Title="{loc:Tr Settings_Translation_OnlyChangedLocal_Title}"
+                           Description="{loc:Tr Settings_Translation_OnlyChangedLocal_Desc}"
+                           IsVisible="{Binding ChunkLongInput}"
+                           ShowDivider="True">
+              <ToggleSwitch x:Name="TranslateOnlyChangedLocalToggle"
+                            IsChecked="{Binding TranslateOnlyChangedLocal, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Tr Settings_Translation_OnlyChangedLocal_Title}"/>
+            </c:SettingsRow>
+          </StackPanel>
+        </c:SettingsSection>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

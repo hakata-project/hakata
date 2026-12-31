@@ -118,6 +118,10 @@
         <s:SecurityPage x:Name="SecurityPageView"/>
       </c:NavTabItem>
 
+      <c:NavTabItem x:Name="ExperimentalTab" Icon="FlaskOutline" Label="{loc:Tr Settings_Tab_Experimental}">
+        <s:ExperimentalPage x:Name="ExperimentalPageView"/>
+      </c:NavTabItem>
+
       <c:NavTabItem x:Name="AboutTab" Icon="InformationOutline" Label="{loc:Tr Settings_Tab_About}">
         <s:AboutPage x:Name="AboutPageView"/>
       </c:NavTabItem>

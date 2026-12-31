@@ -63,12 +63,13 @@ public partial class SelfTest
         };
 
     static Task WithMarks(Func<string, CancellationToken, Task<HttpResponseMessage>> answer,
-        Func<TranslateViewModel, CostsHandler, History, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null) =>
+        Func<TranslateViewModel, CostsHandler, History, TranslationCoordinator, Task> body, Action<AppSettings>? setup = null,
+        bool? isMidnight = true) =>
         WithCosts(answer, (vm, http, history, _, coordinator) =>
         {
             coordinator.MaxChunkChars = null;
             return body(vm, http, history, coordinator);
-        }, s => { s.Transliteration = false; setup?.Invoke(s); });
+        }, s => { s.Transliteration = false; s.TranslateOnlyChangedCloud = true; setup?.Invoke(s); }, isMidnight: isMidnight);
 
     [Fact]
     public Task Costs_Marks_FirstTranslationIsOneRequestAndShowsNoMarker() => WithMarks(Echo(),
@@ -263,7 +264,7 @@ public partial class SelfTest
                 await vm.TranslateAsync(); // what the Retry button runs
 
                 Assert.Equal("Satz1.\n\nSatz2.\n\nSatz3.", Assert.Single(history.Entries).Output);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Theory]
@@ -456,7 +457,7 @@ public partial class SelfTest
             var fence = user[1..user.IndexOf('>')];
             Assert.Equal(Prompts.SourceRecord(text, "de", fence), user);
             Assert.Contains("Paragraph 1. ", SourceOf(http.Bodies[^1]));
-        }, s => { s.Providers[0].BaseUrl = LocalUrl; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; });
+        }, s => { s.Providers[0].BaseUrl = LocalUrl; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; s.TranslateOnlyChangedLocal = true; });
 
     [Fact]
     public Task Costs_Marks_AnEditAfterARestartSendsOnlyItsPart() => WithRestarts(Echo(),
@@ -590,6 +591,6 @@ public partial class SelfTest
                     coordinator.TranslateAsync(start + lastParagraph, "en", "de", QualityTier.Standard, _ => { }));
 
                 Assert.Equal("Satz1.\n\nSatz2.\n\nSatz3.", Assert.Single(history.Entries).Output);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 }

@@ -2083,6 +2083,6 @@ public partial class SelfTest
 
             Assert.Equal(edited, vm.OutputText);
             Assert.Equal(5, http.Bodies.Count);
-        }, s => { s.Transliteration = false; s.ChunkThreshold = 40; });
+        }, s => { s.Transliteration = false; s.ChunkThreshold = 40; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
 }

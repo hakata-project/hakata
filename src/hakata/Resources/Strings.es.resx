@@ -3000,6 +3000,9 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="Settings_Speech_Voice_Title" xml:space="preserve">
     <value>Voz</value>
   </data>
+  <data name="Settings_Tab_Experimental" xml:space="preserve">
+    <value>Experimental</value>
+  </data>
   <data name="Settings_Tab_About" xml:space="preserve">
     <value>Acerca de</value>
   </data>
@@ -4810,6 +4813,27 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   </data>
   <data name="Settings_Translation_LongTexts_Desc" xml:space="preserve">
     <value>Dividir automáticamente textos largos en fragmentos.</value>
+  </data>
+  <data name="Settings_Experimental_Title" xml:space="preserve">
+    <value>Funciones experimentales</value>
+  </data>
+  <data name="Settings_Experimental_Subtitle" xml:space="preserve">
+    <value>Funciones inestables en prueba, disponibles solo en Hakata Midnight. Desactivadas por defecto, pueden cambiar o desaparecer. Úsalas bajo tu propia responsabilidad.</value>
+  </data>
+  <data name="Settings_Experimental_Help" xml:space="preserve">
+    <value>Funciones en prueba, disponibles solo en compilaciones de Hakata Midnight. Se desactivan automáticamente al volver a una versión estable.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Title" xml:space="preserve">
+    <value>Traducir solo los cambios: modelos en la nube</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedCloud_Desc" xml:space="preserve">
+    <value>Ahorra tokens tras una edición. Si el modelo no puede con este tipo de solicitud, se vuelve a traducir todo el texto y esa edición resulta más cara.</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Title" xml:space="preserve">
+    <value>Traducir solo los cambios: modelos locales</value>
+  </data>
+  <data name="Settings_Translation_OnlyChangedLocal_Desc" xml:space="preserve">
+    <value>Es más rápido, pero el resto del texto conserva la traducción anterior: pueden no coincidir el género de los personajes, el trato de «tú» o «usted» y los términos.</value>
   </data>
   <data name="VM_Translate_RuleRouted" xml:space="preserve">
     <value>Regla: {0} → {1}</value>

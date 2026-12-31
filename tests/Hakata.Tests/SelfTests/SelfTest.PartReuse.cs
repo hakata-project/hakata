@@ -343,7 +343,7 @@ public partial class SelfTest
             var places = outcome.Entry.Parts!.Places;
             Assert.All(places, place => Assert.Equal(text.Substring(place.SourceStart, place.SourceLength),
                 outcome.Entry.Output.Substring(place.OutputStart, place.OutputLength)));
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_AModelChangedDuringARunLeavesItOnOneModel()
@@ -362,7 +362,7 @@ public partial class SelfTest
 
                 Assert.Equal(3, http.Bodies.Count);
                 Assert.All(http.Bodies, body => Assert.Contains("\"model\":\"cheap\"", body));
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Fact]
@@ -376,7 +376,7 @@ public partial class SelfTest
             await Translate(vm, EditedSecondPart);
 
             Assert.Equal(6, http.Bodies.Count);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Theory]
     [InlineData("他说。”", "“好。”", "他说。”“好。”")]
@@ -445,6 +445,60 @@ public partial class SelfTest
 
         Assert.True(pieces.Count > 1);
         Assert.All(pieces, piece => Assert.EndsWith(lines.Split('\n')[1], piece.Text));
+    }
+
+    [Fact]
+    public void Split_KeepsQuoteAndSpeechTagTogetherWhenFallingBackToSentences()
+    {
+        // A lowercase continuation after the speech tag keeps the quote+tag glued into an oversized level-1 unit,
+        // forcing CollectUnits into level 2 (SentenceBreakRegex). The lead sentence leaves room in chunk 1 for the
+        // quote line alone, but not for the quote+tag pair together.
+        const string enPair = "\"Where are you going?\"\nJohn asked.";
+        var enLead = "A short lead sentence ends here."; // 32 chars; 32 + 1 + 22 = 55 <= 65, 32 + 1 + 34 = 67 > 65
+        var enText = enLead + "\n" + enPair + "\n" + string.Join('\n', Enumerable.Range(1, 3).Select(i =>
+            $"wrapped lowercase continuation {i} with extra words here."));
+        var enChunks = TextChunker.Split(enText, maxChunkChars: 65);
+        Assert.True(enChunks.Count > 1);
+        Assert.Equal(enText, Reconstruct(enChunks));
+        Assert.Contains(enChunks, c => c.Text.Contains(enPair, StringComparison.Ordinal));
+
+        const string jaPair = "「どこへ行くの？」\nと彼女は聞いた。";
+        var jaLead = new string('あ', 43) + "。"; // 44 chars; 44 + 9 = 53 <= 56, 44 + 18 = 62 > 56
+        var jaText = jaLead + jaPair + "\nさらに続く長い説明文の行がここにもあり、まだ続いていきます。さらに続く長い説明文の行です。";
+        var jaChunks = TextChunker.Split(jaText, maxChunkChars: 56);
+        Assert.True(jaChunks.Count > 1);
+        Assert.Equal(jaText, Reconstruct(jaChunks));
+        Assert.Contains(jaChunks, c => c.Text.Contains(jaPair, StringComparison.Ordinal));
+
+        // Consecutive quotes inside an oversized block may still split between the two quotes.
+        var quoteLead = "A short preceding sentence that ends right here."; // 48 chars; 48 + 1 + 8 = 57 <= 58, 48 + 1 + 18 = 67 > 58
+        var consecutive = quoteLead + "\n\"First?\"\n\"Second.\"\nlowercase follow up line right after the quotes and even more words.";
+        var quoteChunks = TextChunker.Split(consecutive, maxChunkChars: 58);
+        Assert.True(quoteChunks.Count > 1);
+        Assert.Equal(consecutive, Reconstruct(quoteChunks));
+        Assert.EndsWith("\"First?\"", quoteChunks[0].Text);
+        Assert.StartsWith("\"Second.\"", quoteChunks[1].Text);
+
+        // On the same line (no line break), a closing quote followed by narration still splits at the sentence end.
+        var sameLine = "\"Short quote.\" Then he walked slowly down the corridor past closed doors."; // 14 + 1 + 58 = 73 > 60
+        var sameLineChunks = TextChunker.Split(sameLine, maxChunkChars: 60);
+        Assert.True(sameLineChunks.Count > 1);
+        Assert.Equal(sameLine, Reconstruct(sameLineChunks));
+        Assert.Equal("\"Short quote.\"", sameLineChunks[0].Text);
+        Assert.Equal("Then he walked slowly down the corridor past closed doors.", sameLineChunks[1].Text);
+    }
+
+    [Fact]
+    public void SplitAtLinesAtMost_BoundsUnitCountAndReconstructs()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 30).Select(i => $"Sentence {i} ends here."));
+        Assert.True(TextChunker.SplitAtLines(text, 1).Count > 5);
+
+        var units = TextChunker.SplitAtLinesAtMost(text, maxUnits: 5);
+
+        Assert.InRange(units.Count, 1, 5);
+        Assert.Equal(text, Reconstruct(units));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TextChunker.SplitAtLinesAtMost(text, maxUnits: 0));
     }
 
     // a play or a chat in German, where “ closes a quote
@@ -646,7 +700,7 @@ public partial class SelfTest
             Assert.Equal(3, http.Bodies.Count);
             Assert.Equal((atStart ? "\n\n" : "") + Translated(LongText) + (atEnd ? "\n\n" + (isHidden ? "" : line) : ""), outcome.Entry.Output);
             Assert.Single(history.Entries);
-        }, LongTranslations);
+        }, LongTranslations, isMidnight: true);
 
     [Fact]
     public Task Costs_AFailureBehindALineWithNothingToTranslate_KeepsWhatIsPaid()
@@ -665,7 +719,7 @@ public partial class SelfTest
 
                 Assert.Equal(4, http.Bodies.Count);
                 Assert.Equal("\n\n" + Translated(LongText), vm.OutputText);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     [Fact]
@@ -689,7 +743,7 @@ public partial class SelfTest
 
                 Assert.Equal(5, http.Bodies.Count);
                 Assert.Equal("\n\n" + Translated(LongText.Replace("Second", "Another")), vm.OutputText);
-            }, LongTranslations);
+            }, LongTranslations, isMidnight: true);
     }
 
     // ---- two answers joined inside a line ---------------------
@@ -803,93 +857,110 @@ public partial class SelfTest
         int requestsUntilTrouble = -1;
         bool isStop;
         bool isTroubled;
+        bool stepIsLocal;
+        bool stepReuseEdited;
 
-        public Task Run() => WithRestarts(Answer, async (start, http, settings) =>
+        public Task Run()
         {
-            var isLocal = random.Next(4) == 0;
-            settings.ChunkThreshold = Pick(2_000, 3_000, 20_000);
-            if (isLocal)
+            var isMidnight = random.Next(4) != 0;
+            return WithRestarts(Answer, async (start, http, settings) =>
             {
-                settings.Providers[0].BaseUrl = LocalUrl;
-                settings.LocalChunkThreshold = Pick(900, 1_500, 2_500);
-            }
-            var documents = new[] { new Document(NewDocument(isLocal)), new Document(NewDocument(isLocal)) };
-            using var secondHttp = new HttpClient(http, disposeHandler: false);
-            var api = new OpenAiCompatibleProvider(secondHttp, settings);
-            TranslationCoordinator? second = null;
-            var launch = Started();
-            try
-            {
-                for (var step = 0; step < 10; step++)
+                var isLocal = random.Next(4) == 0;
+                settings.ChunkThreshold = Pick(2_000, 3_000, 20_000);
+                settings.TranslateOnlyChangedCloud = random.Next(2) == 0;
+                settings.TranslateOnlyChangedLocal = random.Next(2) == 0;
+                if (isLocal)
                 {
-                    var document = documents[random.Next(4) == 0 ? 1 : 0];
-                    for (var edits = random.Next(3); edits > 0; edits--) Edit(document, settings, isLocal);
-                    if (random.Next(5) == 0)
-                    {
-                        launch = Started();
-                        log.Add("restart");
-                    }
-
-                    var text = string.Join(document.NewLine, document.Lines).Trim();
-                    if (TextRules.HasNothingToTranslate(text)) continue;
-                    var trouble = random.Next(5);
-                    requestsUntilTrouble = trouble < 2 ? random.Next(3) : -1;
-                    isStop = trouble == 0;
-                    isTroubled = false;
-                    // another window on the same history; only the first one has a Stop button
-                    var isSecond = !isStop && random.Next(4) == 0;
-                    log.Add($"translate {(document == documents[0] ? 'A' : 'B')} ({text.Length}){(isSecond ? " in the second window" : "")}");
-                    var where = $"seed {seed}, step {step}: {string.Join(", ", log)}";
-
-                    string output;
-                    if (isSecond)
-                    {
-                        second ??= new TranslationCoordinator(api, settings, launch.History);
-                        var shown = "";
-                        try
-                        {
-                            output = (await second.TranslateAsync(text, "en", "de", QualityTier.Standard, soFar => shown = soFar)).Entry.Output;
-                        }
-                        catch (Exception) when (isTroubled)
-                        {
-                            output = shown;
-                        }
-                    }
-                    else
-                    {
-                        launch.Vm.InputText = text;
-                        var run = launch.Vm.TranslateAsync();
-                        if (isStop)
-                        {
-                            await UntilTrue(() => isTroubled || run.IsCompleted);
-                            if (isTroubled) launch.Vm.StopCommand.Execute(null);
-                        }
-                        await run;
-                        await launch.Vm.WhenIdleAsync();
-                        if (!isTroubled) Assert.False(launch.Vm.IsError, $"{where}: {launch.Vm.Status}");
-                        output = launch.Vm.OutputText;
-                    }
-
-                    log.Add(isTroubled ? isStop ? "stopped" : "failed" : "done");
-                    Check(output, text, Prefix(settings.Temperature), isTroubled, where);
-                    CheckPlaces(launch.History, where);
-                    document.Versions.Add([.. document.Lines]);
+                    settings.Providers[0].BaseUrl = LocalUrl;
+                    settings.LocalChunkThreshold = Pick(900, 1_500, 2_500);
                 }
-            }
-            finally
-            {
-                second?.Dispose();
-            }
+                log.Add(isMidnight ? "midnight" : "stable");
+                var documents = new[] { new Document(NewDocument(isLocal)), new Document(NewDocument(isLocal)) };
+                using var secondHttp = new HttpClient(http, disposeHandler: false);
+                var api = new OpenAiCompatibleProvider(secondHttp, settings);
+                TranslationCoordinator? second = null;
+                var launch = Started();
+                try
+                {
+                    for (var step = 0; step < 10; step++)
+                    {
+                        var document = documents[random.Next(4) == 0 ? 1 : 0];
+                        for (var edits = random.Next(3); edits > 0; edits--) Edit(document, settings, isLocal);
+                        if (random.Next(5) == 0)
+                        {
+                            if (isLocal) settings.TranslateOnlyChangedLocal = !settings.TranslateOnlyChangedLocal;
+                            else settings.TranslateOnlyChangedCloud = !settings.TranslateOnlyChangedCloud;
+                            log.Add($"onlyChanged={(isLocal ? settings.TranslateOnlyChangedLocal : settings.TranslateOnlyChangedCloud)}");
+                        }
+                        if (random.Next(5) == 0)
+                        {
+                            launch = Started();
+                            log.Add("restart");
+                        }
 
-            Launch Started()
-            {
-                second?.Dispose();
-                second = null;
-                var started = start();
-                started.Coordinator.MaxChunkChars = null;
-                return started;
-            }
-        });
+                        var text = string.Join(document.NewLine, document.Lines).Trim();
+                        if (TextRules.HasNothingToTranslate(text)) continue;
+                        stepIsLocal = isLocal;
+                        stepReuseEdited = isMidnight && (isLocal ? settings.TranslateOnlyChangedLocal : settings.TranslateOnlyChangedCloud);
+                        var trouble = random.Next(5);
+                        requestsUntilTrouble = trouble < 2 ? random.Next(3) : -1;
+                        isStop = trouble == 0;
+                        isTroubled = false;
+                        // another window on the same history; only the first one has a Stop button
+                        var isSecond = !isStop && random.Next(4) == 0;
+                        log.Add($"translate {(document == documents[0] ? 'A' : 'B')} ({text.Length}){(isSecond ? " in the second window" : "")}");
+                        var where = $"seed {seed}, step {step}: {string.Join(", ", log)}";
+
+                        string output;
+                        if (isSecond)
+                        {
+                            second ??= new TranslationCoordinator(api, settings, launch.History) { IsMidnight = isMidnight };
+                            var shown = "";
+                            try
+                            {
+                                output = (await second.TranslateAsync(text, "en", "de", QualityTier.Standard, soFar => shown = soFar)).Entry.Output;
+                            }
+                            catch (Exception) when (isTroubled)
+                            {
+                                output = shown;
+                            }
+                        }
+                        else
+                        {
+                            launch.Vm.InputText = text;
+                            var run = launch.Vm.TranslateAsync();
+                            if (isStop)
+                            {
+                                await UntilTrue(() => isTroubled || run.IsCompleted);
+                                if (isTroubled) launch.Vm.StopCommand.Execute(null);
+                            }
+                            await run;
+                            await launch.Vm.WhenIdleAsync();
+                            if (!isTroubled) Assert.False(launch.Vm.IsError, $"{where}: {launch.Vm.Status}");
+                            output = launch.Vm.OutputText;
+                        }
+
+                        log.Add(isTroubled ? isStop ? "stopped" : "failed" : "done");
+                        Check(output, text, Prefix(settings.Temperature), isTroubled, where);
+                        CheckPlaces(launch.History, where);
+                        document.Versions.Add([.. document.Lines]);
+                    }
+                }
+                finally
+                {
+                    second?.Dispose();
+                }
+
+                Launch Started()
+                {
+                    second?.Dispose();
+                    second = null;
+                    var started = start();
+                    started.Coordinator.MaxChunkChars = null;
+                    return started;
+                }
+            }, isMidnight: isMidnight);
+        }
 
         // what is shown after a stop or a failure is the beginning of the translation
         void Check(string output, string text, char prefix, bool isPartial, string where)
@@ -929,7 +1000,7 @@ public partial class SelfTest
                     output = output[..from] + replacement + output[after..];
                 }
             }
-            var (expected, actual) = (Lines(Translation(text, prefix)), Lines(output));
+            var (expected, actual) = (Lines(Translation(text, prefix, splitListItems: true)), Lines(output));
             if (isPartial)
             {
                 if (expected.StartsWith(actual.TrimEnd(), StringComparison.Ordinal)) return;
@@ -957,7 +1028,7 @@ public partial class SelfTest
                     var output = entry.OriginalOutput.Substring(place.OutputStart, place.OutputLength);
                     if (output.Contains("~f")) continue;
                     var prefix = Regex.IsMatch(output, @"\by\w") ? 'y' : 'z';
-                    Assert.True(Lines(Translation(source, prefix)).Trim() == Lines(output).Trim(),
+                    Assert.True(Lines(Translation(source, prefix, splitListItems: true)).Trim() == Lines(output).Trim(),
                         $"{where}: a stored pair does not match\n--- source\n{source}\n--- translation\n{output}");
                 }
             }
@@ -968,7 +1039,7 @@ public partial class SelfTest
 
         static char Prefix(double temperature) => temperature > 0.5 ? 'y' : 'z';
 
-        internal static string Translation(string source, char prefix)
+        internal static string Translation(string source, char prefix, bool splitListItems = false)
         {
             var words = Regex.Matches(source, @"(?<!\[\[\w*)\w+(?!\w*\]\])").ToList();
             var plain = Regex.Replace(source, "[\u200B\uFEFF]", " "); // a line of them is blank, the places stay
@@ -983,7 +1054,9 @@ public partial class SelfTest
                 var its = Regex.Match(word.Value, @"s(\d+)z?$").Groups[1].Value;
                 // a quote and the speech tag on its next line are one sentence
                 var isEnded = between.IndexOfAny(['.', '!', '?', '。', '？']) >= 0 && !Regex.IsMatch(between, @"^\?""\r?\n *$");
-                if (its != number || isEnded || Regex.IsMatch(between, @"\n\s*\n"))
+                var isNextListItem = splitListItems && sentence.Count > 0 && between.Contains('\n')
+                    && LineStartsListItem(plain, end - 1) && LineStartsListItem(plain, word.Index);
+                if (its != number || isEnded || isNextListItem || Regex.IsMatch(between, @"\n\s*\n"))
                     Flush();
                 sentence.Add(word);
                 number = its;
@@ -991,6 +1064,14 @@ public partial class SelfTest
             }
             Flush();
             return TextRules.StripHidden(result.Append(source, copied, source.Length - copied).ToString());
+
+            static bool LineStartsListItem(string text, int at)
+            {
+                var lineStart = text.LastIndexOf('\n', at) + 1;
+                var lineEnd = text.IndexOf('\n', at);
+                var line = lineEnd < 0 ? text[lineStart..] : text[lineStart..lineEnd];
+                return TextChunker.ListItemRegex().IsMatch(line);
+            }
 
             void Flush()
             {
@@ -1007,6 +1088,11 @@ public partial class SelfTest
         {
             var isFirstEdit = IsEditFirstRequest(body);
             var isSecondEdit = IsEditSecondRequest(body);
+            if (stepIsLocal || !stepReuseEdited)
+            {
+                Assert.False(isFirstEdit, "unexpected B1 edit request when edit reuse is off or local");
+                Assert.False(isSecondEdit, "unexpected R4 edit request when edit reuse is off or local");
+            }
             var prefix = Prefix(JsonDocument.Parse(body).RootElement.GetProperty("temperature").GetDouble());
 
             if (isSecondEdit)
@@ -1033,7 +1119,7 @@ public partial class SelfTest
                 var nonce = NonceOfRequest(body);
                 var srcUnits = ParseCodeBlocks(ExtractTagBlock(user, $"source_text-{nonce}"));
                 var missing = MissingCodesOf(user);
-                var b1Answer = string.Join("\n\n", missing.Select(code => $"[[{code}]]\n" + Translation(srcUnits[code], prefix)));
+                var b1Answer = string.Join("\n\n", missing.Select(code => $"[[{code}]]\n" + Translation(srcUnits[code], prefix, splitListItems: true)));
                 if (requestsUntilTrouble >= 0 && requestsUntilTrouble-- == 0)
                 {
                     isTroubled = true;
@@ -1047,7 +1133,9 @@ public partial class SelfTest
 
             var sent = SourceOf(body);
             Assert.False(TextRules.HasNothingToTranslate(sent), "a request with nothing to translate");
-            var answer = Translation(sent, prefix);
+            if (stepIsLocal || !stepReuseEdited)
+                Assert.False(sent.Split('\n').Any(line => IsMarkLine(line.TrimEnd('\r'))), "unexpected part mark when edit reuse is off or local");
+            var answer = Translation(sent, prefix, splitListItems: true);
             if (requestsUntilTrouble >= 0 && requestsUntilTrouble-- == 0)
             {
                 isTroubled = true;
@@ -1071,7 +1159,7 @@ public partial class SelfTest
             if (isFaulty)
             {
                 var source = Regex.Replace(sent.Replace("\r", ""), @"\[\[\w{3}\]\]\n", "");
-                faults.Add((source, Regex.Replace(spoiled, @"\[\[\w{3}\]\](\n|$)?", ""), Translation(source, prefix)));
+                faults.Add((source, Regex.Replace(spoiled, @"\[\[\w{3}\]\](\n|$)?", ""), Translation(source, prefix, splitListItems: true)));
             }
             return spoiled;
         }

@@ -124,7 +124,7 @@ public partial class SelfTest
             var fence = user[1..user.IndexOf('>')];
             Assert.Equal(Prompts.SourceRecord(text, "de", fence), user);
             Assert.DoesNotContain("code line", body);
-        }, s => { s.Providers[0].BaseUrl = url; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; });
+        }, s => { s.Providers[0].BaseUrl = url; s.ChunkThreshold = 20_000; s.LocalChunkThreshold = 20_000; if (kind == "local") s.TranslateOnlyChangedLocal = true; });
 
     [Fact]
     public void PartCodes_ALineEndingInAYearIsNoPartOfTheListBehindIt()

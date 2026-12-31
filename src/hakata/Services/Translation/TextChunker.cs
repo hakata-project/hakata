@@ -75,6 +75,18 @@ public static partial class TextChunker
         return rest.Length > 0 && enders.Contains(rest[^1]);
     }
 
+    static bool IsQuoteBeforeSpeechTag(ReadOnlySpan<char> before, ReadOnlySpan<char> after)
+    {
+        // at the end of a line “ can only close, elsewhere it also opens a quote
+        const string marks = ClosingMarks + "“]" + AmbiguousMarks;
+        var trimmed = before.TrimEnd();
+        var ended = trimmed.TrimEnd(marks);
+        var closing = trimmed[ended.Length..];
+        if (!closing.ContainsAny(ClosingQuotes)) return false;
+        var next = after.TrimStart();
+        return !next.IsEmpty && !OpeningQuotes.Contains(next[0]);
+    }
+
     /// <summary>Whether a new sentence begins on <paramref name="nextLine"/>: <paramref name="line"/> ends one, not with
     /// a dot behind a digit, as dates have, unless a list item follows, and the first letter or digit that follows is no
     /// lowercase letter. A quote can go on in its speech tag, which a model may put in front of it: behind one, only
@@ -87,8 +99,7 @@ public static partial class TextChunker
 
         var ended = line.AsSpan().TrimEnd().TrimEnd(marks);
         if (ended is [.., var digit, '.'] && char.IsDigit(digit) && !ListItemRegex().IsMatch(nextLine)) return false;
-        var closing = line.AsSpan().TrimEnd()[ended.Length..];
-        if (closing.ContainsAny(ClosingQuotes) && nextLine.AsSpan().TrimStart().IndexOfAny(OpeningQuotes) != 0) return false;
+        if (IsQuoteBeforeSpeechTag(line, nextLine)) return false;
         return !Rune.IsLower(nextLine.EnumerateRunes().FirstOrDefault(Rune.IsLetterOrDigit));
     }
 
@@ -126,6 +137,18 @@ public static partial class TextChunker
         var units = new List<TextChunk>();
         CollectUnits(text, lead, maxChunkChars, maxSentenceChars: int.MaxValue, maxChars: int.MaxValue, level: 0, units);
         return Pack(units, maxChunkChars);
+    }
+
+    /// <summary>Like <see cref="SplitAtLines"/>, doubling the unit budget until at most <paramref name="maxUnits"/>
+    /// units remain by joining short neighbours.</summary>
+    public static IReadOnlyList<TextChunk> SplitAtLinesAtMost(string text, int maxUnits, string lead = "")
+    {
+        if (maxUnits < 1) throw new ArgumentOutOfRangeException(nameof(maxUnits));
+        for (var maxUnitChars = 1; ; maxUnitChars = maxUnitChars > text.Length / 2 ? text.Length : maxUnitChars * 2)
+        {
+            var units = SplitAtLines(text, maxUnitChars, lead);
+            if (units.Count <= maxUnits || maxUnitChars >= text.Length) return units;
+        }
     }
 
     /// <summary>What stands in front of the chunk <paramref name="index"/> on its first line.</summary>
@@ -516,7 +539,8 @@ public static partial class TextChunker
         {
             0 => SplitWithSeparators(text, ParagraphBreakRegex()),
             1 => SplitBetweenSentences(text, lead),
-            2 => SplitWithSeparators(text, SentenceBreakRegex()),
+            2 => SplitWithSeparators(text, SentenceBreakRegex(),
+                static (s, m) => !m.Value.Contains('\n') || !IsQuoteBeforeSpeechTag(s.AsSpan(0, m.Index), s.AsSpan(m.Index + m.Length))),
             3 => SplitWithSeparators(text, LineBreakRegex()),
             _ => SplitWithSeparators(text, WordBreakRegex()),
         };
@@ -549,7 +573,7 @@ public static partial class TextChunker
         }
     }
 
-    static List<TextChunk> SplitWithSeparators(string text, Regex regex)
+    static List<TextChunk> SplitWithSeparators(string text, Regex regex, Func<string, Match, bool>? isBorder = null)
     {
         var list = new List<TextChunk>();
         var pos = 0;
@@ -557,6 +581,7 @@ public static partial class TextChunker
         {
             // whitespace in front of the first unit stays in its text: a unit without text is lost when parts are joined
             if (match.Index == 0) continue;
+            if (isBorder is not null && !isBorder(text, match)) continue;
             var seg = text[pos..match.Index];
             // spaces at the end of a line belong to the separator, so that a part has the same text at any border
             var words = seg.TrimEnd();
