@@ -813,7 +813,7 @@ public partial class SelfTest
                 settings.Providers[0].BaseUrl = LocalUrl;
                 settings.LocalChunkThreshold = Pick(900, 1_500, 2_500);
             }
-            var documents = new[] { new Document(NewDocument()), new Document(NewDocument()) };
+            var documents = new[] { new Document(NewDocument(isLocal)), new Document(NewDocument(isLocal)) };
             using var secondHttp = new HttpClient(http, disposeHandler: false);
             var api = new OpenAiCompatibleProvider(secondHttp, settings);
             TranslationCoordinator? second = null;
@@ -823,7 +823,7 @@ public partial class SelfTest
                 for (var step = 0; step < 10; step++)
                 {
                     var document = documents[random.Next(4) == 0 ? 1 : 0];
-                    for (var edits = random.Next(3); edits > 0; edits--) Edit(document, settings);
+                    for (var edits = random.Next(3); edits > 0; edits--) Edit(document, settings, isLocal);
                     if (random.Next(5) == 0)
                     {
                         launch = Started();
@@ -922,8 +922,9 @@ public partial class SelfTest
                         if (from > 0 && output[from - 1] != '\n') from = at;
                     }
                     var after = at + translation.Trim().Length;
-                    // behind the tag, which is no Chinese, a join writes a space that the sound answer would not get
-                    if (Regex.IsMatch(translation.TrimEnd(), Tag + "$") && Regex.IsMatch(replacement.TrimEnd(), "[。？！”]$") &&
+                    // behind a non-Chinese ending of a faulty answer (the tag, a note, or a Latin line exposed by dropping the last Chinese line),
+                    // a join writes a space that the sound answer would not get
+                    if (Regex.IsMatch(translation.TrimEnd(), @"[\x20-\x7E]$") && Regex.IsMatch(replacement.TrimEnd(), "[。？！”]$") &&
                         after < output.Length && output[after] == ' ') after++;
                     output = output[..from] + replacement + output[after..];
                 }
@@ -1194,12 +1195,12 @@ public partial class SelfTest
         string LongLine() => string.Join(' ', Enumerable.Range(0, random.Next(30, 50)).Select(_ => NewLine(words: 8)));
 
         // short phrases that come back in one text
-        List<string> NewDocument()
+        List<string> NewDocument(bool isLocal)
         {
             var lines = Layout();
             for (var i = random.Next(8); i > 0; i--)
                 lines.Insert(random.Next(lines.Count + 1), Pick("Thankss0z yous0z.", "Resultss0z", "Yess0z."));
-            KeepSentencesWithinChunks(lines);
+            if (isLocal) KeepSentencesWithinChunks(lines);
             return lines;
         }
 
@@ -1271,6 +1272,44 @@ public partial class SelfTest
                 prevLastSentence = SentenceAt(lines[i], last: true);
                 prevWrapped = curWrapped;
             }
+
+            // 3. Inside a single long line (e.g. LongLine), ensure no run without sentence-ending punctuation exceeds local chunk size
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line.Length <= 300) continue;
+                var words = Regex.Matches(line, @"\w+");
+                if (words.Count < 2) continue;
+                var sb = new StringBuilder(line.Length + 16);
+                var copied = 0;
+                var lastEnd = 0;
+                var prevSentence = "";
+                var prevEnd = 0;
+                var changed = false;
+                foreach (Match w in words)
+                {
+                    var m = Regex.Match(w.Value, @"s(\d+)z?$");
+                    var curSentence = m.Success ? m.Groups[1].Value : "";
+                    var between = line[prevEnd..w.Index];
+                    var endIdx = between.LastIndexOfAny(['.', '!', '?', '。', '？']);
+                    if (endIdx >= 0 && !(between[endIdx] == '.' && prevEnd + endIdx > 0 && char.IsDigit(line[prevEnd + endIdx - 1])))
+                        lastEnd = prevEnd + endIdx + 1;
+                    else if (prevSentence.Length > 0 && curSentence.Length > 0 && prevSentence != curSentence && w.Index - lastEnd > 300)
+                    {
+                        sb.Append(line, copied, prevEnd - copied).Append('.');
+                        copied = prevEnd;
+                        lastEnd = prevEnd;
+                        changed = true;
+                    }
+                    prevSentence = curSentence;
+                    prevEnd = w.Index + w.Length;
+                }
+                if (changed)
+                {
+                    sb.Append(line, copied, line.Length - copied);
+                    lines[i] = sb.ToString();
+                }
+            }
         }
 
         // lines of one text: blank ones are empty, so that edits can move them like the others
@@ -1308,7 +1347,7 @@ public partial class SelfTest
             return lines;
         }
 
-        void Edit(Document document, AppSettings settings)
+        void Edit(Document document, AppSettings settings, bool isLocal)
         {
             var lines = document.Lines;
             var at = random.Next(lines.Count);
@@ -1367,7 +1406,7 @@ public partial class SelfTest
                     document.Lines = [.. document.Versions[random.Next(document.Versions.Count)]];
                     break;
             }
-            KeepSentencesWithinChunks(document.Lines);
+            if (isLocal) KeepSentencesWithinChunks(document.Lines);
         }
     }
 }
