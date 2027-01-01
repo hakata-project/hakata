@@ -4,6 +4,8 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,6 +14,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -71,7 +74,7 @@ public partial class SelfTest
             vm2.SetSelection(vm2.Entries.ToList());
             Assert.True(vm2.CanAct, "sidebar: a selection makes the actions available");
             vm2.DeleteSelectedCommand.Execute(null); // arms
-            Assert.True(h2.Entries.Count == 2 && vm2.DeleteArmed && vm2.DeleteButtonText == "Confirm delete?",
+            Assert.True(h2.Entries.Count == 2 && vm2.DeleteArmed && vm2.DeleteButtonText == "Delete (2)?",
                 "sidebar: delete asks before removing anything");
             vm2.DeleteSelectedCommand.Execute(null); // deletes
             Assert.True(vm2.Selection.Count == 0 && !vm2.CanAct, "sidebar: delete drops the selection and CanAct follows");
@@ -948,6 +951,7 @@ public partial class SelfTest
         {
             using var h = new History(dir);
             h.Load();
+            using var vm = new HistoryViewModel(h, _ => { }, _ => { });
             var workers = Enumerable.Range(0, 4).Select(w => Task.Run(() =>
             {
                 for (var i = 0; i < 10; i++)
@@ -958,6 +962,7 @@ public partial class SelfTest
             })).ToArray();
             await Task.WhenAll(workers);
             Assert.Equal(40, h.Entries.Count);
+            Assert.Equal(40, vm.TotalVersionsCount);
         }
         finally
         {
@@ -1124,7 +1129,9 @@ public partial class SelfTest
         Assert.False(emptyLabel.IsVisible);
 
         // Selecting one item shows accent left stripe and keeps Clear visible (no "1 selected" banner)
-        historyList.SelectedItem = e2;
+        var row1 = window.ViewModel.History.Rows.First(r => ReferenceEquals(r.Entry, e1));
+        var row2 = window.ViewModel.History.Rows.First(r => ReferenceEquals(r.Entry, e2));
+        historyList.SelectedItem = row2;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.False(selectionLabel.IsVisible);
         Assert.True(clearBtn.IsVisible);
@@ -1132,7 +1139,7 @@ public partial class SelfTest
 
         var selectedItem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
             .OfType<ListBoxItem>()
-            .FirstOrDefault(i => ReferenceEquals(i.DataContext, e2) && i.IsSelected);
+            .FirstOrDefault(i => ReferenceEquals(i.DataContext, row2) && i.IsSelected);
         Assert.NotNull(selectedItem);
         var rowBorder = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(selectedItem!)
             .OfType<Border>()
@@ -1153,7 +1160,7 @@ public partial class SelfTest
         Assert.Equal("workspace output", window.ViewModel.OutputText);
 
         // Multi-selection shows SelectionCountLabel + Delete button; Esc clears selection
-        historyList.SelectedItems!.Add(e1);
+        historyList.SelectedItems!.Add(row1);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.True(selectionLabel.IsVisible);
         Assert.True(deleteBtn.IsVisible);
@@ -1164,7 +1171,7 @@ public partial class SelfTest
         Assert.Empty(historyList.SelectedItems!);
 
         // Delete key arms then Esc disarms; Delete twice removes selected item
-        historyList.SelectedItem = e2;
+        historyList.SelectedItem = row2;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete, Source = historyList });
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -1742,6 +1749,2469 @@ public partial class SelfTest
         finally
         {
             try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    // ---- history grouping, deduplication and limits ----------------------
+
+    [Fact]
+    public void HistoryGrouping_AreSimilar_HandlesEditsScriptsAndBoundaries()
+    {
+        // Typo fix and small wording edits stay in the same group
+        Assert.True(HistoryGrouping.AreSimilar("Please send the quarterly report by Friday.", "Please send the quarterly report by Monday."));
+        Assert.True(HistoryGrouping.AreSimilar("Good morning", "Good evening"));
+        // Extending or trimming a draft from active lineage
+        Assert.True(HistoryGrouping.AreSimilar("Привет", "Привет, подскажи когда созвон?"));
+        Assert.True(HistoryGrouping.AreSimilar("Привет, подскажи когда созвон?", "Привет"));
+        // Complete replacement starts a new group
+        Assert.False(HistoryGrouping.AreSimilar("Please send the quarterly report by Friday.", "The weather in Tokyo looks clear tomorrow."));
+        // Two unrelated emails sharing only a 34% signature stay separate
+        var signature = "\nBest regards,\nAlex Johnson\nSenior Product Manager";
+        var emailA = "We need to finalize the database migration schedule and review all rollback scripts before Thursday afternoon." + signature;
+        var emailB = "Could you share the design assets for the onboarding campaign along with the updated typography guide today?" + signature;
+        Assert.False(HistoryGrouping.AreSimilar(emailA, emailB));
+
+        // Short strings (1..5 chars), empty, whitespace-only
+        Assert.False(HistoryGrouping.AreSimilar("", ""));
+        Assert.False(HistoryGrouping.AreSimilar("   \r\n\t ", "   "));
+        Assert.False(HistoryGrouping.AreSimilar("", "hello"));
+        Assert.False(HistoryGrouping.AreSimilar("a", "b"));
+        Assert.True(HistoryGrouping.AreSimilar("a", "a"));
+        Assert.True(HistoryGrouping.AreSimilar("cat", "cats"));
+        Assert.False(HistoryGrouping.AreSimilar("cat", "dog"));
+        Assert.True(HistoryGrouping.AreSimilar("hi", "hi!"));
+        Assert.False(HistoryGrouping.AreSimilar("hi", "high level architecture"));
+        Assert.False(HistoryGrouping.AreSimilar("ok", "no"));
+        Assert.False(HistoryGrouping.AreSimilar("да", "на"));
+        Assert.True(HistoryGrouping.AreSimilar("ok", "ok!"));
+
+        // NFC vs NFD (macOS decomposed characters) normalize identically
+        Assert.True(HistoryGrouping.AreSimilar("caf\u00E9 au lait", "cafe\u0301 au lait"));
+        Assert.True(HistoryGrouping.AreSimilar("й привет мир", "и\u0306 привет мир"));
+
+        // CRLF, case, extra whitespace, and invisible characters normalize identically
+        Assert.True(HistoryGrouping.AreSimilar("Hello\r\nworld\t!", "  hello   world !\u200B\uFEFF"));
+        Assert.False(HistoryGrouping.AreSimilar("\u200B\uFEFF\u200E", "\u200B\uFEFF\u200E"));
+
+        // Emoji, RTL (Arabic/Hebrew), and CJK without spaces
+        Assert.True(HistoryGrouping.AreSimilar("Hello 😀 world", "Hello 😎 world"));
+        Assert.False(HistoryGrouping.AreSimilar("😀🎉🚀", "🐱🍕📚"));
+        Assert.False(HistoryGrouping.AreSimilar("😀", "😎"));
+        Assert.False(HistoryGrouping.AreSimilar("🎉", "🍕"));
+        Assert.False(HistoryGrouping.AreSimilar("🔥", "😭"));
+        Assert.True(HistoryGrouping.AreSimilar("مرحبا بالعالم", "مرحبا بالعالم الجميل"));
+        Assert.False(HistoryGrouping.AreSimilar("مرحبا بالعالم", "وداعا يا صديقي العزيز"));
+        Assert.True(HistoryGrouping.AreSimilar("今日はいい天気ですね", "今日はとてもいい天気ですね"));
+        Assert.False(HistoryGrouping.AreSimilar("今日はいい天気ですね", "明日は会議があります"));
+
+        // Large texts (> 20,000 chars): shift by 1 char at start must still match fast
+        var sb = new StringBuilder(26_000);
+        for (var i = 0; i < 650; i++)
+            sb.Append($"Sentence number {i:D4} with distinct tokens alpha{i} beta{i * 3}. ");
+        var largeA = sb.ToString();
+        var largeB = "X" + largeA.Replace("Sentence number 0320", "Paragraph number 0320");
+        var sw = Stopwatch.StartNew();
+        Assert.True(HistoryGrouping.AreSimilar(largeA, largeB));
+        sw.Stop();
+        Assert.True(sw.ElapsedMilliseconds < 250, $"Large AreSimilar took {sw.ElapsedMilliseconds} ms");
+
+        var sbOther = new StringBuilder(26_000);
+        for (var i = 0; i < 650; i++)
+            sbOther.Append($"Completely different content item {i:D4} gamma{i * 7} delta{i * 11}. ");
+        Assert.False(HistoryGrouping.AreSimilar(largeA, sbOther.ToString()));
+
+        // Short phrase inside middle of > 20,000-char doc matches; unrelated short phrase sharing only a few grams stays false
+        Assert.True(HistoryGrouping.AreSimilar("Sentence number 0320 with distinct tokens", largeA));
+        Assert.False(HistoryGrouping.AreSimilar("sentence qqqq zzzz yyyy xxxx", largeA));
+
+        // Extreme repetition over 20,000 chars with a tiny differing prefix still matches via head+tail fallback
+        Assert.True(HistoryGrouping.AreSimilar("XYZ" + new string('a', 25_000), "QRS" + new string('a', 25_000)));
+    }
+
+    [AvaloniaFact]
+    public void HistoryGrouping_DuplicateDetectionAndDiffLabels()
+    {
+        var previous = Loc.Instance.CurrentCode;
+        try
+        {
+            Loc.Instance.Apply("en");
+            var baseEntry = new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "  Hello world  ",
+                Output = "Hallo Welt",
+                OriginalOutput = "Hallo Welt",
+                Model = "openai/gpt-4o",
+                PresetName = "",
+                Formality = "",
+                Style = "",
+                Complexity = "",
+                Context = "friendly email",
+            };
+            var identical = new HistoryEntry
+            {
+                From = "EN",
+                To = "DE",
+                Source = "Hello world",
+                Output = "Hallo Welt",
+                OriginalOutput = "Hallo Welt",
+                Model = "openai/gpt-4o",
+                PresetName = "",
+                Formality = "",
+                Style = "",
+                Complexity = "",
+                Context = "friendly email",
+            };
+            Assert.True(HistoryGrouping.IsExactDuplicate(baseEntry, identical));
+
+            // Changing context, model, options, language, preset, or output breaks exact duplicate
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Context = "formal memo" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Model = "anthropic/claude-sonnet" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { From = "fr" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { To = "fr" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { PresetName = "Formal" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Formality = "formal" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Style = "literal" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Complexity = "simple" }));
+            Assert.False(HistoryGrouping.IsExactDuplicate(baseEntry, identical with { Output = "Guten Tag Welt" }));
+
+            // Manual post-edit protection: user edited existing.Output != existing.OriginalOutput
+            var editedExisting = baseEntry with { Output = "Hallo liebe Welt", OriginalOutput = "Hallo Welt" };
+            Assert.False(HistoryGrouping.IsExactDuplicate(editedExisting, identical));
+
+            // Child diff label compares against head
+            var head = new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Hello",
+                Output = "Guten Tag",
+                Model = "openai/gpt-4o",
+                PresetName = "",
+                Formality = "formal",
+                Style = "",
+                Complexity = "",
+                Context = "",
+            };
+            var sameMetaChild = head with { Output = "Hallo" };
+            Assert.Equal("", HistoryGrouping.BuildChildDiffLabel(sameMetaChild, head));
+
+            var diffChild = new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Hello",
+                Output = "Salut",
+                Model = "anthropic/claude-sonnet",
+                PresetName = "Legal",
+                Formality = "informal",
+                Style = "creative",
+                Complexity = "simple",
+                Context = "short chat reply for mobile users",
+            };
+            var label = HistoryGrouping.BuildChildDiffLabel(diffChild, head);
+            Assert.Contains("EN → FR", label);
+            Assert.Contains("Legal", label);
+            Assert.Contains("Informal", label);
+            Assert.Contains("Creative", label);
+            Assert.Contains("Simple", label);
+            Assert.Contains("claude-sonnet", label);
+            Assert.DoesNotContain("anthropic/", label);
+
+            // Default formality shown when head is formal and child was default
+            var defaultChild = head with { Formality = "", Output = "Hallo" };
+            Assert.Equal("Default", HistoryGrouping.BuildChildDiffLabel(defaultChild, head));
+
+            // Tooltip meta summary includes model, preset or context, and non-default options
+            var summary = HistoryGrouping.FormatMetaSummary(new HistoryEntry
+            {
+                Model = "openai/gpt-4o",
+                Formality = "formal",
+                Style = "literal",
+                Complexity = "complex",
+                Context = "keep terms",
+            });
+            Assert.Contains("gpt-4o", summary);
+            Assert.Contains("keep terms", summary);
+            Assert.Contains("Formal", summary);
+            Assert.Contains("Literal", summary);
+            Assert.Contains("Complex", summary);
+
+            // Built-in Quick Translate Formal preset does not duplicate "Formal · Formal" / "Официально · Официальный"
+            var defaultHead = new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Hello",
+                Output = "Hallo",
+                Model = "openai/gpt-4o",
+            };
+            var quickFormalEn = defaultHead with
+            {
+                Output = "Guten Tag",
+                PresetName = Loc.T("Quick_Preset_Formal"),
+                Formality = "formal",
+            };
+            var quickFormalEnDiff = HistoryGrouping.BuildChildDiffLabel(quickFormalEn, defaultHead);
+            Assert.Equal("Formal", quickFormalEnDiff);
+            Assert.DoesNotContain("Formal · Formal", quickFormalEnDiff);
+            var quickFormalEnSummary = HistoryGrouping.FormatMetaSummary(quickFormalEn);
+            Assert.Equal("openai/gpt-4o · Formal", quickFormalEnSummary);
+
+            Loc.Instance.Apply("ru");
+            var quickFormalRu = defaultHead with
+            {
+                Output = "Guten Tag",
+                PresetName = Loc.T("Quick_Preset_Formal"),
+                Formality = "formal",
+            };
+            var quickFormalRuDiff = HistoryGrouping.BuildChildDiffLabel(quickFormalRu, defaultHead);
+            Assert.Equal(Loc.T("Quick_Preset_Formal"), quickFormalRuDiff);
+            Assert.DoesNotContain(Loc.T("VM_Option_Formality_Formal"), quickFormalRuDiff);
+            var quickFormalRuSummary = HistoryGrouping.FormatMetaSummary(quickFormalRu);
+            Assert.Contains(Loc.T("Quick_Preset_Formal"), quickFormalRuSummary);
+            Assert.DoesNotContain(Loc.T("VM_Option_Formality_Formal"), quickFormalRuSummary);
+
+            var quickCasualRu = defaultHead with
+            {
+                Output = "Hi",
+                PresetName = Loc.T("Quick_Preset_Casual"),
+                Formality = "informal",
+            };
+            Assert.Equal(Loc.T("Quick_Preset_Casual"), HistoryGrouping.BuildChildDiffLabel(quickCasualRu, defaultHead));
+            Assert.DoesNotContain(Loc.T("VM_Option_Formality_Informal"), HistoryGrouping.FormatMetaSummary(quickCasualRu));
+            Loc.Instance.Apply("en");
+
+            var quickCasualEn = defaultHead with
+            {
+                Output = "Hi",
+                PresetName = Loc.T("Quick_Preset_Casual"),
+                Formality = "informal",
+            };
+            Assert.Equal("Casual", HistoryGrouping.BuildChildDiffLabel(quickCasualEn, defaultHead));
+            Assert.Equal("openai/gpt-4o · Casual", HistoryGrouping.FormatMetaSummary(quickCasualEn));
+
+            // When head has a PresetName or Context and child has none (and nothing else differs), show neutral Default
+            var presetHead = defaultHead with { PresetName = "Legal" };
+            Assert.Equal(Loc.T("Quick_Preset_Default"), HistoryGrouping.BuildChildDiffLabel(defaultHead, presetHead));
+            var contextHead = defaultHead with { Context = "board memo" };
+            Assert.Equal(Loc.T("Quick_Preset_Default"), HistoryGrouping.BuildChildDiffLabel(defaultHead, contextHead));
+        }
+        finally
+        {
+            Loc.Instance.Apply(previous);
+        }
+    }
+
+    [Fact]
+    public void HistoryGrouping_StorageLineageDeduplicationMigrationAndLimits()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-group-store-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using var h = new History(dir);
+
+            // 1. Lineage + similar edit joins the same group; unrelated replacement starts a new group
+            var v1 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Good morning team",
+                Output = "Guten Morgen Team",
+                OriginalOutput = "Guten Morgen Team",
+                Model = "openai/gpt-4o",
+                Cost = 0.01,
+                PromptTokens = 10,
+                CompletionTokens = 12,
+                At = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc),
+            });
+            Assert.Equal(v1.Id, v1.GroupId);
+
+            var v2 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Good morning everyone",
+                Output = "Guten Morgen alle",
+                OriginalOutput = "Guten Morgen alle",
+                Model = "openai/gpt-4o",
+                Formality = "formal",
+                Cost = 0.02,
+                At = new DateTime(2026, 1, 1, 10, 1, 0, DateTimeKind.Utc),
+            }, lineage: v1);
+            Assert.Equal(v1.GroupKey, v2.GroupKey);
+            Assert.Equal(2, h.Entries.Count);
+
+            var unrelated = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "The train arrives at platform nine.",
+                Output = "Der Zug kommt an Gleis neun an.",
+                OriginalOutput = "Der Zug kommt an Gleis neun an.",
+                Cost = 0.03,
+            }, lineage: v2);
+            Assert.NotEqual(v1.GroupKey, unrelated.GroupKey);
+
+            // 2. Exact Source.Trim() match later (no lineage, e.g. Quick Translate) rejoins and raises the group
+            var v3 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "  Good morning team  ",
+                Output = "Bonjour l'équipe",
+                OriginalOutput = "Bonjour l'équipe",
+                Model = "openai/gpt-4o",
+                Cost = 0.04,
+            });
+            Assert.Equal(v1.GroupKey, v3.GroupKey);
+            Assert.Same(v3, h.Entries[0]);
+
+            // 3. Exact duplicate promotes existing entry without cloning, preserves extras/favorite, merges cost/usage, updates At
+            v1.Favorite = true;
+            v1.Alternatives = [new Alternative { Text = "Morgen Team", Explanation = "short" }];
+            v1.Insights = [new WordInsight { Word = "Team", Kind = "noun" }];
+            var dupTime = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+            var promoted = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Good morning team",
+                Output = "Guten Morgen Team",
+                OriginalOutput = "Guten Morgen Team",
+                Model = "openai/gpt-4o",
+                Cost = 0.005,
+                PromptTokens = 5,
+                CompletionTokens = 6,
+                At = dupTime,
+            }, lineage: v3);
+            Assert.Same(v1, promoted);
+            Assert.Same(v1, h.Entries[0]);
+            Assert.Equal(4, h.Entries.Count); // no duplicate row created
+            Assert.True(v1.Favorite);
+            Assert.Single(v1.Alternatives);
+            Assert.Single(v1.Insights);
+            Assert.Equal(dupTime, v1.At);
+            Assert.Equal(0.015, v1.Cost, 9);
+            Assert.Equal(15, v1.PromptTokens);
+            Assert.Equal(18, v1.CompletionTokens);
+            Assert.Equal(0.105, h.TotalSpent, 9);
+
+            // Exact duplicate promotion backfills PartsJson when existing entry had no Parts
+            var partsTarget = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Paragraph one.\n\nParagraph two.",
+                Output = "Absatz eins.\n\nAbsatz zwei.",
+                OriginalOutput = "Absatz eins.\n\nAbsatz zwei.",
+                Model = "openai/gpt-4o",
+            });
+            Assert.Null(partsTarget.Parts);
+            var incomingParts = new TranslationParts("k1", true, [new TranslationPart(0, 14, 0, 12, false)]);
+            var promotedWithParts = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Paragraph one.\n\nParagraph two.",
+                Output = "Absatz eins.\n\nAbsatz zwei.",
+                OriginalOutput = "Absatz eins.\n\nAbsatz zwei.",
+                Model = "openai/gpt-4o",
+                Parts = incomingParts,
+            }, lineage: partsTarget);
+            Assert.Same(partsTarget, promotedWithParts);
+            Assert.NotNull(partsTarget.Parts);
+            Assert.Equal("k1", partsTarget.Parts!.KeyHash);
+
+            // Exact duplicate promotion must NOT attach PartsJson when existing entry had a different non-empty OriginalOutput
+            var postEditedTarget = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Edited original source.\n\nSecond paragraph.",
+                Output = "Manually expanded translation text here.",
+                OriginalOutput = "Short",
+                Model = "openai/gpt-4o",
+            });
+            var mismatchedParts = new TranslationParts("k2", true, [new TranslationPart(0, 23, 0, 40, false)]);
+            var promotedPostEdited = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Edited original source.\n\nSecond paragraph.",
+                Output = "Manually expanded translation text here.",
+                OriginalOutput = "Manually expanded translation text here.",
+                Model = "openai/gpt-4o",
+                Parts = mismatchedParts,
+            }, lineage: postEditedTarget);
+            Assert.Same(postEditedTarget, promotedPostEdited);
+            Assert.Equal("", postEditedTarget.PartsJson);
+            Assert.Null(postEditedTarget.Parts);
+
+            // 4. Continued unfinished entry: untouched replaces it; worked-on (starred) stays as a version in the same group
+            var unfinished = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Long text block for continuation",
+                Output = "Partial",
+                OriginalOutput = "Partial",
+                Cost = 0.02,
+            });
+            var completed = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Long text block for continuation",
+                Output = "Full translation",
+                OriginalOutput = "Full translation",
+                Cost = 0.03,
+            }, continued: unfinished);
+            Assert.DoesNotContain(unfinished, h.Entries);
+            Assert.Equal(0.05, completed.Cost, 9);
+
+            var workedUnfinished = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Worked unfinished text",
+                Output = "Partial worked",
+                OriginalOutput = "Partial worked",
+                Favorite = true,
+                Cost = 0.02,
+            });
+            var workedCompleted = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Worked unfinished text",
+                Output = "Full worked",
+                OriginalOutput = "Full worked",
+                Cost = 0.03,
+            }, continued: workedUnfinished);
+            Assert.Contains(workedUnfinished, h.Entries);
+            Assert.Equal(workedUnfinished.GroupKey, workedCompleted.GroupKey);
+
+            // 5. Round-trip preserves GroupId and all metadata including Context
+            var withMeta = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "ja",
+                Source = "Metadata check",
+                Output = "メタデータ確認",
+                OriginalOutput = "メタデータ確認",
+                Model = "openai/gpt-4o",
+                PresetName = "",
+                Formality = "formal",
+                Style = "literal",
+                Complexity = "complex",
+                Context = "keep technical terms",
+                Cost = 0.01,
+            });
+            using (var reloaded = new History(dir))
+            {
+                reloaded.Load();
+                Assert.Null(reloaded.RecoveryNotice);
+                var loadedMeta = reloaded.Entries.Single(e => e.Id == withMeta.Id);
+                Assert.Equal(withMeta.GroupId, loadedMeta.GroupId);
+                Assert.Equal("openai/gpt-4o", loadedMeta.Model);
+                Assert.Equal("formal", loadedMeta.Formality);
+                Assert.Equal("literal", loadedMeta.Style);
+                Assert.Equal("complex", loadedMeta.Complexity);
+                Assert.Equal("keep technical terms", loadedMeta.Context);
+                Assert.Equal(h.TotalSpent, reloaded.TotalSpent, 9);
+                var loadedPartsTarget = reloaded.Entries.Single(e => e.Id == partsTarget.Id);
+                Assert.NotNull(loadedPartsTarget.Parts);
+                Assert.Equal("k1", loadedPartsTarget.Parts!.KeyHash);
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistoryGrouping_OldDbMigrationAndEvictionBoundaries()
+    {
+        // 1. Old DB without GroupId/Model/PresetName/Formality/Style/Complexity/Context migrates cleanly
+        var migDir = Path.Combine(Path.GetTempPath(), "hakata-old-db-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(migDir);
+        try
+        {
+            var plainDb = Path.Combine(migDir, "legacy.sqlite");
+            using (var conn = new SqliteConnection(HistoryDbContext.ConnectionString(plainDb)))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE "Entries" (
+                        "Id" TEXT NOT NULL PRIMARY KEY,
+                        "From" TEXT NOT NULL,
+                        "To" TEXT NOT NULL,
+                        "Source" TEXT NOT NULL,
+                        "Output" TEXT NOT NULL,
+                        "At" TEXT NOT NULL,
+                        "Favorite" INTEGER NOT NULL,
+                        "TranslitSource" TEXT NOT NULL,
+                        "TranslitTarget" TEXT NOT NULL,
+                        "AlternativesDescription" TEXT NOT NULL,
+                        "AlternativesJson" TEXT NOT NULL,
+                        "InsightsJson" TEXT NOT NULL,
+                        "PromptTokens" INTEGER NOT NULL,
+                        "CompletionTokens" INTEGER NOT NULL,
+                        "Cost" REAL NOT NULL,
+                        "InputPricePerMTok" REAL NOT NULL,
+                        "OutputPricePerMTok" REAL NOT NULL,
+                        "UsageEstimated" INTEGER NOT NULL,
+                        "Position" INTEGER NOT NULL
+                    );
+                    INSERT INTO "Entries" VALUES (
+                        'legacy-1', 'en', 'de', 'legacy phrase', 'alte Phrase',
+                        '2026-01-01 10:00:00', 0, '', '', '', '', '', 10, 10, 0.05, 0, 0, 0, 0);
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            var key = HistoryCrypto.LoadOrCreateKey(migDir)!;
+            var enc = HistoryCrypto.Encrypt(key, File.ReadAllBytes(plainDb), HistoryCrypto.HistoryAad);
+            File.WriteAllBytes(Path.Combine(migDir, "history.db"), enc);
+            File.Delete(plainDb);
+
+            using var migrated = new History(migDir);
+            migrated.Load();
+            Assert.Null(migrated.RecoveryNotice);
+            var legacy = Assert.Single(migrated.Entries);
+            Assert.Equal("", legacy.GroupId);
+            Assert.Equal("legacy-1", legacy.GroupKey);
+
+            // Re-translating the legacy phrase joins its group
+            var newer = migrated.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "legacy phrase",
+                Output = "vieille phrase",
+                OriginalOutput = "vieille phrase",
+            });
+            Assert.Equal("legacy-1", legacy.GroupId);
+            Assert.Equal("legacy-1", newer.GroupId);
+        }
+        finally
+        {
+            try { Directory.Delete(migDir, true); } catch { }
+        }
+
+        // 2. Per-group version limit: 14 / 15 / 16 (evicts oldest unstarred first, preserves TotalSpent)
+        var verDir = Path.Combine(Path.GetTempPath(), "hakata-ver-cap-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using var h = new History(verDir);
+            HistoryEntry? first = null;
+            HistoryEntry? second = null;
+            for (var i = 1; i <= 14; i++)
+            {
+                var added = h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = "versioned text",
+                    Output = $"out-{i}",
+                    OriginalOutput = $"out-{i}",
+                    Favorite = i == 1, // oldest version is starred!
+                    Cost = 0.01,
+                });
+                if (i == 1) first = added;
+                if (i == 2) second = added;
+            }
+            Assert.Equal(14, h.Entries.Count);
+
+            h.Add(new HistoryEntry { From = "en", To = "de", Source = "versioned text", Output = "out-15", OriginalOutput = "out-15", Cost = 0.01 });
+            Assert.Equal(15, h.Entries.Count);
+
+            // 16th version evicts oldest UNSTARRED (#2), keeping starred #1
+            h.Add(new HistoryEntry { From = "en", To = "de", Source = "versioned text", Output = "out-16", OriginalOutput = "out-16", Cost = 0.01 });
+            Assert.Equal(15, h.Entries.Count);
+            Assert.Contains(first!, h.Entries);
+            Assert.DoesNotContain(second!, h.Entries);
+            Assert.Equal(0.16, h.TotalSpent, 9);
+
+            // When all older versions are starred, oldest starred is evicted so cap holds
+            foreach (var e in h.Entries) e.Favorite = true;
+            h.Add(new HistoryEntry { From = "en", To = "de", Source = "versioned text", Output = "out-17", OriginalOutput = "out-17", Cost = 0.01 });
+            Assert.Equal(15, h.Entries.Count);
+            Assert.DoesNotContain(first!, h.Entries);
+            Assert.Equal(0.17, h.TotalSpent, 9);
+        }
+        finally
+        {
+            try { Directory.Delete(verDir, true); } catch { }
+        }
+
+        // 3. Group limit (199 / 200 / 201) and total entry limit (> 200 up to 600, persists across reload)
+        var capDir = Path.Combine(Path.GetTempPath(), "hakata-group-cap-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using var h = new History(capDir);
+            double expectedSpent = 0;
+            // Create 50 groups with 12 versions each = 600 entries (exact MaxTotalEntries)
+            for (var g = 0; g < 50; g++)
+            {
+                for (var v = 0; v < 12; v++)
+                {
+                    h.Add(new HistoryEntry
+                    {
+                        From = "en",
+                        To = "de",
+                        Source = $"unique-group-{g:D3}",
+                        Output = $"out-{g}-{v}",
+                        OriginalOutput = $"out-{g}-{v}",
+                        Cost = 0.001,
+                    });
+                    expectedSpent += 0.001;
+                }
+            }
+            Assert.Equal(History.MaxTotalEntries, h.Entries.Count);
+            Assert.Equal(expectedSpent, h.TotalSpent, 9);
+
+            // Reload preserves > 200 entries (all 600) and TotalSpent
+            using (var reloaded = new History(capDir))
+            {
+                reloaded.Load();
+                Assert.Equal(History.MaxTotalEntries, reloaded.Entries.Count);
+                Assert.Equal(expectedSpent, reloaded.TotalSpent, 9);
+            }
+
+            // Adding 151 more distinct groups reaches 200 groups and evicts the oldest group at 201 while staying <= 600 total
+            for (var g = 50; g < 201; g++)
+            {
+                h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = $"unique-group-{g:D3}",
+                    Output = $"out-{g}-0",
+                    OriginalOutput = $"out-{g}-0",
+                    Cost = 0.001,
+                });
+                expectedSpent += 0.001;
+            }
+            var distinctGroups = h.Entries.Select(e => e.GroupKey).Distinct(StringComparer.Ordinal).Count();
+            Assert.Equal(History.MaxGroups, distinctGroups);
+            Assert.True(h.Entries.Count <= History.MaxTotalEntries);
+            Assert.DoesNotContain(h.Entries, e => e.Source == "unique-group-000");
+            Assert.Equal(expectedSpent, h.TotalSpent, 9);
+        }
+        finally
+        {
+            try { Directory.Delete(capDir, true); } catch { }
+        }
+
+        // 4. Global 600-entry overflow prefers evicting oldest UNSTARRED non-head before starred non-heads
+        var overflowDir = Path.Combine(Path.GetTempPath(), "hakata-overflow-star-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            using var h = new History(overflowDir) { PersistenceDisabled = true };
+            double expectedSpent = 0;
+            HistoryEntry? oldestStarred = null;
+            HistoryEntry? oldestUnstarred = null;
+            for (var g = 0; g < 50; g++)
+            {
+                for (var v = 0; v < 12; v++)
+                {
+                    var starred = g == 0 && v < 4; // oldest 4 versions in group 0 are starred
+                    var added = h.Add(new HistoryEntry
+                    {
+                        From = "en",
+                        To = "de",
+                        Source = $"overflow-group-{g:D3}",
+                        Output = $"out-{g}-{v}",
+                        OriginalOutput = $"out-{g}-{v}",
+                        Favorite = starred,
+                        Cost = 0.002,
+                    });
+                    expectedSpent += 0.002;
+                    if (g == 0 && v == 0) oldestStarred = added;
+                    if (g == 0 && v == 4) oldestUnstarred = added;
+                }
+            }
+            Assert.Equal(History.MaxTotalEntries, h.Entries.Count);
+
+            // Adding a 51st group triggers global 600-entry overflow; group 0 is the oldest largest group (12 versions)
+            h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "overflow-group-050",
+                Output = "out-50-0",
+                OriginalOutput = "out-50-0",
+                Cost = 0.002,
+            });
+            expectedSpent += 0.002;
+
+            Assert.Equal(History.MaxTotalEntries, h.Entries.Count);
+            Assert.Contains(oldestStarred!, h.Entries);
+            Assert.DoesNotContain(oldestUnstarred!, h.Entries);
+            Assert.Equal(expectedSpent, h.TotalSpent, 9);
+        }
+        finally
+        {
+            try { Directory.Delete(overflowDir, true); } catch { }
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryGrouping_ViewModelFilteringSearchFavoritesAndDelete()
+    {
+        var previousLang = Loc.Instance.CurrentCode;
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-group-vm-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            Loc.Instance.Apply("en");
+            using var h = new History(dir);
+            var v1 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Good morning team",
+                Output = "Guten Morgen Team",
+                OriginalOutput = "Guten Morgen Team",
+                Model = "openai/gpt-4o",
+                Context = "slack standup",
+                Cost = 0.01,
+            });
+            var v2 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Good morning team",
+                Output = "Sehr geehrtes Team",
+                OriginalOutput = "Sehr geehrtes Team",
+                Model = "anthropic/claude-sonnet",
+                PresetName = "Executive",
+                Formality = "formal",
+                Cost = 0.02,
+            }, lineage: v1);
+            var v3 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Good morning everyone",
+                Output = "Bonjour tout le monde",
+                OriginalOutput = "Bonjour tout le monde",
+                Model = "openai/gpt-4o",
+                Cost = 0.03,
+            }, lineage: v2);
+            var solo = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "es",
+                Source = "Weather forecast for Madrid",
+                Output = "Pronóstico del tiempo para Madrid",
+                OriginalOutput = "Pronóstico del tiempo para Madrid",
+                Cost = 0.05,
+            });
+
+            var messages = new List<string>();
+            var restored = new List<HistoryEntry>();
+            using var vm = new HistoryViewModel(h, messages.Add, restored.Add);
+
+            // TotalCount counts groups (2), TotalVersionsCount counts all rows (4)
+            Assert.Equal(2, vm.TotalCount);
+            Assert.Equal(4, vm.TotalVersionsCount);
+            Assert.Equal(2, vm.Rows.Count);
+            Assert.Equal("All (2)", vm.AllTabLabel);
+
+            var groupHead = vm.Rows.Single(r => ReferenceEquals(r.Entry, v3));
+            Assert.True(groupHead.HasVersions);
+            Assert.True(groupHead.IsGroupHead);
+            Assert.True(groupHead.IsCollapsedGroup);
+            Assert.Equal(3, groupHead.GroupVersionCount);
+            Assert.Equal("3", groupHead.VersionBadgeText);
+            Assert.Equal(0.06, groupHead.DisplayCost, 9);
+            Assert.Contains("3 versions", groupHead.ToolTip);
+
+            // Expand group: head shows its own run cost, children show diff label and conditional source preview
+            vm.ToggleGroupExpandedCommand.Execute(groupHead);
+            Assert.Equal(4, vm.Rows.Count);
+            Assert.True(groupHead.IsExpanded);
+            Assert.Equal(0.03, groupHead.DisplayCost, 9);
+
+            var rowV2 = vm.Rows.Single(r => ReferenceEquals(r.Entry, v2));
+            var rowV1 = vm.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+            Assert.True(rowV2.IsChild);
+            Assert.False(rowV2.IsGroupHead);
+            Assert.True(rowV2.ShowSourcePreview); // source "Good morning team" differs from head "Good morning everyone"
+            Assert.Contains("EN → DE", rowV2.DiffLabel);
+            Assert.Contains("Executive", rowV2.DiffLabel);
+            Assert.Contains("Formal", rowV2.DiffLabel);
+            Assert.Contains("claude-sonnet", rowV2.DiffLabel);
+            Assert.Equal(0.02, rowV2.DisplayCost, 9);
+
+            // If a child has the exact same source as the head, ShowSourcePreview is false and IsChildPrimaryOutput is true
+            var v4SameSource = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Good morning everyone",
+                Output = "Salut tout le monde",
+                OriginalOutput = "Salut tout le monde",
+                Model = "openai/gpt-4o",
+                Formality = "informal",
+                Cost = 0.01,
+            }, lineage: v3);
+            vm.Refresh();
+            var headV4 = vm.Rows.Single(r => ReferenceEquals(r.Entry, v4SameSource));
+            var childV3 = vm.Rows.Single(r => ReferenceEquals(r.Entry, v3));
+            Assert.False(childV3.ShowSourcePreview);
+            Assert.True(childV3.IsChildPrimaryOutput);
+            Assert.Equal("Default", childV3.DiffLabel);
+
+            // Star an inner child and collapse: head shows muted HasStarredChild indicator
+            vm.ToggleFavoriteForCommand.Execute(v2);
+            vm.ToggleGroupExpandedCommand.Execute(headV4);
+            Assert.True(headV4.IsCollapsedGroup);
+            Assert.True(headV4.HasStarredChild);
+
+            // Favorites tab: 1 starred version in the group renders as a flat standalone row
+            vm.ShowFavoritesCommand.Execute(null);
+            var favRow = Assert.Single(vm.Rows);
+            Assert.Same(v2, favRow.Entry);
+            Assert.Equal(1, favRow.GroupVersionCount);
+            Assert.False(favRow.IsChild);
+            Assert.True(favRow.ShowSourcePreview);
+            Assert.Equal("Favorites (1)", vm.FavTabLabel);
+
+            // Star a 2nd version in the same group -> Favorites tab groups those 2 starred versions
+            vm.ToggleFavoriteForCommand.Execute(v1);
+            Assert.Equal(2, vm.FavoritesCount);
+            var favGroupHead = Assert.Single(vm.Rows);
+            Assert.Same(v2, favGroupHead.Entry);
+            Assert.Equal(2, favGroupHead.GroupVersionCount);
+            Assert.True(favGroupHead.IsCollapsedGroup);
+
+            // Deleting a collapsed 2+-version group on Favorites tab confirms Delete (2)?
+            // and deletes only those 2 starred versions, leaving unstarred versions in the group intact
+            vm.SelectWithoutRestore(favGroupHead);
+            vm.SetRowSelection([favGroupHead]);
+            Assert.Equal(2, vm.DeleteTargets().Count);
+            vm.DeleteSelectedCommand.Execute(null); // arm
+            Assert.Equal("Delete (2)?", vm.DeleteButtonText);
+            vm.Disarm();
+
+            // Back to All tab and test search behavior
+            vm.ShowAllCommand.Execute(null);
+            Assert.True(headV4.IsCollapsedGroup);
+
+            // Match only in head -> stays collapsed
+            vm.SearchText = "Salut tout le monde";
+            Assert.Single(vm.Rows);
+            Assert.True(headV4.IsCollapsedGroup);
+            Assert.Equal(1, vm.MatchedCount);
+            Assert.Equal("1 of 2", vm.SearchMatchLabel);
+
+            // Match in inner version (by Context, Model, PresetName) -> auto-expands without mutating manual expanded set
+            vm.SearchText = "slack standup";
+            Assert.Equal(2, vm.Rows.Count); // head + matched v1
+            Assert.True(headV4.IsExpanded);
+            Assert.Same(v1, vm.Rows[1].Entry);
+            Assert.Equal(1, vm.MatchedCount);
+            Assert.Equal("1 of 2", vm.SearchMatchLabel);
+
+            // Manually collapsing an auto-expanded search group keeps it collapsed until search changes
+            vm.CollapseGroup(headV4);
+            Assert.False(headV4.IsExpanded);
+            Assert.Single(vm.Rows);
+            vm.Refresh();
+            Assert.False(headV4.IsExpanded);
+            Assert.Single(vm.Rows);
+
+            vm.SearchText = "claude-sonnet";
+            Assert.Equal(2, vm.Rows.Count);
+            Assert.Same(v2, vm.Rows[1].Entry);
+
+            vm.SearchText = "Executive";
+            Assert.Equal(2, vm.Rows.Count);
+            Assert.Same(v2, vm.Rows[1].Entry);
+
+            // Clearing search collapses it back because it was not manually expanded
+            vm.SearchText = "";
+            Assert.Equal(2, vm.Rows.Count);
+            Assert.True(headV4.IsCollapsedGroup);
+
+            // Verify actual execution of Favorites-tab collapsed 2+-version delete on a dedicated group
+            var favDelUnstarred = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Fav delete test",
+                Output = "Unstarred v1",
+                OriginalOutput = "Unstarred v1",
+                Favorite = false,
+            });
+            var favDelStar1 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Fav delete test",
+                Output = "Starred v2",
+                OriginalOutput = "Starred v2",
+                Favorite = true,
+            }, lineage: favDelUnstarred);
+            var favDelStar2 = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Fav delete test",
+                Output = "Starred v3",
+                OriginalOutput = "Starred v3",
+                Favorite = true,
+            }, lineage: favDelStar1);
+            vm.Refresh();
+            vm.ShowFavoritesCommand.Execute(null);
+            var favDelRow = vm.Rows.Single(r => ReferenceEquals(r.Entry, favDelStar2));
+            Assert.Equal(2, favDelRow.GroupVersionCount);
+            Assert.True(favDelRow.IsCollapsedGroup);
+            vm.SelectWithoutRestore(favDelRow);
+            vm.SetRowSelection([favDelRow]);
+            vm.DeleteSelectedCommand.Execute(null); // arm
+            Assert.Equal("Delete (2)?", vm.DeleteButtonText);
+            vm.DeleteSelectedCommand.Execute(null); // delete only the 2 starred versions
+            Assert.DoesNotContain(favDelStar1, h.Entries);
+            Assert.DoesNotContain(favDelStar2, h.Entries);
+            Assert.Contains(favDelUnstarred, h.Entries);
+            h.Remove([favDelUnstarred]);
+            vm.ShowAllCommand.Execute(null);
+            vm.Refresh();
+
+            // UI language switch refreshes DiffLabel, ToggleVersionsTip, ToggleVersionsName, and ToolTip
+            vm.ExpandGroup(headV4);
+            var enTip = headV4.ToggleVersionsTip;
+            var enDiff = vm.Rows.Single(r => ReferenceEquals(r.Entry, v3)).DiffLabel;
+            var rowRaised = new List<string>();
+            headV4.PropertyChanged += (_, e) => { if (e.PropertyName is not null) rowRaised.Add(e.PropertyName); };
+            Loc.Instance.Apply("ru");
+            Assert.NotEqual(enTip, headV4.ToggleVersionsTip);
+            Assert.NotEqual(enDiff, vm.Rows.Single(r => ReferenceEquals(r.Entry, v3)).DiffLabel);
+            Assert.Contains(nameof(HistoryRow.ToggleVersionsTip), rowRaised);
+            Assert.Contains(nameof(HistoryRow.ToolTip), rowRaised);
+            Loc.Instance.Apply("en");
+
+            // Expanded delete: deleting the head removes ONLY the head and promotes v3 to head
+            vm.SelectWithoutRestore(headV4);
+            vm.SetRowSelection([headV4]);
+            vm.DeleteSelectedCommand.Execute(null); // arm
+            Assert.Equal("Confirm delete?", vm.DeleteButtonText);
+            vm.DeleteSelectedCommand.Execute(null); // delete single expanded head
+            Assert.DoesNotContain(v4SameSource, h.Entries);
+            Assert.Contains(v3, h.Entries);
+            var newHead = vm.Rows.Single(r => ReferenceEquals(r.Entry, v3));
+            Assert.True(newHead.IsGroupHead);
+            Assert.Equal(3, newHead.GroupVersionCount);
+
+            // Collapsed delete: removes the whole group and shows version count in confirm text
+            vm.CollapseGroup(newHead);
+            Assert.True(newHead.IsCollapsedGroup);
+            vm.SelectWithoutRestore(newHead);
+            vm.SetRowSelection([newHead]);
+            vm.DeleteSelectedCommand.Execute(null); // arm
+            Assert.True(vm.DeleteArmed);
+            Assert.Equal("Delete (3)?", vm.DeleteButtonText);
+            Assert.Equal("Delete (3)?", vm.DeleteRailText);
+            vm.DeleteSelectedCommand.Execute(null); // delete entire collapsed group
+            var remaining = Assert.Single(h.Entries);
+            Assert.Same(solo, remaining);
+
+            // Tooltip refreshes on in-place $0 duplicate promotion (updated At/tokens) and SaveOutput
+            var freeOld = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Free model check",
+                Output = "Kostenloser Test",
+                OriginalOutput = "Kostenloser Test",
+                Model = "local/qwen3",
+                Cost = 0,
+                PromptTokens = 10,
+                CompletionTokens = 5,
+                At = DateTime.UtcNow.AddHours(-3),
+            });
+            vm.Refresh();
+            var freeRow = vm.Rows.Single(r => ReferenceEquals(r.Entry, freeOld));
+            var freeTips = new List<string>();
+            freeRow.PropertyChanged += (_, e) => { if (e.PropertyName is not null) freeTips.Add(e.PropertyName); };
+            var oldTip = freeRow.ToolTip;
+
+            h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Free model check",
+                Output = "Kostenloser Test",
+                OriginalOutput = "Kostenloser Test",
+                Model = "local/qwen3",
+                Cost = 0,
+                PromptTokens = 40,
+                CompletionTokens = 20,
+                At = DateTime.UtcNow,
+            });
+            vm.Refresh();
+            Assert.Contains(nameof(HistoryRow.ToolTip), freeTips);
+            Assert.NotEqual(oldTip, freeRow.ToolTip);
+            Assert.Contains("50", freeRow.ToolTip);
+
+            freeTips.Clear();
+            vm.SaveOutput(freeOld, "Bearbeiteter Test");
+            Assert.Contains(nameof(HistoryRow.ToolTip), freeTips);
+            Assert.Contains("Bearbeiteter Test", freeRow.ToolTip);
+
+            // Child with empty output and matching source keeps ShowSourcePreview so the row is never blank
+            var emptyOutChild = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Blank child check",
+                Output = "",
+                OriginalOutput = "",
+                Model = "local/qwen3",
+            });
+            var nonEmptyHead = h.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Blank child check",
+                Output = "Vollständig",
+                OriginalOutput = "Vollständig",
+                Model = "local/qwen3",
+            }, lineage: emptyOutChild);
+            vm.Refresh();
+            var blankHeadRow = vm.Rows.Single(r => ReferenceEquals(r.Entry, nonEmptyHead));
+            vm.ExpandGroup(blankHeadRow);
+            var blankChildRow = vm.Rows.Single(r => ReferenceEquals(r.Entry, emptyOutChild));
+            Assert.True(blankChildRow.ShowSourcePreview);
+
+            // SaveOutput on an expanded same-source child recalculates ShowSourcePreview when output is cleared/restored
+            vm.SaveOutput(emptyOutChild, "Jetzt gefüllt");
+            Assert.False(blankChildRow.ShowSourcePreview);
+            Assert.True(blankChildRow.IsChildPrimaryOutput);
+            var childProps = new List<string>();
+            blankChildRow.PropertyChanged += (_, e) => { if (e.PropertyName is not null) childProps.Add(e.PropertyName); };
+            vm.SaveOutput(emptyOutChild, "");
+            Assert.True(blankChildRow.ShowSourcePreview);
+            Assert.False(blankChildRow.IsChildPrimaryOutput);
+            Assert.Contains(nameof(HistoryRow.ShowSourcePreview), childProps);
+            Assert.Contains(nameof(HistoryRow.IsChildPrimaryOutput), childProps);
+
+            // Collapsing a group prunes hidden child rows from SelectedRow and SelectedRows
+            vm.SelectWithoutRestore(blankChildRow);
+            vm.SetRowSelection([blankChildRow]);
+            vm.CollapseGroup(blankHeadRow);
+            Assert.Null(vm.SelectedRow);
+            Assert.Empty(vm.SelectedRows);
+        }
+        finally
+        {
+            Loc.Instance.Apply(previousLang);
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistoryGrouping_RandomProperty10000Seeds()
+    {
+        const int seeds = 10_000;
+        var basePhrases = new[]
+        {
+            "Please review the quarterly financial summary before Monday morning.",
+            "Can you pick up milk and fresh bread on your way home tonight?",
+            "こんにちは、明日の会議の資料を送っていただけますか？",
+            "مرحبا، هل يمكنك إرسال التقرير النهائي قبل نهاية اليوم؟",
+            "The server deployment succeeded after rolling back the cache change.",
+            "Happy birthday! Wishing you a fantastic year ahead 😀🎉",
+            "Short",
+            "Good morning",
+        };
+        var langs = new[] { "en", "de", "fr", "es", "ja", "ru" };
+        var models = new[] { "openai/gpt-4o", "anthropic/claude-sonnet", "ollama/qwen3", "" };
+        var formalities = new[] { "", "formal", "informal" };
+        var styles = new[] { "", "literal", "creative" };
+        var complexities = new[] { "", "simple", "complex" };
+        var contexts = new[] { "", "email", "chat reply", "legal note" };
+
+        var tempRoot = Path.Combine(Path.GetTempPath(), "hakata-prop10k-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            for (var seed = 0; seed < seeds; seed++)
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var doRoundTrip = seed % 500 == 0;
+                var dir = doRoundTrip ? Path.Combine(tempRoot, $"s-{seed}") : tempRoot;
+                using var h = new History(dir) { PersistenceDisabled = !doRoundTrip };
+                using var vm = new HistoryViewModel(h, _ => { }, _ => { });
+
+                double expectedTotalSpent = 0;
+                var ops = 12 + rng.Next(20);
+                HistoryEntry? lastReturned = null;
+                var ts = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+                for (var step = 0; step < ops; step++)
+                {
+                    ts = ts.AddSeconds(1);
+                    var action = rng.Next(100);
+                    if (action < 68)
+                    {
+                        // Add a new entry (brand new, slight edit with lineage, exact repeat, or option change)
+                        var mode = rng.Next(4);
+                        string src;
+                        HistoryEntry? lineage = null;
+                        if (mode == 0 || lastReturned is null)
+                        {
+                            src = basePhrases[rng.Next(basePhrases.Length)] + (rng.Next(3) == 0 ? $" #{rng.Next(5)}" : "");
+                        }
+                        else if (mode == 1)
+                        {
+                            // Slight edit from lineage
+                            lineage = lastReturned;
+                            src = lineage.Source + "!";
+                        }
+                        else if (mode == 2)
+                        {
+                            // Exact repeat
+                            lineage = rng.Next(2) == 0 ? lastReturned : null;
+                            src = lastReturned.Source;
+                        }
+                        else
+                        {
+                            // Unrelated text while holding lineage
+                            lineage = lastReturned;
+                            src = $"Unrelated sentence {seed}-{step} alpha beta gamma delta";
+                        }
+
+                        var cost = rng.Next(4) == 0 ? 0.0 : Math.Round(rng.Next(1, 50) * 0.0001, 6);
+                        var outText = mode == 2 && rng.Next(2) == 0 && lastReturned is not null
+                            ? lastReturned.Output
+                            : $"out-{rng.Next(4)}-{src.Length}";
+                        var entry = new HistoryEntry
+                        {
+                            From = langs[rng.Next(langs.Length)],
+                            To = langs[rng.Next(langs.Length)],
+                            Source = src,
+                            Output = outText,
+                            OriginalOutput = outText,
+                            Model = models[rng.Next(models.Length)],
+                            PresetName = rng.Next(4) == 0 ? "PresetA" : "",
+                            Formality = formalities[rng.Next(formalities.Length)],
+                            Style = styles[rng.Next(styles.Length)],
+                            Complexity = complexities[rng.Next(complexities.Length)],
+                            Context = contexts[rng.Next(contexts.Length)],
+                            Cost = cost,
+                            PromptTokens = rng.Next(1, 100),
+                            CompletionTokens = rng.Next(1, 100),
+                            At = ts,
+                        };
+                        var stored = h.Add(entry, lineage: lineage);
+                        expectedTotalSpent += cost;
+                        lastReturned = stored;
+                        Assert.Same(stored, h.Entries[0]);
+                    }
+                    else if (action < 78 && h.Entries.Count > 0)
+                    {
+                        var pick = h.Entries[rng.Next(h.Entries.Count)];
+                        pick.Favorite = !pick.Favorite;
+                        h.Save();
+                    }
+                    else if (action < 88 && h.Entries.Count > 0)
+                    {
+                        var pick = h.Entries[rng.Next(h.Entries.Count)];
+                        h.Remove([pick]);
+                        if (ReferenceEquals(lastReturned, pick)) lastReturned = null;
+                    }
+                    else if (action < 95)
+                    {
+                        vm.FavoritesOnly = rng.Next(2) == 0;
+                        vm.SearchText = rng.Next(3) switch
+                        {
+                            0 => "",
+                            1 => "out",
+                            _ => "gpt",
+                        };
+                        if (vm.Rows.Count > 0)
+                        {
+                            var r = vm.Rows[rng.Next(vm.Rows.Count)];
+                            if (r.HasVersions) vm.ToggleGroupExpandedCommand.Execute(r);
+                        }
+                    }
+                    else
+                    {
+                        h.Clear();
+                        lastReturned = null;
+                    }
+
+                    // Check core storage invariants after every mutation
+                    Assert.True(h.Entries.Count <= History.MaxTotalEntries, $"seed {seed}: total entries <= 600");
+                    Assert.Equal(expectedTotalSpent, h.TotalSpent, 6);
+
+                    var groups = h.Entries.GroupBy(e => e.GroupKey, StringComparer.Ordinal).ToList();
+                    Assert.True(groups.Count <= History.MaxGroups, $"seed {seed}: group count <= 200");
+                    foreach (var g in groups)
+                    {
+                        var members = g.ToList();
+                        Assert.True(members.Count <= History.MaxVersionsPerGroup, $"seed {seed}: versions/group <= 15");
+                        // No exact duplicates inside any group
+                        for (var i = 0; i < members.Count; i++)
+                        {
+                            for (var j = i + 1; j < members.Count; j++)
+                                Assert.False(HistoryGrouping.IsExactDuplicate(members[i], members[j]),
+                                    $"seed {seed}: exact duplicate found in group {g.Key}");
+                        }
+                    }
+                }
+
+                // ViewModel invariants on final state across All, Favorites, and Search
+                vm.SearchText = "";
+                vm.FavoritesOnly = false;
+                vm.Refresh();
+                AssertVmInvariants(vm, seed);
+                vm.SearchText = "out";
+                AssertVmInvariants(vm, seed);
+                vm.FavoritesOnly = true;
+                AssertVmInvariants(vm, seed);
+                vm.SearchText = "";
+                AssertVmInvariants(vm, seed);
+
+                if (doRoundTrip && h.Entries.Count > 0)
+                {
+                    using var reloaded = new History(dir);
+                    reloaded.Load();
+                    Assert.Null(reloaded.RecoveryNotice);
+                    Assert.Equal(h.Entries.Count, reloaded.Entries.Count);
+                    Assert.Equal(h.TotalSpent, reloaded.TotalSpent, 6);
+                    for (var i = 0; i < h.Entries.Count; i++)
+                    {
+                        Assert.Equal(h.Entries[i].Id, reloaded.Entries[i].Id);
+                        Assert.Equal(h.Entries[i].GroupId, reloaded.Entries[i].GroupId);
+                        Assert.Equal(h.Entries[i].Context, reloaded.Entries[i].Context);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(tempRoot, true); } catch { }
+        }
+
+        static void AssertVmInvariants(HistoryViewModel vm, int seed)
+        {
+            var denom = vm.FavoritesOnly ? vm.FavoritesCount : vm.TotalCount;
+            Assert.True(vm.MatchedCount <= denom, $"seed {seed}: MatchedCount {vm.MatchedCount} > denominator {denom}");
+            var uniqueRows = new HashSet<HistoryRow>(vm.Rows, ReferenceEqualityComparer.Instance);
+            Assert.Equal(vm.Rows.Count, uniqueRows.Count);
+            Assert.Equal(vm.Rows.Count, vm.Entries.Count);
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryGrouping_SidebarAccordionBadgeClickKeyboardContextMenuAndNarrowLayout()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        var history = services.GetRequiredService<History>();
+        history.Clear();
+
+        var v1 = history.Add(new HistoryEntry
+        {
+            From = "en",
+            To = "de",
+            Source = "Hello team, please check the updated build notes",
+            Output = "Hallo Team, bitte prüft die aktualisierten Build-Hinweise",
+            OriginalOutput = "Hallo Team, bitte prüft die aktualisierten Build-Hinweise",
+            Model = "openai/gpt-4o",
+            Cost = 0.0123,
+        });
+        var v2 = history.Add(new HistoryEntry
+        {
+            From = "en",
+            To = "zh_tw",
+            Source = "Hello team, please check the updated build notes",
+            Output = "大家好，請查看更新後的版本說明",
+            OriginalOutput = "大家好，請查看更新後的版本說明",
+            Model = "anthropic/claude-sonnet",
+            Formality = "formal",
+            Cost = 0.0234,
+        }, lineage: v1);
+        var solo = history.Add(new HistoryEntry
+        {
+            From = "en",
+            To = "fr",
+            Source = "Standalone unrelated sentence",
+            Output = "Phrase indépendante sans rapport",
+            OriginalOutput = "Phrase indépendante sans rapport",
+            Cost = 0.0050,
+        });
+        window.ViewModel.History.Refresh();
+
+        window.Width = 1000;
+        window.Height = 700;
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var sidebar = window.FindControl<HistorySidebar>("SidebarView")!;
+            var historyList = sidebar.FindControl<ListBox>("HistoryList")!;
+            var soloRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, solo));
+            var groupRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v2));
+
+            // Select soloRow, then put custom workspace text that must NOT be overwritten by badge click
+            historyList.SelectedItem = soloRow;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.ViewModel.InputText = "unsaved workspace draft";
+            window.ViewModel.OutputText = "unsaved workspace result";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Context menu toggle item is hidden on soloRow (open menu to evaluate live bindings)
+            var toggleMenu = historyList.ContextMenu!.Items.OfType<MenuItem>().First();
+            Assert.False(window.ViewModel.History.CanToggleSelectedGroup);
+            historyList.ContextMenu.Open(historyList);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(toggleMenu.IsVisible);
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Real mouse click on groupRow's versionBadge expands without changing selection or overwriting workspace
+            var badgeBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("versionBadge") && ReferenceEquals(b.DataContext, groupRow));
+            Assert.NotNull(badgeBtn);
+            var badgePt = badgeBtn!.TranslatePoint(new Point(badgeBtn.Bounds.Width / 2, badgeBtn.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(badgePt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(badgePt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(groupRow.IsExpanded);
+            Assert.Equal(3, window.ViewModel.History.Rows.Count);
+            Assert.Same(soloRow, window.ViewModel.History.SelectedRow);
+            Assert.Equal("unsaved workspace draft", window.ViewModel.InputText);
+            Assert.Equal("unsaved workspace result", window.ViewModel.OutputText);
+
+            // Click badge again to collapse without overwriting workspace
+            var badgePt2 = badgeBtn.TranslatePoint(new Point(badgeBtn.Bounds.Width / 2, badgeBtn.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(badgePt2, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(badgePt2, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.False(groupRow.IsExpanded);
+            Assert.Equal(2, window.ViewModel.History.Rows.Count);
+            Assert.Same(soloRow, window.ViewModel.History.SelectedRow);
+            Assert.Equal("unsaved workspace draft", window.ViewModel.InputText);
+
+            // Select groupRow -> context menu shows "Expand versions (2)"
+            historyList.SelectedItem = groupRow;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.ViewModel.History.CanToggleSelectedGroup);
+
+            // Clicking the badge on an ALREADY-selected groupRow must also not trigger re-click RestoreEntry
+            window.ViewModel.InputText = "unsaved edit on selected group";
+            var badgePtSelected = badgeBtn.TranslatePoint(new Point(badgeBtn.Bounds.Width / 2, badgeBtn.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(badgePtSelected, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(badgePtSelected, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(groupRow.IsExpanded);
+            Assert.Equal("unsaved edit on selected group", window.ViewModel.InputText);
+            // Collapse back via badge click
+            var badgePtSelected2 = badgeBtn.TranslatePoint(new Point(badgeBtn.Bounds.Width / 2, badgeBtn.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(badgePtSelected2, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(badgePtSelected2, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(groupRow.IsExpanded);
+            Assert.Equal("unsaved edit on selected group", window.ViewModel.InputText);
+
+            historyList.ContextMenu.Open(historyList);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(toggleMenu.IsVisible);
+            Assert.Equal("Expand versions (2)", toggleMenu.Header?.ToString());
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Keyboard Right expands; context menu now says "Collapse versions"
+            historyList.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Right, Source = historyList });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(groupRow.IsExpanded);
+            historyList.ContextMenu.Open(historyList);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Collapse versions", toggleMenu.Header?.ToString());
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Select child row, focus it, then press Left: collapses group, moves selection to head,
+            // keeps keyboard focus inside HistoryList on headRow, without overwriting workspace
+            var childRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+            historyList.SelectedItem = childRow;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            historyList.UpdateLayout();
+            var childItem = historyList.ContainerFromItem(childRow) as ListBoxItem;
+            Assert.NotNull(childItem);
+            childItem!.Focus();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.ViewModel.InputText = "edited child draft";
+            childItem.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left, Source = childItem });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(groupRow.IsExpanded);
+            Assert.Same(groupRow, historyList.SelectedItem);
+            Assert.Same(groupRow, window.ViewModel.History.SelectedRow);
+            Assert.Equal("edited child draft", window.ViewModel.InputText);
+            var headItemAfterLeft = historyList.ContainerFromItem(groupRow) as ListBoxItem;
+            Assert.NotNull(headItemAfterLeft);
+            var focusedAfterLeft = window.FocusManager?.GetFocusedElement();
+            Assert.True(ReferenceEquals(focusedAfterLeft, headItemAfterLeft) || ReferenceEquals(focusedAfterLeft, historyList),
+                $"Expected focus on head ListBoxItem or HistoryList after Key.Left collapse, got {focusedAfterLeft}");
+
+            // Context menu ToggleSelectedGroup on selected child (with real open ContextMenu) collapses to head and preserves focus without overwriting workspace
+            window.ViewModel.History.ExpandGroup(groupRow);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var childRowForMenu = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+            historyList.SelectedItem = childRowForMenu;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            historyList.UpdateLayout();
+            var childItemForMenu = historyList.ContainerFromItem(childRowForMenu) as ListBoxItem;
+            Assert.NotNull(childItemForMenu);
+            childItemForMenu!.Focus();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.ViewModel.InputText = "edited child before menu collapse";
+            historyList.ContextMenu.Open(historyList);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(toggleMenu.IsVisible);
+            Assert.Equal("Collapse versions", toggleMenu.Header?.ToString());
+            toggleMenu.Command!.Execute(toggleMenu.CommandParameter);
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(groupRow.IsExpanded);
+            Assert.Same(groupRow, window.ViewModel.History.SelectedRow);
+            Assert.Equal("edited child before menu collapse", window.ViewModel.InputText);
+            var headItemAfterMenu = historyList.ContainerFromItem(groupRow) as ListBoxItem;
+            Assert.NotNull(headItemAfterMenu);
+            var focusedAfterMenu = window.FocusManager?.GetFocusedElement();
+            Assert.True(ReferenceEquals(focusedAfterMenu, headItemAfterMenu) || ReferenceEquals(focusedAfterMenu, historyList),
+                $"Expected focus on head ListBoxItem or HistoryList after context-menu collapse, got {focusedAfterMenu}");
+
+            // Context menu ToggleSelectedGroup invoked on expanded HEAD row while child held focus restores focus to headRow
+            window.ViewModel.History.ExpandGroup(groupRow);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var childRowFocused = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+            historyList.SelectedItem = childRowFocused;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            historyList.UpdateLayout();
+            var childItemFocused = historyList.ContainerFromItem(childRowFocused) as ListBoxItem;
+            Assert.NotNull(childItemFocused);
+            childItemFocused!.Focus();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            // Right-click headRow (selects headRow without moving keyboard focus off childItemFocused)
+            window.ViewModel.History.SelectWithoutRestore(groupRow);
+            historyList.SelectedItem = groupRow;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            childItemFocused.Focus();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            historyList.ContextMenu.Open(historyList);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(toggleMenu.IsVisible);
+            Assert.Equal("Collapse versions", toggleMenu.Header?.ToString());
+            toggleMenu.Command!.Execute(toggleMenu.CommandParameter);
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(groupRow.IsExpanded);
+            var headItemAfterHeadMenu = historyList.ContainerFromItem(groupRow) as ListBoxItem;
+            Assert.NotNull(headItemAfterHeadMenu);
+            var focusedAfterHeadMenu = window.FocusManager?.GetFocusedElement();
+            Assert.True(ReferenceEquals(focusedAfterHeadMenu, headItemAfterHeadMenu) || ReferenceEquals(focusedAfterHeadMenu, historyList),
+                $"Expected focus on head ListBoxItem after head-row context-menu collapse, got {focusedAfterHeadMenu}");
+
+            // Multi-select [childRow, soloRow] + unsaved workspace + badge click on groupRow must NOT overwrite workspace with soloRow
+            window.ViewModel.History.ExpandGroup(groupRow);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var childRowMulti = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+            historyList.SelectedItems!.Clear();
+            historyList.SelectedItem = childRowMulti;
+            historyList.SelectedItems.Add(soloRow);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.ViewModel.InputText = "unsaved multi-select draft";
+            window.ViewModel.OutputText = "unsaved multi-select output";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var badgeBtnMulti = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                .OfType<Button>()
+                .First(b => b.Classes.Contains("versionBadge") && ReferenceEquals(b.DataContext, groupRow));
+            var badgePtMulti = badgeBtnMulti.TranslatePoint(new Point(badgeBtnMulti.Bounds.Width / 2, badgeBtnMulti.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(badgePtMulti, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(badgePtMulti, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(groupRow.IsExpanded);
+            Assert.Equal("unsaved multi-select draft", window.ViewModel.InputText);
+            Assert.Equal("unsaved multi-select output", window.ViewModel.OutputText);
+
+            // Narrow sidebar layout check at 210px and 150px (real Chrome.SidebarWidth resize):
+            // no overlap, no right-edge clipping, and Column 0 stays visible on both collapsed head and expanded child rows.
+            foreach (var sidebarWidth in new[] { 210.0, 150.0 })
+            {
+                window.ViewModel.History.CollapseGroup(groupRow);
+                window.ViewModel.Chrome.SidebarWidth = sidebarWidth;
+                sidebar.InvalidateMeasure();
+                window.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(Math.Abs(sidebar.Bounds.Width - sidebarWidth) <= 1.0,
+                    $"Expected sidebar width {sidebarWidth}, got {sidebar.Bounds.Width:0.#}");
+
+                var item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                    .OfType<ListBoxItem>()
+                    .First(i => ReferenceEquals(i.DataContext, groupRow));
+                var descendants = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(item).ToList();
+                var badge = descendants.OfType<Button>().First(b => b.Classes.Contains("versionBadge"));
+                var preview = descendants.OfType<TextBlock>().First(t => t.Text == v2.Preview);
+                var cost = descendants.OfType<TextBlock>().First(t => t.Text == groupRow.DisplayCostShort);
+                var copy = descendants.OfType<IconButton>().First(b => b.IsVisible && b.Icon == MaterialIconKind.ContentCopy);
+                var star = descendants.OfType<IconButton>().First(b => b.IsVisible && b.Icon is MaterialIconKind.Star or MaterialIconKind.StarOutline);
+                var headMeta = descendants.OfType<TextBlock>().First(t => t.IsVisible && t.Classes.Contains("field") && t.Inlines is { Count: > 0 });
+
+                var itemRight = item.TranslatePoint(new Point(item.Bounds.Width, 0), window)!.Value.X;
+                var previewRight = preview.TranslatePoint(new Point(preview.Bounds.Width, 0), window)!.Value.X;
+                var badgeLeft = badge.TranslatePoint(new Point(0, 0), window)!.Value.X;
+                var costRight = cost.TranslatePoint(new Point(cost.Bounds.Width, 0), window)!.Value.X;
+                var copyLeft = copy.TranslatePoint(new Point(0, 0), window)!.Value.X;
+                var copyRight = copy.TranslatePoint(new Point(copy.Bounds.Width, 0), window)!.Value.X;
+                var starLeft = star.TranslatePoint(new Point(0, 0), window)!.Value.X;
+                var starRight = star.TranslatePoint(new Point(star.Bounds.Width, 0), window)!.Value.X;
+
+                Assert.True(headMeta.Bounds.Width > 8, $"width {sidebarWidth} head: Column 0 metadata crushed to {headMeta.Bounds.Width:0.#}px");
+                Assert.True(previewRight <= badgeLeft + 0.5, $"width {sidebarWidth} head: preview ({previewRight:0.#}) overlaps badge ({badgeLeft:0.#})");
+                Assert.True(costRight <= copyLeft + 0.5, $"width {sidebarWidth} head: cost ({costRight:0.#}) overlaps copy button ({copyLeft:0.#})");
+                Assert.True(copyRight <= starLeft + 0.5, $"width {sidebarWidth} head: copy ({copyRight:0.#}) overlaps star button ({starLeft:0.#})");
+                Assert.True(costRight <= starLeft + 0.5, $"width {sidebarWidth} head: cost ({costRight:0.#}) overlaps star button ({starLeft:0.#})");
+                Assert.True(starRight <= itemRight + 0.5, $"width {sidebarWidth} head: star ({starRight:0.#}) clips past ListBoxItem right ({itemRight:0.#})");
+
+                // Expanded child row check at same narrow width
+                window.ViewModel.History.ExpandGroup(groupRow);
+                sidebar.InvalidateMeasure();
+                window.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var expandedChildRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v1));
+                var childListItem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                    .OfType<ListBoxItem>()
+                    .First(i => ReferenceEquals(i.DataContext, expandedChildRow));
+                var childDescendants = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(childListItem).ToList();
+                var childCost = childDescendants.OfType<TextBlock>().First(t => t.Text == expandedChildRow.DisplayCostShort);
+                var childCopy = childDescendants.OfType<IconButton>().First(b => b.IsVisible && b.Icon == MaterialIconKind.ContentCopy);
+                var childStar = childDescendants.OfType<IconButton>().First(b => b.IsVisible && b.Icon is MaterialIconKind.Star or MaterialIconKind.StarOutline);
+                var childMeta = childDescendants.OfType<TextBlock>().First(t => t.IsVisible && t.Classes.Contains("field") && t.Inlines is { Count: > 0 });
+
+                var childItemRight = childListItem.TranslatePoint(new Point(childListItem.Bounds.Width, 0), window)!.Value.X;
+                var childCostRight = childCost.TranslatePoint(new Point(childCost.Bounds.Width, 0), window)!.Value.X;
+                var childCopyLeft = childCopy.TranslatePoint(new Point(0, 0), window)!.Value.X;
+                var childCopyRight = childCopy.TranslatePoint(new Point(childCopy.Bounds.Width, 0), window)!.Value.X;
+                var childStarLeft = childStar.TranslatePoint(new Point(0, 0), window)!.Value.X;
+                var childStarRight = childStar.TranslatePoint(new Point(childStar.Bounds.Width, 0), window)!.Value.X;
+
+                Assert.True(childMeta.Bounds.Width > 8, $"width {sidebarWidth} child: Column 0 metadata crushed to {childMeta.Bounds.Width:0.#}px");
+                Assert.True(childCostRight <= childCopyLeft + 0.5, $"width {sidebarWidth} child: cost ({childCostRight:0.#}) overlaps copy button ({childCopyLeft:0.#})");
+                Assert.True(childCopyRight <= childStarLeft + 0.5, $"width {sidebarWidth} child: copy ({childCopyRight:0.#}) overlaps star button ({childStarLeft:0.#})");
+                Assert.True(childCostRight <= childStarLeft + 0.5, $"width {sidebarWidth} child: cost ({childCostRight:0.#}) overlaps star button ({childStarLeft:0.#})");
+                Assert.True(childStarRight <= childItemRight + 0.5, $"width {sidebarWidth} child: star ({childStarRight:0.#}) clips past ListBoxItem right ({childItemRight:0.#})");
+            }
+
+            // Narrow 150px check WITH vertical scrollbar active (20 filler rows pushing list past viewport height)
+            for (var i = 0; i < 20; i++)
+            {
+                history.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "es",
+                    Source = $"Scroll filler sentence number {i}",
+                    Output = $"Oración de relleno número {i}",
+                    OriginalOutput = $"Oración de relleno número {i}",
+                    Cost = 0.0042,
+                });
+            }
+            // Keep our multi-version group at top so its head and child are realized in the viewport
+            var v3Top = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Hello team, please check the updated build notes",
+                Output = "Hallo Team, bitte prüft die neuen Build-Hinweise",
+                OriginalOutput = "Hallo Team, bitte prüft die neuen Build-Hinweise",
+                Model = "openai/gpt-4o",
+                Cost = 0.0155,
+            }, lineage: v2);
+            window.ViewModel.History.Refresh();
+            var scrollHeadRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v3Top));
+            window.ViewModel.History.ExpandGroup(scrollHeadRow);
+            window.ViewModel.Chrome.SidebarWidth = 150.0;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var scrollViewer = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                .OfType<ScrollViewer>().First();
+            scrollViewer.Offset = default;
+            sidebar.InvalidateMeasure();
+            historyList.UpdateLayout();
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var scrollChildRow = window.ViewModel.History.Rows.Single(r => ReferenceEquals(r.Entry, v2));
+            var scrollChildItem = historyList.ContainerFromItem(scrollChildRow) as ListBoxItem
+                ?? Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                    .OfType<ListBoxItem>()
+                    .First(i => ReferenceEquals(i.DataContext, scrollChildRow));
+            var scrollChildDesc = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(scrollChildItem).ToList();
+            var scrollChildCost = scrollChildDesc.OfType<TextBlock>().First(t => t.Text == scrollChildRow.DisplayCostShort);
+            var scrollChildCopy = scrollChildDesc.OfType<IconButton>().First(b => b.IsVisible && b.Icon == MaterialIconKind.ContentCopy);
+            var scrollChildStar = scrollChildDesc.OfType<IconButton>().First(b => b.IsVisible && b.Icon is MaterialIconKind.Star or MaterialIconKind.StarOutline);
+            var scrollChildMeta = scrollChildDesc.OfType<TextBlock>().First(t => t.IsVisible && t.Classes.Contains("field") && t.Inlines is { Count: > 0 });
+            var scrollItemRight = scrollChildItem.TranslatePoint(new Point(scrollChildItem.Bounds.Width, 0), window)!.Value.X;
+            var scrollCostRight = scrollChildCost.TranslatePoint(new Point(scrollChildCost.Bounds.Width, 0), window)!.Value.X;
+            var scrollCopyLeft = scrollChildCopy.TranslatePoint(new Point(0, 0), window)!.Value.X;
+            var scrollStarRight = scrollChildStar.TranslatePoint(new Point(scrollChildStar.Bounds.Width, 0), window)!.Value.X;
+            Assert.True(scrollChildMeta.Bounds.Width > 8, $"width 150 scrolled child: Column 0 metadata crushed to {scrollChildMeta.Bounds.Width:0.#}px");
+            Assert.True(scrollCostRight <= scrollCopyLeft + 0.5, $"width 150 scrolled child: cost ({scrollCostRight:0.#}) overlaps copy ({scrollCopyLeft:0.#})");
+            Assert.True(scrollStarRight <= scrollItemRight + 0.5, $"width 150 scrolled child: star ({scrollStarRight:0.#}) clips past ListBoxItem right ({scrollItemRight:0.#})");
+        }
+        finally
+        {
+            window.ForceClose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryGrouping_BadgeClickDoesNotJumpScrollToBottom()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        var history = services.GetRequiredService<History>();
+        history.Clear();
+
+        // Populate 30 groups so the sidebar has plenty of scroll extent; several groups have 6 versions,
+        // plus one 12-version group to test collapsing from an off-screen head.
+        for (var g = 0; g < 30; g++)
+        {
+            var e1 = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = $"Group {g:D2} source sentence for scroll stability test",
+                Output = $"Gruppe {g:D2} Zieltext Ausgabe eins",
+                OriginalOutput = $"Gruppe {g:D2} Zieltext Ausgabe eins",
+                Cost = 0.005,
+            });
+            if (g % 3 == 0)
+            {
+                var versionCount = g == 27 ? 12 : 6;
+                var prev = e1;
+                for (var v = 2; v <= versionCount; v++)
+                {
+                    prev = history.Add(new HistoryEntry
+                    {
+                        From = "en",
+                        To = "de",
+                        Source = v % 3 == 0
+                            ? $"Group {g:D2} edited source sentence v{v} for scroll stability test"
+                            : $"Group {g:D2} source sentence for scroll stability test",
+                        Output = $"Gruppe {g:D2} Zieltext Ausgabe {v}",
+                        OriginalOutput = $"Gruppe {g:D2} Zieltext Ausgabe {v}",
+                        Formality = v % 2 == 0 ? "formal" : "informal",
+                        Cost = 0.005,
+                    }, lineage: prev);
+                }
+            }
+        }
+        window.ViewModel.History.Refresh();
+        window.Width = 1000;
+        window.Height = 520;
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var sidebar = window.FindControl<HistorySidebar>("SidebarView")!;
+            var historyList = sidebar.FindControl<ListBox>("HistoryList")!;
+            var scroll = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                .OfType<ScrollViewer>().First();
+
+            double MaxOffset() => Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+            void PumpLayout(int steps = 8)
+            {
+                for (var i = 0; i < steps; i++)
+                {
+                    window.UpdateLayout();
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+            }
+
+            void ClickBadge(HistoryRow targetRow)
+            {
+                var badge = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                    .OfType<Button>()
+                    .FirstOrDefault(b => b.Classes.Contains("versionBadge") && ReferenceEquals(b.DataContext, targetRow));
+                Assert.NotNull(badge);
+                var pt = badge!.TranslatePoint(new Point(badge.Bounds.Width / 2, badge.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                window.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+                PumpLayout(10);
+            }
+
+            Assert.True(MaxOffset() > 300, $"Expected scrollable list, got Extent={scroll.Extent.Height:0.#} Viewport={scroll.Viewport.Height:0.#}");
+
+            // 1. Bottom row is selected, user scrolls back to top and clicks versionBadge on a top group:
+            // expanding (inserting children above SelectedIndex) must NOT jump scroll down to the selected bottom row.
+            var bottomRow = window.ViewModel.History.Rows[^1];
+            historyList.SelectedItem = bottomRow;
+            PumpLayout(5);
+            scroll.Offset = new Vector(0, 0);
+            PumpLayout(5);
+            var topMulti = window.ViewModel.History.Rows.First(r => r.IsGroupHead);
+            ClickBadge(topMulti);
+            Assert.True(topMulti.IsExpanded);
+            Assert.True(scroll.Offset.Y < 50,
+                $"Expanding top group with bottom row selected jumped scroll to {scroll.Offset.Y:0.#} (max {MaxOffset():0.#})");
+
+            // 2. Collapsing that top group (removing children above SelectedIndex) must ALSO stay at top.
+            ClickBadge(topMulti);
+            Assert.False(topMulti.IsExpanded);
+            Assert.True(scroll.Offset.Y < 50,
+                $"Collapsing top group with bottom row selected jumped scroll to {scroll.Offset.Y:0.#} (max {MaxOffset():0.#})");
+
+            // 3. Mid-scroll (offset=200) with near-bottom row selected: badge click keeps scroll near 200.
+            historyList.SelectedItem = window.ViewModel.History.Rows[^2];
+            PumpLayout(5);
+            scroll.Offset = new Vector(0, 200);
+            PumpLayout(5);
+            var midMulti = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(historyList)
+                .OfType<Button>()
+                .Where(b => b.Classes.Contains("versionBadge") && b.IsVisible && b.Bounds.Height > 0)
+                .Where(b =>
+                {
+                    var p = b.TranslatePoint(new Point(0, b.Bounds.Height / 2), historyList);
+                    return p is { Y: >= 10 } && p.Value.Y <= historyList.Bounds.Height - 10;
+                })
+                .Select(b => b.DataContext as HistoryRow)
+                .First(r => r is { IsGroupHead: true, IsExpanded: false });
+            ClickBadge(midMulti!);
+            Assert.True(midMulti!.IsExpanded);
+            Assert.True(Math.Abs(scroll.Offset.Y - 200) < 60,
+                $"Expanding mid-list group with bottom row selected jumped scroll from 200 to {scroll.Offset.Y:0.#} (max {MaxOffset():0.#})");
+            ClickBadge(midMulti);
+            Assert.False(midMulti.IsExpanded);
+            Assert.True(Math.Abs(scroll.Offset.Y - 200) < 60,
+                $"Collapsing mid-list group with bottom row selected jumped scroll from 200 to {scroll.Offset.Y:0.#} (max {MaxOffset():0.#})");
+
+            // 4. Adding a new translation at index 0 while an older bottom row is selected must NOT yank scroll to bottom.
+            historyList.SelectedItem = bottomRow;
+            PumpLayout(5);
+            scroll.Offset = new Vector(0, 0);
+            PumpLayout(5);
+            history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Brand new unrelated sentence arriving at top",
+                Output = "Toute nouvelle phrase sans rapport",
+                OriginalOutput = "Toute nouvelle phrase sans rapport",
+            });
+            PumpLayout(8);
+            Assert.True(scroll.Offset.Y < 50,
+                $"Adding a new top entry while bottom row was selected jumped scroll to {scroll.Offset.Y:0.#} (max {MaxOffset():0.#})");
+
+            // 5. Keyboard Down navigation past the viewport still scrolls the focused item into view.
+            var firstRow = window.ViewModel.History.Rows[0];
+            historyList.SelectedItems!.Clear();
+            historyList.SelectedItem = firstRow;
+            scroll.Offset = new Vector(0, 0);
+            PumpLayout(5);
+            var firstContainer = historyList.ContainerFromItem(firstRow) as ListBoxItem;
+            Assert.NotNull(firstContainer);
+            firstContainer!.Focus();
+            PumpLayout(3);
+            for (var step = 0; step < 12; step++)
+            {
+                window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+            PumpLayout(5);
+            Assert.True(scroll.Offset.Y > 50,
+                $"Keyboard Down navigation should still scroll the list down, but Offset.Y stayed {scroll.Offset.Y:0.#}");
+
+            // 6. Collapsing a tall 12-version group from its bottom child (when head is scrolled off-screen above)
+            // brings the head row back into view and focuses it.
+            var bigGroupHead = window.ViewModel.History.Rows.First(r => r.GroupVersionCount >= 12);
+            window.ViewModel.History.ExpandGroup(bigGroupHead);
+            PumpLayout(5);
+            var bigHeadIdx = window.ViewModel.History.Rows.IndexOf(bigGroupHead);
+            var deepChild = window.ViewModel.History.Rows[bigHeadIdx + 11];
+            historyList.SelectedItems!.Clear();
+            historyList.SelectedItem = deepChild;
+            historyList.ScrollIntoView(deepChild);
+            PumpLayout(5);
+            var deepChildContainer = historyList.ContainerFromItem(deepChild) as ListBoxItem;
+            Assert.NotNull(deepChildContainer);
+            // Verify head is actually scrolled off-screen and unrealized before collapsing
+            Assert.Null(historyList.ContainerFromItem(bigGroupHead));
+            deepChildContainer!.Focus();
+            PumpLayout(3);
+            deepChildContainer.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left, Source = deepChildContainer });
+            PumpLayout(8);
+            Assert.False(bigGroupHead.IsExpanded);
+            Assert.Same(bigGroupHead, historyList.SelectedItem);
+            var bigHeadContainer = historyList.ContainerFromItem(bigGroupHead) as ListBoxItem;
+            Assert.NotNull(bigHeadContainer);
+            var headTopInList = bigHeadContainer!.TranslatePoint(new Point(0, 0), historyList);
+            Assert.NotNull(headTopInList);
+            Assert.True(headTopInList!.Value.Y >= -1 && headTopInList.Value.Y + bigHeadContainer.Bounds.Height <= historyList.Bounds.Height + 1,
+                $"Expected collapsed head container inside HistoryList viewport (0..{historyList.Bounds.Height:0.#}), got {headTopInList.Value.Y:0.#}..{headTopInList.Value.Y + bigHeadContainer.Bounds.Height:0.#}");
+            var focusedAfterCollapse = window.FocusManager?.GetFocusedElement();
+            Assert.Same(bigHeadContainer, focusedAfterCollapse);
+        }
+        finally
+        {
+            window.ForceClose();
+        }
+    }
+
+    sealed class SequencedSseHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request, cancellationToken);
+    }
+
+    static HttpResponseMessage SseTranslationResponse(string text, int promptTokens = 100, int completionTokens = 50)
+    {
+        var escaped = System.Text.Json.JsonSerializer.Serialize(text);
+        var sse = $"data: {{\"choices\":[{{\"delta\":{{\"content\":{escaped}}},\"finish_reason\":null}}]}}\n\n" +
+                  $"data: {{\"choices\":[{{\"delta\":{{}},\"finish_reason\":\"stop\"}}],\"usage\":{{\"prompt_tokens\":{promptTokens},\"completion_tokens\":{completionTokens}}}}}\n\n" +
+                  "data: [DONE]\n\n";
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(sse, Encoding.UTF8, "text/event-stream"),
+        };
+    }
+
+    [Fact]
+    public async Task HistoryGrouping_EndToEndTranslateAndQuickTranslateWorkflow()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-e2e-group-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                InputPricePerMTok = 10.0,
+                OutputPricePerMTok = 20.0,
+                Providers =
+                [
+                    new ProviderConfig
+                    {
+                        Name = "mock",
+                        BaseUrl = "http://mock.local/v1",
+                        ApiKey = "test",
+                        Model = "openai/gpt-4o",
+                    }
+                ],
+                StandardProvider = "mock",
+                BasicProvider = "mock",
+                BestProvider = "mock",
+                AutoInsights = false,
+                Transliteration = false,
+            };
+
+            var callIndex = 0;
+            var cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var http = new HttpClient(new SequencedSseHandler(async (_, ct) =>
+            {
+                var n = Interlocked.Increment(ref callIndex);
+                if (n == 7)
+                {
+                    // Stream one chunk then wait until cancelled
+                    var stream = new SlowCancelSseStream("Teilantwort", cancelStarted, ct);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StreamContent(stream),
+                    };
+                }
+                return n switch
+                {
+                    1 => SseTranslationResponse("Guten Morgen, bitte senden Sie den Bericht."),
+                    2 => SseTranslationResponse("Guten Morgen, bitte senden Sie den aktualisierten Bericht."),
+                    3 => SseTranslationResponse("Sehr geehrte Damen und Herren, bitte senden Sie den aktualisierten Bericht."),
+                    4 => SseTranslationResponse("Guten Morgen, senden Sie bitte den Bericht formell."),
+                    5 => SseTranslationResponse("Guten Morgen, senden Sie bitte den Bericht heute."),
+                    6 => SseTranslationResponse("Guten Morgen, bitte senden Sie den Bericht."), // exact repeat of #1
+                    _ => SseTranslationResponse("Das Wetter in Tokio ist morgen sonnig."),
+                };
+            }));
+
+            var settingsService = new SettingsService(settings);
+            using var history = new History(dir);
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+            using var mainVm = new TranslateViewModel(settingsService, history, coordinator, provider, new FakeRecorder(), new FakePlayer());
+            using var quickVm = new QuickTranslateViewModel(settingsService, coordinator, history);
+            quickVm.SkipTransliteration = true;
+
+            // 1. First translation in MainWindow
+            mainVm.InputText = "Good morning, please send the report.";
+            await mainVm.TranslateAsync();
+            var e1 = Assert.Single(history.Entries);
+            Assert.Equal("openai/gpt-4o", e1.Model);
+            Assert.Equal(1, mainVm.History.TotalCount);
+
+            // 2. Minor edit in MainWindow -> joins same group via lineage
+            mainVm.InputText = "Good morning, please send the updated report.";
+            await mainVm.TranslateAsync();
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(e1.GroupKey, history.Entries[0].GroupKey);
+            Assert.Equal(1, mainVm.History.TotalCount);
+
+            // 3. Change Formality + Context in MainWindow -> joins same group with metadata
+            settings.Options.Formality = Formality.Formal;
+            settings.Options.Context = "board email";
+            await mainVm.TranslateAsync();
+            Assert.Equal(3, history.Entries.Count);
+            Assert.Equal("formal", history.Entries[0].Formality);
+            Assert.Equal("board email", history.Entries[0].Context);
+            Assert.Equal(e1.GroupKey, history.Entries[0].GroupKey);
+
+            // 4. Quick Translate on exact same source as #1 with Formal preset -> joins same group with PresetName
+            quickVm.SourceSelected = quickVm.SourceLanguages.Find(l => l.Iso == "en");
+            quickVm.TargetSelected = quickVm.TargetLanguages.Find(l => l.Iso == "de");
+            quickVm.SelectedPreset = quickVm.PresetChoices.First(p => p.Id == QuickTranslatePresets.FormalId);
+            quickVm.SourceText = "Good morning, please send the report.";
+            Assert.True(await quickVm.TranslateAsync());
+            Assert.Equal(4, history.Entries.Count);
+            Assert.Equal(e1.GroupKey, history.Entries[0].GroupKey);
+            Assert.Equal(Loc.T("Quick_Preset_Formal"), history.Entries[0].PresetName);
+            Assert.Equal("formal", history.Entries[0].Formality);
+
+            // 5. Minor edit in Quick Translate -> joins same group via lastLineageEntry
+            quickVm.SourceText = "Good morning, please send the report today.";
+            Assert.True(await quickVm.TranslateAsync());
+            Assert.Equal(5, history.Entries.Count);
+            Assert.Equal(e1.GroupKey, history.Entries[0].GroupKey);
+
+            // 6. Exact repeat of #1 in MainWindow (reset options) -> deduplicates and promotes e1, merging cost
+            settings.Options.Formality = Formality.Default;
+            settings.Options.Context = "";
+            var e1CostBefore = e1.Cost;
+            var totalSpentBefore = history.TotalSpent;
+            mainVm.InputText = "Good morning, please send the report.";
+            await mainVm.TranslateAsync();
+            Assert.Equal(5, history.Entries.Count); // no 6th row created
+            Assert.Same(e1, history.Entries[0]);
+            Assert.Same(e1, mainVm.History.Current);
+            Assert.True(e1.Cost > e1CostBefore);
+            Assert.True(history.TotalSpent > totalSpentBefore);
+
+            // 7. Cancelled run with partial output preserves runMeta and joins same group
+            settings.Options.Formality = Formality.Informal;
+            settings.Options.Context = "quick note";
+            mainVm.InputText = "Good morning, please send the final report.";
+            var outputArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            mainVm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TranslateViewModel.OutputText) && !string.IsNullOrWhiteSpace(mainVm.OutputText))
+                    outputArrived.TrySetResult();
+            };
+            var cancelledTask = mainVm.TranslateAsync();
+            await outputArrived.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            mainVm.StopCommand.Execute(null);
+            await cancelledTask;
+            Assert.Equal(6, history.Entries.Count);
+            Assert.Equal(e1.GroupKey, history.Entries[0].GroupKey);
+            Assert.Equal("informal", history.Entries[0].Formality);
+            Assert.Equal("quick note", history.Entries[0].Context);
+
+            // 8. Clear breaks lineage -> unrelated text starts a new group
+            mainVm.ClearInputCommand.Execute(null);
+            Assert.Null(mainVm.History.Current);
+            settings.Options.Formality = Formality.Default;
+            settings.Options.Context = "";
+            mainVm.InputText = "The weather in Tokyo is sunny tomorrow.";
+            await mainVm.TranslateAsync();
+            Assert.Equal(7, history.Entries.Count);
+            Assert.NotEqual(e1.GroupKey, history.Entries[0].GroupKey);
+            mainVm.History.Refresh();
+            Assert.Equal(2, mainVm.History.TotalCount);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    sealed class SlowCancelSseStream(string chunk, TaskCompletionSource started, CancellationToken requestCt) : Stream
+    {
+        readonly byte[] payload1 = Encoding.UTF8.GetBytes($"data: {{\"choices\":[{{\"delta\":{{\"content\":{System.Text.Json.JsonSerializer.Serialize(chunk)}}},\"finish_reason\":null}}]}}\n\n");
+        readonly byte[] payload2 = Encoding.UTF8.GetBytes("data: {\"choices\":[{\"delta\":{\"content\":\"...\"},\"finish_reason\":null}]}\n\n");
+        int step;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, requestCt);
+            if (step == 0)
+            {
+                step = 1;
+                payload1.CopyTo(buffer.Span);
+                started.TrySetResult();
+                return payload1.Length;
+            }
+            if (step == 1)
+            {
+                step = 2;
+                await Task.Delay(80, linked.Token);
+                payload2.CopyTo(buffer.Span);
+                return payload2.Length;
+            }
+            await Task.Delay(TimeSpan.FromSeconds(10), linked.Token);
+            return 0;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task HistoryGrouping_LineageRetentionOnRetryCancelSameLanguageLongDocAndLiveOutputClear()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-lineage-edges-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                SourceLang = "en",
+                TargetLang = "de",
+                InputPricePerMTok = 10.0,
+                OutputPricePerMTok = 20.0,
+                Providers =
+                [
+                    new ProviderConfig
+                    {
+                        Name = "mock",
+                        BaseUrl = "http://mock.local/v1",
+                        ApiKey = "test",
+                        Model = "openai/gpt-4o",
+                    }
+                ],
+                StandardProvider = "mock",
+                BasicProvider = "mock",
+                BestProvider = "mock",
+                AutoInsights = false,
+                Transliteration = false,
+            };
+
+            var callIndex = 0;
+            var preTokenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var http = new HttpClient(new SequencedSseHandler(async (req, ct) =>
+            {
+                var body = req.Content is not null ? await req.Content.ReadAsStringAsync(ct) : "";
+                if (body.Contains("\"iso\"", StringComparison.Ordinal))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{\"choices\":[{\"message\":{\"content\":\"{\\\"iso\\\":\\\"fr\\\"}\"}}]}",
+                            Encoding.UTF8, "application/json"),
+                    };
+                }
+                var n = Interlocked.Increment(ref callIndex);
+                if (n == 2)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                    {
+                        Content = new StringContent("{\"error\":{\"message\":\"rate limited\"}}", Encoding.UTF8, "application/json"),
+                    };
+                }
+                if (n == 4)
+                {
+                    // Block before sending any tokens so Stop cancels pre-token
+                    preTokenStarted.TrySetResult();
+                    await Task.Delay(TimeSpan.FromSeconds(10), ct);
+                    return SseTranslationResponse("never");
+                }
+                return n switch
+                {
+                    1 => SseTranslationResponse("Guten Morgen, bitte senden Sie den Bericht."),
+                    3 => SseTranslationResponse("Guten Morgen, bitte senden Sie den neuen Bericht."),
+                    5 => SseTranslationResponse("Guten Morgen, bitte senden Sie den finalen Bericht."),
+                    6 => SseTranslationResponse("Bonjour, veuillez envoyer le rapport final."),
+                    7 => SseTranslationResponse("Kora 42 alpha beta DE"),
+                    8 => SseTranslationResponse("Kora 42 alpha gamma ES"),
+                    9 => SseTranslationResponse("Guten Morgen, bitte senden Sie den anderen Bericht."),
+                    _ => SseTranslationResponse("Andere Antwort."),
+                };
+            }));
+
+            var settingsService = new SettingsService(settings);
+            using var history = new History(dir);
+            var provider = new OpenAiCompatibleProvider(http, settings);
+            using var coordinator = new TranslationCoordinator(provider, settings, history);
+            using var mainVm = new TranslateViewModel(settingsService, history, coordinator, provider, new FakeRecorder(), new FakePlayer());
+
+            // 1. Initial run succeeds -> v1
+            mainVm.InputText = "Good morning, please send the report.";
+            await mainVm.TranslateAsync();
+            var v1 = Assert.Single(history.Entries);
+            Assert.Same(v1, mainVm.History.Current);
+
+            // 2. Retry after HTTP 429 error preserves lineage (History.Current became null in BeginTranslationWorkspaceReset)
+            mainVm.InputText = "Good morning, please send the new report.";
+            await mainVm.TranslateAsync(); // call 2 fails with 429
+            Assert.True(mainVm.IsError);
+            Assert.Null(mainVm.History.Current);
+            await mainVm.TranslateAsync(); // call 3 retries and succeeds
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(v1.GroupKey, history.Entries[0].GroupKey);
+
+            // 3. Pre-token Cancel preserves lineage
+            mainVm.InputText = "Good morning, please send the final report.";
+            var preTokenTask = mainVm.TranslateAsync(); // call 4 blocks before tokens
+            await preTokenStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            mainVm.StopCommand.Execute(null);
+            await preTokenTask;
+            Assert.Null(mainVm.History.Current);
+            await mainVm.TranslateAsync(); // call 5 succeeds after pre-token cancel
+            Assert.Equal(3, history.Entries.Count);
+            Assert.Equal(v1.GroupKey, history.Entries[0].GroupKey);
+
+            // 4a. SameLanguage preflight skip + target switch preserves lineage
+            mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "auto");
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "en");
+            await mainVm.TranslateAsync(); // preflight SameLanguage clears History.Current without calling provider
+            Assert.Null(mainVm.History.Current);
+            Assert.Equal(3, history.Entries.Count);
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "fr");
+            await mainVm.TranslateAsync(); // call 6 translates to French
+            Assert.Equal(4, history.Entries.Count);
+            Assert.Equal(v1.GroupKey, history.Entries[0].GroupKey);
+
+            // 4b. Async provider-thrown SameLanguageException (DetectAsync returns "fr" when target is "fr") + target switch preserves lineage
+            mainVm.ClearInputCommand.Execute(null);
+            mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "en");
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "de");
+            mainVm.InputText = "Kora 42 alpha beta";
+            await mainVm.TranslateAsync(); // call 7 starts a fresh group for undetectable-locally text
+            var vAsync = history.Entries[0];
+            Assert.Equal(5, history.Entries.Count);
+
+            mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "auto");
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "fr");
+            mainVm.InputText = "Kora 42 alpha gamma"; // local detector cannot identify -> DetectAsync returns "fr" -> SameLanguageException
+            await mainVm.TranslateAsync();
+            Assert.Null(mainVm.History.Current);
+            Assert.Equal(5, history.Entries.Count);
+            mainVm.SourceSelected = mainVm.SourceLanguages.Find(l => l.Iso == "en");
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "es");
+            await mainVm.TranslateAsync(); // call 8 translates to Spanish and keeps vAsync's lineage
+            Assert.Equal(6, history.Entries.Count);
+            Assert.Equal(vAsync.GroupKey, history.Entries[0].GroupKey);
+
+            // 5. ClearInput clears lineage so a subsequent similar edit (different Source.Trim()) starts a NEW group
+            mainVm.ClearInputCommand.Execute(null);
+            Assert.Null(mainVm.History.Current);
+            mainVm.TargetSelected = mainVm.TargetLanguages.Find(l => l.Iso == "de");
+            mainVm.InputText = "Good morning, please send the other report.";
+            await mainVm.TranslateAsync(); // call 9
+            Assert.Equal(7, history.Entries.Count);
+            Assert.NotEqual(v1.GroupKey, history.Entries[0].GroupKey);
+            Assert.NotEqual(vAsync.GroupKey, history.Entries[0].GroupKey);
+
+            // 5b. History.ClearCommand (2-step arm + confirm) also clears lastLineageEntry
+            mainVm.History.ClearCommand.Execute(null); // arm
+            Assert.True(mainVm.History.ClearArmed);
+            mainVm.History.ClearCommand.Execute(null); // confirm
+            Assert.Empty(history.Entries);
+            mainVm.InputText = "Good morning, please send the other report now.";
+            await mainVm.TranslateAsync(); // call 10 starts cleanly with empty history
+            Assert.Single(history.Entries);
+
+            // 6. Live output clear (TranslateViewModel.OnOutputTextChanged) on expanded same-source child flips ShowSourcePreview to true
+            var sameHead = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Same source live edit check",
+                Output = "Head output",
+                OriginalOutput = "Head output",
+            });
+            var sameChild = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Same source live edit check",
+                Output = "Child output",
+                OriginalOutput = "Child output",
+                Formality = "formal",
+            }, lineage: sameHead);
+            // Make sameHead newest so sameChild is the child, or vice versa: here sameChild is head, sameHead is child
+            mainVm.History.Refresh();
+            var groupHeadRow = mainVm.History.Rows.Single(r => ReferenceEquals(r.Entry, sameChild));
+            mainVm.History.ExpandGroup(groupHeadRow);
+            var childRow = mainVm.History.Rows.Single(r => ReferenceEquals(r.Entry, sameHead));
+            Assert.True(childRow.IsChild);
+            Assert.False(childRow.ShowSourcePreview);
+            Assert.True(childRow.IsChildPrimaryOutput);
+
+            mainVm.History.RestoreEntry(sameHead);
+            Assert.Same(sameHead, mainVm.History.Current);
+            Assert.True(mainVm.History.CopyTranslationCommand.CanExecute(null));
+            mainVm.OutputText = ""; // live clear before CommitOutputEdit
+            Assert.True(childRow.ShowSourcePreview);
+            Assert.False(childRow.IsChildPrimaryOutput);
+            Assert.False(mainVm.History.CopyTranslationCommand.CanExecute(null));
+            mainVm.OutputText = "Restored live text";
+            Assert.False(childRow.ShowSourcePreview);
+            Assert.True(childRow.IsChildPrimaryOutput);
+            Assert.True(mainVm.History.CopyTranslationCommand.CanExecute(null));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+
+        // 7. Long-document edit reuse after Clear/restart falls back to newestRun.Entry for lineage
+        await WithMarks(Echo(), async (vm, _, history, coordinator) =>
+        {
+            var docV1 = ManyParagraphs(12);
+            var out1 = await coordinator.TranslateAsync(docV1, "en", "de", QualityTier.Standard, _ => { }, lineage: null);
+            var e1 = out1.Entry;
+            Assert.NotNull(e1.Parts);
+
+            // Simulate Clear / app restart: lineage is null, edit 1 paragraph of the 12-paragraph doc
+            var docV2 = docV1.Replace("Paragraph 6. Some words", "Paragraph 6. Edited words");
+            var out2 = await coordinator.TranslateAsync(docV2, "en", "de", QualityTier.Standard, _ => { }, lineage: null);
+            var e2 = out2.Entry;
+
+            Assert.Equal(2, history.Entries.Count);
+            Assert.Equal(e1.GroupKey, e2.GroupKey);
+        });
+    }
+
+    [Fact]
+    public async Task HistoryGrouping_ResolveLineageCacheAndPartsBackfillEdgeCases()
+    {
+        // 1. Long-document edit reuse falls back to newestRun.Entry even when caller lineage is unrelated or deleted, and on post-token CommitCancelled
+        await WithMarks(Echo(), async (_, _, history, coordinator) =>
+        {
+            var docV1 = ManyParagraphs(12);
+            var out1 = await coordinator.TranslateAsync(docV1, "en", "de", QualityTier.Standard, _ => { }, lineage: null);
+            var e1 = out1.Entry;
+            Assert.NotNull(e1.Parts);
+
+            // Unrelated translation becomes active lineage
+            var unrelated = (await coordinator.TranslateAsync("Hello world", "en", "de", QualityTier.Standard, _ => { }, lineage: e1)).Entry;
+            Assert.NotEqual(e1.GroupKey, unrelated.GroupKey);
+
+            // (a) Caller passes unrelated lineage while docV2 edits 1 paragraph of docV1 -> must fall back to e1
+            var docV2 = docV1.Replace("Paragraph 6. Some words", "Paragraph 6. Edited words");
+            var e2 = (await coordinator.TranslateAsync(docV2, "en", "de", QualityTier.Standard, _ => { }, lineage: unrelated)).Entry;
+            Assert.Equal(e1.GroupKey, e2.GroupKey);
+
+            // (b) Caller passes a deleted lineage -> must fall back to newestRun (e2)
+            history.Remove([unrelated]);
+            var docV3 = docV2.Replace("Paragraph 7. Some words", "Paragraph 7. Also edited");
+            var e3 = (await coordinator.TranslateAsync(docV3, "en", "de", QualityTier.Standard, _ => { }, lineage: unrelated)).Entry;
+            Assert.Equal(e1.GroupKey, e3.GroupKey);
+        });
+
+        // (c) Post-token CommitCancelled when caller passes unrelated lineage must still inherit matchedRun.Lineage (docV1)
+        {
+            var dirCancel = Path.Combine(Path.GetTempPath(), "hakata-cancel-lineage-" + Guid.NewGuid().ToString("n"));
+            try
+            {
+                Directory.CreateDirectory(dirCancel);
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    ChunkThreshold = 60,
+                    TranslateOnlyChangedCloud = true,
+                    Providers =
+                    [
+                        new ProviderConfig
+                        {
+                            Name = "mock",
+                            BaseUrl = "http://mock.local/v1",
+                            ApiKey = "test",
+                            Model = "openai/gpt-4o",
+                        }
+                    ],
+                    StandardProvider = "mock",
+                    BasicProvider = "mock",
+                    BestProvider = "mock",
+                };
+                using var history = new History(dirCancel);
+                var hangOnNext = false;
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                using var http = new HttpClient(new SequencedSseHandler(async (req, ct) =>
+                {
+                    if (hangOnNext)
+                    {
+                        gate.TrySetResult();
+                        await Task.Delay(Timeout.Infinite, ct);
+                    }
+                    var body = req.Content is null ? "" : await req.Content.ReadAsStringAsync(ct);
+                    if (body.Contains("Hello world", StringComparison.Ordinal))
+                        return SseTranslationResponse("Hallo Welt");
+                    return SseTranslationResponse("Translated paragraph with enough words to stay valid.");
+                }));
+                var provider = new OpenAiCompatibleProvider(http, settings);
+                using var coordinator = new TranslationCoordinator(provider, settings, history) { MaxChunkChars = 80, IsMidnight = true };
+
+                var doc1 = "Paragraph one with enough words to chunk cleanly.\n\nParagraph two with enough words to chunk cleanly.\n\nParagraph three with enough words to chunk cleanly.";
+                var e1 = (await coordinator.TranslateAsync(doc1, "en", "de", QualityTier.Standard, _ => { })).Entry;
+                var unrelated = (await coordinator.TranslateAsync("Hello world", "en", "de", QualityTier.Standard, _ => { }, lineage: e1)).Entry;
+
+                var doc2 = "Paragraph one with enough words to chunk cleanly.\n\nParagraph two with enough words to chunk cleanly.\n\nParagraph three edited with enough words to chunk cleanly.";
+                var partial = "";
+                hangOnNext = true;
+                var run = coordinator.TranslateAsync(doc2, "en", "de", QualityTier.Standard, s => partial = s, lineage: unrelated);
+                await gate.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                coordinator.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+                var cancelled = coordinator.CommitCancelled(doc2, partial + "\n\nPartial third.", "en", "de", settings.Route(QualityTier.Standard), lineage: unrelated);
+                Assert.NotNull(cancelled);
+                Assert.Equal(e1.GroupKey, cancelled!.GroupKey);
+            }
+            finally
+            {
+                try { Directory.Delete(dirCancel, true); } catch { }
+            }
+        }
+
+        // 2. HistoryViewModel.rowCache pruning, hidden GroupEntries detachment, and ResolveRowForEntry stale-group safety
+        {
+            var dirCache = Path.Combine(Path.GetTempPath(), "hakata-rowcache-" + Guid.NewGuid().ToString("n"));
+            try
+            {
+                Directory.CreateDirectory(dirCache);
+                using var h = new History(dirCache);
+                // Create a 4-version collapsed group (1 cached head row, 4 alive entries -> rowCache.Count < aliveEntries.Count)
+                var g1 = h.Add(new HistoryEntry { From = "en", To = "de", Source = "Group item alpha", Output = "out1", OriginalOutput = "out1" });
+                var g2 = h.Add(new HistoryEntry { From = "en", To = "de", Source = "Group item alpha", Output = "out2", OriginalOutput = "out2", Formality = "formal" }, lineage: g1);
+                var g3 = h.Add(new HistoryEntry { From = "en", To = "de", Source = "Group item alpha", Output = "out3", OriginalOutput = "out3", Style = "literal" }, lineage: g2);
+                var g4 = h.Add(new HistoryEntry { From = "en", To = "de", Source = "Group item alpha", Output = "out4", OriginalOutput = "out4", Complexity = "simple" }, lineage: g3);
+                var toDelete = h.Add(new HistoryEntry { From = "en", To = "fr", Source = "Temporary entry to delete", Output = "tmp", OriginalOutput = "tmp" });
+
+                using var vm = new HistoryViewModel(h, _ => { }, _ => { });
+                var rowCacheField = typeof(HistoryViewModel).GetField("rowCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+                var rowCache = (Dictionary<HistoryEntry, HistoryRow>)rowCacheField.GetValue(vm)!;
+                Assert.True(rowCache.ContainsKey(toDelete));
+
+                // (a) Delete toDelete while rowCache.Count (2) < aliveEntries.Count (4): must still prune toDelete from rowCache
+                h.Remove([toDelete]);
+                vm.Refresh();
+                Assert.False(rowCache.ContainsKey(toDelete));
+
+                // (b) Expand group so g1 is cached with GroupEntries=[g4,g3,g2,g1], collapse, delete g4 -> cached hidden row g1 must not retain g4
+                var headRow = vm.Rows.Single(r => ReferenceEquals(r.Entry, g4));
+                vm.ExpandGroup(headRow);
+                Assert.True(rowCache.TryGetValue(g1, out var cachedG1));
+                Assert.Contains(g4, cachedG1!.GroupEntries);
+                vm.CollapseGroup(headRow);
+                h.Remove([g4]);
+                vm.Refresh();
+                Assert.DoesNotContain(g4, cachedG1.GroupEntries);
+
+                // (c) Former collapsed head g3 becomes a hidden child when g5 arrives (e.g. QuickTranslate) while Current stays g3:
+                // DeleteTargets() must target ONLY g3, not g3's stale GroupEntries [g3,g2,g1]
+                var headRowG3 = vm.Rows.Single(r => ReferenceEquals(r.Entry, g3));
+                Assert.True(headRowG3.IsCollapsedGroup);
+                vm.Current = g3;
+                var g5 = h.Add(new HistoryEntry { From = "en", To = "de", Source = "Group item alpha", Output = "out5", OriginalOutput = "out5", Model = "other/m" });
+                vm.Refresh();
+                Assert.DoesNotContain(vm.Rows, r => ReferenceEquals(r.Entry, g3)); // g3 is now hidden under g5
+                var targets = vm.DeleteTargets();
+                var onlyTarget = Assert.Single(targets);
+                Assert.Same(g3, onlyTarget);
+            }
+            finally
+            {
+                try { Directory.Delete(dirCache, true); } catch { }
+            }
+        }
+
+        // 3. PartsJson backfill on exact-duplicate promotion must reject untrimmed Source mismatch and mismatched empty OriginalOutput
+        {
+            var dirParts = Path.Combine(Path.GetTempPath(), "hakata-parts-guard-" + Guid.NewGuid().ToString("n"));
+            try
+            {
+                Directory.CreateDirectory(dirParts);
+                using var h = new History(dirParts);
+
+                // (a) Untrimmed dup.Source vs trimmed entry.Source: offsets would misalign -> must NOT backfill
+                var untrimmedDup = h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = "  Hello world  ",
+                    Output = "Hallo Welt",
+                    OriginalOutput = "Hallo Welt",
+                    Model = "m1",
+                });
+                var validParts = new TranslationParts("hash1", true, [new TranslationPart(0, "Hello world".Length, 0, "Hallo Welt".Length, false)]);
+                var promoted1 = h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = "Hello world",
+                    Output = "Hallo Welt",
+                    OriginalOutput = "Hallo Welt",
+                    Model = "m1",
+                    Parts = validParts,
+                });
+                Assert.Same(untrimmedDup, promoted1);
+                Assert.Equal("", untrimmedDup.PartsJson);
+
+                // (b) Empty dup.OriginalOutput with Output != entry.OriginalOutput -> must NOT write dead/misaligned PartsJson
+                var emptyOrigDup = h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = "Second phrase",
+                    Output = "Zweiter Satz",
+                    OriginalOutput = "",
+                    Model = "m1",
+                });
+                var mismatchedParts = new TranslationParts("hash2", true, [new TranslationPart(0, "Second phrase".Length, 0, "Different original".Length, false)]);
+                var promoted2 = h.Add(new HistoryEntry
+                {
+                    From = "en",
+                    To = "de",
+                    Source = "Second phrase",
+                    Output = "Zweiter Satz",
+                    OriginalOutput = "Different original",
+                    Model = "m1",
+                    Parts = mismatchedParts,
+                });
+                Assert.Same(emptyOrigDup, promoted2);
+                Assert.Equal("", emptyOrigDup.PartsJson);
+            }
+            finally
+            {
+                try { Directory.Delete(dirParts, true); } catch { }
+            }
         }
     }
 

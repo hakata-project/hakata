@@ -46,6 +46,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
     CancellationTokenSource? outputSaveCts;
     CancellationTokenSource? debounceCts;
     HistoryEntry? lastEntry;
+    HistoryEntry? lastLineageEntry;
     string? targetAppName;
     long lastInsertedAt;
     readonly SecretGuardViewModel secretGuard;
@@ -640,6 +641,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         {
             if (trimmed.Length == 0)
             {
+                lastLineageEntry = null;
                 CancelDebounce();
                 CancelInFlightRun();
                 Speak?.Cancel(silent: true);
@@ -948,6 +950,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         Speak?.Cancel(silent: true);
         TargetWindow = targetWindow;
         lastEntry = null;
+        lastLineageEntry = null;
         lastTranslatedSource = null;
         outputSource = null;
         outputContext = "";
@@ -1433,6 +1436,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         }
 
         CommitOutputEdit();
+        var lineageEntry = lastLineageEntry;
         var myRun = ++run;
         var sourceSnapshot = (SourceText ?? "").Trim();
         var contextSnapshot = ContextText;
@@ -1593,10 +1597,12 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
                 optionsOverride: options,
                 saveToHistory: saveToHistory,
                 routeOverride: routeOverride,
-                detectOnRouteOverride: hasExplicitOverride);
+                detectOnRouteOverride: hasExplicitOverride,
+                lineage: lineageEntry);
 
             if (myRun != run || disposed) return false;
             lastEntry = saveToHistory ? outcome.Entry : null;
+            if (saveToHistory) lastLineageEntry = outcome.Entry;
             lastTranslatedSource = sourceSnapshot;
             lastTranslatedContext = contextSnapshot;
             OutputText = transformOutput is not null ? transformOutput(outcome.Entry.Output) : outcome.Entry.Output;
@@ -1636,6 +1642,8 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
         {
             if (myRun == run && !disposed)
             {
+                if (saveToHistory && chunkEx.Entry is not null)
+                    lastLineageEntry = chunkEx.Entry;
                 if (!string.IsNullOrEmpty(chunkEx.PartialOutput))
                 {
                     suppressQuickOutputEdit = true;
@@ -1893,6 +1901,7 @@ public sealed partial class QuickTranslateViewModel : Observable, IDisposable, I
             SetDetectedIso(source.detectedIso);
             TargetWindow = targetWindow;
             lastEntry = source.lastEntry;
+            lastLineageEntry = source.lastLineageEntry;
             lastTranslatedSource = !string.IsNullOrWhiteSpace(source.OutputText)
                 ? (source.SourceText ?? "").Trim()
                 : null;

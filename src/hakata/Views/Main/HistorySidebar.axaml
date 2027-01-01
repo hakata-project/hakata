@@ -3,7 +3,6 @@
              xmlns:c="using:Hakata.Controls"
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
-             xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Main.HistorySidebar"
              x:DataType="vm:TranslateViewModel"
@@ -11,7 +10,7 @@
              KeyDown="OnSidebarKeyDown">
   <Border Background="{DynamicResource PanelBg}"
           BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,10,10,8">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="6,10,6,8">
 
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
         <TextBlock Text="{loc:Tr History_Title}" Classes="title"
@@ -61,12 +60,16 @@
       </StackPanel>
 
       <Grid Grid.Row="3">
-        <ListBox x:Name="HistoryList" Classes="historyList" ItemsSource="{Binding History.Entries}" SelectionMode="Multiple"
+        <ListBox x:Name="HistoryList" Classes="historyList" ItemsSource="{Binding History.Rows}" SelectionMode="Multiple"
+                 AutoScrollToSelectedItem="False"
                  SelectionChanged="OnHistorySelectionChanged"
-                 KeyDown="OnHistoryListKeyDown"
-                 SelectedItem="{Binding History.SelectedEntry, Mode=TwoWay}">
+                 SelectedItem="{Binding History.SelectedRow, Mode=TwoWay}">
           <ListBox.ContextMenu>
             <ContextMenu>
+              <MenuItem Header="{Binding History.ToggleSelectedGroupText}"
+                        Command="{Binding History.ToggleSelectedGroupCommand}"
+                        IsVisible="{Binding History.CanToggleSelectedGroup}"/>
+              <Separator IsVisible="{Binding History.CanToggleSelectedGroup}"/>
               <MenuItem Header="{loc:Tr History_CopyTranslation}" Command="{Binding History.CopyTranslationCommand}"/>
               <MenuItem Header="{loc:Tr History_CopySource}" Command="{Binding History.CopySourceCommand}"/>
               <Separator/>
@@ -77,43 +80,71 @@
             </ContextMenu>
           </ListBox.ContextMenu>
           <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="models:HistoryEntry">
-              <Grid RowDefinitions="Auto,Auto,Auto" ToolTip.Tip="{Binding RowToolTip}">
-                <TextBlock Text="{Binding Preview}" Classes="small" TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMain}"/>
-                <TextBlock Grid.Row="1" Text="{Binding OutputPreview}" Classes="field" TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMuted}"
-                           Margin="0,1,0,0" IsVisible="{Binding HasOutputPreview}"/>
-                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,3,0,0">
-                  <TextBlock Classes="field" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                             VerticalAlignment="Center">
-                    <Run Text="{Binding RouteShort}"/><Run Text=" · "/><Run Text="{Binding AgoShort}"/>
-                  </TextBlock>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
-                              VerticalAlignment="Center" IsVisible="{Binding HasCost}">
-                    <TextBlock Classes="field" Text="·"/>
-                    <TextBlock Classes="field" Text="{Binding CostShort}"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <c:IconButton Icon="ContentCopy" IconSize="13" Padding="4,0" MinWidth="24" MinHeight="24"
-                                  VerticalAlignment="Center" Classes="rowAction quiet"
-                                  IsVisible="{Binding HasOutputPreview}"
-                                  Command="{ReflectionBinding $parent[ListBox].DataContext.History.CopyOutputForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_CopyTranslation}"
-                                  AutomationProperties.Name="{loc:Tr History_CopyEntryTranslationName}"/>
-                    <c:IconButton Icon="StarOutline" Padding="4,0" MinWidth="24" MinHeight="24"
-                                  VerticalAlignment="Center" Classes="rowAction quiet" IsVisible="{Binding !Favorite}"
-                                  Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_AddToFavorites}"
-                                  AutomationProperties.Name="{loc:Tr History_AddEntryToFavoritesName}"/>
-                    <c:IconButton Icon="Star" Padding="4,0" MinWidth="24" MinHeight="24"
-                                  VerticalAlignment="Center" Classes="quiet starred" IsVisible="{Binding Favorite}"
-                                  Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
-                                  CommandParameter="{Binding}" ToolTip.Tip="{loc:Tr History_RemoveFromFavorites}"
-                                  AutomationProperties.Name="{loc:Tr History_RemoveEntryFromFavoritesName}"/>
-                  </StackPanel>
+            <DataTemplate x:DataType="vm:HistoryRow">
+              <Border Classes.groupChild="{Binding IsChild}" ToolTip.Tip="{Binding ToolTip}">
+                <Grid RowDefinitions="Auto,Auto,Auto">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <TextBlock Text="{Binding Entry.Preview}" Classes="small" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMain}"
+                               VerticalAlignment="Center" IsVisible="{Binding ShowSourcePreview}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"
+                                IsVisible="{Binding IsGroupHead}">
+                      <mi:MaterialIcon Kind="Star" IconSize="11" Opacity="0.65" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentForeground}"
+                                       IsVisible="{Binding HasStarredChild}"
+                                       ToolTip.Tip="{loc:Tr History_GroupHasFavoriteTip}"
+                                       AutomationProperties.Name="{loc:Tr History_GroupHasFavoriteTip}"/>
+                      <Button Classes="versionBadge"
+                              Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleGroupExpandedCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding ToggleVersionsTip}"
+                              AutomationProperties.Name="{Binding ToggleVersionsName}">
+                        <StackPanel Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding VersionBadgeText}" VerticalAlignment="Center"/>
+                          <mi:MaterialIcon Kind="{Binding ExpandChevronIcon}" IconSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Grid.Row="1" Text="{Binding Entry.OutputPreview}" Classes="field"
+                             Classes.childPrimary="{Binding IsChildPrimaryOutput}"
+                             TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                             Margin="0,1,0,0" IsVisible="{Binding Entry.HasOutputPreview}"/>
+                  <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,3,0,0">
+                    <TextBlock Classes="field" FontSize="10.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" IsVisible="{Binding !IsChild}">
+                      <Run Text="{Binding Entry.RouteShort}"/><Run Text=" · "/><Run Text="{Binding Entry.AgoShort}"/>
+                    </TextBlock>
+                    <TextBlock Classes="field" FontSize="10.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" IsVisible="{Binding IsChild}">
+                      <Run Text="{Binding DiffLabelPrefix}"/><Run Text="{Binding Entry.AgoShort}"/>
+                    </TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" Margin="2,0,0,0"
+                                VerticalAlignment="Center" IsVisible="{Binding HasDisplayCost}">
+                      <TextBlock Classes="field" FontSize="10.5" Text="·"/>
+                      <TextBlock Classes="field" FontSize="10.5" Text="{Binding DisplayCostShort}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                      <c:IconButton Icon="ContentCopy" IconSize="13" Padding="1,0" MinWidth="18" MinHeight="18"
+                                    VerticalAlignment="Center" Classes="rowAction quiet"
+                                    IsVisible="{Binding Entry.HasOutputPreview}"
+                                    Command="{ReflectionBinding $parent[ListBox].DataContext.History.CopyOutputForCommand}"
+                                    CommandParameter="{Binding Entry}" ToolTip.Tip="{loc:Tr History_CopyTranslation}"
+                                    AutomationProperties.Name="{loc:Tr History_CopyEntryTranslationName}"/>
+                      <c:IconButton Icon="StarOutline" IconSize="13" Padding="1,0" MinWidth="18" MinHeight="18"
+                                    VerticalAlignment="Center" Classes="rowAction quiet" IsVisible="{Binding !Entry.Favorite}"
+                                    Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
+                                    CommandParameter="{Binding Entry}" ToolTip.Tip="{loc:Tr History_AddToFavorites}"
+                                    AutomationProperties.Name="{loc:Tr History_AddEntryToFavoritesName}"/>
+                      <c:IconButton Icon="Star" IconSize="13" Padding="1,0" MinWidth="18" MinHeight="18"
+                                    VerticalAlignment="Center" Classes="quiet starred" IsVisible="{Binding Entry.Favorite}"
+                                    Command="{ReflectionBinding $parent[ListBox].DataContext.History.ToggleFavoriteForCommand}"
+                                    CommandParameter="{Binding Entry}" ToolTip.Tip="{loc:Tr History_RemoveFromFavorites}"
+                                    AutomationProperties.Name="{loc:Tr History_RemoveEntryFromFavoritesName}"/>
+                    </StackPanel>
+                  </Grid>
                 </Grid>
-              </Grid>
+              </Border>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

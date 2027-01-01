@@ -41,9 +41,17 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     void Notify(params string[] names) => ModelNotify.Notify(this, PropertyChanged, names);
 
     public string Id { get; init; } = Guid.NewGuid().ToString("n");
+    public string GroupId { get; set; } = "";
+    [NotMapped, JsonIgnore] public string GroupKey => GroupId.Length > 0 ? GroupId : Id;
     public string From { get; init; } = "auto";
     public string To { get; init; } = "en";
     public string Source { get; init; } = "";
+    public string Model { get; init; } = "";
+    public string PresetName { get; init; } = "";
+    public string Formality { get; init; } = "";
+    public string Style { get; init; } = "";
+    public string Complexity { get; init; } = "";
+    public string Context { get; init; } = "";
     string output = "";
     string originalOutput = "";
     public string Output
@@ -60,7 +68,16 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         get => originalOutput;
         set => Set(ref originalOutput, value);
     }
-    public DateTime At { get; init; } = DateTime.UtcNow;
+    DateTime at = DateTime.UtcNow;
+    public DateTime At
+    {
+        get => at;
+        set
+        {
+            if (Set(ref at, value))
+                Notify(nameof(Ago), nameof(AgoShort), nameof(RowToolTip));
+        }
+    }
     bool favorite;
 
     /// <summary>Starred. Notifies, because the sidebar row swaps its star glyph, colour and visibility on the
@@ -82,7 +99,18 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     public string AlternativesJson { get; set; } = "";
     public string InsightsJson { get; set; } = "";
     public string InsightVersionsJson { get; set; } = "";
-    public string PartsJson { get; init; } = "";
+    string partsJson = "";
+    public string PartsJson
+    {
+        get => partsJson;
+        set
+        {
+            if (string.Equals(partsJson, value, StringComparison.Ordinal)) return;
+            partsJson = value;
+            if (searchCaches.TryGetValue(this, out var cache))
+                cache.Parts = null;
+        }
+    }
 
     /// <summary>Null when the entry has no parts, or its places do not fit its texts.</summary>
     [NotMapped, JsonIgnore]
@@ -377,9 +405,14 @@ public sealed record HistoryEntry : INotifyPropertyChanged
             var meta = PromptTokens > 0 || CompletionTokens > 0
                 ? UsageLabel
                 : Cost > 0 ? CostLabel : "";
-            return meta.Length > 0
-                ? $"{Route}\n{body}\n{timeLine} · {meta}"
-                : $"{Route}\n{body}\n{timeLine}";
+            var runMeta = HistoryGrouping.FormatMetaSummary(this);
+            var sb = new StringBuilder();
+            sb.Append(Route);
+            if (runMeta.Length > 0) sb.Append('\n').Append(runMeta);
+            sb.Append('\n').Append(body);
+            sb.Append('\n').Append(timeLine);
+            if (meta.Length > 0) sb.Append(" · ").Append(meta);
+            return sb.ToString();
         }
     }
 

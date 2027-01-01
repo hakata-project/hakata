@@ -172,21 +172,26 @@ public partial class SelfTest
 
                 await Translate(vm, v1);
                 var v1Output = vm.OutputText;
+                var v1Entry = history.Entries[0];
+                var v1Cost = v1Entry.Cost;
                 Assert.Contains("r1 Paragraph 5.", v1Output);
 
                 await Translate(vm, v2);
                 var v2Output = vm.OutputText;
                 Assert.Contains("r2 Paragraph 5.", v2Output);
                 var beforeUndo = http.Bodies.Count;
+                var spentBeforeUndo = history.TotalSpent;
 
-                // undo back to v1: 0 requests, exact v1 output, becomes newest entry
+                // undo back to v1: 0 requests, exact v1 output, promotes v1 to newest without creating a duplicate entry
                 await Translate(vm, v1);
                 Assert.Equal(beforeUndo, http.Bodies.Count);
                 Assert.Equal(v1Output, vm.OutputText);
-                Assert.Equal(3, history.Entries.Count);
+                Assert.Equal(2, history.Entries.Count);
+                Assert.Same(v1Entry, history.Entries[0]);
                 Assert.Equal(v1, history.Entries[0].Source);
                 Assert.Equal(v1Output, history.Entries[0].Output);
-                Assert.Equal(0, history.Entries[0].Cost);
+                Assert.Equal(v1Cost, history.Entries[0].Cost, 9);
+                Assert.Equal(spentBeforeUndo, history.TotalSpent, 9);
                 Assert.NotNull(history.Entries[0].Parts);
 
                 // editing after undo reuses v1's parts, not v2's
@@ -546,6 +551,8 @@ public partial class SelfTest
                 $"Unrelated block {i}. " + string.Concat(Enumerable.Repeat("Different content altogether. ", 6)).Trim()));
 
             await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
+            var v1Entry = history.Entries[0];
+            var v1Cost = v1Entry.Cost;
             await coordinator.TranslateAsync(v1Edit, "en", "de", QualityTier.Standard, _ => { });
 
             // start unrelated document, complete chunks 1..2 (billed), cancel on chunk 3
@@ -556,14 +563,17 @@ public partial class SelfTest
             coordinator.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
-            // restore v1: must save unrelated unfinished entry FIRST (with its billed cost), then commit restored v1 at index 0 with zero cost
+            // restore v1: must save unrelated unfinished entry FIRST (with its billed cost), then promote v1 at index 0 at zero extra cost
             hangOnSeventh = false;
             var beforeRestore = handler.Bodies.Count;
+            var spentBeforeRestore = history.TotalSpent;
             await coordinator.TranslateAsync(v1, "en", "de", QualityTier.Standard, _ => { });
 
             Assert.Equal(beforeRestore, handler.Bodies.Count);
+            Assert.Same(v1Entry, history.Entries[0]);
             Assert.Equal(v1, history.Entries[0].Source);
-            Assert.Equal(0, history.Entries[0].Cost);
+            Assert.Equal(v1Cost, history.Entries[0].Cost, 9);
+            Assert.Equal(spentBeforeRestore, history.TotalSpent, 9);
             Assert.Equal(unrelated, history.Entries[1].Source);
             Assert.True(history.Entries[1].Cost > 0);
         }

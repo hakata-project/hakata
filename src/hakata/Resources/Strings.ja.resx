@@ -5639,4 +5639,31 @@
   <data name="Quick_TranslateContextAgain" xml:space="preserve">
     <value>文脈を翻訳し直す</value>
   </data>
+  <data name="History_ExpandVersionsTip" xml:space="preserve">
+    <value>以前のバージョンを表示</value>
+  </data>
+  <data name="History_CollapseVersionsTip" xml:space="preserve">
+    <value>以前のバージョンを隠す</value>
+  </data>
+  <data name="History_ToggleVersionsName" xml:space="preserve">
+    <value>{0}件のバージョンを切り替え</value>
+  </data>
+  <data name="History_ExpandVersionsMenu" xml:space="preserve">
+    <value>バージョンを展開 ({0})</value>
+  </data>
+  <data name="History_CollapseVersionsMenu" xml:space="preserve">
+    <value>バージョンを折りたたむ</value>
+  </data>
+  <data name="History_GroupHasFavoriteTip" xml:space="preserve">
+    <value>お気に入りのバージョンが含まれます</value>
+  </data>
+  <data name="VM_History_ConfirmDeleteCount" xml:space="preserve">
+    <value>削除 ({0})?</value>
+  </data>
+  <data name="VM_History_GroupVersionsTooltip" xml:space="preserve">
+    <value>{0}件のバージョン · 合計 {1} (最新 {2})</value>
+  </data>
+  <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
+    <value>{0}件のバージョン</value>
+  </data>
 </root>

@@ -56,14 +56,14 @@ public partial class UiTests : SelfTestBase
             .OfType<IconButton>()
             .Where(b => b.Icon is MaterialIconKind.Star or MaterialIconKind.StarOutline)
             .ToList();
-        var button = stars.FirstOrDefault(b => ReferenceEquals(b.DataContext, target));
+        var button = stars.FirstOrDefault(b => b.DataContext is HistoryRow r && ReferenceEquals(r.Entry, target));
         var bound = button?.Command is { } command && command.CanExecute(button.CommandParameter);
         if (bound) button!.Command!.Execute(button.CommandParameter);
         Pump(10);
 
         // the row keeps its control (Refresh syncs in place), so the swap only happens if the entry
         // notifies Favorite: exactly the filled star must now be the visible one (#0067)
-        var shown = stars.Where(b => ReferenceEquals(b.DataContext, target) && b.IsVisible).ToList();
+        var shown = stars.Where(b => b.DataContext is HistoryRow r && ReferenceEquals(r.Entry, target) && b.IsVisible).ToList();
         var visible = shown.Select(b => b.Icon).ToList();
         var swapped = visible.Count == 1 && visible[0] == MaterialIconKind.Star;
         // and it must be the accent star, not the muted grey of the unfavorited one (#0068): the colour
@@ -99,14 +99,15 @@ public partial class UiTests : SelfTestBase
         // entry (so the outline star is visible). Added straight to the bound collection, not the
         // store, so the harness home stays empty.
         var entry = new HistoryEntry { To = "zh_tw", Source = "metatest", Cost = 0.0123, Favorite = false };
-        window.ViewModel.History.Entries.Add(entry);
+        var row = new HistoryRow(entry);
+        window.ViewModel.History.Rows.Add(row);
         Pump(20);
 
         var descendants = VisualExtensions.GetVisualDescendants(window).ToList();
         var cost = descendants.OfType<TextBlock>()
             .FirstOrDefault(t => t.Text == entry.CostShort);
         var star = descendants.OfType<IconButton>()
-            .FirstOrDefault(b => ReferenceEquals(b.DataContext, entry) && b.IsVisible);
+            .FirstOrDefault(b => ReferenceEquals(b.DataContext, row) && b.IsVisible);
         Assert.True(cost is not null, $"metatest: row not realized (cost text '{entry.CostShort}' not found)");
         Assert.True(star is not null, "metatest: star button not found");
 

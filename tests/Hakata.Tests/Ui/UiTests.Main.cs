@@ -195,7 +195,7 @@ public partial class UiTests
                 // Selecting an entry restores its source and output into the workspace.
                 list.SelectedIndex = 0;
                 Pump(6);
-                var selected = Assert.IsType<HistoryEntry>(list.SelectedItem);
+                var selected = Assert.IsType<HistoryRow>(list.SelectedItem).Entry;
                 Assert.Equal(selected.Source, main.ViewModel.InputText);
                 Assert.Equal(selected.Output, main.ViewModel.OutputText);
             }
@@ -633,7 +633,8 @@ public partial class UiTests
                 var list = sidebar.FindControl<ListBox>("HistoryList")!;
 
                 // Select e1 first, then write unsaved workspace edits.
-                list.SelectedItem = e1;
+                var row1 = main.ViewModel.History.Rows.First(r => ReferenceEquals(r.Entry, e1));
+                list.SelectedItem = row1;
                 Pump(6);
                 main.ViewModel.InputText = "unsaved workspace input";
                 main.ViewModel.OutputText = "unsaved workspace output";
@@ -641,7 +642,7 @@ public partial class UiTests
 
                 var item2 = VisualExtensions.GetVisualDescendants(list)
                     .OfType<ListBoxItem>()
-                    .First(i => ReferenceEquals(i.DataContext, e2));
+                    .First(i => i.DataContext is HistoryRow r && ReferenceEquals(r.Entry, e2));
                 var pt2 = CenterInWindow(item2, main);
 
                 // Right-click unselected e2: selects e2 for context actions without overwriting workspace.

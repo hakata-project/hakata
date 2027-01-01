@@ -1250,6 +1250,7 @@ public partial class SelfTest
             }
 
             // 3c. Smart full-text scan: inspecting 1 word via popover then clicking toolbar Key nuances scans full text and merges
+            history.Clear(); // isolate fresh entry from earlier cached insights on the same phrase
             vm.InputText = "Important advice";
             await vm.TranslateAsync();
             var singleFocused = await vm.InsightsForPhraseAsync("Important", fromOutput: false, openCard: false);
@@ -1273,6 +1274,7 @@ public partial class SelfTest
             Assert.Equal(callsBeforeFullScan + 1, stub.InsightsCalls);
 
             // 4. Quick Translate: toolbar toggle closes strip at 0 tokens + single-word revert restores Original
+            history.Clear(); // start Quick Translate sub-scenario without MainWindow's cached insights
             using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
             qvm.SourceText = "Important advice";
             Assert.True(await qvm.TranslateAsync());
@@ -1938,6 +1940,7 @@ public partial class SelfTest
             Assert.Equal("совет", persistedAdvice.Current);
 
             // 3. Quick Translate: manual Ctrl+Z sync, CloseInsights resets "Applying variant..." status, and cached open works without provider
+            history.Clear(); // isolate Quick Translate sub-scenario from MainWindow's cached insights on the same phrase
             using var qvm = new QuickTranslateViewModel(svc, coordinator, history);
             qvm.SourceText = "Important advice";
             Assert.True(await qvm.TranslateAsync());

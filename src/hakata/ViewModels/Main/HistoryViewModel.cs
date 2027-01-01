@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,14 +12,20 @@ using Hakata.Models;
 
 namespace Hakata.ViewModels;
 
-/// <summary>The history sidebar: the visible entries, the favorites filter, search and the star / delete / clear actions.</summary>
+/// <summary>The history sidebar: grouped accordion rows, favorites filter, search and star / delete / clear actions.</summary>
 public sealed partial class HistoryViewModel : Observable, IDisposable
 {
     readonly History history;
     readonly Action<string> report;
     readonly Action<HistoryEntry> restore;
     readonly Func<string, Task>? copyText;
+    readonly Dictionary<HistoryEntry, HistoryRow> rowCache = new(ReferenceEqualityComparer.Instance);
+    readonly HashSet<string> expandedGroups = new(StringComparer.Ordinal);
+    readonly HashSet<string> searchCollapsedGroups = new(StringComparer.Ordinal);
+    readonly Lock refreshGate = new();
     bool selfMutating;
+    bool syncingSelection;
+    bool suppressRestoreDuringFilter;
     bool disposed;
 
     public HistoryViewModel(History history, Action<string> report, Action<HistoryEntry> restore,
@@ -47,6 +54,8 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         foreach (var entry in history.SnapshotEntries())
             entry.RaiseLocalizationChanged();
         Refresh();
+        foreach (var row in Rows)
+            row.RaiseLocalizationChanged();
         RaiseActionState();
         Notify(nameof(SearchMatchLabel), nameof(ClearButtonText), nameof(DeleteButtonText), nameof(DeleteRailText));
     }
@@ -67,9 +76,14 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         finally { selfMutating = false; }
     }
 
+    /// <summary>Visible rows bound to the sidebar ListBox (group heads and expanded children).</summary>
+    public ObservableCollection<HistoryRow> Rows { get; } = [];
+
+    /// <summary>Synchronized projection of the entries shown in <see cref="Rows"/> for compatibility with callers/tests.</summary>
     public ObservableCollection<HistoryEntry> Entries { get; } = [];
 
     [ObservableProperty] private bool favoritesOnly;
+    [ObservableProperty] private HistoryRow? selectedRow;
     [ObservableProperty] private HistoryEntry? selectedEntry;
     [ObservableProperty] private bool isEmpty;
     [ObservableProperty] private string emptyText = "";
@@ -110,11 +124,13 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public string SpendLabel { get; private set; } = "";
     public bool HasSpend { get; private set; }
     public int TotalCount { get; private set; }
+    public int TotalVersionsCount { get; private set; }
+    public int MatchedCount { get; private set; }
     public int FavoritesCount { get; private set; }
     public bool HasEntries => TotalCount > 0;
     public string AllTabLabel => TotalCount > 0 ? Loc.T("VM_History_AllCount", TotalCount) : Loc.T("VM_History_All");
     public string FavTabLabel => FavoritesCount > 0 ? Loc.T("VM_History_FavoritesCount", FavoritesCount) : Loc.T("VM_History_Favorites");
-    public string SearchMatchLabel => Loc.T("VM_History_SearchMatch", Entries.Count, FavoritesOnly ? FavoritesCount : TotalCount);
+    public string SearchMatchLabel => Loc.T("VM_History_SearchMatch", MatchedCount, FavoritesOnly ? FavoritesCount : TotalCount);
     public MaterialIconKind EmptyIcon => HasSearchText
         ? MaterialIconKind.Magnify
         : FavoritesOnly ? MaterialIconKind.StarOutline : MaterialIconKind.History;
@@ -124,6 +140,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
     public bool HasSelection => Selection.Count > 0;
     public bool HasMultiSelection => Selection.Count > 1;
+
     bool isContextMenuOpen;
     internal bool IsContextMenuOpen
     {
@@ -154,16 +171,70 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     /// <summary>Raised when ClearSelection runs so the ListBox can clear SelectedItems as well.</summary>
     public event Action? SelectionCleared;
 
+    /// <summary>Raised when collapsing a group from a child row so the sidebar restores keyboard focus to the head row.</summary>
+    public event Action<HistoryRow>? RowFocusRequested;
+
     /// <summary>Every row picked in the list: Shift+click extends, Ctrl+click toggles one.</summary>
+    public IReadOnlyList<HistoryRow> SelectedRows { get; private set; } = [];
+
+    /// <summary>Every entry picked in the list, projected from <see cref="SelectedRows"/>.</summary>
     public IReadOnlyList<HistoryEntry> Selection { get; private set; } = [];
+
+    public void SetRowSelection(IEnumerable<HistoryRow> rows)
+    {
+        var nextRows = rows as HistoryRow[] ?? [.. rows];
+        var changed = SelectedRows.Count != nextRows.Length ||
+                      !SelectedRows.SequenceEqual(nextRows, ReferenceEqualityComparer.Instance);
+        SelectedRows = nextRows;
+        Selection = nextRows.Length == 0 ? [] : Array.ConvertAll(nextRows, r => r.Entry);
+        if (changed) Disarm();
+        RaiseActionState();
+    }
 
     public void SetSelection(IEnumerable<HistoryEntry> entries)
     {
-        var next = entries as HistoryEntry[] ?? [.. entries];
-        var changed = Selection.Count != next.Length || !Selection.SequenceEqual(next);
-        Selection = next;
+        var nextEntries = entries as HistoryEntry[] ?? [.. entries];
+        var nextRows = nextEntries.Length == 0
+            ? []
+            : Array.ConvertAll(nextEntries, ResolveRowForEntry);
+        var changed = Selection.Count != nextEntries.Length ||
+                      !Selection.SequenceEqual(nextEntries, ReferenceEqualityComparer.Instance);
+        SelectedRows = nextRows;
+        Selection = nextEntries;
         if (changed) Disarm();
         RaiseActionState();
+    }
+
+    HistoryRow ResolveRowForEntry(HistoryEntry entry)
+    {
+        lock (refreshGate)
+        {
+            for (var i = 0; i < Rows.Count; i++)
+                if (ReferenceEquals(Rows[i].Entry, entry)) return Rows[i];
+            return new HistoryRow(entry);
+        }
+    }
+
+    HistoryRow? SingleGroupRow()
+    {
+        if (SelectedRows.Count == 1)
+            return SelectedRows[0].HasVersions ? SelectedRows[0] : null;
+        if (SelectedRows.Count == 0 && SelectedRow is { HasVersions: true } row)
+            return row;
+        return null;
+    }
+
+    public bool CanToggleSelectedGroup => SingleGroupRow() is not null;
+
+    public string ToggleSelectedGroupText
+    {
+        get
+        {
+            if (SingleGroupRow() is not { } row) return "";
+            return row.IsChild || row.IsExpanded
+                ? Loc.T("History_CollapseVersionsMenu")
+                : Loc.T("History_ExpandVersionsMenu", row.GroupVersionCount);
+        }
     }
 
     bool WillStarSelected
@@ -199,18 +270,40 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         not null => Loc.T("VM_History_FavoriteTipAddOne"),
         _ => Loc.T("VM_History_CurrentFavoriteTipEmpty"),
     };
+
     // short label: the rail is 210px and "Clear history" beside "Unfavorite" overflows the row
     public string ClearButtonText => ClearArmed
-        ? Loc.T("VM_History_ClearConfirmCount", history.SnapshotEntries().Length)
+        ? Loc.T("VM_History_ClearConfirmCount", TotalVersionsCount)
         : Loc.T("VM_History_Clear");
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string ClearTip => ClearArmed
-        ? Loc.T("VM_History_ClearTipArmed", history.SnapshotEntries().Length)
+        ? Loc.T("VM_History_ClearTipArmed", TotalVersionsCount)
         : Loc.T("VM_History_ClearTip");
 
-    public string DeleteButtonText => DeleteArmed ? Loc.T("VM_History_ConfirmDelete") : Loc.T("VM_History_DeleteSelected");
-    public string DeleteRailText => DeleteArmed ? Loc.T("VM_History_Confirm") : Loc.T("VM_History_Delete");
+    public string DeleteButtonText
+    {
+        get
+        {
+            if (!DeleteArmed) return Loc.T("VM_History_DeleteSelected");
+            var count = DeleteTargets().Count;
+            return count > 1
+                ? Loc.T("VM_History_ConfirmDeleteCount", count)
+                : Loc.T("VM_History_ConfirmDelete");
+        }
+    }
+
+    public string DeleteRailText
+    {
+        get
+        {
+            if (!DeleteArmed) return Loc.T("VM_History_Delete");
+            var count = DeleteTargets().Count;
+            return count > 1
+                ? Loc.T("VM_History_ConfirmDeleteCount", count)
+                : Loc.T("VM_History_Confirm");
+        }
+    }
 
     /// <summary>Says how much the armed click will delete, instead of a bare "confirm".</summary>
     public string DeleteTip
@@ -218,7 +311,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         get
         {
             if (!DeleteArmed) return Loc.T("VM_History_DeleteTip");
-            var count = Targets().Count;
+            var count = DeleteTargets().Count;
             return count == 1 ? Loc.T("VM_History_DeleteTipArmedOne") : Loc.T("VM_History_DeleteTipArmedMany", count);
         }
     }
@@ -228,8 +321,11 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         Notify(nameof(CanAct), nameof(HasCurrent), nameof(HasSelection), nameof(HasMultiSelection),
             nameof(ShowDeleteInFooter), nameof(HasSummary), nameof(SelectionLabel),
             nameof(FavoriteIcon), nameof(FavoriteText), nameof(FavoriteTip),
-            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip), nameof(DeleteTip));
+            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip),
+            nameof(DeleteButtonText), nameof(DeleteRailText), nameof(DeleteTip),
+            nameof(CanToggleSelectedGroup), nameof(ToggleSelectedGroupText));
         ToggleCurrentFavoriteCommand.NotifyCanExecuteChanged();
+        ToggleSelectedGroupCommand.NotifyCanExecuteChanged();
         CopyTranslationCommand.NotifyCanExecuteChanged();
         CopySourceCommand.NotifyCanExecuteChanged();
     }
@@ -242,8 +338,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     {
         OnPropertyChanged(nameof(HasSearchText));
         var trimmed = value?.Trim() ?? "";
-        if (string.Equals(trimmed, lastAppliedQuery, StringComparison.Ordinal)) return;
-        ApplyFilter();
+        lock (refreshGate)
+        {
+            if (string.Equals(trimmed, lastAppliedQuery, StringComparison.Ordinal)) return;
+            searchCollapsedGroups.Clear();
+            ApplyFilterCore();
+        }
     }
 
     partial void OnClearArmedChanged(bool value) =>
@@ -252,17 +352,57 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     partial void OnDeleteArmedChanged(bool value) =>
         Notify(nameof(DeleteButtonText), nameof(DeleteRailText), nameof(DeleteTip), nameof(ShowDeleteInFooter));
 
+    partial void OnSelectedRowChanged(HistoryRow? value)
+    {
+        if (syncingSelection) return;
+        Disarm();
+        syncingSelection = true;
+        try { SelectedEntry = value?.Entry; }
+        finally { syncingSelection = false; }
+
+        if (value is not null)
+        {
+            if (ReferenceEquals(value.Entry, suppressRestoreEntry))
+                suppressRestoreEntry = null;
+            else if (!suppressRestoreDuringFilter)
+                restore(value.Entry);
+        }
+        RaiseActionState();
+    }
+
     partial void OnSelectedEntryChanged(HistoryEntry? value)
     {
+        if (syncingSelection) return;
         Disarm();
+        var matchingRow = value is null
+            ? null
+            : Rows.FirstOrDefault(r => ReferenceEquals(r.Entry, value));
+        syncingSelection = true;
+        try { SelectedRow = matchingRow; }
+        finally { syncingSelection = false; }
+
         if (value is not null)
         {
             if (ReferenceEquals(value, suppressRestoreEntry))
                 suppressRestoreEntry = null;
-            else
+            else if (!suppressRestoreDuringFilter)
                 restore(value);
         }
         RaiseActionState();
+    }
+
+    /// <summary>Selects <paramref name="row"/> in the sidebar without restoring it into the workspace.</summary>
+    internal void SelectWithoutRestore(HistoryRow row)
+    {
+        if (row is null) return;
+        if (ReferenceEquals(SelectedRow, row))
+        {
+            suppressRestoreEntry = null;
+            return;
+        }
+        suppressRestoreEntry = row.Entry;
+        SelectedRow = row;
+        suppressRestoreEntry = null;
     }
 
     /// <summary>Selects <paramref name="entry"/> in the sidebar without restoring it into the workspace.</summary>
@@ -299,56 +439,309 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             reportedSaveNotice = true;
         }
 
-        var snapshot = history.SnapshotEntries();
-        TotalCount = snapshot.Length;
-        var favCount = 0;
-        foreach (var entry in snapshot)
-            if (entry.Favorite) favCount++;
-        var spent = history.TotalSpent;
-        FavoritesCount = favCount;
-        HasSpend = spent > 0;
-        SpendLabel = HasSpend ? Loc.T("VM_History_Spent", Pricing.CostLabel(spent)) : "";
+        lock (refreshGate)
+        {
+            var snapshot = history.SnapshotEntries();
+            TotalVersionsCount = snapshot.Length;
+            var favCount = 0;
+            foreach (var entry in snapshot)
+                if (entry.Favorite) favCount++;
+            var spent = history.TotalSpent;
+            FavoritesCount = favCount;
+            HasSpend = spent > 0;
+            SpendLabel = HasSpend ? Loc.T("VM_History_Spent", Pricing.CostLabel(spent)) : "";
 
-        ApplyFilter(snapshot);
+            ApplyFilterCore(snapshot);
+        }
 
-        Notify(nameof(SpendLabel), nameof(HasSpend), nameof(TotalCount), nameof(FavoritesCount),
-            nameof(HasEntries), nameof(AllTabLabel), nameof(FavTabLabel),
-            nameof(HasSummary), nameof(SummaryLabel), nameof(ClearTip),
+        Notify(nameof(SpendLabel), nameof(HasSpend), nameof(TotalCount), nameof(TotalVersionsCount),
+            nameof(FavoritesCount), nameof(HasEntries), nameof(AllTabLabel), nameof(FavTabLabel),
+            nameof(HasSummary), nameof(SummaryLabel), nameof(ClearButtonText), nameof(ClearTip),
             nameof(FavoriteIcon), nameof(FavoriteText), nameof(FavoriteTip),
-            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip));
+            nameof(CurrentFavoriteIcon), nameof(CurrentFavoriteTip),
+            nameof(CanToggleSelectedGroup), nameof(ToggleSelectedGroupText));
         ClearCommand.NotifyCanExecuteChanged();
+        ToggleSelectedGroupCommand.NotifyCanExecuteChanged();
         CopyTranslationCommand.NotifyCanExecuteChanged();
         CopySourceCommand.NotifyCanExecuteChanged();
         return reportedSaveNotice;
     }
 
+    HistoryRow GetOrCreateRow(HistoryEntry entry)
+    {
+        if (!rowCache.TryGetValue(entry, out var row))
+        {
+            row = new HistoryRow(entry);
+            rowCache[entry] = row;
+        }
+        return row;
+    }
+
     void ApplyFilter(HistoryEntry[]? snapshot = null)
     {
+        lock (refreshGate)
+            ApplyFilterCore(snapshot);
+    }
+
+    void ApplyFilterCore(HistoryEntry[]? snapshot = null)
+    {
         var all = snapshot ?? history.SnapshotEntries();
+        TotalVersionsCount = all.Length;
+
+        var groupOrder = new List<string>();
+        var groupMap = new Dictionary<string, List<HistoryEntry>>(StringComparer.Ordinal);
+        var aliveEntries = new HashSet<HistoryEntry>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in all)
+        {
+            aliveEntries.Add(entry);
+            var key = entry.GroupKey;
+            if (!groupMap.TryGetValue(key, out var list))
+            {
+                list = [];
+                groupMap[key] = list;
+                groupOrder.Add(key);
+            }
+            list.Add(entry);
+        }
+
+        TotalCount = groupOrder.Count;
+
+        // Prune stale cache entries and expansion state for removed entries/groups.
+        if (rowCache.Count > 0)
+        {
+            List<HistoryEntry>? dead = null;
+            foreach (var key in rowCache.Keys)
+            {
+                if (!aliveEntries.Contains(key))
+                    (dead ??= []).Add(key);
+            }
+            if (dead is not null)
+            {
+                foreach (var key in dead) rowCache.Remove(key);
+            }
+        }
+        if (expandedGroups.Count > 0)
+            expandedGroups.RemoveWhere(k => !groupMap.ContainsKey(k));
+        if (searchCollapsedGroups.Count > 0)
+            searchCollapsedGroups.RemoveWhere(k => !groupMap.ContainsKey(k));
+
         var query = SearchText?.Trim() ?? "";
         lastAppliedQuery = query;
         var tokens = query.Length == 0
             ? []
             : query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-        var wanted = new List<HistoryEntry>(all.Length);
-        foreach (var entry in all)
+        var wantedRows = new List<HistoryRow>(all.Length);
+        var matched = 0;
+
+        foreach (var groupKey in groupOrder)
         {
-            if (FavoritesOnly && !entry.Favorite) continue;
-            if (tokens.Length == 0 || Matches(entry, tokens)) wanted.Add(entry);
+            var members = groupMap[groupKey];
+            if (FavoritesOnly)
+            {
+                var favMembers = new List<HistoryEntry>(members.Count);
+                for (var i = 0; i < members.Count; i++)
+                    if (members[i].Favorite) favMembers.Add(members[i]);
+                if (favMembers.Count == 0) continue;
+
+                var head = favMembers[0];
+                var count = favMembers.Count;
+                if (tokens.Length == 0)
+                {
+                    matched += count;
+                    var isExpanded = count > 1 && expandedGroups.Contains(groupKey);
+                    var groupCost = SumCost(favMembers);
+                    AddGroupRows(wantedRows, groupKey, favMembers, favMembers, head, count, isExpanded,
+                        hasStarredChild: false, groupCost);
+                }
+                else
+                {
+                    var headMatches = Matches(head, tokens);
+                    var matchedChildren = new List<HistoryEntry>();
+                    for (var i = 1; i < count; i++)
+                        if (Matches(favMembers[i], tokens)) matchedChildren.Add(favMembers[i]);
+                    if (!headMatches && matchedChildren.Count == 0) continue;
+
+                    matched += (headMatches ? 1 : 0) + matchedChildren.Count;
+                    var hasInnerMatch = matchedChildren.Count > 0;
+                    var isExpanded = count > 1 && !searchCollapsedGroups.Contains(groupKey) &&
+                                     (hasInnerMatch || expandedGroups.Contains(groupKey));
+                    var visibleChildren = hasInnerMatch ? matchedChildren : favMembers.GetRange(1, count - 1);
+                    var groupCost = SumCost(favMembers);
+                    AddGroupRows(wantedRows, groupKey, favMembers, visibleChildren, head, count, isExpanded,
+                        hasStarredChild: false, groupCost, childrenAlreadyFiltered: true);
+                }
+            }
+            else
+            {
+                var head = members[0];
+                var count = members.Count;
+                var groupCost = SumCost(members);
+                if (tokens.Length == 0)
+                {
+                    matched++;
+                    var isExpanded = count > 1 && expandedGroups.Contains(groupKey);
+                    var hasStarredChild = count > 1 && !isExpanded && !head.Favorite && HasAnyFavorite(members, startIndex: 1);
+                    AddGroupRows(wantedRows, groupKey, members, members, head, count, isExpanded,
+                        hasStarredChild, groupCost);
+                }
+                else
+                {
+                    var headMatches = Matches(head, tokens);
+                    var matchedChildren = new List<HistoryEntry>();
+                    for (var i = 1; i < count; i++)
+                        if (Matches(members[i], tokens)) matchedChildren.Add(members[i]);
+                    if (!headMatches && matchedChildren.Count == 0) continue;
+
+                    matched++;
+                    var hasInnerMatch = matchedChildren.Count > 0;
+                    var isExpanded = count > 1 && !searchCollapsedGroups.Contains(groupKey) &&
+                                     (hasInnerMatch || expandedGroups.Contains(groupKey));
+                    var hasStarredChild = count > 1 && !isExpanded && !head.Favorite && HasAnyFavorite(members, startIndex: 1);
+                    var visibleChildren = hasInnerMatch ? matchedChildren : members.GetRange(1, count - 1);
+                    AddGroupRows(wantedRows, groupKey, members, visibleChildren, head, count, isExpanded,
+                        hasStarredChild, groupCost, childrenAlreadyFiltered: true);
+                }
+            }
         }
 
-        // Reference equality: HistoryEntry is a record whose value-equality compares every string field.
-        CollectionSync.InPlace(Entries, wanted, ReferenceEqualityComparer.Instance);
+        MatchedCount = matched;
 
-        IsEmpty = Entries.Count == 0;
+        // Reference equality keeps ListBoxItem containers, focus, and selection intact across refreshes.
+        // Suppress restore while syncing so Avalonia ListBox selection shifts caused by collapsing/filtering
+        // never overwrite the user's unsaved workspace.
+        suppressRestoreDuringFilter = true;
+        try
+        {
+            CollectionSync.InPlace(Rows, wantedRows, ReferenceEqualityComparer.Instance);
+            var wantedEntries = wantedRows.ConvertAll(r => r.Entry);
+            CollectionSync.InPlace(Entries, wantedEntries, ReferenceEqualityComparer.Instance);
+        }
+        finally
+        {
+            suppressRestoreDuringFilter = false;
+        }
+
+        var visibleRows = new HashSet<HistoryRow>(Rows, ReferenceEqualityComparer.Instance);
+        foreach (var cachedRow in rowCache.Values)
+        {
+            if (!visibleRows.Contains(cachedRow))
+                cachedRow.DetachGroupSnapshot();
+        }
+        var selectionPruned = false;
+        if (SelectedRow is { } currentRow && !visibleRows.Contains(currentRow))
+        {
+            syncingSelection = true;
+            try
+            {
+                var removedEntry = currentRow.Entry;
+                SelectedRow = null;
+                if (ReferenceEquals(SelectedEntry, removedEntry))
+                    SelectedEntry = null;
+            }
+            finally { syncingSelection = false; }
+            selectionPruned = true;
+        }
+        else if (SelectedEntry is { } selEntry && !aliveEntries.Contains(selEntry))
+        {
+            syncingSelection = true;
+            try { SelectedEntry = null; }
+            finally { syncingSelection = false; }
+            selectionPruned = true;
+        }
+
+        if (SelectedRows.Count > 0)
+        {
+            var keptRows = new List<HistoryRow>(SelectedRows.Count);
+            for (var i = 0; i < SelectedRows.Count; i++)
+                if (visibleRows.Contains(SelectedRows[i])) keptRows.Add(SelectedRows[i]);
+            if (keptRows.Count != SelectedRows.Count)
+            {
+                var keptArray = keptRows.Count == 0 ? [] : keptRows.ToArray();
+                SelectedRows = keptArray;
+                Selection = keptArray.Length == 0 ? [] : Array.ConvertAll(keptArray, r => r.Entry);
+                selectionPruned = true;
+            }
+        }
+
+        IsEmpty = Rows.Count == 0;
         EmptyText = query.Length > 0
             ? Loc.T("VM_History_EmptySearch")
             : FavoritesOnly
                 ? Loc.T("VM_History_EmptyFavorites")
                 : Loc.T("VM_History_Empty");
         Disarm();
-        Notify(nameof(SearchMatchLabel), nameof(EmptyIcon));
+        if (selectionPruned)
+            RaiseActionState();
+        Notify(nameof(SearchMatchLabel), nameof(EmptyIcon), nameof(TotalCount), nameof(MatchedCount),
+            nameof(AllTabLabel), nameof(SummaryLabel), nameof(HasSummary), nameof(HasEntries),
+            nameof(CanToggleSelectedGroup), nameof(ToggleSelectedGroupText));
+        ToggleSelectedGroupCommand.NotifyCanExecuteChanged();
+    }
+
+    void AddGroupRows(
+        List<HistoryRow> target,
+        string groupKey,
+        List<HistoryEntry> groupMembers,
+        List<HistoryEntry> childrenSource,
+        HistoryEntry head,
+        int count,
+        bool isExpanded,
+        bool hasStarredChild,
+        double groupCost,
+        bool childrenAlreadyFiltered = false)
+    {
+        var headRow = GetOrCreateRow(head);
+        var headDisplayCost = count > 1 && !isExpanded ? groupCost : head.Cost;
+        headRow.Update(
+            groupKey: groupKey,
+            groupEntries: groupMembers,
+            groupVersionCount: count,
+            isExpanded: isExpanded,
+            isChild: false,
+            hasStarredChild: hasStarredChild,
+            sourceDiffersFromHead: true,
+            diffLabel: "",
+            displayCost: headDisplayCost);
+        target.Add(headRow);
+
+        if (!isExpanded) return;
+
+        var headSourceTrim = head.Source.Trim();
+        var startIdx = childrenAlreadyFiltered ? 0 : 1;
+        for (var i = startIdx; i < childrenSource.Count; i++)
+        {
+            var child = childrenSource[i];
+            var sourceDiffers = !string.Equals(child.Source.Trim(), headSourceTrim, StringComparison.Ordinal);
+            var diffLabel = HistoryGrouping.BuildChildDiffLabel(child, head);
+            var childRow = GetOrCreateRow(child);
+            childRow.Update(
+                groupKey: groupKey,
+                groupEntries: groupMembers,
+                groupVersionCount: count,
+                isExpanded: true,
+                isChild: true,
+                hasStarredChild: false,
+                sourceDiffersFromHead: sourceDiffers,
+                diffLabel: diffLabel,
+                displayCost: child.Cost);
+            target.Add(childRow);
+        }
+    }
+
+    static double SumCost(List<HistoryEntry> entries)
+    {
+        double sum = 0;
+        for (var i = 0; i < entries.Count; i++)
+            sum += entries[i].Cost;
+        return sum;
+    }
+
+    static bool HasAnyFavorite(List<HistoryEntry> entries, int startIndex)
+    {
+        for (var i = startIndex; i < entries.Count; i++)
+            if (entries[i].Favorite) return true;
+        return false;
     }
 
     static bool Matches(HistoryEntry entry, string[] tokens)
@@ -364,13 +757,20 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         entry.Source.Contains(token, StringComparison.OrdinalIgnoreCase) ||
         entry.Output.Contains(token, StringComparison.OrdinalIgnoreCase) ||
         entry.CachedRoute.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        entry.Model.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        entry.PresetName.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+        entry.Context.Contains(token, StringComparison.OrdinalIgnoreCase) ||
         // the stored extras are searched too (parsed values only, cached per entry, no JSON key noise)
         entry.ExtrasSearchText.Contains(token, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Re-renders the relative timestamps without rebuilding the list.</summary>
     public void RefreshAgo()
     {
-        foreach (var entry in Entries) entry.RaiseAgoChanged();
+        foreach (var row in Rows)
+        {
+            row.Entry.RaiseAgoChanged();
+            row.RaiseAgoAndToolTipChanged();
+        }
     }
 
     /// <summary>A selection change, list refresh, or Esc cancels a pending confirm-click.</summary>
@@ -382,14 +782,77 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         return disarmed;
     }
 
+    [RelayCommand]
+    void ToggleGroupExpanded(HistoryRow? row)
+    {
+        if (row is null || !row.HasVersions) return;
+        if (row.IsExpanded)
+            CollapseGroup(row);
+        else
+            ExpandGroup(row);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanToggleSelectedGroup))]
+    void ToggleSelectedGroup()
+    {
+        if (SingleGroupRow() is not { } row) return;
+        if (row.IsChild || row.IsExpanded)
+        {
+            var head = CollapseGroup(row);
+            var targetHead = head ?? (!row.IsChild ? row : null);
+            if (head is not null)
+                SelectWithoutRestore(head);
+            if (targetHead is not null)
+                RowFocusRequested?.Invoke(targetHead);
+        }
+        else
+        {
+            ExpandGroup(row);
+        }
+    }
+
+    public bool ExpandGroup(HistoryRow? row)
+    {
+        if (row is null || !row.IsGroupHead || row.IsExpanded) return false;
+        lock (refreshGate)
+        {
+            searchCollapsedGroups.Remove(row.GroupKey);
+            expandedGroups.Add(row.GroupKey);
+            ApplyFilterCore();
+        }
+        RaiseActionState();
+        return true;
+    }
+
+    public HistoryRow? CollapseGroup(HistoryRow? row)
+    {
+        if (row is null || !row.HasVersions) return null;
+        if (!row.IsChild && !row.IsExpanded) return null;
+        var groupKey = row.GroupKey;
+        var wasChild = row.IsChild;
+        HistoryRow? head = null;
+        lock (refreshGate)
+        {
+            expandedGroups.Remove(groupKey);
+            if (lastAppliedQuery.Length > 0)
+                searchCollapsedGroups.Add(groupKey);
+            ApplyFilterCore();
+            if (wasChild)
+                head = Rows.FirstOrDefault(r => !r.IsChild && string.Equals(r.GroupKey, groupKey, StringComparison.Ordinal));
+        }
+        RaiseActionState();
+        return head;
+    }
+
     [RelayCommand] void ClearSearch() => SearchText = "";
 
     [RelayCommand]
     void ClearSelection()
     {
         Disarm();
+        SelectedRow = null;
         SelectedEntry = null;
-        SetSelection([]);
+        SetRowSelection([]);
         SelectionCleared?.Invoke();
     }
 
@@ -419,8 +882,15 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         }
 
         RunMutation(history.Clear);
+        lock (refreshGate)
+        {
+            expandedGroups.Clear();
+            searchCollapsedGroups.Clear();
+        }
         Current = null;
-        SetSelection([]); // ghost rows must not stay actionable after the clear
+        SelectedRow = null;
+        SelectedEntry = null;
+        SetRowSelection([]); // ghost rows must not stay actionable after the clear
         if (!Refresh())
             report(Loc.T("VM_History_ClearedStatus"));
     }
@@ -511,7 +981,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var updated = false;
         RunMutation(() => updated = history.AddCost(entry, cost));
         if (!updated) return false;
-        Refresh(); // the spend label follows; the chip follows through the setter's raise
+        Refresh(); // the spend label and group cost follow; the entry chip follows through the setter's raise
         return true;
     }
 
@@ -522,7 +992,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var updated = false;
         RunMutation(() => updated = history.AddUsage(entry, usage, cost));
         if (!updated) return false;
-        Refresh(); // the spend label follows; the chip follows through the setter's raise
+        Refresh();
         return true;
     }
 
@@ -547,9 +1017,23 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     public void SaveInsightVersions(HistoryEntry? entry, List<WordInsight> insights, List<InsightVersion> versions) =>
         RunMutation(() => history.SaveInsightVersions(entry, insights, versions));
 
+    /// <summary>Updates row preview visibility and tooltip when an entry's output changes live or is saved.</summary>
+    internal void NotifyEntryOutputChanged(HistoryEntry? entry)
+    {
+        if (entry is null) return;
+        HistoryRow? row;
+        lock (refreshGate)
+            row = rowCache.TryGetValue(entry, out var cached) ? cached : null;
+        row?.RefreshOutputState();
+        CopyTranslationCommand.NotifyCanExecuteChanged();
+    }
+
     /// <summary>Persists a post-edited or variant-substituted translation onto the entry.</summary>
-    public void SaveOutput(HistoryEntry? entry, string output) =>
+    public void SaveOutput(HistoryEntry? entry, string output)
+    {
         RunMutation(() => history.SaveOutput(entry, output));
+        NotifyEntryOutputChanged(entry);
+    }
 
     void Toggle(HistoryEntry entry)
     {
@@ -566,7 +1050,16 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         return reportedSaveNotice;
     }
 
-    /// <summary>The rows the star and delete buttons act on: the whole selection, else the picked row.</summary>
+    List<HistoryRow> TargetRows()
+    {
+        if (SelectedRows.Count > 0) return [.. SelectedRows];
+        if (SelectedRow is { } pickedRow) return [pickedRow];
+        if (SelectedEntry is { } pickedEntry) return [ResolveRowForEntry(pickedEntry)];
+        if (current is { } entry) return [ResolveRowForEntry(entry)];
+        return [];
+    }
+
+    /// <summary>The specific entries that copy and star act on (never silently touching hidden versions).</summary>
     List<HistoryEntry> Targets()
     {
         if (Selection.Count > 0) return [.. Selection];
@@ -574,11 +1067,37 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         return current is { } entry ? [entry] : [];
     }
 
+    /// <summary>
+    /// The entries that Delete removes: a collapsed group deletes all of its visible group versions
+    /// (all versions on the All tab, or the starred versions in that group on the Favorites tab);
+    /// an expanded head, a child row, or a single-version row deletes only that specific version.
+    /// </summary>
+    internal List<HistoryEntry> DeleteTargets()
+    {
+        var rows = TargetRows();
+        if (rows.Count == 0) return [];
+        var seen = new HashSet<HistoryEntry>(ReferenceEqualityComparer.Instance);
+        var result = new List<HistoryEntry>(rows.Count);
+        foreach (var row in rows)
+        {
+            if (row.IsCollapsedGroup)
+            {
+                foreach (var member in row.GroupEntries)
+                    if (seen.Add(member)) result.Add(member);
+            }
+            else if (seen.Add(row.Entry))
+            {
+                result.Add(row.Entry);
+            }
+        }
+        return result;
+    }
+
     /// <summary>Deleting is not undoable, so the first click only arms the menu item.</summary>
     [RelayCommand]
     void DeleteSelected()
     {
-        var entries = Targets();
+        var entries = DeleteTargets();
         if (entries.Count == 0)
         {
             report(Loc.T("VM_History_SelectEntryFirst"));
@@ -599,8 +1118,9 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
         RunMutation(() => history.Remove(entries));
         if (current is not null && entries.Contains(current)) Current = null;
+        SelectedRow = null;
         SelectedEntry = null;
-        SetSelection([]); // notify: CanAct must not stay true on the deleted rows
+        SetRowSelection([]); // notify: CanAct must not stay true on the deleted rows
         if (!Refresh())
             report(entries.Count == 1 ? Loc.T("VM_History_DeletedOne") : Loc.T("VM_History_DeletedMany", entries.Count));
     }

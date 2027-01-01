@@ -83,6 +83,7 @@ public sealed partial class TranslateViewModel
         }
         shown++; // chunks still arriving belong to the replaced view
         OnPropertyChanged(nameof(IsStreamingToShown));
+        lastLineageEntry = entry;
         History.Current = entry;
         secretGuard.ClearCurrent();
         manualTargetForText = null;
@@ -154,6 +155,7 @@ public sealed partial class TranslateViewModel
         }
         shown++;
         OnPropertyChanged(nameof(IsStreamingToShown));
+        lastLineageEntry = null;
         History.Current = null;
         History.ClearSelectionCommand.Execute(null);
         secretGuard.ClearCurrent();
@@ -566,6 +568,7 @@ public sealed partial class TranslateViewModel
             : hint;
         LanguageHintIsWarn = hint.Length > 0;
 
+        var lineageEntry = History.Current ?? lastLineageEntry;
         BeginTranslationWorkspaceReset();
         if (preflight.LocalDetectedIso is { } localDetectedIso)
             SetDetectedLang(localDetectedIso);
@@ -578,6 +581,7 @@ public sealed partial class TranslateViewModel
         var saveToHistory = !HasSecretWarning;
         activeRunSavesToHistory = saveToHistory;
         var startedRoute = ActiveRoute;
+        var runMeta = HistoryRunMeta.From(startedRoute, settings.Options.Snapshot());
         var hasSessionOverride = HasSessionModelOverride;
         var resolvedFrom = from;
         try
@@ -626,7 +630,8 @@ public sealed partial class TranslateViewModel
                 },
                 saveToHistory: saveToHistory,
                 routeOverride: startedRoute,
-                detectOnRouteOverride: hasSessionOverride);
+                detectOnRouteOverride: hasSessionOverride,
+                lineage: lineageEntry);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
             if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
             if (myRun != shown)
@@ -634,6 +639,7 @@ public sealed partial class TranslateViewModel
                 ClearRestoredRunningStatusIfNeeded();
                 return; // the panes show another entry now - leave them alone
             }
+            if (saveToHistory) lastLineageEntry = outcome.Entry;
             History.Current = saveToHistory ? outcome.Entry : null;
             NotifyRevertState();
             // A fresh result is what the panes and the star now show, so a row picked before the run no longer keeps the focus.
@@ -662,7 +668,7 @@ public sealed partial class TranslateViewModel
         {
             if (disposed || myRun != run) return;
             if (streamed.Trim().Length > 0 && saveToHistory &&
-                coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute) is { } entry)
+                coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute, meta: runMeta, lineage: lineageEntry) is { } entry)
             {
                 History.Refresh(); // the partial is in the list even if the user moved on
                 if (myRun != shown)
@@ -670,6 +676,7 @@ public sealed partial class TranslateViewModel
                     ClearRestoredRunningStatusIfNeeded();
                     return;
                 }
+                lastLineageEntry = entry;
                 History.Current = entry;
                 OnPropertyChanged(nameof(CanRevertOutput));
                 RevertOutputCommand.NotifyCanExecuteChanged();
@@ -795,6 +802,7 @@ public sealed partial class TranslateViewModel
         ReportProviderError(Loc.T("VM_Translate_ChunkFailedIncomplete", chunkEx.FailedChunk, chunkEx.TotalChunks, reason), inner);
         if (chunkEx.Entry is { } entry)
         {
+            lastLineageEntry = entry;
             History.Current = entry;
             NotifyRevertState();
             History.ClearSelectionCommand.Execute(null);
@@ -1007,6 +1015,7 @@ public sealed partial class TranslateViewModel
         OnPropertyChanged(nameof(IsStreamingToShown));
         secretGuard.ClearCurrent();
         manualTargetForText = null;
+        lastLineageEntry = null;
         History.Current = null;
         History.ClearSelectionCommand.Execute(null);
         InputText = "";

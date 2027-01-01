@@ -67,6 +67,7 @@ public class PropertyTests
         [typeof(SlotsViewModel.EffortChoice)] = () => new SlotsViewModel.EffortChoice("default"),
         [typeof(UpdateViewModel)] = () => new UpdateViewModel(new UpdateResponse("v0.0.0", "https://example.test", "notes"), new AppMetadata()),
         [typeof(ProfilePickerWindow.Row)] = () => new ProfilePickerWindow.Row("name", "dir", false, false),
+        [typeof(HistoryRow)] = () => new HistoryRow(new HistoryEntry { Source = "propertytest", Output = "out" }),
     };
 
     // Values for settable property types that have no parameterless constructor. The probe needs
@@ -76,6 +77,8 @@ public class PropertyTests
     {
         [typeof(ProfilesViewModel.ProfileRow)] = _ =>
             new ProfilesViewModel.ProfileRow("propertytest", "propertytest dir", false, false, false, false),
+        [typeof(HistoryRow)] = _ =>
+            new HistoryRow(new HistoryEntry { Source = "propertytest", Output = "out" }),
     };
 
     // Settable properties whose silent setter is intentional: written wholesale before anything can
@@ -86,10 +89,12 @@ public class PropertyTests
         // HistoryEntry: the sidebar row binds only Preview/Ago/Target/AgoShort/HasCost/CostShort/
         // Favorite; these ride the entry as data, written once when the run (or its restore)
         // completes and read back as plain values when the row is opened in the panes.
+        "HistoryEntry.GroupId",
         "HistoryEntry.TranslitSource", "HistoryEntry.TranslitTarget",
         "HistoryEntry.AlternativesDescription", "HistoryEntry.AlternativesJson",
         "HistoryEntry.InsightsJson", "HistoryEntry.Alternatives", "HistoryEntry.Insights",
         "HistoryEntry.InsightVersionsJson", "HistoryEntry.InsightVersions",
+        "HistoryEntry.PartsJson",
         "HistoryEntry.PromptTokens", "HistoryEntry.CompletionTokens",
         "HistoryEntry.InputPricePerMTok", "HistoryEntry.OutputPricePerMTok",
         "HistoryEntry.UsageEstimated",

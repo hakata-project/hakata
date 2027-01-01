@@ -25,26 +25,36 @@ public static class QuickTranslatePresets
     public static IReadOnlyList<QuickPresetChoice> BuildChoices(AppSettings settings)
     {
         var glossary = settings.Options?.Glossary ?? [];
+        var conciseName = Loc.T("Quick_Preset_Concise");
+        var formalName = Loc.T("Quick_Preset_Formal");
+        var casualName = Loc.T("Quick_Preset_Casual");
+        const string conciseContext = "Concise, direct phrasing without filler or wordiness, preserving full meaning.";
         var list = new List<QuickPresetChoice>
         {
             new(NeutralId, Loc.T("Quick_Preset_Default"), CloneWithGlossary(glossary)),
-            new(ConciseId, Loc.T("Quick_Preset_Concise"), new TranslationOptions
+            new(ConciseId, conciseName, new TranslationOptions
             {
                 Complexity = Complexity.Simple,
                 Style = Style.Natural,
-                Context = "Concise, direct phrasing without filler or wordiness, preserving full meaning.",
+                Context = conciseContext,
+                Preset = ConciseId,
+                Presets = [new TranslationPreset { Id = ConciseId, Name = conciseName, Complexity = Complexity.Simple, Style = Style.Natural, Context = conciseContext }],
                 Glossary = glossary,
             }),
-            new(FormalId, Loc.T("Quick_Preset_Formal"), new TranslationOptions
+            new(FormalId, formalName, new TranslationOptions
             {
                 Formality = Formality.Formal,
                 Style = Style.Natural,
+                Preset = FormalId,
+                Presets = [new TranslationPreset { Id = FormalId, Name = formalName, Formality = Formality.Formal, Style = Style.Natural }],
                 Glossary = glossary,
             }),
-            new(CasualId, Loc.T("Quick_Preset_Casual"), new TranslationOptions
+            new(CasualId, casualName, new TranslationOptions
             {
                 Formality = Formality.Informal,
                 Style = Style.Natural,
+                Preset = CasualId,
+                Presets = [new TranslationPreset { Id = CasualId, Name = casualName, Formality = Formality.Informal, Style = Style.Natural }],
                 Glossary = glossary,
             }),
         };
@@ -60,6 +70,8 @@ public static class QuickTranslatePresets
                 SpeakerGender = preset.SpeakerGender,
                 AddresseeGender = preset.AddresseeGender,
                 Context = preset.Context,
+                Preset = preset.Id,
+                Presets = [preset.Copy()],
                 Glossary = glossary,
             }));
         }

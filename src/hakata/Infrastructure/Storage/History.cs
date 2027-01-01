@@ -50,7 +50,9 @@ public sealed class HistoryDbContext(string connectionString) : DbContext
 /// so there are no plaintext WAL/SHM sidecars and a crash mid-save keeps the previous snapshot.</summary>
 public sealed class History : IDisposable
 {
-    const int Max = 200;
+    public const int MaxGroups = 200;
+    public const int MaxVersionsPerGroup = 15;
+    public const int MaxTotalEntries = 600;
     readonly string dir;
     // a named shared-cache in-memory database, unique per instance so two stores in one process
     // never share tables; the anchor connection keeps it alive for the lifetime of this object
@@ -61,6 +63,9 @@ public sealed class History : IDisposable
     bool disposed;
     // set when the store was unlocked with a password (or a key was adopted from Settings)
     byte[]? dataKey;
+
+    /// <summary>When true, mutations stay in memory without writing history.db (used by fast property tests).</summary>
+    internal bool PersistenceDisabled { get; set; }
 
     /// <summary>True when the key file is password-wrapped and no password has been entered yet.</summary>
     public bool NeedsPassword { get; private set; }
@@ -293,7 +298,7 @@ public sealed class History : IDisposable
                 }
                 db.Database.EnsureCreated();
                 EnsureColumns(db);
-                loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position")).Take(Max)];
+                loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position")).Take(MaxTotalEntries)];
                 spend = db.SpendTotals.FirstOrDefault() ?? new SpendTotals();
             }
             using (var db = Open()) ReplaceEntries(db, loaded);
@@ -350,7 +355,19 @@ public sealed class History : IDisposable
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) existing.Add(reader.GetString(1));
         }
-        foreach (var column in new[] { nameof(HistoryEntry.OriginalOutput), nameof(HistoryEntry.InsightVersionsJson), nameof(HistoryEntry.PartsJson) })
+        foreach (var column in new[]
+        {
+            nameof(HistoryEntry.OriginalOutput),
+            nameof(HistoryEntry.InsightVersionsJson),
+            nameof(HistoryEntry.PartsJson),
+            nameof(HistoryEntry.GroupId),
+            nameof(HistoryEntry.Model),
+            nameof(HistoryEntry.PresetName),
+            nameof(HistoryEntry.Formality),
+            nameof(HistoryEntry.Style),
+            nameof(HistoryEntry.Complexity),
+            nameof(HistoryEntry.Context),
+        })
         {
             if (existing.Contains(column)) continue;
             using var alter = conn.CreateCommand();
@@ -414,23 +431,205 @@ public sealed class History : IDisposable
 
     /// <param name="continued">The unfinished translation that <paramref name="entry"/> goes on from: it leaves the list and
     /// its cost joins the new entry. It stays when the user has worked with it.</param>
-    public void Add(HistoryEntry entry, HistoryEntry? continued = null)
+    /// <param name="lineage">The entry the user edited or re-ran from, if any.</param>
+    public HistoryEntry Add(HistoryEntry entry, HistoryEntry? continued = null, HistoryEntry? lineage = null)
     {
         bool saved;
+        HistoryEntry resultEntry;
         lock (gate)
         {
+            var continuedGroupKey = continued?.GroupKey;
+            var continuedRemoved = false;
             if (continued is { Favorite: false, AlternativesJson: "", InsightsJson: "" } &&
                 continued.Output == continued.OriginalOutput && IsInUse?.Invoke(continued) != true && Entries.Remove(continued))
-                AddUsageTo(entry, continued.Usage, continued.Cost);
-            Entries.Insert(0, entry);
-            if (Entries.Count > Max)
             {
-                unlistedCost += CostOf(Entries.Skip(Max));
-                Entries.RemoveRange(Max, Entries.Count - Max);
+                AddUsageTo(entry, continued.Usage, continued.Cost);
+                continuedRemoved = true;
             }
+
+            string targetGroup;
+            if (lineage is not null &&
+                (Entries.Contains(lineage) || (continuedRemoved && ReferenceEquals(lineage, continued))) &&
+                HistoryGrouping.AreSimilar(lineage.Source, entry.Source))
+            {
+                targetGroup = lineage.GroupKey;
+                if (lineage.GroupId.Length == 0) lineage.GroupId = targetGroup;
+            }
+            else if (!string.IsNullOrEmpty(continuedGroupKey) &&
+                     Entries.Exists(e => string.Equals(e.GroupKey, continuedGroupKey, StringComparison.Ordinal)))
+            {
+                targetGroup = continuedGroupKey;
+                if (continued is not null && continued.GroupId.Length == 0 && Entries.Contains(continued))
+                    continued.GroupId = targetGroup;
+            }
+            else
+            {
+                var trimmedSource = entry.Source.Trim();
+                var match = trimmedSource.Length > 0
+                    ? Entries.Find(e => string.Equals(e.Source.Trim(), trimmedSource, StringComparison.Ordinal))
+                    : null;
+                if (match is not null)
+                {
+                    targetGroup = match.GroupKey;
+                    if (match.GroupId.Length == 0) match.GroupId = targetGroup;
+                }
+                else
+                {
+                    targetGroup = entry.Id;
+                }
+            }
+            entry.GroupId = targetGroup;
+
+            var dupIndex = Entries.FindIndex(e =>
+                string.Equals(e.GroupKey, targetGroup, StringComparison.Ordinal) &&
+                HistoryGrouping.IsExactDuplicate(e, entry));
+            if (dupIndex >= 0)
+            {
+                var dup = Entries[dupIndex];
+                if (dup.GroupId.Length == 0) dup.GroupId = targetGroup;
+                if (dup.Parts is null && entry.Parts is not null &&
+                    string.Equals(dup.Source, entry.Source, StringComparison.Ordinal) &&
+                    (string.Equals(dup.OriginalOutput, entry.OriginalOutput, StringComparison.Ordinal) ||
+                     (dup.OriginalOutput.Length == 0 && entry.OriginalOutput.Length > 0 &&
+                      string.Equals(dup.Output, entry.OriginalOutput, StringComparison.Ordinal))))
+                {
+                    if (dup.OriginalOutput.Length == 0)
+                        dup.OriginalOutput = entry.OriginalOutput;
+                    dup.PartsJson = entry.PartsJson;
+                }
+                AddUsageTo(dup, entry.Usage, entry.Cost);
+                dup.At = entry.At;
+                if (dupIndex > 0)
+                {
+                    Entries.RemoveAt(dupIndex);
+                    Entries.Insert(0, dup);
+                }
+                resultEntry = dup;
+            }
+            else
+            {
+                Entries.Insert(0, entry);
+                resultEntry = entry;
+            }
+
+            EvictOverLimits(targetGroup);
             saved = SaveCore();
         }
         if (saved) Changed?.Invoke();
+        return resultEntry;
+    }
+
+    void EvictOverLimits(string targetGroup)
+    {
+        // 1. Per-group version cap: evict oldest unstarred first, never evicting index 0.
+        while (CountInGroup(targetGroup) > MaxVersionsPerGroup)
+        {
+            var victim = FindOldestInGroup(targetGroup, unstarredOnly: true);
+            if (victim < 0) victim = FindOldestInGroup(targetGroup, unstarredOnly: false);
+            if (victim <= 0) break;
+            EvictAt(victim);
+        }
+
+        // 2. Group count cap: evict the entire oldest group (the group whose head has the largest index).
+        while (true)
+        {
+            var headByGroup = GroupHeadIndices();
+            if (headByGroup.Count <= MaxGroups) break;
+            string? oldestGroup = null;
+            var maxHead = -1;
+            foreach (var (groupKey, headIndex) in headByGroup)
+            {
+                if (headIndex > maxHead)
+                {
+                    maxHead = headIndex;
+                    oldestGroup = groupKey;
+                }
+            }
+            if (oldestGroup is null) break;
+            for (var i = Entries.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(Entries[i].GroupKey, oldestGroup, StringComparison.Ordinal))
+                    EvictAt(i);
+            }
+        }
+
+        // 3. Total entry cap: trim oldest unstarred non-head version from the largest group, then any non-head, else oldest.
+        while (Entries.Count > MaxTotalEntries)
+        {
+            var victim = FindOverflowVictim(unstarredOnly: true);
+            if (victim < 0) victim = FindOverflowVictim(unstarredOnly: false);
+            if (victim < 0) victim = Entries.Count - 1;
+            EvictAt(victim);
+        }
+    }
+
+    int CountInGroup(string groupKey)
+    {
+        var count = 0;
+        for (var i = 0; i < Entries.Count; i++)
+            if (string.Equals(Entries[i].GroupKey, groupKey, StringComparison.Ordinal)) count++;
+        return count;
+    }
+
+    int FindOldestInGroup(string groupKey, bool unstarredOnly)
+    {
+        for (var i = Entries.Count - 1; i > 0; i--)
+        {
+            var e = Entries[i];
+            if (!string.Equals(e.GroupKey, groupKey, StringComparison.Ordinal)) continue;
+            if (unstarredOnly && e.Favorite) continue;
+            return i;
+        }
+        return -1;
+    }
+
+    Dictionary<string, int> GroupHeadIndices()
+    {
+        var heads = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < Entries.Count; i++)
+            heads.TryAdd(Entries[i].GroupKey, i);
+        return heads;
+    }
+
+    int FindOverflowVictim(bool unstarredOnly)
+    {
+        var stats = new Dictionary<string, (int Count, int Head, int OldestNonHead)>(StringComparer.Ordinal);
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            var e = Entries[i];
+            var key = e.GroupKey;
+            if (!stats.TryGetValue(key, out var s))
+            {
+                stats[key] = (1, i, -1);
+            }
+            else
+            {
+                var oldest = s.OldestNonHead;
+                if (!unstarredOnly || !e.Favorite) oldest = i;
+                stats[key] = (s.Count + 1, s.Head, oldest);
+            }
+        }
+
+        var bestCount = 0;
+        var bestHead = -1;
+        var bestVictim = -1;
+        foreach (var s in stats.Values)
+        {
+            if (s.OldestNonHead <= 0) continue;
+            if (s.Count > bestCount || (s.Count == bestCount && s.Head > bestHead))
+            {
+                bestCount = s.Count;
+                bestHead = s.Head;
+                bestVictim = s.OldestNonHead;
+            }
+        }
+        return bestVictim;
+    }
+
+    void EvictAt(int index)
+    {
+        unlistedCost += Entries[index].Cost;
+        Entries.RemoveAt(index);
     }
 
     public void Clear()
@@ -477,7 +676,7 @@ public sealed class History : IDisposable
 
     /// <summary>
     /// Rewrites the in-memory store, snapshots it to a temp file, encrypts the snapshot, verifies the
-    /// ciphertext decrypts to the same rows, and only then atomically replaces history.db. At most 200
+    /// ciphertext decrypts to the same rows, and only then atomically replaces history.db. At most 600
     /// rows, and every mutation (add, delete, favorite, clear) already funnels through here.
     /// </summary>
     public void Save()
@@ -573,7 +772,7 @@ public sealed class History : IDisposable
     bool SaveCore()
     {
         if (disposed) return false;
-        if (!writable)
+        if (!writable || PersistenceDisabled)
         {
             // a store that could not be read is not overwritten, but the mutation was still
             // attempted and Changed promises to fire after a failed save included

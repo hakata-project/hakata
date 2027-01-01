@@ -25,6 +25,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     bool suppressOutputEdit;
     bool outputDirty;
     string? manualTargetForText;
+    HistoryEntry? lastLineageEntry;
     bool syncingLanguages;
     string lastSourceIso = "auto";
     string lastTargetIso = "en";
@@ -902,11 +903,12 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
                 OnPropertyChanged(nameof(CanSpeak));
                 NotifyExtrasCanExecuteChanged();
             }
-            if (History.Current is { } current && current.Output != newValue)
+            if (History.Current is { } current && current.Output != (newValue ?? ""))
             {
                 if (current.OriginalOutput.Length == 0 && current.Output.Length > 0)
                     current.OriginalOutput = current.Output;
-                current.Output = newValue;
+                current.Output = newValue ?? "";
+                History.NotifyEntryOutputChanged(current);
                 outputDirty = true;
             }
         }
@@ -965,7 +967,13 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     void OnHistoryPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(HistoryViewModel.Current) or null or "")
+        {
+            if (History.Current is { } currentEntry)
+                lastLineageEntry = currentEntry;
             NotifyRevertState();
+        }
+        if (e.PropertyName is nameof(HistoryViewModel.HasEntries) or null or "" && !History.HasEntries)
+            lastLineageEntry = null;
         if (e.PropertyName is nameof(HistoryViewModel.ClearArmed) or nameof(HistoryViewModel.DeleteArmed) or null or "")
             ClearStaleHistoryConfirmStatus();
     }
@@ -1108,6 +1116,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     {
         CommitOutputEdit();
         disposed = true;
+        lastLineageEntry = null;
         historyStore.IsInUse = null;
         CancelRequests(runningRequests);
         Loc.Instance.LanguageChanged -= OnLanguageChanged;

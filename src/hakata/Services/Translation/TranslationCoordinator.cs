@@ -11,6 +11,28 @@ using Hakata.Models;
 
 namespace Hakata.Services;
 
+/// <summary>Compact run metadata captured at translation start and persisted on the history entry.</summary>
+public sealed record HistoryRunMeta(
+    string Model,
+    string PresetName,
+    string Formality,
+    string Style,
+    string Complexity,
+    string Context)
+{
+    public static HistoryRunMeta From(ProviderRoute route, TranslationOptions options)
+    {
+        var activePreset = options.ActivePreset;
+        return new HistoryRunMeta(
+            Model: route.Model?.Trim() ?? "",
+            PresetName: activePreset?.Name?.Trim() ?? "",
+            Formality: options.Formality == Models.Formality.Default ? "" : options.Formality.Token(),
+            Style: options.Style == Models.Style.Natural ? "" : options.Style.Token(),
+            Complexity: options.Complexity == Models.Complexity.Standard ? "" : options.Complexity.Token(),
+            Context: activePreset is null ? (options.Context?.Trim() ?? "") : "");
+    }
+}
+
 /// <summary>A finished translation: the history entry it produced, how long the run took and what it cost.
 /// <see cref="IsTooShort"/> tells that the text, or a part of a split one, came back much shorter than its source.</summary>
 public sealed record TranslationOutcome(HistoryEntry Entry, TimeSpan Elapsed, TokenUsage Usage, bool Truncated = false, bool IsTooShort = false);
@@ -247,8 +269,9 @@ public sealed class TranslationCoordinator(
     public Task<TranslationOutcome> TranslateAsync(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected = null, Action<int, int>? onProgress = null,
         Func<string, string>? resolveTarget = null, TranslationOptions? optionsOverride = null,
-        bool saveToHistory = true, ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false) =>
-        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride));
+        bool saveToHistory = true, ProviderRoute? routeOverride = null, bool detectOnRouteOverride = false,
+        HistoryEntry? lineage = null) =>
+        TrackAsync(() => TranslateCore(text, from, to, tier, onText, onDetected, onProgress, resolveTarget, optionsOverride, saveToHistory, routeOverride, detectOnRouteOverride, lineage));
 
     /// <summary>What decides the translation of a part of a long text. Parts are reused only under the same key.</summary>
     sealed record LongRunKey(string From, string To, string Instructions, string ReferenceText, string BaseUrl, string Model, string Effort, double? Temperature, int MaxTokens, int MaxChunkChars)
@@ -307,6 +330,10 @@ public sealed class TranslationCoordinator(
         public string FinishedOutput { get; set; } = "";
         /// <summary>Holds the unfinished text until the whole one replaces it.</summary>
         public HistoryEntry? Entry { get; set; } = continued;
+        /// <summary>Run metadata captured at start so unfinished saves keep the same model/options.</summary>
+        public HistoryRunMeta? Meta { get; init; }
+        /// <summary>The entry the user edited or re-ran from, so unfinished saves join the right group.</summary>
+        public HistoryEntry? Lineage { get; init; }
 
         /// <summary>Puts each matched item of <paramref name="reusable"/> into its slot by position.</summary>
         public void Reuse(IReadOnlyList<DoneChunk> reusable, int?[] matchedParts)
@@ -720,7 +747,7 @@ public sealed class TranslationCoordinator(
     async Task<TranslationOutcome> TranslateCore(string text, string from, string to, QualityTier tier,
         Action<string> onText, Action<string>? onDetected, Action<int, int>? onProgress,
         Func<string, string>? resolveTarget, TranslationOptions? optionsOverride, bool saveToHistory,
-        ProviderRoute? routeOverride, bool detectOnRouteOverride)
+        ProviderRoute? routeOverride, bool detectOnRouteOverride, HistoryEntry? lineage)
     {
         using var runCts = Begin();
         var previous = longRun;
@@ -736,6 +763,7 @@ public sealed class TranslationCoordinator(
             var runMaxTokens = settings.MaxTokens;
             // like the route, the options and sampling limits are those of the start: the user can change them while the run goes on
             var effectiveOptions = (optionsOverride ?? settings.Options).Snapshot().WithLimits(runTemperature, runMaxTokens);
+            var runMeta = HistoryRunMeta.From(mainRoute, effectiveOptions);
             if (from == "auto")
             {
                 var iso = previous is not null && previous.RequestedFrom == from && previous.Text == text
@@ -800,7 +828,8 @@ public sealed class TranslationCoordinator(
                             SaveLeaving(older);
                         onText(exact.Output);
                         var zeroUsage = new TokenUsage(0, 0, Estimated: false);
-                        var restoredEntry = Commit(text, exact.Output, resolvedFrom, to, zeroUsage, saveToHistory, mainRoute, continued: null, parts: storedParts);
+                        var exactLineage = ResolveLineage(lineage, exact.Entry, text);
+                        var restoredEntry = Commit(text, exact.Output, resolvedFrom, to, zeroUsage, saveToHistory, mainRoute, continued: null, parts: storedParts, meta: runMeta, lineage: exactLineage);
                         var restoredRun = new LongRun(key, text, from, mainRoute, restoredChunks, continued: null, restoredParts: storedParts)
                         {
                             SavesToHistory = saveToHistory,
@@ -808,6 +837,8 @@ public sealed class TranslationCoordinator(
                             IsCompleted = true,
                             FinishedOutput = exact.Output,
                             Entry = saveToHistory ? restoredEntry : null,
+                            Meta = runMeta,
+                            Lineage = exactLineage,
                         };
                         for (var i = 0; i < restoredDone.Count; i++)
                             restoredRun.DoneChunks[i] = [restoredDone[i]];
@@ -836,7 +867,7 @@ public sealed class TranslationCoordinator(
                 var (output, usage, truncated) = await StreamBilledAsync(
                     (onUsage, onCut) => SendWhole(text, effectiveOptions, onUsage, onCut),
                     text, mainRoute, onText, ct);
-                var entry = Commit(text, output, resolvedFrom, to, usage, saveToHistory, mainRoute);
+                var entry = Commit(text, output, resolvedFrom, to, usage, saveToHistory, mainRoute, meta: runMeta, lineage: lineage);
                 return new TranslationOutcome(entry, DateTime.UtcNow - started, usage, truncated, TextRules.IsTooShort(text, output));
             }
 
@@ -874,7 +905,8 @@ public sealed class TranslationCoordinator(
             var continued = !hasEditPlan && previous?.Text == text && previous.Key == key ? previous.Entry
                 : !hasEditPlan && newestRun is { IsCompleted: false } && newestRun.Text == text ? newestRun.Entry
                 : null;
-            LongRun NewRun(IReadOnlyList<TextChunk> of) => new(key, text, from, mainRoute, of, continued) { SavesToHistory = saveToHistory, ClearsAtStart = clearsAtStart };
+            var effectiveLineage = ResolveLineage(lineage, newestRun?.Entry, text);
+            LongRun NewRun(IReadOnlyList<TextChunk> of) => new(key, text, from, mainRoute, of, continued) { SavesToHistory = saveToHistory, ClearsAtStart = clearsAtStart, Meta = runMeta, Lineage = effectiveLineage };
             var current = NewRun(chunks);
             if (hasEditPlan)
             {
@@ -998,7 +1030,8 @@ public sealed class TranslationCoordinator(
             longRun = null;
             current.IsCompleted = true;
             var totalUsage = current.TakeUnbilled();
-            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry, current.PartsIn(completedPrefix));
+            var commitLineage = ResolveLineage(lineage, newestRun?.Entry ?? current.Lineage, text);
+            var finalEntry = Commit(text, completedPrefix, resolvedFrom, to, totalUsage, saveToHistory, mainRoute, current.Entry, current.PartsIn(completedPrefix), meta: runMeta, lineage: commitLineage);
             if (saveToHistory)
             {
                 current.Entry = finalEntry; // so that RunsUnder does not list this run twice
@@ -1203,7 +1236,7 @@ public sealed class TranslationCoordinator(
         }
         var output = run.FinishedOutput;
         run.Entry = CommitCore(run.Text, output, run.Key.From, run.Key.To, billed, saveToHistory: true,
-            route: run.Route, continued: run.Entry, parts: run.PartsIn(output), drainPending);
+            route: run.Route, continued: run.Entry, parts: run.PartsIn(output), drainPending, meta: run.Meta, lineage: run.Lineage);
         run.MarkSaved();
     }
 
@@ -1428,7 +1461,8 @@ public sealed class TranslationCoordinator(
     /// <summary>Keeps a cancelled run's partial output instead of dropping what the user already sees.
     /// Returns null without writing a history entry when a reused prefix was shown before any new tokens arrived,
     /// so cancelling before new work does not shadow the completed basis or drop trailing reused chunks.</summary>
-    public HistoryEntry? CommitCancelled(string text, string output, string from, string to, ProviderRoute route)
+    public HistoryEntry? CommitCancelled(string text, string output, string from, string to, ProviderRoute route,
+        HistoryRunMeta? meta = null, HistoryEntry? lineage = null)
     {
         var matchedRun = longRun?.Text == text ? longRun : null;
         if (matchedRun is not null && !matchedRun.HasUnsavedParts && output == matchedRun.FinishedOutput)
@@ -1437,7 +1471,8 @@ public sealed class TranslationCoordinator(
         if (matchedRun is not null && parts is not null &&
             lastLongRun is { IsCompleted: false } older && older != matchedRun && !older.IsReplacedBy(matchedRun.Key, text))
             SaveLeaving(older, drainPending: false); // keep history.Pending for matchedRun's own cancelled usage
-        var entry = Commit(text, output, from, to, new TokenUsage(0, 0, Estimated: false), route: route, continued: matchedRun?.Entry, parts: parts);
+        var entry = Commit(text, output, from, to, new TokenUsage(0, 0, Estimated: false), route: route,
+            continued: matchedRun?.Entry, parts: parts, meta: meta ?? matchedRun?.Meta, lineage: ResolveLineage(lineage, matchedRun?.Lineage, text));
         if (matchedRun is not null)
         {
             matchedRun.Entry = entry;
@@ -1453,16 +1488,27 @@ public sealed class TranslationCoordinator(
     /// <param name="continued">The entry of the unfinished run that this one has completed.</param>
     /// <param name="parts">The finished parts of a long translation.</param>
     public HistoryEntry Commit(string text, string output, string from, string to, TokenUsage? usage = null, bool saveToHistory = true,
-        ProviderRoute? route = null, HistoryEntry? continued = null, TranslationParts? parts = null) =>
-        CommitCore(text, output, from, to, usage, saveToHistory, route, continued, parts, drainPending: true);
+        ProviderRoute? route = null, HistoryEntry? continued = null, TranslationParts? parts = null,
+        HistoryRunMeta? meta = null, HistoryEntry? lineage = null) =>
+        CommitCore(text, output, from, to, usage, saveToHistory, route, continued, parts, drainPending: true, meta: meta, lineage: lineage);
+
+    HistoryEntry? ResolveLineage(HistoryEntry? lineage, HistoryEntry? fallback, string text)
+    {
+        if (lineage is not null && history.Contains(lineage) && HistoryGrouping.AreSimilar(lineage.Source, text))
+            return lineage;
+        if (fallback is not null && history.Contains(fallback) && HistoryGrouping.AreSimilar(fallback.Source, text))
+            return fallback;
+        return lineage ?? fallback;
+    }
 
     HistoryEntry CommitCore(string text, string output, string from, string to, TokenUsage? usage, bool saveToHistory,
-        ProviderRoute? route, HistoryEntry? continued, TranslationParts? parts, bool drainPending)
+        ProviderRoute? route, HistoryEntry? continued, TranslationParts? parts, bool drainPending,
+        HistoryRunMeta? meta = null, HistoryEntry? lineage = null)
     {
         var actual = usage ?? TokenUsage.EstimatedFor(text, output);
-        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory && drainPending, parts);
-        if (saveToHistory) history.Add(entry, continued);
-        else history.AddUnlistedCost(entry.Cost);
+        var entry = NewEntry(from, to, text, output, actual, route ?? settings.Route(settings.Tier), drainPending: saveToHistory && drainPending, parts, meta);
+        if (saveToHistory) return history.Add(entry, continued, lineage);
+        history.AddUnlistedCost(entry.Cost);
         return entry;
     }
 
@@ -1480,7 +1526,7 @@ public sealed class TranslationCoordinator(
         history.SavePending();
     }
 
-    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending, TranslationParts? parts)
+    HistoryEntry NewEntry(string from, string to, string text, string output, TokenUsage usage, ProviderRoute route, bool drainPending, TranslationParts? parts, HistoryRunMeta? meta = null)
     {
         // the detect (and any other unplaced extra) rides the run's own tokens only when saved to History
         double extraCost = 0;
@@ -1500,6 +1546,12 @@ public sealed class TranslationCoordinator(
             Source = text,
             Output = output,
             OriginalOutput = output,
+            Model = meta?.Model ?? "",
+            PresetName = meta?.PresetName ?? "",
+            Formality = meta?.Formality ?? "",
+            Style = meta?.Style ?? "",
+            Complexity = meta?.Complexity ?? "",
+            Context = meta?.Context ?? "",
             Parts = parts,
             At = DateTime.UtcNow,
             PromptTokens = total.PromptTokens,

@@ -7,9 +7,45 @@
     </Style>
     <!-- history sidebar rows: 3px left Accent stripe + subtle highlight on selected, matching TabItem.nav -->
     <Style Selector="ListBox.historyList ListBoxItem">
-        <Setter Property="Padding" Value="8,7"/>
+        <Setter Property="Padding" Value="5,6"/>
         <Setter Property="CornerRadius" Value="6"/>
         <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <Style Selector="Border.groupChild">
+        <Setter Property="Margin" Value="4,0,0,0"/>
+        <Setter Property="BorderThickness" Value="2,0,0,0"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="Padding" Value="4,0,0,0"/>
+    </Style>
+    <Style Selector="Button.versionBadge">
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="5,1"/>
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.versionBadge /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+    <Style Selector="Button.versionBadge:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMain}"/>
+    </Style>
+    <Style Selector="Button.versionBadge:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="TextBlock.field.childPrimary">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontSize" Value="12"/>
     </Style>
     <!-- the endpoint label in the header opens Settings; warn when nothing is connected yet -->
     <Style Selector=":is(Button).providerLabel">
