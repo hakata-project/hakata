@@ -5666,4 +5666,61 @@
   <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
     <value>{0} 个版本</value>
   </data>
+  <data name="History_NewTranslationName" xml:space="preserve">
+    <value>新建翻译</value>
+  </data>
+  <data name="History_NewTranslationTip" xml:space="preserve">
+    <value>新建翻译 (Ctrl+N)</value>
+  </data>
+  <data name="History_DraftsHeader" xml:space="preserve">
+    <value>草稿 ({0})</value>
+  </data>
+  <data name="History_DraftsHeaderFiltered" xml:space="preserve">
+    <value>草稿 ({0}/{1})</value>
+  </data>
+  <data name="History_ToggleDraftsTip" xml:space="preserve">
+    <value>折叠或展开草稿</value>
+  </data>
+  <data name="History_ToggleDraftsName" xml:space="preserve">
+    <value>切换草稿区域</value>
+  </data>
+  <data name="History_ClearDraftsTip" xml:space="preserve">
+    <value>清空所有草稿</value>
+  </data>
+  <data name="History_ClearDraftsConfirmTip" xml:space="preserve">
+    <value>再次点击以删除全部 {0} 条草稿</value>
+  </data>
+  <data name="History_ClearDraftsName" xml:space="preserve">
+    <value>清空草稿</value>
+  </data>
+  <data name="History_DeleteDraft" xml:space="preserve">
+    <value>删除草稿</value>
+  </data>
+  <data name="History_DeleteDraftName" xml:space="preserve">
+    <value>删除草稿</value>
+  </data>
+  <data name="History_DeleteDraftTip" xml:space="preserve">
+    <value>删除此草稿</value>
+  </data>
+  <data name="Models_Draft_Badge" xml:space="preserve">
+    <value>草稿</value>
+  </data>
+  <data name="VM_History_ClearDraftsConfirmStatus" xml:space="preserve">
+    <value>再次点击清空草稿以删除全部草稿 (按 Esc 取消)</value>
+  </data>
+  <data name="VM_History_DraftsClearedStatus" xml:space="preserve">
+    <value>已清空草稿</value>
+  </data>
+  <data name="VM_Translate_SavedToDrafts" xml:space="preserve">
+    <value>已保存到草稿</value>
+  </data>
+  <data name="VM_Translate_SavedToDraftsMasked" xml:space="preserve">
+    <value>已保存到草稿 (敏感信息已隐藏)</value>
+  </data>
+  <data name="VM_Translate_DraftSkippedSecret" xml:space="preserve">
+    <value>未保存草稿：文本包含敏感信息</value>
+  </data>
+  <data name="VM_Translate_RestoredDraft" xml:space="preserve">
+    <value>已恢复草稿</value>
+  </data>
 </root>

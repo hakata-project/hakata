@@ -5666,4 +5666,61 @@ Wenn Version {0} die aktuellen Einstellungen nicht lesen kann, startet sie mit d
   <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
     <value>{0} Versionen</value>
   </data>
+  <data name="History_NewTranslationName" xml:space="preserve">
+    <value>Neue Übersetzung</value>
+  </data>
+  <data name="History_NewTranslationTip" xml:space="preserve">
+    <value>Neue Übersetzung (Strg+N)</value>
+  </data>
+  <data name="History_DraftsHeader" xml:space="preserve">
+    <value>Entwürfe ({0})</value>
+  </data>
+  <data name="History_DraftsHeaderFiltered" xml:space="preserve">
+    <value>Entwürfe ({0}/{1})</value>
+  </data>
+  <data name="History_ToggleDraftsTip" xml:space="preserve">
+    <value>Entwürfe ein- oder ausklappen</value>
+  </data>
+  <data name="History_ToggleDraftsName" xml:space="preserve">
+    <value>Entwürfe umschalten</value>
+  </data>
+  <data name="History_ClearDraftsTip" xml:space="preserve">
+    <value>Alle Entwürfe löschen</value>
+  </data>
+  <data name="History_ClearDraftsConfirmTip" xml:space="preserve">
+    <value>Erneut klicken, um alle {0} Entwürfe zu löschen</value>
+  </data>
+  <data name="History_ClearDraftsName" xml:space="preserve">
+    <value>Entwürfe löschen</value>
+  </data>
+  <data name="History_DeleteDraft" xml:space="preserve">
+    <value>Entwurf löschen</value>
+  </data>
+  <data name="History_DeleteDraftName" xml:space="preserve">
+    <value>Entwurf löschen</value>
+  </data>
+  <data name="History_DeleteDraftTip" xml:space="preserve">
+    <value>Diesen Entwurf löschen</value>
+  </data>
+  <data name="Models_Draft_Badge" xml:space="preserve">
+    <value>Entwurf</value>
+  </data>
+  <data name="VM_History_ClearDraftsConfirmStatus" xml:space="preserve">
+    <value>Erneut klicken, um alle Entwürfe zu löschen (Esc zum Abbrechen)</value>
+  </data>
+  <data name="VM_History_DraftsClearedStatus" xml:space="preserve">
+    <value>Entwürfe gelöscht</value>
+  </data>
+  <data name="VM_Translate_SavedToDrafts" xml:space="preserve">
+    <value>In Entwürfen gespeichert</value>
+  </data>
+  <data name="VM_Translate_SavedToDraftsMasked" xml:space="preserve">
+    <value>In Entwürfen gespeichert (Geheimnisse geschwärzt)</value>
+  </data>
+  <data name="VM_Translate_DraftSkippedSecret" xml:space="preserve">
+    <value>Entwurf nicht gespeichert: Text enthält Geheimnisse</value>
+  </data>
+  <data name="VM_Translate_RestoredDraft" xml:space="preserve">
+    <value>Entwurf wiederhergestellt</value>
+  </data>
 </root>

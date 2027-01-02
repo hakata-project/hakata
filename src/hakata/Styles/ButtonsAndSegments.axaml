@@ -272,6 +272,11 @@
         <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
     </Style>
+    <Style Selector="c|IconButton.quiet.armed">
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
     <Style Selector=":is(Button).armed:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>

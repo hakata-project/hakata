@@ -2085,4 +2085,523 @@ public partial class SelfTest
             Assert.Equal(5, http.Bodies.Count);
         }, s => { s.Transliteration = false; s.ChunkThreshold = 40; s.TranslateOnlyChangedCloud = true; }, isMidnight: true);
     }
+
+    [Fact]
+    public async Task Drafts_SecretGuardMasksMixedTextAndFailsClosedOnSecretOnlyOrIncomplete()
+    {
+        const string rawSecret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-sec-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                SecretProtectionLevel = SecretProtectionLevel.Standard,
+                Providers = [new ProviderConfig { Name = "cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            using var history = new History(dir);
+            var existingEntry = history.Add(new HistoryEntry { From = "en", To = "de", Source = "clean entry", Output = "sauber" });
+
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (text, _, _, _, _, _, onUsage, _) => EchoStream(text, onUsage),
+            };
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+
+            // 1. Mixed text (prose + API key): switching to history saves masked [REDACTED] draft, never raw secret
+            vm.InputText = $"Please rotate {rawSecret} before release";
+            Assert.True(vm.HasSecretWarning);
+            vm.History.RestoreEntry(existingEntry);
+
+            var maskedDraft = Assert.Single(history.Drafts);
+            Assert.Contains(SecretGuard.MaskText, maskedDraft.Source, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawSecret, maskedDraft.Source, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawSecret, maskedDraft.Preview, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawSecret, maskedDraft.RowToolTip, StringComparison.Ordinal);
+
+            // Verify raw secret is absent even after decrypting history.db on disk
+            var key = HistoryCrypto.LoadKey(dir)!;
+            var plainDb = HistoryCrypto.Decrypt(key, File.ReadAllBytes(Path.Combine(dir, "history.db")), HistoryCrypto.HistoryAad);
+            Assert.DoesNotContain(rawSecret, Encoding.UTF8.GetString(plainDb), StringComparison.Ordinal);
+            Assert.Contains(SecretGuard.MaskText, Encoding.UTF8.GetString(plainDb), StringComparison.Ordinal);
+
+            // 2. Round-trip safe translation (MatchesSafeMask active): switching / NewTranslation still masks secret before saving draft
+            history.ClearDrafts();
+            vm.InputText = $"Send token {rawSecret} to staging";
+            await vm.MaskAndRestoreTranslateCommand.ExecuteAsync(null);
+            Assert.False(vm.HasSecretWarning); // safe-masked clears the warning banner
+            vm.NewTranslationCommand.Execute(null);
+
+            var afterSafeDraft = Assert.Single(history.Drafts);
+            Assert.Contains(SecretGuard.MaskText, afterSafeDraft.Source, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawSecret, afterSafeDraft.Source, StringComparison.Ordinal);
+
+            // 3. Secret-only input creates NO draft
+            history.ClearDrafts();
+            vm.InputText = rawSecret;
+            Assert.True(vm.HasSecretWarning);
+            vm.NewTranslationCommand.Execute(null);
+            Assert.Empty(history.Drafts);
+
+            // 4. Secret-only pasted over an existing safe draft does NOT overwrite or delete its safe version on disk
+            var safeDraft = history.SaveDraft("Safe prior draft text", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(safeDraft);
+            vm.InputText = rawSecret;
+            vm.History.RestoreEntry(existingEntry);
+
+            var preserved = Assert.Single(history.Drafts);
+            Assert.Equal(safeDraft.Id, preserved.Id);
+            Assert.Equal("Safe prior draft text", preserved.Source);
+            using (var reloaded = new History(dir))
+            {
+                reloaded.Load();
+                Assert.Equal("Safe prior draft text", Assert.Single(reloaded.Drafts).Source);
+            }
+
+            // 5. IsIncomplete (>262,144 chars) fails closed: creates no draft and leaves existing safe draft untouched
+            vm.History.RestoreDraft(safeDraft);
+            vm.InputText = new string('a', 262_200);
+            Assert.True(vm.HasSecretWarning);
+            vm.SavePendingDraftOnClose();
+
+            var stillSafe = Assert.Single(history.Drafts);
+            Assert.Equal("Safe prior draft text", stillSafe.Source);
+
+            static async IAsyncEnumerable<string> EchoStream(string text, Action<TokenUsage>? onUsage)
+            {
+                await Task.Yield();
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return text;
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_BackgroundCloseMasksMixedSecretAndFailsClosedOnSecretOnlyOrIncomplete()
+    {
+        const string rawSecret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-bg-sec-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // Mixed prose + secret started on local provider (allowed without warning), then provider switched to cloud before close
+            await RunCase(
+                Path.Combine(dir, "mixed"),
+                $"Rotate {rawSecret} before release",
+                (history, _) =>
+                {
+                    var saved = Assert.Single(history.Drafts);
+                    Assert.Contains(SecretGuard.MaskText, saved.Source, StringComparison.Ordinal);
+                    Assert.DoesNotContain(rawSecret, saved.Source, StringComparison.Ordinal);
+                });
+
+            // Secret-only in background fails closed when protected on close
+            await RunCase(
+                Path.Combine(dir, "secret-only"),
+                rawSecret,
+                (history, _) => Assert.Empty(history.Drafts));
+
+            // IsIncomplete (>262,144 chars) in background fails closed when protected on close
+            await RunCase(
+                Path.Combine(dir, "incomplete"),
+                new string('x', 262_200),
+                (history, _) => Assert.Empty(history.Drafts));
+
+            // Local Standard provider with explicit source language and no transliteration never touches cloud Basic:
+            // closing during background local translation must not falsely mask or drop the local draft
+            {
+                var localOnlyDir = Path.Combine(dir, "local-explicit-lang");
+                Directory.CreateDirectory(localOnlyDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m-local" };
+                var cloudProvider = new ProviderConfig { Name = "cloud", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m-cloud" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    Tier = QualityTier.Standard,
+                    StandardProvider = "local",
+                    BasicProvider = "cloud",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider, cloudProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, _, _) => HangTtfb(entered, hold, ct),
+                };
+
+                using var history = new History(localOnlyDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Safe entry", Output = "Entree sure" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = rawSecret;
+                Assert.False(vm.HasSecretWarning);
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                vm.SavePendingDraftOnClose();
+                vm.Dispose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal(rawSecret, saved.Source);
+            }
+
+            static async Task RunCase(string caseDir, string source, Action<History, TranslateViewModel> verify)
+            {
+                Directory.CreateDirectory(caseDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, _, _) => HangTtfb(entered, hold, ct),
+                };
+
+                using var history = new History(caseDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Safe entry", Output = "Entree sure" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = source;
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                // Switch protection to active before close (simulates settings change or non-local route protection)
+                settings.SkipSecretCheckForLocalProviders = false;
+
+                vm.SavePendingDraftOnClose();
+                vm.Dispose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                verify(history, vm);
+            }
+
+            static async IAsyncEnumerable<string> HangTtfb(
+                TaskCompletionSource<bool> entered,
+                TaskCompletionSource<bool> hold,
+                [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+            {
+                entered.TrySetResult(true);
+                await hold.Task.WaitAsync(ct);
+                yield break;
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_MaskedCloseDraftIsRemovedWhenLocalRunCommitsPartialOrCompletes()
+    {
+        const string rawSecret = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
+        var mixedSource = $"Rotate {rawSecret} before release";
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-masked-close-commit-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. On-screen: local run streams partial output, protection activates before close, CommitCancelled removes the masked close draft
+            {
+                var subDir = Path.Combine(dir, "on-screen-cancel");
+                Directory.CreateDirectory(subDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+                vm.InputText = mixedSource;
+                Assert.False(vm.HasSecretWarning);
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                settings.SkipSecretCheckForLocalProviders = false;
+                vm.RefreshSecretDetection();
+                Assert.True(vm.HasSecretWarning);
+
+                vm.SavePendingDraftOnClose();
+                var savedBeforeCancel = Assert.Single(history.Drafts);
+                Assert.Contains(SecretGuard.MaskText, savedBeforeCancel.Source, StringComparison.Ordinal);
+                Assert.DoesNotContain(rawSecret, savedBeforeCancel.Source, StringComparison.Ordinal);
+
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                var partialEntry = Assert.Single(history.Entries);
+                Assert.Equal(mixedSource, partialEntry.Source);
+                Assert.Empty(history.Drafts);
+            }
+
+            // 2. Background after switching to entryB: protection activates before close, CommitCancelled removes the masked close draft
+            {
+                var subDir = Path.Combine(dir, "bg-cancel");
+                Directory.CreateDirectory(subDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Safe entry", Output = "Entree sure" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = mixedSource;
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                settings.SkipSecretCheckForLocalProviders = false;
+
+                vm.SavePendingDraftOnClose();
+                var savedBeforeCancel = Assert.Single(history.Drafts);
+                Assert.Contains(SecretGuard.MaskText, savedBeforeCancel.Source, StringComparison.Ordinal);
+
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                Assert.Equal(2, history.Entries.Count);
+                Assert.Contains(history.Entries, e => e.Source == mixedSource);
+                Assert.Empty(history.Drafts);
+            }
+
+            // 3. Background normal completion after SavePendingDraftOnClose: removes masked close draft unless modified externally
+            {
+                var subDir = Path.Combine(dir, "bg-complete");
+                Directory.CreateDirectory(subDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Safe entry", Output = "Entree sure" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = mixedSource;
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                settings.SkipSecretCheckForLocalProviders = false;
+                vm.SavePendingDraftOnClose();
+                Assert.Single(history.Drafts);
+
+                hold.TrySetResult(true);
+                await run;
+
+                Assert.Contains(history.Entries, e => e.Source == mixedSource);
+                Assert.Empty(history.Drafts);
+            }
+
+            // 4. External edit to the masked close draft before completion must NOT be deleted on completion
+            {
+                var subDir = Path.Combine(dir, "bg-complete-edited");
+                Directory.CreateDirectory(subDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Safe entry", Output = "Entree sure" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = mixedSource;
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                settings.SkipSecretCheckForLocalProviders = false;
+                vm.SavePendingDraftOnClose();
+                var maskedDraft = Assert.Single(history.Drafts);
+                history.SaveDraft("User edited this draft externally", "en", "de", editing: maskedDraft);
+
+                hold.TrySetResult(true);
+                await run;
+
+                var kept = Assert.Single(history.Drafts);
+                Assert.Same(maskedDraft, kept);
+                Assert.Equal("User edited this draft externally", kept.Source);
+            }
+
+            // 5. Existing local in-flight draft masked in-place on SavePendingDraftOnClose: CommitCancelled removes it with zero orphans
+            {
+                var subDir = Path.Combine(dir, "existing-draft-masked-in-place");
+                Directory.CreateDirectory(subDir);
+                var localProvider = new ProviderConfig { Name = "local", BaseUrl = "http://localhost:11434/v1", ApiKey = "", Model = "m" };
+                var settings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    SecretProtectionLevel = SecretProtectionLevel.Standard,
+                    SkipSecretCheckForLocalProviders = true,
+                    Providers = [localProvider],
+                };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var localDraft = history.SaveDraft(mixedSource, "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(localDraft);
+
+                Assert.False(vm.HasSecretWarning);
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                settings.SkipSecretCheckForLocalProviders = false;
+                vm.RefreshSecretDetection();
+                Assert.True(vm.HasSecretWarning);
+
+                vm.SavePendingDraftOnClose();
+                var maskedInPlace = Assert.Single(history.Drafts);
+                Assert.Same(localDraft, maskedInPlace);
+                Assert.Contains(SecretGuard.MaskText, maskedInPlace.Source, StringComparison.Ordinal);
+
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                var partialEntry = Assert.Single(history.Entries);
+                Assert.Equal(mixedSource, partialEntry.Source);
+                Assert.Empty(history.Drafts);
+            }
+
+            static async IAsyncEnumerable<string> HangAfterFirst(
+                TaskCompletionSource<bool> entered,
+                TaskCompletionSource<bool> hold,
+                Action<TokenUsage>? onUsage,
+                [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(60, ct);
+                yield return "chunk2 ";
+                entered.TrySetResult(true);
+                await hold.Task.WaitAsync(ct);
+                yield return "done";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }

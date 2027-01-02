@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hakata.Models;
 using Hakata.ViewModels;
 
 namespace Hakata.Views.Main;
@@ -16,7 +17,9 @@ public partial class HistorySidebar : UserControl
     HistoryViewModel? attachedHistory;
     HistoryRow? pendingLeftReclickRow;
     HistoryRow? pendingFocusAfterMenuClose;
+    HistoryDraft? pendingLeftReclickDraft;
     bool rightClickedEmptySpace;
+    bool rightClickedDraftEmptySpace;
 
     public HistorySidebar()
     {
@@ -31,9 +34,23 @@ public partial class HistorySidebar : UserControl
             menu.Opening += OnContextMenuOpening;
             menu.Closed += OnContextMenuClosed;
         }
+
+        DraftsList.AddHandler(PointerPressedEvent, OnDraftsListPointerPressed, RoutingStrategies.Tunnel);
+        DraftsList.AddHandler(PointerReleasedEvent, OnDraftsListPointerReleased, RoutingStrategies.Tunnel);
+        DraftsList.AddHandler(PointerCaptureLostEvent, (_, _) => pendingLeftReclickDraft = null, RoutingStrategies.Tunnel);
+        DraftsList.AddHandler(KeyDownEvent, OnDraftsListKeyDown, RoutingStrategies.Tunnel);
+        if (DraftsList.ContextMenu is { } draftMenu)
+        {
+            draftMenu.Opening += OnDraftContextMenuOpening;
+            draftMenu.Closed += OnDraftContextMenuClosed;
+        }
     }
 
-    public void CloseContextMenu() => HistoryList.ContextMenu?.Close();
+    public void CloseContextMenu()
+    {
+        HistoryList.ContextMenu?.Close();
+        DraftsList.ContextMenu?.Close();
+    }
 
     void OnHistoryListPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -117,7 +134,7 @@ public partial class HistorySidebar : UserControl
         rightClickedEmptySpace = false;
         if (DataContext is TranslateViewModel vm)
         {
-            vm.History.IsContextMenuOpen = false;
+            vm.History.IsContextMenuOpen = DraftsList.ContextMenu?.IsOpen == true;
             if (vm.History.DeleteArmed)
                 vm.History.Disarm();
         }
@@ -128,11 +145,115 @@ public partial class HistorySidebar : UserControl
         }
     }
 
+    void OnDraftsListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        pendingLeftReclickDraft = null;
+        var point = e.GetCurrentPoint(DraftsList);
+        var sourceVisual = e.Source as Visual;
+        var item = sourceVisual?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+
+        if (point.Properties.IsRightButtonPressed)
+        {
+            if (item?.DataContext is HistoryDraft draft)
+            {
+                rightClickedDraftEmptySpace = false;
+                if (DataContext is TranslateViewModel vm)
+                    vm.History.SelectDraftWithoutRestore(draft);
+                if (!ReferenceEquals(DraftsList.SelectedItem, draft))
+                    DraftsList.SelectedItem = draft;
+            }
+            else
+            {
+                rightClickedDraftEmptySpace = true;
+            }
+            return;
+        }
+
+        if (point.Properties.IsLeftButtonPressed &&
+            e.KeyModifiers == KeyModifiers.None &&
+            sourceVisual?.FindAncestorOfType<Button>(includeSelf: true) is null &&
+            item?.DataContext is HistoryDraft pressedDraft &&
+            DataContext is TranslateViewModel activeVm &&
+            ReferenceEquals(activeVm.History.SelectedDraft, pressedDraft))
+        {
+            pendingLeftReclickDraft = pressedDraft;
+        }
+    }
+
+    void OnDraftsListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var draft = pendingLeftReclickDraft;
+        pendingLeftReclickDraft = null;
+        if (draft is null || e.KeyModifiers != KeyModifiers.None) return;
+        var kind = e.GetCurrentPoint(DraftsList).Properties.PointerUpdateKind;
+        if (e.InitialPressMouseButton != MouseButton.Left &&
+            !(e.InitialPressMouseButton == MouseButton.None && kind == PointerUpdateKind.LeftButtonReleased))
+            return;
+        var sourceVisual = e.Source as Visual;
+        if (sourceVisual?.FindAncestorOfType<Button>(includeSelf: true) is not null)
+            return;
+        var item = sourceVisual?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item?.DataContext is HistoryDraft releasedDraft &&
+            ReferenceEquals(releasedDraft, draft) &&
+            DataContext is TranslateViewModel vm)
+        {
+            vm.History.RestoreDraft(draft);
+        }
+    }
+
+    void OnDraftContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        var empty = rightClickedDraftEmptySpace;
+        rightClickedDraftEmptySpace = false;
+        if (DataContext is not TranslateViewModel vm || empty || vm.History.SelectedDraft is null)
+        {
+            e.Cancel = true;
+            return;
+        }
+        vm.History.IsContextMenuOpen = true;
+    }
+
+    void OnDraftContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        rightClickedDraftEmptySpace = false;
+        if (DataContext is TranslateViewModel vm)
+            vm.History.IsContextMenuOpen = HistoryList.ContextMenu?.IsOpen == true;
+    }
+
+    void OnDraftsListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Source is Visual src && src.FindAncestorOfType<TextBox>(includeSelf: true) is not null) return;
+        if (DataContext is not TranslateViewModel vm) return;
+
+        if (e.Key == Key.Delete && vm.History.SelectedDraft is { } selectedDraft)
+        {
+            vm.History.DeleteDraftCommand.Execute(selectedDraft);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            if (vm.History.Disarm())
+            {
+                e.Handled = true;
+                return;
+            }
+            if (vm.History.SelectedDraft is not null)
+            {
+                vm.History.SelectDraftWithoutRestore(null);
+                e.Handled = true;
+            }
+        }
+    }
+
     void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (attachedHistory is not null)
         {
             attachedHistory.SelectionCleared -= OnSelectionCleared;
+            attachedHistory.DraftSelectionCleared -= OnDraftSelectionCleared;
             attachedHistory.RowFocusRequested -= OnRowFocusRequested;
             attachedHistory = null;
         }
@@ -140,9 +261,12 @@ public partial class HistorySidebar : UserControl
         {
             attachedHistory = vm.History;
             attachedHistory.SelectionCleared += OnSelectionCleared;
+            attachedHistory.DraftSelectionCleared += OnDraftSelectionCleared;
             attachedHistory.RowFocusRequested += OnRowFocusRequested;
         }
     }
+
+    void OnDraftSelectionCleared() => DraftsList.SelectedItem = null;
 
     void OnSelectionCleared()
     {

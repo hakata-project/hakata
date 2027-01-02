@@ -26,6 +26,15 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     bool outputDirty;
     string? manualTargetForText;
     HistoryEntry? lastLineageEntry;
+    HistoryDraft? activeDraft;
+    string? inFlightSource;
+    string inFlightFrom = "auto";
+    string inFlightTo = "en";
+    string inFlightLineageEntryId = "";
+    string? inFlightRouteUrl;
+    bool inFlightMayUseBasic;
+    HistoryDraft? inFlightDraft;
+    string? inFlightDraftSource;
     bool syncingLanguages;
     string lastSourceIso = "auto";
     string lastTargetIso = "en";
@@ -202,7 +211,7 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
         TargetLanguages = LanguageCatalog.Build(initialHistory, includeAuto: false, settings.FavoriteLanguages);
         settingsService.FavoriteLanguagesChanged += OnFavoriteLanguagesChanged;
         settingsService.Saved += OnSettingsSaved;
-        History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync);
+        History = new HistoryViewModel(history, message => Status = message, Restore, CopyTextAsync, RestoreDraft);
         history.IsInUse = entry => ReferenceEquals(entry, History.Current) || runningRequests.Exists(r => ReferenceEquals(r.Entry, entry));
         History.PropertyChanged += OnHistoryPropertyChanged;
         // a store that could not be read is reported once, not silently replaced
@@ -972,21 +981,24 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
                 lastLineageEntry = currentEntry;
             NotifyRevertState();
         }
+        if (e.PropertyName is nameof(HistoryViewModel.CurrentDraft) or null or "" && History.CurrentDraft is null)
+            activeDraft = null;
         if (e.PropertyName is nameof(HistoryViewModel.HasEntries) or null or "" && !History.HasEntries)
             lastLineageEntry = null;
-        if (e.PropertyName is nameof(HistoryViewModel.ClearArmed) or nameof(HistoryViewModel.DeleteArmed) or null or "")
+        if (e.PropertyName is nameof(HistoryViewModel.ClearArmed) or nameof(HistoryViewModel.DeleteArmed) or nameof(HistoryViewModel.ClearDraftsArmed) or null or "")
             ClearStaleHistoryConfirmStatus();
     }
 
     void ClearStaleHistoryConfirmStatus()
     {
-        if (History.ClearArmed || History.DeleteArmed) return;
+        if (History.ClearArmed || History.DeleteArmed || History.ClearDraftsArmed) return;
         var armed = History.ConsumeArmedConfirmStatus();
         var current = Status;
         if (string.IsNullOrEmpty(current)) return;
         if ((armed is not null && string.Equals(current, armed, StringComparison.Ordinal)) ||
             string.Equals(current, Loc.T("VM_History_ClearConfirmStatus"), StringComparison.Ordinal) ||
-            string.Equals(current, Loc.T("VM_History_DeleteConfirmOne"), StringComparison.Ordinal))
+            string.Equals(current, Loc.T("VM_History_DeleteConfirmOne"), StringComparison.Ordinal) ||
+            string.Equals(current, Loc.T("VM_History_ClearDraftsConfirmStatus"), StringComparison.Ordinal))
         {
             Status = "";
         }
@@ -1115,7 +1127,10 @@ public sealed partial class TranslateViewModel : Observable, IDisposable, IInsig
     public void Dispose()
     {
         CommitOutputEdit();
+        SavePendingDraftOnClose();
         disposed = true;
+        activeDraft = null;
+        ClearInFlightRun();
         lastLineageEntry = null;
         historyStore.IsInUse = null;
         CancelRequests(runningRequests);

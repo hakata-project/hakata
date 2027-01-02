@@ -82,6 +82,67 @@ public sealed partial class SecretGuardViewModel(AppSettings settings) : Observa
             ? SecretGuard.MaskForRoundTrip(source, currentDetection, settings.BuildSecretGuardOptions())
             : null;
 
+    public bool TryPrepareForDraft(string source, out string safeText, out bool wasMasked)
+    {
+        safeText = source;
+        wasMasked = false;
+        if (string.IsNullOrWhiteSpace(source))
+            return true;
+        if (!HasSecretWarning && !MatchesSafeMask(source))
+            return true;
+
+        var options = settings.BuildSecretGuardOptions();
+        var detection = HasSecretWarning &&
+                        currentDetection is not null &&
+                        string.Equals(lastScannedSource, source, StringComparison.Ordinal)
+            ? currentDetection
+            : SecretGuard.Detect(source, options);
+        return TryMaskDetectionForDraft(source, detection, options, out safeText, out wasMasked);
+    }
+
+    public bool TryPrepareBackgroundForDraft(
+        string source,
+        string? routeUrl,
+        string? activeRouteUrl,
+        bool mayUseBasic,
+        out string safeText,
+        out bool wasMasked)
+    {
+        safeText = source;
+        wasMasked = false;
+        if (string.IsNullOrWhiteSpace(source))
+            return true;
+
+        var protect = mayUseBasic
+            ? settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl, activeRouteUrl, settings.Route(QualityTier.Basic).BaseUrl)
+            : settings.ShouldProtectSecrets(isQuickTranslate: false, routeUrl, activeRouteUrl);
+        if (!protect)
+            return true;
+
+        var options = settings.BuildSecretGuardOptions();
+        var detection = SecretGuard.Detect(source, options);
+        return TryMaskDetectionForDraft(source, detection, options, out safeText, out wasMasked);
+    }
+
+    static bool TryMaskDetectionForDraft(
+        string source,
+        SecretDetection? detection,
+        SecretGuardOptions options,
+        out string safeText,
+        out bool wasMasked)
+    {
+        safeText = source;
+        wasMasked = false;
+        if (detection is null)
+            return true;
+        if (detection.IsIncomplete || !detection.CanMask || !SecretGuard.HasTranslatableTextOutsideSpans(source, detection))
+            return false;
+
+        safeText = SecretGuard.Mask(source, detection, options);
+        wasMasked = true;
+        return true;
+    }
+
     public void RefreshSecretDetection(
         string? text,
         bool isQuickTranslate,

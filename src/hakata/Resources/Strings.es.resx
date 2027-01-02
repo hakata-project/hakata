@@ -5666,4 +5666,61 @@ Si la versión {0} no puede leer los ajustes actuales, se iniciará con los pred
   <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
     <value>{0} versiones</value>
   </data>
+  <data name="History_NewTranslationName" xml:space="preserve">
+    <value>Nueva traducción</value>
+  </data>
+  <data name="History_NewTranslationTip" xml:space="preserve">
+    <value>Nueva traducción (Ctrl+N)</value>
+  </data>
+  <data name="History_DraftsHeader" xml:space="preserve">
+    <value>Borradores ({0})</value>
+  </data>
+  <data name="History_DraftsHeaderFiltered" xml:space="preserve">
+    <value>Borradores ({0}/{1})</value>
+  </data>
+  <data name="History_ToggleDraftsTip" xml:space="preserve">
+    <value>Contraer o expandir borradores</value>
+  </data>
+  <data name="History_ToggleDraftsName" xml:space="preserve">
+    <value>Alternar sección de borradores</value>
+  </data>
+  <data name="History_ClearDraftsTip" xml:space="preserve">
+    <value>Borrar todos los borradores</value>
+  </data>
+  <data name="History_ClearDraftsConfirmTip" xml:space="preserve">
+    <value>Haz clic de nuevo para eliminar los {0} borradores</value>
+  </data>
+  <data name="History_ClearDraftsName" xml:space="preserve">
+    <value>Borrar borradores</value>
+  </data>
+  <data name="History_DeleteDraft" xml:space="preserve">
+    <value>Eliminar borrador</value>
+  </data>
+  <data name="History_DeleteDraftName" xml:space="preserve">
+    <value>Eliminar borrador</value>
+  </data>
+  <data name="History_DeleteDraftTip" xml:space="preserve">
+    <value>Eliminar este borrador</value>
+  </data>
+  <data name="Models_Draft_Badge" xml:space="preserve">
+    <value>Borrador</value>
+  </data>
+  <data name="VM_History_ClearDraftsConfirmStatus" xml:space="preserve">
+    <value>Haz clic de nuevo para eliminar todos los borradores (Esc para cancelar)</value>
+  </data>
+  <data name="VM_History_DraftsClearedStatus" xml:space="preserve">
+    <value>Borradores borrados</value>
+  </data>
+  <data name="VM_Translate_SavedToDrafts" xml:space="preserve">
+    <value>Guardado en borradores</value>
+  </data>
+  <data name="VM_Translate_SavedToDraftsMasked" xml:space="preserve">
+    <value>Guardado en borradores (secretos ocultados)</value>
+  </data>
+  <data name="VM_Translate_DraftSkippedSecret" xml:space="preserve">
+    <value>Borrador no guardado: el texto contiene secretos</value>
+  </data>
+  <data name="VM_Translate_RestoredDraft" xml:space="preserve">
+    <value>Borrador restaurado</value>
+  </data>
 </root>

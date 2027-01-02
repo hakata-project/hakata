@@ -4215,5 +4215,721 @@ public partial class SelfTest
         }
     }
 
+    [Fact]
+    public void HistoryDrafts_StorageMigrationBoundariesAndBadCases()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-store-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 1. Basic save, encrypted disk persistence, reload, independence from History.Clear() and ClearDrafts()
+            using (var h = new History(dir))
+            {
+                var entry = h.Add(new HistoryEntry { From = "en", To = "de", Source = "saved entry", Output = "gespeichert", Cost = 0.42 });
+                var d1 = h.SaveDraft("first draft text", "en", "fr", lineageEntryId: entry.Id);
+                Assert.NotNull(d1);
+                Assert.Single(h.Drafts);
+                Assert.Equal("first draft text", d1!.Source);
+                Assert.Equal("en", d1.From);
+                Assert.Equal("fr", d1.To);
+                Assert.Equal(entry.Id, d1.LineageEntryId);
+                Assert.True(h.ContainsDraft(d1));
+                Assert.Same(entry, h.FindEntryById(entry.Id));
+                Assert.Null(h.FindEntryById("missing-id"));
+
+                // Ciphertext on disk must not expose plaintext draft text
+                var rawDisk = File.ReadAllText(Path.Combine(dir, "history.db"));
+                Assert.DoesNotContain("first draft text", rawDisk, StringComparison.Ordinal);
+
+                // History.Clear() clears Entries, preserves Drafts and TotalSpent
+                h.Clear();
+                Assert.Empty(h.Entries);
+                Assert.Single(h.Drafts);
+                Assert.Equal(0.42, h.TotalSpent, 9);
+            }
+
+            // Reload from encrypted history.db
+            using (var reloaded = new History(dir))
+            {
+                reloaded.Load();
+                Assert.Null(reloaded.RecoveryNotice);
+                Assert.Empty(reloaded.Entries);
+                var d = Assert.Single(reloaded.Drafts);
+                Assert.Equal("first draft text", d.Source);
+                Assert.Equal("en", d.From);
+                Assert.Equal("fr", d.To);
+                Assert.Equal(0.42, reloaded.TotalSpent, 9);
+
+                // ClearDrafts() preserves Entries and TotalSpent
+                var e2 = reloaded.Add(new HistoryEntry { From = "en", To = "es", Source = "hola", Output = "hola", Cost = 0.15 });
+                reloaded.ClearDrafts();
+                Assert.Empty(reloaded.Drafts);
+                Assert.Same(e2, Assert.Single(reloaded.Entries));
+                Assert.Equal(0.57, reloaded.TotalSpent, 9);
+            }
+
+            // 2. Old database migration without Drafts table (EnsureColumns creates Drafts)
+            var migDir = Path.Combine(Path.GetTempPath(), "hakata-drafts-mig-" + Guid.NewGuid().ToString("n"));
+            Directory.CreateDirectory(migDir);
+            try
+            {
+                var plainPath = Path.Combine(migDir, "legacy.sqlite");
+                using (var raw = new SqliteConnection(HistoryDbContext.ConnectionString(plainPath)))
+                {
+                    raw.Open();
+                    using var cmd = raw.CreateCommand();
+                    cmd.CommandText = """
+                        CREATE TABLE "Entries" (
+                            "Id" TEXT NOT NULL PRIMARY KEY,
+                            "From" TEXT NOT NULL,
+                            "To" TEXT NOT NULL,
+                            "Source" TEXT NOT NULL,
+                            "Output" TEXT NOT NULL,
+                            "At" TEXT NOT NULL,
+                            "Favorite" INTEGER NOT NULL,
+                            "TranslitSource" TEXT NOT NULL,
+                            "TranslitTarget" TEXT NOT NULL,
+                            "AlternativesDescription" TEXT NOT NULL,
+                            "AlternativesJson" TEXT NOT NULL,
+                            "InsightsJson" TEXT NOT NULL,
+                            "PromptTokens" INTEGER NOT NULL,
+                            "CompletionTokens" INTEGER NOT NULL,
+                            "Cost" REAL NOT NULL,
+                            "InputPricePerMTok" REAL NOT NULL,
+                            "OutputPricePerMTok" REAL NOT NULL,
+                            "UsageEstimated" INTEGER NOT NULL,
+                            "Position" INTEGER NOT NULL);
+                        INSERT INTO "Entries" VALUES ('e1','en','de','old src','old out','2026-01-01 00:00:00',0,'','','','','',1,2,0.1,0,0,0,0);
+                        """;
+                    cmd.ExecuteNonQuery();
+                }
+                var key = HistoryCrypto.LoadOrCreateKey(migDir)!;
+                var enc = HistoryCrypto.Encrypt(key, File.ReadAllBytes(plainPath), HistoryCrypto.HistoryAad);
+                File.WriteAllBytes(Path.Combine(migDir, "history.db"), enc);
+                File.Delete(plainPath);
+
+                using (var migrated = new History(migDir))
+                {
+                    migrated.Load();
+                    Assert.Null(migrated.RecoveryNotice);
+                    Assert.Single(migrated.Entries);
+                    Assert.Empty(migrated.Drafts);
+                    var created = migrated.SaveDraft("after migration", "auto", "de");
+                    Assert.NotNull(created);
+                    Assert.Single(migrated.Drafts);
+                }
+                using (var reopened = new History(migDir))
+                {
+                    reopened.Load();
+                    Assert.Single(reopened.Entries);
+                    Assert.Equal("after migration", Assert.Single(reopened.Drafts).Source);
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(migDir, true); } catch { }
+            }
+
+            // 3. Boundaries (19, 20, 21), deduplication by Source.Trim(), editing merge, idempotency, empty removal
+            using (var h = new History(Path.Combine(dir, "bounds")))
+            {
+                h.PersistenceDisabled = true;
+
+                // Empty/whitespace creates nothing
+                Assert.Null(h.SaveDraft("", "auto", "en"));
+                Assert.Null(h.SaveDraft("   \r\n\t  ", "auto", "en"));
+                Assert.Empty(h.Drafts);
+
+                // Fill to 19, then 20, then 21 -> oldest evicted
+                for (var i = 1; i <= 19; i++)
+                    Assert.NotNull(h.SaveDraft($"draft-{i}", "en", "de"));
+                Assert.Equal(19, h.Drafts.Count);
+
+                Assert.NotNull(h.SaveDraft("draft-20", "en", "de"));
+                Assert.Equal(History.MaxDrafts, h.Drafts.Count);
+                Assert.Equal("draft-20", h.Drafts[0].Source);
+                Assert.Equal("draft-1", h.Drafts[^1].Source);
+
+                Assert.NotNull(h.SaveDraft("draft-21", "en", "de"));
+                Assert.Equal(History.MaxDrafts, h.Drafts.Count);
+                Assert.Equal("draft-21", h.Drafts[0].Source);
+                Assert.Equal("draft-2", h.Drafts[^1].Source);
+                Assert.DoesNotContain(h.Drafts, d => d.Source == "draft-1");
+
+                // Deduplication by exact trimmed text moves existing draft to index 0 and preserves Id
+                var existing = h.Drafts.Single(d => d.Source == "draft-5");
+                var existingId = existing.Id;
+                var deduped = h.SaveDraft("  draft-5  ", "auto", "ja");
+                Assert.Same(existing, deduped);
+                Assert.Equal(existingId, deduped!.Id);
+                Assert.Same(existing, h.Drafts[0]);
+                Assert.Equal("  draft-5  ", existing.Source);
+                Assert.Equal("ja", existing.To);
+                Assert.Equal(History.MaxDrafts, h.Drafts.Count);
+
+                // Idempotent repeat at index 0 does not fire Changed
+                var changedFired = 0;
+                h.Changed += () => changedFired++;
+                var repeat = h.SaveDraft("  draft-5  ", "auto", "ja");
+                Assert.Same(existing, repeat);
+                Assert.Equal(0, changedFired);
+
+                // In-place update when editing an existing draft
+                var edited = h.Drafts.Single(d => d.Source == "draft-10");
+                var editedId = edited.Id;
+                var updated = h.SaveDraft("draft-10 updated", "en", "fr", editing: edited);
+                Assert.Same(edited, updated);
+                Assert.Equal(editedId, updated!.Id);
+                Assert.Same(edited, h.Drafts[0]);
+                Assert.Equal("draft-10 updated", edited.Source);
+
+                // Editing draft A to match another existing draft B collapses A into B and promotes B
+                var draftA = h.Drafts.Single(d => d.Source == "draft-12");
+                var draftB = h.Drafts.Single(d => d.Source == "draft-15");
+                var countBefore = h.Drafts.Count;
+                var merged = h.SaveDraft("draft-15", "en", "es", editing: draftA);
+                Assert.Same(draftB, merged);
+                Assert.Same(draftB, h.Drafts[0]);
+                Assert.DoesNotContain(draftA, h.Drafts);
+                Assert.Equal(countBefore - 1, h.Drafts.Count);
+
+                // Clearing edited draft to whitespace removes it
+                var cleared = h.SaveDraft("   ", "en", "es", editing: draftB);
+                Assert.Null(cleared);
+                Assert.DoesNotContain(draftB, h.Drafts);
+                Assert.Equal(countBefore - 2, h.Drafts.Count);
+
+                // Unicode edge cases: CRLF, emoji (including surrogate pair at preview boundary), RTL, CJK, invisible chars
+                var emojiTail = new string('x', 89) + "😀"; // index 89 is high surrogate
+                var unicodeCases = new[]
+                {
+                    "line one\r\nline two\r\n\tline three",
+                    emojiTail,
+                    "مرحبا بالعالم שלום עולם",
+                    "日本語と中文のテスト文字列",
+                    "\u200B\uFEFFvisible\u200Dtext\u200B",
+                };
+                foreach (var text in unicodeCases)
+                {
+                    var d = h.SaveDraft(text, "auto", "en");
+                    Assert.NotNull(d);
+                    Assert.NotEmpty(d!.Preview);
+                    Assert.DoesNotContain('\r', d.Preview);
+                    Assert.DoesNotContain('\n', d.Preview);
+                    Assert.NotEmpty(d.RowToolTip);
+                    Assert.False(char.IsHighSurrogate(d.Preview[^1]));
+                    if (text == emojiTail)
+                    {
+                        // Must not split surrogate pair right before ellipsis
+                        var beforeEllipsis = d.Preview.TrimEnd('…');
+                        Assert.False(char.IsHighSurrogate(beforeEllipsis[^1]));
+                    }
+                }
+            }
+
+            // 4. Corrupt / unreadable store leaves Drafts empty and does not crash
+            var corruptDir = Path.Combine(Path.GetTempPath(), "hakata-drafts-corrupt-" + Guid.NewGuid().ToString("n"));
+            Directory.CreateDirectory(corruptDir);
+            try
+            {
+                var corruptPath = Path.Combine(corruptDir, "history.db");
+                File.WriteAllBytes(corruptPath, Encoding.UTF8.GetBytes("not a sqlite db"));
+                using var corrupt = new History(corruptDir);
+                corrupt.Load();
+                Assert.NotNull(corrupt.RecoveryNotice);
+                Assert.Empty(corrupt.Drafts);
+
+                // Locked / tampered encrypted store (wrong key): read-only in memory, never overwrites disk
+                var tamperedDir = Path.Combine(Path.GetTempPath(), "hakata-drafts-tampered-" + Guid.NewGuid().ToString("n"));
+                Directory.CreateDirectory(tamperedDir);
+                try
+                {
+                    using (var good = new History(tamperedDir))
+                    {
+                        good.SaveDraft("safe draft", "en", "de");
+                    }
+                    var originalBytes = File.ReadAllBytes(Path.Combine(tamperedDir, "history.db"));
+                    var wrongKey = RandomNumberGenerator.GetBytes(32);
+                    File.WriteAllText(HistoryCrypto.KeyPath(tamperedDir), HistoryCrypto.WrapPassword(wrongKey, "pw"));
+
+                    using var locked = new History(tamperedDir);
+                    locked.Load();
+                    Assert.True(locked.NeedsPassword);
+                    Assert.Empty(locked.Drafts);
+                    locked.SaveDraft("should not overwrite", "en", "de");
+                    Assert.True(File.ReadAllBytes(Path.Combine(tamperedDir, "history.db")).SequenceEqual(originalBytes));
+                }
+                finally
+                {
+                    try { Directory.Delete(tamperedDir, true); } catch { }
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(corruptDir, true); } catch { }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void HistoryDrafts_RandomProperty10000Seeds()
+    {
+        var langs = new[] { "auto", "en", "de", "fr", "ja", "zh_cn", "ar", "he" };
+        var pool = new[]
+        {
+            "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
+            "  alpha  ", "line1\r\nline2", "日本語テスト", "مرحبا", "hello 😀 world",
+            "\u200Bzero width\u200D", "   ", "",
+        };
+
+        var diskDir = Path.Combine(Path.GetTempPath(), "hakata-drafts-prop-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(diskDir);
+        try
+        {
+            for (var seed = 0; seed < 10_000; seed++)
+            {
+                var rng = new Random(seed);
+                var doDiskCheck = seed < 25;
+                var dir = doDiskCheck ? Path.Combine(diskDir, $"s{seed}") : diskDir;
+                using var h = new History(dir) { PersistenceDisabled = !doDiskCheck };
+
+                var steps = rng.Next(6, 28);
+                for (var step = 0; step < steps; step++)
+                {
+                    var op = rng.Next(100);
+                    if (op < 55)
+                    {
+                        var text = rng.Next(3) == 0 ? $"u-{rng.Next(40)}" : pool[rng.Next(pool.Length)];
+                        var from = langs[rng.Next(langs.Length)];
+                        var to = langs[1 + rng.Next(langs.Length - 1)];
+                        HistoryDraft? editing = h.Drafts.Count > 0 && rng.Next(2) == 0
+                            ? h.Drafts[rng.Next(h.Drafts.Count)]
+                            : null;
+                        HistoryDraft? preserve = h.Drafts.Count > 0 && rng.Next(2) == 0
+                            ? h.Drafts[rng.Next(h.Drafts.Count)]
+                            : null;
+                        HistoryDraft? preserveAlso = h.Drafts.Count > 0 && rng.Next(2) == 0
+                            ? h.Drafts[rng.Next(h.Drafts.Count)]
+                            : null;
+                        string? lineage = h.Entries.Count > 0 && rng.Next(2) == 0
+                            ? h.Entries[rng.Next(h.Entries.Count)].Id
+                            : null;
+                        var prevCount = h.Drafts.Count;
+                        var result = h.SaveDraft(text, from, to, lineage, editing, preserve, preserveAlso);
+                        if (string.IsNullOrWhiteSpace(text))
+                        {
+                            Assert.Null(result);
+                            if (editing is not null)
+                                Assert.DoesNotContain(editing, h.Drafts);
+                        }
+                        else
+                        {
+                            Assert.NotNull(result);
+                            Assert.Same(result, h.Drafts[0]);
+                            Assert.Equal(text, result!.Source);
+                            Assert.True(h.Drafts.Count <= Math.Min(History.MaxDrafts, prevCount + 1));
+                            if (preserve is not null && !ReferenceEquals(preserve, editing))
+                                Assert.Contains(preserve, h.Drafts);
+                            if (preserveAlso is not null && !ReferenceEquals(preserveAlso, editing))
+                                Assert.Contains(preserveAlso, h.Drafts);
+                        }
+                    }
+                    else if (op < 70)
+                    {
+                        HistoryDraft? victim = h.Drafts.Count > 0 ? h.Drafts[rng.Next(h.Drafts.Count)] : null;
+                        var existed = victim is not null && h.ContainsDraft(victim);
+                        var removed = h.RemoveDraft(victim);
+                        Assert.Equal(existed, removed);
+                        if (victim is not null)
+                            Assert.DoesNotContain(victim, h.Drafts);
+                    }
+                    else if (op < 80)
+                    {
+                        var entriesBefore = h.SnapshotEntries();
+                        var spentBefore = h.TotalSpent;
+                        h.ClearDrafts();
+                        Assert.Empty(h.Drafts);
+                        Assert.Equal(entriesBefore.Length, h.Entries.Count);
+                        Assert.Equal(spentBefore, h.TotalSpent, 9);
+                    }
+                    else if (op < 92)
+                    {
+                        var draftsBefore = h.SnapshotDrafts();
+                        h.Add(new HistoryEntry
+                        {
+                            From = "en",
+                            To = "de",
+                            Source = $"entry-{rng.Next(10)}",
+                            Output = $"out-{rng.Next(10)}",
+                            Cost = 0.01,
+                        });
+                        Assert.Equal(draftsBefore.Length, h.Drafts.Count);
+                    }
+                    else
+                    {
+                        var draftsBefore = h.SnapshotDrafts().Select(d => (d.Id, d.Source, d.From, d.To, d.LineageEntryId)).ToArray();
+                        var spentBefore = h.TotalSpent;
+                        h.Clear();
+                        Assert.Empty(h.Entries);
+                        Assert.Equal(spentBefore, h.TotalSpent, 9);
+                        Assert.Equal(draftsBefore, h.SnapshotDrafts().Select(d => (d.Id, d.Source, d.From, d.To, d.LineageEntryId)).ToArray());
+                    }
+
+                    // Core invariants after every single step
+                    Assert.True(h.Drafts.Count <= History.MaxDrafts, $"seed={seed} step={step}: count {h.Drafts.Count} exceeded cap");
+                    var trimmedSet = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var d in h.Drafts)
+                    {
+                        var t = d.Source.Trim();
+                        Assert.True(t.Length > 0, $"seed={seed} step={step}: blank draft stored");
+                        Assert.True(trimmedSet.Add(t), $"seed={seed} step={step}: duplicate trimmed draft '{t}'");
+                    }
+                }
+
+                if (doDiskCheck && File.Exists(Path.Combine(dir, "history.db")))
+                {
+                    var expected = h.SnapshotDrafts().Select(d => (d.Id, d.Source, d.From, d.To, d.LineageEntryId)).ToArray();
+                    using var reloaded = new History(dir);
+                    reloaded.Load();
+                    Assert.Null(reloaded.RecoveryNotice);
+                    var actual = reloaded.SnapshotDrafts().Select(d => (d.Id, d.Source, d.From, d.To, d.LineageEntryId)).ToArray();
+                    Assert.Equal(expected, actual);
+                }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(diskDir, true); } catch { }
+        }
+    }
+
+    [AvaloniaFact]
+    public void HistoryDrafts_SidebarUiSearchCollapseClearAndNarrowLayout()
+    {
+        using var services = AppServices.Create();
+        var window = services.GetRequiredService<MainWindow>();
+        var history = services.GetRequiredService<History>();
+        history.Clear();
+        history.ClearDrafts();
+
+        var entry = history.Add(new HistoryEntry
+        {
+            From = "en",
+            To = "de",
+            Source = "Archived sentence in history",
+            Output = "Archivierter Satz im Verlauf",
+            OriginalOutput = "Archivierter Satz im Verlauf",
+            Favorite = true,
+        });
+        window.ViewModel.History.Refresh();
+
+        window.Width = 980;
+        window.Height = 680;
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var sidebar = window.FindControl<HistorySidebar>("SidebarView")!;
+            var draftsSection = sidebar.FindControl<Border>("DraftsSection")!;
+            var draftsList = sidebar.FindControl<ListBox>("DraftsList")!;
+            var draftsHeaderBtn = sidebar.FindControl<Button>("DraftsHeaderButton")!;
+            var clearDraftsBtn = sidebar.FindControl<IconButton>("ClearDraftsButton")!;
+            var newBtn = sidebar.FindControl<IconButton>("NewTranslationButton")!;
+
+            // 1. Hidden when 0 drafts
+            Assert.False(window.ViewModel.History.ShowDraftsSection);
+            Assert.False(draftsSection.IsVisible);
+
+            // 2. Typing text and clicking sidebar '+' creates draft and clears workspace
+            window.ViewModel.InputText = "Draft alpha note";
+            newBtn.Command!.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("", window.ViewModel.InputText);
+            Assert.True(window.ViewModel.History.ShowDraftsSection);
+            Assert.True(draftsSection.IsVisible);
+            Assert.Single(window.ViewModel.History.DraftRows);
+            Assert.Contains("1", window.ViewModel.History.DraftsHeaderLabel);
+
+            // Add a second draft
+            window.ViewModel.InputText = "Draft beta unique keyword";
+            newBtn.Command.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, window.ViewModel.History.DraftRows.Count);
+
+            // 3. Collapsing and expanding Drafts section
+            draftsHeaderBtn.Command!.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(window.ViewModel.History.IsDraftsExpanded);
+            Assert.False(draftsList.IsVisible);
+
+            draftsHeaderBtn.Command.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.ViewModel.History.IsDraftsExpanded);
+            Assert.True(draftsList.IsVisible);
+
+            // 4. Hidden on Favorites tab
+            window.ViewModel.History.ShowFavoritesCommand.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(window.ViewModel.History.ShowDraftsSection);
+            Assert.False(draftsSection.IsVisible);
+
+            window.ViewModel.History.ShowAllCommand.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.ViewModel.History.ShowDraftsSection);
+
+            // 5. Search filters drafts and suppresses IsEmpty when only a draft matches
+            window.ViewModel.History.SearchText = "unique keyword";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.ViewModel.History.Rows);
+            Assert.Single(window.ViewModel.History.DraftRows);
+            Assert.False(window.ViewModel.History.IsEmpty);
+            Assert.Contains("1/2", window.ViewModel.History.DraftsHeaderLabel);
+
+            window.ViewModel.History.SearchText = "no-such-match-anywhere";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.ViewModel.History.DraftRows);
+            Assert.True(window.ViewModel.History.IsEmpty);
+
+            window.ViewModel.History.SearchText = "";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, window.ViewModel.History.DraftRows.Count);
+
+            // 6. Real mouse pointer events:
+            // (a) Right-click unselected draft while history row is selected: selects draft without overwriting workspace
+            //     and clears history selection (no dual selection in sidebar).
+            var historyList = sidebar.FindControl<ListBox>("HistoryList")!;
+            var historyRow = Assert.Single(window.ViewModel.History.Rows);
+            historyList.SelectedItem = historyRow;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Same(historyRow, window.ViewModel.History.SelectedRow);
+
+            window.ViewModel.InputText = "live typing must stay";
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var betaDraft = window.ViewModel.History.DraftRows[0];
+            var betaItem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(draftsList)
+                .OfType<ListBoxItem>()
+                .First(i => ReferenceEquals(i.DataContext, betaDraft));
+            var betaPt = betaItem.TranslatePoint(new Point(20, betaItem.Bounds.Height / 2), window)!.Value;
+
+            window.MouseDown(betaPt, MouseButton.Right, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(betaPt, MouseButton.Right, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            sidebar.CloseContextMenu();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(betaDraft, window.ViewModel.History.SelectedDraft);
+            Assert.Null(window.ViewModel.History.SelectedRow);
+            Assert.Null(window.ViewModel.History.SelectedEntry);
+            Assert.Equal("live typing must stay", window.ViewModel.InputText);
+
+            // (b) Real mouse click on per-row '×' delete button of an UNSELECTED draft deletes it
+            //     WITHOUT restoring it or overwriting live workspace text.
+            var alphaDraft = window.ViewModel.History.DraftRows[1];
+            var alphaDeleteBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(draftsList)
+                .OfType<IconButton>()
+                .First(b => ReferenceEquals(b.CommandParameter, alphaDraft));
+            var alphaDeletePt = alphaDeleteBtn.TranslatePoint(
+                new Point(alphaDeleteBtn.Bounds.Width / 2, alphaDeleteBtn.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(alphaDeletePt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(alphaDeletePt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.DoesNotContain(alphaDraft, window.ViewModel.History.DraftRows);
+            Assert.Equal("live typing must stay", window.ViewModel.InputText);
+            Assert.Single(window.ViewModel.History.DraftRows);
+
+            // Re-add alphaDraft so subsequent steps have 2 drafts
+            history.SaveDraft("Draft alpha note", "en", "de");
+            window.ViewModel.History.Refresh();
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // (c) Real left re-click on already-selected betaDraft restores it and saves live typing as a draft.
+            window.ViewModel.History.SelectDraftWithoutRestore(betaDraft);
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            betaItem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(draftsList)
+                .OfType<ListBoxItem>()
+                .First(i => ReferenceEquals(i.DataContext, betaDraft));
+            betaPt = betaItem.TranslatePoint(new Point(20, betaItem.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(betaPt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.MouseUp(betaPt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Draft beta unique keyword", window.ViewModel.InputText);
+            Assert.Same(betaDraft, window.ViewModel.History.CurrentDraft);
+            Assert.Equal(3, window.ViewModel.History.DraftRows.Count); // "live typing must stay" saved as draft
+
+            // (d) Right-clicking a history row while betaDraft is active, then left-clicking betaDraft again,
+            //     clears history selection so both lists are never highlighted simultaneously.
+            window.ViewModel.History.SelectWithoutRestore(historyRow);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Same(historyRow, window.ViewModel.History.SelectedRow);
+            Assert.Null(window.ViewModel.History.SelectedDraft);
+
+            window.ViewModel.History.SelectedDraft = betaDraft;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Same(betaDraft, window.ViewModel.History.SelectedDraft);
+            Assert.Null(window.ViewModel.History.SelectedRow);
+            Assert.Null(window.ViewModel.History.SelectedEntry);
+
+            // 7. Per-row delete removes one draft; deleting active draft leaves editor text intact
+            window.ViewModel.History.DeleteDraftCommand.Execute(betaDraft);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, window.ViewModel.History.DraftRows.Count);
+            Assert.Equal("Draft beta unique keyword", window.ViewModel.InputText);
+            Assert.Null(window.ViewModel.History.CurrentDraft);
+
+            // 8. Two-click armed ClearDrafts + visible armed border + Esc disarm + second click confirms
+            clearDraftsBtn.Command!.Execute(null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.ViewModel.History.ClearDraftsArmed);
+            Assert.True(clearDraftsBtn.BorderThickness.Left > 0, "Armed quiet ClearDraftsButton must display a danger border");
+            Assert.Equal(2, window.ViewModel.History.DraftRows.Count);
+
+            sidebar.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = sidebar });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(window.ViewModel.History.ClearDraftsArmed);
+            Assert.Equal(2, window.ViewModel.History.DraftRows.Count);
+
+            clearDraftsBtn.Command.Execute(null); // arm
+            clearDraftsBtn.Command.Execute(null); // confirm
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.ViewModel.History.DraftRows);
+            Assert.False(window.ViewModel.History.ShowDraftsSection);
+            Assert.Same(entry, Assert.Single(history.Entries)); // History untouched
+
+            // 9. Narrow sidebar (210px) with many drafts respects MaxHeight and header uses a truncating Grid
+            for (var i = 0; i < 10; i++)
+                history.SaveDraft($"Narrow layout draft number {i} with a longer preview line", "en", "de");
+            window.ViewModel.History.Refresh();
+            window.ViewModel.Chrome.SidebarWidth = 210;
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(draftsList.Bounds.Height <= 160, $"Expected drafts list capped at MaxHeight, got {draftsList.Bounds.Height}");
+            Assert.True(sidebar.Bounds.Width <= 215, $"Expected narrow sidebar, got {sidebar.Bounds.Width}");
+            var headerGrid = Assert.IsType<Grid>(draftsHeaderBtn.Content);
+            var headerLabel = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(headerGrid).OfType<TextBlock>().Single();
+            Assert.True(headerLabel.Bounds.Width <= draftsHeaderBtn.Bounds.Width,
+                $"Header label width {headerLabel.Bounds.Width} exceeded button width {draftsHeaderBtn.Bounds.Width}");
+
+            // Check narrow layout under longer localized header label ("Черновики (10/10)")
+            var prevLang = Loc.Instance.CurrentCode;
+            try
+            {
+                Loc.Instance.Apply("ru");
+                window.ViewModel.History.SearchText = "Narrow layout";
+                window.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(headerLabel.Bounds.Width <= headerGrid.Bounds.Width + 0.5,
+                    $"Russian header label width {headerLabel.Bounds.Width} exceeded grid width {headerGrid.Bounds.Width}");
+                Assert.True(draftsHeaderBtn.Bounds.Right <= clearDraftsBtn.Bounds.Left + 1.0,
+                    $"Header button right {draftsHeaderBtn.Bounds.Right} overlapped clear button left {clearDraftsBtn.Bounds.Left}");
+                Assert.True(clearDraftsBtn.Bounds.Right <= sidebar.Bounds.Width,
+                    $"Clear drafts button right {clearDraftsBtn.Bounds.Right} overflowed sidebar width {sidebar.Bounds.Width}");
+            }
+            finally
+            {
+                window.ViewModel.History.SearchText = "";
+                Loc.Instance.Apply(prevLang);
+            }
+        }
+        finally
+        {
+            window.ForceClose();
+        }
+    }
+
+    [Fact]
+    public void HistoryDraft_CachedRouteDoesNotAffectRecordEqualityOrHashCode()
+    {
+        var stamp = new DateTime(2026, 4, 1, 12, 0, 0, DateTimeKind.Utc);
+        var d1 = new HistoryDraft { Id = "same-id", From = "en", To = "de", Source = "hello", LineageEntryId = "e1", At = stamp };
+        var d2 = new HistoryDraft { Id = "same-id", From = "en", To = "de", Source = "hello", LineageEntryId = "e1", At = stamp };
+
+        var hashBefore = d1.GetHashCode();
+        Assert.Equal(d1, d2);
+
+        var route = d1.CachedRoute;
+        Assert.Contains("English", route, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(hashBefore, d1.GetHashCode());
+        Assert.Equal(d1, d2);
+
+        d1.To = "fr";
+        Assert.NotEqual(route, d1.CachedRoute);
+        Assert.Contains("French", d1.CachedRoute, StringComparison.OrdinalIgnoreCase);
+
+        d1.From = "es";
+        Assert.Contains("Spanish", d1.CachedRoute, StringComparison.OrdinalIgnoreCase);
+        d1.RaiseLocalizationChanged();
+        Assert.Equal(d1.Route, d1.CachedRoute);
+    }
+
+    [Fact]
+    public void HistoryViewModel_ArmingDestructiveActionsMutuallyDisarmsOthers()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-mutual-disarm-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings { PersistenceDisabled = true, SourceLang = "en", TargetLang = "de" };
+            using var history = new History(dir);
+            var entry = history.Add(new HistoryEntry { From = "en", To = "de", Source = "hello", Output = "hallo" });
+            history.SaveDraft("pending draft", "en", "de");
+
+            using var coord = new TranslationCoordinator(new AuditTranslationProvider(), settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coord,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+            vm.History.SelectWithoutRestore(vm.History.Rows[0]);
+
+            // Clear -> ClearDrafts disarms Clear
+            vm.History.ClearCommand.Execute(null);
+            Assert.True(vm.History.ClearArmed);
+            Assert.False(vm.History.DeleteArmed);
+            Assert.False(vm.History.ClearDraftsArmed);
+
+            vm.History.ClearDraftsCommand.Execute(null);
+            Assert.False(vm.History.ClearArmed);
+            Assert.False(vm.History.DeleteArmed);
+            Assert.True(vm.History.ClearDraftsArmed);
+            Assert.Equal(Loc.T("VM_History_ClearDraftsConfirmStatus"), vm.Status);
+
+            // ClearDrafts -> DeleteSelected disarms ClearDrafts
+            vm.History.DeleteSelectedCommand.Execute(null);
+            Assert.False(vm.History.ClearArmed);
+            Assert.True(vm.History.DeleteArmed);
+            Assert.False(vm.History.ClearDraftsArmed);
+            Assert.Equal(Loc.T("VM_History_DeleteConfirmOne"), vm.Status);
+
+            // DeleteSelected -> Clear disarms DeleteSelected
+            vm.History.ClearCommand.Execute(null);
+            Assert.True(vm.History.ClearArmed);
+            Assert.False(vm.History.DeleteArmed);
+            Assert.False(vm.History.ClearDraftsArmed);
+            Assert.Equal(Loc.T("VM_History_ClearConfirmStatus"), vm.Status);
+
+            // Disarm clears the confirmation prompt from Status
+            vm.History.Disarm();
+            Assert.False(vm.History.ClearArmed);
+            Assert.Equal("", vm.Status);
+            Assert.Single(history.Entries);
+            Assert.Single(history.Drafts);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
     // ---- end to end against a local mock endpoint ------------------------
 }

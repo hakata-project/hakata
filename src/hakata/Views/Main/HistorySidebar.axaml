@@ -3,6 +3,7 @@
              xmlns:c="using:Hakata.Controls"
              xmlns:loc="using:Hakata.Infrastructure"
              xmlns:mi="using:Material.Icons.Avalonia"
+             xmlns:models="using:Hakata.Models"
              xmlns:vm="using:Hakata.ViewModels"
              x:Class="Hakata.Views.Main.HistorySidebar"
              x:DataType="vm:TranslateViewModel"
@@ -10,12 +11,15 @@
              KeyDown="OnSidebarKeyDown">
   <Border Background="{DynamicResource PanelBg}"
           BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="6,10,6,8">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="6,10,6,8">
 
-      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
         <TextBlock Text="{loc:Tr History_Title}" Classes="title"
                    VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
-        <c:IconButton Grid.Column="1" Icon="Close" Classes="quiet" Padding="5,2"
+        <c:IconButton x:Name="NewTranslationButton" Grid.Column="1" Icon="Plus" Classes="quiet" Padding="5,2"
+                      Command="{Binding NewTranslationCommand}"
+                      ToolTip.Tip="{loc:Tr History_NewTranslationTip}" AutomationProperties.Name="{loc:Tr History_NewTranslationName}"/>
+        <c:IconButton Grid.Column="2" Icon="Close" Classes="quiet" Padding="5,2"
                       Command="{Binding Chrome.ToggleSidebarCommand}"
                       ToolTip.Tip="{loc:Tr History_HideSidebarTip}" AutomationProperties.Name="{loc:Tr History_HideSidebarName}"/>
       </Grid>
@@ -59,7 +63,75 @@
                    IsVisible="{Binding History.HasSearchText}"/>
       </StackPanel>
 
-      <Grid Grid.Row="3">
+      <Border x:Name="DraftsSection" Grid.Row="3" Classes="draftsSection"
+              IsVisible="{Binding History.ShowDraftsSection}">
+        <StackPanel Spacing="3">
+          <Grid ColumnDefinitions="*,Auto">
+            <Button x:Name="DraftsHeaderButton" Classes="draftsHeader"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Command="{Binding History.ToggleDraftsExpandedCommand}"
+                    ToolTip.Tip="{loc:Tr History_ToggleDraftsTip}"
+                    AutomationProperties.Name="{loc:Tr History_ToggleDraftsName}">
+              <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4" VerticalAlignment="Center">
+                <mi:MaterialIcon Grid.Column="0" Kind="{Binding History.DraftsExpandIcon}" IconSize="13"
+                                 VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+                <mi:MaterialIcon Grid.Column="1" Kind="FileEditOutline" IconSize="12"
+                                 VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+                <TextBlock Grid.Column="2" Text="{Binding History.DraftsHeaderLabel}" Classes="field"
+                           FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+            <c:IconButton x:Name="ClearDraftsButton" Grid.Column="1" Icon="DeleteSweep" IconSize="13"
+                          Padding="4,1" MinHeight="20" Classes="quiet"
+                          Classes.armed="{Binding History.ClearDraftsArmed}"
+                          Command="{Binding History.ClearDraftsCommand}"
+                          ToolTip.Tip="{Binding History.ClearDraftsTip}"
+                          AutomationProperties.Name="{Binding History.ClearDraftsButtonName}"/>
+          </Grid>
+          <ListBox x:Name="DraftsList" Classes="historyList draftsList" MaxHeight="156"
+                   SelectionMode="Single" AutoScrollToSelectedItem="False"
+                   IsVisible="{Binding History.IsDraftsExpanded}"
+                   ItemsSource="{Binding History.DraftRows}"
+                   SelectedItem="{Binding History.SelectedDraft, Mode=TwoWay}">
+            <ListBox.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{loc:Tr History_CopySource}"
+                          Command="{Binding History.CopyDraftSourceCommand}"
+                          CommandParameter="{Binding History.SelectedDraft}"/>
+                <MenuItem Header="{loc:Tr History_DeleteDraft}"
+                          Command="{Binding History.DeleteDraftCommand}"
+                          CommandParameter="{Binding History.SelectedDraft}"/>
+              </ContextMenu>
+            </ListBox.ContextMenu>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="models:HistoryDraft">
+                <Border ToolTip.Tip="{Binding RowToolTip}">
+                  <Grid RowDefinitions="Auto,Auto">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                      <TextBlock Text="{Binding Preview}" Classes="small" TextWrapping="NoWrap"
+                                 TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMain}"
+                                 VerticalAlignment="Center"/>
+                      <c:IconButton Grid.Column="1" Icon="Close" IconSize="12" Padding="1,0" MinWidth="18" MinHeight="18"
+                                    VerticalAlignment="Center" Classes="rowAction quiet"
+                                    Command="{ReflectionBinding $parent[ListBox].DataContext.History.DeleteDraftCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{loc:Tr History_DeleteDraftTip}"
+                                    AutomationProperties.Name="{loc:Tr History_DeleteDraftName}"/>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Classes="field" FontSize="10.5" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
+                      <Run Text="{Binding RouteShort}"/><Run Text=" · "/><Run Text="{Binding AgoShort}"/>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </Border>
+
+      <Grid Grid.Row="4">
         <ListBox x:Name="HistoryList" Classes="historyList" ItemsSource="{Binding History.Rows}" SelectionMode="Multiple"
                  AutoScrollToSelectedItem="False"
                  SelectionChanged="OnHistorySelectionChanged"
@@ -165,7 +237,7 @@
         </StackPanel>
       </Grid>
 
-      <StackPanel Grid.Row="4" Spacing="6" Margin="0,6,0,0">
+      <StackPanel Grid.Row="5" Spacing="6" Margin="0,6,0,0">
         <Border Height="1" Background="{DynamicResource LineSoft}"/>
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
                     IsVisible="{Binding History.HasMultiSelection}">

@@ -65,11 +65,163 @@ public sealed partial class TranslateViewModel
         return Loc.T(doneKey, outcome.Elapsed.TotalSeconds);
     }
 
-    // ---- history ---------------------------------------------------------
+    // ---- history & drafts ------------------------------------------------
+
+    enum DraftSaveOutcome
+    {
+        None,
+        Saved,
+        SavedMasked,
+        SkippedSecret,
+    }
+
+    DraftSaveOutcome SaveCurrentDraftIfNeeded(bool allowDuringActiveRun = false, HistoryDraft? preserveDraft = null)
+    {
+        var raw = InputText ?? "";
+        var trimmed = raw.Trim();
+        if (trimmed.Length == 0)
+        {
+            if (activeDraft is { } emptyDraft)
+            {
+                if (!ReferenceEquals(emptyDraft, inFlightDraft))
+                    historyStore.RemoveDraft(emptyDraft);
+                activeDraft = null;
+                History.CurrentDraft = null;
+                History.SelectDraftWithoutRestore(null);
+            }
+            return DraftSaveOutcome.None;
+        }
+
+        if (History.Current is { } current && string.Equals(current.Source.Trim(), trimmed, StringComparison.Ordinal))
+            return DraftSaveOutcome.None;
+
+        if (!allowDuringActiveRun && IsBusy && activeRunSavesToHistory && IsStreamingToShown &&
+            string.Equals(shownSource, trimmed, StringComparison.Ordinal))
+            return DraftSaveOutcome.None;
+
+        var from = ResolveSource("auto");
+        var to = ResolveTarget(settings.TargetLang);
+        RefreshSecretDetection();
+        if (!HasSecretWarning && !secretGuard.MatchesSafeMask(raw) &&
+            activeDraft is { } existingDraft &&
+            historyStore.ContainsDraft(existingDraft) &&
+            string.Equals(raw, existingDraft.Source, StringComparison.Ordinal) &&
+            string.Equals(from, existingDraft.From, StringComparison.Ordinal) &&
+            string.Equals(to, existingDraft.To, StringComparison.Ordinal))
+            return DraftSaveOutcome.None;
+
+        if (!secretGuard.TryPrepareForDraft(raw, out var safeSource, out var wasMasked))
+            return DraftSaveOutcome.SkippedSecret;
+
+        var lineageEntryId = activeDraft is not null
+            ? activeDraft.LineageEntryId
+            : History.Current is { } cur && historyStore.Contains(cur)
+                ? cur.Id
+                : lastLineageEntry is { } lin && historyStore.Contains(lin) && HistoryGrouping.AreSimilar(lin.Source, trimmed)
+                    ? lin.Id
+                    : "";
+
+        var detachInFlightDraft = ReferenceEquals(activeDraft, inFlightDraft) &&
+            !(allowDuringActiveRun &&
+              !string.IsNullOrWhiteSpace(inFlightSource) &&
+              string.Equals(trimmed, inFlightSource.Trim(), StringComparison.Ordinal));
+        var editingDraft = detachInFlightDraft ? null : activeDraft;
+        var saved = historyStore.SaveDraft(
+            safeSource,
+            from,
+            to,
+            lineageEntryId,
+            editing: editingDraft,
+            preserve: preserveDraft,
+            preserveAlso: inFlightDraft);
+        activeDraft = saved;
+        if (saved is null)
+            return DraftSaveOutcome.None;
+        return wasMasked ? DraftSaveOutcome.SavedMasked : DraftSaveOutcome.Saved;
+    }
+
+    void ClearInFlightRun()
+    {
+        inFlightSource = null;
+        inFlightFrom = "auto";
+        inFlightTo = "en";
+        inFlightLineageEntryId = "";
+        inFlightRouteUrl = null;
+        inFlightMayUseBasic = false;
+        inFlightDraft = null;
+        inFlightDraftSource = null;
+    }
+
+    DraftSaveOutcome SaveInFlightBackgroundDraftIfNeeded(HistoryDraft? preserveDraft = null)
+    {
+        if (string.IsNullOrWhiteSpace(inFlightSource))
+            return DraftSaveOutcome.None;
+
+        var trimmedInFlight = inFlightSource.Trim();
+        if (History.Current is null &&
+            string.Equals(trimmedInFlight, (InputText ?? "").Trim(), StringComparison.Ordinal))
+            return DraftSaveOutcome.None;
+
+        if (!secretGuard.TryPrepareBackgroundForDraft(
+                inFlightSource,
+                inFlightRouteUrl,
+                ActiveRoute.BaseUrl,
+                inFlightMayUseBasic,
+                out var safeSource,
+                out var wasMasked))
+            return DraftSaveOutcome.SkippedSecret;
+
+        if (inFlightDraft is { } existingDraft &&
+            historyStore.ContainsDraft(existingDraft) &&
+            string.Equals(safeSource, existingDraft.Source, StringComparison.Ordinal) &&
+            string.Equals(inFlightFrom, existingDraft.From, StringComparison.Ordinal) &&
+            string.Equals(inFlightTo, existingDraft.To, StringComparison.Ordinal))
+            return DraftSaveOutcome.None;
+
+        var saved = historyStore.SaveDraft(
+            safeSource,
+            inFlightFrom,
+            inFlightTo,
+            inFlightLineageEntryId,
+            editing: inFlightDraft,
+            preserve: preserveDraft);
+        inFlightDraft = saved;
+        inFlightDraftSource = saved?.Source.Trim();
+        if (saved is null)
+            return DraftSaveOutcome.None;
+        return wasMasked ? DraftSaveOutcome.SavedMasked : DraftSaveOutcome.Saved;
+    }
+
+    /// <summary>Persists untranslated workspace input and any unfinished background run to drafts on window close or profile switch.</summary>
+    public void SavePendingDraftOnClose()
+    {
+        if (disposed) return;
+        var inputMatchesInFlight = !string.IsNullOrWhiteSpace(inFlightSource) &&
+            History.Current is null &&
+            string.Equals((InputText ?? "").Trim(), inFlightSource.Trim(), StringComparison.Ordinal);
+        var currentOutcome = SaveCurrentDraftIfNeeded(allowDuringActiveRun: true);
+        if (!string.IsNullOrWhiteSpace(inFlightSource) && activeDraft is not null)
+        {
+            var activeMatchesInFlight =
+                string.Equals(activeDraft.Source.Trim(), inFlightSource.Trim(), StringComparison.Ordinal) ||
+                (inputMatchesInFlight && currentOutcome == DraftSaveOutcome.SavedMasked);
+            if (activeMatchesInFlight &&
+                (inFlightDraft is null || !historyStore.ContainsDraft(inFlightDraft) || ReferenceEquals(inFlightDraft, activeDraft)))
+            {
+                inFlightDraft = activeDraft;
+                inFlightDraftSource = activeDraft.Source.Trim();
+            }
+        }
+        SaveInFlightBackgroundDraftIfNeeded(preserveDraft: activeDraft);
+    }
 
     void Restore(HistoryEntry entry)
     {
         CommitOutputEdit();
+        SaveCurrentDraftIfNeeded();
+        activeDraft = null;
+        History.CurrentDraft = null;
+        History.SelectDraftWithoutRestore(null);
         // a selection switch must not kill a speak render or a history-saving translation in flight:
         // both finish and land on the entry they started for, they just stop repainting the panes.
         // Non-history masked runs have nowhere to save, so cancel them instead of burning tokens.
@@ -123,6 +275,57 @@ public sealed partial class TranslateViewModel
         ResumeRequests(entry);
     }
 
+    void RestoreDraft(HistoryDraft draft)
+    {
+        if (ReferenceEquals(draft, activeDraft))
+        {
+            History.SelectDraftWithoutRestore(draft);
+            History.ClearSelectionCommand.Execute(null);
+            KeyboardHost?.FocusInput();
+            return;
+        }
+        CommitOutputEdit();
+        SaveCurrentDraftIfNeeded(preserveDraft: draft);
+        var wasRecording = Dictation.IsRecording;
+        if (wasRecording) Dictation.DiscardRecording();
+        Dictation.Cancel(silent: true);
+        if (IsBusy && !activeRunSavesToHistory)
+        {
+            coordinator.Cancel();
+            IsBusy = false;
+        }
+        shown++;
+        OnPropertyChanged(nameof(IsStreamingToShown));
+        activeDraft = draft;
+        History.CurrentDraft = draft;
+        History.SelectDraftWithoutRestore(draft);
+        History.Current = null;
+        History.ClearSelectionCommand.Execute(null);
+        lastLineageEntry = draft.LineageEntryId.Length > 0 ? historyStore.FindEntryById(draft.LineageEntryId) : null;
+        secretGuard.ClearCurrent();
+        manualTargetForText = null;
+        LanguageHint = "";
+        LanguageHintIsWarn = false;
+        shownSource = "";
+        shownOptions = CurrentOptionsSnapshot();
+        SetOutputSystem("");
+        outputDirty = false;
+        SetLanguages(Languages.CanonicalIso(draft.From) ?? "auto", Languages.CanonicalIso(draft.To) ?? settings.TargetLang);
+        shownLanguages = CurrentLanguageSnapshot();
+        ResetResult();
+        InputText = draft.Source;
+        IsStale = false;
+        Usage.Reset();
+        NotifyRevertState();
+        RefreshSecretDetection();
+        Status = wasRecording
+            ? Loc.T("VM_Dictation_RecordingDiscarded")
+            : IsBusy
+                ? Loc.T("VM_Translate_RestoredRunningInBackground")
+                : Loc.T("VM_Translate_RestoredDraft");
+        KeyboardHost?.FocusInput();
+    }
+
     internal void LoadFromQuickTranslate(
         string source, string fromIso, string toIso, HistoryEntry? entry,
         string? outputOverride = null, IReadOnlyList<WordInsight>? insightsOverride = null,
@@ -145,6 +348,11 @@ public sealed partial class TranslateViewModel
         }
 
         CommitOutputEdit();
+        if (!string.Equals((InputText ?? "").Trim(), source.Trim(), StringComparison.Ordinal))
+            SaveCurrentDraftIfNeeded();
+        activeDraft = null;
+        History.CurrentDraft = null;
+        History.SelectDraftWithoutRestore(null);
         var wasRecording = Dictation.IsRecording;
         if (wasRecording) Dictation.DiscardRecording();
         Dictation.Cancel(silent: true);
@@ -254,16 +462,19 @@ public sealed partial class TranslateViewModel
 
     static string SecretPausedStatus => Loc.T("VM_Translate_SecretPaused");
 
+    bool MayUseBasicRoute(string source, string trimmed, string resolvedFrom) =>
+        !HasSessionModelOverride && Chrome.Tier != QualityTier.Basic &&
+        (resolvedFrom == "auto" ||
+         LocalLanguageDetector.CheckScriptAndDetect(trimmed, resolvedFrom, out _) ||
+         settings.WantsTransliteration(source));
+
     internal void RefreshSecretDetection(bool resetAllowed = false, bool ignoreSafeMask = false)
     {
         var source = InputText ?? "";
         var trimmed = source.Trim();
         var routeUrl = ActiveRoute.BaseUrl;
         var resolvedFrom = ResolveSource("auto");
-        var mayUseBasic = !HasSessionModelOverride && Chrome.Tier != QualityTier.Basic &&
-            (resolvedFrom == "auto" ||
-             LocalLanguageDetector.CheckScriptAndDetect(trimmed, resolvedFrom, out _) ||
-             settings.WantsTransliteration(source));
+        var mayUseBasic = MayUseBasicRoute(source, trimmed, resolvedFrom);
         secretGuard.RefreshSecretDetection(
             source,
             isQuickTranslate: false,
@@ -319,6 +530,7 @@ public sealed partial class TranslateViewModel
         }
 
         var myRun = ++run;
+        ClearInFlightRun();
         shown = myRun;
         OnPropertyChanged(nameof(IsStreamingToShown));
 
@@ -527,13 +739,16 @@ public sealed partial class TranslateViewModel
         }
 
         var myRun = ++run; // a newer run owns the status line from here on
+        ClearInFlightRun();
         shown = myRun; // ...and the panes
         OnPropertyChanged(nameof(IsStreamingToShown));
+        var requestedSource = ResolveSource("auto");
+        var mayUseBasic = MayUseBasicRoute(InputText ?? "", text, requestedSource);
         var allowRouteRule = manualTargetForText is null || !string.Equals(manualTargetForText, text, StringComparison.Ordinal);
         var preflight = TranslationRouteResolver.ResolvePreflight(
             settings,
             text,
-            ResolveSource("auto"),
+            requestedSource,
             ResolveTarget(settings.TargetLang),
             isQuickTranslate: false,
             allowRouteRule: allowRouteRule,
@@ -569,6 +784,8 @@ public sealed partial class TranslateViewModel
         LanguageHintIsWarn = hint.Length > 0;
 
         var lineageEntry = History.Current ?? lastLineageEntry;
+        var translatingDraft = activeDraft;
+        var translatingDraftSource = translatingDraft?.Source.Trim();
         BeginTranslationWorkspaceReset();
         if (preflight.LocalDetectedIso is { } localDetectedIso)
             SetDetectedLang(localDetectedIso);
@@ -584,6 +801,17 @@ public sealed partial class TranslateViewModel
         var runMeta = HistoryRunMeta.From(startedRoute, settings.Options.Snapshot());
         var hasSessionOverride = HasSessionModelOverride;
         var resolvedFrom = from;
+        if (saveToHistory)
+        {
+            inFlightSource = text;
+            inFlightFrom = from;
+            inFlightTo = to;
+            inFlightLineageEntryId = lineageEntry is not null && historyStore.Contains(lineageEntry) ? lineageEntry.Id : "";
+            inFlightRouteUrl = startedRoute.BaseUrl;
+            inFlightMayUseBasic = mayUseBasic;
+            inFlightDraft = translatingDraft;
+            inFlightDraftSource = translatingDraftSource;
+        }
         try
         {
             IsBusy = true;
@@ -599,7 +827,12 @@ public sealed partial class TranslateViewModel
                             UpdateStaleState("", showStatus: false);
                     }
                 },
-                iso => { resolvedFrom = iso; if (myRun == shown) SetDetectedLang(iso); },
+                iso =>
+                {
+                    resolvedFrom = iso;
+                    if (myRun == run && inFlightSource is not null) inFlightFrom = iso;
+                    if (myRun == shown) SetDetectedLang(iso);
+                },
                 (current, total) => { if (myRun == shown && total > 1) Status = Loc.T("VM_Translate_TranslatingChunk", current, total); },
                 resolveTarget: detectedIso =>
                 {
@@ -612,6 +845,7 @@ public sealed partial class TranslateViewModel
                     if (resolved.TargetChanged)
                     {
                         to = resolved.Target;
+                        if (myRun == run && inFlightSource is not null) inFlightTo = to;
                         if (myRun == shown)
                         {
                             var languagesWereClean = CurrentLanguageSnapshot() == shownLanguages;
@@ -633,7 +867,14 @@ public sealed partial class TranslateViewModel
                 detectOnRouteOverride: hasSessionOverride,
                 lineage: lineageEntry);
             if (disposed || myRun != run) return; // a clear or profile swap superseded this run; its result belongs to nobody
-            if (saveToHistory) History.Refresh(); // the finished entry lands in the list even if the user moved on
+            var completedDraft = inFlightDraft ?? translatingDraft;
+            var completedDraftSource = inFlightDraft is not null ? inFlightDraftSource : translatingDraftSource;
+            ClearInFlightRun();
+            if (saveToHistory)
+            {
+                RemoveTranslatedDraft(completedDraft, text, completedDraftSource);
+                History.Refresh(); // the finished entry lands in the list even if the user moved on
+            }
             if (myRun != shown)
             {
                 ClearRestoredRunningStatusIfNeeded();
@@ -670,6 +911,10 @@ public sealed partial class TranslateViewModel
             if (streamed.Trim().Length > 0 && saveToHistory &&
                 coordinator.CommitCancelled(text, streamed, resolvedFrom, to, startedRoute, meta: runMeta, lineage: lineageEntry) is { } entry)
             {
+                var cancelledDraft = inFlightDraft ?? translatingDraft;
+                var cancelledDraftSource = inFlightDraft is not null ? inFlightDraftSource : translatingDraftSource;
+                ClearInFlightRun();
+                RemoveTranslatedDraft(cancelledDraft, text, cancelledDraftSource);
                 History.Refresh(); // the partial is in the list even if the user moved on
                 if (myRun != shown)
                 {
@@ -705,6 +950,13 @@ public sealed partial class TranslateViewModel
         catch (ChunkTranslationException chunkEx)
         {
             if (disposed || myRun != run) return;
+            if (chunkEx.Entry is not null)
+            {
+                var chunkDraft = inFlightDraft ?? translatingDraft;
+                var chunkDraftSource = inFlightDraft is not null ? inFlightDraftSource : translatingDraftSource;
+                ClearInFlightRun();
+                RemoveTranslatedDraft(chunkDraft, text, chunkDraftSource);
+            }
             History.Refresh(); // the finished part is in the list even if the user moved on
             if (myRun != shown)
             {
@@ -728,7 +980,11 @@ public sealed partial class TranslateViewModel
         }
         finally
         {
-            if (myRun == run) IsBusy = false;
+            if (myRun == run)
+            {
+                ClearInFlightRun();
+                IsBusy = false;
+            }
         }
     }
 
@@ -788,7 +1044,11 @@ public sealed partial class TranslateViewModel
         if (string.Equals(Status, Loc.T("VM_Translate_RestoredRunningInBackground"), StringComparison.Ordinal))
         {
             IsError = false;
-            Status = History.Current is not null ? Loc.T("VM_Translate_RestoredFromHistory") : "";
+            Status = History.Current is not null
+                ? Loc.T("VM_Translate_RestoredFromHistory")
+                : History.CurrentDraft is not null
+                    ? Loc.T("VM_Translate_RestoredDraft")
+                    : "";
         }
     }
 
@@ -1001,16 +1261,60 @@ public sealed partial class TranslateViewModel
         if (wasBusy) Status = Loc.T("VM_Translate_BackTranslationCancelled");
     }
 
-    // ---- clear -----------------------------------------------------------
+    // ---- clear & new -----------------------------------------------------
 
-    /// <summary>Empties the source and the translation it produced: both describe the deleted text.</summary>
+    void RemoveTranslatedDraft(HistoryDraft? draft, string translatedSource, string? expectedDraftSource = null)
+    {
+        if (draft is null) return;
+        var currentSource = draft.Source.Trim();
+        var matchesTranslated = string.Equals(currentSource, translatedSource.Trim(), StringComparison.Ordinal);
+        var matchesOriginal = expectedDraftSource is not null &&
+                              string.Equals(currentSource, expectedDraftSource, StringComparison.Ordinal);
+        if (!matchesTranslated && !matchesOriginal)
+            return;
+        historyStore.RemoveDraft(draft);
+        if (ReferenceEquals(activeDraft, draft))
+        {
+            activeDraft = null;
+            History.CurrentDraft = null;
+            History.SelectDraftWithoutRestore(null);
+        }
+    }
+
+    /// <summary>Saves untranslated source text to drafts and starts a clean workspace.</summary>
     [RelayCommand]
-    void ClearInput()
+    void NewTranslation() => ResetWorkspace(saveDraft: true);
+
+    [RelayCommand]
+    void ClearAll() => NewTranslation();
+
+    /// <summary>Empties the source and the translation it produced without creating a draft.</summary>
+    [RelayCommand]
+    void ClearInput() => ResetWorkspace(saveDraft: false);
+
+    void ResetWorkspace(bool saveDraft)
     {
         CommitOutputEdit();
+        var draftOutcome = DraftSaveOutcome.None;
+        if (saveDraft)
+        {
+            draftOutcome = SaveCurrentDraftIfNeeded(allowDuringActiveRun: true);
+            var bgOutcome = SaveInFlightBackgroundDraftIfNeeded(preserveDraft: activeDraft);
+            if (draftOutcome == DraftSaveOutcome.None)
+                draftOutcome = bgOutcome;
+        }
+        else if (activeDraft is { } discardingDraft)
+        {
+            historyStore.RemoveDraft(discardingDraft);
+        }
+        activeDraft = null;
+        History.CurrentDraft = null;
+        History.SelectDraftWithoutRestore(null);
+
         var wasRecording = Dictation.IsRecording;
-        CancelRun(silentDictation: true, silentSpeak: true);
         shown = ++run; // a chunk or a romanisation still in flight belongs to the cleared text
+        ClearInFlightRun();
+        CancelRun(silentDictation: true, silentSpeak: true);
         IsBusy = false;
         OnPropertyChanged(nameof(IsStreamingToShown));
         secretGuard.ClearCurrent();
@@ -1028,12 +1332,17 @@ public sealed partial class TranslateViewModel
         shownLanguages = CurrentLanguageSnapshot();
         IsStale = false;
         Usage.Reset();
-        Status = wasRecording ? Loc.T("VM_Dictation_RecordingDiscarded") : "";
+        Status = wasRecording
+            ? Loc.T("VM_Dictation_RecordingDiscarded")
+            : draftOutcome switch
+            {
+                DraftSaveOutcome.Saved => Loc.T("VM_Translate_SavedToDrafts"),
+                DraftSaveOutcome.SavedMasked => Loc.T("VM_Translate_SavedToDraftsMasked"),
+                DraftSaveOutcome.SkippedSecret => Loc.T("VM_Translate_DraftSkippedSecret"),
+                _ => "",
+            };
         KeyboardHost?.FocusInput();
     }
-
-    [RelayCommand]
-    void ClearAll() => ClearInput();
 
     /// <summary>Cancels everything, also the requests of the entries that are not shown.</summary>
     public void Cancel(bool speak = true, bool silentDictation = false, bool silentSpeak = false)

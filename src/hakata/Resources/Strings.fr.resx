@@ -5666,4 +5666,61 @@ Si la version {0} ne peut pas lire les paramètres actuels, elle démarrera avec
   <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
     <value>{0} versions</value>
   </data>
+  <data name="History_NewTranslationName" xml:space="preserve">
+    <value>Nouvelle traduction</value>
+  </data>
+  <data name="History_NewTranslationTip" xml:space="preserve">
+    <value>Nouvelle traduction (Ctrl+N)</value>
+  </data>
+  <data name="History_DraftsHeader" xml:space="preserve">
+    <value>Brouillons ({0})</value>
+  </data>
+  <data name="History_DraftsHeaderFiltered" xml:space="preserve">
+    <value>Brouillons ({0}/{1})</value>
+  </data>
+  <data name="History_ToggleDraftsTip" xml:space="preserve">
+    <value>Réduire ou développer les brouillons</value>
+  </data>
+  <data name="History_ToggleDraftsName" xml:space="preserve">
+    <value>Basculer la section des brouillons</value>
+  </data>
+  <data name="History_ClearDraftsTip" xml:space="preserve">
+    <value>Effacer tous les brouillons</value>
+  </data>
+  <data name="History_ClearDraftsConfirmTip" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer les {0} brouillons</value>
+  </data>
+  <data name="History_ClearDraftsName" xml:space="preserve">
+    <value>Effacer les brouillons</value>
+  </data>
+  <data name="History_DeleteDraft" xml:space="preserve">
+    <value>Supprimer le brouillon</value>
+  </data>
+  <data name="History_DeleteDraftName" xml:space="preserve">
+    <value>Supprimer le brouillon</value>
+  </data>
+  <data name="History_DeleteDraftTip" xml:space="preserve">
+    <value>Supprimer ce brouillon</value>
+  </data>
+  <data name="Models_Draft_Badge" xml:space="preserve">
+    <value>Brouillon</value>
+  </data>
+  <data name="VM_History_ClearDraftsConfirmStatus" xml:space="preserve">
+    <value>Cliquer à nouveau pour supprimer tous les brouillons (Échap pour annuler)</value>
+  </data>
+  <data name="VM_History_DraftsClearedStatus" xml:space="preserve">
+    <value>Brouillons effacés</value>
+  </data>
+  <data name="VM_Translate_SavedToDrafts" xml:space="preserve">
+    <value>Enregistré dans les brouillons</value>
+  </data>
+  <data name="VM_Translate_SavedToDraftsMasked" xml:space="preserve">
+    <value>Enregistré dans les brouillons (secrets masqués)</value>
+  </data>
+  <data name="VM_Translate_DraftSkippedSecret" xml:space="preserve">
+    <value>Brouillon non enregistré : le texte contient des secrets</value>
+  </data>
+  <data name="VM_Translate_RestoredDraft" xml:space="preserve">
+    <value>Brouillon restauré</value>
+  </data>
 </root>

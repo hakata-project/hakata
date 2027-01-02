@@ -171,11 +171,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         HeaderView.SettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync());
         HeaderView.ProfilesSettingsRequested += async (_, _) => await SafeUi.Guard(() => OpenSettingsAsync(8));
         HeaderView.QuickTranslateRequested += (_, _) => OpenQuickTranslateFromTray(fromClipboard: false);
-        FooterView.NewRequested += (_, _) =>
-        {
-            ViewModel.ClearAllCommand.Execute(null);
-            WorkspaceView.FocusInput();
-        };
+        FooterView.NewRequested += (_, _) => ViewModel.NewTranslationCommand.Execute(null);
         FooterView.StatusLinkRequested += async (_, tab) => await SafeUi.Guard(() => OpenSettingsAsync(tab));
 
         WindowGeometryHelper.RestoreGeometry(this, settingsService.Settings);
@@ -215,6 +211,7 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             }
 
             ViewModel.CommitOutputEdit();
+            ViewModel.SavePendingDraftOnClose();
             if (hasOpened && IsVisible) WindowGeometryHelper.SaveGeometry(this, settingsService.Settings);
             try { settingsService.Save(); } catch (Exception ex) { Log.Error("saving the settings on close failed", ex); }
         };
@@ -253,7 +250,8 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
         ViewModel.History.PropertyChanged += (_, e) =>
         {
             if ((e.PropertyName == nameof(HistoryViewModel.ClearArmed) && ViewModel.History.ClearArmed) ||
-                (e.PropertyName == nameof(HistoryViewModel.DeleteArmed) && ViewModel.History.DeleteArmed))
+                (e.PropertyName == nameof(HistoryViewModel.DeleteArmed) && ViewModel.History.DeleteArmed) ||
+                (e.PropertyName == nameof(HistoryViewModel.ClearDraftsArmed) && ViewModel.History.ClearDraftsArmed))
                 RestartDisarmTimer();
             if (e.PropertyName == nameof(HistoryViewModel.DeleteArmed) && !ViewModel.History.DeleteArmed)
                 SidebarView.CloseContextMenu();
@@ -415,12 +413,12 @@ public partial class MainWindow : Window, TranslateViewModel.IKeyboardHost
             return false;
         if (target.FindAncestorOfType<HistorySidebar>(includeSelf: true) is not null)
         {
-            if (ViewModel.History.ClearArmed || ViewModel.History.DeleteArmed)
+            if (ViewModel.History.ClearArmed || ViewModel.History.DeleteArmed || ViewModel.History.ClearDraftsArmed)
                 return false;
             if (target.FindAncestorOfType<TextBox>(includeSelf: true) is not null && ViewModel.History.HasSearchText)
                 return false;
             if (target.FindAncestorOfType<ListBox>(includeSelf: true) is not null &&
-                (ViewModel.History.Selection.Count > 0 || ViewModel.History.SelectedEntry is not null))
+                (ViewModel.History.Selection.Count > 0 || ViewModel.History.SelectedEntry is not null || ViewModel.History.SelectedDraft is not null))
                 return false;
         }
         return true;

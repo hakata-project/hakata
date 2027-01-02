@@ -1904,7 +1904,8 @@ public partial class SelfTest
     sealed class MemoryClipboardHost : TranslateViewModel.IKeyboardHost
     {
         public string? Text { get; set; }
-        public void FocusInput() { }
+        public int FocusCalls { get; private set; }
+        public void FocusInput() => FocusCalls++;
         public Task OpenSettingsAsync() => Task.CompletedTask;
         public Task<string?> GetClipboardTextAsync() => Task.FromResult(Text);
         public Task<bool> SetClipboardTextAsync(string text) { Text = text; return Task.FromResult(true); }
@@ -2998,6 +2999,1350 @@ public partial class SelfTest
                 yield break;
             }
             throw new HttpRequestException("chunk 2 failed");
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_WorkspaceLifecycleLineageQuickTranslateAndClose()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-vm-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            var mode = "ok";
+            var chunkCalls = 0;
+            TaskCompletionSource<bool>? holdFirstToken = null;
+            TaskCompletionSource<bool>? enteredProvider = null;
+            TaskCompletionSource<bool>? holdAfterFirstToken = null;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (text, _, to, _, _, ct, onUsage, _) => RunMode(text, to, onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            var entryA = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "de",
+                Source = "Original sentence alpha",
+                Output = "Ursprungssatz Alpha",
+                OriginalOutput = "Ursprungssatz Alpha",
+            });
+            var entryB = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Second saved entry beta",
+                Output = "Deuxieme entree beta",
+                OriginalOutput = "Deuxieme entree beta",
+            });
+
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+
+            // 1. Brand-new text -> switch to history entry saves draft; restoring draft brings back text & languages
+            vm.SourceSelected = vm.SourceLanguages.Find(l => l.Iso == "en");
+            vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "es");
+            vm.InputText = "Brand new untranslated thought";
+            vm.History.RestoreEntry(entryB);
+
+            var brandNewDraft = Assert.Single(history.Drafts);
+            Assert.Equal("Brand new untranslated thought", brandNewDraft.Source);
+            Assert.Equal("en", brandNewDraft.From);
+            Assert.Equal("es", brandNewDraft.To);
+            Assert.Equal("", brandNewDraft.LineageEntryId);
+            Assert.Equal("Second saved entry beta", vm.InputText);
+
+            // Switching between saved history entries without editing source creates no extra draft
+            vm.History.RestoreEntry(entryA);
+            Assert.Single(history.Drafts);
+
+            vm.History.RestoreDraft(brandNewDraft);
+            Assert.Equal("Brand new untranslated thought", vm.InputText);
+            Assert.Equal("es", vm.TargetSelected?.Iso);
+            Assert.Same(brandNewDraft, vm.History.CurrentDraft);
+
+            // 2. Eraser (ClearInputCommand) deletes active draft and does NOT create a new draft
+            vm.ClearInputCommand.Execute(null);
+            Assert.Empty(history.Drafts);
+            Assert.Equal("", vm.InputText);
+            Assert.Null(vm.History.CurrentDraft);
+
+            vm.InputText = "Discarded by eraser";
+            vm.ClearInputCommand.Execute(null);
+            Assert.Empty(history.Drafts);
+
+            // 3. Edited source of entryA -> switch to entryB saves draft with LineageEntryId = entryA.Id;
+            // restoring and translating deletes draft and groups with entryA
+            vm.History.RestoreEntry(entryA);
+            vm.InputText = "Original sentence alpha edited";
+            vm.History.RestoreEntry(entryB);
+
+            var lineageDraft = Assert.Single(history.Drafts);
+            Assert.Equal(entryA.Id, lineageDraft.LineageEntryId);
+
+            // 4. Failed translation, SameLanguageException, and cancel without output keep the draft intact
+            vm.History.RestoreDraft(lineageDraft);
+            mode = "error";
+            await vm.TranslateAsync();
+            Assert.True(vm.IsError);
+            Assert.Contains(lineageDraft, history.Drafts);
+
+            mode = "same";
+            await vm.TranslateAsync();
+            Assert.Contains(lineageDraft, history.Drafts);
+
+            mode = "hang-ttfb";
+            enteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdFirstToken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelNoOutTask = vm.TranslateAsync();
+            await enteredProvider.Task;
+            vm.StopCommand.Execute(null);
+            await cancelNoOutTask;
+            Assert.Contains(lineageDraft, history.Drafts);
+
+            // Successful translation of the draft removes it and preserves lineage grouping with entryA
+            mode = "ok";
+            await vm.TranslateAsync();
+            Assert.Empty(history.Drafts);
+            Assert.Equal(entryA.GroupKey, history.Entries[0].GroupKey);
+
+            // 5. Missing/deleted lineage parent on restore does not throw
+            var orphanDraft = history.SaveDraft("Orphaned edit", "en", "de", lineageEntryId: "deleted-entry-id")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(orphanDraft);
+            Assert.Equal("Orphaned edit", vm.InputText);
+
+            // Cancel WITH partial output saved to history deletes the active draft
+            mode = "hang-after-first";
+            enteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirstToken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelPartialTask = vm.TranslateAsync();
+            await enteredProvider.Task;
+            Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+            vm.StopCommand.Execute(null);
+            await cancelPartialTask;
+            Assert.Empty(history.Drafts);
+
+            // 6. Background streaming translation + Restore does NOT create duplicate draft
+            vm.InputText = "Streaming background text";
+            mode = "hang-after-first";
+            enteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirstToken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var bgRun = vm.TranslateAsync();
+            await enteredProvider.Task;
+            vm.History.RestoreEntry(entryB);
+            Assert.Empty(history.Drafts);
+            holdAfterFirstToken.TrySetResult(true);
+            await bgRun;
+            Assert.Empty(history.Drafts);
+
+            // 7. NewTranslationCommand (Ctrl+N) during TTFB with no output saves draft before cancelling
+            vm.InputText = "Saved during TTFB wait";
+            mode = "hang-ttfb";
+            enteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdFirstToken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ttfbRun = vm.TranslateAsync();
+            await enteredProvider.Task;
+            Assert.True(await vm.HandleShortcutAsync(ShortcutKey.N, ctrl: true, shift: false));
+            await ttfbRun;
+            Assert.Equal("", vm.InputText);
+            Assert.Equal("Saved during TTFB wait", Assert.Single(history.Drafts).Source);
+
+            // 8. LoadFromQuickTranslate saves untranslated workspace text
+            vm.InputText = "Main window text before quick translate";
+            vm.LoadFromQuickTranslate("From quick popup", "en", "de", entry: null);
+            Assert.Equal("From quick popup", vm.InputText);
+            Assert.Contains(history.Drafts, d => d.Source == "Main window text before quick translate");
+
+            // 9. Deleting active draft from sidebar leaves editor text on screen and detaches activeDraft
+            var opened = history.Drafts[0];
+            vm.History.RestoreDraft(opened);
+            var openedText = vm.InputText;
+            vm.History.DeleteDraftCommand.Execute(opened);
+            Assert.Equal(openedText, vm.InputText);
+            Assert.Null(vm.History.CurrentDraft);
+
+            // 10. Peeking at an untouched draft does not reorder it, rewrite disk, or flash "Saved to drafts"
+            vm.ClearInputCommand.Execute(null);
+            history.ClearDrafts();
+            var dOldest = history.SaveDraft("Untouched draft one", "en", "de")!;
+            var dMiddle = history.SaveDraft("Untouched draft two", "en", "de")!;
+            var dNewest = history.SaveDraft("Untouched draft three", "en", "de")!;
+            var originalAt = dOldest.At;
+            vm.History.Refresh();
+
+            var changedCount = 0;
+            Action onChanged = () => changedCount++;
+            history.Changed += onChanged;
+            try
+            {
+                vm.History.RestoreDraft(dOldest);
+                vm.History.RestoreEntry(entryB);
+                Assert.Equal(0, changedCount);
+                Assert.Same(dOldest, history.Drafts[2]);
+                Assert.Equal(originalAt, dOldest.At);
+
+                vm.History.RestoreDraft(dOldest);
+                vm.NewTranslationCommand.Execute(null);
+                Assert.Equal(0, changedCount);
+                Assert.Same(dOldest, history.Drafts[2]);
+                Assert.Equal("", vm.Status);
+
+                // Editing target language or text on the draft DOES update and promote it
+                vm.History.RestoreDraft(dOldest);
+                vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "fr");
+                vm.NewTranslationCommand.Execute(null);
+                Assert.Equal(1, changedCount);
+                Assert.Same(dOldest, history.Drafts[0]);
+                Assert.Equal("fr", dOldest.To);
+                Assert.Equal(Loc.T("VM_Translate_SavedToDrafts"), vm.Status);
+            }
+            finally
+            {
+                history.Changed -= onChanged;
+            }
+
+            // 11. Opening the 20th (oldest) draft while workspace has unsaved text evicts the oldest OTHER draft,
+            // keeping the clicked draft alive in Drafts, DraftRows, CurrentDraft, and SelectedDraft
+            history.ClearDrafts();
+            HistoryDraft? oldestOf20 = null;
+            for (var i = 1; i <= History.MaxDrafts; i++)
+            {
+                var saved = history.SaveDraft($"Capacity draft {i}", "en", "de")!;
+                if (i == 1) oldestOf20 = saved;
+            }
+            vm.History.Refresh();
+            Assert.Same(oldestOf20, history.Drafts[^1]);
+
+            vm.InputText = "Unsaved workspace note at cap";
+            vm.History.RestoreDraft(oldestOf20!);
+            vm.History.Refresh();
+            Assert.Equal(History.MaxDrafts, history.Drafts.Count);
+            Assert.True(history.ContainsDraft(oldestOf20!));
+            Assert.Equal("Unsaved workspace note at cap", history.Drafts[0].Source);
+            Assert.Same(oldestOf20, vm.History.CurrentDraft);
+            Assert.Same(oldestOf20, vm.History.SelectedDraft);
+            Assert.Contains(oldestOf20, vm.History.DraftRows);
+            Assert.Equal("Capacity draft 1", vm.InputText);
+
+            // 12. Chunked translation partial failure with saved chunkEx.Entry removes the draft
+            // (no dual History.Current + CurrentDraft state), whereas chunk-1 failure (no saved entry) keeps it
+            vm.ClearInputCommand.Execute(null);
+            history.ClearDrafts();
+            settings.ChunkThreshold = 20;
+            try
+            {
+                var chunkDraft = history.SaveDraft("First long chunk here.\n\nSecond long chunk here.", "en", "de")!;
+                vm.History.Refresh();
+                vm.History.RestoreDraft(chunkDraft);
+                mode = "error";
+                await vm.TranslateAsync();
+                Assert.True(vm.IsError);
+                Assert.Contains(chunkDraft, history.Drafts);
+
+                chunkCalls = 0;
+                mode = "chunk-fail-2";
+                await vm.TranslateAsync();
+                Assert.True(vm.IsError);
+                Assert.NotNull(vm.History.Current);
+                Assert.Empty(history.Drafts);
+                Assert.Null(vm.History.CurrentDraft);
+                Assert.Null(vm.History.SelectedDraft);
+            }
+            finally
+            {
+                settings.ChunkThreshold = 0;
+                mode = "ok";
+            }
+
+            // 13. Closing window during TTFB (before first token arrives) still saves the draft
+            history.ClearDrafts();
+            vm.NewTranslationCommand.Execute(null);
+            vm.InputText = "Unsaved text closed during TTFB";
+            mode = "hang-ttfb";
+            enteredProvider = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdFirstToken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var closeTtfbRun = vm.TranslateAsync();
+            await enteredProvider.Task;
+            vm.SavePendingDraftOnClose();
+            vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+            await closeTtfbRun;
+            Assert.Equal("Unsaved text closed during TTFB", Assert.Single(history.Drafts).Source);
+            mode = "ok";
+
+            // 14. SavePendingDraftOnClose & Dispose (window close / profile switch) persist draft;
+            // restart opens empty workspace with draft waiting in Drafts
+            vm.ClearInputCommand.Execute(null);
+            history.ClearDrafts();
+            vm.InputText = "Unsaved before window close";
+            vm.SavePendingDraftOnClose();
+            Assert.Equal("Unsaved before window close", Assert.Single(history.Drafts).Source);
+
+            // Second call (e.g. Dispose after Closing) is idempotent
+            vm.Dispose();
+            Assert.Equal("Unsaved before window close", Assert.Single(history.Drafts).Source);
+
+            using var restartedHistory = new History(dir);
+            restartedHistory.Load();
+            Assert.Equal("Unsaved before window close", Assert.Single(restartedHistory.Drafts).Source);
+            using var restartedCoord = new TranslationCoordinator(stub, settings, restartedHistory);
+            using var restartedVm = new TranslateViewModel(new SettingsService(settings), restartedHistory, restartedCoord,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            Assert.True(string.IsNullOrEmpty(restartedVm.InputText));
+            Assert.Equal("Unsaved before window close", Assert.Single(restartedVm.History.DraftRows).Source);
+
+            async IAsyncEnumerable<string> RunMode(string text, string to, Action<TokenUsage>? onUsage,
+                [EnumeratorCancellation] CancellationToken ct)
+            {
+                if (mode == "chunk-fail-2")
+                {
+                    await Task.Yield();
+                    if (++chunkCalls == 1)
+                    {
+                        onUsage?.Invoke(new TokenUsage(6, 4, Estimated: false));
+                        yield return "Erster langer Teil.";
+                        yield break;
+                    }
+                    throw new HttpRequestException("chunk 2 outage");
+                }
+                if (mode == "error")
+                    throw new HttpRequestException("simulated outage");
+                if (mode == "same")
+                    throw new SameLanguageException("en");
+                if (mode == "hang-ttfb")
+                {
+                    enteredProvider?.TrySetResult(true);
+                    await holdFirstToken!.Task.WaitAsync(ct);
+                    yield break;
+                }
+                if (mode == "hang-after-first")
+                {
+                    onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                    yield return "partial-out ";
+                    await Task.Delay(80, ct);
+                    yield return "chunk2 ";
+                    enteredProvider?.TrySetResult(true);
+                    await holdAfterFirstToken!.Task.WaitAsync(ct);
+                    yield return "rest";
+                    yield break;
+                }
+                await Task.Yield();
+                onUsage?.Invoke(new TokenUsage(8, 6, Estimated: false));
+                yield return $"[{to}] {text}";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_NewTranslationMidStreamAfterFirstTokenPreservesSource()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-new-mid-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            var enteredAfterFirst = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var holdAfterFirst = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            var keyboardHost = new MemoryClipboardHost();
+            vm.KeyboardHost = keyboardHost;
+
+            vm.InputText = "Mid-stream text cleared via NewTranslation";
+            var runTask = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+            Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+
+            Assert.True(await vm.HandleShortcutAsync(ShortcutKey.N, ctrl: true, shift: false));
+            await runTask;
+
+            Assert.Equal(1, keyboardHost.FocusCalls);
+            Assert.Equal("", vm.InputText);
+            Assert.Empty(history.Entries);
+            var saved = Assert.Single(history.Drafts);
+            Assert.Equal("Mid-stream text cleared via NewTranslation", saved.Source);
+            Assert.Equal(Loc.T("VM_Translate_SavedToDrafts"), vm.Status);
+
+            async IAsyncEnumerable<string> HangAfterFirst(Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial-out ";
+                await Task.Delay(60, ct);
+                yield return "chunk2 ";
+                enteredAfterFirst.TrySetResult(true);
+                await holdAfterFirst.Task.WaitAsync(ct);
+                yield return "rest";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_EditingActiveDraftDuringInFlightRunPreservesEditedDraft()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-edit-inflight-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            TaskCompletionSource<bool>? enteredAfterFirst = null;
+            TaskCompletionSource<bool>? holdAfterFirst = null;
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (text, _, to, _, _, ct, onUsage, _) => HangAfterFirst(text, to, onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            var entryB = history.Add(new HistoryEntry
+            {
+                From = "en",
+                To = "fr",
+                Source = "Other saved entry",
+                Output = "Autre entree",
+                OriginalOutput = "Autre entree",
+            });
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+
+            // Path (a): open draft D ("Version 1"), start translating, edit InputText to "Version 2" mid-stream, switch away
+            var draftA = history.SaveDraft("Version 1 direct", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftA);
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runA = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+
+            vm.InputText = "Version 2 direct";
+            vm.History.RestoreEntry(entryB);
+
+            Assert.Equal(2, history.Drafts.Count);
+            Assert.Contains(history.Drafts, d => ReferenceEquals(d, draftA) && d.Source == "Version 1 direct");
+            Assert.Contains(history.Drafts, d => !ReferenceEquals(d, draftA) && d.Source == "Version 2 direct");
+
+            holdAfterFirst.TrySetResult(true);
+            await runA;
+
+            var remainingA = Assert.Single(history.Drafts);
+            Assert.Equal("Version 2 direct", remainingA.Source);
+            Assert.DoesNotContain(draftA, history.Drafts);
+
+            // Path (b): open D, start translating, switch to entryB, reopen D before completion, edit to "Version 2", switch away
+            history.ClearDrafts();
+            var draftB = history.SaveDraft("Version 1 reopened", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftB);
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runB = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+
+            vm.History.RestoreEntry(entryB);
+            vm.History.RestoreDraft(draftB);
+            vm.InputText = "Version 2 reopened";
+            vm.History.RestoreEntry(entryB);
+
+            Assert.Equal(2, history.Drafts.Count);
+            Assert.Contains(history.Drafts, d => ReferenceEquals(d, draftB) && d.Source == "Version 1 reopened");
+            Assert.Contains(history.Drafts, d => !ReferenceEquals(d, draftB) && d.Source == "Version 2 reopened");
+
+            holdAfterFirst.TrySetResult(true);
+            await runB;
+
+            var remainingB = Assert.Single(history.Drafts);
+            Assert.Equal("Version 2 reopened", remainingB.Source);
+            Assert.DoesNotContain(draftB, history.Drafts);
+
+            // Path (c): reopen D while in flight, edit in place WITHOUT switching away, let background run finish
+            history.ClearDrafts();
+            var draftC = history.SaveDraft("Version 1 live", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftC);
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runC = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+
+            vm.History.RestoreEntry(entryB);
+            vm.History.RestoreDraft(draftC);
+            vm.InputText = "Version 2 live";
+
+            holdAfterFirst.TrySetResult(true);
+            await runC;
+
+            Assert.Empty(history.Drafts);
+            Assert.Equal("Version 2 live", vm.InputText);
+            Assert.Null(vm.History.CurrentDraft);
+            vm.History.RestoreEntry(entryB);
+            Assert.Equal("Version 2 live", Assert.Single(history.Drafts).Source);
+
+            // Path (d): if the translating draft's source is modified in place while in flight, completion must not delete it
+            history.ClearDrafts();
+            var draftD = history.SaveDraft("Version 1 external", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftD);
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runD = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+
+            history.SaveDraft("Version 2 external", "en", "de", editing: draftD);
+            holdAfterFirst.TrySetResult(true);
+            await runD;
+
+            var preservedD = Assert.Single(history.Drafts);
+            Assert.Same(draftD, preservedD);
+            Assert.Equal("Version 2 external", preservedD.Source);
+
+            // Path (e): restoring a draft, finishing/editing it BEFORE clicking Translate, and completing translation
+            // must remove the restored draft and clear CurrentDraft so no stale draft or dual Current/CurrentDraft remains
+            history.ClearDrafts();
+            var draftE = history.SaveDraft("Dear Bob,", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftE);
+            vm.InputText = "Dear Bob, please review the attached report.";
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runE = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+            holdAfterFirst.TrySetResult(true);
+            await runE;
+
+            Assert.Empty(history.Drafts);
+            Assert.Null(vm.History.CurrentDraft);
+            Assert.NotNull(vm.History.Current);
+            Assert.Equal("Dear Bob, please review the attached report.", vm.History.Current!.Source);
+
+            // Path (f): restoring a draft, editing it before Translate, then hitting NewTranslation mid-stream
+            // updates that draft in place instead of leaving a stale duplicate of the pre-edit text
+            history.ClearDrafts();
+            var draftF = history.SaveDraft("Dear Alice,", "en", "de")!;
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draftF);
+            vm.InputText = "Dear Alice, full email text.";
+
+            enteredAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            holdAfterFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runF = vm.TranslateAsync();
+            await enteredAfterFirst.Task;
+            vm.NewTranslationCommand.Execute(null);
+            await runF;
+
+            var updatedF = Assert.Single(history.Drafts);
+            Assert.Same(draftF, updatedF);
+            Assert.Equal("Dear Alice, full email text.", updatedF.Source);
+
+            async IAsyncEnumerable<string> HangAfterFirst(string text, string to, Action<TokenUsage>? onUsage,
+                [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(80, ct);
+                yield return "chunk2 ";
+                enteredAfterFirst!.TrySetResult(true);
+                await holdAfterFirst!.Task.WaitAsync(ct);
+                yield return $"[{to}] {text}";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_CloseOrDisposeMidStreamAndDuringBackgroundRunPreservesSource()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-close-bg-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            // 1. Mid-stream after first token: SavePendingDraftOnClose + Dispose before CommitCancelled saves draft
+            {
+                var subDir = Path.Combine(dir, "mid-close");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-after-first", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+                vm.InputText = "Closed mid-stream after first token";
+                var run = vm.TranslateAsync();
+                await entered.Task;
+                Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+
+                vm.SavePendingDraftOnClose();
+                vm.Dispose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal("Closed mid-stream after first token", saved.Source);
+            }
+
+            // 2. Background run during TTFB after switching to history entry B: close/dispose preserves A
+            {
+                var subDir = Path.Combine(dir, "bg-ttfb");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-ttfb", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                var entryA = history.Add(new HistoryEntry { From = "en", To = "es", Source = "Base sentence", Output = "Frase base" });
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "History entry B", Output = "Entree B" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.History.RestoreEntry(entryA);
+                vm.InputText = "Base sentence updated in background TTFB";
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                Assert.Empty(history.Drafts);
+
+                vm.SavePendingDraftOnClose();
+                vm.Dispose(); // idempotent second call
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal("Base sentence updated in background TTFB", saved.Source);
+                Assert.Equal("en", saved.From);
+                Assert.Equal("es", saved.To);
+                Assert.Equal(entryA.Id, saved.LineageEntryId);
+            }
+
+            // 3. Background run mid-stream after switching to history entry B: close/dispose preserves A
+            {
+                var subDir = Path.Combine(dir, "bg-mid");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-after-first", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "History entry B", Output = "Entree B" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = "Background mid-stream text A";
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                Assert.Empty(history.Drafts);
+
+                vm.SavePendingDraftOnClose();
+                vm.Dispose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal("Background mid-stream text A", saved.Source);
+            }
+
+            // 4. Background run active after switching to entry B, then NewTranslation cancels it: preserves A
+            {
+                var subDir = Path.Combine(dir, "bg-new");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-after-first", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "History entry B", Output = "Entree B" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.InputText = "Background text before Ctrl+N";
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                vm.NewTranslationCommand.Execute(null);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal("Background text before Ctrl+N", saved.Source);
+            }
+
+            // 5. Real MainWindow.Closing -> Closed -> ProfileSessionCoordinator.WhenIdleAsync -> Dispose sequence mid-stream:
+            // when CommitCancelled wins before Dispose, the committed partial entry replaces the close-time draft (no orphan duplicate)
+            {
+                var subDir = Path.Combine(dir, "swap-order-mid");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-after-first", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+
+                vm.InputText = "Swapped profile mid-stream text";
+                var run = vm.TranslateAsync();
+                await entered.Task;
+                Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+
+                vm.SavePendingDraftOnClose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                var partialEntry = Assert.Single(history.Entries);
+                Assert.Equal("Swapped profile mid-stream text", partialEntry.Source);
+                Assert.Empty(history.Drafts);
+            }
+
+            // 6. Background retranslation of entry H to a new language while viewing H itself:
+            // closing or pressing NewTranslation must still preserve the unfinished retranslation in Drafts
+            {
+                var subDir = Path.Combine(dir, "bg-same-source");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => StreamMode("hang-ttfb", entered, hold, onUsage, ct),
+                };
+                using var history = new History(subDir);
+                var entryH = history.Add(new HistoryEntry { From = "en", To = "de", Source = "Same source sentence", Output = "Gleicher Satz" });
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+
+                vm.History.RestoreEntry(entryH);
+                vm.TargetSelected = vm.TargetLanguages.Find(l => l.Iso == "fr");
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryH);
+                Assert.Same(entryH, vm.History.Current);
+                Assert.Equal("Same source sentence", vm.InputText);
+
+                vm.SavePendingDraftOnClose();
+                vm.Dispose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await run;
+
+                var saved = Assert.Single(history.Drafts);
+                Assert.Equal("Same source sentence", saved.Source);
+                Assert.Equal("fr", saved.To);
+                Assert.Equal(entryH.Id, saved.LineageEntryId);
+            }
+
+            static async IAsyncEnumerable<string> StreamMode(
+                string mode,
+                TaskCompletionSource<bool> entered,
+                TaskCompletionSource<bool> hold,
+                Action<TokenUsage>? onUsage,
+                [EnumeratorCancellation] CancellationToken ct)
+            {
+                if (mode == "hang-ttfb")
+                {
+                    entered.TrySetResult(true);
+                    await hold.Task.WaitAsync(ct);
+                    yield break;
+                }
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(80, ct);
+                yield return "chunk2 ";
+                entered.TrySetResult(true);
+                await hold.Task.WaitAsync(ct);
+                yield return "rest";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_BackgroundCompletionRestoresDraftStatusWhenViewingDraft()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-bg-status-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            var existingDraft = history.SaveDraft("Waiting draft to view", "en", "fr")!;
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+
+            vm.InputText = "Background translation text";
+            var run = vm.TranslateAsync();
+            await entered.Task;
+
+            vm.History.RestoreDraft(existingDraft);
+            Assert.Equal(Loc.T("VM_Translate_RestoredRunningInBackground"), vm.Status);
+            Assert.Same(existingDraft, vm.History.CurrentDraft);
+
+            hold.TrySetResult(true);
+            await run;
+
+            Assert.Equal(Loc.T("VM_Translate_RestoredDraft"), vm.Status);
+
+            async IAsyncEnumerable<string> HangAfterFirst(Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(80, ct);
+                yield return "chunk2 ";
+                entered.TrySetResult(true);
+                await hold.Task.WaitAsync(ct);
+                yield return "done";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_DeletingInFlightDraftMidStreamBeforeCloseLeavesNoOrphanDraft()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-del-inflight-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            // 1. On-screen: delete in-flight draft in sidebar mid-stream, then close/cancel commits partial with zero orphan drafts
+            {
+                var subDir = Path.Combine(dir, "on-screen");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var draft = history.SaveDraft("On-screen deleted draft mid-stream", "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(draft);
+
+                var run = vm.TranslateAsync();
+                await entered.Task;
+                Assert.False(string.IsNullOrWhiteSpace(vm.OutputText));
+
+                vm.History.DeleteDraftCommand.Execute(draft);
+                Assert.Empty(history.Drafts);
+
+                vm.SavePendingDraftOnClose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                var partialEntry = Assert.Single(history.Entries);
+                Assert.Equal("On-screen deleted draft mid-stream", partialEntry.Source);
+                Assert.Empty(history.Drafts);
+            }
+
+            // 2. After switching to entryB: delete in-flight draft in sidebar mid-stream, then close/cancel commits partial with zero orphan drafts
+            {
+                var subDir = Path.Combine(dir, "after-switch-cancel");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Entry B", Output = "Entree B" });
+                var draft = history.SaveDraft("Background deleted draft mid-stream", "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(draft);
+
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                vm.History.DeleteDraftCommand.Execute(draft);
+                Assert.Empty(history.Drafts);
+
+                vm.SavePendingDraftOnClose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                Assert.Equal(2, history.Entries.Count);
+                Assert.Contains(history.Entries, e => e.Source == "Background deleted draft mid-stream");
+                Assert.Empty(history.Drafts);
+            }
+
+            // 3. Normal completion after SavePendingDraftOnClose re-creates a deleted in-flight draft: removes the live re-created draft
+            {
+                var subDir = Path.Combine(dir, "after-switch-complete");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Entry B", Output = "Entree B" });
+                var draft = history.SaveDraft("Background deleted draft completed", "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(draft);
+
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.RestoreEntry(entryB);
+                vm.History.DeleteDraftCommand.Execute(draft);
+                vm.SavePendingDraftOnClose();
+                Assert.Single(history.Drafts);
+
+                hold.TrySetResult(true);
+                await run;
+
+                Assert.Contains(history.Entries, e => e.Source == "Background deleted draft completed");
+                Assert.Empty(history.Drafts);
+            }
+
+            // 4. Multi-chunk failure with partial entry after SavePendingDraftOnClose re-creates a deleted in-flight draft: removes the live re-created draft
+            {
+                var subDir = Path.Combine(dir, "after-switch-chunk-fail");
+                Directory.CreateDirectory(subDir);
+                var enteredChunk2 = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var holdChunk2 = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var chunkCalls = 0;
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => ChunkedFailOnSecond(onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Entry B", Output = "Entree B" });
+                const string longSource = "First chunk sentence long enough to split cleanly.\n\nSecond chunk sentence long enough to fail cleanly.";
+                var chunkSettings = new AppSettings
+                {
+                    PersistenceDisabled = true,
+                    Transliteration = false,
+                    SourceLang = "en",
+                    TargetLang = "de",
+                    ChunkThreshold = 40,
+                    Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+                };
+                var draft = history.SaveDraft(longSource, "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, chunkSettings, history) { MaxChunkChars = 40 };
+                using var vm = new TranslateViewModel(new SettingsService(chunkSettings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(draft);
+
+                var run = vm.TranslateAsync();
+                await enteredChunk2.Task;
+
+                vm.History.RestoreEntry(entryB);
+                vm.History.DeleteDraftCommand.Execute(draft);
+                vm.SavePendingDraftOnClose();
+                Assert.Single(history.Drafts);
+
+                holdChunk2.TrySetResult(true);
+                await run;
+
+                Assert.Contains(history.Entries, e => e.Source == longSource);
+                Assert.Empty(history.Drafts);
+
+                async IAsyncEnumerable<string> ChunkedFailOnSecond(Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+                {
+                    var call = Interlocked.Increment(ref chunkCalls);
+                    if (call == 1)
+                    {
+                        onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                        yield return "Erster Abschnitt.";
+                        yield break;
+                    }
+                    enteredChunk2.TrySetResult(true);
+                    await holdChunk2.Task.WaitAsync(ct);
+                    throw new HttpRequestException("chunk 2 failed");
+                }
+            }
+
+            // 5. Pre-Translate edit on restored draft, then mid-stream sidebar delete before close/cancel: no orphan draft left behind
+            {
+                var subDir = Path.Combine(dir, "pre-edit-delete-close");
+                Directory.CreateDirectory(subDir);
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => HangAfterFirst(entered, hold, onUsage, ct),
+                };
+
+                using var history = new History(subDir);
+                var draft = history.SaveDraft("Initial draft before edit", "en", "de")!;
+                using var coordinator = new TranslationCoordinator(stub, settings, history);
+                using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm.History.Refresh();
+                vm.History.RestoreDraft(draft);
+                vm.InputText = "Updated text translated after pre-edit";
+
+                var run = vm.TranslateAsync();
+                await entered.Task;
+
+                vm.History.DeleteDraftCommand.Execute(draft);
+                Assert.Empty(history.Drafts);
+
+                vm.SavePendingDraftOnClose();
+                vm.Cancel(speak: false, silentDictation: true, silentSpeak: true);
+                await vm.WhenIdleAsync();
+                await run;
+                vm.Dispose();
+
+                var partialEntry = Assert.Single(history.Entries);
+                Assert.Equal("Updated text translated after pre-edit", partialEntry.Source);
+                Assert.Empty(history.Drafts);
+            }
+
+            static async IAsyncEnumerable<string> HangAfterFirst(
+                TaskCompletionSource<bool> entered,
+                TaskCompletionSource<bool> hold,
+                Action<TokenUsage>? onUsage,
+                [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(80, ct);
+                yield return "chunk2 ";
+                entered.TrySetResult(true);
+                await hold.Task.WaitAsync(ct);
+                yield return "done";
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_ClearingInputMidStreamOnActiveDraftKeepsDraftOnBackgroundFailure()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-clear-empty-mid-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var failNow = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) => FailMidStream(onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Entry B", Output = "Entree B" });
+            var draft = history.SaveDraft("Important draft translating in background", "en", "de")!;
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+            vm.History.RestoreDraft(draft);
+
+            var run = vm.TranslateAsync();
+            await entered.Task;
+
+            vm.InputText = "";
+            vm.History.RestoreEntry(entryB);
+
+            Assert.Same(draft, Assert.Single(history.Drafts));
+
+            failNow.TrySetResult(true);
+            await run;
+
+            var remaining = Assert.Single(history.Drafts);
+            Assert.Same(draft, remaining);
+            Assert.Equal("Important draft translating in background", remaining.Source);
+            Assert.Single(history.Entries);
+
+            // Control: once no longer in flight, clearing InputText on the restored draft and switching away removes it
+            vm.History.RestoreDraft(draft);
+            vm.InputText = "";
+            vm.History.RestoreEntry(entryB);
+            Assert.Empty(history.Drafts);
+
+            async IAsyncEnumerable<string> FailMidStream(Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(60, ct);
+                entered.TrySetResult(true);
+                await failNow.Task.WaitAsync(ct);
+                throw new HttpRequestException("provider failed");
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Drafts_DetachingInFlightDraftAtCapPreservesInFlightDraft()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hakata-drafts-cap-detach-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new AppSettings
+            {
+                PersistenceDisabled = true,
+                Transliteration = false,
+                SourceLang = "en",
+                TargetLang = "de",
+                Providers = [new ProviderConfig { Name = "p", BaseUrl = "https://api.example.com/v1", ApiKey = "k", Model = "m" }],
+            };
+
+            var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var failNow = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stub = new AuditTranslationProvider
+            {
+                OnTranslate = (_, _, _, _, _, ct, onUsage, _) => FailMidStream(onUsage, ct),
+            };
+
+            using var history = new History(dir);
+            var entryB = history.Add(new HistoryEntry { From = "en", To = "fr", Source = "Entry B", Output = "Entree B" });
+            var oldestInFlight = history.SaveDraft("Oldest in-flight draft at cap", "en", "de")!;
+            for (var i = 1; i < History.MaxDrafts; i++)
+                history.SaveDraft($"Filler draft {i:D2}", "en", "de");
+            Assert.Equal(History.MaxDrafts, history.Drafts.Count);
+            Assert.Same(oldestInFlight, history.Drafts[^1]);
+
+            using var coordinator = new TranslationCoordinator(stub, settings, history);
+            using var vm = new TranslateViewModel(new SettingsService(settings), history, coordinator,
+                new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+            vm.History.Refresh();
+            vm.History.RestoreDraft(oldestInFlight);
+
+            var run = vm.TranslateAsync();
+            await entered.Task;
+
+            vm.InputText = "Edited detached draft at cap";
+            vm.History.RestoreEntry(entryB);
+
+            Assert.Equal(History.MaxDrafts, history.Drafts.Count);
+            Assert.Contains(oldestInFlight, history.Drafts);
+            Assert.Contains(history.Drafts, d => d.Source == "Edited detached draft at cap");
+
+            failNow.TrySetResult(true);
+            await run;
+
+            Assert.Equal(History.MaxDrafts, history.Drafts.Count);
+            Assert.Contains(oldestInFlight, history.Drafts);
+            Assert.Contains(history.Drafts, d => d.Source == "Edited detached draft at cap");
+
+            // Restoring another oldest draft at cap 20 while detaching inFlightDraft must preserve BOTH otherDraft and inFlightDraft
+            {
+                var restoreDir = Path.Combine(dir, "restore-other-at-cap");
+                Directory.CreateDirectory(restoreDir);
+                var entered2 = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var failNow2 = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var stub2 = new AuditTranslationProvider
+                {
+                    OnTranslate = (_, _, _, _, _, ct, onUsage, _) => FailMidStream2(entered2, failNow2, onUsage, ct),
+                };
+
+                using var history2 = new History(restoreDir);
+                var oldestOther = history2.SaveDraft("Oldest other draft to restore", "en", "fr")!;
+                var secondOldestInFlight = history2.SaveDraft("Second oldest in-flight draft", "en", "de")!;
+                for (var i = 2; i < History.MaxDrafts; i++)
+                    history2.SaveDraft($"Restore filler {i:D2}", "en", "de");
+                Assert.Equal(History.MaxDrafts, history2.Drafts.Count);
+                Assert.Same(oldestOther, history2.Drafts[^1]);
+                Assert.Same(secondOldestInFlight, history2.Drafts[^2]);
+
+                using var coordinator2 = new TranslationCoordinator(stub2, settings, history2);
+                using var vm2 = new TranslateViewModel(new SettingsService(settings), history2, coordinator2,
+                    new AuditSpeechProvider(), new StubCatalog(), new FakeRecorder(), new FakePlayer());
+                vm2.History.Refresh();
+                vm2.History.RestoreDraft(secondOldestInFlight);
+
+                var run2 = vm2.TranslateAsync();
+                await entered2.Task;
+
+                vm2.InputText = "Edited detached draft while restoring oldest";
+                vm2.History.RestoreDraft(oldestOther);
+
+                Assert.Equal(History.MaxDrafts, history2.Drafts.Count);
+                Assert.Contains(oldestOther, history2.Drafts);
+                Assert.Contains(secondOldestInFlight, history2.Drafts);
+                Assert.Contains(history2.Drafts, d => d.Source == "Edited detached draft while restoring oldest");
+
+                failNow2.TrySetResult(true);
+                await run2;
+
+                Assert.Equal(History.MaxDrafts, history2.Drafts.Count);
+                Assert.Contains(oldestOther, history2.Drafts);
+                Assert.Contains(secondOldestInFlight, history2.Drafts);
+                Assert.Contains(history2.Drafts, d => d.Source == "Edited detached draft while restoring oldest");
+            }
+
+            async IAsyncEnumerable<string> FailMidStream(Action<TokenUsage>? onUsage, [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(60, ct);
+                entered.TrySetResult(true);
+                await failNow.Task.WaitAsync(ct);
+                throw new HttpRequestException("provider failed");
+            }
+
+            static async IAsyncEnumerable<string> FailMidStream2(
+                TaskCompletionSource<bool> enteredTcs,
+                TaskCompletionSource<bool> failTcs,
+                Action<TokenUsage>? onUsage,
+                [EnumeratorCancellation] CancellationToken ct)
+            {
+                onUsage?.Invoke(new TokenUsage(5, 5, Estimated: false));
+                yield return "partial ";
+                await Task.Delay(60, ct);
+                enteredTcs.TrySetResult(true);
+                await failTcs.Task.WaitAsync(ct);
+                throw new HttpRequestException("provider failed");
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
         }
     }
 }

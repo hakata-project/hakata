@@ -116,8 +116,7 @@ public partial class TranslateViewModel
         if (primary && !shift && key == ShortcutKey.N)
         {
             if (!allowWorkspaceShortcuts) return false;
-            ClearAllCommand.Execute(null);
-            KeyboardHost?.FocusInput();
+            NewTranslationCommand.Execute(null);
             return true;
         }
 

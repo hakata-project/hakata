@@ -5666,4 +5666,61 @@
   <data name="VM_History_GroupVersionsTooltipNoCost" xml:space="preserve">
     <value>{0}件のバージョン</value>
   </data>
+  <data name="History_NewTranslationName" xml:space="preserve">
+    <value>新しい翻訳</value>
+  </data>
+  <data name="History_NewTranslationTip" xml:space="preserve">
+    <value>新しい翻訳 (Ctrl+N)</value>
+  </data>
+  <data name="History_DraftsHeader" xml:space="preserve">
+    <value>下書き ({0})</value>
+  </data>
+  <data name="History_DraftsHeaderFiltered" xml:space="preserve">
+    <value>下書き ({0}/{1})</value>
+  </data>
+  <data name="History_ToggleDraftsTip" xml:space="preserve">
+    <value>下書きを展開または折りたたむ</value>
+  </data>
+  <data name="History_ToggleDraftsName" xml:space="preserve">
+    <value>下書きセクションを切り替え</value>
+  </data>
+  <data name="History_ClearDraftsTip" xml:space="preserve">
+    <value>すべての下書きを削除</value>
+  </data>
+  <data name="History_ClearDraftsConfirmTip" xml:space="preserve">
+    <value>もう一度クリックして{0}件の下書きをすべて削除</value>
+  </data>
+  <data name="History_ClearDraftsName" xml:space="preserve">
+    <value>下書きをクリア</value>
+  </data>
+  <data name="History_DeleteDraft" xml:space="preserve">
+    <value>下書きを削除</value>
+  </data>
+  <data name="History_DeleteDraftName" xml:space="preserve">
+    <value>下書きを削除</value>
+  </data>
+  <data name="History_DeleteDraftTip" xml:space="preserve">
+    <value>この下書きを削除</value>
+  </data>
+  <data name="Models_Draft_Badge" xml:space="preserve">
+    <value>下書き</value>
+  </data>
+  <data name="VM_History_ClearDraftsConfirmStatus" xml:space="preserve">
+    <value>もう一度クリックしてすべての下書きを削除 (Escでキャンセル)</value>
+  </data>
+  <data name="VM_History_DraftsClearedStatus" xml:space="preserve">
+    <value>下書きをクリアしました</value>
+  </data>
+  <data name="VM_Translate_SavedToDrafts" xml:space="preserve">
+    <value>下書きに保存しました</value>
+  </data>
+  <data name="VM_Translate_SavedToDraftsMasked" xml:space="preserve">
+    <value>下書きに保存しました (シークレットをマスク済み)</value>
+  </data>
+  <data name="VM_Translate_DraftSkippedSecret" xml:space="preserve">
+    <value>下書きは保存されませんでした: テキストにシークレットが含まれています</value>
+  </data>
+  <data name="VM_Translate_RestoredDraft" xml:space="preserve">
+    <value>下書きを復元しました</value>
+  </data>
 </root>

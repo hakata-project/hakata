@@ -27,6 +27,7 @@ public sealed class SpendTotals
 public sealed class HistoryDbContext(string connectionString) : DbContext
 {
     public DbSet<HistoryEntry> Entries => Set<HistoryEntry>();
+    public DbSet<HistoryDraft> Drafts => Set<HistoryDraft>();
     public DbSet<SpendTotals> SpendTotals => Set<SpendTotals>();
 
     internal static string ConnectionString(string dataSource) =>
@@ -40,9 +41,12 @@ public sealed class HistoryDbContext(string connectionString) : DbContext
     protected override void OnConfiguring(DbContextOptionsBuilder options) =>
         options.UseSqlite(ConnectionString(connectionString));
 
-    // The entry model carries no ordering field; the store needs one, so it lives as a shadow column.
-    protected override void OnModelCreating(ModelBuilder model) =>
+    // The entry and draft models carry no ordering field; the store needs one, so it lives as a shadow column.
+    protected override void OnModelCreating(ModelBuilder model)
+    {
         model.Entity<HistoryEntry>().Property<int>("Position");
+        model.Entity<HistoryDraft>().Property<int>("Position");
+    }
 }
 
 /// <summary>Translation history, capped. The database lives in memory; history.db on disk is an
@@ -53,6 +57,7 @@ public sealed class History : IDisposable
     public const int MaxGroups = 200;
     public const int MaxVersionsPerGroup = 15;
     public const int MaxTotalEntries = 600;
+    public const int MaxDrafts = 20;
     readonly string dir;
     // a named shared-cache in-memory database, unique per instance so two stores in one process
     // never share tables; the anchor connection keeps it alive for the lifetime of this object
@@ -96,6 +101,7 @@ public sealed class History : IDisposable
     }
 
     public List<HistoryEntry> Entries { get; private set; } = [];
+    public List<HistoryDraft> Drafts { get; private set; } = [];
 
     /// <summary>What has been paid but belongs to no entry yet.</summary>
     public PendingUsageLedger Pending { get; } = new();
@@ -144,6 +150,7 @@ public sealed class History : IDisposable
             if (!File.Exists(path))
             {
                 Entries = [];
+                Drafts = [];
                 writable = true;
                 return;
             }
@@ -279,30 +286,38 @@ public sealed class History : IDisposable
             StoreFile.RestrictDir(dir);
             StoreFile.WriteRestrictedBytes(tmp, bytes);
             List<HistoryEntry> loaded;
+            List<HistoryDraft> loadedDrafts;
             SpendTotals spend;
             using (var db = new HistoryDbContext(tmp)) // the context takes the data source, not a built connection string
             {
                 var conn = db.Database.GetDbConnection();
                 if (conn.State != System.Data.ConnectionState.Open) conn.Open();
-                using (var checkTable = conn.CreateCommand())
+                foreach (var tableName in new[] { "Entries", "Drafts" })
                 {
-                    checkTable.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Entries'";
+                    using var checkTable = conn.CreateCommand();
+                    checkTable.CommandText = $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{tableName}'";
                     var tableCount = (long)(checkTable.ExecuteScalar() ?? 0L);
                     if (tableCount == 0)
                     {
-                        using var hasEntriesObj = conn.CreateCommand();
-                        hasEntriesObj.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name = 'Entries'";
-                        if ((long)(hasEntriesObj.ExecuteScalar() ?? 0L) > 0)
-                            throw new InvalidDataException("Entries in history.db is not a real table");
+                        using var hasObj = conn.CreateCommand();
+                        hasObj.CommandText = $"SELECT COUNT(*) FROM sqlite_master WHERE name = '{tableName}'";
+                        if ((long)(hasObj.ExecuteScalar() ?? 0L) > 0)
+                            throw new InvalidDataException($"{tableName} in history.db is not a real table");
                     }
                 }
                 db.Database.EnsureCreated();
                 EnsureColumns(db);
                 loaded = [.. db.Entries.OrderBy(e => EF.Property<int>(e, "Position")).Take(MaxTotalEntries)];
+                loadedDrafts = [.. db.Drafts.OrderBy(d => EF.Property<int>(d, "Position")).Take(MaxDrafts)];
                 spend = db.SpendTotals.FirstOrDefault() ?? new SpendTotals();
             }
-            using (var db = Open()) ReplaceEntries(db, loaded);
+            using (var db = Open())
+            {
+                ReplaceEntries(db, loaded);
+                ReplaceDrafts(db, loadedDrafts);
+            }
             Entries = loaded;
+            Drafts = loadedDrafts;
             unlistedCost = spend.UnlistedCost;
             Pending.Restore(
                 spend.PendingPromptTokens > 0 || spend.PendingCompletionTokens > 0
@@ -324,6 +339,17 @@ public sealed class History : IDisposable
         {
             db.Add(entries[i]);
             db.Entry(entries[i]).Property("Position").CurrentValue = i;
+        }
+        db.SaveChanges();
+    }
+
+    static void ReplaceDrafts(HistoryDbContext db, IReadOnlyList<HistoryDraft> drafts)
+    {
+        db.Drafts.ExecuteDelete();
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            db.Add(drafts[i]);
+            db.Entry(drafts[i]).Property("Position").CurrentValue = i;
         }
         db.SaveChanges();
     }
@@ -383,6 +409,14 @@ public sealed class History : IDisposable
                 "PendingPromptTokens" INTEGER NOT NULL,
                 "PendingCompletionTokens" INTEGER NOT NULL,
                 "PendingEstimated" INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS "Drafts" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "From" TEXT NOT NULL,
+                "To" TEXT NOT NULL,
+                "Source" TEXT NOT NULL,
+                "LineageEntryId" TEXT NOT NULL DEFAULT '',
+                "At" TEXT NOT NULL,
+                "Position" INTEGER NOT NULL);
             """;
         create.ExecuteNonQuery();
     }
@@ -390,6 +424,7 @@ public sealed class History : IDisposable
     void UnreadableMoveAside(string path, Exception? ex = null)
     {
         Entries = [];
+        Drafts = [];
         // only a store that is not a database at all is moved aside, under the first free name,
         // so an earlier recovery candidate survives
         RecoveryNotice = StoreFile.MoveAside(path, ".unreadable") is { } name
@@ -404,6 +439,7 @@ public sealed class History : IDisposable
     {
         Log.Warn(notice, ex);
         Entries = [];
+        Drafts = [];
         writable = false;
         RecoveryNotice = notice;
     }
@@ -674,6 +710,157 @@ public sealed class History : IDisposable
         lock (gate) return Entries.Contains(entry);
     }
 
+    internal HistoryDraft[] SnapshotDrafts()
+    {
+        lock (gate) return [.. Drafts];
+    }
+
+    internal bool ContainsDraft(HistoryDraft draft)
+    {
+        lock (gate) return Drafts.Contains(draft);
+    }
+
+    internal HistoryEntry? FindEntryById(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        lock (gate)
+        {
+            for (var i = 0; i < Entries.Count; i++)
+                if (string.Equals(Entries[i].Id, id, StringComparison.Ordinal))
+                    return Entries[i];
+            return null;
+        }
+    }
+
+    public HistoryDraft? SaveDraft(string source, string from, string to, string? lineageEntryId = null, HistoryDraft? editing = null, HistoryDraft? preserve = null, HistoryDraft? preserveAlso = null)
+    {
+        var trimmed = source?.Trim() ?? "";
+        var normFrom = string.IsNullOrWhiteSpace(from) ? "auto" : from.Trim();
+        var normTo = string.IsNullOrWhiteSpace(to) ? "en" : to.Trim();
+        var normLineage = lineageEntryId ?? "";
+
+        HistoryDraft? result = null;
+        var saved = false;
+        lock (gate)
+        {
+            if (trimmed.Length == 0)
+            {
+                if (editing is null || !Drafts.Remove(editing))
+                    return null;
+                saved = SaveCore();
+            }
+            else
+            {
+                var editingIndex = editing is not null ? Drafts.IndexOf(editing) : -1;
+                var dupIndex = Drafts.FindIndex(d => string.Equals(d.Source.Trim(), trimmed, StringComparison.Ordinal));
+                HistoryDraft target;
+                int targetIndex;
+                var removedEditing = false;
+
+                if (editingIndex >= 0 && dupIndex >= 0 && dupIndex != editingIndex)
+                {
+                    target = Drafts[dupIndex];
+                    Drafts.RemoveAt(editingIndex);
+                    targetIndex = Drafts.IndexOf(target);
+                    removedEditing = true;
+                }
+                else if (editingIndex >= 0)
+                {
+                    target = Drafts[editingIndex];
+                    targetIndex = editingIndex;
+                }
+                else if (dupIndex >= 0)
+                {
+                    target = Drafts[dupIndex];
+                    targetIndex = dupIndex;
+                }
+                else
+                {
+                    target = new HistoryDraft
+                    {
+                        Source = source!,
+                        From = normFrom,
+                        To = normTo,
+                        LineageEntryId = normLineage,
+                        At = DateTime.UtcNow,
+                    };
+                    Drafts.Insert(0, target);
+                    targetIndex = -1;
+                }
+
+                if (targetIndex >= 0)
+                {
+                    var unchanged = !removedEditing &&
+                                    targetIndex == 0 &&
+                                    string.Equals(target.Source, source, StringComparison.Ordinal) &&
+                                    string.Equals(target.From, normFrom, StringComparison.Ordinal) &&
+                                    string.Equals(target.To, normTo, StringComparison.Ordinal) &&
+                                    string.Equals(target.LineageEntryId, normLineage, StringComparison.Ordinal);
+                    if (unchanged)
+                        return target;
+
+                    target.Source = source!;
+                    target.From = normFrom;
+                    target.To = normTo;
+                    target.LineageEntryId = normLineage;
+                    target.At = DateTime.UtcNow;
+                    if (targetIndex > 0)
+                    {
+                        Drafts.RemoveAt(targetIndex);
+                        Drafts.Insert(0, target);
+                    }
+                }
+
+                while (Drafts.Count > MaxDrafts)
+                {
+                    var victim = Drafts.Count - 1;
+                    if (preserve is not null || preserveAlso is not null)
+                    {
+                        for (var i = Drafts.Count - 1; i >= 0; i--)
+                        {
+                            if (!ReferenceEquals(Drafts[i], preserve) && !ReferenceEquals(Drafts[i], preserveAlso))
+                            {
+                                victim = i;
+                                break;
+                            }
+                        }
+                    }
+                    Drafts.RemoveAt(victim);
+                }
+
+                result = target;
+                saved = SaveCore();
+            }
+        }
+        if (saved) Changed?.Invoke();
+        return result;
+    }
+
+    public bool RemoveDraft(HistoryDraft? draft)
+    {
+        if (draft is null) return false;
+        bool saved;
+        lock (gate)
+        {
+            if (!Drafts.Remove(draft)) return false;
+            saved = SaveCore();
+        }
+        if (saved) Changed?.Invoke();
+        return true;
+    }
+
+    public void ClearDrafts()
+    {
+        bool saved;
+        lock (gate)
+        {
+            if (Drafts.Count == 0) return;
+            Drafts.Clear();
+            saved = SaveCore();
+        }
+        if (saved) Changed?.Invoke();
+    }
+
     /// <summary>
     /// Rewrites the in-memory store, snapshots it to a temp file, encrypts the snapshot, verifies the
     /// ciphertext decrypts to the same rows, and only then atomically replaces history.db. At most 600
@@ -809,6 +996,7 @@ public sealed class History : IDisposable
             {
                 using var tx = db.Database.BeginTransaction();
                 ReplaceEntries(db, Entries);
+                ReplaceDrafts(db, Drafts);
                 ReplaceSpendTotals(db);
                 tx.Commit();
             }
@@ -824,15 +1012,21 @@ public sealed class History : IDisposable
             }
             StoreFile.RestrictFile(tmpPlain);
             long count;
+            long draftCount;
             using (var raw = new SqliteConnection(HistoryDbContext.ConnectionString(tmpPlain)))
             {
                 raw.Open();
                 using var cmd = raw.CreateCommand();
                 cmd.CommandText = "SELECT COUNT(*) FROM Entries";
                 count = (long)(cmd.ExecuteScalar() ?? 0L);
+                using var draftCmd = raw.CreateCommand();
+                draftCmd.CommandText = "SELECT COUNT(*) FROM Drafts";
+                draftCount = (long)(draftCmd.ExecuteScalar() ?? 0L);
             }
             if (count != Entries.Count)
                 throw new InvalidDataException($"snapshot holds {count} of {Entries.Count} rows");
+            if (draftCount != Drafts.Count)
+                throw new InvalidDataException($"snapshot holds {draftCount} of {Drafts.Count} draft rows");
             // capped on the open handle: a same-user writer can swap the temp between the VACUUM
             // write and this read, and the buffer must never be sized by the swapped length - an
             // over-cap temp aborts the save (previous history.db kept, temps cleaned in finally)

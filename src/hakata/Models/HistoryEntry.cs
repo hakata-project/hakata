@@ -315,32 +315,30 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     [JsonIgnore]
     public string CostShort => Cost > 0 ? "$" + Cost.ToString("0.0000", CultureInfo.InvariantCulture) : "";
 
-    public string Ago
+    public string Ago => FormatAgo(At);
+
+    internal static string FormatAgo(DateTime at)
     {
-        get
-        {
-            var d = DateTime.UtcNow - At;
-            if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_JustNow");
-            if (d < TimeSpan.FromHours(1)) return AgoText((int)d.TotalMinutes, "Models_History_MinuteAgo", "Models_History_MinutesAgo");
-            if (d < TimeSpan.FromDays(1)) return AgoText((int)d.TotalHours, "Models_History_HourAgo", "Models_History_HoursAgo");
-            return AgoText((int)d.TotalDays, "Models_History_DayAgo", "Models_History_DaysAgo");
-        }
+        var d = DateTime.UtcNow - at;
+        if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_JustNow");
+        if (d < TimeSpan.FromHours(1)) return AgoText((int)d.TotalMinutes, "Models_History_MinuteAgo", "Models_History_MinutesAgo");
+        if (d < TimeSpan.FromDays(1)) return AgoText((int)d.TotalHours, "Models_History_HourAgo", "Models_History_HoursAgo");
+        return AgoText((int)d.TotalDays, "Models_History_DayAgo", "Models_History_DaysAgo");
     }
 
     static string AgoText(int count, string singularKey, string pluralKey) =>
         Loc.Plural(singularKey, pluralKey, count);
 
     /// <summary>The same age in a form that fits a 210px sidebar next to the target language and the cost.</summary>
-    public string AgoShort
+    public string AgoShort => FormatAgoShort(At);
+
+    internal static string FormatAgoShort(DateTime at)
     {
-        get
-        {
-            var d = DateTime.UtcNow - At;
-            if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_Now");
-            if (d < TimeSpan.FromHours(1)) return Loc.T("Models_History_MinShort", (int)d.TotalMinutes);
-            if (d < TimeSpan.FromDays(1)) return Loc.T("Models_History_HourShort", (int)d.TotalHours);
-            return Loc.T("Models_History_DayShort", (int)d.TotalDays);
-        }
+        var d = DateTime.UtcNow - at;
+        if (d < TimeSpan.FromMinutes(1)) return Loc.T("Models_History_Now");
+        if (d < TimeSpan.FromHours(1)) return Loc.T("Models_History_MinShort", (int)d.TotalMinutes);
+        if (d < TimeSpan.FromDays(1)) return Loc.T("Models_History_HourShort", (int)d.TotalHours);
+        return Loc.T("Models_History_DayShort", (int)d.TotalDays);
     }
 
     [JsonIgnore] public string Preview => SingleLinePreview(Source);
@@ -349,7 +347,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
 
     [JsonIgnore] public bool HasOutputPreview => OutputPreview.Length > 0;
 
-    static string SingleLinePreview(string? text, int limit = 90)
+    internal static string SingleLinePreview(string? text, int limit = 90)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
         var sb = new StringBuilder(Math.Min(text.Length, limit + 16));
@@ -381,7 +379,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     /// <summary>Compact route for the 210px sidebar row: ISO codes or Auto → target.</summary>
     [JsonIgnore] public string RouteShort => $"{ShortLang(From)} → {ShortLang(To)}";
 
-    static string ShortLang(string iso)
+    internal static string ShortLang(string iso)
     {
         if (string.IsNullOrWhiteSpace(iso)) return "?";
         if (string.Equals(iso, "auto", StringComparison.OrdinalIgnoreCase)) return Loc.T("Models_History_Auto");
@@ -391,14 +389,19 @@ public sealed record HistoryEntry : INotifyPropertyChanged
     /// <summary>The target language alone: kept for compatibility and tests.</summary>
     [JsonIgnore] public string Target => LanguageNames.Label(To);
 
+    internal static string FormatToolTipTimeLine(DateTime at)
+    {
+        var utcAt = at.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : at;
+        var localAt = utcAt.ToLocalTime();
+        return $"{FormatAgo(at)} · {localAt.ToString("g", CultureInfo.CurrentCulture)}";
+    }
+
     [JsonIgnore]
     public string RowToolTip
     {
         get
         {
-            var utcAt = At.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(At, DateTimeKind.Utc) : At;
-            var localAt = utcAt.ToLocalTime();
-            var timeLine = $"{Ago} · {localAt.ToString("g", CultureInfo.CurrentCulture)}";
+            var timeLine = FormatToolTipTimeLine(At);
             var sourceClip = ClipToolTipText(Source, 180);
             var outputClip = ClipToolTipText(Output, 180);
             var body = outputClip.Length > 0 ? $"{sourceClip}\n→ {outputClip}" : sourceClip;
@@ -416,7 +419,7 @@ public sealed record HistoryEntry : INotifyPropertyChanged
         }
     }
 
-    static string ClipToolTipText(string? text, int limit)
+    internal static string ClipToolTipText(string? text, int limit)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
         var trimmed = text.Trim().Replace("\r\n", "\n").Replace('\r', '\n');

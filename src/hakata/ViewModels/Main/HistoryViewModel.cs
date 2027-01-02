@@ -19,6 +19,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     readonly Action<string> report;
     readonly Action<HistoryEntry> restore;
     readonly Func<string, Task>? copyText;
+    readonly Action<HistoryDraft>? restoreDraft;
     readonly Dictionary<HistoryEntry, HistoryRow> rowCache = new(ReferenceEqualityComparer.Instance);
     readonly HashSet<string> expandedGroups = new(StringComparer.Ordinal);
     readonly HashSet<string> searchCollapsedGroups = new(StringComparer.Ordinal);
@@ -29,12 +30,13 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     bool disposed;
 
     public HistoryViewModel(History history, Action<string> report, Action<HistoryEntry> restore,
-        Func<string, Task>? copyText = null)
+        Func<string, Task>? copyText = null, Action<HistoryDraft>? restoreDraft = null)
     {
         this.history = history;
         this.report = report;
         this.restore = restore;
         this.copyText = copyText;
+        this.restoreDraft = restoreDraft;
         history.Changed += OnHistoryChanged;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         Refresh();
@@ -53,11 +55,14 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         if (disposed) return;
         foreach (var entry in history.SnapshotEntries())
             entry.RaiseLocalizationChanged();
+        foreach (var draft in history.SnapshotDrafts())
+            draft.RaiseLocalizationChanged();
         Refresh();
         foreach (var row in Rows)
             row.RaiseLocalizationChanged();
         RaiseActionState();
-        Notify(nameof(SearchMatchLabel), nameof(ClearButtonText), nameof(DeleteButtonText), nameof(DeleteRailText));
+        Notify(nameof(SearchMatchLabel), nameof(ClearButtonText), nameof(DeleteButtonText), nameof(DeleteRailText),
+            nameof(DraftsHeaderLabel), nameof(ClearDraftsTip), nameof(ClearDraftsButtonName));
     }
 
     void OnHistoryChanged()
@@ -81,6 +86,153 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
     /// <summary>Synchronized projection of the entries shown in <see cref="Rows"/> for compatibility with callers/tests.</summary>
     public ObservableCollection<HistoryEntry> Entries { get; } = [];
+    public ObservableCollection<HistoryDraft> DraftRows { get; } = [];
+
+    [ObservableProperty] private HistoryDraft? selectedDraft;
+    [ObservableProperty] private bool isDraftsExpanded = true;
+    [ObservableProperty] private bool clearDraftsArmed;
+
+    HistoryDraft? currentDraft;
+    HistoryDraft? suppressRestoreDraft;
+
+    public HistoryDraft? CurrentDraft
+    {
+        get => currentDraft;
+        set
+        {
+            if (ReferenceEquals(currentDraft, value)) return;
+            currentDraft = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public int TotalDraftsCount { get; private set; }
+    public int MatchedDraftsCount { get; private set; }
+    public bool HasDrafts => TotalDraftsCount > 0;
+    public bool ShowDraftsSection => !FavoritesOnly && DraftRows.Count > 0;
+    public string DraftsHeaderLabel => HasSearchText
+        ? Loc.T("History_DraftsHeaderFiltered", MatchedDraftsCount, TotalDraftsCount)
+        : Loc.T("History_DraftsHeader", TotalDraftsCount);
+    public MaterialIconKind DraftsExpandIcon => IsDraftsExpanded ? MaterialIconKind.ChevronDown : MaterialIconKind.ChevronRight;
+    public string ClearDraftsTip => ClearDraftsArmed
+        ? Loc.T("History_ClearDraftsConfirmTip", TotalDraftsCount)
+        : Loc.T("History_ClearDraftsTip");
+    public string ClearDraftsButtonName => ClearDraftsArmed
+        ? Loc.T("History_ClearDraftsConfirmTip", TotalDraftsCount)
+        : Loc.T("History_ClearDraftsName");
+
+    /// <summary>Raised when draft selection is cleared from code so DraftsList clears SelectedItem too.</summary>
+    public event Action? DraftSelectionCleared;
+
+    partial void OnIsDraftsExpandedChanged(bool value) => OnPropertyChanged(nameof(DraftsExpandIcon));
+
+    partial void OnClearDraftsArmedChanged(bool value) =>
+        Notify(nameof(ClearDraftsTip), nameof(ClearDraftsButtonName));
+
+    void ClearHistorySelectionCore()
+    {
+        if (SelectedRow is null && SelectedEntry is null && SelectedRows.Count == 0)
+            return;
+        syncingSelection = true;
+        try
+        {
+            SelectedRow = null;
+            SelectedEntry = null;
+        }
+        finally { syncingSelection = false; }
+        SetRowSelection([]);
+        SelectionCleared?.Invoke();
+    }
+
+    partial void OnSelectedDraftChanged(HistoryDraft? value)
+    {
+        if (syncingSelection) return;
+        Disarm();
+        if (value is not null)
+        {
+            ClearHistorySelectionCore();
+            if (ReferenceEquals(value, suppressRestoreDraft))
+                suppressRestoreDraft = null;
+            else if (!suppressRestoreDuringFilter)
+                restoreDraft?.Invoke(value);
+        }
+    }
+
+    /// <summary>Selects <paramref name="draft"/> in the sidebar without restoring it into the workspace.</summary>
+    public void SelectDraftWithoutRestore(HistoryDraft? draft)
+    {
+        if (draft is null)
+        {
+            suppressRestoreDraft = null;
+            syncingSelection = true;
+            try { SelectedDraft = null; }
+            finally { syncingSelection = false; }
+            DraftSelectionCleared?.Invoke();
+            return;
+        }
+        if (ReferenceEquals(SelectedDraft, draft))
+        {
+            suppressRestoreDraft = null;
+            ClearHistorySelectionCore();
+            return;
+        }
+        suppressRestoreDraft = draft;
+        SelectedDraft = draft;
+        suppressRestoreDraft = null;
+    }
+
+    /// <summary>Disarms pending confirm actions and restores <paramref name="draft"/> into the workspace.</summary>
+    public void RestoreDraft(HistoryDraft draft)
+    {
+        if (draft is null) return;
+        Disarm();
+        restoreDraft?.Invoke(draft);
+    }
+
+    [RelayCommand]
+    void ToggleDraftsExpanded() => IsDraftsExpanded = !IsDraftsExpanded;
+
+    [RelayCommand]
+    void DeleteDraft(HistoryDraft? draft)
+    {
+        if (draft is null) return;
+        Disarm();
+        var removed = false;
+        RunMutation(() => removed = history.RemoveDraft(draft));
+        if (!removed) return;
+        if (ReferenceEquals(CurrentDraft, draft)) CurrentDraft = null;
+        if (ReferenceEquals(SelectedDraft, draft)) SelectDraftWithoutRestore(null);
+        Refresh();
+    }
+
+    [RelayCommand]
+    Task CopyDraftSourceAsync(HistoryDraft? draft)
+    {
+        if (draft is null || string.IsNullOrEmpty(draft.Source) || copyText is null)
+            return Task.CompletedTask;
+        return copyText(draft.Source);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasDrafts))]
+    void ClearDrafts()
+    {
+        if (history.SnapshotDrafts().Length == 0) return;
+        if (!ClearDraftsArmed)
+        {
+            Disarm();
+            var confirm = Loc.T("VM_History_ClearDraftsConfirmStatus");
+            armedConfirmStatus = confirm;
+            ClearDraftsArmed = true;
+            report(confirm);
+            return;
+        }
+
+        RunMutation(history.ClearDrafts);
+        CurrentDraft = null;
+        SelectDraftWithoutRestore(null);
+        if (!Refresh())
+            report(Loc.T("VM_History_DraftsClearedStatus"));
+    }
 
     [ObservableProperty] private bool favoritesOnly;
     [ObservableProperty] private HistoryRow? selectedRow;
@@ -356,9 +508,19 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
     {
         if (syncingSelection) return;
         Disarm();
+        var clearedDraft = false;
         syncingSelection = true;
-        try { SelectedEntry = value?.Entry; }
+        try
+        {
+            SelectedEntry = value?.Entry;
+            if (value is not null && SelectedDraft is not null)
+            {
+                SelectedDraft = null;
+                clearedDraft = true;
+            }
+        }
         finally { syncingSelection = false; }
+        if (clearedDraft) DraftSelectionCleared?.Invoke();
 
         if (value is not null)
         {
@@ -377,9 +539,19 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         var matchingRow = value is null
             ? null
             : Rows.FirstOrDefault(r => ReferenceEquals(r.Entry, value));
+        var clearedDraft = false;
         syncingSelection = true;
-        try { SelectedRow = matchingRow; }
+        try
+        {
+            SelectedRow = matchingRow;
+            if (value is not null && SelectedDraft is not null)
+            {
+                SelectedDraft = null;
+                clearedDraft = true;
+            }
+        }
         finally { syncingSelection = false; }
+        if (clearedDraft) DraftSelectionCleared?.Invoke();
 
         if (value is not null)
         {
@@ -607,6 +779,20 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
         MatchedCount = matched;
 
+        var allDrafts = history.SnapshotDrafts();
+        TotalDraftsCount = allDrafts.Length;
+        var wantedDrafts = new List<HistoryDraft>(allDrafts.Length);
+        if (!FavoritesOnly)
+        {
+            for (var i = 0; i < allDrafts.Length; i++)
+            {
+                var draft = allDrafts[i];
+                if (tokens.Length == 0 || MatchesDraft(draft, tokens))
+                    wantedDrafts.Add(draft);
+            }
+        }
+        MatchedDraftsCount = wantedDrafts.Count;
+
         // Reference equality keeps ListBoxItem containers, focus, and selection intact across refreshes.
         // Suppress restore while syncing so Avalonia ListBox selection shifts caused by collapsing/filtering
         // never overwrite the user's unsaved workspace.
@@ -616,11 +802,21 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             CollectionSync.InPlace(Rows, wantedRows, ReferenceEqualityComparer.Instance);
             var wantedEntries = wantedRows.ConvertAll(r => r.Entry);
             CollectionSync.InPlace(Entries, wantedEntries, ReferenceEqualityComparer.Instance);
+            CollectionSync.InPlace(DraftRows, wantedDrafts, ReferenceEqualityComparer.Instance);
         }
         finally
         {
             suppressRestoreDuringFilter = false;
         }
+
+        if (SelectedDraft is { } selDraft && !DraftRows.Contains(selDraft))
+        {
+            syncingSelection = true;
+            try { SelectedDraft = null; }
+            finally { syncingSelection = false; }
+        }
+        if (CurrentDraft is { } curDraft && !Array.Exists(allDrafts, d => ReferenceEquals(d, curDraft)))
+            CurrentDraft = null;
 
         var visibleRows = new HashSet<HistoryRow>(Rows, ReferenceEqualityComparer.Instance);
         foreach (var cachedRow in rowCache.Values)
@@ -664,7 +860,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             }
         }
 
-        IsEmpty = Rows.Count == 0;
+        IsEmpty = Rows.Count == 0 && (!HasSearchText || DraftRows.Count == 0);
         EmptyText = query.Length > 0
             ? Loc.T("VM_History_EmptySearch")
             : FavoritesOnly
@@ -675,8 +871,12 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             RaiseActionState();
         Notify(nameof(SearchMatchLabel), nameof(EmptyIcon), nameof(TotalCount), nameof(MatchedCount),
             nameof(AllTabLabel), nameof(SummaryLabel), nameof(HasSummary), nameof(HasEntries),
-            nameof(CanToggleSelectedGroup), nameof(ToggleSelectedGroupText));
+            nameof(CanToggleSelectedGroup), nameof(ToggleSelectedGroupText),
+            nameof(TotalDraftsCount), nameof(MatchedDraftsCount), nameof(HasDrafts),
+            nameof(ShowDraftsSection), nameof(DraftsHeaderLabel),
+            nameof(ClearDraftsTip), nameof(ClearDraftsButtonName));
         ToggleSelectedGroupCommand.NotifyCanExecuteChanged();
+        ClearDraftsCommand.NotifyCanExecuteChanged();
     }
 
     void AddGroupRows(
@@ -763,6 +963,18 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         // the stored extras are searched too (parsed values only, cached per entry, no JSON key noise)
         entry.ExtrasSearchText.Contains(token, StringComparison.OrdinalIgnoreCase);
 
+    static bool MatchesDraft(HistoryDraft draft, string[] tokens)
+    {
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            if (!draft.Source.Contains(token, StringComparison.OrdinalIgnoreCase) &&
+                !draft.CachedRoute.Contains(token, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        return true;
+    }
+
     /// <summary>Re-renders the relative timestamps without rebuilding the list.</summary>
     public void RefreshAgo()
     {
@@ -771,14 +983,17 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
             row.Entry.RaiseAgoChanged();
             row.RaiseAgoAndToolTipChanged();
         }
+        foreach (var draft in DraftRows)
+            draft.RaiseAgoChanged();
     }
 
     /// <summary>A selection change, list refresh, or Esc cancels a pending confirm-click.</summary>
     public bool Disarm()
     {
-        var disarmed = ClearArmed || DeleteArmed;
+        var disarmed = ClearArmed || DeleteArmed || ClearDraftsArmed;
         if (ClearArmed) ClearArmed = false;
         if (DeleteArmed) DeleteArmed = false;
+        if (ClearDraftsArmed) ClearDraftsArmed = false;
         return disarmed;
     }
 
@@ -874,6 +1089,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
         if (history.SnapshotEntries().Length == 0) return;
         if (!ClearArmed)
         {
+            Disarm();
             var confirm = Loc.T("VM_History_ClearConfirmStatus");
             armedConfirmStatus = confirm;
             ClearArmed = true;
@@ -1106,6 +1322,7 @@ public sealed partial class HistoryViewModel : Observable, IDisposable
 
         if (!DeleteArmed)
         {
+            Disarm();
             var confirm = entries.Count == 1
                 ? Loc.T("VM_History_DeleteConfirmOne")
                 : Loc.T("VM_History_DeleteConfirmMany", entries.Count);
